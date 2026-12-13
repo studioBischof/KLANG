@@ -28,8 +28,11 @@ them with `BRAIDS OSC ─── PLAITS OSC`.
   and a tape stage (drive, saturation, bias, in/out gain, wow/flutter with
   sync, IPS 15/30). Dedicated overlay, per-stage toggles in the title bar and
   a master bypass.
-- Voice lifecycle, envelopes, Surge filters, LFOs, 10-slot mod matrix and
-  step sequencer from the shared core.
+- **Polyphony & unison:** up to 24 voices with round-robin allocation and
+  current/retrigger voice stealing; unison stacks up to the voice count with
+  spread, detune and equal-power panning; glide/legato and voice hold/latch.
+- Envelopes, Surge filters, LFOs, 10-slot mod matrix and step sequencer from
+  the shared core.
 - Unified, grouped mod-matrix destinations with a per-family mask; Braids-only
   targets are `Osc/Coarse`, `Osc/Color`, `Osc/FM`, Plaits-only are
   `Osc/Harmonics`, `Osc/Morph`.
