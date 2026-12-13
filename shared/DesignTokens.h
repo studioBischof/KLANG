@@ -1,0 +1,132 @@
+#pragma once
+
+// Single source of truth for spacing, panel geometry and control heights.
+//
+// Geometry values are consumed by the column plan (UiColumnPlan.h) and the
+// section builder. JSON describes content only; it never overrides a frame
+// height. The values below are the target system (T3/T4).
+//
+// Rules (see briefing §4):
+//   - No layout literal outside this header.
+//   - A token describes the system, not a single section.
+//   - Exceptions are named and local (canvas, fill, overlay).
+
+namespace designtokens
+{
+
+// ---- Editor surface -------------------------------------------------------
+inline constexpr int editorWidth  = 1220;
+inline constexpr int editorHeight = 696;
+inline constexpr int edgeMargin   = 18;   // (1220 - 5*224 - 4*16) / 2
+inline constexpr int headerHeight = 64;
+
+inline constexpr int columnWidth  = 224;
+inline constexpr int columnGap    = 16;
+inline constexpr int columnBottom = 678;  // editorHeight - edgeMargin
+inline constexpr int sectionGap   = 16;
+
+// ---- Section frame and bands ---------------------------------------------
+inline constexpr int frameStroke  = 1;
+inline constexpr int sectionInsetX = 12;
+
+// Title and content share one left edge.
+inline constexpr int titleInsetX  = 12;
+inline constexpr int titleInsetY  = 11;
+inline constexpr int titleSwitchInsetY = 9;
+inline constexpr int titleTextHeight = 13;
+inline constexpr int titleRuleOffset = 6;   // rule y = titleInsetY + 6
+inline constexpr int titleRuleTextGap = 8;  // rule starts after the text
+
+// Band model (T3/T4): every content section starts its first row here.
+inline constexpr int contentTop    = 32;
+inline constexpr int contentBottom = 14;
+
+// ---- Choice / dropdown ----------------------------------------------------
+inline constexpr int choiceLabelHeight       = 18;
+inline constexpr int choiceLabelHeightCompact = 16;
+inline constexpr int choiceBoxHeight         = 28;
+inline constexpr int choiceBoxHeightCompact  = 24;
+
+// ---- Toggle / switch ------------------------------------------------------
+inline constexpr int   toggleSwitchMaxWidth   = 132;
+inline constexpr float toggleSwitchWidthRatio = 0.62f;
+inline constexpr int   toggleLabelRightTrim   = 6;
+inline constexpr int   toggleSwitchHeight     = 20;
+
+// ---- Knob internals -------------------------------------------------------
+inline constexpr int knobLabelHeight          = 14;
+inline constexpr int knobValueHeight          = 16;
+inline constexpr int knobVerticalInsetX       = 4;
+inline constexpr int knobVerticalInsetY       = 5;
+inline constexpr int knobRotaryInsetX         = 2;
+inline constexpr int knobRotaryInsetY         = 0;
+inline constexpr int knobHorizontalInsetX     = 2;
+inline constexpr int knobHorizontalInsetY     = 4;
+inline constexpr int knobHorizontalSliderHeight = 30;
+inline constexpr int knobCentreValueWidth     = 36;
+inline constexpr int knobCentreValueHeight    = 16;
+inline constexpr int knobCentreValueOffsetY   = -1;
+
+// ---- Section builder grids ------------------------------------------------
+inline constexpr int knobRowGap2      = 6;   // two or more knobs per row
+inline constexpr int knobRowGap3      = 1;   // three knobs are deliberately tight
+inline constexpr int knobGridColumns  = 2;
+inline constexpr int gridInnerGap     = 6;
+inline constexpr int curveSwitchWidth = 22;
+inline constexpr int curveSwitchHeight = 40;
+inline constexpr int curveVerticalTrim = 14;
+
+// ---- Overlays: own grids, shared vocabulary -------------------------------
+namespace masterFx
+{
+inline constexpr int panelW = 920;
+inline constexpr int panelH = 590;
+inline constexpr int pad = 24;
+inline constexpr int colW = 92;
+inline constexpr int groupGap = 20;
+inline constexpr int cellH = 54;
+}
+
+namespace presetPopup
+{
+inline constexpr int rowH = 26;
+inline constexpr int headerH = 26;
+inline constexpr int margin = 8;
+inline constexpr int gap = 3;
+inline constexpr int panelW = 460;
+inline constexpr int panelMaxH = 470;
+}
+
+// ---- Typography -----------------------------------------------------------
+// Roles, not raw numbers. Sizes are in points at scale 1.0.
+// T1 keeps the current values; a later typography pass only changes a role,
+// never a single label.
+namespace typography
+{
+inline constexpr float display       = 26.0f;  // app title, bold
+inline constexpr float subtitle      = 12.0f;  // app subtitle
+inline constexpr float heading       = 11.0f;  // captions, section titles, switches, bold
+inline constexpr float description   = 11.0f;  // explanatory text, regular
+inline constexpr float body          = 13.0f;  // values, popup rows, long text
+inline constexpr float value         = 13.0f;  // knob value
+inline constexpr float valueCompact  = 12.0f;  // centre value, dense numeric labels
+inline constexpr float small         = 10.0f;  // scope axis, dense metadata
+inline constexpr float micro         = 9.0f;   // undo/redo captions
+inline constexpr float buttonMax     = 15.0f;  // push button, clamped by height
+inline constexpr float toggleMax     = 13.0f;  // toggle switch text, clamped by height
+inline constexpr float heightRatio   = 0.85f;  // dynamic text height factor
+inline constexpr float overlayTitle  = 15.0f;  // master FX / settings title
+inline constexpr float dialogTitle   = 19.0f;  // modal dialog title
+inline constexpr float dialogBody    = 15.0f;  // modal dialog text
+inline constexpr float popupRow      = 13.0f;  // preset browser row
+inline constexpr float popupHeader   = 10.0f;  // preset browser column header
+inline constexpr float popupItem     = 16.0f;  // model menu item
+}
+
+// Fixed text slots: text never changes the layout. The model description
+// reserves two lines of height but is drawn as one line inside that block.
+inline constexpr int descriptionLines      = 2;
+inline constexpr int descriptionHeight     = 34;
+inline constexpr int descriptionAdvance    = 38;
+
+} // namespace designtokens

@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "../UiTheme.h"
+#include "../DesignTokens.h"
+#include "UiInteraction.h"
 
 namespace polyui
 {
@@ -26,10 +28,14 @@ enum class MacroSixKnobStyle
 
 inline void styleCaptionLabel(juce::Label& label)
 {
-    label.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)));
+    label.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
     label.setColour(juce::Label::textColourId, accent);
     label.getProperties().set("polyCaption", true);
 }
+
+// One hover rule for custom-drawn click targets. The wash sits behind the
+// component's own drawing; it never replaces its outline or icon.
+// (Defined in UiTheme.h so overlays and the scope can use it too.)
 
 // JUCE keeps the combo's text label private; this sets its font so long item
 // names fit instead of being cut off with an ellipsis.
@@ -116,26 +122,29 @@ public:
         if (title.isEmpty())
             return;
 
-        const juce::Font titleFont(juce::FontOptions(11.0f, juce::Font::bold));
+        const juce::Font titleFont(juce::FontOptions(designtokens::typography::heading, juce::Font::bold));
         g.setFont(titleFont);
         g.setColour(accent);
 
-        constexpr int titleInset = 10;
-        constexpr int titleTop = 11;
+        constexpr int titleInset = designtokens::titleInsetX;
+        constexpr int titleTop = designtokens::titleInsetY;
 
-        g.drawText(title, titleInset, titleTop, getWidth() - titleInset * 2, 13,
+        g.drawText(title, titleInset, titleTop,
+                   getWidth() - titleInset * 2,
+                   designtokens::titleTextHeight,
                    juce::Justification::centredLeft, false);
 
         const float textWidth =
             juce::GlyphArrangement::getStringWidth(titleFont, title);
-        const float lineStart = (float)titleInset + textWidth + 8.0f;
+        const float lineStart = (float)titleInset + textWidth
+                                + (float)designtokens::titleRuleTextGap;
         const float lineEnd =
             (float)getWidth() - (float)titleInset - (float)titleLineRightInset;
 
         if (lineEnd > lineStart)
         {
             g.setColour(outline);
-            g.drawHorizontalLine(titleTop + 6,
+            g.drawHorizontalLine(titleTop + designtokens::titleRuleOffset,
                                  lineStart, lineEnd);
         }
     }
@@ -165,7 +174,7 @@ public:
 
         valueLabel.setJustificationType(juce::Justification::centred);
         valueLabel.setColour(juce::Label::textColourId, text);
-        valueLabel.setFont(juce::Font(juce::FontOptions(13.0f)));
+        valueLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::value)));
         valueLabel.setInterceptsMouseClicks(false, false);
         addAndMakeVisible(valueLabel);
 
@@ -189,7 +198,7 @@ public:
         }
 
         slider.setColour(juce::Slider::backgroundColourId, outline);
-        slider.setColour(juce::Slider::trackColourId, accent.withAlpha(0.35f));
+        slider.setColour(juce::Slider::trackColourId, roles::trackFill());
         slider.setColour(juce::Slider::thumbColourId, accent);
         slider.setColour(juce::Slider::textBoxTextColourId, text);
         slider.setColour(juce::Slider::textBoxOutlineColourId,
@@ -197,7 +206,7 @@ public:
         slider.setColour(juce::Slider::textBoxBackgroundColourId,
                          juce::Colours::transparentBlack);
         slider.setColour(juce::Slider::textBoxHighlightColourId,
-                         accent.withAlpha(0.25f));
+                         roles::selectionFill());
         slider.setLookAndFeel(&squareLookAndFeel());
 
         int decimals = 2;
@@ -367,7 +376,9 @@ public:
         addAndMakeVisible(slider);
 
         centreValueLabel.setJustificationType(juce::Justification::centred);
-        centreValueLabel.setFont(juce::Font(juce::FontOptions(12.0f, juce::Font::bold)));
+        centreValueLabel.setFont(juce::Font(
+            juce::FontOptions(designtokens::typography::valueCompact,
+                              juce::Font::bold)));
         centreValueLabel.setColour(juce::Label::textColourId, text);
         centreValueLabel.setInterceptsMouseClicks(false, false);
         centreValueLabel.setBorderSize(juce::BorderSize<int>(0));
@@ -460,6 +471,20 @@ public:
             position, false, width,
             position == juce::Slider::TextBoxBelow ? 16 : 18);
     }
+
+    // Horizontal sliders can use the full content width: the caller expands
+    // the component by this inset on both sides, and the caption is pulled
+    // back so it still starts at the content edge.
+    static constexpr int fullTrackInset = 13;
+
+    void setFullWidthTrack(bool shouldUse)
+    {
+        fullWidthTrack = shouldUse;
+        slider.getProperties().set("polyFullTrack", shouldUse);
+        resized();
+    }
+
+    bool hasFullWidthTrack() const noexcept { return fullWidthTrack; }
 
     // Width the caption needs to sit centred underneath the circle.
     int getCaptionPreferredWidth() const
@@ -610,15 +635,19 @@ public:
         juce::Rectangle<int> valueArea;
 
         if (showLabel)
-            labelArea = labelBelow ? r.removeFromBottom(14)
-                                   : r.removeFromTop(14);
+            labelArea = labelBelow ? r.removeFromBottom(designtokens::knobLabelHeight)
+                                   : r.removeFromTop(designtokens::knobLabelHeight);
+
+        if (fullWidthTrack && style == MacroSixKnobStyle::Horizontal && showLabel)
+            labelArea = labelArea.reduced(0, 0);
 
         if (valueBelow)
-            valueArea = r.removeFromBottom(16);
+            valueArea = r.removeFromBottom(designtokens::knobValueHeight);
 
         if (style == MacroSixKnobStyle::Vertical)
         {
-            slider.setBounds(r.reduced(4, 5));
+            slider.setBounds(r.reduced(designtokens::knobVerticalInsetX,
+                                       designtokens::knobVerticalInsetY));
         }
         else if (style == MacroSixKnobStyle::Rotary)
         {
@@ -630,7 +659,8 @@ public:
             else if (rotaryAlign == RotaryAlign::Right)
                 area = r.withLeft(r.getRight() - juce::jmax(1, diameter));
 
-            slider.setBounds(area.reduced(2, 0));
+            slider.setBounds(area.reduced(designtokens::knobRotaryInsetX,
+                                          designtokens::knobRotaryInsetY));
 
             // The caption belongs to its circle. At the row edges it starts at
             // the circle and grows inward, so it never leaves the content area.
@@ -654,14 +684,19 @@ public:
         }
         else
         {
-            r.reduce(2, 4);
-            slider.setBounds(r.removeFromTop(30));
+            const int horizontalInset = fullWidthTrack
+                                            ? 0
+                                            : designtokens::knobHorizontalInsetX;
+            r.reduce(horizontalInset, designtokens::knobHorizontalInsetY);
+            slider.setBounds(r.removeFromTop(designtokens::knobHorizontalSliderHeight));
         }
 
         if (centreValueVisible)
         {
-            auto valueBounds = slider.getBounds().withSizeKeepingCentre(36, 16);
-            valueBounds.translate(0, -1);
+            auto valueBounds = slider.getBounds().withSizeKeepingCentre(
+                designtokens::knobCentreValueWidth,
+                designtokens::knobCentreValueHeight);
+            valueBounds.translate(0, designtokens::knobCentreValueOffsetY);
             centreValueLabel.setBounds(valueBounds);
         }
 
@@ -724,6 +759,7 @@ private:
     bool labelBelow = false;
     bool valueInLabel = false;
     bool valueBelow = false;
+    bool fullWidthTrack = false;
     bool valuesEnabled = true;
     bool dragging = false;
     bool rightShowing = false;
@@ -921,15 +957,15 @@ public:
         if (showLabel)
         {
             if (compact)
-                label.setBounds(r.removeFromTop(16));
+                label.setBounds(r.removeFromTop(designtokens::choiceLabelHeightCompact));
             else
-                label.setBounds(r.removeFromTop(18));
+                label.setBounds(r.removeFromTop(designtokens::choiceLabelHeight));
         }
 
         if (compact)
-            box.setBounds(r.removeFromTop(24));
+            box.setBounds(r.removeFromTop(designtokens::choiceBoxHeightCompact));
         else
-            box.setBounds(r.removeFromTop(28));
+            box.setBounds(r.removeFromTop(designtokens::choiceBoxHeight));
     }
 
     void setPopupScale(float scale) { box.popupScale = scale; }
@@ -975,7 +1011,7 @@ public:
         styleCaptionLabel(label);
         addAndMakeVisible(label);
 
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::Wash);
 
         if (auto* choice =
                 dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramID)))
@@ -1002,11 +1038,15 @@ public:
     {
         auto r = getLocalBounds();
         const int switchWidth = juce::jmin(
-            132, juce::roundToInt((float)r.getWidth() * 0.62f));
+            designtokens::toggleSwitchMaxWidth,
+            juce::roundToInt((float)r.getWidth()
+                             * designtokens::toggleSwitchWidthRatio));
         auto switchArea = showLabel ? r.removeFromRight(switchWidth) : r;
-        label.setBounds(r.withTrimmedRight(6));
+        label.setBounds(r.withTrimmedRight(designtokens::toggleLabelRightTrim));
         switchBounds = showLabel
-                           ? switchArea.withSizeKeepingCentre(switchArea.getWidth(), 20)
+                           ? switchArea.withSizeKeepingCentre(
+                                 switchArea.getWidth(),
+                                 designtokens::toggleSwitchHeight)
                            : switchArea;
     }
 
@@ -1018,12 +1058,22 @@ public:
         resized();
     }
 
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
+
     void paint(juce::Graphics& g) override
     {
         if (numChoices < 2)
             return;
 
         auto bounds = switchBounds;
+
+        if (isMouseOver())
+        {
+            g.setColour(roles::hoverWash());
+            g.fillRect(bounds);
+        }
+
         g.setColour(outline);
         g.drawRect(bounds, 1);
 
@@ -1038,7 +1088,8 @@ public:
         // Restrained toggle: active side is set in bold and marked with a 2px
         // underline instead of a filled block.
         const auto toggleHeight =
-            juce::jmin(13.0f, (float)getHeight() * 0.85f);
+            juce::jmin(designtokens::typography::toggleMax,
+                       (float)getHeight() * designtokens::typography::heightRatio);
         const auto normalFont = juce::Font(juce::FontOptions(toggleHeight));
         const auto boldFont =
             juce::Font(juce::FontOptions(toggleHeight, juce::Font::bold));
@@ -1209,7 +1260,7 @@ public:
                         const juce::String& paramID, bool shouldAscend)
         : ascending(shouldAscend)
     {
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
 
         if (auto* choice =
                 dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramID)))
@@ -1228,15 +1279,17 @@ public:
         }
     }
 
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
+
     void paint(juce::Graphics& g) override
     {
         auto bounds = getLocalBounds();
 
         if (dragging)
         {
-            // Pressed feedback only: no hover wash, so the icon behaves like
-            // a knob, which has no hover state either.
-            g.setColour(accent.withAlpha(0.12f));
+            // Pressed feedback; hover is the shared wash.
+            g.setColour(roles::selectionWash());
             g.fillRect(bounds);
         }
 
@@ -1307,7 +1360,7 @@ public:
         setSliderStyle(juce::Slider::LinearHorizontal);
         setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         setDoubleClickReturnValue(true, 0.0);
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::Drag);
         setInterceptsMouseClicks(true, false);
 
         const auto shapeID = paramID == "lfo2Curve" ? "lfo2Shape" : "lfoShape";
@@ -1337,8 +1390,8 @@ public:
             return;
 
         const bool active = isEnabled();
-        const auto frameColour = active ? outline : dimText.withAlpha(0.50f);
-        const auto iconColour = active ? accent : dimText.withAlpha(0.60f);
+        const auto frameColour = active ? roles::stroke() : roles::disabledStroke();
+        const auto iconColour = active ? roles::accentInk() : roles::disabledInk();
 
         g.setColour(frameColour);
         g.drawRect(r.reduced(0.5f), 1.0f);
@@ -1392,13 +1445,10 @@ public:
 
         // In the two dark themes the handle stays translucent but uses a
         // darker grey; only the light (Atari) theme keeps the pale block.
-        const auto handleFill = polytheme::activeTheme == 2
-                                    ? stylizeTextColour(
-                                          juce::Colour(0xffe4e4e4)).withAlpha(0.50f)
-                                    : dimText.withAlpha(0.50f);
+        const auto handleFill = roles::curveHandleFill();
         g.setColour(handleFill);
         g.fillRect(box);
-        g.setColour(outline.withAlpha(0.80f));
+        g.setColour(roles::faintStroke());
         g.drawRect(box, 1.0f);
 
         // No continuous handle line: mark only the top and bottom of the handle.
@@ -1436,8 +1486,7 @@ private:
 
         setEnabled(active);
         setInterceptsMouseClicks(active, false);
-        setMouseCursor(active ? juce::MouseCursor::PointingHandCursor
-                              : juce::MouseCursor::NormalCursor);
+        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::Drag);
         repaint();
     }
 
@@ -1458,7 +1507,7 @@ class MacroSixPushButton : public juce::Button
 public:
     explicit MacroSixPushButton(const juce::String& text) : juce::Button(text)
     {
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::LookAndFeel);
     }
 
     // Latched toggles in the title bar are only a word with an underline, so
@@ -1506,13 +1555,25 @@ public:
             });
     }
 
-    void paintButton(juce::Graphics& g, bool /*highlighted*/, bool /*down*/) override
+    void paintButton(juce::Graphics& g, bool highlighted, bool down) override
     {
         const auto r = getLocalBounds();
         const bool on = getToggleState();
 
+        if (down)
+        {
+            g.setColour(roles::pressedWash());
+            g.fillRect(r);
+        }
+        else if (highlighted)
+        {
+            g.setColour(roles::hoverWash());
+            g.fillRect(r);
+        }
+
         auto font = juce::Font(juce::FontOptions(
-            juce::jmin(15.0f, (float)getHeight() * 0.85f)));
+            juce::jmin(designtokens::typography::buttonMax,
+                       (float)getHeight() * designtokens::typography::heightRatio)));
 
         if (on && !calmText)
             font = font.boldened();
@@ -1636,9 +1697,7 @@ public:
         const float height = bar.getHeight() * norm;
 
         // Atari theme: use the same grey as the slider fill instead of black.
-        g.setColour(polytheme::activeTheme == 2
-                        ? stylizeTextColour(juce::Colour(0xffb3b3b3))
-                        : accent);
+        g.setColour(roles::meterFill());
         g.fillRect(bar.withTop(bar.getBottom() - height));
 
         if (clipHold > 0)
@@ -1701,7 +1760,7 @@ public:
                          const juce::String& paramID)
     {
         setClickingTogglesState(false);
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::LookAndFeel);
 
         if (auto* choice =
                 dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramID)))
@@ -1786,7 +1845,7 @@ public:
 
     MacroSixLinkLabel()
     {
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Underline);
         setJustificationType(juce::Justification::centredLeft);
     }
 
@@ -1927,7 +1986,8 @@ public:
         {
             const auto linkArea = linkLabel.getBounds();
             const auto linkBorder = linkLabel.getBorderSize();
-            const juce::Font linkFont(juce::FontOptions(13.0f));
+            const juce::Font linkFont { juce::FontOptions(
+                designtokens::typography::body) };
             const float textWidth = juce::GlyphArrangement::getStringWidth(
                 linkFont, linkLabel.getText());
 
@@ -1937,7 +1997,8 @@ public:
         };
 
         title.setText(texts.title, juce::dontSendNotification);
-        title.setFont(juce::Font(juce::FontOptions(15.0f, juce::Font::bold)));
+        title.setFont(juce::Font(juce::FontOptions(
+            designtokens::typography::overlayTitle, juce::Font::bold)));
         title.setColour(juce::Label::textColourId, text);
         title.setJustificationType(juce::Justification::centredLeft);
         panel.addAndMakeVisible(title);
@@ -1955,7 +2016,7 @@ public:
         panel.addAndMakeVisible(folderCaption);
 
         hintLabel.setText(texts.hint, juce::dontSendNotification);
-        hintLabel.setFont(juce::Font(juce::FontOptions(13.0f)));
+        hintLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::body)));
         hintLabel.setColour(juce::Label::textColourId, dimText);
         hintLabel.setJustificationType(juce::Justification::centredLeft);
         panel.addAndMakeVisible(hintLabel);
@@ -1964,7 +2025,8 @@ public:
         // left-aligned while the reset button lines up with the right edge of
         // the "While Dragging" button above.
         styleHintLabel.setText(texts.themeHint, juce::dontSendNotification);
-        styleHintLabel.setFont(juce::Font(juce::FontOptions(12.0f)));
+        styleHintLabel.setFont(juce::Font(juce::FontOptions(
+            designtokens::typography::valueCompact)));
         styleHintLabel.setColour(juce::Label::textColourId, dimText);
         styleHintLabel.setJustificationType(juce::Justification::centredLeft);
         panel.addAndMakeVisible(styleHintLabel);
@@ -2134,11 +2196,11 @@ public:
         closeButton.setColour(juce::TextButton::textColourOffId, text);
 
         versionLabel.setJustificationType(juce::Justification::centredLeft);
-        versionLabel.setFont(juce::Font(juce::FontOptions(13.0f)));
+        versionLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::body)));
         versionLabel.setColour(juce::Label::textColourId, dimText);
         panel.addAndMakeVisible(versionLabel);
 
-        linkLabel.setFont(juce::Font(juce::FontOptions(13.0f)));
+        linkLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::body)));
         linkLabel.setColour(juce::Label::textColourId, accent);
         linkLabel.setTooltip("Open project page");
         linkLabel.onClick = [this]
@@ -2151,7 +2213,7 @@ public:
         // Optional open-source credits under the project link. Hidden unless a
         // plugin supplies them, so the shared overlay stays generic.
         creditsTitle.setFont(
-            juce::Font(juce::FontOptions(11.0f, juce::Font::bold)));
+            juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
         creditsTitle.setColour(juce::Label::textColourId, accent);
         creditsTitle.setJustificationType(juce::Justification::centredLeft);
         creditsTitle.setInterceptsMouseClicks(false, false);
@@ -2160,7 +2222,8 @@ public:
 
         for (auto& line : creditLines)
         {
-            line.setFont(juce::Font(juce::FontOptions(12.0f)));
+            line.setFont(juce::Font(juce::FontOptions(
+                designtokens::typography::valueCompact)));
             line.setColour(juce::Label::textColourId, dimText);
             line.setJustificationType(juce::Justification::centredLeft);
             line.setInterceptsMouseClicks(false, false);
@@ -2295,7 +2358,7 @@ public:
         // While a colour slider is being dragged, leave the rest of the
         // editor undimmed so the change can be judged on the real UI.
         if (! adjustingStyle)
-            g.fillAll(juce::Colours::black.withAlpha(0.6f));
+            g.fillAll(roles::scrim());
     }
 
     void resized() override
@@ -2303,10 +2366,11 @@ public:
         constexpr float virtWidth = 520.0f;
         const float virtHeight = creditsVisible ? 680.0f : 580.0f;
 
-        // Same scale factor as the main page (1220 x 676), so the overlay
+        // Same scale factor as the main page (1220 x 696), so the overlay
         // grows and shrinks exactly with the editor content.
-        const float scale = juce::jmin((float)getWidth() / 1220.0f,
-                                       (float)getHeight() / 676.0f);
+        const float scale = juce::jmin(
+            (float)getWidth() / (float)designtokens::editorWidth,
+            (float)getHeight() / (float)designtokens::editorHeight);
         const int ox = juce::roundToInt(((float)getWidth() - virtWidth * scale) * 0.5f);
         const int oy = juce::roundToInt(((float)getHeight() - virtHeight * scale) * 0.5f);
 
@@ -2629,7 +2693,7 @@ public:
     ModSlotSwitch() : juce::Button("Mod slot enabled")
     {
         setClickingTogglesState(true);
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
     }
 
     // Compact bar for the master FX group in the title bar: the vertical bar
@@ -2640,8 +2704,14 @@ public:
         repaint();
     }
 
-    void paintButton(juce::Graphics& g, bool /*highlighted*/, bool /*down*/) override
+    void paintButton(juce::Graphics& g, bool highlighted, bool /*down*/) override
     {
+        if (highlighted)
+        {
+            g.setColour(roles::hoverWash());
+            g.fillRect(getLocalBounds());
+        }
+
         const auto r = getLocalBounds().toFloat();
         const float barWidth = juce::jmin(6.0f, r.getWidth());
         // Mod matrix rows keep their 1 px inset; the compact master FX bar
@@ -2657,9 +2727,9 @@ public:
         // On/off bars (master FX, mod matrix slots, overlay) use the accent
         // colour; the off state keeps the same hue at reduced alpha.
         if (getToggleState())
-            g.setColour(polytheme::accent);
+            g.setColour(roles::accentInk());
         else
-            g.setColour(polytheme::accent.withAlpha(0.35f));
+            g.setColour(roles::trackFill());
 
         g.fillRect(bar);
     }
@@ -2675,20 +2745,25 @@ class DashedAddButton : public juce::Component,
 public:
     DashedAddButton()
     {
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
     }
 
     std::function<void()> onClick;
+
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
 
     void paint(juce::Graphics& g) override
     {
         const auto r = getLocalBounds().toFloat().reduced(1.0f);
         const float dashes[] = { 6.0f, 4.0f };
 
-        // Dimmed palette tone, no hover change: the pointer must not alter the
-        // outline or the plus icon. Goes through the font/line styling so the
+        // Hover adds the shared wash; outline and plus icon stay unchanged.
+        fillHoverWash(g, *this);
+
+        // Dimmed palette tone. Goes through the font/line styling so the
         // placeholder follows a custom tint like the rest of the matrix.
-        g.setColour(stylizeTextColour(juce::Colour(0xffb3b3b3)));
+        g.setColour(roles::placeholderInk());
         g.drawDashedLine(juce::Line<float>(r.getTopLeft(), r.getTopRight()),
                          dashes, 2, 1.2f);
         g.drawDashedLine(juce::Line<float>(r.getTopRight(), r.getBottomRight()),
@@ -2723,7 +2798,7 @@ class SectionPageSwitch : public juce::Component
 public:
     SectionPageSwitch()
     {
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
     }
 
     void setPageCount(int count)
@@ -2748,7 +2823,7 @@ public:
         if (pageCount < 2)
             return 0.0f;
 
-        const juce::Font font(juce::FontOptions(11.0f, juce::Font::bold));
+        const juce::Font font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold));
         float totalWidth = pageGap * (float) (pageCount - 1);
 
         for (int i = 0; i < pageCount; ++i)
@@ -2764,12 +2839,17 @@ public:
 
     std::function<void(int)> onSelect;
 
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
+
     void paint(juce::Graphics& g) override
     {
         if (pageCount < 2)
             return;
 
-        const juce::Font font(juce::FontOptions(11.0f, juce::Font::bold));
+        fillHoverWash(g, *this);
+
+        const juce::Font font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold));
         g.setFont(font);
 
         struct PageGlyphs
@@ -2852,7 +2932,7 @@ class SectionTitleSwitch : public juce::Component
 public:
     SectionTitleSwitch()
     {
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
     }
 
     void setTitles(const juce::String& first, const juce::String& second)
@@ -2872,9 +2952,14 @@ public:
 
     std::function<void(int)> onSelect;
 
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
+
     void paint(juce::Graphics& g) override
     {
-        const juce::Font font(juce::FontOptions(11.0f, juce::Font::bold));
+        fillHoverWash(g, *this);
+
+        const juce::Font font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold));
         g.setFont(font);
         g.setColour(accent);
 
@@ -2953,17 +3038,22 @@ public:
     explicit SeqStepLight(std::function<int()> stepProvider)
         : getStep(std::move(stepProvider))
     {
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
         startTimerHz(30);
     }
 
     ~SeqStepLight() override { stopTimer(); }
+
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
 
     std::function<bool(int)> isStepEnabled;
     std::function<void(int)> onStepClicked;
 
     void paint(juce::Graphics& g) override
     {
+        fillHoverWash(g, *this);
+
         const int count = 5;
         const int cellWidth = getWidth() / count;
         const int size = juce::jmin(10, juce::jmax(6, cellWidth - 8));
@@ -2982,10 +3072,7 @@ public:
             {
                 // Skipped step: pale grey on the light panel, a darker grey on
                 // the dark ones so it stays below the active accent.
-                const bool darkPanel = background.getPerceivedBrightness() < 0.5f;
-                g.setColour(darkPanel
-                                ? stylizeTextColour(juce::Colour(0xff2b2b2b))
-                                : stylizeTextColour(juce::Colour(0xffe4e4e4)));
+                g.setColour(roles::stepOffFill());
                 g.fillRect(box);
             }
             else if (i == active)
@@ -3241,13 +3328,16 @@ public:
         : CustomComponent(true), info(modelInfo), uiScale(scale),
           nameWidth(nameWidth)
     {
+        interaction::declare(*this, interaction::Cursor::Arrow,
+                             interaction::Hover::Wash);
     }
 
     void getIdealSize(int& width, int& height) override
     {
         const int pad = juce::roundToInt(12.0f * uiScale);
         const int namePixels = juce::roundToInt(nameWidth * uiScale);
-        const juce::Font font(juce::FontOptions(16.0f * uiScale));
+        const juce::Font font(
+            juce::FontOptions(designtokens::typography::popupItem * uiScale));
         const int descPixels = juce::roundToInt(
             juce::GlyphArrangement::getStringWidth(font, info.description));
 
@@ -3260,7 +3350,7 @@ public:
     void paint(juce::Graphics& g) override
     {
         if (isMouseOver())
-            g.fillAll(accent.withAlpha(0.15f));
+            g.fillAll(roles::accentWash());
 
         const int pad = juce::roundToInt(12.0f * uiScale);
         const int namePixels = juce::roundToInt(nameWidth * uiScale);
@@ -3284,12 +3374,14 @@ public:
         }
 
         g.setColour(text);
-        g.setFont(juce::Font(juce::FontOptions(16.0f * uiScale, juce::Font::bold)));
+        g.setFont(juce::Font(juce::FontOptions(
+            designtokens::typography::popupItem * uiScale, juce::Font::bold)));
         g.drawText(info.name, pad + nameOffset, 0, namePixels, getHeight(),
                    juce::Justification::centredLeft);
 
         g.setColour(dimText);
-        g.setFont(juce::Font(juce::FontOptions(16.0f * uiScale)));
+        g.setFont(juce::Font(juce::FontOptions(
+            designtokens::typography::popupItem * uiScale)));
         g.drawFittedText(info.description, pad + nameOffset + namePixels, 0,
                          getWidth() - pad * 2 - namePixels - nameOffset, getHeight(),
                          juce::Justification::centredLeft, 1, 0.9f);

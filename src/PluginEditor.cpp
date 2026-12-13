@@ -3,19 +3,53 @@
 #include "BinaryData.h"
 
 #include "ui/ScopeComponent.h"
+#include "ui/UiColumnPlan.h"
 
 #include "core/ModelCatalog.h"
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <typeinfo>
 
 using namespace polytheme;
 using ScopeComponent = polyui::ScopeComponentT<MacroSixAudioProcessor>;
 
 namespace
 {
-// GUI style is global to the editor but stored per theme; presets must not
-// carry any of it.
+// --- Layout dump helpers ---------------------------------------------------
+juce::Rectangle<int> layoutFrameOf(const juce::var& value)
+{
+    if (auto* obj = value.getDynamicObject())
+        if (auto* frame = obj->getProperty("frame").getDynamicObject())
+            return { (int) frame->getProperty("x"),
+                     (int) frame->getProperty("y"),
+                     (int) frame->getProperty("w"),
+                     (int) frame->getProperty("h") };
+
+    return {};
+}
+
+juce::String componentTypeName(const juce::Component& component)
+{
+    juce::String name(typeid(component).name());
+
+    if (name.startsWith("class "))
+        name = name.substring(6);
+    else if (name.startsWith("struct "))
+        name = name.substring(7);
+
+    // MSVC fallback: ".?AVMacroSixToggle@polyui@@".
+    if (name.startsWith(".?AV"))
+    {
+        name = name.substring(4);
+        name = name.upToFirstOccurrenceOf("@", false, false);
+    }
+
+    return name;
+}
+
+// Keeps presets free of per-theme GUI styling.
 void removePerThemeStyleProperties(juce::ValueTree& state)
 {
     for (int i = 0; i < 4; ++i)
@@ -75,22 +109,25 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
 
     titleLabel.setText("KLANG", juce::dontSendNotification);
-    titleLabel.setFont(juce::Font(juce::FontOptions(26.0f, juce::Font::bold)));
+    titleLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::display,
+                                                    juce::Font::bold)));
     titleLabel.setColour(juce::Label::textColourId, text);
     titleLabel.setJustificationType(juce::Justification::centredLeft);
     titleLabel.setInterceptsMouseClicks(true, false);
-    titleLabel.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    polyui::interaction::declare(titleLabel, polyui::interaction::Cursor::Hand,
+                                 polyui::interaction::Hover::None);
     titleLabel.setTooltip("Click to change theme");
     titleLabel.onClick = [this] { toggleTheme(); };
     content.addAndMakeVisible(titleLabel);
 
     subtitleLabel.setText("Mutable Instrument OSC+Surge Filter",
                           juce::dontSendNotification);
-    subtitleLabel.setFont(juce::Font(juce::FontOptions(12.0f)));
+    subtitleLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::subtitle)));
     subtitleLabel.setColour(juce::Label::textColourId, dimText);
     subtitleLabel.setJustificationType(juce::Justification::centredLeft);
     subtitleLabel.setInterceptsMouseClicks(true, false);
-    subtitleLabel.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    polyui::interaction::declare(subtitleLabel, polyui::interaction::Cursor::Hand,
+                                 polyui::interaction::Hover::None);
     subtitleLabel.setTooltip("Click to change theme");
     subtitleLabel.onClick = [this] { toggleTheme(); };
     content.addAndMakeVisible(subtitleLabel);
@@ -147,7 +184,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     {
         button.setTooltip(tip);
         button.setColour(juce::TextButton::buttonColourId, control);
-        button.setColour(juce::TextButton::buttonOnColourId, accent.withAlpha(0.3f));
+        button.setColour(juce::TextButton::buttonOnColourId, roles::editorSelection());
         button.setColour(juce::TextButton::textColourOffId, accent);
         button.setColour(juce::TextButton::textColourOnId, text);
         button.setColour(juce::ComboBox::outlineColourId, outline);
@@ -365,12 +402,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     macroSpec.id = "macroOsc";
     macroSpec.title = ""; // the title switch occupies the title line
     macroSpec.height = 436;
-    macroSpec.spaceAfterSectionTitle = 26;
+    macroSpec.contentTop = designtokens::contentTop;
     {
         UiNodeSpec n;
         n.type = "custom";
         n.componentId = "macroOscBody";
-        n.height = 436;
+        n.height = 436 - designtokens::contentTop;
         macroSpec.children.push_back(n);
     }
 
@@ -384,8 +421,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     };
     content.addAndMakeVisible(macroOscTitleSwitch);
 
-    modelDescriptionLabel.setJustificationType(juce::Justification::centredLeft);
-    modelDescriptionLabel.setFont(juce::Font(juce::FontOptions(11.0f)));
+    modelDescriptionLabel.setJustificationType(juce::Justification::topLeft);
+    modelDescriptionLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::description)));
+    // Two lines are always reserved, but the text may use both when needed.
+    // No horizontal squeezing; it wraps at word boundaries instead.
+    modelDescriptionLabel.setMinimumHorizontalScale(1.0f);
+    modelDescriptionLabel.setBorderSize(juce::BorderSize<int>(0));
     modelDescriptionLabel.setColour(juce::Label::textColourId, dimText);
     modelDescriptionLabel.setInterceptsMouseClicks(false, false);
     content.addAndMakeVisible(modelDescriptionLabel);
@@ -398,6 +439,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             macroKnobs[(size_t) i] = std::make_unique<MacroSixKnob>(
                 processor.apvts, ids[i], "", MacroSixKnobStyle::Horizontal);
             macroKnobs[(size_t) i]->setLabelVisible(false);
+            macroKnobs[(size_t) i]->setFullWidthTrack(true);
             content.addAndMakeVisible(*macroKnobs[(size_t) i]);
         }
     }
@@ -405,14 +447,14 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     for (int slot = 0; slot < 3; ++slot)
     {
         auto& title = macroSlotTitle[(size_t) slot];
-        title.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)));
+        title.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
         title.setColour(juce::Label::textColourId, accent);
         title.setJustificationType(juce::Justification::centredLeft);
         title.setInterceptsMouseClicks(false, false);
         content.addAndMakeVisible(title);
 
         auto& description = macroSlotDescription[(size_t) slot];
-        description.setFont(juce::Font(juce::FontOptions(11.0f)));
+        description.setFont(juce::Font(juce::FontOptions(designtokens::typography::description)));
         description.setColour(juce::Label::textColourId, dimText);
         description.setJustificationType(juce::Justification::centredLeft);
         description.setInterceptsMouseClicks(false, false);
@@ -422,6 +464,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     noiseKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "noiseLevel", "NOISE",
         MacroSixKnobStyle::Horizontal);
+    noiseKnob->setFullWidthTrack(true);
     content.addAndMakeVisible(*noiseKnob);
 
     noiseTiltKnob = std::make_unique<MacroSixKnob>(
@@ -438,13 +481,13 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     // macro slot titles. Drawn as its own label so the knob keeps its 28 px
     // footprint and the label can sit above it.
     noiseTiltCaption.setText("FILTER", juce::dontSendNotification);
-    noiseTiltCaption.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)));
+    noiseTiltCaption.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
     noiseTiltCaption.setColour(juce::Label::textColourId, accent);
     noiseTiltCaption.setJustificationType(juce::Justification::centredRight);
     noiseTiltCaption.setInterceptsMouseClicks(false, false);
     content.addAndMakeVisible(noiseTiltCaption);
 
-    noiseTiltValue.setFont(juce::Font(juce::FontOptions(10.0f)));
+    noiseTiltValue.setFont(juce::Font(juce::FontOptions(designtokens::typography::small)));
     noiseTiltValue.setColour(juce::Label::textColourId, text);
     noiseTiltValue.setJustificationType(juce::Justification::centred);
     noiseTiltValue.setInterceptsMouseClicks(false, false);
@@ -452,7 +495,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     content.addAndMakeVisible(noiseTiltValue);
 
     macroTuningLabel.setText("TUNING", juce::dontSendNotification);
-    macroTuningLabel.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)));
+    macroTuningLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
     macroTuningLabel.setColour(juce::Label::textColourId, accent);
     macroTuningLabel.setJustificationType(juce::Justification::centredLeft);
     macroTuningLabel.setInterceptsMouseClicks(false, false);
@@ -631,7 +674,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     {
         button.setTooltip(tip);
         button.setColour(juce::TextButton::buttonColourId, control);
-        button.setColour(juce::TextButton::buttonOnColourId, accent.withAlpha(0.3f));
+        button.setColour(juce::TextButton::buttonOnColourId, roles::editorSelection());
         button.setColour(juce::TextButton::textColourOffId, accent);
         button.setColour(juce::TextButton::textColourOnId, text);
         content.addAndMakeVisible(button);
@@ -702,6 +745,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     fxTitleButton.setDrawsBox(false);
     fxTitleButton.setBoldText(true);
 
+    // Text-only title that opens the master FX overlay: not obvious enough
+    // for the arrow cursor.
+    polyui::interaction::declare(fxTitleButton,
+                                 polyui::interaction::Cursor::Hand,
+                                 polyui::interaction::Hover::LookAndFeel);
+
     erButton.setCalmText(true);
     compButton.setCalmText(true);
     tapeButton.setCalmText(true);
@@ -758,7 +807,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auto setupHistoryCaption = [this](juce::Label& label, const juce::String& caption)
     {
         label.setText(caption, juce::dontSendNotification);
-        label.setFont(juce::Font(juce::FontOptions(9.0f)));
+        label.setFont(juce::Font(juce::FontOptions(designtokens::typography::micro)));
         label.setColour(juce::Label::textColourId, dimText);
         label.setJustificationType(juce::Justification::centred);
         label.setInterceptsMouseClicks(false, false);
@@ -1018,7 +1067,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                                 true);
         amt.setLookAndFeel(&squareLookAndFeel());
         amt.setColour(juce::Slider::backgroundColourId, outline);
-        amt.setColour(juce::Slider::trackColourId, accent.withAlpha(0.35f));
+        amt.setColour(juce::Slider::trackColourId, roles::trackFill());
         amt.setColour(juce::Slider::thumbColourId, accent);
         amt.setColour(juce::Slider::textBoxTextColourId, text);
         amt.setColour(juce::Slider::textBoxOutlineColourId,
@@ -1035,7 +1084,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         auto& valueLabel = modAmountValue[(size_t)i];
         valueLabel.setJustificationType(juce::Justification::centred);
         valueLabel.setColour(juce::Label::textColourId, text);
-        valueLabel.setFont(juce::Font(juce::FontOptions(12.0f)));
+        valueLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::valueCompact)));
         content.addAndMakeVisible(valueLabel);
 
         modAmountAttachment[(size_t)i] =
@@ -1151,7 +1200,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auto setupMiniHeader = [this](juce::Label& label, const juce::String& labelText)
     {
         label.setText(labelText, juce::dontSendNotification);
-        label.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)));
+        label.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
         label.setColour(juce::Label::textColourId, accent);
         label.setJustificationType(juce::Justification::centredLeft);
         content.addAndMakeVisible(label);
@@ -1166,7 +1215,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auto setupEgLabel = [this](juce::Label& label, const juce::String& labelText)
     {
         label.setText(labelText, juce::dontSendNotification);
-        label.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)));
+        label.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
         label.setColour(juce::Label::textColourId, accent);
         label.setJustificationType(juce::Justification::centredLeft);
         content.addAndMakeVisible(label);
@@ -1388,6 +1437,154 @@ MacroSixEditor::~MacroSixEditor()
         saveGuiState();
 }
 
+juce::var MacroSixEditor::dumpLayout() const
+{
+    std::vector<juce::var> all;
+
+    auto add = [&all](const std::unique_ptr<UiSectionBuilder>& section)
+    {
+        if (section != nullptr)
+            all.push_back(section->dumpLayout());
+    };
+
+    add(macroOscSection);
+    add(scopeSection);
+    add(filterSection);
+    add(filterModsSection);
+    add(filterEnvSection);
+    add(auxEnvSection);
+    add(ampEnvSection);
+    add(lfoSection);
+    add(lfo2Section);
+    add(modMatrixSection);
+    add(voicesSection);
+    add(voiceHoldSection);
+    add(glideSection);
+    add(ampSection);
+
+    std::sort(all.begin(), all.end(), [](const juce::var& a, const juce::var& b)
+    {
+        const auto ra = layoutFrameOf(a);
+        const auto rb = layoutFrameOf(b);
+        return ra.getX() != rb.getX() ? ra.getX() < rb.getX()
+                                      : ra.getY() < rb.getY();
+    });
+
+    std::vector<juce::var> visible;
+
+    for (const auto& entry : all)
+    {
+        auto* obj = entry.getDynamicObject();
+
+        if (obj != nullptr && (bool) obj->getProperty("visible")
+            && ! layoutFrameOf(entry).isEmpty())
+            visible.push_back(entry);
+    }
+
+    juce::Array<juce::var> columns;
+
+    for (size_t i = 0; i < visible.size();)
+    {
+        const auto firstFrame = layoutFrameOf(visible[i]);
+        const int x = firstFrame.getX();
+
+        juce::Array<juce::var> ids, heights, gaps;
+        int top = firstFrame.getY();
+        int bottom = firstFrame.getBottom();
+        int width = firstFrame.getWidth();
+        int previousBottom = 0;
+        bool first = true;
+
+        while (i < visible.size() && layoutFrameOf(visible[i]).getX() == x)
+        {
+            const auto& entry = visible[i];
+            const auto frame = layoutFrameOf(entry);
+            auto* obj = entry.getDynamicObject();
+
+            ids.add(obj->getProperty("id"));
+            heights.add(frame.getHeight());
+
+            if (! first)
+                gaps.add(frame.getY() - previousBottom);
+
+            previousBottom = frame.getBottom();
+            bottom = juce::jmax(bottom, frame.getBottom());
+            width = juce::jmax(width, frame.getWidth());
+            first = false;
+            ++i;
+        }
+
+        auto* column = new juce::DynamicObject();
+        column->setProperty("x", x);
+        column->setProperty("width", width);
+        column->setProperty("top", top);
+        column->setProperty("bottom", bottom);
+        column->setProperty("sections", ids);
+        column->setProperty("heights", heights);
+        column->setProperty("gaps", gaps);
+        columns.add(juce::var(column));
+    }
+
+    auto* root = new juce::DynamicObject();
+    juce::Array<juce::var> editor;
+    editor.add(getWidth());
+    editor.add(getHeight());
+    root->setProperty("editor", editor);
+    root->setProperty("theme", polytheme::activeTheme);
+    root->setProperty("schemaVersion", polyui::uiSchemaVersion);
+
+    juce::Array<juce::var> sections;
+    for (const auto& entry : visible)
+        sections.add(entry);
+
+    root->setProperty("sections", sections);
+    root->setProperty("columns", columns);
+    return juce::var(root);
+}
+
+juce::var MacroSixEditor::dumpInteraction() const
+{
+    juce::Array<juce::var> components;
+
+    std::function<void(const juce::Component&)> walk =
+        [&](const juce::Component& component)
+    {
+        auto* obj = new juce::DynamicObject();
+        obj->setProperty("type", componentTypeName(component));
+        obj->setProperty("name", component.getName());
+        obj->setProperty("visible", component.isVisible());
+        obj->setProperty("enabled", component.isEnabled());
+        obj->setProperty("standard",
+                         polyui::interaction::isStandardInteractive(component));
+        obj->setProperty("declared",
+                         polyui::interaction::isDeclared(component));
+        obj->setProperty("cursor",
+                         polyui::interaction::actualCursorName(component));
+        obj->setProperty("hover",
+                         polyui::interaction::hoverName(component));
+
+        const auto bounds = component.getBounds();
+        juce::Array<juce::var> rect;
+        rect.add(bounds.getX());
+        rect.add(bounds.getY());
+        rect.add(bounds.getWidth());
+        rect.add(bounds.getHeight());
+        obj->setProperty("bounds", rect);
+
+        components.add(juce::var(obj));
+
+        for (int i = 0; i < component.getNumChildComponents(); ++i)
+            if (auto* child = component.getChildComponent(i))
+                walk(*child);
+    };
+
+    walk(*this);
+
+    auto* root = new juce::DynamicObject();
+    root->setProperty("components", components);
+    return juce::var(root);
+}
+
 void MacroSixEditor::toggleTheme()
 {
     setTheme((currentTheme + 1) % polytheme::themeCount(), true);
@@ -1518,7 +1715,7 @@ void MacroSixEditor::applyTheme()
     titleLabel.setColour(juce::Label::textColourId, text);
     subtitleLabel.setColour(juce::Label::textColourId, dimText);
     const auto historyCaptionColour =
-        atariLook ? dimText : accent.withAlpha(0.75f);
+        atariLook ? dimText : roles::accentStrong();
     undoLabel.setColour(juce::Label::textColourId, historyCaptionColour);
     redoLabel.setColour(juce::Label::textColourId, historyCaptionColour);
 
@@ -1556,7 +1753,7 @@ void MacroSixEditor::applyTheme()
     lf.setColour(juce::PopupMenu::backgroundColourId, control);
     lf.setColour(juce::PopupMenu::textColourId, text);
     lf.setColour(juce::PopupMenu::highlightedBackgroundColourId,
-                 accent.withAlpha(0.18f));
+                 roles::accentSubtle());
     lf.setColour(juce::PopupMenu::highlightedTextColourId, text);
     lf.setColour(juce::PopupMenu::headerTextColourId, dimText);
 
@@ -2280,7 +2477,6 @@ void MacroSixEditor::updateModelText()
 
     modelDescriptionLabel.setText(info.description,
                                   juce::dontSendNotification);
-
     if (info.family == OscFamily::Braids)
         macroKnobIndex = { 1, 2, -1 };
     else
@@ -2642,7 +2838,9 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
     const int x = frame.getX();
     const int w = frame.getWidth();
     const int top = frame.getY();
-    const int bottom = top + juce::jmax(0, macroOscSection->getSpec().height - 26);
+    // The custom node fills the section below the title band; its bottom is
+    // the frame bottom, so the tuning row stays anchored to the frame edge.
+    const int bottom = frame.getY() + frame.getHeight();
 
     int y = top;
 
@@ -2653,8 +2851,11 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
     nextModelButton.setBounds(x + w - 28, y, 26, 28);
     y += 32;
 
-    modelDescriptionLabel.setBounds(x, y, w, 34);
-    y += 38;
+    // Fixed slot: two lines of height are always reserved, so a model change
+    // cannot move the controls below. The text wraps to the second line only
+    // when it does not fit on one.
+    modelDescriptionLabel.setBounds(x, y, w, designtokens::descriptionHeight);
+    y += designtokens::descriptionAdvance;
 
     const bool threeKnobs = macroFamily == (int)OscFamily::Plaits;
 
@@ -2732,14 +2933,25 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
     modDestHeader.setText(headerText(1, "DEST"), juce::dontSendNotification);
     modAmountHeader.setText(headerText(2, "AMOUNT"), juce::dontSendNotification);
 
-    // Content spans the same 200 px as the dropdown sections (12 px inset each side).
-    // Wide dropdowns, then a short gap and the amount knob right at the inner
-    // edge of the frame.
-    modSourceHeader.setBounds(x, y + 32, 78, 14);
-    modDestHeader.setBounds(x + 82, y + 32, 78, 14);
-    // Right aligned so the final T ends where the circle ends; the label box
-    // extends a few pixels past the content edge to cancel the side bearing.
-    modAmountHeader.setBounds(x + 139, y + 32, 62, 14);
+    // Content spans the same 200 px as the dropdown sections. One grid for the
+    // whole row: switch flush left, two equal dropdowns, amount knob flush
+    // right. This keeps all three controls on the content edges.
+    const int contentW = frame.getWidth();
+    const int switchW = 6;
+    const int switchGap = 4;
+    const int amountW = 24;
+    const int amountX = x + contentW - amountW;
+    const int sourceX = x + switchW + switchGap;
+    const int gapSourceDest = 6;
+    const int gapDestAmount = 8;
+    const int dropdownW =
+        (amountX - sourceX - gapSourceDest - gapDestAmount) / 2;
+    const int destX = sourceX + dropdownW + gapSourceDest;
+
+    modSourceHeader.setBounds(sourceX, y + 32, dropdownW, 14);
+    modDestHeader.setBounds(destX, y + 32, dropdownW, 14);
+    // Right aligned at the content edge, above the amount knob.
+    modAmountHeader.setBounds(x + contentW - 62, y + 32, 62, 14);
 
     const int totalPages =
         (kModSlotCount + kModPageSize - 1) / kModPageSize;
@@ -2778,13 +2990,11 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
 
         const int row = i - firstSlot;
         const int rowY = y + 50 + row * 42;
-        // 8 px from the frame to the switch, 4 px to SOURCE. The free space
-        // comes from the gap in front of the amount knob.
-        slotSwitch.setBounds(x - 4, rowY, 6, 28);
-        src.setBounds(x + 6, rowY, 78, 28);
-        dst.setBounds(x + 88, rowY, 78, 28);
-        amt.setBounds(x + 172, rowY + 3, 24, 24);
-        value.setBounds(x + 162, rowY + 30, 40, 12);
+        slotSwitch.setBounds(x, rowY, switchW, 28);
+        src.setBounds(sourceX, rowY, dropdownW, 28);
+        dst.setBounds(destX, rowY, dropdownW, 28);
+        amt.setBounds(amountX, rowY + 3, amountW, 24);
+        value.setBounds(amountX + amountW - 40, rowY + 30, 40, 12);
     }
 
     // Only the last page can offer another row, and only while it has space.
@@ -3047,49 +3257,108 @@ void MacroSixEditor::resized()
     presetSaveAsButton.setBounds(presetSaveX + presetSaveWidth + presetGap, 18,
                                  presetSaveAsWidth, 28);
 
-    // ---- TOS grid: five columns, every frame runs down to y = 702 ----
-    if (glideSection != nullptr)
-        glideSection->layout({ 978, 452, 224, glideSection->getSpec().height });
+    // ---- Five-column plan: the only place that assigns section y and height ----
+    constexpr int colTop = designtokens::headerHeight;
+    constexpr int colBottom = designtokens::columnBottom;
+    constexpr int colGap = designtokens::sectionGap;
 
+    auto contentSlot = [](polyui::UiSectionBuilder* section, int flex = 0)
+    {
+        polyui::ColumnSection slot;
+        slot.section = section;
+        slot.kind = polyui::ColumnSection::Kind::Content;
+        slot.contentTop = designtokens::contentTop;
+        slot.contentBottom = designtokens::contentBottom;
+        slot.flex = flex;
+        return slot;
+    };
 
-    // ---- Column 1: oscillator (ui/macroOsc.json + ui/scope.json) ----
+    auto canvasSlot = [](polyui::UiSectionBuilder* section, int minHeight,
+                         int flex = 0, int contentTop = 0)
+    {
+        polyui::ColumnSection slot;
+        slot.section = section;
+        slot.kind = polyui::ColumnSection::Kind::Canvas;
+        slot.contentTop = contentTop;
+        slot.contentBottom = 0;
+        slot.minHeight = minHeight;
+        slot.flex = flex;
+        return slot;
+    };
+
+    auto fixedSlot = [](polyui::UiSectionBuilder* section, int height)
+    {
+        polyui::ColumnSection slot;
+        slot.section = section;
+        slot.kind = polyui::ColumnSection::Kind::Fixed;
+        slot.contentTop = designtokens::contentTop;
+        slot.contentBottom = 0;
+        slot.fixedHeight = height;
+        return slot;
+    };
+
+    auto titleSwitchBounds = [](juce::Rectangle<int> frame)
+    {
+        return juce::Rectangle<int>(
+            frame.getX() + designtokens::titleInsetX,
+            frame.getY() + designtokens::titleSwitchInsetY,
+            frame.getWidth() - 2 * designtokens::titleInsetX, 14);
+    };
+
+    polyui::ColumnPlan column1 { 18, colTop, colBottom, colGap, {
+        fixedSlot(macroOscSection.get(), 436),
+        canvasSlot(scopeSection.get(), 100, 1, 0) } };
+    polyui::layoutColumn(column1);
+
+    polyui::ColumnPlan column2 { 258, colTop, colBottom, colGap, {
+        contentSlot(filterSection.get()),
+        contentSlot(filterModsSection.get(), 1) } };
+    polyui::layoutColumn(column2);
+
+    polyui::ColumnPlan column3 { 498, colTop, colBottom, colGap, {
+        contentSlot(filterEnvSection.get()),
+        contentSlot(ampEnvSection.get()) } };
+    polyui::layoutColumn(column3);
+
+    polyui::ColumnPlan column4 { lfoColumnX, colTop, colBottom, colGap, {
+        contentSlot(lfoSection.get()),
+        canvasSlot(modMatrixSection.get(), 200, 1) } };
+    polyui::layoutColumn(column4);
+
+    polyui::ColumnPlan column5 { voicesColumnX, colTop, colBottom, colGap, {
+        contentSlot(voicesSection.get()),
+        contentSlot(voiceHoldSection.get()),
+        contentSlot(glideSection.get()),
+        contentSlot(ampSection.get(), 1) } };
+    polyui::layoutColumn(column5);
+
+    // The alternate envelope/LFO views share the primary slot.
+    if (auxEnvSection != nullptr && filterEnvSection != nullptr)
+        auxEnvSection->layout(filterEnvSection->getFrameBounds(),
+                              designtokens::contentTop);
+
+    if (lfo2Section != nullptr && lfoSection != nullptr)
+        lfo2Section->layout(lfoSection->getFrameBounds(),
+                            designtokens::contentTop);
+
     if (macroOscSection != nullptr)
-        macroOscSection->layout({ 18, 64, 224, macroOscSection->getSpec().height });
+        macroOscTitleSwitch.setBounds(
+            titleSwitchBounds(macroOscSection->getFrameBounds()));
 
-    macroOscTitleSwitch.setBounds(28, 69, 204, 14);
-
-    if (scopeSection != nullptr)
-        scopeSection->layout({ 18, macroOscSection != nullptr ? macroOscSection->getSpec().height + 80 : 456,
-                               224, scopeSection->getSpec().height });
-
-    // ---- Column 2: filter (frame and controls come from ui/filter.json) ----
-    if (filterSection != nullptr)
-        filterSection->layout({ 258, 64, 224, filterSection->getSpec().height });
-
-
-    if (filterModsSection != nullptr)
-        filterModsSection->layout({ 258, 364, 224, filterModsSection->getSpec().height });
-
-    // ---- Column 3: envelopes (ui/filterEnv.json + ui/ampEnv.json) ----
     if (filterEnvSection != nullptr)
-        filterEnvSection->layout({ 498, 64, 224, filterEnvSection->getSpec().height });
+        filterEnvTitleSwitch.setBounds(
+            titleSwitchBounds(filterEnvSection->getFrameBounds()));
 
-    if (auxEnvSection != nullptr)
-        auxEnvSection->layout({ 498, 64, 224, auxEnvSection->getSpec().height });
-
-    filterEnvTitleSwitch.setBounds(508, 69, 204, 14);
+    if (lfoSection != nullptr)
+        lfoTitleSwitch.setBounds(titleSwitchBounds(lfoSection->getFrameBounds()));
 
     if (ampEnvSection != nullptr)
     {
-        const juce::Rectangle<int> ampEnvRect {
-            498, 392, 224, ampEnvSection->getSpec().height };
-        ampEnvSection->layout(ampEnvRect);
+        const auto ampEnvRect = ampEnvSection->getFrameBounds();
+        ampEnvTitleSwitch.setBounds(titleSwitchBounds(ampEnvRect));
 
-        ampEnvTitleSwitch.setBounds(ampEnvRect.getX() + 10, ampEnvRect.getY() + 5,
-                                    ampEnvRect.getWidth() - 20, 14);
-
-        const int innerX = ampEnvRect.getX() + 12;
-        const int innerW = ampEnvRect.getWidth() - 24;
+        const int innerX = ampEnvRect.getX() + designtokens::sectionInsetX;
+        const int innerW = ampEnvRect.getWidth() - 2 * designtokens::sectionInsetX;
         const int faderTop = ampEnvRect.getY() + 26;
         const int faderHeight = 146;
         const int cellWidth = innerW / 5;
@@ -3119,45 +3388,15 @@ void MacroSixEditor::resized()
             seqStrip->setBounds(innerX, faderTop, innerW, faderHeight);
     }
 
-    // ---- Column 4: LFO (ui/lfo.json) and mod matrix ----
-    lfoTitleSwitch.setBounds(748, 69, 204, 14);
-
     if (lfoSection != nullptr)
-    {
-        lfoSection->layout({ lfoColumnX, 64, sectionWidth,
-                             lfoSection->getSpec().height });
-
         if (auto* rate = lfoSection->getControlForParameter("lfoRate"))
             if (lfoDivisionKnob != nullptr)
                 lfoDivisionKnob->setBounds(rate->getBounds());
-    }
 
     if (lfo2Section != nullptr)
-    {
-        lfo2Section->layout({ lfoColumnX, 64, sectionWidth,
-                              lfo2Section->getSpec().height });
-
         if (auto* rate = lfo2Section->getControlForParameter("lfo2Rate"))
             if (lfo2DivisionKnob != nullptr)
                 lfo2DivisionKnob->setBounds(rate->getBounds());
-    }
-
-    if (modMatrixSection != nullptr)
-        modMatrixSection->layout({ lfoColumnX, 414, sectionWidth,
-                                   modMatrixSection->getSpec().height });
-
-    // ---- Column 5: voices, hold, amp ----
-    if (voicesSection != nullptr)
-        voicesSection->layout({ voicesColumnX, 64, sectionWidth,
-                                voicesSection->getSpec().height });
-
-    if (voiceHoldSection != nullptr)
-        voiceHoldSection->layout({ voicesColumnX, 366, sectionWidth,
-                                   voiceHoldSection->getSpec().height });
-
-    if (ampSection != nullptr)
-        ampSection->layout({ voicesColumnX, 548, sectionWidth,
-                             ampSection->getSpec().height });
 }
 
 

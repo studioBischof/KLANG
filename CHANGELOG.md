@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.0.0 - 2026-12-13
+
+First stable KLANG release.
+
+### Design system
+
+- Verbindliches Design-System (`DESIGN-SYSTEM.md`): Container-Baum,
+  Bänder (Titel/Inhalt/Fuß), Tokens, Rollen und Messregeln.
+- `shared/DesignTokens.h` als einzige Quelle für Abstände, Höhen und
+  Typografie; `shared/ui/UiColumnPlan.h` für Spalten/Stacks.
+- Sektionen einer Spalte sind gleich hoch und unten bündig; Sektionshöhen
+  ergeben sich aus Bändern und Zeilen statt aus freien `y`-Werten.
+- FILTER-Dropdown, rechte Spalte (VOICES/VOICE HOLD/GLIDE/AMP) und die
+  Unterkanten sind nach den Regeln ausgerichtet.
+- Overlay-Raster und -Typografie, Preset-Popup-Rollen und Settings-Skala
+  vereinheitlicht.
+- Abnahmeprotokoll: `docs/spacing-acceptance.md`, Messwerkzeuge
+  `tools/measure_spacing.py`, `tools/spacing_model.py` und
+  `KLANGRender --verify-layout`.
+
+### Release
+
+- Version 1.0.0; das Settings-Overlay zeigt sie als `v1.0`.
+- VST3-Code `Klng`, CID `ABCDEF019182FAEB426A726E4B6C6E67`.
+
 ## 0.1.0 - 2026-12-13
 
 First KLANG release: the merged successor of polyBraids and polyPlaits.

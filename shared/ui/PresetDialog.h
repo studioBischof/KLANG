@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "../UiTheme.h"
+#include "../DesignTokens.h"
 
 namespace polyui
 {
@@ -19,16 +20,19 @@ public:
         setWantsKeyboardFocus(true);
 
         title.setJustificationType(juce::Justification::centred);
-        title.setFont(juce::Font(juce::FontOptions(19.0f, juce::Font::bold)));
+        title.setFont(juce::Font(juce::FontOptions(
+            designtokens::typography::dialogTitle, juce::Font::bold)));
         addAndMakeVisible(title);
 
         message.setJustificationType(juce::Justification::centred);
-        message.setFont(juce::Font(juce::FontOptions(15.0f)));
+        message.setFont(juce::Font(juce::FontOptions(
+            designtokens::typography::dialogBody)));
         addAndMakeVisible(message);
 
         nameEditor.setMultiLine(false);
         nameEditor.setReturnKeyStartsNewLine(false);
-        nameEditor.setFont(juce::Font(juce::FontOptions(15.0f)));
+        nameEditor.setFont(juce::Font(juce::FontOptions(
+            designtokens::typography::dialogBody)));
         nameEditor.setIndents(8, 5);
         nameEditor.onReturnKey = [this] { accept(); };
         nameEditor.onEscapeKey = [this] { cancel(); };
@@ -77,7 +81,8 @@ public:
         nameEditor.applyColourToAllText(text, true);
         nameEditor.setColour(juce::TextEditor::outlineColourId, outline);
         nameEditor.setColour(juce::TextEditor::focusedOutlineColourId, accent);
-        nameEditor.setColour(juce::TextEditor::highlightColourId, accent.withAlpha(0.3f));
+        nameEditor.setColour(juce::TextEditor::highlightColourId,
+                             polytheme::roles::editorSelection());
         nameEditor.setColour(juce::TextEditor::highlightedTextColourId, text);
         nameEditor.setColour(juce::CaretComponent::caretColourId, accent);
 
@@ -108,7 +113,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        g.fillAll(juce::Colours::black.withAlpha(0.6f));
+        g.fillAll(polytheme::roles::scrim());
 
         auto panel = panelBounds();
         g.setColour(background);

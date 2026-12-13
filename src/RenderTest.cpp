@@ -8,6 +8,292 @@
 #include <iostream>
 #include <vector>
 
+namespace
+{
+juce::Rectangle<int> layoutFrameOf(const juce::var& value)
+{
+    if (auto* obj = value.getDynamicObject())
+        if (auto* frame = obj->getProperty("frame").getDynamicObject())
+            return { (int) frame->getProperty("x"),
+                     (int) frame->getProperty("y"),
+                     (int) frame->getProperty("w"),
+                     (int) frame->getProperty("h") };
+
+    return {};
+}
+
+int verifyLayoutJson(const juce::var& dump, const juce::var& spec){
+    int errors = 0;
+    auto fail = [&errors](const juce::String& text)
+    {
+        std::cout << "  - " << text << "\n";
+        ++errors;
+    };
+
+    auto* d = dump.getDynamicObject();
+    auto* s = spec.getDynamicObject();
+
+    if (d == nullptr || s == nullptr)
+    {
+        fail("ungueltiges JSON");
+        return 1;
+    }
+
+    auto* dumpEditor = d->getProperty("editor").getArray();
+    auto* specEditor = s->getProperty("editor").getArray();
+
+    if (dumpEditor == nullptr || dumpEditor->size() < 2)
+    {
+        fail("Dump ohne editor");
+        return 1;
+    }
+
+    if (specEditor != nullptr && specEditor->size() >= 2)
+        if ((int) (*dumpEditor)[0] != (int) (*specEditor)[0]
+            || (int) (*dumpEditor)[1] != (int) (*specEditor)[1])
+            fail("editor: ist " + juce::String((int) (*dumpEditor)[0]) + "x"
+                 + juce::String((int) (*dumpEditor)[1]) + ", soll "
+                 + juce::String((int) (*specEditor)[0]) + "x"
+                 + juce::String((int) (*specEditor)[1]));
+
+    auto* sections = d->getProperty("sections").getArray();
+
+    if (sections == nullptr || sections->isEmpty())
+    {
+        fail("Dump ohne Sektionen");
+        return 1;
+    }
+
+    auto first = layoutFrameOf((*sections)[0]);
+    int top = first.getY();
+    int bottom = first.getBottom();
+    int left = first.getX();
+    int right = first.getRight();
+
+    for (const auto& value : *sections)
+    {
+        const auto frame = layoutFrameOf(value);
+        top = juce::jmin(top, frame.getY());
+        bottom = juce::jmax(bottom, frame.getBottom());
+        left = juce::jmin(left, frame.getX());
+        right = juce::jmax(right, frame.getRight());
+    }
+
+    auto checkInt = [&fail](const juce::String& name, int actual, int expected)
+    {
+        if (actual != expected)
+            fail(name + ": ist " + juce::String(actual) + ", soll "
+                 + juce::String(expected));
+    };
+
+    if (s->hasProperty("contentTop"))
+        checkInt("contentTop", top, (int) s->getProperty("contentTop"));
+
+    if (s->hasProperty("columnBottom"))
+        checkInt("columnBottom", bottom, (int) s->getProperty("columnBottom"));
+
+    if (s->hasProperty("outerMargin"))
+    {
+        const auto margin = s->getProperty("outerMargin");
+
+        if (auto* obj = margin.getDynamicObject())
+        {
+            checkInt("outerMargin.left", left, (int) obj->getProperty("left"));
+            checkInt("outerMargin.right", (int) (*dumpEditor)[0] - right,
+                     (int) obj->getProperty("right"));
+        }
+        else
+        {
+            checkInt("outerMargin.left", left, (int) margin);
+            checkInt("outerMargin.right", (int) (*dumpEditor)[0] - right,
+                     (int) margin);
+        }
+    }
+
+    auto* actualColumns = d->getProperty("columns").getArray();
+    auto* expectedColumns = s->getProperty("columns").getArray();
+
+    if (actualColumns == nullptr)
+    {
+        fail("Dump ohne Spalten");
+        return errors;
+    }
+
+    if (expectedColumns != nullptr)
+    {
+        if (actualColumns->size() != expectedColumns->size())
+            fail("Spalten: ist " + juce::String(actualColumns->size())
+                 + ", soll " + juce::String(expectedColumns->size()));
+
+        const int count = juce::jmin(actualColumns->size(), expectedColumns->size());
+
+        for (int i = 0; i < count; ++i)
+        {
+            auto* actual = (*actualColumns)[i].getDynamicObject();
+            auto* expected = (*expectedColumns)[i].getDynamicObject();
+
+            if (actual == nullptr || expected == nullptr)
+                continue;
+
+            const auto prefix = "Spalte " + juce::String(i + 1);
+
+            if (expected->hasProperty("x"))
+                checkInt(prefix + ".x", (int) actual->getProperty("x"),
+                         (int) expected->getProperty("x"));
+
+            if (expected->hasProperty("width"))
+                checkInt(prefix + ".width", (int) actual->getProperty("width"),
+                         (int) expected->getProperty("width"));
+
+            if (expected->hasProperty("bottom"))
+                checkInt(prefix + ".bottom", (int) actual->getProperty("bottom"),
+                         (int) expected->getProperty("bottom"));
+
+            auto* actualHeights = actual->getProperty("heights").getArray();
+            auto* expectedHeights = expected->getProperty("heights").getArray();
+
+            if (actualHeights != nullptr && expectedHeights != nullptr)
+            {
+                if (actualHeights->size() != expectedHeights->size())
+                {
+                    fail(prefix + ".heights: ist "
+                         + juce::String(actualHeights->size()) + ", soll "
+                         + juce::String(expectedHeights->size()));
+                }
+                else
+                {
+                    for (int j = 0; j < actualHeights->size(); ++j)
+                        checkInt(prefix + ".height" + juce::String(j + 1),
+                                 (int) (*actualHeights)[j],
+                                 (int) (*expectedHeights)[j]);
+                }
+            }
+
+            if (s->hasProperty("sectionGap"))
+            {
+                auto* actualGaps = actual->getProperty("gaps").getArray();
+
+                if (actualGaps != nullptr)
+                    for (int j = 0; j < actualGaps->size(); ++j)
+                        checkInt(prefix + ".gap" + juce::String(j + 1),
+                                 (int) (*actualGaps)[j],
+                                 (int) s->getProperty("sectionGap"));
+            }
+        }
+    }
+
+    if (errors == 0)
+        std::cout << "Layout OK: " << actualColumns->size() << " Spalten, "
+                  << sections->size() << " Sektionen, contentTop " << top
+                  << ", Unterkante " << bottom << ".\n";
+
+    return errors;
+}
+int auditInteraction(const juce::var& dump)
+{
+    int errors = 0;
+
+    auto fail = [&errors](const juce::String& text)
+    {
+        std::cout << "  - " << text << "\n";
+        ++errors;
+    };
+
+    auto* root = dump.getDynamicObject();
+    auto* items = root != nullptr ? root->getProperty("components").getArray()
+                                  : nullptr;
+
+    if (items == nullptr)
+    {
+        fail("Dump ohne components");
+        return 1;
+    }
+
+    int declaredCount = 0;
+    int standardCount = 0;
+    int handCount = 0;
+    std::vector<juce::String> declaredTypes;
+
+    for (const auto& value : *items)
+    {
+        auto* obj = value.getDynamicObject();
+
+        if (obj == nullptr)
+            continue;
+
+        const bool visible = (bool) obj->getProperty("visible");
+        const bool standard = (bool) obj->getProperty("standard");
+        const bool declared = (bool) obj->getProperty("declared");
+        const auto type = obj->getProperty("type").toString();
+        const auto cursor = obj->getProperty("cursor").toString();
+        const auto hover = obj->getProperty("hover").toString();
+
+        if (declared)
+        {
+            ++declaredCount;
+            declaredTypes.push_back(type);
+        }
+
+        if (standard)
+            ++standardCount;
+
+        if (cursor == "hand")
+            ++handCount;
+
+        if (! visible)
+            continue;
+
+        if (declared)
+        {
+            if (cursor != "arrow" && cursor != "hand")
+                fail(type + ": ungueltiger Cursor '" + cursor + "'");
+
+            if (hover != "none" && hover != "wash" && hover != "lookandfeel"
+                && hover != "drag" && hover != "underline")
+                fail(type + ": ungueltiger Hover '" + hover + "'");
+        }
+
+        if (standard && cursor == "hand" && ! declared)
+            fail(type + ": Hand auf Standard-Control ohne Deklaration");
+
+        if ((type.containsIgnoreCase("Slider") || type.containsIgnoreCase("Knob"))
+            && hover == "wash")
+            fail(type + ": Wash auf Drag-Control");
+
+        if (cursor == "hand" && hover == "drag")
+            fail(type + ": Hand + Drag widersprechen sich");
+    }
+
+    const char* required[] = {
+        "MacroSixToggle", "EnvelopeShapeButton", "LfoCurveSlider",
+        "MacroSixPushButton", "MacroSixLinkLabel",
+        "ModSlotSwitch", "DashedAddButton", "SectionPageSwitch",
+        "SectionTitleSwitch", "SeqStepLight", "ScopePathSwitch",
+        "ScopeComponent"
+    };
+
+    for (const auto* needle : required)
+    {
+        bool found = false;
+
+        for (const auto& type : declaredTypes)
+            if (type.contains(needle))
+                found = true;
+
+        if (! found)
+            fail(juce::String("nicht deklariert/gefunden: ") + needle);
+    }
+
+    std::cout << "Interaktion: " << declaredCount << " deklariert, "
+              << standardCount << " Standard, " << handCount << " Hand.\n";
+
+    if (errors == 0)
+        std::cout << "Interaktions-Audit OK.\n";
+
+    return errors;
+}
+} // namespace
+
 int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
@@ -76,6 +362,83 @@ int main(int argc, char** argv)
                   << " videoBackground=" << (int) polytheme::videoBackground
                   << " -> " << outFile.getFullPathName() << "\n";
         return 0;
+    }
+
+    // Development helper: dump or verify the section geometry. Usage:
+    //   KLANGRender --dump-layout   layout.json        [theme]
+    //   KLANGRender --verify-layout spacing-expect.json [theme]
+    if (argc > 1 && (juce::String(argv[1]) == "--dump-layout"
+                     || juce::String(argv[1]) == "--verify-layout"))
+    {
+        const bool verify = juce::String(argv[1]) == "--verify-layout";
+        const juce::String fileArg =
+            argc > 2 ? juce::String(argv[2])
+                     : (verify ? juce::String("spacing-expect.json")
+                               : juce::String("layout.json"));
+        const auto file =
+            juce::File::isAbsolutePath(fileArg)
+                ? juce::File(fileArg)
+                : juce::File::getCurrentWorkingDirectory().getChildFile(fileArg);
+
+        auto processor = std::make_unique<MacroSixAudioProcessor>();
+        auto editor = std::make_unique<MacroSixEditor>(*processor);
+        editor->setSize(1220, 696);
+        editor->setVisible(true);
+
+        const auto dump = editor->dumpLayout();
+
+        if (! verify)
+        {
+            file.deleteFile();
+            file.replaceWithText(juce::JSON::toString(dump, true));
+            std::cout << "layout theme=" << polytheme::activeTheme
+                      << " schema=" << polyui::uiSchemaVersion
+                      << " -> " << file.getFullPathName() << "\n";
+            return 0;
+        }
+
+        const auto spec = juce::JSON::parse(file);
+
+        if (spec.isVoid())
+        {
+            std::cerr << "Layout-Spec nicht lesbar: " << file.getFullPathName()
+                      << "\n";
+            return 2;
+        }
+
+        const int errors = verifyLayoutJson(dump, spec);
+        std::cout << (errors == 0
+                          ? juce::String("Ergebnis: OK\n")
+                          : "Ergebnis: " + juce::String(errors)
+                                + " Abweichung(en)\n");
+        return errors == 0 ? 0 : 1;
+    }
+
+    // Development helper: audit the declared cursor/hover policy.
+    //   KLANGRender --audit-interaction [interaction.json]
+    if (argc > 1 && juce::String(argv[1]) == "--audit-interaction")
+    {
+        auto processor = std::make_unique<MacroSixAudioProcessor>();
+        auto editor = std::make_unique<MacroSixEditor>(*processor);
+        editor->setSize(1220, 696);
+        editor->setVisible(true);
+
+        const auto dump = editor->dumpInteraction();
+
+        if (argc > 2)
+        {
+            const juce::String fileArg = argv[2];
+            const auto file =
+                juce::File::isAbsolutePath(fileArg)
+                    ? juce::File(fileArg)
+                    : juce::File::getCurrentWorkingDirectory().getChildFile(fileArg);
+            file.deleteFile();
+            file.replaceWithText(juce::JSON::toString(dump, true));
+            std::cout << "interaction -> " << file.getFullPathName() << "\n";
+        }
+
+        const int errors = auditInteraction(dump);
+        return errors == 0 ? 0 : 1;
     }
 
     const float cutoff = argc > 1 ? (float)std::atof(argv[1]) : 70.1f;

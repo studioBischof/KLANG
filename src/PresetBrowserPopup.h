@@ -8,6 +8,8 @@
 #include <vector>
 
 #include "UiTheme.h"
+#include "DesignTokens.h"
+#include "ui/UiInteraction.h"
 
 // Theme-aware replacement for the native juce::PopupMenu preset dropdown.
 //
@@ -152,8 +154,7 @@ public:
                          : juce::Rectangle<int>(x + thumbStartPosition, y + 2,
                                                 thumbSize, juce::jmax(2, height - 4));
 
-        g.setColour(accent.withAlpha(isMouseDown ? 0.85f
-                                                 : (isMouseOver ? 0.65f : 0.38f)));
+        g.setColour(polytheme::roles::scrollThumb(isMouseOver, isMouseDown));
         g.fillRect(thumb);
     }
 };
@@ -206,8 +207,8 @@ public:
         rightHighlight = -1;
 
         uiScale = juce::jlimit(0.75f, 2.5f, (float) anchorRect.getHeight() / 28.0f);
-        rowHeight = juce::jmax(18, scaled(26));
-        headerHeight = scaled(26);
+        rowHeight = juce::jmax(18, scaled(designtokens::presetPopup::rowH));
+        headerHeight = scaled(designtokens::presetPopup::headerH);
 
         for (auto* viewport : { &leftViewport, &rightViewport })
             viewport->setScrollBarThickness(juce::jmax(6, scaled(8)));
@@ -250,7 +251,8 @@ public:
 
         // The height is fixed when the popup opens so switching folders only
         // changes the right list, not the panel geometry.
-        const int maxHeight = juce::jmin(getHeight() - scaled(16), scaled(470));
+        const int maxHeight = juce::jmin(getHeight() - scaled(16),
+                                         scaled(designtokens::presetPopup::panelMaxH));
         const int leftHeight = (int) leftRows.size() * rowHeight;
         const int rightHeight = (int) rightRows.size() * rowHeight;
         const int desired = juce::jmax(leftHeight, rightHeight) + scaled(4)
@@ -303,7 +305,7 @@ public:
 
         // Soft drop shadow, panel fill, 1 px outline and the accent rule along
         // the top edge, matching the other in-editor popups.
-        g.setColour(juce::Colours::black.withAlpha(0.35f));
+        g.setColour(polytheme::roles::shadow());
         g.fillRect(panelRect.translated(0, scaled(2)).expanded(scaled(2), scaled(1)));
         g.setColour(background);
         g.fillRect(panelRect);
@@ -415,6 +417,9 @@ private:
         ColumnList(PresetBrowserPopup& ownerIn, int columnIn)
             : owner(ownerIn), column(columnIn)
         {
+            polyui::interaction::declare(
+                *this, polyui::interaction::Cursor::Arrow,
+                polyui::interaction::Hover::Wash);
         }
 
         void paint(juce::Graphics& g) override { owner.paintColumn(g, column); }
@@ -453,14 +458,16 @@ private:
 
     juce::Font rowFont(bool bold) const
     {
-        return juce::Font(juce::FontOptions(13.0f * uiScale,
-                                            bold ? juce::Font::bold
-                                                 : juce::Font::plain));
+        return juce::Font(juce::FontOptions(
+            designtokens::typography::popupRow * uiScale,
+            bold ? juce::Font::bold : juce::Font::plain));
     }
 
     juce::Font headerFont() const
     {
-        return juce::Font(juce::FontOptions(10.0f * uiScale, juce::Font::bold));
+        return juce::Font(juce::FontOptions(
+            designtokens::typography::popupHeader * uiScale,
+            juce::Font::bold));
     }
 
     // --- Row model ---------------------------------------------------------
@@ -849,18 +856,20 @@ private:
         if (getWidth() <= 0 || getHeight() <= 0)
             return;
 
-        const int margin = scaled(8);
-        const int gap = scaled(3);
+        const int margin = scaled(designtokens::presetPopup::margin);
+        const int gap = scaled(designtokens::presetPopup::gap);
         const auto area = getLocalBounds().reduced(margin);
 
         if (area.isEmpty())
             return;
 
-        int width = juce::jmax(anchorRect.getWidth(), scaled(460));
+        int width = juce::jmax(anchorRect.getWidth(),
+                               scaled(designtokens::presetPopup::panelW));
         width = juce::jmin(width, area.getWidth());
         width = juce::jmax(width, juce::jmin(anchorRect.getWidth(), area.getWidth()));
 
-        const int maxHeight = juce::jmin(area.getHeight(), scaled(470));
+        const int maxHeight = juce::jmin(area.getHeight(),
+                                         scaled(designtokens::presetPopup::panelMaxH));
         const int height = panelHeight > 0 ? juce::jmin(panelHeight, maxHeight)
                                            : juce::jmin(scaled(200), maxHeight);
 
@@ -944,7 +953,7 @@ private:
 
             if (isCurrentPreset || isSelectedFolder)
             {
-                g.setColour(accent.withAlpha(0.16f));
+                g.setColour(polytheme::roles::rowHover());
                 g.fillRect(bounds);
                 g.setColour(accent);
                 g.fillRect(bounds.getX(), bounds.getY(), scaled(2),
@@ -960,7 +969,8 @@ private:
             {
                 // Derived from the text colour so the row highlight stays
                 // visible on the light Atari ground as well.
-                g.setColour(text.withAlpha(highlighted ? 0.13f : 0.07f));
+                g.setColour(highlighted ? polytheme::roles::rowSelected()
+                                        : polytheme::roles::rowStripe());
                 g.fillRect(bounds);
             }
 

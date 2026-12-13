@@ -1,0 +1,619 @@
+# KLANG Design System — Document of Truth
+
+**Status:** verbindlich ab 13.12.2026
+**Geltungsbereich:** KLANG-Haupteditor, gemeinsame UI-Widgets, Overlays
+**Code-Wahrheit:** `KLANG/shared/DesignTokens.h` (Zahlen) und
+`KLANG/shared/UiTheme.h` (`polytheme::roles`, Farben)
+**Arbeitsauftrag/Migration:** `DESIGN-SPACING-BRIEFING.md`
+
+Dieses Dokument beschreibt die **Regeln**, nach denen KLANG aussieht und sich
+anfühlt. Es ist die Referenz, um einen Bug zu benennen: Ein Bug ist ein
+**Regelverstoß**, kein Geschmacksurteil. Wer einen Verstoß meldet, nennt
+Element, Kante, Richtung, Zielwert und Regel.
+
+---
+
+## 0. Wozu dieses Dokument
+
+Bisher wurden Abstände, Höhen, Schriftgrößen und Farben an vielen Stellen
+einzeln diskutiert. Dadurch entstanden Schleifen: dieselbe Beobachtung wurde
+mit unterschiedlichen Wörtern beschrieben, und jede Korrektur verschob eine
+andere Kante.
+
+Dieses Dokument beantwortet drei Fragen:
+
+1. **Welche Regel gilt?** (Prinzipien, Container, Bänder, Rollen)
+2. **Wo steht der Wert?** (Tokens, Rollen, Code)
+3. **Wie prüfe ich es?** (Messung, Dump, Snapshots)
+
+### Eine Quelle der Wahrheit
+
+| Ebene | Datei | Inhalt |
+|---|---|---|
+| Regeln | `DESIGN-SYSTEM.md` (dieses Dokument) | Prinzipien, Vokabular, Platzierung |
+| Zahlen | `KLANG/shared/DesignTokens.h` | Abstände, Höhen, Typografie |
+| Farben | `KLANG/shared/UiTheme.h` | Palette + `roles` |
+| Inhalt | `ui/*.json` | Sektionen, Nodes, Reihenfolge (keine Rahmenhöhe) |
+| Abnahme | `tools/measure_spacing.py`, `tools/spacing_model.py`, `KLANGRender --verify-layout` | Ist/Soll |
+
+Wenn zwei Quellen widersprechen, gewinnt in dieser Reihenfolge:
+**Code → Modell/Messung → Dokument → Screenshot.**
+Ein Screenshot ist nie eine Quelle, sondern ein Beweis.
+
+---
+
+## 1. Die sechs Prinzipien
+
+| # | Prinzip | Regel in einem Satz |
+|---|---|---|
+| P1 | **Container statt Koordinaten** | Jedes Element liegt in einem Container; Positionen entstehen aus Padding, Gap und Reihenfolge. |
+| P2 | **Tokens statt Zahlen** | Abstände, Höhen und Schriftgrößen kommen aus benannten Tokens; Rohwerte nur in der Token-Datei. |
+| P3 | **Natürliche Größe + Flex** | Jedes Kind hat eine natürliche Größe; Rest wird nach einem ausdrücklichen Gewicht verteilt. |
+| P4 | **Gemeinsame Bänder** | Jede Sektion hat Titelband, Inhaltsband und Fußband mit denselben Maßen. |
+| P5 | **Größe ist eine Summe** | Eine Höhe ist die Summe ihrer Bänder und Zeilen, nie ein frei gewählter Wert. |
+| P6 | **Ausnahmen sind benannt** | Sonderfälle stehen als Eigenschaft an der Sektion und sind dokumentiert. |
+| P7 | **Sichtbare Kanten** | Abstände werden zwischen sichtbaren Kanten gemessen (Tinte, Linie, Track, Rahmen), nie zwischen unsichtbaren Component-Bounds. |
+
+**Merksatz:** Nicht „dieser Pixel hier“, sondern „diese Kante nach dieser Regel“.
+
+---
+
+## 2. Der Container-Baum
+
+![Container-Baum](docs/assets/design/01-container-tree.png)
+
+```text
+Editor    Grid    5 Spalten · Rand 18 · Header 64 · Unterkante 678
+  Spalte  Stack   Sektionen untereinander · Gap 16 · ein Flex-Besitzer
+    Sektion Box   Titelband 32 · Inhalts-Stack · Fußband 14
+      Zeile Grid  gleiche Spalten · Gap aus Tokens · feste Höhe
+        Control   Knob · Choice · Toggle · Slider · Button
+```
+
+Es gibt unterhalb des Editors **keine absolute Positionierung**. Ein `y`-Wert
+außerhalb des Spaltenplans ist ein Bug.
+
+### Die Regeln R1–R6
+
+**R1 — Container.** Ein Element gehört genau einem Container. Ein Stack läuft
+von oben nach unten, ein Grid von links nach rechts. Keine Mischform.
+
+**R2 — Tokens.** Padding, Gap, Zeilenhöhe und Schriftgröße kommen aus
+`designtokens`. Ein lokaler Zahlenwert ist nur als benannte Ausnahme erlaubt.
+
+**R3 — Natürliche Größe + Flex.** Der Rest eines Containers wird nach Gewicht
+verteilt:
+
+```text
+free  = inner - sum(natural) - gap × (n − 1)
+share = free × weight / sum(weights)
+```
+
+Ohne Gewicht wird gleichmäßig verteilt. Standard ist `start`: Restluft bleibt
+am Ende, nicht zwischen den Kindern. Negativer Rest schrumpft; elastische
+Kinder haben eine Untergrenze.
+
+**R4 — Bänder.** Jede Sektion hat dieselben drei Bänder (siehe §4). Deshalb
+liegen die ersten Controls aller oben beginnenden Sektionen auf **y = 96**.
+
+**R5 — Summe.** `natural = contentTop + Σ(gap + rowHeight) + contentBottom`.
+Eine Sektion ist nie „zufällig“ 314 px hoch.
+
+**R6 — Ausnahmen.** Es gibt genau vier: Scope-Canvas, Macro-Body,
+Envelope-Fill, Overlay-Raster. Neue Ausnahmen brauchen einen Beschluss und
+einen Eintrag in §5.4.
+
+---
+
+## 3. Das Raster
+
+![Raster und Spalten](docs/assets/design/03-grid-columns.png)
+
+| Größe | Token | Wert |
+|---|---|---:|
+| Editor | `editorWidth` / `editorHeight` | 1220 × 696 |
+| Außenrand | `edgeMargin` | 18 |
+| Header | `headerHeight` | 64 |
+| Spaltenbreite | `columnWidth` | 224 |
+| Spaltenlücke | `columnGap` | 16 |
+| Unterkante | `columnBottom` | 678 |
+| Sektionslücke | `sectionGap` | 16 |
+| Innenabstand | `sectionInsetX` | 12 |
+| Inhaltsbreite | 224 − 2 × 12 | 200 |
+
+Der Außenrand ist **abgeleitet**, nicht gewählt:
+`(1220 − 5×224 − 4×16) / 2 = 18`.
+
+**Konsequenz für Bugmeldungen:** „Die Spalte ist 2 px zu weit links“ ist kein
+gültiger Auftrag, solange nicht klar ist, ob der Rand, die Spaltenbreite oder
+der Gap gemeint ist.
+
+**Sichtbare Kanten (P7).** Abstände werden zwischen **sichtbaren** Kanten
+gemessen: Glyphen-Tinte, Track-Linie, Rahmenstrich, sichtbare Control-Kante.
+Unsichtbare Component-Bounds und Padding sind keine Referenz. Das gilt für
+**alle** Abstände, nicht nur für Titel. Beispiel: Die SCOPE-Titel-Linie endet
+8 px vor der sichtbaren PRE-Tinte — nicht vor dem umgebenden Switch-Rechteck.
+
+---
+
+## 4. Die Sektion
+
+![Sektion und Bänder](docs/assets/design/02-section-bands.png)
+
+```text
+┌──────────────────────────────┐  y
+│ Titelband            32 px   │  Titeltext y 11…24 · Switch y 9…23
+├──────────────────────────────┤  y+32  ← Content-Linie
+│ Inhalts-Stack        *       │  Zeilen mit Token-Höhe und Gap
+├──────────────────────────────┤  y+h−14
+│ Fußband              14 px   │
+└──────────────────────────────┘  y+h
+```
+
+| Token | Wert | Bedeutung |
+|---|---:|---|
+| `contentTop` | 32 | Rahmen → erste Zeile |
+| `contentBottom` | 14 | letzte Zeile → Rahmen |
+| `titleInsetX` | 12 | Rahmen → Titeltext (gleich wie Inhalt) |
+| `titleInsetY` | 11 | Rahmen → Titeltext oben |
+| `titleTextHeight` | 13 | Titelzeile |
+| `titleRuleY` | 17 | Trennlinie |
+
+**Slack.** Restluft im Inhaltsband bleibt am unteren Rand. Sie wird nicht auf
+die Gaps verteilt und nicht zentriert. Die sichtbare Luft bis zur Unterkante
+ist `slack + contentBottom`.
+
+**Titel.** Der Sektionstitel wird nie durch einen Wert ersetzt. Er ist
+Kontext, nicht Zustand. Titel-Accessoires (SCOPE PRE/POST/LFO, Page-Switch)
+sitzen im selben Textband (y 11…24). Die Titel-Linie beginnt 8 px nach der
+sichtbaren Titel-Tinte und endet 8 px vor der sichtbaren Accessoire-Tinte.
+
+---
+
+## 5. Die Spalte
+
+### 5.1 Stack-Regel
+
+```text
+y = 64
+für jede Sektion: Rahmen = { x, y, 224, height }; y += height + 16
+letzte Unterkante = 678
+```
+
+### 5.2 Flex-Besitzer
+
+| Spalte | Sektionen | Flex | Begründung |
+|---|---|---|---|
+| 1 | macroOsc, scope | scope | Zeichenfläche wächst |
+| 2 | filter, filterMods | filterMods | untere Sektion, Luft unten |
+| 3 | filterEnv, ampEnv | keine (gleich) | gleiche Inhalte |
+| 4 | lfo, modMatrix | modMatrix | Zeichenfläche wächst |
+| 5 | voices, voiceHold, glide, amp | amp | untere Sektion |
+
+### 5.3 Zielhöhen
+
+| Spalte | Höhen | Summe + Gaps |
+|---|---|---:|
+| 1 | 436, 162 | 598 + 16 |
+| 2 | 290, 308 | 598 + 16 |
+| 3 | 299, 299 | 598 + 16 |
+| 4 | 316, 282 | 598 + 16 |
+| 5 | 290, 74, 86, 116 | 566 + 48 |
+
+### 5.4 Die vier Ausnahmen
+
+| Ausnahme | Wirkung | Begründung |
+|---|---|---|
+| **Scope-Canvas** | `contentTop = 0` | zeichnet bis unter die Titelzeile |
+| **Macro-Body** | eigenes Bottom-Anchoring | Body ist eine Komposition, kein Stack |
+| **Envelope-Fill** | `vSliderRow` 234 → 199, Min 180 | zwei gleiche Sektionen müssen 299 passen |
+| **Overlay-Raster** | eigenes Raster | andere Inhaltsdichte |
+
+**Bewusste Luft:** FILTER MODS hat 70 px Slack + 14 px Fußband = **84 px**.
+Das ist eine Entscheidung, kein Fehler. Wer sie ändern will, braucht einen
+Inhaltsbeschluss, keine Höhenänderung.
+
+---
+
+## 6. Die Zeile
+
+| Zeile | Token | Höhe | Innenleben |
+|---|---|---:|---|
+| Toggle | `rowToggle` | 28 | Text im Switch, 20 px hoch |
+| Choice | `rowChoice` | 28 | Box, Label optional 18 |
+| Choice mit Titel | `rowChoiceTitled` | 46 | 18 Label + 28 Box |
+| Slider | `rowSlider` | 42 | 18 Titel + 24 Track |
+| Knobs | `rowKnobs` | 64 | Kreis + 14 Label |
+| Titelzeile | `rowTitle` | 18 | Text, keine Control |
+
+**Grid-Regeln:**
+
+- `knobRow`: gleiche Spalten; Gap 6, bei drei Knobs 1.
+- `knobGrid`: 2 Spalten, Gap 6.
+- `vSliderRow`: 4 Fader + 3 Curve-Switches; Curve 22 × 40.
+- Alle Controls einer Zeile teilen Ober- und Unterkante.
+
+**Horizontale Ausrichtung:**
+
+- Horizontale Slider-Tracks laufen über die **volle Content-Breite** (200 px).
+  Der Thumb-Radius-Inset von JUCE wird entfernt; der Thumb wird an den Enden
+  innerhalb des Tracks geklemmt. Captions beginnen an derselben Content-Kante.
+- Der horizontale Thumb ist die rotierte Form des vertikalen Fader-Thumbs:
+  **11 × 18 px** (vertikal: 18 × 11 px).
+- Der Noise-Slider nutzt die volle Breite bis zum Tilt-Knopf.
+- Mod-Matrix-Zeile: Switch 6 px bündig links, 4 px Gap, zwei **gleich breite**
+  Dropdowns, 8 px Gap, Amount-Knob 24 px bündig rechts.
+
+---
+
+## 7. Text-Hierarchie und Platzierung
+
+![Text-Hierarchie](docs/assets/design/04-text-placement.png)
+
+### 7.1 Rollen
+
+| Rolle | Token | Wert | Verwendung |
+|---|---|---:|---|
+| Display | `display` | 26 bold | KLANG |
+| Subtitle | `subtitle` | 12 | Untertitel |
+| Heading | `heading` | 11 bold | Sektionstitel, Captions, Switches |
+| Description | `description` | 11 | erklärender Text |
+| Body | `body` | 13 | Werte, Popup-Zeilen, langer Text |
+| Value | `value` | 13 | Knob-Wert |
+| Value compact | `valueCompact` | 12 | Centre-Value, Mod-Betrag |
+| Small | `small` | 10 | Scope, dichte Metadaten |
+| Micro | `micro` | 9 | Undo/Redo |
+| Overlay-Titel | `overlayTitle` | 15 bold | Master-FX, Settings |
+| Dialog-Titel | `dialogTitle` | 19 bold | modaler Dialog |
+| Dialog-Text | `dialogBody` | 15 | Dialognachricht, Namensfeld |
+| Popup-Zeile | `popupRow` | 13 | Preset-Browser |
+| Popup-Header | `popupHeader` | 10 bold | Preset-Browser-Spalten |
+| Popup-Item | `popupItem` | 16 | Modell-Menü |
+
+### 7.2 Platzierungsregeln
+
+**T0 — Text folgt dem Layout.**
+Jeder Textslot hat eine feste Höhe und Zeilenanzahl. Textlänge, Modellwechsel
+und Drag-Werte dürfen keine Kante verschieben. Die Modellbeschreibung
+reserviert immer zwei Zeilen (34 px), wird aber als **eine Zeile** angezeigt;
+der Text wird darin eingepasst, nie zum Umbruch gezwungen.
+
+**T1 — Ein Slot pro Control.**
+Ein Control zeigt nie Caption und Wert gleichzeitig in zwei Zeilen. Beide
+teilen sich denselben Slot; der Wert übernimmt ihn, solange er gebraucht wird.
+
+**T2 — Rotary und vertikaler Fader: Caption unten.**
+Der Wert ersetzt die Caption beim Drag und im Rechtsklick-Zustand; danach
+kommt die Caption zurück. Realisiert über `setValueInLabel(true)` und
+`setLabelBelow(true)`.
+
+**T3 — Horizontaler Slider: Caption oben.**
+Der Wert ersetzt die Caption im selben Slot. Kein zweiter Textblock.
+
+**T4 — Choice und Toggle: Wert im Feld.**
+Die Caption steht separat (oben bzw. links); der Zustand steht im Control.
+Hier wird nichts ersetzt.
+
+**T5 — Centre Value: dauerhaft innen.**
+Nur für primäre diskrete Werte (Voices, Unison; Tuning nur abweichend von 0).
+Der Wert steht permanent in der Mitte, die Caption bleibt darunter.
+Realisiert über `setCentreValueVisible`.
+
+**T6 — Achsenlabels sind Captions.**
+A/D/S/R unter den Envelope-Fadern und PRE/POST/LFO im Scope sind Captions;
+beim Drag ersetzt der Wert das jeweilige Label.
+
+**T7 — Description ist kein Wert.**
+Erklärender Text steht unter Titel oder Caption, in `description` und
+`textMuted`. Er wird nie für einen Zustand verwendet.
+
+**T8 — Aktive Zustände.**
+Aktive Captions sind bold; aktive Switches/Buttons werden bold und mit einer
+2-px-Unterlinie markiert. Keine Füllfläche nur zur Markierung.
+
+**T9 — Modellbeschreibung: zwei Zeilen reserviert, oben beginnend.**
+Der Text unter dem OSC-Modell-Dropdown hat einen festen 34-px-Slot (zwei
+Zeilen), beginnt aber immer **oben** darin und wird nicht vertikal zentriert.
+Er bleibt einzeilig, wenn er passt, und nutzt bei Bedarf die zweite Zeile;
+kein horizontales Stauchen, kein Abschneiden.
+
+### 7.3 Warum diese Logik
+
+- Der Blick bleibt an einer Stelle: Control → Text darunter/darüber.
+- Werte erscheinen dort, wo der Nutzer gerade hinsieht, ohne das Layout zu
+  verschieben.
+- Captions bleiben stabil, damit das Panel nicht „springt“.
+- Die Ausnahme (Centre Value) ist an den Wert gebunden, nicht an den Typ.
+
+---
+
+## 8. Farbe und Füllung
+
+![Farbe und Füllung](docs/assets/design/06-colour-layers.png)
+
+### 8.1 Drei Ebenen
+
+1. **Palette:** 7 Basisrollen pro Theme. Nur hier stehen Hex-Werte.
+2. **Rollen:** abgeleitete Farben (Alpha, Theme-Ausnahmen).
+3. **Widgets:** fragen Rollen an. Kein `activeTheme`-Branch, kein Roh-Hex.
+
+### 8.2 Basis-Palette (Dark)
+
+| Rolle | Wert | Verwendung |
+|---|---|---|
+| `page` | `#1b1d22` | Seitenhintergrund |
+| `panel` | `#14161a` | Sektionen, Popups |
+| `control` | `#2a2e36` | Knobs, Combos, Buttons |
+| `text` | `#e8ecf2` | Primärtext |
+| `textMuted` | `#8a919e` | Sekundärtext |
+| `accent` | `#6fd6c0` | Captions, aktive Zustände |
+| `stroke` | `#3a3f4a` | Rahmen, Trennlinien |
+
+### 8.3 Abgeleitete Rollen
+
+| Rolle | Definition | Verwendung |
+|---|---|---|
+| `trackFill` | accent 35 % | Slider-Track, Off-Bars |
+| `selectionFill` | accent 25 % | Textauswahl, Highlight |
+| `editorSelection` | accent 30 % | Button-On |
+| `accentMuted` | accent 40 % | inaktive Scope-Modi |
+| `selectionWash` | accent 12 % | gedrückter Curve-Switch |
+| `accentWash` | accent 15 % | Popup-Hover |
+| `rowHover` | accent 16 % | Preset-Zeile unter der Maus |
+| `rowSelected` | text 13 % | markierte Preset-Zeile |
+| `rowStripe` | text 7 % | ruhige Preset-Zeile |
+| `scrollThumb` | accent 38/65/85 % | Scrollbar (ruhig/hover/drag) |
+| `accentSubtle` | accent 18 % | Menü-Highlight |
+| `accentStrong` | accent 75 % | Undo/Redo |
+| `hoverWash` | accent 10 % | Hover auf Custom-Controls |
+| `pressedWash` | accent 18 % | gedrückte Custom-Controls |
+| `disabledStroke` | textMuted 50 % | deaktivierte Rahmen |
+| `disabledInk` | textMuted 60 % | deaktivierte Icons |
+| `faintStroke` | stroke 80 % | Curve-Handle |
+| `scrim` | schwarz 60 % | Modal-Dim |
+| `shadow` | schwarz 35 % | Popup-Schatten |
+| `backdropWash` | page 62 % | Master-FX-Dim |
+
+**Theme-Ausnahmen** (`controlHighlight`, `sliderWell/Fill/Thumb/Marker`,
+`meterFill`, `curveHandleFill`, `placeholderInk`, `stepOffFill`) stehen
+ebenfalls in `roles`, damit kein Widget den Theme-Index kennen muss.
+
+### 8.4 Regeln
+
+1. Roh-Hex nur in `paletteFor()` und `roles`.
+2. `withAlpha` nur in `roles`.
+3. Kein `activeTheme`-Branch im Painting-Code.
+4. Themes ändern nur die 7 Basiswerte; Tint/Helligkeit wirken auf die Rollen.
+5. Ein neues Grau ist ein Bug, keine Lösung.
+
+---
+
+## 9. Maus und Hover
+
+![Maus und Hover](docs/assets/design/05-interaction.png)
+
+### 9.1 Cursor-Regel
+
+**Das Handsymbol ist die Ausnahme.** Es erscheint nur bei klickbaren Feldern,
+die man nicht schon an ihrer Form als klickbar erkennt.
+
+| Komponente | Cursor | Warum |
+|---|---|---|
+| Text-Button, Choice-Button, Segmented Toggle | Pfeil | sieht aus wie ein Button |
+| Slider, Knob, LFO-Curve, Fader | Pfeil | Drag-Control |
+| Envelope-Shape-Icon | Hand | Icon ohne Button-Rahmen |
+| Section-Page-Switch, Section-Title-Switch | Hand | Text/Namen als Klickziel |
+| Dashed-Add, Mod-Slot-Bar, Step-Lights | Hand | kleines, ungewöhnliches Ziel |
+| Scope-Modi, Text-Link | Hand | Text als Klickziel |
+| Text-Titel „FX:“ in der Kopfzeile | Hand | Text-only, öffnet das Overlay |
+| Titel/Untertitel (Fullscreen) | Hand | versteckte Funktion |
+
+### 9.2 Hover-Regel
+
+| Typ | Hover | Pressed |
+|---|---|---|
+| Standard-Button (TextButton) | `hoverWash` über der Button-Fläche | `pressedWash` |
+| Custom-Button (MacroSixPushButton) | `hoverWash` | `pressedWash` |
+| Segmented Toggle | `hoverWash` im Switch-Feld | aktive Seite bleibt bold/unterstrichen |
+| Custom-Klickziel (Seiten, Add, Steps) | `hoverWash`; Outline/Icon unverändert | aktiver Zustand |
+| Segmentierter Text (SCOPE PRE/POST/LFO) | `hoverWash` nur unter der Option, nicht über dem ganzen Feld | aktive Option bleibt bold/unterstrichen |
+| Drag-Control | **kein** Hover-Fill | Control bewegt sich |
+| Deaktiviert | **kein** Hover | – |
+
+**Regel:** Hover verändert nie die Geometrie, nie die Schriftgröße und nie die
+Bedeutung. Er fügt nur einen Wash hinzu oder hebt den aktiven Zustand hervor.
+
+### 9.3 Deklaration und Audit
+
+Jede eigene interaktive Klasse deklariert ihre Politik einmal im Konstruktor:
+
+```cpp
+interaction::declare(*this, interaction::Cursor::Hand,
+                     interaction::Hover::Wash);
+```
+
+Erlaubte Werte:
+
+| Cursor | Bedeutung |
+|---|---|
+| `Arrow` | Control sieht klickbar aus oder ist ein Drag-Control |
+| `Hand` | klickbares Ziel, das nicht offensichtlich ist |
+
+| Hover | Bedeutung |
+|---|---|
+| `None` | kein Hover (z. B. Scope-Fläche) |
+| `Wash` | gemeinsamer Akzent-Wash |
+| `LookAndFeel` | Standard-Button-Hover |
+| `Drag` | Drag-Control, kein Hover-Fill |
+| `Underline` | Text-Link |
+
+**Audit:**
+
+```powershell
+KLANGRender.exe --audit-interaction interaction.json
+```
+
+Der Audit läuft den Komponentenbaum ab und prüft:
+
+- Standard-Controls (Button, Slider, ComboBox, TextEditor) sind Pfeil, außer
+  sie sind ausdrücklich deklariert (z. B. ModSlotSwitch).
+- Slider/Knobs dürfen keinen `Wash` haben.
+- `Hand` + `Drag` ist ein Widerspruch.
+- Jede Pflichtklasse (Toggle, Shape-Icon, Curve, Push-Button, Link, Mod-Slot,
+  Add, Page-/Title-Switch, Step-Light, Scope) muss deklariert sein.
+
+Aktueller Stand: **63 deklariert, 185 Standard, 36 Hand, Exit 0.**
+Eine neue interaktive Klasse wird im Konstruktor deklariert **und** in die
+Pflichtliste in `RenderTest.cpp` aufgenommen.
+
+---
+
+## 10. Einen Bug richtig benennen
+
+![Bug benennen](docs/assets/design/07-bug-naming.png)
+
+### 10.1 Pflichtformat
+
+```text
+Element:   FILTER / filterType
+Kante:     Oberkante Control
+Richtung:  +4 px
+Zielwert:  96 absolut / 32 relativ
+Referenz:  sichtbare Content-Tinte, Spalte 2, Regel R4
+```
+
+Fehlt eine Angabe, wird **nicht** geändert. Nachfragen ist billiger als ein
+Rückbau. Zielwerte und Referenzen beziehen sich immer auf **sichtbare**
+Kanten (P7), nicht auf Component-Bounds.
+
+Die vollständigen Element-IDs und annotierten Grafiken stehen in
+`ELEMENT-REGISTER.md`.
+
+### 10.2 Beispiele
+
+| Beobachtung | Element | Kante | Richtung | Ziel | Regel |
+|---|---|---|---|---|---|
+| „Dropdown klebt am Titel“ | `filter.type` | `top` | +4 | 96 | R4 / contentTop |
+| „Spalte 3 endet zu tief“ | Spalte 3 | Unterkante | −18 | 678 | R3 / columnBottom |
+| „Wert und Caption doppelt“ | `filter.cutoff` | Textslot | einer statt zwei | Caption-Slot | T1 |
+| „Beschreibung springt beim Modellwechsel“ | `macroOsc.description` | Zeilenanzahl | fix 2 | 34 px / 2 Zeilen | T0 / T9 |
+| „Titel-Linie zu weit von PRE“ | `scope.title` | rechtes Linienende | +8 | 8 px vor PRE-Tinte | P7 / §4 |
+| „Hand auf Save“ | `header.save` | Cursor | Pfeil | NormalCursor | §9.1 |
+| „Kein Hover auf Seitenzahlen“ | PageSwitch | Hover | Wash | hoverWash | §9.2 |
+| „Grau zu dunkel“ | `textMuted` | Rolle | heller | Palette/Rolle | §8.4 |
+
+### 10.3 Entscheidungsbaum
+
+```text
+Beobachtung
+├─ Abstand, Kante, Höhe, Gap?        → Spaltenplan/Tokens (T3/T4)
+├─ Schriftgröße?                     → typography-Rolle (T8)
+├─ Wo steht Text?                    → §7 Platzierungsregel (T1–T8)
+├─ Farbe oder Füllung?               → roles (T8)
+├─ Cursor oder Hover?                → §9 (T8)
+└─ Verhalten, DSP, Preset?           → eigener Auftrag, nicht dieses System
+```
+
+### 10.4 Was ein Bug **nicht** ist
+
+- „Sieht unruhig aus“ ohne benannte Kante.
+- „Ein Pixel“ ohne Zielwert.
+- „Wie im Screenshot“ ohne Referenz auf eine Regel.
+- „Bei mir im DAW anders“ ohne Skalierungsangabe (1220 × 696, Skalierung 1,0).
+
+---
+
+## 11. Prüfen und abnehmen
+
+```powershell
+$klang = 'C:\Users\bjoern\Documents\OpenCode\KLANG'
+$cmake = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
+
+# Bauen
+& $cmake --build "$klang\build" --config Release --target KLANG_VST3
+& $cmake --build "$klang\build" --config Release --target KLANGRender
+
+# Reproduzierbare Snapshots (sichert gui-state.json)
+pwsh C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\render-snapshots.ps1
+
+# Zielgeometrie messen
+python C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\measure_spacing.py `
+  C:\Users\bjoern\Documents\OpenCode\polyMutable\docs\assets\klang-spacing-dark.png `
+  --expect C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\spacing-expect.json
+
+# Modell und Struktur
+python C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\spacing_model.py
+& "$klang\build\KLANGRender_artefacts\Release\KLANGRender.exe" `
+  --verify-layout C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\spacing-expect.json 0
+```
+
+**Regeln der Abnahme:**
+
+- Immer `--theme-snapshot` mit explizitem Theme 0/1/2.
+- `gui-state.json` vorher sichern (macht das Skript).
+- Nie gegen ein altes PNG messen.
+- Ein „sieht gut aus“ ist keine Abnahme; ein Diff ohne benannte Regel auch nicht.
+
+---
+
+## 12. Status und offene Punkte
+
+| Paket | Status | Inhalt |
+|---|---|---|
+| T1 | **erledigt** | Tokens, Typografie-Rollen, Farb-/Füllrollen; pixelidentisch |
+| T1b | **Policy umgesetzt** | Cursor-Regel + zentraler Hover; vollständiger Audit in T8 |
+| T2 | **erledigt** | `--dump-layout`, `--verify-layout`; Bild unverändert |
+| T3 | **erledigt** | Section-API: `contentTop`, Titel-Inset 12, Switch-Freiraum |
+| T4 | **erledigt** | Spaltenplan, Zielhöhen, gemeinsame Unterkante 678 |
+| T5 | **erledigt** | Schema 54, JSON ohne Rahmenhöhe, Altlasten |
+| T8 | **erledigt** | Overlay-Raster/-Typografie, Popup-Rollen, Settings-Skala 696 |
+| T9 | **Protokoll angelegt** | `docs/spacing-acceptance.md`; Hover-Sichtprüfung offen |
+
+**Aktueller Ist-Stand:** Die Zielgeometrie aus §5.3 ist erreicht;
+`measure_spacing.py --expect` und `--verify-layout` liefern **Exit 0**.
+Der alte Baseline-Stand (14 Abweichungen) ist abgelöst.
+
+**Einzige offene Designentscheidung:** FILTER MODS behält 84 px Luft. Wenn
+das stört, braucht es einen Inhaltsbeschluss (z. B. eine dritte Reglerzeile),
+keine Höhenänderung.
+
+**Offene Sichtprüfung:** Hover lässt sich nicht über einen statischen Snapshot
+abnehmen. Die zentrale Policy ist implementiert; die Prüfung im laufenden
+Editor (Dark/Inverse/Atari) steht als Teil von T9 aus. Das Abnahmeprotokoll
+liegt unter `docs/spacing-acceptance.md`.
+
+---
+
+## 13. Glossar
+
+| Begriff | Bedeutung |
+|---|---|
+| **Band** | fester vertikaler Abschnitt einer Sektion (Titel, Inhalt, Fuß) |
+| **Caption** | Name eines Controls (z. B. CUTOFF) |
+| **Content-Top** | Oberkante Rahmen → erste Zeile |
+| **Content-Bottom** | letzte Zeile → Unterkante Rahmen |
+| **Flex** | Gewicht, mit dem ein Kind Resthöhe aufnimmt |
+| **Fill** | Gewicht innerhalb einer Sektion (z. B. Envelope-Slider) |
+| **Slack** | Rest im Inhaltsband; bleibt unten |
+| **Canvas** | Sektion mit eigener Zeichenfläche |
+| **Slot** | Textposition eines Controls (Caption oder Wert) |
+| **Rolle** | benannte Farbe oder Schriftgröße, unabhängig vom Widget |
+| **Wash** | halbtransparente Farbfläche für Hover/Pressed |
+| **Obvious** | an der Form als klickbar erkennbar |
+| **Sichtbare Kante** | Kante, die der Nutzer sieht (Tinte, Linie, Track, Rahmen) — Referenz für jeden Abstand (P7) |
+
+---
+
+## 14. Änderungsregeln für dieses Dokument
+
+1. Eine neue Regel braucht ein Beispiel und eine Abnahme.
+2. Eine neue Ausnahme braucht einen Eintrag in §5.4 und einen Beschluss.
+3. Zahlen werden nie hier gepflegt, sondern in `DesignTokens.h`; dieses
+   Dokument nennt sie nur zur Orientierung.
+4. Abstände werden immer auf sichtbare Kanten bezogen (P7), nie auf
+   Component-Bounds.
+5. Wenn Code und Dokument abweichen, ist der Code falsch oder das Dokument
+   veraltet — beides wird sofort korrigiert, nicht ignoriert.
+
+**Merksatz:** Das Dokument erklärt, *warum* eine Kante dort ist. Der Code
+sagt, *wo* sie ist. Die Messung sagt, *ob* sie stimmt.

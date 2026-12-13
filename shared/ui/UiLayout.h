@@ -11,7 +11,7 @@ namespace polyui
 {
 
 // Bumped whenever the section schema changes in a breaking way.
-inline constexpr int uiSchemaVersion = 53;
+inline constexpr int uiSchemaVersion = 54;
 
 // Vocabulary
 //   section -> "title"    : the heading inside the section frame
@@ -38,8 +38,8 @@ struct UiSectionSpec
 {
     juce::String id;
     juce::String title;
-    int height = 264;
-    int spaceAfterSectionTitle = 44;   // distance from frame top to the first child
+    int height = 264;   // legacy: frame height comes from the column plan
+    int contentTop = 32;   // frame top to the first child (was spaceAfterSectionTitle)
     std::vector<UiNodeSpec> children;
 };
 
@@ -50,7 +50,7 @@ inline UiSectionSpec defaultVoicesSection()
     s.id = "voices";
     s.title = "VOICES";
     s.height = 286;
-    s.spaceAfterSectionTitle = 22;
+    s.contentTop = 32;
 
     auto add = [&s](UiNodeSpec n) { s.children.push_back(std::move(n)); };
 
@@ -115,7 +115,7 @@ inline UiSectionSpec defaultFilterSection()
     s.id = "filter";
     s.title = "FILTER";
     s.height = 284;
-    s.spaceAfterSectionTitle = 28;
+    s.contentTop = 32;
 
     auto add = [&s](UiNodeSpec n) { s.children.push_back(std::move(n)); };
 
@@ -139,7 +139,7 @@ inline UiSectionSpec defaultFilterEnvSection()
     // The title row is drawn by the FILTER ENVELOPE / AUX ENVELOPE switch.
     s.title = "";
     s.height = 304;
-    s.spaceAfterSectionTitle = 16;
+    s.contentTop = 32;
 
     {
         UiNodeSpec n;
@@ -148,7 +148,7 @@ inline UiSectionSpec defaultFilterEnvSection()
         n.curveParameters = { "filterAttackCurve", "filterDecayCurve",
                               "filterReleaseCurve" };
         n.labels = { "A", "D", "S", "R" };
-        n.height = 234;
+        n.height = 199;
         n.spaceBefore = 0;
         s.children.push_back(n);
     }
@@ -172,7 +172,7 @@ inline UiSectionSpec defaultAuxEnvSection()
     s.id = "auxEnv";
     s.title = "";
     s.height = 304;
-    s.spaceAfterSectionTitle = 16;
+    s.contentTop = 32;
 
     {
         UiNodeSpec n;
@@ -181,7 +181,7 @@ inline UiSectionSpec defaultAuxEnvSection()
         n.curveParameters = { "auxAttackCurve", "auxDecayCurve",
                               "auxReleaseCurve" };
         n.labels = { "A", "D", "S", "R" };
-        n.height = 234;
+        n.height = 199;
         n.spaceBefore = 0;
         s.children.push_back(n);
     }
@@ -205,8 +205,8 @@ inline UiSectionSpec defaultAmpEnvSection(int height = 0)
     s.id = "ampEnv";
     // The title row is drawn by the AMP ENV / SEQ switch in the editor.
     s.title = "";
-    s.height = height > 0 ? height : 296;
-    s.spaceAfterSectionTitle = 16;
+    s.height = height > 0 ? height : 304;
+    s.contentTop = 32;
 
     {
         UiNodeSpec n;
@@ -214,7 +214,7 @@ inline UiSectionSpec defaultAmpEnvSection(int height = 0)
         n.parameters = { "ampAttack", "ampDecay", "ampSustain", "ampRelease" };
         n.curveParameters = { "ampAttackCurve", "ampDecayCurve", "ampReleaseCurve" };
         n.labels = { "A", "D", "S", "R" };
-        n.height = 234;
+        n.height = 199;
         n.spaceBefore = 0;
         s.children.push_back(n);
     }
@@ -240,7 +240,7 @@ inline UiSectionSpec defaultGlideSection()
     s.id = "glide";
     s.title = "GLIDE";
     s.height = 80;
-    s.spaceAfterSectionTitle = 26;
+    s.contentTop = 32;
 
     // Two buttons and the time knob; the editor lays them out.
     UiNodeSpec n;
@@ -258,7 +258,7 @@ inline UiSectionSpec defaultVoiceHoldSection()
     s.id = "voiceHold";
     s.title = "VOICE HOLD";
     s.height = 70;
-    s.spaceAfterSectionTitle = 26;
+    s.contentTop = 32;
 
     UiNodeSpec n;
     n.type = "componentRow";
@@ -275,7 +275,7 @@ inline UiSectionSpec defaultAmpSection(int height = 130)
     s.id = "amp";
     s.title = "AMP";
     s.height = height > 0 ? height : 130;
-    s.spaceAfterSectionTitle = 24;
+    s.contentTop = 32;
 
     // All three fit in one row (3 × 66 px).
     UiNodeSpec n;
@@ -297,7 +297,7 @@ inline UiSectionSpec defaultLfoSection(int height = 328, int curveGap = 4)
     s.id = "lfo";
     s.title = "";
     s.height = height;
-    s.spaceAfterSectionTitle = 22;
+    s.contentTop = 32;
 
     auto add = [&s](UiNodeSpec n) { s.children.push_back(std::move(n)); };
 
@@ -322,7 +322,7 @@ inline UiSectionSpec defaultLfo2Section(int height = 328, int curveGap = 4)
     s.id = "lfo2";
     s.title = "";
     s.height = height;
-    s.spaceAfterSectionTitle = 22;
+    s.contentTop = 32;
 
     auto add = [&s](UiNodeSpec n) { s.children.push_back(std::move(n)); };
 
@@ -341,35 +341,18 @@ inline UiSectionSpec defaultLfo2Section(int height = 328, int curveGap = 4)
     return s;
 }
 
-inline UiSectionSpec defaultMacroOscSection(int height = 376)
-{
-    UiSectionSpec s;
-    s.id = "macroOsc";
-    s.title = "MACRO OSC";
-    s.height = height;
-    s.spaceAfterSectionTitle = 0;
-
-    UiNodeSpec n;
-    n.type = "custom";
-    n.componentId = "macroOsc";
-    n.height = 376;
-    n.spaceBefore = 0;
-    s.children.push_back(n);
-    return s;
-}
-
-inline UiSectionSpec defaultModMatrixSection(int height = 264)
+inline UiSectionSpec defaultModMatrixSection(int height = 282)
 {
     UiSectionSpec s;
     s.id = "modMatrix";
     s.title = "MOD MATRIX";
-    s.height = height > 0 ? height : 264;
-    s.spaceAfterSectionTitle = 0;
+    s.height = height > 0 ? height : 282;
+    s.contentTop = 0;
 
     UiNodeSpec n;
     n.type = "custom";
     n.componentId = "modMatrix";
-    n.height = 264;
+    n.height = 282;
     n.labels = { "SOURCE", "DEST", "AMOUNT" };
     s.children.push_back(n);
     return s;
@@ -381,7 +364,7 @@ inline UiSectionSpec defaultScopeSection(int height = 226)
     s.id = "scope";
     s.title = "SCOPE";
     s.height = height;
-    s.spaceAfterSectionTitle = 0;
+    s.contentTop = 0;
 
     UiNodeSpec n;
     n.type = "custom";
@@ -399,7 +382,7 @@ inline UiSectionSpec defaultFilterModsSection(int height = 0)
     s.id = "filterMods";
     s.title = "FILTER MODS";
     s.height = height > 0 ? height : 302;
-    s.spaceAfterSectionTitle = 32;
+    s.contentTop = 32;
 
     {
         // Poly / Paraphonic lives here now, right below the section title.
@@ -438,8 +421,8 @@ inline UiSectionSpec defaultMacroOscSection(int height = 376, bool threeParamete
     UiSectionSpec s;
     s.id = "macroOsc";
     s.title = "MACRO OSC";
-    s.height = height;
-    s.spaceAfterSectionTitle = 26;
+    s.height = threeParameters ? 420 : height;
+    s.contentTop = 32;
 
     auto add = [&s](UiNodeSpec n) { s.children.push_back(std::move(n)); };
 
@@ -487,8 +470,7 @@ inline juce::var uiSectionToVar(const UiSectionSpec& s)
     auto* obj = new juce::DynamicObject();
     obj->setProperty("id", s.id);
     obj->setProperty("title", s.title);
-    obj->setProperty("height", s.height);
-    obj->setProperty("spaceAfterSectionTitle", s.spaceAfterSectionTitle);
+    obj->setProperty("contentTop", s.contentTop);
 
     juce::Array<juce::var> kids;
 
@@ -618,10 +600,14 @@ inline bool parseUiSection(const juce::var& value, UiSectionSpec& out, juce::Str
     out.id = obj->getProperty("id").toString();
     out.title = obj->getProperty("title").toString();
     out.height = obj->hasProperty("height") ? (int) obj->getProperty("height") : 264;
-    out.spaceAfterSectionTitle =
-        obj->hasProperty("spaceAfterSectionTitle")
-            ? (int) obj->getProperty("spaceAfterSectionTitle")
-            : (obj->hasProperty("topOffset") ? (int) obj->getProperty("topOffset") : 44);
+    out.contentTop =
+        obj->hasProperty("contentTop")
+            ? (int) obj->getProperty("contentTop")
+            : (obj->hasProperty("spaceAfterSectionTitle")
+                   ? (int) obj->getProperty("spaceAfterSectionTitle")
+                   : (obj->hasProperty("topOffset")
+                          ? (int) obj->getProperty("topOffset")
+                          : 32));
     out.children.clear();
 
     if (out.id.isEmpty())

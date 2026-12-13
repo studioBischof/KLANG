@@ -3,6 +3,8 @@
 #include "PolyWidgets.h"
 #include "UiLayout.h"
 
+#include "../DesignTokens.h"
+
 #include <functional>
 #include <map>
 #include <memory>
@@ -62,8 +64,11 @@ public:
         juce::String error;
         const bool ok = parseUiSectionFile(jsonFile, sectionId, parsed, error);
 
-        // Older schema versions are migrated by rewriting the file.
-        const bool staleVersion = uiFileVersion(jsonFile) < uiSchemaVersion;
+        // Older schema versions are migrated by rewriting the file. A newer
+        // file (e.g. after a downgrade of the plug-in) is also rejected: the
+        // running binary cannot know the newer fields.
+        const int fileVersion = uiFileVersion(jsonFile);
+        const bool staleVersion = fileVersion != uiSchemaVersion;
 
         // A section that references a custom layout which no longer exists is
         // stale (older file layout) - use the built-in spec instead.
@@ -99,22 +104,27 @@ public:
         return ok;
     }
 
-    void layout(const juce::Rectangle<int>& frameBounds)
+    void layout(const juce::Rectangle<int>& frameBounds, int contentTop)
     {
         if (frameComponent == nullptr)
             return;
 
+        lastContentTop = contentTop;
         frameComponent->setBounds(frameBounds);
 
-        const int inset = 12;
+        const int inset = designtokens::sectionInsetX;
         const int x = frameBounds.getX() + inset;
         const int width = frameBounds.getWidth() - inset * 2;
-        int y = frameBounds.getY() + spec.spaceAfterSectionTitle;
+        int y = frameBounds.getY() + contentTop;
+        nodeBounds.assign(spec.children.size(), {});
 
         for (size_t i = 0; i < spec.children.size(); ++i)
         {
             const auto& node = spec.children[i];
             y += node.spaceBefore;
+
+            if (i < nodeBounds.size())
+                nodeBounds[i] = { x, y, width, node.height };
 
             if (node.type == "custom")
             {
@@ -141,7 +151,9 @@ public:
             if (node.type == "knobRow" && comps.size() > 1)
             {
                 // Three knobs get 66 px each in the 200 px content area.
-                const int innerGap = comps.size() == 3 ? 1 : 6;
+                const int innerGap = comps.size() == 3
+                                         ? designtokens::knobRowGap3
+                                         : designtokens::knobRowGap2;
                 const int count = (int) comps.size();
                 const int itemWidth = (width - innerGap * (count - 1)) / count;
 
@@ -176,12 +188,12 @@ public:
             if (node.type == "vSliderRow" && node.curveParameters.size() == 3
                 && comps.size() == node.parameters.size() + 3)
             {
-                constexpr int curveWidth = 22;
-                constexpr int curveHeight = 40;
+                constexpr int curveWidth = designtokens::curveSwitchWidth;
+                constexpr int curveHeight = designtokens::curveSwitchHeight;
                 const int sliderCount = juce::jmax(1, (int)node.parameters.size());
                 const int sliderWidth = (width - curveWidth * 3) / sliderCount;
                 const int curveTop =
-                    y + (node.height - 14 - curveHeight) / 2;
+                    y + (node.height - designtokens::curveVerticalTrim - curveHeight) / 2;
                 int posX = x;
                 int sliderIndex = 0;
 
@@ -211,9 +223,11 @@ public:
 
             if (gridded && comps.size() > 1)
             {
-                constexpr int innerGap = 6;
+                constexpr int innerGap = designtokens::gridInnerGap;
                 const int count = (int) comps.size();
-                const int columns = node.type == "knobGrid" ? 2 : count;
+                const int columns = node.type == "knobGrid"
+                                        ? designtokens::knobGridColumns
+                                        : count;
                 const int rows = (count + columns - 1) / columns;
                 const int rowHeight = rows > 0 ? node.height / rows : node.height;
                 const int itemWidth = (width - innerGap * (columns - 1)) / columns;
@@ -236,6 +250,11 @@ public:
         }
     }
 
+    void layout(const juce::Rectangle<int>& frameBounds)
+    {
+        layout(frameBounds, spec.contentTop);
+    }
+
     void clear()
     {
         for (auto& component : controls)
@@ -243,6 +262,7 @@ public:
 
         controls.clear();
         nodeComponents.clear();
+        nodeBounds.clear();
         controlsByParameter.clear();
         frameComponent.reset();
     }
@@ -275,6 +295,67 @@ public:
 
     const UiSectionSpec& getSpec() const noexcept { return spec; }
 
+    // Sum of the child rows, without the section bands.
+    int nodeStackHeight() const noexcept
+    {
+        int height = 0;
+        for (const auto& node : spec.children)
+            height += node.spaceBefore + node.height;
+        return height;
+    }
+
+    int naturalHeight(int contentTop, int contentBottom) const noexcept
+    {
+        return contentTop + nodeStackHeight() + contentBottom;
+    }
+
+    juce::Rectangle<int> getFrameBounds() const noexcept
+    {
+        return frameComponent != nullptr ? frameComponent->getBounds()
+                                         : juce::Rectangle<int>();
+    }
+
+    bool isVisible() const noexcept
+    {
+        return frameComponent != nullptr && frameComponent->isVisible();
+    }
+
+    // Geometry report used by --dump-layout / --verify-layout. Reported values
+    // are the actual bounds after layout(), not the spec.
+    juce::var dumpLayout() const
+    {
+        auto* obj = new juce::DynamicObject();
+        obj->setProperty("id", spec.id);
+        obj->setProperty("title", spec.title);
+
+        const auto frame = getFrameBounds();
+        const bool visible = isVisible();
+        obj->setProperty("visible", visible);
+        obj->setProperty("frame", rectToVar(frame));
+        obj->setProperty("contentTop", lastContentTop);
+        obj->setProperty("contentRect",
+                         rectToVar({ frame.getX(),
+                                     frame.getY() + lastContentTop,
+                                     frame.getWidth(),
+                                     frame.getHeight() - lastContentTop }));
+
+        juce::Array<juce::var> nodes;
+        for (size_t i = 0; i < spec.children.size(); ++i)
+        {
+            const auto& node = spec.children[i];
+            auto* entry = new juce::DynamicObject();
+            entry->setProperty("index", (int) i);
+            entry->setProperty("type", node.type);
+            entry->setProperty("height", node.height);
+            entry->setProperty("spaceBefore", node.spaceBefore);
+            if (i < nodeBounds.size())
+                entry->setProperty("bounds", rectToVar(nodeBounds[i]));
+            nodes.add(juce::var(entry));
+        }
+        obj->setProperty("nodes", nodes);
+        return juce::var(obj);
+    }
+
     const std::vector<std::unique_ptr<juce::Component>>& getControls() const noexcept
     {
         return controls;
@@ -282,6 +363,15 @@ public:
     bool loadedFromFile() const noexcept { return parsedFromFile; }
 
 private:
+    static juce::var rectToVar(juce::Rectangle<int> r)
+    {
+        auto* obj = new juce::DynamicObject();
+        obj->setProperty("x", r.getX());
+        obj->setProperty("y", r.getY());
+        obj->setProperty("w", r.getWidth());
+        obj->setProperty("h", r.getHeight());
+        return juce::var(obj);
+    }
     void buildNode(const UiNodeSpec& node, std::vector<juce::Component*>& made)
     {
         const auto text = resolveNodeText(node);
@@ -387,6 +477,8 @@ private:
             if (! node.showTitle)
                 knob->setLabelVisible(false);
 
+            knob->setFullWidthTrack(true);
+
             add(std::move(knob), node.parameter);
             return;
         }
@@ -470,7 +562,7 @@ private:
                               juce::Colours::transparentBlack);
             editor->setColour(juce::TextEditor::focusedOutlineColourId,
                               juce::Colours::transparentBlack);
-            editor->setFont(juce::Font(juce::FontOptions(13.0f)));
+            editor->setFont(juce::Font(juce::FontOptions(designtokens::typography::body)));
             editor->setJustification(juce::Justification::topLeft);
             editor->setInterceptsMouseClicks(false, false);
             editor->setText(text, false);
@@ -538,6 +630,8 @@ private:
     std::unique_ptr<MacroSixSectionFrame> frameComponent;
     std::vector<std::unique_ptr<juce::Component>> controls;
     std::vector<std::vector<juce::Component*>> nodeComponents;
+    std::vector<juce::Rectangle<int>> nodeBounds;
+    int lastContentTop = designtokens::contentTop;
     std::map<juce::String, juce::Component*> registry;
 
     struct DynamicText

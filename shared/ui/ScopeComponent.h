@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "../UiTheme.h"
+#include "UiInteraction.h"
 
 namespace polyui
 {
@@ -45,8 +46,12 @@ public:
     explicit ScopePathSwitchT(ProcessorType& p)
         : processor(p)
     {
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
     }
+
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
+    void mouseMove(const juce::MouseEvent&) override { repaint(); }
 
     void paint(juce::Graphics& g) override
     {
@@ -54,8 +59,16 @@ public:
         const int active = scopeModeFor(processor);
         static const juce::StringArray labels{ "PRE", "POST", "LFO" };
 
-        const auto normalFont = juce::Font(juce::FontOptions(10.0f));
-        const auto boldFont = juce::Font(juce::FontOptions(10.0f, juce::Font::bold));
+        const int hovered =
+            isMouseOver()
+                ? juce::jlimit(0, labels.size() - 1,
+                               getMouseXYRelative().x * labels.size()
+                                   / juce::jmax(1, getWidth()))
+                : -1;
+
+        const auto normalFont = juce::Font(juce::FontOptions(designtokens::typography::small));
+        const auto boldFont = juce::Font(
+            juce::FontOptions(designtokens::typography::small, juce::Font::bold));
         const int cellWidth = juce::jmax(1, r.getWidth() / labels.size());
 
         for (int i = 0; i < labels.size(); ++i)
@@ -64,13 +77,20 @@ public:
             const int x1 = i == labels.size() - 1 ? r.getRight()
                                                   : r.getX() + (i + 1) * cellWidth;
             juce::Rectangle<int> area(x0, r.getY(), x1 - x0, r.getHeight());
+
+            if (i == hovered)
+            {
+                g.setColour(polytheme::roles::hoverWash());
+                g.fillRect(area);
+            }
+
             const bool isActive = i == active;
             const auto& font = isActive ? boldFont : normalFont;
             const auto textArea = area.withTrimmedRight(2);
 
             g.setFont(font);
             g.setColour(isActive ? polytheme::accent
-                                 : polytheme::accent.withAlpha(0.4f));
+                                 : polytheme::roles::accentMuted());
             g.drawText(labels[i], textArea, juce::Justification::centredRight,
                        false);
 
@@ -106,7 +126,7 @@ public:
         : processor(p), pathSwitch(p)
     {
         setInterceptsMouseClicks(true, true);
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
         addAndMakeVisible(pathSwitch);
         startTimerHz(30);
     }
@@ -124,10 +144,12 @@ public:
     {
         const int switchWidth = juce::jmin(102, getWidth());
 
-        // Line the switch up with the frame title: the title is drawn in a
-        // 13 px box starting at y = 6, so its text centre sits at y = 12.5.
+        // Same text box as the frame title (y 11…24): the PRE/POST/LFO labels
+        // sit on the title line, not above it.
         if (framed)
-            pathSwitch.setBounds(getWidth() - switchWidth, 5, switchWidth, 14);
+            pathSwitch.setBounds(getWidth() - switchWidth,
+                                 designtokens::titleInsetY, switchWidth,
+                                 designtokens::titleTextHeight);
         else
             pathSwitch.setBounds(getWidth() - switchWidth, 3, switchWidth, 16);
     }
@@ -164,7 +186,7 @@ public:
             g.drawRect(r.reduced(0.5f), 1.0f);
 
             g.setColour(dimText);
-            g.setFont(juce::Font(juce::FontOptions(10.0f)));
+            g.setFont(juce::Font(juce::FontOptions(designtokens::typography::small)));
             g.drawText("SCOPE", 8, 5, 60, 12, juce::Justification::centredLeft);
         }
 

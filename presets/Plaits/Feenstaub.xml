@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMETERS preset="Feenstaub.xml">
+<PARAMETERS preset="Plaits/Feenstaub.xml" uiLastPlaitsModel="51" modMatrixOrder="14"
+            levelPercentOrder="2" ladderOrder="2" lfoShapeOrder="2" lfoDivisionOrder="2"
+            envModeOrder="3" oscTriggerOrder="2" filterTypeOrder="2" harmonicsOrder="2"
+            timbreOrder="2" bipolarDefaultsFixed="2" irMixOrder="2">
   <PARAM id="ampAttack" value="0.179999977350235"/>
   <PARAM id="ampDecay" value="1.0255622863769529"/>
   <PARAM id="ampRelease" value="6.3923134803771973"/>
@@ -17,7 +20,7 @@
   <PARAM id="filterSubtype" value="2"/>
   <PARAM id="filterSustain" value="0"/>
   <PARAM id="filterType" value="2"/>
-  <PARAM id="gain" value="-7.8999977111816406"/>
+  <PARAM id="gain" value="-13.5"/>
   <PARAM id="keytrack" value="1"/>
   <PARAM id="ladderSubtype" value="0"/>
   <PARAM id="lfoAmount" value="28"/>
@@ -174,6 +177,6 @@
   <PARAM id="seqStepOn4" value="1"/>
   <PARAM id="seqStep5" value="50"/>
   <PARAM id="seqStepOn5" value="1"/>
-  <PARAM id="noiseLevel" value="0.49200010299682623"/>
+  <PARAM id="noiseLevel" value="0.492000013589859"/>
   <PARAM id="noiseTilt" value="0"/>
 </PARAMETERS>

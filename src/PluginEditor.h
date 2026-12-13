@@ -31,7 +31,8 @@ public:
     FxChainArrow()
     {
         setInterceptsMouseClicks(true, false);
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        polyui::interaction::declare(*this, polyui::interaction::Cursor::Hand,
+                                     polyui::interaction::Hover::Wash);
     }
 
     std::function<void()> onClick;
@@ -42,8 +43,12 @@ public:
             onClick();
     }
 
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
+
     void paint(juce::Graphics& g) override
     {
+        polytheme::fillHoverWash(g, *this);
         const auto r = getLocalBounds().toFloat();
         const float halfHeight = juce::jmin(5.0f, r.getHeight() * 0.32f);
         const float halfWidth = juce::jmin(3.0f, r.getWidth() * 0.32f);
@@ -70,7 +75,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        g.setColour(polytheme::background.withAlpha(0.62f));
+        g.setColour(polytheme::roles::backdropWash());
         g.fillRect(getLocalBounds());
     }
 };
@@ -92,6 +97,11 @@ public:
     void syncPresetSelection();
     void savePresetToFile(const juce::File& file);
     void loadPresetFromFile(const juce::File& file);
+
+    // Machine-readable geometry of the current layout. Used by KLANGRender
+    // --dump-layout / --verify-layout and by the spacing acceptance protocol.
+    juce::var dumpLayout() const;
+    juce::var dumpInteraction() const;
 
 private:
     static constexpr int kModSlotCount = 10;

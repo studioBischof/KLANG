@@ -20,7 +20,7 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        g.setColour(background.withAlpha(0.62f));
+        g.setColour(polytheme::roles::backdropWash());
         g.fillRect(getLocalBounds());
     }
 };
@@ -46,7 +46,8 @@ public:
         panel.onPaint = [this](juce::Graphics& g) { paintPanelDecoration(g); };
 
         title.setText("MASTER FX CHAIN", juce::dontSendNotification);
-        title.setFont(juce::Font(juce::FontOptions(15.0f, juce::Font::bold)));
+        title.setFont(juce::Font(juce::FontOptions(
+            designtokens::typography::overlayTitle, juce::Font::bold)));
         title.setColour(juce::Label::textColourId, text);
         title.setJustificationType(juce::Justification::centredLeft);
         title.setInterceptsMouseClicks(false, false);
@@ -105,7 +106,8 @@ public:
         setupFrame(frameTape, "TAPE");
 
         setupCaption(irLabel, "IR");
-        irLabel.setFont(juce::Font(juce::FontOptions(11.0f, juce::Font::bold)));
+        irLabel.setFont(juce::Font(juce::FontOptions(
+            designtokens::typography::heading, juce::Font::bold)));
         setupCaption(ipsCaption, "IPS SPEED");
 
         // The compressor frame carries its own MID / SIDE sub-captions.
@@ -228,14 +230,14 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        g.fillAll(juce::Colours::black.withAlpha(0.6f));
+        g.fillAll(polytheme::roles::scrim());
     }
 
     void resized() override
     {
-        constexpr int virtWidth = 920;
-        constexpr int virtHeight = 590;
-        constexpr int pad = 24;
+        constexpr int virtWidth = designtokens::masterFx::panelW;
+        constexpr int virtHeight = designtokens::masterFx::panelH;
+        constexpr int pad = designtokens::masterFx::pad;
 
         // Same scale factor as the main page (1220 x 696), so the overlay
         // grows and shrinks exactly with the editor content.
@@ -260,7 +262,9 @@ public:
 
         auto cell = [colX, pad](int column, int rowY)
         {
-            return juce::Rectangle<int>(pad + colX(column), pad + rowY, 92, 54);
+            return juce::Rectangle<int>(pad + colX(column), pad + rowY,
+                                        designtokens::masterFx::colW,
+                                        designtokens::masterFx::cellH);
         };
 
         auto placeKnob = [&cell](MacroSixKnob* knob, int column, int rowY)
@@ -365,7 +369,7 @@ private:
     // speed box with its two separators.
     void paintPanelDecoration(juce::Graphics& g)
     {
-        constexpr int pad = 24;
+        constexpr int pad = designtokens::masterFx::pad;
 
         // The complete signal-flow row sits on its own card, like the three
         // section cards below it. Body-local (0,30) to (604,96): 6 px above the

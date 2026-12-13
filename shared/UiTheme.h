@@ -424,6 +424,140 @@ inline juce::Colour overlayFloorColour()
     return background.darker(activeTheme == 2 ? 0.10f : 0.30f);
 }
 
+// --- Colour roles ----------------------------------------------------------
+// Painting code asks for a role, never for a raw hex value or a theme branch.
+// The seven base roles come from the palette; the derived roles define the
+// alpha/theme exceptions in exactly one place.
+namespace roles
+{
+
+// Base palette.
+inline juce::Colour page()          { return polytheme::background; }
+inline juce::Colour panelFill()     { return polytheme::panel; }
+inline juce::Colour controlFill()   { return polytheme::control; }
+inline juce::Colour textPrimary()   { return polytheme::text; }
+inline juce::Colour textMuted()     { return polytheme::dimText; }
+inline juce::Colour accentInk()     { return polytheme::accent; }
+inline juce::Colour stroke()        { return polytheme::outline; }
+
+// Derived fills.
+inline juce::Colour trackFill()      { return accentInk().withAlpha(0.35f); }
+inline juce::Colour selectionFill()  { return accentInk().withAlpha(0.25f); }
+inline juce::Colour editorSelection(){ return accentInk().withAlpha(0.30f); }
+inline juce::Colour accentMuted()   { return accentInk().withAlpha(0.40f); }
+inline juce::Colour selectionWash()  { return accentInk().withAlpha(0.12f); }
+inline juce::Colour accentWash()     { return accentInk().withAlpha(0.15f); }
+inline juce::Colour rowHover()       { return accentInk().withAlpha(0.16f); }
+inline juce::Colour rowSelected()    { return textPrimary().withAlpha(0.13f); }
+inline juce::Colour rowStripe()      { return textPrimary().withAlpha(0.07f); }
+inline juce::Colour accentSubtle()   { return accentInk().withAlpha(0.18f); }
+inline juce::Colour accentStrong()   { return accentInk().withAlpha(0.75f); }
+inline juce::Colour hoverWash()      { return accentInk().withAlpha(0.10f); }
+inline juce::Colour pressedWash()    { return accentInk().withAlpha(0.18f); }
+inline juce::Colour disabledStroke() { return textMuted().withAlpha(0.50f); }
+inline juce::Colour disabledInk()    { return textMuted().withAlpha(0.60f); }
+inline juce::Colour faintStroke()    { return stroke().withAlpha(0.80f); }
+inline juce::Colour scrim()          { return juce::Colours::black.withAlpha(0.60f); }
+inline juce::Colour shadow()         { return juce::Colours::black.withAlpha(0.35f); }
+inline juce::Colour backdropWash()   { return page().withAlpha(0.62f); }
+
+// Saturation ring gradient.
+inline juce::Colour ringTransparent() { return juce::Colour(0x00ffffff); }
+inline juce::Colour ringDark()        { return juce::Colour(0xff0a0a0a); }
+
+// Highlighted rotary fill (amp volume).
+inline juce::Colour controlHighlight()
+{
+    return stylizeTextColour(activeTheme == 2 ? juce::Colour(0xffe4e4e4)
+                             : activeTheme == 1 ? juce::Colour(0xff4a4a4a)
+                                                : juce::Colour(0xff363b44));
+}
+
+// Linear slider parts. Dark uses the colours configured on the slider itself;
+// Atari and Inverse use their ink steps.
+inline juce::Colour sliderWell(juce::Slider& slider)
+{
+    if (activeTheme == 0)
+        return slider.findColour(juce::Slider::backgroundColourId);
+
+    return stylizeTextColour(activeTheme == 2 ? juce::Colour(0xffe4e4e4)
+                                              : juce::Colour(0xff3a3a3a));
+}
+
+inline juce::Colour sliderFill(juce::Slider& slider)
+{
+    if (activeTheme == 0)
+        return slider.findColour(juce::Slider::trackColourId);
+
+    return stylizeTextColour(activeTheme == 2 ? juce::Colour(0xffb3b3b3)
+                                              : juce::Colour(0xffececec));
+}
+
+inline juce::Colour sliderThumb(juce::Slider& slider)
+{
+    if (activeTheme == 0)
+        return slider.findColour(juce::Slider::thumbColourId);
+
+    return stylizeTextColour(activeTheme == 2 ? juce::Colour(0xffffffff)
+                                              : juce::Colour(0xff4a4a4a));
+}
+
+inline juce::Colour sliderMarker(juce::Slider& slider)
+{
+    if (activeTheme == 1)
+        return stylizeTextColour(juce::Colour(0xff9a9a9a));
+
+    return slider.findColour(juce::Slider::textBoxTextColourId).withAlpha(0.8f);
+}
+
+inline juce::Colour scrollThumb(bool hovering, bool dragging)
+{
+    const float alpha = dragging ? 0.85f : (hovering ? 0.65f : 0.38f);
+    return accentInk().withAlpha(alpha);
+}
+
+// Level meter: Atari uses the slider fill grey instead of black.
+inline juce::Colour meterFill()
+{
+    return activeTheme == 2 ? stylizeTextColour(juce::Colour(0xffb3b3b3))
+                            : accentInk();
+}
+
+// LFO curve handle and its outline.
+inline juce::Colour curveHandleFill()
+{
+    return activeTheme == 2
+               ? stylizeTextColour(juce::Colour(0xffe4e4e4)).withAlpha(0.50f)
+               : textMuted().withAlpha(0.50f);
+}
+
+// Dashed "add" placeholder in the mod matrix.
+inline juce::Colour placeholderInk()
+{
+    return stylizeTextColour(juce::Colour(0xffb3b3b3));
+}
+
+// Disabled step in the sequencer strip.
+inline juce::Colour stepOffFill()
+{
+    return background.getPerceivedBrightness() < 0.5f
+               ? stylizeTextColour(juce::Colour(0xff2b2b2b))
+               : stylizeTextColour(juce::Colour(0xffe4e4e4));
+}
+
+} // namespace roles
+
+// One hover rule for custom-drawn click targets. The wash sits behind the
+// component's own drawing; it never replaces its outline or icon.
+inline void fillHoverWash(juce::Graphics& g, const juce::Component& component)
+{
+    if (component.isMouseOver())
+    {
+        g.setColour(roles::hoverWash());
+        g.fillRect(component.getLocalBounds());
+    }
+}
+
 // --- Shared look-and-feel --------------------------------------------------
 
 class SquareLookAndFeel : public juce::LookAndFeel_V4
@@ -458,10 +592,21 @@ public:
 
     void drawButtonBackground(juce::Graphics& g, juce::Button& button,
                               const juce::Colour& backgroundColour,
-                              bool, bool) override
+                              bool highlighted, bool down) override
     {
         const auto full = button.getLocalBounds();
-        g.setColour(backgroundColour);
+        auto fill = backgroundColour;
+
+        // One hover/pressed rule for every TextButton in the editor.
+        if (button.isEnabled())
+        {
+            if (down)
+                fill = fill.overlaidWith(roles::pressedWash());
+            else if (highlighted)
+                fill = fill.overlaidWith(roles::hoverWash());
+        }
+
+        g.setColour(fill);
         g.fillRect(full);
         g.setColour(button.getToggleState()
                         ? button.findColour(juce::TextButton::buttonOnColourId)
@@ -492,6 +637,20 @@ public:
         return label;
     }
 
+    juce::Slider::SliderLayout getSliderLayout(juce::Slider& slider) override
+    {
+        auto layout = juce::LookAndFeel_V4::getSliderLayout(slider);
+
+        // Full-width tracks: no thumb-radius inset. The thumb itself is
+        // clamped inside the track in drawLinearSlider.
+        if (slider.isHorizontal()
+            && slider.getTextBoxPosition() == juce::Slider::NoTextBox
+            && (bool) slider.getProperties()["polyFullTrack"])
+            layout.sliderBounds = slider.getLocalBounds();
+
+        return layout;
+    }
+
     void drawRotarySlider(juce::Graphics& g, int x, int y, int width, int height,
                           float sliderPosProportional, float rotaryStartAngle,
                           float rotaryEndAngle, juce::Slider& slider) override
@@ -519,11 +678,7 @@ public:
 
         if (highlighted)
         {
-            const auto highlightFill = stylizeTextColour(
-                activeTheme == 2
-                    ? juce::Colour(0xffe4e4e4)
-                    : (activeTheme == 1 ? juce::Colour(0xff4a4a4a)
-                                        : juce::Colour(0xff363b44)));
+            const auto highlightFill = roles::controlHighlight();
             g.setColour(highlightFill);
         }
         else
@@ -589,8 +744,8 @@ public:
                     const float arcStart = angleAt(tStart);
                     const float arcEnd = angleAt(tEnd);
                     const float ringRadius = circleRadius + 3.5f;
-                    const auto transparentWhite = juce::Colour(0x00ffffff);
-                    const auto darkBlack = juce::Colour(0xff0a0a0a);
+                    const auto transparentWhite = roles::ringTransparent();
+                    const auto darkBlack = roles::ringDark();
 
                     constexpr int segments = 48;
 
@@ -630,36 +785,17 @@ public:
             return;
         }
 
-        const auto trackColour =
-            activeTheme == 0
-                ? slider.findColour(juce::Slider::backgroundColourId)
-                : (activeTheme == 2
-                       ? stylizeTextColour(juce::Colour(0xffe4e4e4))
-                       : stylizeTextColour(juce::Colour(0xff3a3a3a)));
-        const auto fillColour =
-            activeTheme == 0
-                ? slider.findColour(juce::Slider::trackColourId)
-                : (activeTheme == 2
-                       ? stylizeTextColour(juce::Colour(0xffb3b3b3))
-                       : stylizeTextColour(juce::Colour(0xffececec)));
+        const auto trackColour = roles::sliderWell(slider);
+        const auto fillColour = roles::sliderFill(slider);
         // Inverse theme: the thumb sits slightly above the background instead
         // of being a hard black block.
-        const auto thumbColour =
-            activeTheme == 0
-                ? slider.findColour(juce::Slider::thumbColourId)
-                : (activeTheme == 2
-                       ? stylizeTextColour(juce::Colour(0xffffffff))
-                       : stylizeTextColour(juce::Colour(0xff4a4a4a)));
+        const auto thumbColour = roles::sliderThumb(slider);
 
         bool showMarker = false;
         bool fillFromMarker = false;
         float markerPos = 0.0f;
         float macroThumbWidth = 11.0f;
-        const auto markerColour =
-            activeTheme == 1
-                ? stylizeTextColour(juce::Colour(0xff9a9a9a))
-                : slider.findColour(juce::Slider::textBoxTextColourId)
-                      .withAlpha(0.8f);
+        const auto markerColour = roles::sliderMarker(slider);
 
         if (auto* macroSlider = dynamic_cast<MacroSixSlider*>(&slider))
         {
@@ -703,9 +839,16 @@ public:
             }
 
             const float thumbWidth = macroThumbWidth;
-            const float thumbHeight = juce::jmin(14.0f, (float)height - 2.0f);
+            // Rotated vertical-fader thumb: 11 px wide, 18 px high.
+            const float thumbHeight = juce::jmin(18.0f, (float)height - 2.0f);
+            float thumbX = sliderPos - thumbWidth * 0.5f;
+
+            if ((bool) slider.getProperties()["polyFullTrack"])
+                thumbX = juce::jlimit((float)x, (float)(x + width) - thumbWidth,
+                                      thumbX);
+
             juce::Rectangle<float> thumb(
-                sliderPos - thumbWidth * 0.5f,
+                thumbX,
                 (float)y + (float)height * 0.5f - thumbHeight * 0.5f,
                 thumbWidth, thumbHeight);
 
@@ -775,7 +918,7 @@ inline void styleComponentForTheme(juce::Component& c)
     else if (auto* slider = dynamic_cast<juce::Slider*>(&c))
     {
         slider->setColour(juce::Slider::backgroundColourId, outline);
-        slider->setColour(juce::Slider::trackColourId, accent.withAlpha(0.35f));
+        slider->setColour(juce::Slider::trackColourId, roles::trackFill());
         slider->setColour(juce::Slider::thumbColourId, accent);
         slider->setColour(juce::Slider::textBoxTextColourId, text);
         slider->setColour(juce::Slider::textBoxOutlineColourId,
@@ -783,7 +926,7 @@ inline void styleComponentForTheme(juce::Component& c)
         slider->setColour(juce::Slider::textBoxBackgroundColourId,
                           juce::Colours::transparentBlack);
         slider->setColour(juce::Slider::textBoxHighlightColourId,
-                          accent.withAlpha(0.25f));
+                          roles::selectionFill());
     }
     else if (auto* combo = dynamic_cast<juce::ComboBox*>(&c))
     {
@@ -801,7 +944,7 @@ inline void styleComponentForTheme(juce::Component& c)
         editor->setColour(juce::TextEditor::outlineColourId,
                           juce::Colours::transparentBlack);
         editor->setColour(juce::TextEditor::highlightColourId,
-                          accent.withAlpha(0.25f));
+                          roles::selectionFill());
         editor->applyFontToAllText(editor->getFont());
     }
     else if (auto* button = dynamic_cast<juce::TextButton*>(&c))
