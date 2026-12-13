@@ -12,6 +12,8 @@ them with `BRAIDS OSC ─── PLAITS OSC`.
 - **Bundle ID:** `com.studiobischof.klang`
 - **Data folder:** `Documents/KLANG` (presets, UI layouts, GUI state)
 
+![KLANG editor](docs/screenshot-dark.png)
+
 ## Features
 
 - 63 models: 47 Braids + 16 Plaits, grouped by family in the model menu.
