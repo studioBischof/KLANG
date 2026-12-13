@@ -4,6 +4,7 @@
 #include "UiLayout.h"
 
 #include "../DesignTokens.h"
+#include "../UiFont.h"
 
 #include <functional>
 #include <map>
@@ -562,7 +563,7 @@ private:
                               juce::Colours::transparentBlack);
             editor->setColour(juce::TextEditor::focusedOutlineColourId,
                               juce::Colours::transparentBlack);
-            editor->setFont(juce::Font(juce::FontOptions(designtokens::typography::body)));
+            editor->setFont(juce::Font(klangfont::options(designtokens::typography::body)));
             editor->setJustification(juce::Justification::topLeft);
             editor->setInterceptsMouseClicks(false, false);
             editor->setText(text, false);

@@ -13,6 +13,7 @@
 
 #include "../UiTheme.h"
 #include "../DesignTokens.h"
+#include "../UiFont.h"
 #include "UiInteraction.h"
 
 namespace polyui
@@ -28,7 +29,7 @@ enum class MacroSixKnobStyle
 
 inline void styleCaptionLabel(juce::Label& label)
 {
-    label.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
+    label.setFont(juce::Font(klangfont::options(designtokens::typography::heading, juce::Font::bold)));
     label.setColour(juce::Label::textColourId, accent);
     label.getProperties().set("polyCaption", true);
 }
@@ -43,7 +44,7 @@ inline void setComboTextFont(juce::ComboBox& box, float height)
 {
     for (auto* child : box.getChildren())
         if (auto* label = dynamic_cast<juce::Label*>(child))
-            label->setFont(juce::Font(juce::FontOptions(height)));
+            label->setFont(juce::Font(klangfont::options(height)));
 }
 
 // ComboBox whose popup can be replaced by a custom menu. The preset list uses
@@ -122,7 +123,7 @@ public:
         if (title.isEmpty())
             return;
 
-        const juce::Font titleFont(juce::FontOptions(designtokens::typography::heading, juce::Font::bold));
+        const juce::Font titleFont(klangfont::options(designtokens::typography::heading, juce::Font::bold));
         g.setFont(titleFont);
         g.setColour(accent);
 
@@ -174,7 +175,7 @@ public:
 
         valueLabel.setJustificationType(juce::Justification::centred);
         valueLabel.setColour(juce::Label::textColourId, text);
-        valueLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::value)));
+        valueLabel.setFont(juce::Font(klangfont::options(designtokens::typography::value)));
         valueLabel.setInterceptsMouseClicks(false, false);
         addAndMakeVisible(valueLabel);
 
@@ -377,7 +378,7 @@ public:
 
         centreValueLabel.setJustificationType(juce::Justification::centred);
         centreValueLabel.setFont(juce::Font(
-            juce::FontOptions(designtokens::typography::valueCompact,
+            klangfont::options(designtokens::typography::valueCompact,
                               juce::Font::bold)));
         centreValueLabel.setColour(juce::Label::textColourId, text);
         centreValueLabel.setInterceptsMouseClicks(false, false);
@@ -1090,9 +1091,9 @@ public:
         const auto toggleHeight =
             juce::jmin(designtokens::typography::toggleMax,
                        (float)getHeight() * designtokens::typography::heightRatio);
-        const auto normalFont = juce::Font(juce::FontOptions(toggleHeight));
+        const auto normalFont = juce::Font(klangfont::options(toggleHeight));
         const auto boldFont =
-            juce::Font(juce::FontOptions(toggleHeight, juce::Font::bold));
+            juce::Font(klangfont::options(toggleHeight, juce::Font::bold));
 
         auto drawSide = [&](const juce::String& labelText,
                             juce::Rectangle<int> area, bool active)
@@ -1571,7 +1572,7 @@ public:
             g.fillRect(r);
         }
 
-        auto font = juce::Font(juce::FontOptions(
+        auto font = juce::Font(klangfont::options(
             juce::jmin(designtokens::typography::buttonMax,
                        (float)getHeight() * designtokens::typography::heightRatio)));
 
@@ -1986,7 +1987,7 @@ public:
         {
             const auto linkArea = linkLabel.getBounds();
             const auto linkBorder = linkLabel.getBorderSize();
-            const juce::Font linkFont { juce::FontOptions(
+            const juce::Font linkFont { klangfont::options(
                 designtokens::typography::body) };
             const float textWidth = juce::GlyphArrangement::getStringWidth(
                 linkFont, linkLabel.getText());
@@ -1997,7 +1998,7 @@ public:
         };
 
         title.setText(texts.title, juce::dontSendNotification);
-        title.setFont(juce::Font(juce::FontOptions(
+        title.setFont(juce::Font(klangfont::options(
             designtokens::typography::overlayTitle, juce::Font::bold)));
         title.setColour(juce::Label::textColourId, text);
         title.setJustificationType(juce::Justification::centredLeft);
@@ -2016,7 +2017,7 @@ public:
         panel.addAndMakeVisible(folderCaption);
 
         hintLabel.setText(texts.hint, juce::dontSendNotification);
-        hintLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::body)));
+        hintLabel.setFont(juce::Font(klangfont::options(designtokens::typography::body)));
         hintLabel.setColour(juce::Label::textColourId, dimText);
         hintLabel.setJustificationType(juce::Justification::centredLeft);
         panel.addAndMakeVisible(hintLabel);
@@ -2025,7 +2026,7 @@ public:
         // left-aligned while the reset button lines up with the right edge of
         // the "While Dragging" button above.
         styleHintLabel.setText(texts.themeHint, juce::dontSendNotification);
-        styleHintLabel.setFont(juce::Font(juce::FontOptions(
+        styleHintLabel.setFont(juce::Font(klangfont::options(
             designtokens::typography::valueCompact)));
         styleHintLabel.setColour(juce::Label::textColourId, dimText);
         styleHintLabel.setJustificationType(juce::Justification::centredLeft);
@@ -2173,7 +2174,7 @@ public:
         setup(darkButton, texts.dark);
         setup(inverseButton, texts.inverse);
         setup(atariButton, texts.atari);
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
         setup(videoButton, texts.video);
 #endif
         setup(hideButton, texts.hidden);
@@ -2186,7 +2187,7 @@ public:
         rescanButton.setTooltip("Reload the preset folder");
         openFolderButton.setTooltip("Show the preset folder in the file browser");
         resetStyleButton.setTooltip("Reset the theme colours to their defaults");
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
         videoButton.setTooltip("Inverse palette with the looping video backdrop");
 #endif
         rescanButton.onClick = [this] { if (onRescan) onRescan(); };
@@ -2196,11 +2197,11 @@ public:
         closeButton.setColour(juce::TextButton::textColourOffId, text);
 
         versionLabel.setJustificationType(juce::Justification::centredLeft);
-        versionLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::body)));
+        versionLabel.setFont(juce::Font(klangfont::options(designtokens::typography::body)));
         versionLabel.setColour(juce::Label::textColourId, dimText);
         panel.addAndMakeVisible(versionLabel);
 
-        linkLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::body)));
+        linkLabel.setFont(juce::Font(klangfont::options(designtokens::typography::body)));
         linkLabel.setColour(juce::Label::textColourId, accent);
         linkLabel.setTooltip("Open project page");
         linkLabel.onClick = [this]
@@ -2213,7 +2214,7 @@ public:
         // Optional open-source credits under the project link. Hidden unless a
         // plugin supplies them, so the shared overlay stays generic.
         creditsTitle.setFont(
-            juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
+            juce::Font(klangfont::options(designtokens::typography::heading, juce::Font::bold)));
         creditsTitle.setColour(juce::Label::textColourId, accent);
         creditsTitle.setJustificationType(juce::Justification::centredLeft);
         creditsTitle.setInterceptsMouseClicks(false, false);
@@ -2222,7 +2223,7 @@ public:
 
         for (auto& line : creditLines)
         {
-            line.setFont(juce::Font(juce::FontOptions(
+            line.setFont(juce::Font(klangfont::options(
                 designtokens::typography::valueCompact)));
             line.setColour(juce::Label::textColourId, dimText);
             line.setJustificationType(juce::Justification::centredLeft);
@@ -2234,7 +2235,7 @@ public:
         darkButton.onClick = [this] { if (onThemeSelected) onThemeSelected(0); };
         inverseButton.onClick = [this] { if (onThemeSelected) onThemeSelected(1); };
         atariButton.onClick = [this] { if (onThemeSelected) onThemeSelected(2); };
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
         videoButton.onClick = [this] { if (onThemeSelected) onThemeSelected(3); };
 #endif
         hideButton.onClick = [this] { if (onNumbersModeSelected) onNumbersModeSelected(0); };
@@ -2335,7 +2336,7 @@ public:
         darkButton.setToggleState(themeIndex == 0, juce::dontSendNotification);
         inverseButton.setToggleState(themeIndex == 1, juce::dontSendNotification);
         atariButton.setToggleState(themeIndex == 2, juce::dontSendNotification);
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
         videoButton.setToggleState(themeIndex == 3, juce::dontSendNotification);
 #endif
         hideButton.setToggleState(numbersMode == 0, juce::dontSendNotification);
@@ -2390,7 +2391,7 @@ public:
 
         auto themeRow = body.removeFromTop(30);
         constexpr int gap = 10;
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
         const int themeWidth = (themeRow.getWidth() - gap * 3) / 4;
         darkButton.setBounds(themeRow.removeFromLeft(themeWidth));
         themeRow.removeFromLeft(gap);
@@ -2650,7 +2651,7 @@ private:
     juce::TextButton darkButton;
     juce::TextButton atariButton;
     juce::TextButton inverseButton;
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
     juce::TextButton videoButton;
 #endif
     juce::TextButton hideButton;
@@ -2823,7 +2824,7 @@ public:
         if (pageCount < 2)
             return 0.0f;
 
-        const juce::Font font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold));
+        const juce::Font font(klangfont::options(designtokens::typography::heading, juce::Font::bold));
         float totalWidth = pageGap * (float) (pageCount - 1);
 
         for (int i = 0; i < pageCount; ++i)
@@ -2849,7 +2850,7 @@ public:
 
         fillHoverWash(g, *this);
 
-        const juce::Font font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold));
+        const juce::Font font(klangfont::options(designtokens::typography::heading, juce::Font::bold));
         g.setFont(font);
 
         struct PageGlyphs
@@ -2959,7 +2960,7 @@ public:
     {
         fillHoverWash(g, *this);
 
-        const juce::Font font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold));
+        const juce::Font font(klangfont::options(designtokens::typography::heading, juce::Font::bold));
         g.setFont(font);
         g.setColour(accent);
 
@@ -3337,7 +3338,7 @@ public:
         const int pad = juce::roundToInt(12.0f * uiScale);
         const int namePixels = juce::roundToInt(nameWidth * uiScale);
         const juce::Font font(
-            juce::FontOptions(designtokens::typography::popupItem * uiScale));
+            klangfont::options(designtokens::typography::popupItem * uiScale));
         const int descPixels = juce::roundToInt(
             juce::GlyphArrangement::getStringWidth(font, info.description));
 
@@ -3374,13 +3375,13 @@ public:
         }
 
         g.setColour(text);
-        g.setFont(juce::Font(juce::FontOptions(
+        g.setFont(juce::Font(klangfont::options(
             designtokens::typography::popupItem * uiScale, juce::Font::bold)));
         g.drawText(info.name, pad + nameOffset, 0, namePixels, getHeight(),
                    juce::Justification::centredLeft);
 
         g.setColour(dimText);
-        g.setFont(juce::Font(juce::FontOptions(
+        g.setFont(juce::Font(klangfont::options(
             designtokens::typography::popupItem * uiScale)));
         g.drawFittedText(info.description, pad + nameOffset + namePixels, 0,
                          getWidth() - pad * 2 - namePixels - nameOffset, getHeight(),

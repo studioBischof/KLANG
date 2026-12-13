@@ -15,10 +15,10 @@ aktiviert oder weiterentwickelt werden kann.
 | --- | --- |
 | `src/VideoBackdrop.h` | Ping-Pong-Wiedergabe, JPEG-Decode, Cover-Skalierung, Tint/Helligkeit |
 | `tools/pack-theme-video.ps1` | Erzeugt aus einem Video den eingebetteten Frame-Blob |
-| `shared/UiTheme.h` | Theme-Index 3, `videoBackground`, `POLY_VIDEO_THEME` |
-| `shared/ui/PolyWidgets.h` | Video-Button in den GUI-Options (nur mit `POLY_VIDEO_THEME`) |
-| `src/PluginEditor.cpp/.h` | Backdrop-Lebenszyklus (nur mit `POLY_VIDEO_THEME`) |
-| `CMakeLists.txt` | Option `POLY_VIDEO_THEME`, Binary-Data-Target `PlaitsThemeFrames` |
+| `shared/UiTheme.h` | Theme-Index 3, `videoBackground`, `KLANG_VIDEO_THEME` |
+| `shared/ui/PolyWidgets.h` | Video-Button in den GUI-Options (nur mit `KLANG_VIDEO_THEME`) |
+| `src/PluginEditor.cpp/.h` | Backdrop-Lebenszyklus (nur mit `KLANG_VIDEO_THEME`) |
+| `CMakeLists.txt` | Option `KLANG_VIDEO_THEME`, Binary-Data-Target `PlaitsThemeFrames` |
 
 ## Wieder aktivieren
 
@@ -35,7 +35,7 @@ aktiviert oder weiterentwickelt werden kann.
 
 2. CMake mit aktivierter Option konfigurieren, z. B.:
    ```powershell
-   cmake -S . -B build -DPOLY_VIDEO_THEME=ON
+   cmake -S . -B build -DKLANG_VIDEO_THEME=ON
    cmake --build build --config Release --target MacroSix_VST3
    ```
    Alternativ den Default in `CMakeLists.txt` auf `ON` setzen.
@@ -43,7 +43,7 @@ aktiviert oder weiterentwickelt werden kann.
 3. Nach dem Build erscheint in den GUI-Options der vierte Theme-Button
    **Video**, und der Titel-Klick zyklisiert vier Themes.
 
-Ohne `-DPOLY_VIDEO_THEME=ON` wird weder der Blob eingebunden noch
+Ohne `-DKLANG_VIDEO_THEME=ON` wird weder der Blob eingebunden noch
 `VideoBackdrop.h` kompiliert; die Dateien bleiben aber im Baum.
 
 ## Technik

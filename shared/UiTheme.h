@@ -2,13 +2,15 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "UiFont.h"
+
 #include <cmath>
 #include <functional>
 
 // Experimental video background theme. Off by default; see
 // docs/video-theme.md for how to regenerate the frames and enable it.
-#ifndef POLY_VIDEO_THEME
- #define POLY_VIDEO_THEME 0
+#ifndef KLANG_VIDEO_THEME
+ #define KLANG_VIDEO_THEME 0
 #endif
 
 namespace polytheme
@@ -352,10 +354,10 @@ inline juce::Colour setBackdropValue(juce::Colour colour, float value)
 }
 
 // Number of selectable themes. The fourth (video) theme is experimental and
-// compiled in only when POLY_VIDEO_THEME is enabled.
+// compiled in only when KLANG_VIDEO_THEME is enabled.
 inline int themeCount()
 {
-    return POLY_VIDEO_THEME ? 4 : 3;
+    return KLANG_VIDEO_THEME ? 4 : 3;
 }
 
 inline int clampTheme(int index)
@@ -589,6 +591,24 @@ public:
     {
         label.setBounds(2, 1, box.getWidth() - 20, box.getHeight() - 2);
     }
+
+#if KLANG_CUSTOM_FONT
+    juce::Font getTextButtonFont(juce::TextButton&, int buttonHeight) override
+    {
+        return klangfont::font(juce::jmin(15.0f,
+                                         (float)buttonHeight * 0.85f));
+    }
+
+    juce::Font getComboBoxFont(juce::ComboBox&) override
+    {
+        return klangfont::font(13.0f);
+    }
+
+    juce::Font getPopupMenuFont() override
+    {
+        return klangfont::font(13.0f);
+    }
+#endif
 
     void drawButtonBackground(juce::Graphics& g, juce::Button& button,
                               const juce::Colour& backgroundColour,

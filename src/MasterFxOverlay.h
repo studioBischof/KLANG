@@ -46,7 +46,7 @@ public:
         panel.onPaint = [this](juce::Graphics& g) { paintPanelDecoration(g); };
 
         title.setText("MASTER FX CHAIN", juce::dontSendNotification);
-        title.setFont(juce::Font(juce::FontOptions(
+        title.setFont(juce::Font(klangfont::options(
             designtokens::typography::overlayTitle, juce::Font::bold)));
         title.setColour(juce::Label::textColourId, text);
         title.setJustificationType(juce::Justification::centredLeft);
@@ -106,7 +106,7 @@ public:
         setupFrame(frameTape, "TAPE");
 
         setupCaption(irLabel, "IR");
-        irLabel.setFont(juce::Font(juce::FontOptions(
+        irLabel.setFont(juce::Font(klangfont::options(
             designtokens::typography::heading, juce::Font::bold)));
         setupCaption(ipsCaption, "IPS SPEED");
 

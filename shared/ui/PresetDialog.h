@@ -4,6 +4,7 @@
 
 #include "../UiTheme.h"
 #include "../DesignTokens.h"
+#include "../UiFont.h"
 
 namespace polyui
 {
@@ -20,18 +21,18 @@ public:
         setWantsKeyboardFocus(true);
 
         title.setJustificationType(juce::Justification::centred);
-        title.setFont(juce::Font(juce::FontOptions(
+        title.setFont(juce::Font(klangfont::options(
             designtokens::typography::dialogTitle, juce::Font::bold)));
         addAndMakeVisible(title);
 
         message.setJustificationType(juce::Justification::centred);
-        message.setFont(juce::Font(juce::FontOptions(
+        message.setFont(juce::Font(klangfont::options(
             designtokens::typography::dialogBody)));
         addAndMakeVisible(message);
 
         nameEditor.setMultiLine(false);
         nameEditor.setReturnKeyStartsNewLine(false);
-        nameEditor.setFont(juce::Font(juce::FontOptions(
+        nameEditor.setFont(juce::Font(klangfont::options(
             designtokens::typography::dialogBody)));
         nameEditor.setIndents(8, 5);
         nameEditor.onReturnKey = [this] { accept(); };

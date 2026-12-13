@@ -95,7 +95,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     numbersMode = juce::jlimit(
         0, 1, (int)processor.apvts.state.getProperty("numbersMode", 1));
 
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
     // Added before the content so it stays at the back of the z-order.
     videoBackdrop = std::make_unique<VideoBackdrop>();
     addChildComponent(*videoBackdrop);
@@ -109,7 +109,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
 
     titleLabel.setText("KLANG", juce::dontSendNotification);
-    titleLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::display,
+    titleLabel.setFont(juce::Font(klangfont::options(designtokens::typography::display,
                                                     juce::Font::bold)));
     titleLabel.setColour(juce::Label::textColourId, text);
     titleLabel.setJustificationType(juce::Justification::centredLeft);
@@ -122,7 +122,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     subtitleLabel.setText("Mutable Instrument OSC+Surge Filter",
                           juce::dontSendNotification);
-    subtitleLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::subtitle)));
+    subtitleLabel.setFont(juce::Font(klangfont::options(designtokens::typography::subtitle)));
     subtitleLabel.setColour(juce::Label::textColourId, dimText);
     subtitleLabel.setJustificationType(juce::Justification::centredLeft);
     subtitleLabel.setInterceptsMouseClicks(true, false);
@@ -422,7 +422,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     content.addAndMakeVisible(macroOscTitleSwitch);
 
     modelDescriptionLabel.setJustificationType(juce::Justification::topLeft);
-    modelDescriptionLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::description)));
+    modelDescriptionLabel.setFont(juce::Font(klangfont::options(designtokens::typography::description)));
     // Two lines are always reserved, but the text may use both when needed.
     // No horizontal squeezing; it wraps at word boundaries instead.
     modelDescriptionLabel.setMinimumHorizontalScale(1.0f);
@@ -447,14 +447,14 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     for (int slot = 0; slot < 3; ++slot)
     {
         auto& title = macroSlotTitle[(size_t) slot];
-        title.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
+        title.setFont(juce::Font(klangfont::options(designtokens::typography::heading, juce::Font::bold)));
         title.setColour(juce::Label::textColourId, accent);
         title.setJustificationType(juce::Justification::centredLeft);
         title.setInterceptsMouseClicks(false, false);
         content.addAndMakeVisible(title);
 
         auto& description = macroSlotDescription[(size_t) slot];
-        description.setFont(juce::Font(juce::FontOptions(designtokens::typography::description)));
+        description.setFont(juce::Font(klangfont::options(designtokens::typography::description)));
         description.setColour(juce::Label::textColourId, dimText);
         description.setJustificationType(juce::Justification::centredLeft);
         description.setInterceptsMouseClicks(false, false);
@@ -481,13 +481,13 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     // macro slot titles. Drawn as its own label so the knob keeps its 28 px
     // footprint and the label can sit above it.
     noiseTiltCaption.setText("FILTER", juce::dontSendNotification);
-    noiseTiltCaption.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
+    noiseTiltCaption.setFont(juce::Font(klangfont::options(designtokens::typography::heading, juce::Font::bold)));
     noiseTiltCaption.setColour(juce::Label::textColourId, accent);
     noiseTiltCaption.setJustificationType(juce::Justification::centredRight);
     noiseTiltCaption.setInterceptsMouseClicks(false, false);
     content.addAndMakeVisible(noiseTiltCaption);
 
-    noiseTiltValue.setFont(juce::Font(juce::FontOptions(designtokens::typography::small)));
+    noiseTiltValue.setFont(juce::Font(klangfont::options(designtokens::typography::small)));
     noiseTiltValue.setColour(juce::Label::textColourId, text);
     noiseTiltValue.setJustificationType(juce::Justification::centred);
     noiseTiltValue.setInterceptsMouseClicks(false, false);
@@ -495,7 +495,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     content.addAndMakeVisible(noiseTiltValue);
 
     macroTuningLabel.setText("TUNING", juce::dontSendNotification);
-    macroTuningLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
+    macroTuningLabel.setFont(juce::Font(klangfont::options(designtokens::typography::heading, juce::Font::bold)));
     macroTuningLabel.setColour(juce::Label::textColourId, accent);
     macroTuningLabel.setJustificationType(juce::Justification::centredLeft);
     macroTuningLabel.setInterceptsMouseClicks(false, false);
@@ -807,7 +807,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auto setupHistoryCaption = [this](juce::Label& label, const juce::String& caption)
     {
         label.setText(caption, juce::dontSendNotification);
-        label.setFont(juce::Font(juce::FontOptions(designtokens::typography::micro)));
+        label.setFont(juce::Font(klangfont::options(designtokens::typography::micro)));
         label.setColour(juce::Label::textColourId, dimText);
         label.setJustificationType(juce::Justification::centred);
         label.setInterceptsMouseClicks(false, false);
@@ -1084,7 +1084,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         auto& valueLabel = modAmountValue[(size_t)i];
         valueLabel.setJustificationType(juce::Justification::centred);
         valueLabel.setColour(juce::Label::textColourId, text);
-        valueLabel.setFont(juce::Font(juce::FontOptions(designtokens::typography::valueCompact)));
+        valueLabel.setFont(juce::Font(klangfont::options(designtokens::typography::valueCompact)));
         content.addAndMakeVisible(valueLabel);
 
         modAmountAttachment[(size_t)i] =
@@ -1200,7 +1200,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auto setupMiniHeader = [this](juce::Label& label, const juce::String& labelText)
     {
         label.setText(labelText, juce::dontSendNotification);
-        label.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
+        label.setFont(juce::Font(klangfont::options(designtokens::typography::heading, juce::Font::bold)));
         label.setColour(juce::Label::textColourId, accent);
         label.setJustificationType(juce::Justification::centredLeft);
         content.addAndMakeVisible(label);
@@ -1215,7 +1215,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auto setupEgLabel = [this](juce::Label& label, const juce::String& labelText)
     {
         label.setText(labelText, juce::dontSendNotification);
-        label.setFont(juce::Font(juce::FontOptions(designtokens::typography::heading, juce::Font::bold)));
+        label.setFont(juce::Font(klangfont::options(designtokens::typography::heading, juce::Font::bold)));
         label.setColour(juce::Label::textColourId, accent);
         label.setJustificationType(juce::Justification::centredLeft);
         content.addAndMakeVisible(label);
@@ -1653,7 +1653,7 @@ void MacroSixEditor::applyTheme()
 {
     styleComponentForTheme(content);
 
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
     if (videoBackdrop != nullptr)
     {
         const bool video = polytheme::videoBackground;
@@ -2599,7 +2599,7 @@ juce::String MacroSixEditor::modelTextFor(const juce::String& source) const
 
 void MacroSixEditor::paint(juce::Graphics& g)
 {
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
     // The video backdrop covers the window in that theme; black underneath
     // avoids a flash while the first frame is decoded.
     g.fillAll(videoBackdrop != nullptr && videoBackdrop->isVisible()
@@ -2610,7 +2610,7 @@ void MacroSixEditor::paint(juce::Graphics& g)
 #endif
 }
 
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
 void MacroSixEditor::visibilityChanged()
 {
     if (videoBackdrop == nullptr)
@@ -2899,13 +2899,19 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
         y += sliderHeight + gap;
     }
 
-    noiseKnob->setBounds(x, noiseTop, w - 30, 38);
+    // Noise slider + filter-tilt rotary. The rotary keeps its original 28 px
+    // slot; the slider is shortened by 2 px so the clear gap between track
+    // ink and circle ink doubles from 2 px to 4 px. Nothing else moves.
+    constexpr int filterKnobWidth = 28;
+    constexpr int filterKnobGap = 4;
+    noiseKnob->setBounds(x, noiseTop,
+                         w - filterKnobWidth - filterKnobGap, 38);
 
     if (noiseTiltKnob != nullptr)
         noiseTiltKnob->setBounds(x + w - 30, noiseTop + 12, 28, 28);
 
     // Right-aligned over the tilt knob, sharing the caption row of the noise
-    // slider title. Sits just above the 28 x 28 rotary without moving it.
+    // slider title.
     noiseTiltCaption.setBounds(x + w - 44, noiseTop, 48, 13);
 
     noiseTiltValue.setBounds(x + w - 38, noiseTop + 40, 44, 12);
@@ -3089,7 +3095,7 @@ void MacroSixEditor::resized()
 
     content.setTransform(juce::AffineTransform::scale(scale));
 
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
     if (videoBackdrop != nullptr)
         videoBackdrop->setBounds(getLocalBounds());
 #endif

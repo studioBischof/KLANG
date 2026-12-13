@@ -5,7 +5,11 @@ project(KLANG VERSION 1.0.0 LANGUAGES C CXX)
 # Experimental looping video background ("Video" theme). Off by default:
 # see docs/video-theme.md. Enabling it requires the packed frame blob from
 # tools/pack-theme-video.ps1.
-option(POLY_VIDEO_THEME "Build the experimental video background theme" OFF)
+option(KLANG_VIDEO_THEME "Build the experimental video background theme" OFF)
+
+# Optional custom UI font (JetBrains Mono). Off by default; when OFF the UI is
+# pixel-identical to the previous default font. See docs/font-option.md.
+option(KLANG_CUSTOM_FONT "Use a custom UI font (JetBrains Mono)" OFF)
 
 # Shared UI code. KLANG ships one plain copy under shared/; the sibling
 # polyMutable/shared folder is only a development fallback.
@@ -91,11 +95,11 @@ endif()
 
 # Ping-pong frame blob for the experimental "Video" GUI theme. The theme is
 # disabled by default; regenerate the blob with tools/pack-theme-video.ps1 and
-# configure with -DPOLY_VIDEO_THEME=ON to build it in.
-if (POLY_VIDEO_THEME)
+# configure with -DKLANG_VIDEO_THEME=ON to build it in.
+if (KLANG_VIDEO_THEME)
     if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/theme/forest_960.bin")
         message(FATAL_ERROR
-            "POLY_VIDEO_THEME=ON requires resources/theme/forest_960.bin. "
+            "KLANG_VIDEO_THEME=ON requires resources/theme/forest_960.bin. "
             "Run tools/pack-theme-video.ps1 first (see docs/video-theme.md).")
     endif()
 
@@ -141,7 +145,8 @@ target_include_directories(KLANG PRIVATE
 target_compile_definitions(KLANG PRIVATE
     POLY_VERSION_STRING="${PROJECT_VERSION}"
     POLY_DEFAULT_IR_DIR="${POLY_IR_DIR}"
-    POLY_VIDEO_THEME=$<BOOL:${POLY_VIDEO_THEME}>
+    KLANG_VIDEO_THEME=$<BOOL:${KLANG_VIDEO_THEME}>
+    KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
@@ -161,7 +166,7 @@ target_link_libraries(KLANG PRIVATE
     juce::juce_recommended_warning_flags
 )
 
-if (POLY_VIDEO_THEME)
+if (KLANG_VIDEO_THEME)
     target_link_libraries(KLANG PRIVATE PlaitsThemeFrames)
 endif()
 
@@ -202,7 +207,8 @@ target_include_directories(KLANGRender PRIVATE
 target_compile_definitions(KLANGRender PRIVATE
     POLY_VERSION_STRING="${PROJECT_VERSION}"
     POLY_DEFAULT_IR_DIR="${POLY_IR_DIR}"
-    POLY_VIDEO_THEME=$<BOOL:${POLY_VIDEO_THEME}>
+    KLANG_VIDEO_THEME=$<BOOL:${KLANG_VIDEO_THEME}>
+    KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_REPORT_APP_USAGE=0
@@ -220,6 +226,6 @@ target_link_libraries(KLANGRender PRIVATE
     juce::juce_recommended_config_flags
 )
 
-if (POLY_VIDEO_THEME)
+if (KLANG_VIDEO_THEME)
     target_link_libraries(KLANGRender PRIVATE PlaitsThemeFrames)
 endif()

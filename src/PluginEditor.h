@@ -11,7 +11,7 @@
 #include "ui/UiSectionBuilder.h"
 #include "PresetBrowserPopup.h"
 #include "MasterFxOverlay.h"
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
 #include "VideoBackdrop.h"
 #endif
 
@@ -88,7 +88,7 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
     void visibilityChanged() override;
 #endif
     void toggleTheme();
@@ -141,7 +141,7 @@ private:
     MacroSixAudioProcessor& processor;
 
     MacroSixContent content;
-#if POLY_VIDEO_THEME
+#if KLANG_VIDEO_THEME
     // Sits behind the content and is only visible in the video theme.
     std::unique_ptr<VideoBackdrop> videoBackdrop;
 #endif

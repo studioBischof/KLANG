@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "../UiTheme.h"
+#include "../UiFont.h"
 #include "UiInteraction.h"
 
 namespace polyui
@@ -66,9 +67,9 @@ public:
                                    / juce::jmax(1, getWidth()))
                 : -1;
 
-        const auto normalFont = juce::Font(juce::FontOptions(designtokens::typography::small));
+        const auto normalFont = juce::Font(klangfont::options(designtokens::typography::small));
         const auto boldFont = juce::Font(
-            juce::FontOptions(designtokens::typography::small, juce::Font::bold));
+            klangfont::options(designtokens::typography::small, juce::Font::bold));
         const int cellWidth = juce::jmax(1, r.getWidth() / labels.size());
 
         for (int i = 0; i < labels.size(); ++i)
@@ -186,7 +187,7 @@ public:
             g.drawRect(r.reduced(0.5f), 1.0f);
 
             g.setColour(dimText);
-            g.setFont(juce::Font(juce::FontOptions(designtokens::typography::small)));
+            g.setFont(juce::Font(klangfont::options(designtokens::typography::small)));
             g.drawText("SCOPE", 8, 5, 60, 12, juce::Justification::centredLeft);
         }
 
@@ -387,7 +388,7 @@ private:
         {
             juce::GlyphArrangement glyphs;
             glyphs.addLineOfText(
-                juce::Font(juce::FontOptions(
+                juce::Font(klangfont::options(
                     100.0f, juce::Font::bold | juce::Font::italic)),
                 welcomeWord, 0.0f, 0.0f);
 

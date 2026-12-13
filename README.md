@@ -39,7 +39,16 @@ them with `BRAIDS OSC ─── PLAITS OSC`.
 - Custom two-column preset browser: folders + root presets on the left, the
   active folder's presets on the right, current preset marked and scrolled to.
 - Themes: **Dark** (default), **Inverse**, **Atari**; experimental **Video**
-  when built with `-DPOLY_VIDEO_THEME=ON`.
+  when built with `-DKLANG_VIDEO_THEME=ON`.
+
+## Options
+
+| Option | Default | Description |
+|---|---|---|
+| `KLANG_VIDEO_THEME` | `OFF` | Experimental video background theme. See `docs/video-theme.md`. |
+| `KLANG_CUSTOM_FONT` | `OFF` | Use JetBrains Mono for all UI text. See `docs/font-option.md`. |
+
+Both options are compile-time switches. With `OFF` the build is unchanged.
 
 ## Layout
 
@@ -89,6 +98,8 @@ The VST3 build deploys to `../polyMutable/VST3/KLANG.vst3` after every build.
 - `docs/preset-browser.md` — preset browser internals and tag extension
 - `docs/development-de.md` — development notes
 - `docs/video-theme.md` — experimental video theme
+- `docs/font-option.md` — optional custom UI font
+- `docs/design-system.md` — layout and spacing rules
 
 ## Credits
 

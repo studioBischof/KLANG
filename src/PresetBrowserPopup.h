@@ -9,6 +9,7 @@
 
 #include "UiTheme.h"
 #include "DesignTokens.h"
+#include "UiFont.h"
 #include "ui/UiInteraction.h"
 
 // Theme-aware replacement for the native juce::PopupMenu preset dropdown.
@@ -458,14 +459,14 @@ private:
 
     juce::Font rowFont(bool bold) const
     {
-        return juce::Font(juce::FontOptions(
+        return juce::Font(klangfont::options(
             designtokens::typography::popupRow * uiScale,
             bold ? juce::Font::bold : juce::Font::plain));
     }
 
     juce::Font headerFont() const
     {
-        return juce::Font(juce::FontOptions(
+        return juce::Font(klangfont::options(
             designtokens::typography::popupHeader * uiScale,
             juce::Font::bold));
     }

@@ -151,7 +151,7 @@ No audio or preset-format changes.
 ### Removed / experimental
 
 - The experimental **Video** theme and its embedded frame sequence were removed
-  from the build. The implementation is kept behind the `POLY_VIDEO_THEME`
+  from the build. The implementation is kept behind the `KLANG_VIDEO_THEME`
   CMake option (off by default) and documented in
   [docs/video-theme.md](docs/video-theme.md).
 
