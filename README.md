@@ -1,0 +1,86 @@
+# KLANG
+
+**Dual macro oscillator instrument** — Braids and Plaits DSP in one plugin,
+with Surge filter models and a master FX chain.
+
+KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
+live behind one oscillator interface; the MACRO OSC section switches between
+them with `BRAIDS OSC ─── PLAITS OSC`.
+
+- **Status:** 0.1.0 (merge milestone M0–M4)
+- **VST3 code:** `Klng` — CID `ABCDEF019182FAEB426A726E4B6C6E67`
+- **Bundle ID:** `com.studiobischof.klang`
+- **Data folder:** `Documents/KLANG` (presets, UI layouts, GUI state)
+
+## Features
+
+- 63 models: 47 Braids + 16 Plaits, grouped by family in the model menu.
+- `shape` is one choice parameter (`0…46` Braids, `47…62` Plaits); the
+  family is derived from the index, no extra state property.
+- Macro controls: `timbre`, `harmonics`, `morph` (−1…+1), `color` (0…1).
+  Braids uses TIMBRE + COLOR, Plaits uses HARMONICS + TIMBRE + MORPH.
+- Noise: `noiseLevel` (0…1) plus `noiseTilt` (−1…+1, ±12 dB around 1 kHz,
+  level-compensated).
+- Voice lifecycle, envelopes, Surge filters, LFOs, 10-slot mod matrix,
+  step sequencer, master FX (IR, M/S compressor, tape) from the shared core.
+- Unified, grouped mod-matrix destinations with a per-family mask; Braids-only
+  targets are `Osc/Coarse`, `Osc/Color`, `Osc/FM`, Plaits-only are
+  `Osc/Harmonics`, `Osc/Morph`.
+- Custom two-column preset browser: folders + root presets on the left, the
+  active folder's presets on the right, current preset marked and scrolled to.
+- Themes: **Dark** (default), **Inverse**, **Atari**; experimental **Video**
+  when built with `-DPOLY_VIDEO_THEME=ON`.
+
+## Layout
+
+```text
+KLANG/
+  src/
+    core/                 ModelCatalog (63 models, family, texts)
+    engines/              OscillatorEngine, BraidsEngine, PlaitsEngine
+    PluginProcessor.*     voices, envelopes, filter, LFO, mod matrix, state
+    PluginEditor.*        one editor, parameterised per family
+    PresetBrowserPopup.h  custom two-column preset browser
+    MasterFx.*            IR, compressor, tape
+  shared/                 UI kit (theme, widgets, layout builders)
+  vendor/                 JUCE, Mutable eurorack DSP, sst-*
+  presets/                factory bank (Init + Braids/ + Plaits/)
+  tools/migrate-presets.ps1
+  docs/
+```
+
+## Build
+
+Requires Visual Studio 2022/2026 with the C++ workload.
+
+```powershell
+cmake -S . -B build -G "Visual Studio 18 2026" -A x64
+cmake --build build --config Release --target KLANG_VST3
+cmake --build build --config Release --target KLANGRender
+```
+
+The VST3 build deploys to `../polyMutable/VST3/KLANG.vst3` after every build.
+`KLANGRender` is the offline render harness and the snapshot tool
+(`--theme-snapshot out.png <themeIndex>`).
+
+## Presets
+
+- Factory bank: `presets/Init.xml` plus `presets/Braids/*.xml` and
+  `presets/Plaits/*.xml`. The folder is embedded as a zip and installed once
+  into `Documents/KLANG/Presets` when that folder is empty.
+- Migrated from the legacy products with `tools/migrate-presets.ps1`:
+  Plaits shape `+47`, Braids timbre `2x−1`, `noise` → `noiseLevel`/`noiseTilt`,
+  mod destination indices remapped to the unified table.
+- Presets store the raw parameter values; the model order is append-only.
+
+## Documentation
+
+- `docs/merge-status.md` — architecture and merge decisions
+- `docs/preset-browser.md` — preset browser internals and tag extension
+- `docs/development-de.md` — development notes
+- `docs/video-theme.md` — experimental video theme
+
+## Credits
+
+JUCE, Mutable Instruments Braids & Plaits & stmlib, Surge Synth Team
+sst-filters & sst-basic-blocks, Jatin Chowdhury ChowTape. See `NOTICE.md`.

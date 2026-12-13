@@ -1,0 +1,123 @@
+#pragma once
+
+#include <cmath>
+
+#include "engines/OscillatorEngine.h"
+#include "plaits/dsp/voice.h"
+
+class PlaitsEngine final : public OscillatorEngine
+{
+public:
+    static constexpr int kBlock = 24;
+    static constexpr int kRamSize = 16384;
+    static constexpr double kSampleRate = 47872.34;
+
+    PlaitsEngine() { reset(); }
+
+    OscFamily family() const noexcept override { return OscFamily::Plaits; }
+    double sampleRate() const noexcept override { return kSampleRate; }
+    int blockSize() const noexcept override { return kBlock; }
+    int modelCount() const noexcept override { return modelcatalog::plaitsCount; }
+
+    void reset() override
+    {
+        allocator.Init(ram, sizeof(ram));
+        osc.Init(&allocator);
+        model = 0;
+        parameters = {};
+        retriggerBlocks = 0;
+    }
+
+    void setModel(int familyModel) override
+    {
+        model = familyModel < 0 ? 0
+                                : (familyModel >= modelCount() ? modelCount() - 1
+                                                               : familyModel);
+    }
+
+    void setParameters(const OscParameters& next) override { parameters = next; }
+
+    void trigger(OscTrigger mode) override
+    {
+        if (mode == OscTrigger::Gate)
+        {
+            // Keep the running engine alive; flush the gate so it still sees a
+            // rising edge for the new note.
+            retriggerBlocks = 6;
+        }
+        else
+        {
+            osc.Init(&allocator);
+            retriggerBlocks = 0;
+        }
+    }
+
+    void renderBlock(float* out) override
+    {
+        // Engine registry order in the vendored Plaits voice:
+        //   8 = VirtualAnalog, 9 = Waveshaping, 10 = FM, 11 = Grain,
+        //   12 = Additive, 13 = Wavetable, 14 = Chord, 15 = Speech,
+        //   16 = Swarm, 17 = Noise, 18 = Particle, 19 = String,
+        //   20 = Modal, 21 = BassDrum, 22 = Snare, 23 = HiHat.
+        constexpr int kEngineBase = 8;
+        const bool percussive = model >= 11; // string, modal, drum models
+
+        plaits::Patch patch {};
+        patch.note = 0.0f;
+        patch.harmonics = clamp01(parameters.harmonics);
+        patch.timbre = clamp01(parameters.timbre);
+        patch.morph = clamp01(parameters.morph);
+        patch.frequency_modulation_amount = 0.0f;
+        patch.timbre_modulation_amount = 0.0f;
+        patch.morph_modulation_amount = 0.0f;
+        patch.engine = kEngineBase + model;
+        patch.decay = 0.5f;
+        patch.lpg_colour = 1.0f; // transparent LPG: the plugin ADSR shapes the amp
+
+        float trigger = parameters.gate ? 1.0f : 0.0f;
+
+        if (retriggerBlocks > 0)
+        {
+            --retriggerBlocks;
+            trigger = 0.0f;
+        }
+
+        plaits::Modulations modulations {};
+        modulations.engine = 0.0f;
+        modulations.note = parameters.pitchSemis;
+        modulations.frequency = 0.0f;
+        modulations.harmonics = 0.0f;
+        modulations.timbre = 0.0f;
+        modulations.morph = 0.0f;
+        modulations.trigger = trigger;
+        modulations.level = 1.0f;
+        modulations.frequency_patched = false;
+        modulations.timbre_patched = false;
+        modulations.morph_patched = false;
+
+        // Tonal models run free and are shaped by the plugin envelopes. String,
+        // modal and drum models get a gate so their exciters/one-shots fire.
+        modulations.trigger_patched = percussive;
+        modulations.level_patched = percussive;
+
+        osc.Render(patch, modulations, frames, kBlock);
+
+        for (int i = 0; i < kBlock; ++i)
+            out[i] = (float) frames[i].out / 32768.0f;
+    }
+
+private:
+    static float clamp01(float value) noexcept
+    {
+        return value < 0.0f ? 0.0f : (value > 1.0f ? 1.0f : value);
+    }
+
+    plaits::Voice osc;
+    stmlib::BufferAllocator allocator;
+    alignas(16) char ram[kRamSize] {};
+    plaits::Voice::Frame frames[kBlock] {};
+
+    int model = 0;
+    int retriggerBlocks = 0;
+    OscParameters parameters;
+};
