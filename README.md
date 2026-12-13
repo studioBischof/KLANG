@@ -23,8 +23,13 @@ them with `BRAIDS OSC ─── PLAITS OSC`.
   Braids uses TIMBRE + COLOR, Plaits uses HARMONICS + TIMBRE + MORPH.
 - Noise: `noiseLevel` (0…1) plus `noiseTilt` (−1…+1, ±12 dB around 1 kHz,
   level-compensated).
-- Voice lifecycle, envelopes, Surge filters, LFOs, 10-slot mod matrix,
-  step sequencer, master FX (IR, M/S compressor, tape) from the shared core.
+- **Master FX chain:** convolution IR (pre-delay, low cut, mix), mid/side
+  compressor (separate mid/side threshold, ratio, attack, release and makeup),
+  and a tape stage (drive, saturation, bias, in/out gain, wow/flutter with
+  sync, IPS 15/30). Dedicated overlay, per-stage toggles in the title bar and
+  a master bypass.
+- Voice lifecycle, envelopes, Surge filters, LFOs, 10-slot mod matrix and
+  step sequencer from the shared core.
 - Unified, grouped mod-matrix destinations with a per-family mask; Braids-only
   targets are `Osc/Coarse`, `Osc/Color`, `Osc/FM`, Plaits-only are
   `Osc/Harmonics`, `Osc/Morph`.
