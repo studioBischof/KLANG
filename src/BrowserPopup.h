@@ -30,9 +30,10 @@ using namespace polytheme;
 // the flat preset index or the filter-type parameter index, name the text.
 struct BrowserEntry
 {
-    juce::String folder; // relative folder key; empty at root
-    juce::String name;   // display name
-    int id = -1;         // flat preset index / filter-type index
+    juce::String folder;      // relative folder key; empty at root
+    juce::String name;        // display name
+    juce::String description; // optional second line (model menu)
+    int id = -1;              // flat preset index / filter-type index
 };
 
 struct BrowserFolderNode
@@ -104,11 +105,29 @@ inline BrowserFolderNode buildPresetTree(const std::vector<juce::File>& files,
     return tree;
 }
 
-// Filter-type menu: the same two-column browser, grouped by model family.
+// Filter-type menu: the same two-column browser. Only families with several
+// filter variants get a folder; single filters stay as root entries. Root
+// entries, folder entries and folders are sorted alphabetically.
 // ids are indices into the filterType choice parameter.
 inline BrowserFolderNode buildFilterTree(const juce::StringArray& filterNames)
 {
     BrowserFolderNode tree;
+
+    auto addEntry = [&filterNames] (BrowserFolderNode& node, int id)
+    {
+        if (! juce::isPositiveAndBelow(id, filterNames.size()))
+            return;
+
+        BrowserEntry entry;
+        entry.folder = node.key;
+        entry.name = filterNames[id];
+        entry.id = id;
+        node.entries.push_back(std::move(entry));
+    };
+
+    // Single filter types: no folder, shown directly in the left column.
+    for (int id : { 1, 4, 9 })
+        addEntry(tree, id);
 
     struct Group
     {
@@ -119,10 +138,7 @@ inline BrowserFolderNode buildFilterTree(const juce::StringArray& filterNames)
 
     const Group groups[] = {
         { "k35", "K35", { 0, 5 } },
-        { "ladder", "Vintage Ladder", { 1 } },
         { "obxd", "OB-Xd", { 2, 3, 6, 7, 8 } },
-        { "diode", "Diode", { 4 } },
-        { "xpander", "Xpander", { 9 } },
         { "cascade", "Cascade 24 dB", { 10, 11, 12, 13, 14, 15 } },
     };
 
@@ -131,17 +147,24 @@ inline BrowserFolderNode buildFilterTree(const juce::StringArray& filterNames)
         auto& folder = tree.getOrCreateFolder(group.label, group.key);
 
         for (int id : group.ids)
-        {
-            if (! juce::isPositiveAndBelow(id, filterNames.size()))
-                continue;
-
-            BrowserEntry entry;
-            entry.folder = folder.key;
-            entry.name = filterNames[id];
-            entry.id = id;
-            folder.entries.push_back(std::move(entry));
-        }
+            addEntry(folder, id);
     }
+
+    const auto byName = [] (const BrowserEntry& a, const BrowserEntry& b)
+    {
+        return a.name.compareIgnoreCase(b.name) < 0;
+    };
+
+    std::sort(tree.entries.begin(), tree.entries.end(), byName);
+
+    for (auto& folder : tree.folders)
+        std::sort(folder.entries.begin(), folder.entries.end(), byName);
+
+    std::sort(tree.folders.begin(), tree.folders.end(),
+              [] (const BrowserFolderNode& a, const BrowserFolderNode& b)
+              {
+                  return a.name.compareIgnoreCase(b.name) < 0;
+              });
 
     return tree;
 }
@@ -234,6 +257,16 @@ public:
     juce::String leftHeaderTitle { "PRESETS" };
     juce::String emptyEntryText { "No presets" };
     juce::String emptyFolderText { "Empty folder" };
+    juce::String noFolderText { "Empty folder" };
+    bool openFirstFolderIfUnselected { true };
+
+    void setRowHeightOverride(int height) { rowHeightOverride = height; }
+    void setMinimumPanelWidth(int width) { minPanelWidthOverride = width; }
+    void setRowFontSizes(float rowSize, float descriptionSize)
+    {
+        rowFontSizeOverride = rowSize;
+        descriptionFontSizeOverride = descriptionSize;
+    }
 
     // Opens the flyout with a fresh tree. anchorInParent is the target combo's
     // bounds in this overlay's coordinate space. The selected item's folder is
@@ -245,13 +278,17 @@ public:
         anchorRect = anchorInParent;
         selectedId = selectedIdIn;
         selectedFolder = nullptr;
+        submenuHoverActive = false;
+        ++hoverCollapseGeneration;
         leftHover = -1;
         rightHover = -1;
         leftHighlight = -1;
         rightHighlight = -1;
 
         uiScale = juce::jlimit(0.75f, 2.5f, (float) anchorRect.getHeight() / 28.0f);
-        rowHeight = juce::jmax(18, scaled(designtokens::presetPopup::rowH));
+        rowHeight = rowHeightOverride > 0
+                        ? scaled (rowHeightOverride)
+                        : juce::jmax(18, scaled(designtokens::presetPopup::rowH));
         headerHeight = scaled(designtokens::presetPopup::headerH);
 
         for (auto* viewport : { &leftViewport, &rightViewport })
@@ -266,10 +303,13 @@ public:
         if (selectedId >= 0)
             findFolderKeyForId(root, selectedId, folderKey);
 
+        selectedEntryFolderKey = folderKey;
+
         const BrowserFolderNode* folder =
             folderKey.isNotEmpty() ? findFolderByKey(root, folderKey) : nullptr;
 
-        if (folder == nullptr && ! root.folders.empty())
+        if (folder == nullptr && openFirstFolderIfUnselected
+            && ! root.folders.empty())
             folder = &root.folders.front();
 
         selectedFolder = folder;
@@ -326,6 +366,8 @@ public:
         setVisible(false);
         leftHover = -1;
         rightHover = -1;
+        submenuHoverActive = false;
+        ++hoverCollapseGeneration;
         leftHighlight = -1;
         rightHighlight = -1;
 
@@ -362,9 +404,13 @@ public:
         const auto inner = panelRect.reduced(1).withTrimmedTop(scaled(2));
         const int headerBottom = inner.getY() + headerHeight;
 
-        // Column divider and the hairline under both captions.
+        // Column divider (only with an open folder) and the hairline under the
+        // captions.
         g.setColour(outline);
-        g.fillRect(dividerX, inner.getY(), 1, inner.getHeight());
+
+        if (selectedFolder != nullptr)
+            g.fillRect(dividerX, inner.getY(), 1, inner.getHeight());
+
         g.fillRect(inner.getX(), headerBottom, inner.getWidth(), 1);
 
         g.setFont(headerFont());
@@ -372,11 +418,13 @@ public:
         g.drawText(leftHeaderTitle, leftHeaderBounds().reduced(scaled(10), 0),
                    juce::Justification::centredLeft, true);
 
-        const auto folderName = selectedFolder != nullptr ? selectedFolder->name
-                                                          : juce::String("-");
-        g.setColour(selectedFolder != nullptr ? accent : dimText);
-        g.drawText(folderName, rightHeaderBounds().reduced(scaled(10), 0),
-                   juce::Justification::centredLeft, true);
+        if (selectedFolder != nullptr)
+        {
+            g.setColour(accent);
+            g.drawText(selectedFolder->name,
+                       rightHeaderBounds().reduced(scaled(10), 0),
+                       juce::Justification::centredLeft, true);
+        }
     }
 
     void resized() override
@@ -388,6 +436,25 @@ public:
     {
         if (! panelRect.contains(e.getPosition()))
             close();
+    }
+
+    void mouseMove(const juce::MouseEvent& e) override
+    {
+        if (selectedFolder == nullptr)
+            return;
+
+        const auto rightArea = rightViewport.getBounds()
+                                   .getUnion(rightHeaderBounds());
+
+        if (rightArea.contains(e.getPosition()))
+            ++hoverCollapseGeneration;
+        else
+            scheduleHoverCollapse();
+    }
+
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        scheduleHoverCollapse();
     }
 
     bool keyPressed(const juce::KeyPress& key) override
@@ -502,9 +569,27 @@ private:
 
     juce::Font rowFont(bool bold) const
     {
+        const float size = rowFontSizeOverride > 0.0f
+                               ? rowFontSizeOverride
+                               : designtokens::typography::popupRow;
         return juce::Font(klangfont::options(
-            designtokens::typography::popupRow * uiScale,
-            bold ? juce::Font::bold : juce::Font::plain));
+            size * uiScale, bold ? juce::Font::bold : juce::Font::plain));
+    }
+
+    juce::Font descriptionFont() const
+    {
+        const float size = descriptionFontSizeOverride > 0.0f
+                               ? descriptionFontSizeOverride
+                               : designtokens::typography::description;
+        return juce::Font(klangfont::options(
+            size * uiScale, juce::Font::plain));
+    }
+
+    juce::Colour descriptionColour() const
+    {
+        // Dark themes get a dimmer second line; Atari is already light-on-dark
+        // ink and keeps the normal dim colour.
+        return polytheme::atariLook ? dimText : dimText.darker(0.3f);
     }
 
     juce::Font headerFont() const
@@ -702,6 +787,8 @@ private:
         grabKeyboardFocus();
         activeColumn = column;
         highlightFor(column) = rowIndex;
+        submenuHoverActive = false;
+        ++hoverCollapseGeneration;
 
         const auto& row = rowsFor(column)[(size_t) rowIndex];
 
@@ -732,6 +819,8 @@ private:
             return;
 
         const auto row = rowsFor(column)[(size_t) rowIndex];
+        submenuHoverActive = false;
+        ++hoverCollapseGeneration;
 
         if (row.isFolder)
             selectFolder(row.folder, column == 1);
@@ -820,6 +909,76 @@ private:
 
         hoverFor(column) = rowIndex;
         listFor(column).repaint();
+
+        // Submenus open on hover, like a native menu. Clicking still works.
+        if (rowIndex >= 0)
+        {
+            const auto& rows = rowsFor(column);
+
+            if (juce::isPositiveAndBelow(rowIndex, (int) rows.size()))
+            {
+                const auto& row = rows[(size_t) rowIndex];
+
+                if (row.isFolder && row.folder != nullptr)
+                {
+                    submenuHoverActive = true;
+                    ++hoverCollapseGeneration;
+                    selectFolder(row.folder, column == 1);
+                    return;
+                }
+            }
+        }
+
+        scheduleHoverCollapse();
+    }
+
+    void scheduleHoverCollapse()
+    {
+        if (selectedFolder == nullptr || ! submenuHoverActive)
+            return;
+
+        const int generation = ++hoverCollapseGeneration;
+        juce::Component::SafePointer<BrowserPopup> safeThis(this);
+
+        juce::Timer::callAfterDelay(140, [safeThis, generation]
+        {
+            auto* self = safeThis.getComponent();
+
+            if (self == nullptr || generation != self->hoverCollapseGeneration)
+                return;
+
+            if (self->selectedFolder == nullptr)
+                return;
+
+            const auto mouse = juce::Desktop::getInstance()
+                                   .getMainMouseSource()
+                                   .getScreenPosition()
+                                   .roundToInt();
+            const auto local = self->getLocalPoint(nullptr, mouse);
+            const auto rightArea = self->rightViewport.getBounds()
+                                       .getUnion(self->rightHeaderBounds());
+
+            if (rightArea.contains(local))
+                return;
+
+            self->collapseHoverSubmenu();
+        });
+    }
+
+    void collapseHoverSubmenu()
+    {
+        if (! submenuHoverActive || selectedFolder == nullptr)
+            return;
+
+        submenuHoverActive = false;
+        selectedFolder = nullptr;
+        rightHighlight = -1;
+        activeColumn = 0;
+        rebuildRightRows();
+        layout();
+        leftList.repaint();
+        rightList.repaint();
+        repaint();
     }
 
     // --- Scrolling ---------------------------------------------------------
@@ -907,15 +1066,41 @@ private:
         if (area.isEmpty())
             return;
 
-        int width = juce::jmax(anchorRect.getWidth(),
-                               scaled(designtokens::presetPopup::panelW));
-        width = juce::jmin(width, area.getWidth());
-        width = juce::jmax(width, juce::jmin(anchorRect.getWidth(), area.getWidth()));
+        int width;
 
+        // Folder trees start at the dropdown width and expand when a folder
+        // is open; flat lists (model/choice) keep their content-driven width.
+        if (! root.folders.empty())
+        {
+            const int baseWidth = selectedFolder != nullptr
+                                      ? designtokens::presetPopup::panelW
+                                      : 200;
+            width = juce::jmax(anchorRect.getWidth(), scaled(baseWidth));
+            width = juce::jmin(width, area.getWidth());
+        }
+        else
+        {
+            width = juce::jmax(anchorRect.getWidth(),
+                               scaled(minPanelWidthOverride > 0
+                                          ? minPanelWidthOverride
+                                          : 200));
+            width = juce::jmin(width, area.getWidth());
+            width = juce::jmax(width,
+                               juce::jmin(anchorRect.getWidth(), area.getWidth()));
+        }
+
+        // Height follows the visible rows; a closed submenu only needs the
+        // left list, so the panel does not keep empty space from a previous
+        // right column.
+        const int visibleRightRows =
+            selectedFolder != nullptr ? (int) rightRows.size() : 0;
+        const int visibleRows = juce::jmax((int) leftRows.size(), visibleRightRows);
+        const int desiredHeight = visibleRows * rowHeight + scaled(4)
+                                  + headerHeight + scaled(4);
         const int maxHeight = juce::jmin(area.getHeight(),
                                          scaled(designtokens::presetPopup::panelMaxH));
-        const int height = panelHeight > 0 ? juce::jmin(panelHeight, maxHeight)
-                                           : juce::jmin(scaled(200), maxHeight);
+        const int height = juce::jlimit(juce::jmin(scaled(80), maxHeight),
+                                        juce::jmax(1, maxHeight), desiredHeight);
 
         const int x = juce::jlimit(area.getX(),
                                    juce::jmax(area.getX(), area.getRight() - width),
@@ -939,23 +1124,37 @@ private:
 
         const int contentWidth = columns.getWidth();
         int leftWidth = juce::roundToInt((float) contentWidth * 0.42f);
-        leftWidth = juce::jmax(scaled(150), leftWidth);
+        leftWidth = juce::jmax(scaled(80), leftWidth);
         leftWidth = juce::jmin(leftWidth,
-                               juce::jmax(0, contentWidth - scaled(140)));
+                               juce::jmax(0, contentWidth - scaled(110)));
         leftWidth = juce::jmin(leftWidth, contentWidth);
 
+        const auto fullColumns = columns;
         auto leftRect = columns.removeFromLeft(leftWidth);
         const auto rightRect = columns.withTrimmedLeft(1);
 
-        dividerX = leftRect.getRight();
-        leftViewport.setBounds(leftRect);
-        rightViewport.setBounds(rightRect);
+        if (selectedFolder != nullptr)
+        {
+            dividerX = leftRect.getRight();
+            leftViewport.setBounds(leftRect);
+            rightViewport.setVisible(true);
+            rightViewport.setBounds(rightRect);
 
-        updateListSize(0);
-        updateListSize(1);
+            updateListSize(0);
+            updateListSize(1);
 
-        leftViewport.setViewPosition(leftViewport.getViewPosition());
-        rightViewport.setViewPosition(rightViewport.getViewPosition());
+            leftViewport.setViewPosition(leftViewport.getViewPosition());
+            rightViewport.setViewPosition(rightViewport.getViewPosition());
+        }
+        else
+        {
+            dividerX = -1;
+            leftViewport.setBounds(fullColumns);
+            rightViewport.setVisible(false);
+            rightViewport.setBounds({});
+
+            updateListSize(0);
+        }
 
         repaint();
     }
@@ -970,7 +1169,9 @@ private:
         {
             g.setFont(rowFont(false));
             g.setColour(dimText);
-            g.drawText(column == 0 ? emptyEntryText : emptyFolderText,
+            g.drawText(column == 0
+                           ? emptyEntryText
+                           : (selectedFolder == nullptr ? noFolderText : emptyFolderText),
                        listFor(column).getLocalBounds().reduced(scaled(10), 0),
                        juce::Justification::centredLeft, true);
             return;
@@ -1024,7 +1225,13 @@ private:
 
             if (row.isFolder)
             {
-                g.setFont(rowFont(true));
+                const bool containsCurrent =
+                    row.folder != nullptr
+                    && selectedEntryFolderKey.isNotEmpty()
+                    && (selectedEntryFolderKey == row.folder->key
+                        || selectedEntryFolderKey.startsWith (row.folder->key + "/"));
+
+                g.setFont(rowFont(containsCurrent));
                 g.setColour(accent);
                 g.drawText(row.folder != nullptr ? row.folder->name
                                                  : juce::String(),
@@ -1040,12 +1247,32 @@ private:
             }
             else if (row.entry != nullptr)
             {
-                g.setFont(rowFont(isCurrentEntry));
-                g.setColour(isCurrentEntry ? accent : text);
-                g.drawText(row.entry->name, indent, bounds.getY(),
-                           bounds.getWidth() - indent - scaled(26),
-                           bounds.getHeight(),
-                           juce::Justification::centredLeft, true);
+                auto textArea = bounds.withTrimmedLeft(indent)
+                                      .withTrimmedRight(scaled(26));
+
+                if (row.entry->description.isNotEmpty())
+                {
+                    auto nameArea = textArea.removeFromTop(
+                        juce::roundToInt((float) bounds.getHeight() * 0.55f));
+
+                    g.setFont(rowFont(isCurrentEntry));
+                    g.setColour(isCurrentEntry ? accent : text);
+                    g.drawText(row.entry->name, nameArea,
+                               juce::Justification::centredLeft, true);
+
+                    g.setFont(descriptionFont());
+                    g.setColour(isCurrentEntry ? accent.withAlpha(0.75f)
+                                               : descriptionColour());
+                    g.drawText(row.entry->description, textArea,
+                               juce::Justification::centredLeft, true);
+                }
+                else
+                {
+                    g.setFont(rowFont(isCurrentEntry));
+                    g.setColour(isCurrentEntry ? accent : text);
+                    g.drawText(row.entry->name, textArea,
+                               juce::Justification::centredLeft, true);
+                }
 
                 if (isCurrentEntry)
                 {
@@ -1104,10 +1331,17 @@ private:
     juce::Rectangle<int> panelRect;
     float uiScale = 1.0f;
     int rowHeight = 26;
+    int rowHeightOverride = 0;
+    int minPanelWidthOverride = 0;
+    float rowFontSizeOverride = 0.0f;
+    float descriptionFontSizeOverride = 0.0f;
     int headerHeight = 26;
     int panelHeight = 0;
     int dividerX = 0;
     int selectedId = -1;
+    juce::String selectedEntryFolderKey;
+    bool submenuHoverActive = false;
+    int hoverCollapseGeneration = 0;
     int leftHover = -1;
     int rightHover = -1;
     int leftHighlight = -1;

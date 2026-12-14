@@ -49,6 +49,29 @@ juce::String componentTypeName(const juce::Component& component)
     return name;
 }
 
+polyui::BrowserFolderNode buildModelTree(OscFamily family)
+{
+    polyui::BrowserFolderNode tree;
+
+    const int first = family == OscFamily::Braids ? 0 : modelcatalog::plaitsBase;
+    const int count = family == OscFamily::Braids ? modelcatalog::braidsCount
+                                                  : modelcatalog::plaitsCount;
+
+    for (int i = 0; i < count; ++i)
+    {
+        const int id = first + i;
+        const auto& info = modelcatalog::at(id);
+
+        polyui::BrowserEntry entry;
+        entry.name = info.name != nullptr ? info.name : "";
+        entry.description = info.description != nullptr ? info.description : "";
+        entry.id = id;
+        tree.entries.push_back(std::move(entry));
+    }
+
+    return tree;
+}
+
 // Keeps presets free of per-theme GUI styling.
 void removePerThemeStyleProperties(juce::ValueTree& state)
 {
@@ -76,6 +99,11 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     : AudioProcessorEditor(&p), processor(p), fullscreenButton(*this)
 {
     setOpaque(true);
+    ModelComboBox::globalHookOwner = this;
+    ModelComboBox::globalPopupHook = [this](ModelComboBox& box)
+    {
+        showChoiceMenu(box);
+    };
     // All buttons (header, LFO, voice hold) use the square look.
     setLookAndFeel(&squareLookAndFeel());
     setResizable(true, true);
@@ -165,6 +193,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     if (modelChoice != nullptr)
     {
+        modelChoice->setOnShowPopup([this] { showModelMenu(); });
         modelChoice->setModelDescriptions(true);
         modelChoice->setModelPopupWidth(0.0f);
         modelChoice->setLabelVisible(false);
@@ -271,6 +300,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     {
         filterTypeChoice = choice;
         choice->setOnShowPopup([this] { showFilterMenu(); });
+        choice->setStepCallback([this] (int delta) { stepFilterType(delta); });
     }
 
     filterEnvSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
@@ -1463,6 +1493,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
 MacroSixEditor::~MacroSixEditor()
 {
+    if (ModelComboBox::globalHookOwner == this)
+    {
+        ModelComboBox::globalPopupHook = nullptr;
+        ModelComboBox::globalHookOwner = nullptr;
+    }
+
     // Detach the GL context first: everything it paints must still be alive.
 #if KLANG_CRT_GPU
     monitorGLEffect.reset();
@@ -1754,6 +1790,12 @@ void MacroSixEditor::applyTheme()
 
     if (filterBrowser != nullptr)
         filterBrowser->applyTheme();
+
+    if (modelBrowser != nullptr)
+        modelBrowser->applyTheme();
+
+    if (choiceBrowser != nullptr)
+        choiceBrowser->applyTheme();
 
     // Role-specific label colours.
     titleLabel.setColour(juce::Label::textColourId, text);
@@ -2074,12 +2116,16 @@ void MacroSixEditor::showPresetMenu()
     if (presetBrowser != nullptr && presetBrowser->isVisible())
         return;
 
+    if (choiceBrowser != nullptr && choiceBrowser->isVisible())
+        choiceBrowser->close();
+
     if (presetBrowser == nullptr)
     {
         presetBrowser = std::make_unique<BrowserPopup>();
         presetBrowser->leftHeaderTitle = "PRESETS";
         presetBrowser->emptyEntryText = "No presets";
         presetBrowser->emptyFolderText = "Empty folder";
+        presetBrowser->openFirstFolderIfUnselected = false;
         presetBrowser->onEntryChosen = [this](int id)
         {
             if (! juce::isPositiveAndBelow(id, (int) presetFiles.size()))
@@ -2118,6 +2164,9 @@ void MacroSixEditor::showFilterMenu()
     if (filterBrowser != nullptr && filterBrowser->isVisible())
         return;
 
+    if (choiceBrowser != nullptr && choiceBrowser->isVisible())
+        choiceBrowser->close();
+
     auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
         processor.apvts.getParameter("filterType"));
 
@@ -2130,6 +2179,8 @@ void MacroSixEditor::showFilterMenu()
         filterBrowser->leftHeaderTitle = "FILTERS";
         filterBrowser->emptyEntryText = "No filters";
         filterBrowser->emptyFolderText = "Empty folder";
+        filterBrowser->noFolderText = "Select a folder";
+        filterBrowser->openFirstFolderIfUnselected = false;
         filterBrowser->onEntryChosen = [this](int id)
         {
             if (auto* parameter = processor.apvts.getParameter("filterType"))
@@ -2149,6 +2200,137 @@ void MacroSixEditor::showFilterMenu()
     filterBrowser->open(polyui::buildFilterTree(choice->choices), selected,
                         getLocalArea(&combo, combo.getLocalBounds()));
     filterBrowser->toFront(true);
+}
+
+void MacroSixEditor::showModelMenu()
+{
+    if (modelChoice == nullptr)
+        return;
+
+    if (modelBrowser != nullptr && modelBrowser->isVisible())
+        return;
+
+    if (choiceBrowser != nullptr && choiceBrowser->isVisible())
+        choiceBrowser->close();
+
+    if (filterBrowser != nullptr && filterBrowser->isVisible())
+        filterBrowser->close();
+
+    if (presetBrowser != nullptr && presetBrowser->isVisible())
+        presetBrowser->close();
+
+    if (modelBrowser == nullptr)
+    {
+        modelBrowser = std::make_unique<BrowserPopup>();
+        modelBrowser->leftHeaderTitle = "MODELS";
+        modelBrowser->emptyEntryText = "No models";
+        modelBrowser->emptyFolderText = "Empty folder";
+        modelBrowser->setRowHeightOverride(44);
+        modelBrowser->setMinimumPanelWidth(420);
+        modelBrowser->setRowFontSizes(designtokens::typography::popupItem,
+                                      designtokens::typography::popupItem);
+        modelBrowser->onEntryChosen = [this](int id)
+        {
+            if (auto* parameter = processor.apvts.getParameter("shape"))
+                parameter->setValueNotifyingHost(
+                    parameter->convertTo0to1((float) id));
+        };
+        addChildComponent(*modelBrowser);
+    }
+
+    modelBrowser->setBounds(getLocalBounds());
+
+    const int selected = modelcatalog::clampIndex(
+        (int) processor.apvts.getRawParameterValue("shape")->load());
+    const auto family = modelcatalog::familyOf(selected);
+
+    modelBrowser->leftHeaderTitle =
+        juce::String(modelcatalog::familyName(family)).toUpperCase() + " MODELS";
+
+    auto& combo = modelChoice->comboBox();
+    modelBrowser->open(buildModelTree(family), selected,
+                       getLocalArea(&combo, combo.getLocalBounds()));
+    modelBrowser->toFront(true);
+}
+
+void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
+{
+    if (box.parameterId.isEmpty())
+        return;
+
+    auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+        processor.apvts.getParameter(box.parameterId));
+
+    if (choice == nullptr || choice->choices.isEmpty())
+        return;
+
+    if (filterBrowser != nullptr && filterBrowser->isVisible())
+        filterBrowser->close();
+
+    if (presetBrowser != nullptr && presetBrowser->isVisible())
+        presetBrowser->close();
+
+    if (modelBrowser != nullptr && modelBrowser->isVisible())
+        modelBrowser->close();
+
+    choiceParamId = box.parameterId;
+
+    if (choiceBrowser == nullptr)
+    {
+        choiceBrowser = std::make_unique<BrowserPopup>();
+        choiceBrowser->emptyEntryText = "No options";
+        choiceBrowser->emptyFolderText = "Empty folder";
+        choiceBrowser->openFirstFolderIfUnselected = false;
+        choiceBrowser->setMinimumPanelWidth(280);
+        choiceBrowser->onEntryChosen = [this](int id)
+        {
+            if (auto* parameter = processor.apvts.getParameter(choiceParamId))
+                parameter->setValueNotifyingHost(
+                    parameter->convertTo0to1((float) id));
+        };
+        addChildComponent(*choiceBrowser);
+    }
+
+    polyui::BrowserFolderNode tree;
+
+    for (int i = 0; i < choice->choices.size(); ++i)
+    {
+        polyui::BrowserEntry entry;
+        entry.name = choice->choices[i];
+        entry.id = i;
+        tree.entries.push_back(std::move(entry));
+    }
+
+    choiceBrowser->leftHeaderTitle = choice->getName(64).toUpperCase();
+    choiceBrowser->setBounds(getLocalBounds());
+
+    const int selected = juce::jlimit(
+        0, choice->choices.size() - 1,
+        (int) processor.apvts.getRawParameterValue(box.parameterId)->load());
+
+    choiceBrowser->open(tree, selected,
+                        getLocalArea(&box, box.getLocalBounds()));
+    choiceBrowser->toFront(true);
+}
+
+void MacroSixEditor::stepFilterType(int delta)
+{
+    auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+        processor.apvts.getParameter("filterType"));
+
+    if (choice == nullptr || choice->choices.isEmpty())
+        return;
+
+    const int count = choice->choices.size();
+    int index = juce::jlimit(
+        0, count - 1, (int) processor.apvts.getRawParameterValue("filterType")->load());
+
+    index = (index + delta % count + count) % count;
+    choice->setValueNotifyingHost(
+        choice->convertTo0to1((float) index));
+
+    if (filterBrowser != nullptr && filterBrowser->isVisible())
+        filterBrowser->close();
 }
 
 juce::String MacroSixEditor::selectedPresetName() const
@@ -2624,8 +2806,8 @@ void MacroSixEditor::timerCallback()
 
     syncPresetSelection();
 
-    const int model =
-        juce::jlimit(0, 15, (int)processor.apvts.getRawParameterValue("shape")->load());
+    const int model = modelcatalog::clampIndex(
+        (int)processor.apvts.getRawParameterValue("shape")->load());
 
     if (model != lastModel)
         updateModelText();
@@ -3348,6 +3530,22 @@ void MacroSixEditor::resized()
             filterBrowser->close();
 
         filterBrowser->setBounds(getLocalBounds());
+    }
+
+    if (modelBrowser != nullptr)
+    {
+        if (modelBrowser->isVisible())
+            modelBrowser->close();
+
+        modelBrowser->setBounds(getLocalBounds());
+    }
+
+    if (choiceBrowser != nullptr)
+    {
+        if (choiceBrowser->isVisible())
+            choiceBrowser->close();
+
+        choiceBrowser->setBounds(getLocalBounds());
     }
 
     if (modelChoice != nullptr)

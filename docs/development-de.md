@@ -342,6 +342,10 @@ Presets liegen als XML-Dateien in:
 - Filtertyp: LP K35, LP Vintage Ladder, LP/HP/BP/N OB-Xd 12 dB,
   LP OB-Xd 24 dB, LP Diode Ladder, HP K35, Multi Xpander,
   LP/HP/BP/N/Peak/AP Cascade 24 dB
+- Filter-Dropdown: `<`/`>` springen durch die Filterliste; Ordner nur für
+  K35, OB-Xd und Cascade, die übrigen Filter stehen direkt in der Liste
+- Pegel: K35, OB-Xd HP und Cascade sind an die übrigen Filter angenähert;
+  HP-Filter werden bei niedrigem Cutoff zusätzlich abgesenkt
 - Drive (0-100): Pre-Filter-Gain bis +18 dB (wie "Drive" im Surge-VCF)
 - K35-Sättigung: No / Mild / Moderate / Heavy / Extreme (Default Moderate)
 - Vintage-Ladder: Type 1 (CPU++), Type 2 (CPU+), Type 3 (niedrig);

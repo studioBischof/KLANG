@@ -785,11 +785,28 @@ public:
     // handling so JUCE's private "menu active" flag cannot close the overlay.
     std::function<void()> onShowPopup;
 
+    // Editor installs this once; every ModelComboBox with a known parameter
+    // then opens the shared in-editor list overlay, so the CRT effect applies.
+    inline static std::function<void(ModelComboBox&)> globalPopupHook;
+    inline static void* globalHookOwner = nullptr;
+    juce::String parameterId;
+
+    bool hasGlobalHook() const
+    {
+        return globalPopupHook != nullptr && parameterId.isNotEmpty();
+    }
+
     void showPopup() override
     {
         if (onShowPopup != nullptr)
         {
             onShowPopup();
+            return;
+        }
+
+        if (hasGlobalHook())
+        {
+            globalPopupHook(*this);
             return;
         }
 
@@ -850,7 +867,7 @@ public:
 
     void mouseDown(const juce::MouseEvent& e) override
     {
-        if (onShowPopup == nullptr)
+        if (onShowPopup == nullptr && ! hasGlobalHook())
             juce::ComboBox::mouseDown(e);
     }
 
@@ -859,6 +876,12 @@ public:
         if (onShowPopup != nullptr)
         {
             onShowPopup();
+            return;
+        }
+
+        if (hasGlobalHook())
+        {
+            globalPopupHook(*this);
             return;
         }
 
@@ -889,6 +912,7 @@ public:
                    const juce::String& labelText)
         : state(stateIn), paramId(paramID)
     {
+        box.parameterId = paramID;
         label.setText(labelText.toUpperCase(), juce::dontSendNotification);
         label.setJustificationType(juce::Justification::centredLeft);
         styleCaptionLabel(label);
@@ -906,6 +930,29 @@ public:
             choices = choice->choices;
             box.addItemList(choices, 1);
         }
+
+        for (auto* button : { &prevButton, &nextButton })
+        {
+            button->setColour(juce::TextButton::buttonColourId, control);
+            button->setColour(juce::TextButton::buttonOnColourId, accent);
+            button->setColour(juce::TextButton::textColourOffId, text);
+            button->setColour(juce::TextButton::textColourOnId, background);
+            button->setLookAndFeel(&squareLookAndFeel());
+            button->setVisible(false);
+            addChildComponent(*button);
+        }
+
+        prevButton.onClick = [this]
+        {
+            if (stepCallback != nullptr)
+                stepCallback (-1);
+        };
+
+        nextButton.onClick = [this]
+        {
+            if (stepCallback != nullptr)
+                stepCallback (1);
+        };
 
         addAndMakeVisible(box);
         attachment =
@@ -995,6 +1042,27 @@ public:
             box.setBounds(r.removeFromTop(designtokens::choiceBoxHeightCompact));
         else
             box.setBounds(r.removeFromTop(designtokens::choiceBoxHeight));
+
+        if (stepCallback != nullptr)
+        {
+            auto row = getLocalBounds();
+
+            if (showLabel)
+            {
+                if (compact)
+                    row.removeFromTop(designtokens::choiceLabelHeightCompact);
+                else
+                    row.removeFromTop(designtokens::choiceLabelHeight);
+            }
+
+            row = row.removeFromTop(compact ? designtokens::choiceBoxHeightCompact
+                                            : designtokens::choiceBoxHeight);
+            nextButton.setBounds(row.removeFromRight(26));
+            row.removeFromRight(4);
+            prevButton.setBounds(row.removeFromRight(26));
+            row.removeFromRight(6);
+            box.setBounds(row);
+        }
     }
 
     void setPopupScale(float scale) { box.popupScale = scale; }
@@ -1011,6 +1079,15 @@ public:
             };
         else
             box.onShowPopup = nullptr;
+    }
+
+    void setStepCallback(std::function<void(int)> callback)
+    {
+        stepCallback = std::move(callback);
+        const bool show = stepCallback != nullptr;
+        prevButton.setVisible(show);
+        nextButton.setVisible(show);
+        resized();
     }
     juce::Component& comboBox() { return box; }
     void setLabelVisible(bool shouldBeVisible)
@@ -1039,6 +1116,8 @@ private:
     std::vector<int> displayToParam;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
     std::unique_ptr<juce::ParameterAttachment> sortedAttachment;
+    juce::TextButton prevButton { "<" }, nextButton { ">" };
+    std::function<void(int)> stepCallback;
     std::function<void()> onShowPopup;
     bool compact = false;
     bool showLabel = true;
@@ -3414,6 +3493,7 @@ public:
         label.setText(juce::String(labelText).toUpperCase(),
                       juce::dontSendNotification);
 
+        box.parameterId = paramID;
         attachment.reset();
         box.clear(juce::dontSendNotification);
 

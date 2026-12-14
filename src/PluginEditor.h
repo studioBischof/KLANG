@@ -143,6 +143,9 @@ private:
     void collectPresetFiles(const juce::File& folder);
     void showPresetMenu();
     void showFilterMenu();
+    void showModelMenu();
+    void showChoiceMenu(ModelComboBox& box);
+    void stepFilterType(int delta);
     void loadPreset(const juce::File& file);
     void applyPresetLoad(const juce::File& file, const juce::ValueTree& state,
                          int theme);
@@ -285,6 +288,9 @@ private:
     // Shared two-column browser used by the preset and filter menus.
     std::unique_ptr<BrowserPopup> presetBrowser;
     std::unique_ptr<BrowserPopup> filterBrowser;
+    std::unique_ptr<BrowserPopup> modelBrowser;
+    std::unique_ptr<BrowserPopup> choiceBrowser;
+    juce::String choiceParamId;
     MacroSixChoice* filterTypeChoice = nullptr;
     MacroSixKnob* masterVolume = nullptr;
     std::unique_ptr<GuiSettingsOverlay> settingsOverlay;

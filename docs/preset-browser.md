@@ -6,8 +6,19 @@ Ordnerstruktur aus `Documents/KLANG/Presets` und bleibt mit der flachen
 `presetFiles`-Liste des Editors synchron.
 
 Dieselbe Komponente (`polyui::BrowserPopup`) wird seit dem Filter-Menü-Update
-auch für das Filter-Typ-Dropdown verwendet; dort sind die „Ordner“ die
-Filterfamilien (K35, Vintage Ladder, OB-Xd, Diode, Xpander, Cascade 24 dB).
+auch für das Filter-Typ-Dropdown verwendet; dort sind die „Ordner“ nur noch die
+Familien mit mehreren Filtervarianten (K35, OB-Xd, Cascade 24 dB). Einzelne
+Filter (Vintage Ladder, Diode, Xpander) stehen als direkte Root-Einträge.
+Root-Einträge, Ordner und Ordnerinhalte sind alphabetisch sortiert.
+
+Mittlerweile nutzen auch das OSC-Modellmenü, die Filter-Subtypes und die
+übrigen Choice-Dropdowns der Hauptseite denselben In-Editor-Browser. Das
+Modellmenü zeigt nur die Modelle der aktiven Familie (BRAIDS oder PLAITS,
+jeweils mit Beschreibung); die Familie wird bewusst über den
+BRAIDS-/PLAITS-Schalter gewechselt. Einfache Choices laufen als einspaltige
+Root-Liste. Untermenüs öffnen per Hover und schließen wieder, sobald kein
+Eintrag mehr gehovert wird; die Mod-Matrix und das Settings-Overlay sind noch
+native Menüs.
 
 ## Aufbau
 
@@ -22,9 +33,11 @@ Filterfamilien (K35, Vintage Ladder, OB-Xd, Diode, Xpander, Cascade 24 dB).
 
 Beim Öffnen wird der Ordner des aktuell geladenen Presets links markiert, seine
 Presetliste rechts aufgebaut und das aktuelle Preset (Accent-Balken + Häkchen)
-sichtbar gescrollt. Liegt das aktuelle Preset direkt im Root (`Init`), wird
-zusätzlich der erste Ordner geöffnet, damit die rechte Spalte nicht leer ist;
-markiert bleibt `Init` links.
+sichtbar gescrollt. Liegt das aktuelle Preset direkt im Root (`Init`) oder hat
+der aktuelle Filter keinen Ordner (Vintage Ladder, Diode, Xpander), bleibt die
+rechte Spalte zunächst geschlossen: Das Panel startet kompakt in
+Dropdown-Breite. Erst Hover (oder Klick) auf einen Ordner klappt die rechte
+Spalte auf und erweitert das Panel auf die Zweispaltenbreite (460 px).
 
 ## Dateien
 
@@ -39,41 +52,70 @@ markiert bleibt `Init` links.
 
 ## Klassen und Datenmodell
 
-- `polyui::BrowserEntry`: `folder` (relativer Ordner-Key), `name` (Anzeige) und
-  `id` (flacher Preset-Index bzw. Filtertyp-Index).
+- `polyui::BrowserEntry`: `folder` (relativer Ordner-Key), `name` (Anzeige),
+  optionale `description` (Modellmenü) und `id` (flacher Preset-Index,
+  Filtertyp-Index oder Modell-/Choice-Index).
 - `polyui::BrowserFolderNode`: Baumknoten mit `folders` und `entries`.
 - `polyui::buildPresetTree(files, root)`: baut den Preset-Baum in der
   Reihenfolge von `presetFiles` (Ordner zuerst, Dateien alphabetisch,
   `Init.xml` oben). Der Baum spiegelt exakt die Prev/Next-Reihenfolge wider.
-- `polyui::buildFilterTree(names)`: gruppiert die 16 Filtertypen in die Ordner
-  K35, Vintage Ladder, OB-Xd, Diode, Xpander und Cascade 24 dB; die `id` ist
-  der Index im `filterType`-Choice-Parameter.
+- `polyui::buildFilterTree(names)`: legt nur für Familien mit mehreren
+  Filtervarianten Ordner an (K35, OB-Xd, Cascade 24 dB); Vintage Ladder, Diode
+  und Xpander sind Root-Einträge. Root, Ordner und Inhalte werden alphabetisch
+  sortiert; die `id` ist der Index im `filterType`-Choice-Parameter.
 - `polyui::findFolderKeyForId()` / `findFolderByKey()`: ordnen einen Eintrag
   bzw. einen Key seinem Ordnerknoten zu.
 - `polyui::BrowserPopup`: Voll-Editor-Overlay mit zwei Viewports. `leftRows`
   enthält Root-Einträge und alle Ordner, `rightRows` den Inhalt von
-  `selectedFolder`. Öffnen/Schließen, Ordnerwahl, Auswahl, Mausrad und Tastatur
-  liegen hier. `leftHeaderTitle`, `emptyEntryText` und `emptyFolderText`
-  unterscheiden Preset- und Filter-Menü.
+  `selectedFolder`. Öffnen/Schließen, Ordnerwahl, Auswahl, Mausrad, Tastatur
+  und Hover-Aufklappen liegen hier. `leftHeaderTitle`, `emptyEntryText`,
+  `emptyFolderText`, `noFolderText` sowie `openFirstFolderIfUnselected`,
+  `rowHeightOverride` und `setRowFontSizes()` konfigurieren die Menüs
+  (Presets, Filter, Modell, Choices); `descriptionColour()` dunkelt die
+  Beschreibungszeile in dunklen Themes ab.
 - `polyui::PresetPopupScrollLookAndFeel`: eckiger Scrollbar-Daumen in `accent`.
 
 ## Bedienung
 
-- Klick auf einen Ordner links: rechte Spalte wird neu aufgebaut, der Ordner
-  bleibt markiert. Klick auf einen Eintrag: `onEntryChosen(id)` lädt das Preset
-  bzw. setzt den Filtertyp und schließt das Popup.
+- **Hover auf einen Ordner** (links oder in der rechten Spalte) öffnet dessen
+  Inhalt sofort; das Panel erweitert sich dabei von Dropdown-Breite auf die
+  Zweispaltenbreite (460 px). Klick und Tastatur funktionieren weiterhin und
+  halten den Ordner explizit offen.
+- Verlässt die Maus das Untermenü **inklusive seiner Titelzeile**, schließt
+  es nach 140 ms Karenzzeit wieder; Breite und Höhe gehen auf die kompakte
+  linke Liste zurück. Die Karenz erlaubt das Wandern vom Ordner in die rechte
+  Spalte. Ein Root-Eintrag oder ein Klick auf einen Eintrag schließt das Popup
+  wie bisher.
 - Beim Öffnen wird der Ordner des aktuellen Eintrags links markiert und der
   aktuelle Eintrag rechts mit Accent-Balken und Häkchen sichtbar gescrollt –
   für Presets und Filter gleich.
-- Rechts gelistete Unterordner öffnen sich per Klick in derselben Spalte; die
-  linke Markierung wandert mit.
+- Ordnernamen werden nur dann fett gezeichnet, wenn der aktuelle Eintrag in
+  diesem Ordner (oder einem Unterordner) liegt. Der gerade gehoverte Ordner
+  bleibt normal gewichtet, solange er nicht den aktiven Eintrag enthält.
+- Ohne gewählten Ordner bleibt die rechte Spalte geschlossen; die linke Liste
+  nutzt dann die volle Panelbreite. `openFirstFolderIfUnselected` ist für
+  Presets und Filter aus.
+- Rechts gelistete Unterordner öffnen sich per Hover oder Klick in derselben
+  Spalte; die linke Markierung wandert mit.
 - Pfeil hoch/runter bewegen die Auswahl in der aktiven Spalte, links/rechts
   wechseln die Spalte bzw. öffnen den markierten Ordner, Enter aktiviert,
   Home/End springen an den Rand, Esc schließt.
 - Klick außerhalb des Panels und ein erneuter Klick auf das Dropdown schließen
   ebenfalls; für Presets ruft `onClosed` weiterhin `presetBox.hidePopup()`.
-- Das Panel bleibt beim Ordnerwechsel in Größe und Position stabil; nur die
-  rechte Liste scrollt.
+- Die **Breite** ist im zugeklappten Zustand die Dropdown-Breite (mind. 200 px)
+  und wächst beim Öffnen eines Ordners auf 460 px. Die **Höhe** folgt den
+  sichtbaren Zeilen und schrumpft beim Schließen des Untermenüs wieder (max.
+  470 px, danach scrollt die Liste).
+
+## Modell- und Choice-Menüs
+
+- Das OSC-Modellmenü nutzt denselben Browser, zeigt aber nur die Modelle der
+  aktiven Familie (Braids oder Plaits) mit Name + Beschreibung (16 pt,
+  Zeilenhöhe 44 px, Breite 420 px). Die Familie wird bewusst über den
+  BRAIDS-/PLAITS-Schalter gewechselt.
+- Filter-Subtypes und die übrigen Choice-Dropdowns der Hauptseite laufen als
+  einspaltige Root-Liste (Breite 280 px) im selben Overlay.
+- Mod-Matrix und Settings-Overlay sind noch native Menüs.
 
 ## Theme
 

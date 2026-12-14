@@ -72,7 +72,8 @@ bool filterNeedsOversampling (sst::filters::FilterType type, int subtype)
 // exact transfer-function match. LP1 is still brighter at very low cutoffs.
 constexpr float kXpanderLpMakeupDb[4] = { -4.0f, -2.6f, -1.3f, 0.0f };
 
-float filterMakeupFor (sst::filters::FilterType type, int subtype)
+float filterMakeupFor (sst::filters::FilterType type, int subtype, float drive01,
+                       float cutoffHz, float resonance)
 {
     if (type == sst::filters::fut_obxd_2pole_bp)
         return kBandpassMakeup;
@@ -80,6 +81,59 @@ float filterMakeupFor (sst::filters::FilterType type, int subtype)
     if (type == sst::filters::fut_obxd_xpander
         && subtype >= 0 && subtype <= 3)
         return juce::Decibels::decibelsToGain (kXpanderLpMakeupDb[subtype]);
+
+    // K35 is noticeably hotter than the other models, especially at low
+    // drive. Trim it towards OB-Xd 24 and back the trim off as high drive
+    // starts compressing the model.
+    const float d = juce::jlimit (0.0f, 1.0f, drive01);
+    const float lowCut = juce::jlimit (0.0f, 1.0f, (1000.0f - cutoffHz) / 900.0f);
+    const float res = juce::jlimit (0.0f, 1.0f, resonance);
+
+    if (type == sst::filters::fut_obxd_2pole_hp)
+    {
+        // Highpasses keep the low end; trim them a little further, strongest
+        // at low cutoffs.
+        const float extra = -1.0f * lowCut;
+        return juce::Decibels::decibelsToGain (-1.5f + extra);
+    }
+
+    if (type == sst::filters::fut_k35_lp)
+        return juce::Decibels::decibelsToGain (-7.5f + 3.0f * d);
+
+    if (type == sst::filters::fut_k35_hp)
+    {
+        // A highpass at a low cutoff keeps most of the low end. Pull it down
+        // further towards the top of the range; high resonance is already
+        // darker and needs less correction. The small drive-dependent part
+        // keeps it from becoming too quiet when the model compresses.
+        const float extra = -4.0f * lowCut * (1.0f - 0.3f * res)
+                            - 1.0f * lowCut;
+        return juce::Decibels::decibelsToGain (-6.0f + 0.5f * d + extra);
+    }
+
+    // The Cascade family is hotter than the other models in practice; the
+    // non-lowpass modes additionally keep much more of the source. Trim the
+    // whole family and give Notch/Peak/AP a little more.
+    if (type == sst::filters::fut_cytomic_cascade_lp)
+        return juce::Decibels::decibelsToGain (-2.0f);
+
+    if (type == sst::filters::fut_cytomic_cascade_hp)
+    {
+        const float extra = -1.5f * lowCut;
+        return juce::Decibels::decibelsToGain (-2.0f + extra);
+    }
+
+    if (type == sst::filters::fut_cytomic_cascade_bp)
+        return juce::Decibels::decibelsToGain (-5.0f);
+
+    if (type == sst::filters::fut_cytomic_cascade_n)
+        return juce::Decibels::decibelsToGain (-8.0f);
+
+    if (type == sst::filters::fut_cytomic_cascade_pk)
+        return juce::Decibels::decibelsToGain (-9.0f);
+
+    if (type == sst::filters::fut_cytomic_cascade_ap)
+        return juce::Decibels::decibelsToGain (-7.5f);
 
     return 1.0f;
 }
@@ -3685,7 +3739,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             presetFadeSmooth.setTargetValue(presetFadeOut ? 0.0f : 1.0f);
         }
 
-        const float filterMakeup = filterMakeupFor (activeType, activeFilterSubtype);
+        const float filterMakeup =
+            filterMakeupFor (activeType, activeFilterSubtype, drive,
+                             effectiveCutoffHz, resonance);
 
         // Offline diagnostic: replace the oscillator/noise mix with a steady
         // sine at KLANG_FILTER_TEST_HZ, so the filter (and its oversampling

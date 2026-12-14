@@ -19,10 +19,32 @@
 
 ### UI
 
-- Filter-Menü nutzt jetzt denselben zweispaltigen Browser wie die Presets:
-  Filter nach Familien (K35, Vintage Ladder, OB-Xd, Diode, Xpander, Cascade)
-  gruppiert, der aktuelle Filter wird beim Öffnen im passenden Ordner
-  markiert und sichtbar gescrollt.
+- Filter-Menü nutzt jetzt denselben zweispaltigen Browser wie die Presets.
+  Ordner nur für Familien mit mehreren Filtervarianten (K35, OB-Xd,
+  Cascade 24 dB); Vintage Ladder, Diode und Xpander stehen als Root-Einträge.
+  Root, Ordner und Inhalte sind alphabetisch sortiert; der aktuelle Filter
+  wird beim Öffnen markiert und sichtbar gescrollt.
+- `<`/`>`-Buttons neben dem Filter-Dropdown springen direkt durch die
+  Filterliste – wie bei Model- und Preset-Dropdown.
+- OSC-Modellmenü, Filter-Subtypes und die übrigen Choice-Dropdowns der
+  Hauptseite laufen jetzt ebenfalls als In-Editor-Overlay (CRT-Effekt,
+  Scrollen, Tastatur). Das Modellmenü zeigt Name + Beschreibung, aber nur die
+  Modelle der aktiven Familie; der Wechsel erfolgt bewusst über den
+  BRAIDS-/PLAITS-Schalter.
+- Untermenüs öffnen per Hover und schließen wieder, sobald kein Eintrag mehr
+  gehovert wird; Klick und Tastatur funktionieren weiterhin.
+- Zugeklappt startet der Browser in Dropdown-Breite (mind. 200 px); mit
+  geöffnetem Ordner wächst er auf die Zweispaltenbreite (460 px). Die Höhe
+  folgt den sichtbaren Zeilen und schrumpft beim Schließen wieder (max. 470 px).
+- Das OSC-Modellmenü nutzt wieder die alten 16-pt-Textgrößen (44-px-Zeilen,
+  420 px breit); Beschreibungstexte sind in dunklen Themes abgedunkelt.
+- Ordnernamen im Browser sind nur fett, wenn der aktive Eintrag darin liegt;
+  ein Root-Filter öffnet nicht mehr automatisch den Cascade-Ordner.
+- K35 (LP/HP), OB-Xd HP und die Cascade-Modi sind pegelseitig angenähert:
+  K35-Trim je nach Drive, HP-Filter bei niedrigem Cutoff zusätzlich
+  abgesenkt, Cascade-Familientrim.
+- Fix: Das Plaits-Modell wurde im Timer auf 0–15 geklemmt. Dadurch lief in
+  Plaits jeder Tick ein Layout und schloss offene Preset-/Filter-Dropdowns.
 - Trennlinie zwischen zwei ausgewählten Zeilen im Browser nutzt die normale
   Theme-Linienfarbe (`outline`), damit sie im hellen Atari-Theme sichtbar ist.
 
