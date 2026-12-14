@@ -11,6 +11,18 @@
 #include "ui/UiSectionBuilder.h"
 #include "PresetBrowserPopup.h"
 #include "MasterFxOverlay.h"
+#include "ui/MonitorEffect.h"
+
+// The GPU CRT path needs the patched juce_opengl component-render hook. The
+// option is only defined for the KLANG target; treat it as off elsewhere.
+#ifndef KLANG_CRT_GPU
+ #define KLANG_CRT_GPU 0
+#endif
+
+#if KLANG_CRT_GPU
+ #include "ui/MonitorEffectGL.h"
+#endif
+
 #if KLANG_VIDEO_THEME
 #include "VideoBackdrop.h"
 #endif
@@ -113,6 +125,10 @@ private:
     juce::String modelTextFor(const juce::String& source) const;
     void updateHistoryButtons();
     void applyTheme();
+    void applyMonitorSettings(bool saveState);
+#if KLANG_CRT_GPU
+    void ensureGpuMonitorEffect();
+#endif
     void setNumbersMode(int mode, bool saveToState);
     void applyNumbersMode();
 
@@ -140,6 +156,12 @@ private:
 
     MacroSixAudioProcessor& processor;
 
+    // Must outlive `content`: content holds a pointer to it while enabled.
+    polyui::MonitorEffect monitorEffect;
+#if KLANG_CRT_GPU
+    std::unique_ptr<polyui::MonitorEffectGL> monitorGLEffect;
+#endif
+
     MacroSixContent content;
 #if KLANG_VIDEO_THEME
     // Sits behind the content and is only visible in the video theme.
@@ -150,6 +172,12 @@ private:
     LogoLabel subtitleLabel;
     int currentTheme = 0;
     int numbersMode = 1;
+    bool monitorOn = false;
+    bool monitorGpu = true; // internal: false after GL fallback
+    double gpuStartedAt = 0.0;
+    float monitorCurve = 0.0f;
+    float monitorScan = 25.0f;
+    float monitorGlow = 0.0f;
     bool guiStateDirty = false;
     bool hostStateSeen = false;
     juce::String lastPresetProperty;

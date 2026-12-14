@@ -569,6 +569,25 @@ public:
         glBindTexture (GL_TEXTURE_2D, cachedImageFrameBuffer.getTextureID());
 
         const Rectangle<int> cacheBounds (cachedImageFrameBuffer.getWidth(), cachedImageFrameBuffer.getHeight());
+
+        if (context.postProcessComponentRender != nullptr)
+        {
+            // KLANG patch: let the client replace the blit with its own pass.
+            OpenGLContext::ComponentRenderPostProcessArgs args {
+                cachedImageFrameBuffer.getTextureID(),
+                cacheBounds.getWidth(), cacheBounds.getHeight(),
+                cacheBounds.getWidth(), cacheBounds.getHeight(),
+                true
+            };
+
+            if (context.postProcessComponentRender (args))
+            {
+                glBindTexture (GL_TEXTURE_2D, 0);
+                JUCE_CHECK_OPENGL_ERROR
+                return;
+            }
+        }
+
         context.copyTexture (cacheBounds, cacheBounds, cacheBounds.getWidth(), cacheBounds.getHeight(), false);
         glBindTexture (GL_TEXTURE_2D, 0);
         JUCE_CHECK_OPENGL_ERROR
