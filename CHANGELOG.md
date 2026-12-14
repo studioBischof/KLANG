@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 - 2026-12-14
+
+### CRT-Monitor
+
+- Fix: Der GPU-CRT-Monitor startet in Bitwig ohne weißes Flackern beim Öffnen.
+  Die normale UI bleibt sichtbar, bis der erste GPU-Frame präsentiert ist; das
+  eingebettete OpenGL-Kindfenster wird erst danach deckend geschaltet. Details:
+  `docs/ui/crt-monitor.md`.
+
 ## 1.1.0 - 2026-12-14
 
 ### Filter
