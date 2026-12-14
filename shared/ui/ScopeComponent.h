@@ -129,7 +129,7 @@ public:
         setInterceptsMouseClicks(true, true);
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
         addAndMakeVisible(pathSwitch);
-        startTimerHz(30);
+        startTimerHz(60);
     }
 
     ~ScopeComponentT() override { stopTimer(); }

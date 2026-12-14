@@ -1912,11 +1912,9 @@ struct GuiSettingsTexts
     juce::String inverse     { "Inverse" };
     juce::String video       { "Video" };
     juce::String dark        { "Dark" };
-    juce::String monitor     { "MONITOR" };
+    juce::String monitor     { "MONITOR (GPU)" };
     juce::String monitorOn   { "ON" };
     juce::String monitorOff  { "OFF" };
-    juce::String gpu         { "GPU" };
-    juce::String gpuHint     { "Render the CRT look on the GPU (OpenGL)." };
     juce::String curvature   { "CURVATURE" };
     juce::String scanlines   { "SCANLINES" };
     juce::String glow        { "GLOW" };
@@ -1936,7 +1934,7 @@ struct GuiSettingsTexts
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 10;
+inline constexpr int guiSettingsSchemaVersion = 11;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -2201,16 +2199,6 @@ public:
         monitorToggle.setTooltip(texts.monitorHint);
         panel.addAndMakeVisible(monitorToggle);
 
-        gpuToggle.setButtonText(texts.gpu);
-        gpuToggle.setClickingTogglesState(true);
-        gpuToggle.setColour(juce::TextButton::buttonColourId, control);
-        gpuToggle.setColour(juce::TextButton::buttonOnColourId, accent);
-        gpuToggle.setColour(juce::TextButton::textColourOffId, dimText);
-        gpuToggle.setColour(juce::TextButton::textColourOnId, background);
-        gpuToggle.setLookAndFeel(&squareLookAndFeel());
-        gpuToggle.setTooltip(texts.gpuHint);
-        panel.addAndMakeVisible(gpuToggle);
-
         curveCaption.setText(texts.curvature, juce::dontSendNotification);
         styleCaptionLabel(curveCaption);
         panel.addAndMakeVisible(curveCaption);
@@ -2223,15 +2211,15 @@ public:
         styleCaptionLabel(glowCaption);
         panel.addAndMakeVisible(glowCaption);
 
-        setupTextSlider(curveSlider, 0.0, 100.0, 35.0);
+        setupTextSlider(curveSlider, 0.0, 15.0, 0.0);
         curveSlider.setValueSuffix("%");
         curveSlider.onValueChange = [this] { notifyMonitor(); };
 
-        setupTextSlider(scanSlider, 0.0, 100.0, 45.0);
+        setupTextSlider(scanSlider, 0.0, 100.0, 25.0);
         scanSlider.setValueSuffix("%");
         scanSlider.onValueChange = [this] { notifyMonitor(); };
 
-        setupTextSlider(glowSlider, 0.0, 100.0, 35.0);
+        setupTextSlider(glowSlider, 0.0, 100.0, 0.0);
         glowSlider.setValueSuffix("%");
         glowSlider.onValueChange = [this] { notifyMonitor(); };
 
@@ -2358,7 +2346,6 @@ public:
 
         darkButton.onClick = [this] { if (onThemeSelected) onThemeSelected(0); };
         monitorToggle.onClick = [this] { notifyMonitor(); };
-        gpuToggle.onClick = [this] { notifyMonitor(); };
         inverseButton.onClick = [this] { if (onThemeSelected) onThemeSelected(1); };
         atariButton.onClick = [this] { if (onThemeSelected) onThemeSelected(2); };
 #if KLANG_VIDEO_THEME
@@ -2381,9 +2368,9 @@ public:
     std::function<void(float, float, float)> onTextStyleChanged;
     // Same controls for the background; brightness on the -100..100 scale.
     std::function<void(float, float, float)> onBackdropStyleChanged;
-    // CRT monitor look: enabled flag, GPU flag plus curvature, scanline and
-    // glow depth in percent (0..100). Per theme like the colour controls.
-    std::function<void(bool, bool, float, float, float)> onMonitorChanged;
+    // CRT monitor look: enabled flag plus curvature, scanline and glow depth
+    // in percent (0..100). Per theme like the colour controls.
+    std::function<void(bool, float, float, float)> onMonitorChanged;
 
     void setTextStyle(float brightnessPercent, float saturationPercent,
                       float tintHue)
@@ -2426,12 +2413,11 @@ public:
         }
     }
 
-    void setMonitorState(bool enabled, bool gpu, float curvePercent,
+    void setMonitorState(bool enabled, float curvePercent,
                          float scanPercent, float glowPercent)
     {
         monitorToggle.setToggleState(enabled, juce::dontSendNotification);
         monitorToggle.setButtonText(enabled ? texts.monitorOn : texts.monitorOff);
-        gpuToggle.setToggleState(gpu, juce::dontSendNotification);
 
         curveSlider.setValue(curvePercent, juce::dontSendNotification);
         scanSlider.setValue(scanPercent, juce::dontSendNotification);
@@ -2605,8 +2591,6 @@ public:
             monitorCaption.setBounds(captionRow);
             monitorToggle.setBounds(captionRow.getRight() - 46,
                                     captionRow.getY() - 2, 46, 18);
-            gpuToggle.setBounds(captionRow.getRight() - 46 - 6 - 36,
-                                captionRow.getY() - 2, 36, 18);
             monitorColumn.removeFromTop(6);
 
             auto row = monitorColumn.removeFromTop(26);
@@ -2732,7 +2716,6 @@ private:
 
         if (onMonitorChanged != nullptr)
             onMonitorChanged(monitorToggle.getToggleState(),
-                             gpuToggle.getToggleState(),
                              (float) curveSlider.getValue(),
                              (float) scanSlider.getValue(),
                              (float) glowSlider.getValue());
@@ -2834,7 +2817,6 @@ private:
     juce::Label glowCaption;
     PolyOverlayPanel panel;
     juce::TextButton monitorToggle;
-    juce::TextButton gpuToggle;
     juce::TextButton darkButton;
     juce::TextButton atariButton;
     juce::TextButton inverseButton;

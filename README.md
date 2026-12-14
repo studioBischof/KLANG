@@ -83,6 +83,16 @@ The VST3 build deploys to `../polyMutable/VST3/KLANG.vst3` after every build.
 `KLANGRender` is the offline render harness and the snapshot tool
 (`--theme-snapshot out.png <themeIndex>`).
 
+### Development workflow (agents and humans)
+
+- **Close the plugin in the host before rebuilding**, then reopen it. Otherwise
+  the host keeps the old DLL and the browser lists duplicate entries.
+- **Screenshots must not steal focus:** never raise a window just to capture it.
+  Prefer the headless `KLANGRender` snapshots; for visible windows use Windows
+  Graphics Capture, with `PrintWindow` only after checking it is not black.
+- Full agent rules: `AGENTS.md`. CRT implementation and test details:
+  `docs/ui/crt-monitor.md`.
+
 ## Presets
 
 - Factory bank: `presets/Init.xml` plus `presets/Braids/*.xml` and
@@ -102,6 +112,7 @@ The VST3 build deploys to `../polyMutable/VST3/KLANG.vst3` after every build.
 - `docs/video-theme.md` — experimental video theme
 - `docs/font-option.md` — optional custom UI font
 - `docs/design-system.md` — layout and spacing rules
+- `docs/ui/crt-monitor.md` — CRT monitor effect (GPU postprocess, CPU fallback)
 
 ## Credits
 

@@ -1,6 +1,6 @@
 #pragma once
 
-// CRT / monitor look for the whole KLANG page. Test feature only.
+// CRT / monitor look for the whole KLANG page (MONITOR option, CPU path).
 //
 // Implemented as a JUCE ImageEffectFilter: JUCE renders the component and all
 // of its children into an image, then calls applyEffect(). We never touch the
@@ -38,7 +38,6 @@ public:
         return enabled;
     }
 
-
     // Colour the content is composited over. The editor paints the same colour
     // behind the content, so transparent areas stay correct.
     void setBackgroundColour(juce::Colour colour)
@@ -46,6 +45,13 @@ public:
         bgR = (float) colour.getRed();
         bgG = (float) colour.getGreen();
         bgB = (float) colour.getBlue();
+    }
+
+    void setBezelColour(juce::Colour colour)
+    {
+        bezelR = (float) colour.getRed();
+        bezelG = (float) colour.getGreen();
+        bezelB = (float) colour.getBlue();
     }
 
     // Strengths in 0..1: curvature, scanline depth, glow.
@@ -388,9 +394,11 @@ private:
                 if (std::abs(su) > 1.0f || std::abs(sv) > 1.0f
                     || q > cornerRadius)
                 {
-                    out[0] = 6;
-                    out[1] = 7;
-                    out[2] = 9;
+                    // Outside the glass: keep the page background colour
+                    // instead of a black bezel.
+                    out[0] = (juce::uint8) juce::jlimit(0, 255, (int) bezelB);
+                    out[1] = (juce::uint8) juce::jlimit(0, 255, (int) bezelG);
+                    out[2] = (juce::uint8) juce::jlimit(0, 255, (int) bezelR);
                     continue;
                 }
 
@@ -456,11 +464,14 @@ private:
 
     bool enabled = false;
     float curve = 0.35f;
-    float scan = 0.45f;
+    float scan = 0.25f;
     float glow = 0.35f;
     float bgR = 27.0f;
     float bgG = 29.0f;
     float bgB = 34.0f;
+    float bezelR = 27.0f;
+    float bezelG = 29.0f;
+    float bezelB = 34.0f;
 
     juce::Image warp;
     std::vector<juce::uint8> flat;

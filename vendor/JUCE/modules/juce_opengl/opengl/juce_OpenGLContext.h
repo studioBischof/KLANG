@@ -32,6 +32,8 @@
   ==============================================================================
 */
 
+#include <functional>
+
 namespace juce
 {
 
@@ -338,6 +340,32 @@ public:
                       int contextWidth, int contextHeight,
                       bool textureOriginIsBottomLeft,
                       bool blend = true);
+
+    //==============================================================================
+    /** KLANG patch: arguments for the component render post-process hook. */
+    struct ComponentRenderPostProcessArgs
+    {
+        GLuint sourceTextureID = 0;
+        int    sourceWidth    = 0;
+        int    sourceHeight   = 0;
+        int    targetWidth    = 0;
+        int    targetHeight   = 0;
+        bool   sourceOriginTopLeft = true;
+    };
+
+    using ComponentRenderPostProcess = std::function<bool (const ComponentRenderPostProcessArgs&)>;
+
+    /** Optional post-process pass for the component renderer.
+
+        When assigned, this is called on the GL render thread instead of the
+        default full-size texture blit, after the component tree has been
+        rendered into sourceTextureID. Return true when the callback drew the
+        whole target area (the default blit is then skipped), or false to fall
+        back to JUCE's own drawing.
+
+        Must be assigned before attachTo(). Called on the GL render thread.
+    */
+    ComponentRenderPostProcess postProcessComponentRender;
 
     /** Changes the amount of GPU memory that the internal cache for Images is allowed to use. */
     void setImageCacheSize (size_t cacheSizeBytes) noexcept;

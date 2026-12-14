@@ -1,15 +1,19 @@
 #pragma once
 
-// GPU (OpenGL) variant of the CRT look, used by the KLANG_CRT test build.
+// GPU (OpenGL) variant of the CRT look used by the editor's MONITOR option.
 //
-// The OpenGL context is attached to the editor itself and component painting is
-// disabled: renderOpenGL() draws the whole component tree into an FBO, then a
-// fragment shader draws it back with barrel warp, vignette and scanlines.
-//
-// The shader gets the UI from the FBO texture, so there is no extra CPU
-// snapshot and no z-order conflict with the software-painted components.
+// The editor's whole component tree (page plus overlays) is rendered by JUCE's
+// incremental GL component renderer into an off-screen framebuffer, which is
+// only repainted in the areas that actually changed. This class installs a
+// post-process hook on the context: once per frame the hook runs a single
+// full-screen fragment shader that reads that framebuffer texture and writes
+// the warped/scanlined result to the window. No snapshots, no per-component
+// buffering, no timer.
 
 #include <juce_opengl/juce_opengl.h>
+
+#include <atomic>
+#include <memory>
 
 namespace polyui
 {
@@ -21,91 +25,159 @@ public:
         : target(targetIn)
     {
         context.setRenderer(this);
-        context.setComponentPaintingEnabled(false);
+        context.setComponentPaintingEnabled(true);
+        context.setMultisamplingEnabled(false);
+        context.setContinuousRepainting(true);
+
+        // Must be installed before attachTo(); it runs on the GL thread.
+        context.postProcessComponentRender =
+            [this](const juce::OpenGLContext::ComponentRenderPostProcessArgs& args)
+            {
+                return postProcess(args);
+            };
+
         context.attachTo(target);
     }
 
     ~MonitorEffectGL() override
     {
+        context.postProcessComponentRender = nullptr;
         context.detach();
     }
 
-    void setEnabled(bool shouldBeEnabled)
+    // These only touch atomics: safe from any thread, no repaint needed (the
+    // context repaints continuously).
+    void setEnabled(bool shouldBeEnabled) noexcept
     {
-        enabled = shouldBeEnabled;
-        context.triggerRepaint();
+        enabled.store(shouldBeEnabled, std::memory_order_relaxed);
     }
 
     bool isEnabled() const noexcept
     {
-        return enabled;
+        return enabled.load(std::memory_order_relaxed);
     }
 
-    void setAmounts(float curveAmount, float scanAmount, float glowAmount)
+    bool isContextReady() const noexcept
     {
-        curve = juce::jlimit(0.0f, 1.0f, curveAmount);
-        scan = juce::jlimit(0.0f, 1.0f, scanAmount);
-        glow = juce::jlimit(0.0f, 1.0f, glowAmount);
-        context.triggerRepaint();
+        return contextCreated.load(std::memory_order_relaxed)
+               && ! shaderFailed.load(std::memory_order_relaxed);
+    }
+
+    void setBackgroundColour(juce::Colour colour) noexcept
+    {
+        bgR.store((float) colour.getRed() / 255.0f, std::memory_order_relaxed);
+        bgG.store((float) colour.getGreen() / 255.0f,
+                  std::memory_order_relaxed);
+        bgB.store((float) colour.getBlue() / 255.0f, std::memory_order_relaxed);
+    }
+
+    void setAmounts(float curveAmount, float scanAmount,
+                    float glowAmount) noexcept
+    {
+        curve.store(juce::jlimit(0.0f, 1.0f, curveAmount),
+                    std::memory_order_relaxed);
+        scan.store(juce::jlimit(0.0f, 1.0f, scanAmount),
+                   std::memory_order_relaxed);
+        glow.store(juce::jlimit(0.0f, 1.0f, glowAmount),
+                   std::memory_order_relaxed);
     }
 
 private:
+    bool postProcess(const juce::OpenGLContext::ComponentRenderPostProcessArgs& args)
+    {
+        // All of this runs on the GL render thread, which is also where the
+        // shader is created and destroyed, so no locking is needed here.
+        if (! enabled.load(std::memory_order_relaxed) || shader == nullptr)
+            return false;
+
+        const int w = args.targetWidth;
+        const int h = args.targetHeight;
+
+        if (args.sourceTextureID == 0 || w <= 0 || h <= 0
+            || args.sourceWidth <= 0 || args.sourceHeight <= 0)
+            return false;
+
+        sourceTexture = args.sourceTextureID;
+        sourceWidth = args.sourceWidth;
+        sourceHeight = args.sourceHeight;
+
+        juce::gl::glViewport(0, 0, w, h);
+
+        auto out = juce::createOpenGLGraphicsContext(context, w, h);
+        out->clipToRectangle(juce::Rectangle<int>(0, 0, w, h));
+
+        if (! compileChecked)
+        {
+            compileChecked = true;
+
+            // A broken program would silently draw nothing; report it as "not
+            // ready" so the editor falls back to the CPU path.
+            if (! shader->checkCompilation(*out).wasOk())
+            {
+                shaderFailed.store(true, std::memory_order_relaxed);
+                return false;
+            }
+        }
+
+        if (shaderFailed.load(std::memory_order_relaxed))
+            return false;
+
+        shader->fillRect(*out, juce::Rectangle<int>(0, 0, w, h));
+
+        return true;
+    }
+
     void newOpenGLContextCreated() override
     {
+        compileChecked = false;
+        shaderFailed.store(false, std::memory_order_relaxed);
+
         shader = std::make_unique<juce::OpenGLGraphicsContextCustomShader>(
             shaderCode());
 
         shader->onShaderActivated = [this](juce::OpenGLShaderProgram& program)
         {
+            const auto outW = (float) juce::jmax(1, sourceWidth);
+            const auto outH = (float) juce::jmax(1, sourceHeight);
+
             program.setUniform("tex", 0);
-            program.setUniform("resolution", (float) texWidth, (float) texHeight);
-            program.setUniform("curve", enabled ? curve : 0.0f);
-            program.setUniform("scan", enabled ? scan : 0.0f);
+            program.setUniform("resolution", outW, outH);
+            program.setUniform("curve",
+                               enabled.load(std::memory_order_relaxed)
+                                   ? curve.load(std::memory_order_relaxed)
+                                   : 0.0f);
+            program.setUniform("scan",
+                               enabled.load(std::memory_order_relaxed)
+                                   ? scan.load(std::memory_order_relaxed)
+                                   : 0.0f);
+            program.setUniform("glow",
+                               enabled.load(std::memory_order_relaxed)
+                                   ? glow.load(std::memory_order_relaxed)
+                                   : 0.0f);
+            program.setUniform("bgColour",
+                               bgR.load(std::memory_order_relaxed),
+                               bgG.load(std::memory_order_relaxed),
+                               bgB.load(std::memory_order_relaxed));
 
             if (context.extensions.glActiveTexture != nullptr)
                 context.extensions.glActiveTexture(juce::gl::GL_TEXTURE0);
 
-            juce::gl::glBindTexture(juce::gl::GL_TEXTURE_2D,
-                                    frameBuffer->getTextureID());
+            juce::gl::glBindTexture(juce::gl::GL_TEXTURE_2D, sourceTexture);
         };
 
-        frameBuffer = std::make_unique<juce::OpenGLFrameBuffer>();
+        contextCreated.store(true, std::memory_order_relaxed);
     }
 
     void renderOpenGL() override
     {
-        const int w = target.getWidth();
-        const int h = target.getHeight();
-
-        if (w <= 0 || h <= 0 || frameBuffer == nullptr || shader == nullptr)
-            return;
-
-        const auto scale = juce::jmax(1.0f, (float) target.getDesktopScaleFactor());
-        texWidth = juce::jmax(1, juce::roundToInt((float) w * scale));
-        texHeight = juce::jmax(1, juce::roundToInt((float) h * scale));
-
-        if (! frameBuffer->initialise(context, texWidth, texHeight))
-            return;
-
-        {
-            auto frameContext =
-                juce::createOpenGLGraphicsContext(context, *frameBuffer);
-            juce::Graphics g(*frameContext);
-            g.addTransform(juce::AffineTransform::scale(scale));
-            target.paintEntireComponent(g, true);
-        }
-
-        auto out =
-            juce::createOpenGLGraphicsContext(context, texWidth, texHeight);
-        out->clipToRectangle(juce::Rectangle<int>(0, 0, texWidth, texHeight));
-        shader->fillRect(*out,
-                         juce::Rectangle<int>(0, 0, texWidth, texHeight));
+        // Everything happens in the post-process hook; nothing to draw first.
     }
 
     void openGLContextClosing() override
     {
+        contextCreated.store(false, std::memory_order_relaxed);
+        compileChecked = false;
         shader.reset();
-        frameBuffer.reset();
     }
 
     static juce::String shaderCode()
@@ -115,40 +187,84 @@ private:
             uniform vec2 resolution;
             uniform float curve;
             uniform float scan;
+            uniform float glow;
+            uniform vec3 bgColour;
+
+            vec3 sampleUi(vec2 uv)
+            {
+                return texture2D(tex, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
+            }
 
             void main()
             {
-                vec2 uv = pixelPos / resolution;
+                // Use gl_FragCoord instead of the interpolated pixelPos
+                // varying: the latter shows a 1px seam along the quad diagonal.
+                vec2 uv = vec2(gl_FragCoord.x / resolution.x,
+                               1.0 - gl_FragCoord.y / resolution.y);
                 vec2 p = uv * 2.0 - 1.0;
                 float r2 = dot(p, p);
 
                 vec2 q = p * (1.0 + 0.084 * curve * r2);
                 vec2 s = q * 0.5 + 0.5;
+                s.y = 1.0 - s.y;
 
-                vec4 c = texture2D(tex, vec2(s.x, 1.0 - s.y));
+                vec3 base = sampleUi(s);
+
+                if (glow > 0.001)
+                {
+                    vec2 d = vec2(1.5 + 4.0 * glow) / resolution;
+                    vec3 b = vec3(0.0);
+
+                    b += sampleUi(s + vec2(d.x, 0.0));
+                    b += sampleUi(s - vec2(d.x, 0.0));
+                    b += sampleUi(s + vec2(0.0, d.y));
+                    b += sampleUi(s - vec2(0.0, d.y));
+                    b += sampleUi(s + vec2(d.x, d.y));
+                    b += sampleUi(s + vec2(d.x, -d.y));
+                    b += sampleUi(s - vec2(d.x, d.y));
+                    b += sampleUi(s - vec2(d.x, -d.y));
+
+                    b += sampleUi(s + vec2(2.0 * d.x, 0.0));
+                    b += sampleUi(s - vec2(2.0 * d.x, 0.0));
+                    b += sampleUi(s + vec2(0.0, 2.0 * d.y));
+                    b += sampleUi(s - vec2(0.0, 2.0 * d.y));
+
+                    vec3 bright = max(b - vec3(0.28), vec3(0.0));
+                    base += bright * (0.14 * glow);
+                }
 
                 float inside = step(abs(q.x), 1.0) * step(abs(q.y), 1.0);
-                float vig = 1.0 - 0.75 * curve * clamp(r2 * 0.5, 0.0, 1.0);
+                float vig = 1.0 - 0.40 * curve * clamp(r2 * 0.5, 0.0, 1.0);
                 float line = 1.0 - 0.32 * scan
-                                 * step(0.5, fract(pixelPos.y / 3.0));
+                                 * step(0.5, fract(gl_FragCoord.y / 3.0));
 
-                gl_FragColor = vec4(c.rgb * vig * line * inside, 1.0);
+                vec3 shaded = base * vig * line;
+
+                gl_FragColor = vec4(mix(bgColour, shaded, inside), 1.0);
             }
         )";
     }
 
     juce::Component& target;
     juce::OpenGLContext context;
-
-    std::unique_ptr<juce::OpenGLFrameBuffer> frameBuffer;
     std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> shader;
 
-    int texWidth = 1;
-    int texHeight = 1;
-    bool enabled = false;
-    float curve = 0.35f;
-    float scan = 0.45f;
-    float glow = 0.35f;
+    // Set from the hook just before fillRect(), read from onShaderActivated
+    // (same thread, same call).
+    GLuint sourceTexture = 0;
+    int sourceWidth = 0;
+    int sourceHeight = 0;
+
+    std::atomic<bool> contextCreated { false };
+    std::atomic<bool> shaderFailed { false };
+    bool compileChecked = false; // GL thread only
+    std::atomic<bool> enabled { false };
+    std::atomic<float> bgR { 0.1f };
+    std::atomic<float> bgG { 0.11f };
+    std::atomic<float> bgB { 0.13f };
+    std::atomic<float> curve { 0.0f };
+    std::atomic<float> scan { 0.45f };
+    std::atomic<float> glow { 0.35f };
 };
 
 } // namespace polyui

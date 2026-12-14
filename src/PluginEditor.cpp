@@ -716,7 +716,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         {
             processor.apvts.state.setProperty("settingsOpen", true, nullptr);
             settingsOverlay->setState(currentTheme, numbersMode);
-            settingsOverlay->setMonitorState(monitorOn, monitorGpu, monitorCurve,
+            settingsOverlay->setMonitorState(monitorOn, monitorCurve,
                                              monitorScan, monitorGlow);
             settingsOverlay->setBounds(getLocalBounds());
             settingsOverlay->setVisible(true);
@@ -1347,12 +1347,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     settingsOverlay->onNumbersModeSelected =
         [this](int mode) { setNumbersMode(mode, true); };
     settingsOverlay->onMonitorChanged =
-        [this](bool on, bool gpu, float curve, float scan, float glow)
+        [this](bool on, float curve, float scan, float glow)
         {
             const auto suffix = juce::String(currentTheme);
-            processor.apvts.state.setProperty("monitorOn" + suffix, on, nullptr);
-            processor.apvts.state.setProperty("monitorGpu" + suffix, gpu,
-                                              nullptr);
+            processor.apvts.state.setProperty("monitorOn", on, nullptr);
             processor.apvts.state.setProperty("monitorCurve" + suffix, curve,
                                               nullptr);
             processor.apvts.state.setProperty("monitorScan" + suffix, scan,
@@ -1380,7 +1378,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     addChildComponent(*settingsOverlay);
     settingsOverlay->setVisible(false);
     settingsOverlay->setState(currentTheme, numbersMode);
-    settingsOverlay->setMonitorState(monitorOn, monitorGpu, monitorCurve,
+    settingsOverlay->setMonitorState(monitorOn, monitorCurve,
                                      monitorScan, monitorGlow);
 
     auto versionText = juce::String(POLY_VERSION_STRING);
@@ -1465,6 +1463,11 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
 MacroSixEditor::~MacroSixEditor()
 {
+    // Detach the GL context first: everything it paints must still be alive.
+#if KLANG_CRT_GPU
+    monitorGLEffect.reset();
+#endif
+
     // Flush a style change that happened right before the editor closed.
     if (guiStateDirty)
         saveGuiState();
@@ -1722,7 +1725,7 @@ void MacroSixEditor::applyTheme()
                 - 100.0f,
             polytheme::backdropSaturation * 100.0f,
             polytheme::backdropTintHue);
-        settingsOverlay->setMonitorState(monitorOn, monitorGpu, monitorCurve, monitorScan,
+        settingsOverlay->setMonitorState(monitorOn, monitorCurve, monitorScan,
                                          monitorGlow);
         settingsOverlay->repaint();
     }
@@ -1815,50 +1818,93 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
     // Per-theme, like the colour controls: each theme keeps its own CRT look.
     const auto suffix = juce::String(currentTheme);
 
-    monitorOn = (bool) processor.apvts.state.getProperty("monitorOn" + suffix,
-                                                        monitorOn);
-    monitorGpu = (bool) processor.apvts.state.getProperty("monitorGpu" + suffix,
-                                                         monitorGpu);
-    monitorCurve = (float) (double) processor.apvts.state.getProperty(
-        "monitorCurve" + suffix, monitorCurve);
+    // ON/OFF is global for all themes; the curve/scan/glow values stay per
+    // theme. GPU is always the primary path (CPU is the automatic fallback).
+    monitorOn = (bool) processor.apvts.state.getProperty("monitorOn", monitorOn);
+    monitorCurve = juce::jlimit(
+        0.0f, 15.0f,
+        (float) (double) processor.apvts.state.getProperty(
+            "monitorCurve" + suffix, 0.0));
     monitorScan = (float) (double) processor.apvts.state.getProperty(
-        "monitorScan" + suffix, monitorScan);
+        "monitorScan" + suffix, 25.0);
     monitorGlow = (float) (double) processor.apvts.state.getProperty(
-        "monitorGlow" + suffix, monitorGlow);
+        "monitorGlow" + suffix, 0.0);
 
-    monitorEffect.setBackgroundColour(polytheme::background);
-    monitorEffect.setAmounts(monitorCurve / 100.0f, monitorScan / 100.0f,
-                             monitorGlow / 100.0f);
-    monitorEffect.setEnabled(monitorOn && ! monitorGpu);
-
-    // The CPU effect sits on the editor, so the overlays (settings, master FX,
-    // preset browser) are warped and scanlined together with the page.
-    setComponentEffect(monitorOn && ! monitorGpu ? &monitorEffect : nullptr);
-
-    if (monitorGpu)
-    {
-        if (monitorGLEffect == nullptr)
-            monitorGLEffect = std::make_unique<polyui::MonitorEffectGL>(*this);
-
-        monitorGLEffect->setAmounts(monitorCurve / 100.0f,
-                                    monitorScan / 100.0f,
-                                    monitorGlow / 100.0f);
-        monitorGLEffect->setEnabled(monitorOn);
-    }
-    else if (monitorGLEffect != nullptr)
+    // Exactly one path may be active: the GPU post-process, the CPU image
+    // effect, or nothing at all.
+#if KLANG_CRT_GPU
+    if (! monitorOn)
     {
         monitorGLEffect.reset();
+        setComponentEffect(nullptr);
+    }
+    else if (monitorGpu)
+    {
+        // Primary path: one full-screen shader pass over the whole window
+        // (page plus every overlay).
+        ensureGpuMonitorEffect();
+
+        if (monitorGLEffect != nullptr)
+        {
+            monitorGLEffect->setBackgroundColour(
+                polytheme::background.interpolatedWith(polytheme::outline, 0.30f));
+            monitorGLEffect->setAmounts(monitorCurve / 100.0f,
+                                        monitorScan / 100.0f,
+                                        monitorGlow / 100.0f);
+            monitorGLEffect->setEnabled(true);
+        }
+
+        setComponentEffect(nullptr);
+    }
+    else
+#endif
+    {
+        // CPU fallback (and the only path when KLANG_CRT_GPU is off). The
+        // effect sits on the editor, so the overlays are warped too.
+#if KLANG_CRT_GPU
+        monitorGLEffect.reset();
+#endif
+        const auto bezelColour =
+            polytheme::background.interpolatedWith(polytheme::outline, 0.30f);
+
+        monitorEffect.setBackgroundColour(polytheme::background);
+        monitorEffect.setBezelColour(bezelColour);
+        monitorEffect.setAmounts(monitorCurve / 100.0f, monitorScan / 100.0f,
+                                 monitorGlow / 100.0f);
+        monitorEffect.setEnabled(monitorOn);
+        setComponentEffect(monitorOn ? &monitorEffect : nullptr);
     }
 
     repaint();
 
     if (settingsOverlay != nullptr)
-        settingsOverlay->setMonitorState(monitorOn, monitorGpu, monitorCurve,
+        settingsOverlay->setMonitorState(monitorOn, monitorCurve,
                                          monitorScan, monitorGlow);
 
     if (saveState)
         guiStateDirty = true;
 }
+
+#if KLANG_CRT_GPU
+void MacroSixEditor::ensureGpuMonitorEffect()
+{
+    if (! monitorOn || ! monitorGpu || ! isShowing())
+        return;
+
+    if (monitorGLEffect != nullptr)
+        return;
+
+    // A fresh context can only come up once the window is on screen; the
+    // timer fallback starts counting from here.
+    monitorGLEffect = std::make_unique<polyui::MonitorEffectGL>(*this);
+    monitorGLEffect->setBackgroundColour(
+        polytheme::background.interpolatedWith(polytheme::outline, 0.30f));
+    monitorGLEffect->setAmounts(monitorCurve / 100.0f, monitorScan / 100.0f,
+                               monitorGlow / 100.0f);
+    monitorGLEffect->setEnabled(true);
+    gpuStartedAt = juce::Time::getMillisecondCounterHiRes();
+}
+#endif
 
 void MacroSixEditor::setNumbersMode(int mode, bool saveToState)
 {
@@ -2302,7 +2348,7 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
     applyMonitorSettings(false);
 
     if (settingsOverlay != nullptr)
-        settingsOverlay->setMonitorState(monitorOn, monitorGpu, monitorCurve, monitorScan,
+        settingsOverlay->setMonitorState(monitorOn, monitorCurve, monitorScan,
                                          monitorGlow);
 }
 
@@ -2478,6 +2524,29 @@ void MacroSixEditor::updateMasterFxDim()
 
 void MacroSixEditor::timerCallback()
 {
+#if KLANG_CRT_GPU
+    // GPU is the default. Only start the fallback countdown once the window is
+    // actually on screen, otherwise the context has no chance to come up.
+    ensureGpuMonitorEffect();
+
+    if (monitorOn && monitorGpu && monitorGLEffect != nullptr)
+    {
+        const double now = juce::Time::getMillisecondCounterHiRes();
+
+        if (! isShowing())
+            gpuStartedAt = 0.0;
+        else if (gpuStartedAt <= 0.0)
+            gpuStartedAt = now;
+        else if (! monitorGLEffect->isContextReady()
+                 && now - gpuStartedAt > 2000.0)
+        {
+            monitorGpu = false;
+            gpuStartedAt = 0.0;
+            applyMonitorSettings(false);
+        }
+    }
+#endif
+
     syncModMatrixSlots();
 
     if (noiseTiltKnob != nullptr)
@@ -2806,6 +2875,7 @@ void MacroSixEditor::loadGuiState()
 
     apply("theme");
     apply("numbersMode");
+    apply("monitorOn");
 
     for (int i = 0; i < 4; ++i)
     {
@@ -2816,8 +2886,6 @@ void MacroSixEditor::loadGuiState()
         apply("backdropBrightness" + suffix);
         apply("backdropSaturation" + suffix);
         apply("backdropTint" + suffix);
-        apply("monitorOn" + suffix);
-        apply("monitorGpu" + suffix);
         apply("monitorCurve" + suffix);
         apply("monitorScan" + suffix);
         apply("monitorGlow" + suffix);
@@ -2830,6 +2898,7 @@ void MacroSixEditor::saveGuiState()
     root->setProperty("version", 1);
     root->setProperty("theme", currentTheme);
     root->setProperty("numbersMode", numbersMode);
+    root->setProperty("monitorOn", monitorOn);
 
     auto read = [this](const juce::String& key, double fallback)
     {
@@ -2857,16 +2926,12 @@ void MacroSixEditor::saveGuiState()
         root->setProperty("backdropTint" + suffix,
                           read("backdropTint" + suffix, -1.0));
 
-        root->setProperty("monitorOn" + suffix,
-                          (bool) read("monitorOn" + suffix, 0.0));
-        root->setProperty("monitorGpu" + suffix,
-                          (bool) read("monitorGpu" + suffix, 0.0));
         root->setProperty("monitorCurve" + suffix,
-                          read("monitorCurve" + suffix, 35.0));
+                          read("monitorCurve" + suffix, 0.0));
         root->setProperty("monitorScan" + suffix,
-                          read("monitorScan" + suffix, 45.0));
+                          read("monitorScan" + suffix, 25.0));
         root->setProperty("monitorGlow" + suffix,
-                          read("monitorGlow" + suffix, 35.0));
+                          read("monitorGlow" + suffix, 0.0));
     }
 
     auto file = guiStateFile();
@@ -3257,8 +3322,6 @@ void MacroSixEditor::resized()
     if (videoBackdrop != nullptr)
         videoBackdrop->setBounds(getLocalBounds());
 #endif
-
-
 
     if (settingsOverlay != nullptr)
         settingsOverlay->setBounds(getLocalBounds());

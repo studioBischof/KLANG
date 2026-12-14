@@ -11,6 +11,12 @@ option(KLANG_VIDEO_THEME "Build the experimental video background theme" OFF)
 # pixel-identical to the previous default font. See docs/font-option.md.
 option(KLANG_CUSTOM_FONT "Use a custom UI font (JetBrains Mono)" OFF)
 
+# GPU CRT post-process path for the editor (MONITOR). It uses a small hook
+# in the vendored juce_opengl component renderer (see
+# vendor/JUCE/modules/juce_opengl/opengl/juce_OpenGLContext.*). When OFF, the
+# editor falls back to the CPU image effect only.
+option(KLANG_CRT_GPU "Enable the GPU CRT postprocess path" ON)
+
 # Shared UI code. KLANG ships one plain copy under shared/; the sibling
 # polyMutable/shared folder is only a development fallback.
 set(POLY_SHARED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shared")
@@ -112,9 +118,9 @@ endif()
 
 juce_add_plugin(KLANG
     COMPANY_NAME "studioBischof"
-    PRODUCT_NAME "KLANG_CRT"
+    PRODUCT_NAME "KLANG"
     VERSION ${PROJECT_VERSION}
-    BUNDLE_ID "com.studiobischof.klang.crt"
+    BUNDLE_ID "com.studiobischof.klang"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -122,7 +128,7 @@ juce_add_plugin(KLANG
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_MANUFACTURER_CODE Bjrn
-    PLUGIN_CODE KlcR
+    PLUGIN_CODE Klng
     FORMATS VST3 Standalone
     VST3_CATEGORIES "Instrument"
 )
@@ -147,6 +153,7 @@ target_compile_definitions(KLANG PRIVATE
     POLY_DEFAULT_IR_DIR="${POLY_IR_DIR}"
     KLANG_VIDEO_THEME=$<BOOL:${KLANG_VIDEO_THEME}>
     KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
+    KLANG_CRT_GPU=$<BOOL:${KLANG_CRT_GPU}>
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
@@ -179,9 +186,9 @@ add_custom_command(TARGET KLANG_VST3 POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "${POLY_DEPLOY_VST3_DIR}"
     COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
             "${CMAKE_CURRENT_SOURCE_DIR}/cmake/deploy-vst3.ps1"
-            "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/VST3/KLANG_CRT.vst3"
-            "${POLY_DEPLOY_VST3_DIR}/KLANG_CRT.vst3"
-    COMMENT "Deploying KLANG_CRT.vst3 -> ${POLY_DEPLOY_VST3_DIR}"
+            "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/VST3/KLANG.vst3"
+            "${POLY_DEPLOY_VST3_DIR}/KLANG.vst3"
+    COMMENT "Deploying KLANG.vst3 -> ${POLY_DEPLOY_VST3_DIR}"
     VERBATIM)
 
 # Offline render harness: plays a note through the processor and writes a WAV.

@@ -1,0 +1,162 @@
+# CRT-Monitor-Effekt (`MONITOR (GPU)`)
+
+**Status:** aktiv, standardmäßig aus; pro Nutzer einschaltbar.
+**Geltungsbereich:** gesamter KLANG-Editor inklusive Settings-, Master-FX- und
+Preset-Overlays.
+**Code:** `shared/ui/MonitorEffectGL.h` (GPU), `shared/ui/MonitorEffect.h`
+(CPU-Fallback), `shared/ui/PolyWidgets.h` (Settings-Sektion),
+`src/PluginEditor.*` (Lebenszyklus), `vendor/JUCE` (Postprocess-Hook).
+
+---
+
+## 1. Bedienung
+
+`GUI OPTIONS` → Spalte **MONITOR (GPU)**:
+
+| Element | Bedeutung |
+|---|---|
+| `ON/OFF` | Schaltet den Effekt. Gilt **global für alle Themes**. |
+| `CURVATURE` | Wölbung, **0–15 %**. 0 = keine Verzerrung, keine Vignette, keine runden Ecken. |
+| `SCANLINES` | Tiefe der horizontalen Scanlines (0–100 %). |
+| `GLOW` | Bloom um helle Pixel (0–100 %). |
+
+**Startwerte bei ON:** `CURVATURE 0`, `SCANLINES 25`, `GLOW 0`.
+Die drei Regler gelten **pro Theme**; ON/OFF ist global. Gespeichert wird in
+`<Dokumente>/KLANG/ui/gui-state.json` (`monitorOn`, `monitorCurve<N>`,
+`monitorScan<N>`, `monitorGlow<N>`), nicht im Preset.
+
+Der Bezel außerhalb der Wölbung verwendet `background` mit 30 % Richtung
+`outline` — dadurch entsteht in jedem Theme ein passender „Fernsehrahmen“.
+
+---
+
+## 2. Architektur
+
+### GPU (Standard)
+
+JUCE rendert die Komponenten inkrementell (nur Dirty-Regionen) in seinen
+internen FBO. Direkt vor dem Blit ins Fenster ruft
+`OpenGLContext::CachedImage::drawComponentBuffer()` den Postprocess-Hook auf.
+Der CRT-Effekt ist ein einziger Fullscreen-Fragment-Shader-Pass über diese FBO:
+
+- Barrel-Warp, Vignette, Scanlines, 12-Tap-Bloom
+- Bezel-Farbe aus dem Theme
+- keine Reduktion der Auflösung → Text bleibt scharf
+- pro Frame nur der Shader-Pass, kein Neuzeichnen des Komponentenbaums
+- dadurch 60 Hz (auch Scope/LFO) und keine Input-Stalls
+
+Ohne gesetzten Hook (`nullptr`) verhält sich JUCE exakt wie vorher — der Patch
+ist inert.
+
+### CPU-Fallback
+
+`polyui::MonitorEffect` ist ein `juce::ImageEffectFilter` auf dem Editor
+(Warp, Vignette, Scanlines, Bloom). Er übernimmt automatisch, wenn nach 2 s
+kein OpenGL-Kontext bereitsteht (`KLANG_CRT_GPU`-Pfad), sowie manuell über
+`MONITOR OFF/ON`-Neustart.
+
+### Scope
+
+`shared/ui/ScopeComponent.h` läuft mit `startTimerHz(60)`.
+
+---
+
+## 3. Dateien
+
+| Datei | Zweck |
+|---|---|
+| `shared/ui/MonitorEffectGL.h` | GPU-Pfad, Shader, Hook-Anbindung, Atomics |
+| `shared/ui/MonitorEffect.h` | CPU-Fallback (`ImageEffectFilter`) |
+| `shared/ui/PolyWidgets.h` | `GuiSettingsTexts`, MONITOR-Sektion, Layout |
+| `shared/ui/ScopeComponent.h` | Scope-Timer 60 Hz |
+| `src/PluginEditor.h/.cpp` | `applyMonitorSettings()`, `ensureGpuMonitorEffect()`, 2-s-Fallback, Persistenz |
+| `vendor/JUCE/.../juce_OpenGLContext.h/.cpp` | Postprocess-Hook |
+| `CMakeLists.txt` | Option `KLANG_CRT_GPU`, `juce::juce_opengl` |
+
+### JUCE-Patch (vendored, ca. 15 Zeilen)
+
+`juce_OpenGLContext.h`:
+
+```cpp
+struct ComponentRenderPostProcessArgs
+{
+    GLuint sourceTextureID = 0;
+    int    sourceWidth = 0, sourceHeight = 0;
+    int    targetWidth = 0, targetHeight = 0;
+    bool   sourceOriginTopLeft = true;
+};
+
+using ComponentRenderPostProcess =
+    std::function<bool (const ComponentRenderPostProcessArgs&)>;
+
+ComponentRenderPostProcess postProcessComponentRender; // vor attachTo() setzen
+```
+
+`juce_OpenGLContext.cpp`, in `CachedImage::drawComponentBuffer()` nach
+`glBindTexture`/`cacheBounds`: Ist der Hook gesetzt und liefert `true`, wird
+der normale `copyTexture`-Blit übersprungen.
+
+**Bei JUCE-Updates:** Patch an `drawComponentBuffer()` nachziehen; ohne Patch
+kompiliert KLANG weiter (Hook fehlt dann → kein GPU-Effekt, CPU-Fallback).
+
+---
+
+## 4. Build
+
+```powershell
+cmake -S . -B build -DKLANG_CRT_GPU=ON
+cmake --build build --config Release --target KLANG_VST3
+```
+
+`KLANG_CRT_GPU=OFF` baut den reinen CPU-Pfad (kein GL-Effekt, Hook bleibt inert).
+
+---
+
+## 5. Verifikation
+
+Gemessen im Host (Bitwig 6.1, Windows, 1543×917 physisch):
+
+| Verfahren | Zeit/Frame | effektive Rate |
+|---|---|---|
+| Voll-Snapshot (Software) | ~50–57 ms | ~20 Hz |
+| Voll-Render in eigenes FBO | ~78 ms | ~13 Hz |
+| **Hook-Postprocess (aktuell)** | nur Shader-Pass | **60 Hz** |
+
+Weitere Checks:
+
+- `CURVATURE=0, SCANLINES=0, GLOW=0` → Bild 1:1 scharf, keine Y-Flip-Fehler.
+- Bezel-Farbe pro Theme: Dark `(36,39,45)`, Atari `(179,179,179)` bei
+  Hintergrund `(24,25,30)` bzw. `(221,223,223)`.
+- `MONITOR OFF` → Hook inaktiv, Software-Pfad unverändert.
+- Fallback: kein GL-Kontext → nach 2 s CPU-Effekt, UI bleibt bedienbar.
+
+### Test-Workflow
+
+Vor jedem Build das VST im Host **schließen**, dann bauen/deployen, dann neu
+öffnen. Sonst hält der Plugin-Host die alte DLL; im Browser erscheinen
+Mehrfacheinträge, und man testet gegen eine alte Instanz.
+
+### Screenshots ohne Fokusklau
+
+Automatisierte Sichtprüfungen dürfen das Fenster nicht nach vorn holen:
+
+- **Kein `SetWindowPos(TOPMOST)`** zum Fotografieren. Das Fenster bleibt hinter
+  den Fenstern des Nutzers.
+- **Windows Graphics Capture (WGC)** als erste Wahl: nimmt ein Fenster über
+  seinen Handle auch verdeckt auf.
+- **Fallback `PrintWindow(PW_RENDERFULLCONTENT)`**: einfacher, bei
+  OpenGL/D3D-Fenstern aber häufig schwarz — nur nach Prüfung verwenden.
+- **KLANGRender** (`--theme-snapshot`) rendert die CPU-Pfade komplett ohne
+  Fenster und ist für Layout-/Farbprüfungen immer der bevorzugte Weg.
+- Das Öffnen des Plugin-Fensters in Bitwig steuert der Host; ein kurzes
+  Sichtbarwerden beim Öffnen lässt sich nicht vermeiden. Danach bleibt es im
+  Hintergrund, und die Aufnahme erfolgt ohne Hochholen.
+
+---
+
+## 6. Grenzen
+
+- Der GPU-Pfad benötigt OpenGL im Host; fällt sonst auf CPU zurück.
+- Maus-Hitboxen bleiben unverzerrt (der Effekt ist ein Postprocess). Bei
+  `CURVATURE ≤ 15 %` liegt der Versatz an den Rändern im Pixelbereich.
+- Der Effekt wird nicht in Presets gespeichert (reine GUI-Einstellung).
