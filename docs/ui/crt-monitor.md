@@ -96,8 +96,28 @@ ComponentRenderPostProcess postProcessComponentRender; // vor attachTo() setzen
 `glBindTexture`/`cacheBounds`: Ist der Hook gesetzt und liefert `true`, wird
 der normale `copyTexture`-Blit übersprungen.
 
-**Bei JUCE-Updates:** Patch an `drawComponentBuffer()` nachziehen; ohne Patch
-kompiliert KLANG weiter (Hook fehlt dann → kein GPU-Effekt, CPU-Fallback).
+Erster Frame (Windows, gegen weißes Flackern beim Öffnen):
+
+- `juce_OpenGLContext.cpp`, `CachedImage::paint()`: Solange das GL-Kindfenster
+  noch keinen Frame präsentiert hat, malt `paint()` die Komponente in den
+  Software-Elternkontext (`paintEntireComponent`). Ohne das setzt JUCE beim
+  Attach das `CachedImage` und lässt die Elternfläche leer/weiß, bis der
+  erste GL-Frame erscheint.
+- `juce_OpenGL_windows.h`, `NativeContext`: Das eingebettete GL-Kindfenster
+  wird als `WS_EX_LAYERED` mit Alpha 0 erzeugt, bleibt zunächst versteckt und
+  wird nach dem ersten `SwapBuffers()` transparent gemappt. Erst wenn ein
+  weiterer Frame auf dem sichtbaren Fenster geswappt wurde, schaltet
+  `handleAsyncUpdate()` per `SetLayeredWindowAttributes(..., 255, LWA_ALPHA)`
+  auf deckend. `hasPresentedFirstFrame()` steuert den Software-Fallback in
+  `CachedImage::paint()`.
+
+Damit bleibt beim Start die normale UI sichtbar, bis die GPU-CRT-Oberfläche
+fertig präsentiert ist; ein weißer Zwischenframe entfällt.
+
+**Bei JUCE-Updates:** Patch an `drawComponentBuffer()` sowie an
+`CachedImage::paint()` / `NativeContext` nachziehen; ohne den
+Postprocess-Patch kompiliert KLANG weiter (Hook fehlt dann → kein GPU-Effekt,
+CPU-Fallback).
 
 ---
 

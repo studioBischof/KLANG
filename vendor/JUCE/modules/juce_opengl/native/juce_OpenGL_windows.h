@@ -85,6 +85,16 @@ public:
                 }
             }
 
+            // KLANG patch: keep the embedded GL child window layered and
+            // fully transparent until a frame has been presented on the
+            // visible window, so no blank white frame can appear.
+            if (auto* hwnd = (HWND) nativeWindow->getNativeHandle())
+            {
+                SetWindowLongPtr (hwnd, GWL_EXSTYLE,
+                                  GetWindowLongPtr (hwnd, GWL_EXSTYLE) | WS_EX_LAYERED);
+                SetLayeredWindowAttributes (hwnd, 0, 0, LWA_ALPHA);
+            }
+
             component.getTopLevelComponent()->repaint();
             component.repaint();
         }
@@ -138,9 +148,18 @@ public:
     void swapBuffers() noexcept
     {
         SwapBuffers (dc.get());
+        const int count = ++swapCount;
 
-        if (! std::exchange (haveBuffersBeenSwapped, true))
+        if (count == 1)
             triggerAsyncUpdate();
+        else if (windowShown.load() && ! windowOpaque.load()
+                 && count > shownAtSwapCount.load())
+            triggerAsyncUpdate();
+    }
+
+    bool hasPresentedFirstFrame() const noexcept
+    {
+        return windowOpaque.load();
     }
 
     bool setSwapInterval (int numFramesPerSwap)
@@ -221,7 +240,23 @@ private:
 
     void handleAsyncUpdate() override
     {
-        nativeWindow->setVisible (true);
+        auto* hwnd = (HWND) nativeWindow->getNativeHandle();
+
+        if (! windowShown.load())
+        {
+            nativeWindow->setVisible (true);
+            shownAtSwapCount.store (swapCount.load());
+            windowShown.store (true);
+
+            if (context != nullptr)
+                context->triggerRepaint();
+        }
+        else if (! windowOpaque.load() && swapCount.load() > shownAtSwapCount.load())
+        {
+            // At least one frame has been swapped into the visible window now.
+            SetLayeredWindowAttributes (hwnd, 0, 255, LWA_ALPHA);
+            windowOpaque.store (true);
+        }
     }
 
     static void initialiseWGLExtensions (HDC dcIn)
@@ -451,7 +486,10 @@ private:
     OpenGLContext* context = nullptr;
     void* sharedContext = nullptr;
     double nativeScaleFactor = 1.0;
-    bool haveBuffersBeenSwapped = false;
+    std::atomic<int> swapCount { 0 };
+    std::atomic<int> shownAtSwapCount { -1 };
+    std::atomic<bool> windowShown { false };
+    std::atomic<bool> windowOpaque { false };
     NativeScaleFactorNotifier scaleFactorNotifier { safeComponent.getComponent(),
                                                     [this] (auto x) { nativeScaleFactorChanged (x); } };
 

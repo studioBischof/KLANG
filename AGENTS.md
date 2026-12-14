@@ -23,6 +23,10 @@ Gilt für alle Agenten, die in diesem Repository arbeiten.
 Sonst hält der Plugin-Host die alte DLL, und im Bitwig-Browser entstehen
 Mehrfacheinträge.
 
+- Erscheint ein VST in Bitwig mehrfach mit gleichem Namen (z. B. `KLANG`),
+  ist der **neueste Build immer der unterste Eintrag** in der Liste. Immer
+  diesen untersten Eintrag wählen/öffnen.
+
 ## Host-Tests
 
 - Bitwig-Tools (`tools.bitwig.*`) für Gerät einfügen/entfernen und Fenster

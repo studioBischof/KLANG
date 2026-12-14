@@ -218,7 +218,7 @@ public:
     }
 
     //==============================================================================
-    void paint (Graphics&) override
+    void paint (Graphics& g) override
     {
         if (MessageManager::getInstance()->isThisTheMessageThread())
         {
@@ -234,6 +234,14 @@ public:
             // https://forum.juce.com/t/opengl-how-do-3d-with-custom-shaders-and-2d-with-juce-paint-methods-work-together/28026/7
             jassertfalse;
         }
+
+       #if JUCE_WINDOWS
+        // KLANG patch: while the embedded GL child window has not presented its
+        // first frame yet, paint the component into the software parent so the
+        // host window keeps showing the UI instead of a blank white frame.
+        if (nativeContext == nullptr || ! nativeContext->hasPresentedFirstFrame())
+            component.paintEntireComponent (g, true);
+       #endif
     }
 
     bool invalidateAll() override
