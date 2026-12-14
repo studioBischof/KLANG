@@ -7,7 +7,7 @@ KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
 live behind one oscillator interface; the MACRO OSC section switches between
 them with `BRAIDS OSC ─── PLAITS OSC`.
 
-- **Status:** 1.0.0 (erstes stabiles Release; Design-System integriert)
+- **Status:** 1.1.0
 - **VST3 code:** `Klng` — CID `ABCDEF019182FAEB426A726E4B6C6E67`
 - **Bundle ID:** `com.studiobischof.klang`
 - **Data folder:** `Documents/KLANG` (presets, UI layouts, GUI state)
