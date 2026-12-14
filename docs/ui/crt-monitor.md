@@ -144,8 +144,9 @@ Automatisierte Sichtprüfungen dürfen das Fenster nicht nach vorn holen:
   den Fenstern des Nutzers.
 - **Windows Graphics Capture (WGC)** als erste Wahl: nimmt ein Fenster über
   seinen Handle auch verdeckt auf.
-- **Fallback `PrintWindow(PW_RENDERFULLCONTENT)`**: einfacher, bei
-  OpenGL/D3D-Fenstern aber häufig schwarz — nur nach Prüfung verwenden.
+- **Fallback `PrintWindow(PW_RENDERFULLCONTENT)`**: bei OpenGL/D3D-Fenstern
+  oft schwarz — nur nach Prüfung verwenden. Für das KLANG-GL-Fenster wurde er
+  verifiziert: liefert das komplette UI inklusive CRT-Effekt ohne Hochholen.
 - **KLANGRender** (`--theme-snapshot`) rendert die CPU-Pfade komplett ohne
   Fenster und ist für Layout-/Farbprüfungen immer der bevorzugte Weg.
 - Das Öffnen des Plugin-Fensters in Bitwig steuert der Host; ein kurzes
