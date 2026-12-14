@@ -474,6 +474,9 @@ int main(int argc, char** argv)
     const int shapeArg = argc > 31 ? std::atoi(argv[31]) : 0;
     const float spreadArg = argc > 32 ? (float)std::atof(argv[32]) : 0.5f;
     const float lfoToAmpArg = argc > 33 ? (float)std::atof(argv[33]) : 0.0f;
+    const int xpanderSubtypeArg = argc > 34 ? std::atoi(argv[34]) : 3;
+    const int cascadeLpSubtypeArg = argc > 35 ? std::atoi(argv[35]) : 0;
+    const int cascadeSubtypeArg = argc > 36 ? std::atoi(argv[36]) : 0;
 
     auto processor = std::make_unique<MacroSixAudioProcessor>();
 
@@ -1501,6 +1504,9 @@ int main(int argc, char** argv)
     setParam("ladderSubtype", (float)ladderSubtypeArg);
     setParam("obxd2Subtype", (float)obxd2SubtypeArg);
     setParam("obxd4Subtype", (float)obxd4SubtypeArg);
+    setParam("xpanderSubtype", (float)xpanderSubtypeArg);
+    setParam("cascadeLpSubtype", (float)cascadeLpSubtypeArg);
+    setParam("cascadeSubtype", (float)cascadeSubtypeArg);
     setParam("filterMode", (float)filterModeArg);
     setParam("filterDecay", filterDecayArg);
     setParam("filterSustain", filterSustainArg);

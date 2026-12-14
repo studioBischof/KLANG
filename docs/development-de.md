@@ -119,7 +119,11 @@ MSVC 2026. **Version 1.0.5**.
       LP OB-Xd 12 dB (Standard/Pushed), LP OB-Xd 24 dB
       (6/12/18/24 dB, 24 dB Legacy), LP Diode Ladder (6/12/18/24 dB),
       HP K35 (Sättigung wie LP K35), HP OB-Xd 12 dB,
-      BP OB-Xd 12 dB und N OB-Xd 12 dB (je Standard/Pushed)
+      BP OB-Xd 12 dB und N OB-Xd 12 dB (je Standard/Pushed),
+      Multi Xpander (15 OB-Xd-Modi), LP/HP/BP/N/Peak/AP Cascade 24 dB
+- [x] 2×-Oversampling nur für K35 LP/HP (messbarer Alias-Gewinn);
+      Diode, OB-Xd, Xpander, Cascade und Vintage Type 3 laufen auf Hostrate
+      (siehe `docs/filter-oversampling-ab.md`)
 - [x] Drive-Regler vor dem Filter (0–100, bis +18 dB, wie Pre-Gain im Surge-VCF)
 - [x] Filter-Cutoff/Resonanz/Keytrack, Filter-EG, Velocity → Cutoff
 - [x] Filter-Typ-/Kompensationswechsel mit kurzem Fade (kein Knacksen)
@@ -214,6 +218,38 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 Der fertige VST3-Bundle liegt unter `build/MacroSix_artefacts/Release/VST3/polyPlaits.vst3`.
 Der Build deployt automatisch nach `../VST3/polyPlaits.vst3`.
 
+### Bitwig-MCP
+
+Für die Bitwig-Integration läuft lokal ein MCP-Server auf `localhost:61169`
+(`http://localhost:61169/mcp`). Er läuft außerhalb des Repos (nicht Teil des
+Builds) und kann für automatisierte Tests von Parametern, Transport und
+Preset-Umschaltung genutzt werden.
+
+Installiert ist ein eigener Build von `studioBischof/wigai-full` (Fork von
+`glassdimly/wigai-full` auf Basis WigAI 0.16.0, MIT-Lizenz), Version **0.16.1**
+mit einem Mapper-Patch in `McpServerManager.createMcpServlet()`:
+`FAIL_ON_UNKNOWN_PROPERTIES = false`. Ohne den Patch lehnt das gebündelte
+MCP-Java-SDK 0.11.0 OpenCodes `capabilities.elicitation.form` beim `initialize`
+mit HTTP 400 ab (OpenCode #59196). Quelltext und Build liegen unter
+`../Bitwig/wigai-full`; Bundles in `../Bitwig/wigai-full/dist`, darunter das
+unveränderte Original `WigAI-0.16.0-original.bwextension` als Rückfall.
+
+Doku, Upstream-PR und Handshake-Test: `../Bitwig/README.md`,
+`../Bitwig/docs/wigai-mcp.md`, `../Bitwig/tools/Test-WigAIMcp.ps1`.
+
+Build mit JDK 21 (Wrapper 8.13 bleibt unverändert):
+
+```powershell
+$env:JAVA_HOME = "C:\Users\bjoern\Documents\OpenCode\Bitwig\.jdk21"
+.\gradlew.bat bwextension   # -> build/extensions/WigAI.bwextension
+```
+
+Der OpenCode-Eintrag `bitwig` ist wieder aktiv (`"disabled": false`).
+Handshake-Test mit modernen Client-Capabilities muss HTTP 200 und 92 Tools
+liefern (`serverInfo.version` = 0.16.1, ausgehandelt wird `2025-03-26`).
+Alternative für später: PR `glassdimly/wigai-full#1` hebt das SDK auf 2.0.1
+(Gradle 9.7.1, größerer Diff) — unnötig, solange der Mapper-Patch reicht.
+
 ### Alte VST-Builds
 
 Mit jedem Deploy wird das vorhandene ältere Bundle gelöscht, damit nur der
@@ -304,13 +340,18 @@ Presets liegen als XML-Dateien in:
 - Sequencer Rate: 0.100-50.000 Hz, Anzeige in Hz (wirksam auf 0,05-40 Hz begrenzt)
 - Sequencer-Schritte: 0-100 % (Default 50 %); getaktet über die Sequencer-Rate
 - Filtertyp: LP K35, LP Vintage Ladder, LP/HP/BP/N OB-Xd 12 dB,
-  LP OB-Xd 24 dB, LP Diode Ladder, HP K35
+  LP OB-Xd 24 dB, LP Diode Ladder, HP K35, Multi Xpander,
+  LP/HP/BP/N/Peak/AP Cascade 24 dB
 - Drive (0-100): Pre-Filter-Gain bis +18 dB (wie "Drive" im Surge-VCF)
 - K35-Sättigung: No / Mild / Moderate / Heavy / Extreme (Default Moderate)
 - Vintage-Ladder: Type 1 (CPU++), Type 2 (CPU+), Type 3 (niedrig);
   "Comp." = Bass-Compensation, zuerst in der Liste
 - OB-Xd 12 dB: Standard / Pushed; OB-Xd 24 dB: 6/12/18/24 dB, 24 dB Legacy
   HP/BP OB-Xd-Cutoff: 20 Hz-2 kHz über den vollen Reglerweg, Mitte ca. 500 Hz
+- Xpander: LP1-4, HP1-3, BP2/BP4, N2, PH3, HP2+LP1, HP3+LP1, N2+LP1, PH3+LP1
+  (LP1–LP3 auf LP4-Pegel getrimmt, ca. −4/ −2,6/ −1,3 dB)
+- Cascade 24 dB: Standard / Driven (LP zusätzlich Compensated / Driven
+  Compensated); kein 2×-Filteroversampling
 - Keytrack (-100…+100 %, Default +100 %, negativ = invertiert),
   Filter EG Amount (-100…+100 %, Default +50 %)
 - Velocity → Cutoff (-100…+100 %, Default +27 %), bipolar

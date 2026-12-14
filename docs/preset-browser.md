@@ -5,6 +5,10 @@ sondern ein eigenes, themebares **zweispaltiges Flyout**. Es übernimmt die
 Ordnerstruktur aus `Documents/KLANG/Presets` und bleibt mit der flachen
 `presetFiles`-Liste des Editors synchron.
 
+Dieselbe Komponente (`polyui::BrowserPopup`) wird seit dem Filter-Menü-Update
+auch für das Filter-Typ-Dropdown verwendet; dort sind die „Ordner“ die
+Filterfamilien (K35, Vintage Ladder, OB-Xd, Diode, Xpander, Cascade 24 dB).
+
 ## Aufbau
 
 - **Linke Spalte** (ca. 42 % der Breite): die komplette Ordnerstruktur
@@ -24,45 +28,50 @@ markiert bleibt `Init` links.
 
 ## Dateien
 
-- `src/PresetBrowserPopup.h` (neu, header-only): Datenmodell, Baumaufbau und
-  Popup-Komponente.
-- `src/PluginEditor.h`: Member `presetBrowser`, Include, entfernte
-  `addPresetFolderToMenu`-Deklaration.
-- `src/PluginEditor.cpp`: `MacroSixEditor::showPresetMenu()` baut den Baum und
-  öffnet das Overlay; `applyTheme()`/`resized()` aktualisieren bzw. schließen
-  es. Ein Sichtbarkeits-Guard verhindert doppeltes Öffnen, weil `PresetComboBox`
-  das Popup sowohl asynchron aus `mouseDown` als auch direkt aus `mouseUp`
-  anstößt.
+- `src/BrowserPopup.h` (header-only): gemeinsames Datenmodell, Baumaufbau und
+  die Popup-Komponente für **Preset- und Filter-Menü**.
+- `src/PluginEditor.h`: Member `presetBrowser` und `filterBrowser`, Include.
+- `src/PluginEditor.cpp`: `MacroSixEditor::showPresetMenu()` und
+  `showFilterMenu()` bauen den jeweiligen Baum und öffnen das Overlay;
+  `applyTheme()` aktualisiert es. Ein Sichtbarkeits-Guard verhindert doppeltes
+  Öffnen, weil die ComboBox das Popup sowohl asynchron aus `mouseDown` als auch
+  direkt aus `mouseUp` anstößt.
 
 ## Klassen und Datenmodell
 
-- `polyui::PresetEntry`: `file`, `folder` (relativer Ordner-Key), `name`,
-  `flatIndex` (Index in `MacroSixEditor::presetFiles`) sowie reservierte
-  Felder `tags` und `description`.
-- `polyui::PresetFolderNode`: Baumknoten mit `folders` und `presets`.
-- `polyui::buildPresetTree(files, root)`: baut den Baum in der Reihenfolge von
-  `presetFiles` (Ordner zuerst, Dateien alphabetisch, `Init.xml` oben). Der
-  Baum spiegelt also exakt die Prev/Next-Reihenfolge wider.
-- `polyui::findFolderKeyForFlatIndex()` / `findFolderByKey()`: ordnen ein
-  Preset bzw. einen Key seinem Ordnerknoten zu.
-- `polyui::PresetBrowserPopup`: Voll-Editor-Overlay mit zwei Viewports.
-  `leftRows` enthält Root-Presets und alle Ordner, `rightRows` den Inhalt von
+- `polyui::BrowserEntry`: `folder` (relativer Ordner-Key), `name` (Anzeige) und
+  `id` (flacher Preset-Index bzw. Filtertyp-Index).
+- `polyui::BrowserFolderNode`: Baumknoten mit `folders` und `entries`.
+- `polyui::buildPresetTree(files, root)`: baut den Preset-Baum in der
+  Reihenfolge von `presetFiles` (Ordner zuerst, Dateien alphabetisch,
+  `Init.xml` oben). Der Baum spiegelt exakt die Prev/Next-Reihenfolge wider.
+- `polyui::buildFilterTree(names)`: gruppiert die 16 Filtertypen in die Ordner
+  K35, Vintage Ladder, OB-Xd, Diode, Xpander und Cascade 24 dB; die `id` ist
+  der Index im `filterType`-Choice-Parameter.
+- `polyui::findFolderKeyForId()` / `findFolderByKey()`: ordnen einen Eintrag
+  bzw. einen Key seinem Ordnerknoten zu.
+- `polyui::BrowserPopup`: Voll-Editor-Overlay mit zwei Viewports. `leftRows`
+  enthält Root-Einträge und alle Ordner, `rightRows` den Inhalt von
   `selectedFolder`. Öffnen/Schließen, Ordnerwahl, Auswahl, Mausrad und Tastatur
-  liegen hier.
+  liegen hier. `leftHeaderTitle`, `emptyEntryText` und `emptyFolderText`
+  unterscheiden Preset- und Filter-Menü.
 - `polyui::PresetPopupScrollLookAndFeel`: eckiger Scrollbar-Daumen in `accent`.
 
 ## Bedienung
 
 - Klick auf einen Ordner links: rechte Spalte wird neu aufgebaut, der Ordner
-  bleibt markiert. Klick auf ein Preset (links bei Root-Presets, rechts in der
-  Ordnerspalte): `onPresetChosen` lädt es und schließt das Popup.
+  bleibt markiert. Klick auf einen Eintrag: `onEntryChosen(id)` lädt das Preset
+  bzw. setzt den Filtertyp und schließt das Popup.
+- Beim Öffnen wird der Ordner des aktuellen Eintrags links markiert und der
+  aktuelle Eintrag rechts mit Accent-Balken und Häkchen sichtbar gescrollt –
+  für Presets und Filter gleich.
 - Rechts gelistete Unterordner öffnen sich per Klick in derselben Spalte; die
   linke Markierung wandert mit.
 - Pfeil hoch/runter bewegen die Auswahl in der aktiven Spalte, links/rechts
   wechseln die Spalte bzw. öffnen den markierten Ordner, Enter aktiviert,
   Home/End springen an den Rand, Esc schließt.
 - Klick außerhalb des Panels und ein erneuter Klick auf das Dropdown schließen
-  ebenfalls; `onClosed` ruft weiterhin `presetBox.hidePopup()`.
+  ebenfalls; für Presets ruft `onClosed` weiterhin `presetBox.hidePopup()`.
 - Das Panel bleibt beim Ordnerwechsel in Größe und Position stabil; nur die
   rechte Liste scrollt.
 
@@ -71,14 +80,12 @@ markiert bleibt `Init` links.
 Alle Farben werden beim Zeichnen aus den `polytheme`-Globals gelesen
 (`background`, `control`, `text`, `dimText`, `accent`, `outline`). Ein
 Theme-Wechsel benötigt daher nur `applyTheme()` → `repaint()`; Dark, Inverse,
-Atari und Video folgen automatisch.
+Atari und Video folgen automatisch. Die Trennlinie zwischen zwei ausgewählten
+Zeilen nutzt bewusst `outline`, damit sie auch im hellen Atari-Theme sichtbar
+ist.
 
-## Tags / Kurzbeschreibung später ergänzen
+## Erweiterungen
 
-1. `PresetEntry::tags` / `description` füllen, am besten in
-   `buildPresetTree()` (z. B. aus einer Sidecar-Datei neben dem Preset oder
-   aus Properties im Preset-XML).
-2. In `PresetBrowserPopup::paintColumn()` die Zusatzinfo rendern, z. B. als
-   gedimmten Text hinter dem Namen oder als zweite Zeile.
-3. Für eine zweite Zeile `rowHeight` in `open()` erhöhen; Scroll-, Hit-Test-
-   und Spaltenlogik rechnen bereits mit `rowHeight`.
+Neue Einträge oder Metadaten gehören in `buildPresetTree()` /
+`buildFilterTree()` und `BrowserEntry`; die Zeichnung erfolgt zentral in
+`BrowserPopup::paintColumn()`.

@@ -32,7 +32,8 @@ them with `BRAIDS OSC ─── PLAITS OSC`.
   current/retrigger voice stealing; unison stacks up to the voice count with
   spread, detune and equal-power panning; glide/legato and voice hold/latch.
 - Envelopes, Surge filters, LFOs, 10-slot mod matrix and step sequencer from
-  the shared core.
+  the shared core. 16 filter types, including OB-Xd Xpander and the 24 dB
+  Cytomic Cascade; K35 runs with 2× filter oversampling.
 - Unified, grouped mod-matrix destinations with a per-family mask; Braids-only
   targets are `Osc/Coarse`, `Osc/Color`, `Osc/FM`, Plaits-only are
   `Osc/Harmonics`, `Osc/Morph`.
@@ -59,7 +60,7 @@ KLANG/
     engines/              OscillatorEngine, BraidsEngine, PlaitsEngine
     PluginProcessor.*     voices, envelopes, filter, LFO, mod matrix, state
     PluginEditor.*        one editor, parameterised per family
-    PresetBrowserPopup.h  custom two-column preset browser
+    BrowserPopup.h         shared two-column browser (presets, filters)
     MasterFx.*            IR, compressor, tape
   shared/                 UI kit (theme, widgets, layout builders)
   vendor/                 JUCE, Mutable eurorack DSP, sst-*
@@ -96,6 +97,7 @@ The VST3 build deploys to `../polyMutable/VST3/KLANG.vst3` after every build.
 
 - `docs/merge-status.md` — architecture and merge decisions
 - `docs/preset-browser.md` — preset browser internals and tag extension
+- `docs/filter-oversampling-ab.md` — filter oversampling A/B measurements
 - `docs/development-de.md` — development notes
 - `docs/video-theme.md` — experimental video theme
 - `docs/font-option.md` — optional custom UI font

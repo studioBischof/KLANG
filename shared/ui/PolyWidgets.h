@@ -780,8 +780,19 @@ public:
         std::function<std::unique_ptr<juce::PopupMenu::CustomComponent>(int index,
                                                                        float scale)>;
 
+    // When set, the combo opens an external browser overlay instead of the
+    // native popup. Same pattern as PresetComboBox: swallow the base mouse
+    // handling so JUCE's private "menu active" flag cannot close the overlay.
+    std::function<void()> onShowPopup;
+
     void showPopup() override
     {
+        if (onShowPopup != nullptr)
+        {
+            onShowPopup();
+            return;
+        }
+
         if (!useModelDescriptions || modelItemFactory == nullptr)
         {
             juce::ComboBox::showPopup();
@@ -835,6 +846,23 @@ public:
                         safeThis->setSelectedId(result, juce::sendNotificationSync);
                 }
             });
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        if (onShowPopup == nullptr)
+            juce::ComboBox::mouseDown(e);
+    }
+
+    void mouseUp(const juce::MouseEvent& e) override
+    {
+        if (onShowPopup != nullptr)
+        {
+            onShowPopup();
+            return;
+        }
+
+        juce::ComboBox::mouseUp(e);
     }
 
     void setModelItemFactory(ModelItemFactory factory)
@@ -971,6 +999,20 @@ public:
 
     void setPopupScale(float scale) { box.popupScale = scale; }
     void setCompact(bool shouldBeCompact) { compact = shouldBeCompact; }
+    void setOnShowPopup(std::function<void()> callback)
+    {
+        onShowPopup = std::move(callback);
+
+        if (onShowPopup != nullptr)
+            box.onShowPopup = [this]
+            {
+                if (onShowPopup != nullptr)
+                    onShowPopup();
+            };
+        else
+            box.onShowPopup = nullptr;
+    }
+    juce::Component& comboBox() { return box; }
     void setLabelVisible(bool shouldBeVisible)
     {
         showLabel = shouldBeVisible;
@@ -997,6 +1039,7 @@ private:
     std::vector<int> displayToParam;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
     std::unique_ptr<juce::ParameterAttachment> sortedAttachment;
+    std::function<void()> onShowPopup;
     bool compact = false;
     bool showLabel = true;
 };
@@ -1869,6 +1912,15 @@ struct GuiSettingsTexts
     juce::String inverse     { "Inverse" };
     juce::String video       { "Video" };
     juce::String dark        { "Dark" };
+    juce::String monitor     { "MONITOR" };
+    juce::String monitorOn   { "ON" };
+    juce::String monitorOff  { "OFF" };
+    juce::String gpu         { "GPU" };
+    juce::String gpuHint     { "Render the CRT look on the GPU (OpenGL)." };
+    juce::String curvature   { "CURVATURE" };
+    juce::String scanlines   { "SCANLINES" };
+    juce::String glow        { "GLOW" };
+    juce::String monitorHint { "CRT look for the whole page; off by default." };
     juce::String textStyle   { "TEXT + LINES + FILLS" };
     juce::String backdrop    { "BACKGROUND" };
     juce::String brightness  { "BRIGHTNESS" };
@@ -1884,7 +1936,7 @@ struct GuiSettingsTexts
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 9;
+inline constexpr int guiSettingsSchemaVersion = 10;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -1898,6 +1950,13 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("inverse", t.inverse);
     root->setProperty("video", t.video);
     root->setProperty("dark", t.dark);
+    root->setProperty("monitor", t.monitor);
+    root->setProperty("monitorOn", t.monitorOn);
+    root->setProperty("monitorOff", t.monitorOff);
+    root->setProperty("curvature", t.curvature);
+    root->setProperty("scanlines", t.scanlines);
+    root->setProperty("glow", t.glow);
+    root->setProperty("monitorHint", t.monitorHint);
     root->setProperty("textStyle", t.textStyle);
     root->setProperty("backdrop", t.backdrop);
     root->setProperty("brightness", t.brightness);
@@ -1954,6 +2013,13 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("inverse", texts.inverse);
         take("video", texts.video);
         take("dark", texts.dark);
+        take("monitor", texts.monitor);
+        take("monitorOn", texts.monitorOn);
+        take("monitorOff", texts.monitorOff);
+        take("curvature", texts.curvature);
+        take("scanlines", texts.scanlines);
+        take("glow", texts.glow);
+        take("monitorHint", texts.monitorHint);
         take("textStyle", texts.textStyle);
         take("backdrop", texts.backdrop);
         take("brightness", texts.brightness);
@@ -2118,6 +2184,57 @@ public:
         backdropSaturationSlider.setValueSuffix("%");
         backdropSaturationSlider.onValueChange = [this] { notifyBackdropStyle(); };
 
+        // Monitor column: CRT look on top of the plain page. Off by default;
+        // the toggle sits in the caption row, the three sliders mirror the
+        // colour columns below it.
+        monitorCaption.setText(texts.monitor, juce::dontSendNotification);
+        styleCaptionLabel(monitorCaption);
+        panel.addAndMakeVisible(monitorCaption);
+
+        monitorToggle.setButtonText(texts.monitorOff);
+        monitorToggle.setClickingTogglesState(true);
+        monitorToggle.setColour(juce::TextButton::buttonColourId, control);
+        monitorToggle.setColour(juce::TextButton::buttonOnColourId, accent);
+        monitorToggle.setColour(juce::TextButton::textColourOffId, dimText);
+        monitorToggle.setColour(juce::TextButton::textColourOnId, background);
+        monitorToggle.setLookAndFeel(&squareLookAndFeel());
+        monitorToggle.setTooltip(texts.monitorHint);
+        panel.addAndMakeVisible(monitorToggle);
+
+        gpuToggle.setButtonText(texts.gpu);
+        gpuToggle.setClickingTogglesState(true);
+        gpuToggle.setColour(juce::TextButton::buttonColourId, control);
+        gpuToggle.setColour(juce::TextButton::buttonOnColourId, accent);
+        gpuToggle.setColour(juce::TextButton::textColourOffId, dimText);
+        gpuToggle.setColour(juce::TextButton::textColourOnId, background);
+        gpuToggle.setLookAndFeel(&squareLookAndFeel());
+        gpuToggle.setTooltip(texts.gpuHint);
+        panel.addAndMakeVisible(gpuToggle);
+
+        curveCaption.setText(texts.curvature, juce::dontSendNotification);
+        styleCaptionLabel(curveCaption);
+        panel.addAndMakeVisible(curveCaption);
+
+        scanCaption.setText(texts.scanlines, juce::dontSendNotification);
+        styleCaptionLabel(scanCaption);
+        panel.addAndMakeVisible(scanCaption);
+
+        glowCaption.setText(texts.glow, juce::dontSendNotification);
+        styleCaptionLabel(glowCaption);
+        panel.addAndMakeVisible(glowCaption);
+
+        setupTextSlider(curveSlider, 0.0, 100.0, 35.0);
+        curveSlider.setValueSuffix("%");
+        curveSlider.onValueChange = [this] { notifyMonitor(); };
+
+        setupTextSlider(scanSlider, 0.0, 100.0, 45.0);
+        scanSlider.setValueSuffix("%");
+        scanSlider.onValueChange = [this] { notifyMonitor(); };
+
+        setupTextSlider(glowSlider, 0.0, 100.0, 35.0);
+        glowSlider.setValueSuffix("%");
+        glowSlider.onValueChange = [this] { notifyMonitor(); };
+
         auto bindValueLabel = [this](MacroSixSlider& slider, juce::Label& label,
                                      const juce::String& title)
         {
@@ -2147,6 +2264,10 @@ public:
         bindValueLabel(backdropSaturationSlider, backdropSaturationCaption,
                        texts.saturation);
 
+        bindValueLabel(curveSlider, curveCaption, texts.curvature);
+        bindValueLabel(scanSlider, scanCaption, texts.scanlines);
+        bindValueLabel(glowSlider, glowCaption, texts.glow);
+
         brightnessSlider.setTooltip(texts.textStyle + ": " + texts.brightness);
         tintSlider.setTooltip(texts.textStyle + ": " + texts.tint);
         textSaturationSlider.setTooltip(texts.textStyle + ": "
@@ -2156,6 +2277,9 @@ public:
         backdropTintSlider.setTooltip(texts.backdrop + ": " + texts.tint);
         backdropSaturationSlider.setTooltip(texts.backdrop + ": "
                                             + texts.saturation);
+        curveSlider.setTooltip(texts.monitor + ": " + texts.curvature);
+        scanSlider.setTooltip(texts.monitor + ": " + texts.scanlines);
+        glowSlider.setTooltip(texts.monitor + ": " + texts.glow);
 
         auto setup = [this](juce::TextButton& button, const juce::String& text)
         {
@@ -2233,6 +2357,8 @@ public:
         }
 
         darkButton.onClick = [this] { if (onThemeSelected) onThemeSelected(0); };
+        monitorToggle.onClick = [this] { notifyMonitor(); };
+        gpuToggle.onClick = [this] { notifyMonitor(); };
         inverseButton.onClick = [this] { if (onThemeSelected) onThemeSelected(1); };
         atariButton.onClick = [this] { if (onThemeSelected) onThemeSelected(2); };
 #if KLANG_VIDEO_THEME
@@ -2255,6 +2381,9 @@ public:
     std::function<void(float, float, float)> onTextStyleChanged;
     // Same controls for the background; brightness on the -100..100 scale.
     std::function<void(float, float, float)> onBackdropStyleChanged;
+    // CRT monitor look: enabled flag, GPU flag plus curvature, scanline and
+    // glow depth in percent (0..100). Per theme like the colour controls.
+    std::function<void(bool, bool, float, float, float)> onMonitorChanged;
 
     void setTextStyle(float brightnessPercent, float saturationPercent,
                       float tintHue)
@@ -2295,6 +2424,18 @@ public:
             backdropTintSlider.setValue(tintHue, juce::dontSendNotification);
             backdropTintSlider.updateText();
         }
+    }
+
+    void setMonitorState(bool enabled, bool gpu, float curvePercent,
+                         float scanPercent, float glowPercent)
+    {
+        monitorToggle.setToggleState(enabled, juce::dontSendNotification);
+        monitorToggle.setButtonText(enabled ? texts.monitorOn : texts.monitorOff);
+        gpuToggle.setToggleState(gpu, juce::dontSendNotification);
+
+        curveSlider.setValue(curvePercent, juce::dontSendNotification);
+        scanSlider.setValue(scanPercent, juce::dontSendNotification);
+        glowSlider.setValue(glowPercent, juce::dontSendNotification);
     }
 
     // Version string and project page shown at the bottom of the panel.
@@ -2364,7 +2505,7 @@ public:
 
     void resized() override
     {
-        constexpr float virtWidth = 520.0f;
+        constexpr float virtWidth = 660.0f;
         const float virtHeight = creditsVisible ? 680.0f : 580.0f;
 
         // Same scale factor as the main page (1220 x 696), so the overlay
@@ -2413,10 +2554,12 @@ public:
 
         auto styleBlock = body.removeFromTop(110);
         constexpr int styleGap = 20;
-        const int styleWidth = (styleBlock.getWidth() - styleGap) / 2;
+        const int styleWidth = (styleBlock.getWidth() - styleGap * 2) / 3;
         auto textColumn = styleBlock.removeFromLeft(styleWidth);
         styleBlock.removeFromLeft(styleGap);
-        auto backdropColumn = styleBlock;
+        auto backdropColumn = styleBlock.removeFromLeft(styleWidth);
+        styleBlock.removeFromLeft(styleGap);
+        auto monitorColumn = styleBlock;
 
         auto layoutStyleColumn = [](juce::Rectangle<int> column,
                                     juce::Label& caption,
@@ -2454,6 +2597,32 @@ public:
                           backdropBrightnessCaption, backdropBrightnessSlider,
                           backdropTintCaption, backdropTintSlider,
                           backdropSaturationCaption, backdropSaturationSlider);
+
+        // Monitor column: caption row with its own on/off switch, then the
+        // same three slider rows as the colour columns.
+        {
+            auto captionRow = monitorColumn.removeFromTop(14);
+            monitorCaption.setBounds(captionRow);
+            monitorToggle.setBounds(captionRow.getRight() - 46,
+                                    captionRow.getY() - 2, 46, 18);
+            gpuToggle.setBounds(captionRow.getRight() - 46 - 6 - 36,
+                                captionRow.getY() - 2, 36, 18);
+            monitorColumn.removeFromTop(6);
+
+            auto row = monitorColumn.removeFromTop(26);
+            curveCaption.setBounds(row.removeFromLeft(80));
+            curveSlider.setBounds(row);
+            monitorColumn.removeFromTop(6);
+
+            row = monitorColumn.removeFromTop(26);
+            scanCaption.setBounds(row.removeFromLeft(80));
+            scanSlider.setBounds(row);
+            monitorColumn.removeFromTop(6);
+
+            row = monitorColumn.removeFromTop(26);
+            glowCaption.setBounds(row.removeFromLeft(80));
+            glowSlider.setBounds(row);
+        }
 
         // One row under the sliders: note on the left, reset on the right.
         body.removeFromTop(8);
@@ -2557,6 +2726,18 @@ private:
             startTimerHz(60);
     }
 
+    void notifyMonitor()
+    {
+        updateActiveValue();
+
+        if (onMonitorChanged != nullptr)
+            onMonitorChanged(monitorToggle.getToggleState(),
+                             gpuToggle.getToggleState(),
+                             (float) curveSlider.getValue(),
+                             (float) scanSlider.getValue(),
+                             (float) glowSlider.getValue());
+    }
+
     void timerCallback() override
     {
         if (textStylePending)
@@ -2647,7 +2828,13 @@ private:
     juce::Label backdropSaturationCaption;
     juce::Label numbersCaption;
     juce::Label folderCaption;
+    juce::Label monitorCaption;
+    juce::Label curveCaption;
+    juce::Label scanCaption;
+    juce::Label glowCaption;
     PolyOverlayPanel panel;
+    juce::TextButton monitorToggle;
+    juce::TextButton gpuToggle;
     juce::TextButton darkButton;
     juce::TextButton atariButton;
     juce::TextButton inverseButton;
@@ -2662,6 +2849,9 @@ private:
     MacroSixSlider backdropBrightnessSlider;
     MacroSixSlider backdropTintSlider;
     MacroSixSlider backdropSaturationSlider;
+    MacroSixSlider curveSlider;
+    MacroSixSlider scanSlider;
+    MacroSixSlider glowSlider;
     FlashTextButton rescanButton;
     FlashTextButton openFolderButton;
     FlashTextButton resetStyleButton;
@@ -3187,7 +3377,7 @@ public:
 
     void setFilterType(int type)
     {
-        type = juce::jlimit(0, 8, type);
+        type = juce::jlimit(0, 15, type);
 
         if (type == currentType)
             return;
@@ -3217,6 +3407,22 @@ public:
         case 4:
             labelText = "Slope";
             paramID = "diodeSubtype";
+            break;
+        case 9:
+            labelText = "Mode";
+            paramID = "xpanderSubtype";
+            break;
+        case 10:
+            labelText = "Variant";
+            paramID = "cascadeLpSubtype";
+            break;
+        case 11:
+        case 12:
+        case 13:
+        case 14:
+        case 15:
+            labelText = "Variant";
+            paramID = "cascadeSubtype";
             break;
         default:
             // 0 (LP K35) and 5 (HP K35): Saturation.

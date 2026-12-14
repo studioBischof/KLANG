@@ -266,6 +266,13 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     filterSection->registerComponent("filterSubtype", filterSubtypeControl);
     filterSection->build(uiSectionFile("filter.json"), "filter", defaultFilterSection());
 
+    if (auto* choice = dynamic_cast<MacroSixChoice*>(
+            filterSection->getControlForParameter("filterType")))
+    {
+        filterTypeChoice = choice;
+        choice->setOnShowPopup([this] { showFilterMenu(); });
+    }
+
     filterEnvSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
     filterEnvSection->build(uiSectionFile("filterEnv.json"), "filterEnv",
                             defaultFilterEnvSection());
@@ -534,7 +541,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                              defaultFilterModsSection(314));
 
     const int initialFilterType =
-        juce::jlimit(0, 8, (int)processor.apvts.getRawParameterValue("filterType")->load());
+        juce::jlimit(0, 15, (int)processor.apvts.getRawParameterValue("filterType")->load());
     filterSubtypeControl->setFilterType(initialFilterType);
     lastFilterType = initialFilterType;
 
@@ -709,9 +716,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         {
             processor.apvts.state.setProperty("settingsOpen", true, nullptr);
             settingsOverlay->setState(currentTheme, numbersMode);
+            settingsOverlay->setMonitorState(monitorOn, monitorGpu, monitorCurve,
+                                             monitorScan, monitorGlow);
             settingsOverlay->setBounds(getLocalBounds());
             settingsOverlay->setVisible(true);
             settingsOverlay->toFront(true);
+
         }
     };
 
@@ -797,6 +807,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             masterFxOverlay->setBounds(getLocalBounds());
             masterFxOverlay->setVisible(true);
             masterFxOverlay->toFront(true);
+
         }
     };
 
@@ -1335,6 +1346,23 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     };
     settingsOverlay->onNumbersModeSelected =
         [this](int mode) { setNumbersMode(mode, true); };
+    settingsOverlay->onMonitorChanged =
+        [this](bool on, bool gpu, float curve, float scan, float glow)
+        {
+            const auto suffix = juce::String(currentTheme);
+            processor.apvts.state.setProperty("monitorOn" + suffix, on, nullptr);
+            processor.apvts.state.setProperty("monitorGpu" + suffix, gpu,
+                                              nullptr);
+            processor.apvts.state.setProperty("monitorCurve" + suffix, curve,
+                                              nullptr);
+            processor.apvts.state.setProperty("monitorScan" + suffix, scan,
+                                              nullptr);
+            processor.apvts.state.setProperty("monitorGlow" + suffix, glow,
+                                              nullptr);
+
+            applyMonitorSettings(false);
+            guiStateDirty = true;
+        };
     settingsOverlay->onClose = [this]
     {
         processor.apvts.state.setProperty("settingsOpen", false, nullptr);
@@ -1352,6 +1380,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     addChildComponent(*settingsOverlay);
     settingsOverlay->setVisible(false);
     settingsOverlay->setState(currentTheme, numbersMode);
+    settingsOverlay->setMonitorState(monitorOn, monitorGpu, monitorCurve,
+                                     monitorScan, monitorGlow);
 
     auto versionText = juce::String(POLY_VERSION_STRING);
 
@@ -1392,6 +1422,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     syncModMatrixSlots();
     resized();
     setTheme((int)processor.apvts.state.getProperty("theme", 0), false);
+    applyMonitorSettings(false);
     saveGuiState();
 
     if ((bool) processor.apvts.state.getProperty("masterFxOpen", false))
@@ -1399,6 +1430,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         masterFxOverlay->setBounds(getLocalBounds());
         masterFxOverlay->setVisible(true);
         masterFxOverlay->toFront(true);
+
     }
 
     if ((bool) processor.apvts.state.getProperty("settingsOpen", false))
@@ -1406,6 +1438,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         settingsOverlay->setBounds(getLocalBounds());
         settingsOverlay->setVisible(true);
         settingsOverlay->toFront(true);
+
     }
 
     hostStateSeen = processor.hasHostStateRestored();
@@ -1689,8 +1722,13 @@ void MacroSixEditor::applyTheme()
                 - 100.0f,
             polytheme::backdropSaturation * 100.0f,
             polytheme::backdropTintHue);
+        settingsOverlay->setMonitorState(monitorOn, monitorGpu, monitorCurve, monitorScan,
+                                         monitorGlow);
         settingsOverlay->repaint();
     }
+
+    // Per-theme CRT settings: pick up this theme's monitor look.
+    applyMonitorSettings(false);
 
     if (masterFxOverlay != nullptr)
     {
@@ -1710,6 +1748,9 @@ void MacroSixEditor::applyTheme()
     // theme switch without rebuilding the list.
     if (presetBrowser != nullptr)
         presetBrowser->applyTheme();
+
+    if (filterBrowser != nullptr)
+        filterBrowser->applyTheme();
 
     // Role-specific label colours.
     titleLabel.setColour(juce::Label::textColourId, text);
@@ -1767,6 +1808,56 @@ void MacroSixEditor::applyTheme()
 
     content.repaint();
     repaint();
+}
+
+void MacroSixEditor::applyMonitorSettings(bool saveState)
+{
+    // Per-theme, like the colour controls: each theme keeps its own CRT look.
+    const auto suffix = juce::String(currentTheme);
+
+    monitorOn = (bool) processor.apvts.state.getProperty("monitorOn" + suffix,
+                                                        monitorOn);
+    monitorGpu = (bool) processor.apvts.state.getProperty("monitorGpu" + suffix,
+                                                         monitorGpu);
+    monitorCurve = (float) (double) processor.apvts.state.getProperty(
+        "monitorCurve" + suffix, monitorCurve);
+    monitorScan = (float) (double) processor.apvts.state.getProperty(
+        "monitorScan" + suffix, monitorScan);
+    monitorGlow = (float) (double) processor.apvts.state.getProperty(
+        "monitorGlow" + suffix, monitorGlow);
+
+    monitorEffect.setBackgroundColour(polytheme::background);
+    monitorEffect.setAmounts(monitorCurve / 100.0f, monitorScan / 100.0f,
+                             monitorGlow / 100.0f);
+    monitorEffect.setEnabled(monitorOn && ! monitorGpu);
+
+    // The CPU effect sits on the editor, so the overlays (settings, master FX,
+    // preset browser) are warped and scanlined together with the page.
+    setComponentEffect(monitorOn && ! monitorGpu ? &monitorEffect : nullptr);
+
+    if (monitorGpu)
+    {
+        if (monitorGLEffect == nullptr)
+            monitorGLEffect = std::make_unique<polyui::MonitorEffectGL>(*this);
+
+        monitorGLEffect->setAmounts(monitorCurve / 100.0f,
+                                    monitorScan / 100.0f,
+                                    monitorGlow / 100.0f);
+        monitorGLEffect->setEnabled(monitorOn);
+    }
+    else if (monitorGLEffect != nullptr)
+    {
+        monitorGLEffect.reset();
+    }
+
+    repaint();
+
+    if (settingsOverlay != nullptr)
+        settingsOverlay->setMonitorState(monitorOn, monitorGpu, monitorCurve,
+                                         monitorScan, monitorGlow);
+
+    if (saveState)
+        guiStateDirty = true;
 }
 
 void MacroSixEditor::setNumbersMode(int mode, bool saveToState)
@@ -1939,18 +2030,20 @@ void MacroSixEditor::showPresetMenu()
 
     if (presetBrowser == nullptr)
     {
-        presetBrowser = std::make_unique<PresetBrowserPopup>();
-        presetBrowser->onPresetChosen = [this](const juce::File& file)
+        presetBrowser = std::make_unique<BrowserPopup>();
+        presetBrowser->leftHeaderTitle = "PRESETS";
+        presetBrowser->emptyEntryText = "No presets";
+        presetBrowser->emptyFolderText = "Empty folder";
+        presetBrowser->onEntryChosen = [this](int id)
         {
+            if (! juce::isPositiveAndBelow(id, (int) presetFiles.size()))
+                return;
+
+            const auto file = presetFiles[(size_t) id];
+
             // Keep the combo's 1-based id in sync with the flat list so the
             // prev/next buttons and the closed combo show the same preset.
-            for (size_t i = 0; i < presetFiles.size(); ++i)
-                if (presetFiles[i] == file)
-                {
-                    presetBox.setSelectedId((int)i + 1,
-                                            juce::dontSendNotification);
-                    break;
-                }
+            presetBox.setSelectedId(id + 1, juce::dontSendNotification);
 
             if (file.existsAsFile())
                 loadPreset(file);
@@ -1967,6 +2060,49 @@ void MacroSixEditor::showPresetMenu()
     presetBrowser->open(buildPresetTree(presetFiles, presetDirectory()),
                         presetBox.getSelectedId() - 1,
                         getLocalArea(&presetBox, presetBox.getLocalBounds()));
+}
+
+void MacroSixEditor::showFilterMenu()
+{
+    if (filterTypeChoice == nullptr)
+        return;
+
+    // The combo opens the overlay through mouseUp; ignore the second event
+    // while the browser is already visible.
+    if (filterBrowser != nullptr && filterBrowser->isVisible())
+        return;
+
+    auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+        processor.apvts.getParameter("filterType"));
+
+    if (choice == nullptr)
+        return;
+
+    if (filterBrowser == nullptr)
+    {
+        filterBrowser = std::make_unique<BrowserPopup>();
+        filterBrowser->leftHeaderTitle = "FILTERS";
+        filterBrowser->emptyEntryText = "No filters";
+        filterBrowser->emptyFolderText = "Empty folder";
+        filterBrowser->onEntryChosen = [this](int id)
+        {
+            if (auto* parameter = processor.apvts.getParameter("filterType"))
+                parameter->setValueNotifyingHost(
+                    parameter->convertTo0to1((float) id));
+        };
+        addChildComponent(*filterBrowser);
+    }
+
+    filterBrowser->setBounds(getLocalBounds());
+
+    const int selected =
+        juce::jlimit(0, choice->choices.size() - 1,
+                     (int) processor.apvts.getRawParameterValue("filterType")->load());
+
+    auto& combo = filterTypeChoice->comboBox();
+    filterBrowser->open(polyui::buildFilterTree(choice->choices), selected,
+                        getLocalArea(&combo, combo.getLocalBounds()));
+    filterBrowser->toFront(true);
 }
 
 juce::String MacroSixEditor::selectedPresetName() const
@@ -2163,6 +2299,11 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
 
     setTheme(guiTheme, false);
     setNumbersMode(guiNumbers, false);
+    applyMonitorSettings(false);
+
+    if (settingsOverlay != nullptr)
+        settingsOverlay->setMonitorState(monitorOn, monitorGpu, monitorCurve, monitorScan,
+                                         monitorGlow);
 }
 
 void MacroSixEditor::loadPreset(const juce::File& file)
@@ -2321,6 +2462,7 @@ void MacroSixEditor::showPresetDialog(const juce::String& title,
 
     presetDialog->setVisible(true);
     presetDialog->toFront(true);
+
     presetDialog->focusFirstControl();
 }
 
@@ -2420,7 +2562,7 @@ void MacroSixEditor::timerCallback()
         updateModelText();
 
     const int filterType =
-        juce::jlimit(0, 8, (int)processor.apvts.getRawParameterValue("filterType")->load());
+        juce::jlimit(0, 15, (int)processor.apvts.getRawParameterValue("filterType")->load());
 
     if (filterType != lastFilterType && filterSubtypeControl != nullptr)
     {
@@ -2674,6 +2816,11 @@ void MacroSixEditor::loadGuiState()
         apply("backdropBrightness" + suffix);
         apply("backdropSaturation" + suffix);
         apply("backdropTint" + suffix);
+        apply("monitorOn" + suffix);
+        apply("monitorGpu" + suffix);
+        apply("monitorCurve" + suffix);
+        apply("monitorScan" + suffix);
+        apply("monitorGlow" + suffix);
     }
 }
 
@@ -2709,6 +2856,17 @@ void MacroSixEditor::saveGuiState()
                           read("backdropSaturation" + suffix, 35.0));
         root->setProperty("backdropTint" + suffix,
                           read("backdropTint" + suffix, -1.0));
+
+        root->setProperty("monitorOn" + suffix,
+                          (bool) read("monitorOn" + suffix, 0.0));
+        root->setProperty("monitorGpu" + suffix,
+                          (bool) read("monitorGpu" + suffix, 0.0));
+        root->setProperty("monitorCurve" + suffix,
+                          read("monitorCurve" + suffix, 35.0));
+        root->setProperty("monitorScan" + suffix,
+                          read("monitorScan" + suffix, 45.0));
+        root->setProperty("monitorGlow" + suffix,
+                          read("monitorGlow" + suffix, 35.0));
     }
 
     auto file = guiStateFile();
@@ -3100,6 +3258,8 @@ void MacroSixEditor::resized()
         videoBackdrop->setBounds(getLocalBounds());
 #endif
 
+
+
     if (settingsOverlay != nullptr)
         settingsOverlay->setBounds(getLocalBounds());
 
@@ -3117,6 +3277,14 @@ void MacroSixEditor::resized()
             presetBrowser->close();
 
         presetBrowser->setBounds(getLocalBounds());
+    }
+
+    if (filterBrowser != nullptr)
+    {
+        if (filterBrowser->isVisible())
+            filterBrowser->close();
+
+        filterBrowser->setBounds(getLocalBounds());
     }
 
     if (modelChoice != nullptr)

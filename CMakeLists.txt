@@ -112,9 +112,9 @@ endif()
 
 juce_add_plugin(KLANG
     COMPANY_NAME "studioBischof"
-    PRODUCT_NAME "KLANG"
+    PRODUCT_NAME "KLANG_CRT"
     VERSION ${PROJECT_VERSION}
-    BUNDLE_ID "com.studiobischof.klang"
+    BUNDLE_ID "com.studiobischof.klang.crt"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -122,7 +122,7 @@ juce_add_plugin(KLANG
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_MANUFACTURER_CODE Bjrn
-    PLUGIN_CODE Klng
+    PLUGIN_CODE KlcR
     FORMATS VST3 Standalone
     VST3_CATEGORIES "Instrument"
 )
@@ -162,6 +162,7 @@ target_link_libraries(KLANG PRIVATE
     juce::juce_dsp
     juce::juce_audio_formats
     juce::juce_gui_extra
+    juce::juce_opengl
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags
 )
@@ -178,9 +179,9 @@ add_custom_command(TARGET KLANG_VST3 POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "${POLY_DEPLOY_VST3_DIR}"
     COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
             "${CMAKE_CURRENT_SOURCE_DIR}/cmake/deploy-vst3.ps1"
-            "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/VST3/KLANG.vst3"
-            "${POLY_DEPLOY_VST3_DIR}/KLANG.vst3"
-    COMMENT "Deploying KLANG.vst3 -> ${POLY_DEPLOY_VST3_DIR}"
+            "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/VST3/KLANG_CRT.vst3"
+            "${POLY_DEPLOY_VST3_DIR}/KLANG_CRT.vst3"
+    COMMENT "Deploying KLANG_CRT.vst3 -> ${POLY_DEPLOY_VST3_DIR}"
     VERBATIM)
 
 # Offline render harness: plays a note through the processor and writes a WAV.
@@ -223,6 +224,7 @@ target_link_libraries(KLANGRender PRIVATE
     juce::juce_dsp
     juce::juce_audio_formats
     juce::juce_gui_extra
+    juce::juce_opengl
     juce::juce_recommended_config_flags
 )
 

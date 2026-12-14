@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <immintrin.h>
 #include <vector>
 
@@ -35,6 +36,60 @@ constexpr int kModTapeDestLast = kModTapeDestFirst + 10;
 // unity. Compensate its passband level so it matches the other topologies and
 // Drive does not have to be maxed out. +6 dB = 2.0.
 constexpr float kBandpassMakeup = 2.0f;
+
+// Filters with a nonlinear core alias when they are driven hard. The linear
+// cascade settings and the Vintage Ladder types that already oversample
+// internally are left at the host rate.
+bool filterNeedsOversampling (sst::filters::FilterType type, int subtype)
+{
+    // Offline A/B diagnostic for KLANGRender: KLANG_NO_FILTER_OS=1 renders the
+    // same patch without the 2x filter oversampling.
+    static const bool oversamplingDisabled =
+        std::getenv ("KLANG_NO_FILTER_OS") != nullptr;
+
+    if (oversamplingDisabled)
+        return false;
+
+    // Offline A/B diagnostic: force the wrapper on for filters that normally
+    // stay at the host rate (used to measure the halfband response itself).
+    static const bool oversamplingForced =
+        std::getenv ("KLANG_FORCE_FILTER_OS") != nullptr;
+
+    if (oversamplingForced)
+        return true;
+
+    // A/B result (docs/filter-oversampling-ab.md): only K35 shows a robust
+    // alias reduction. Diode, OB-Xd, Xpander, Cascade and Vintage Type 3 stay
+    // at the host rate; forcing them on is still possible for diagnostics.
+    (void) subtype;
+    using FT = sst::filters::FilterType;
+    return type == FT::fut_k35_lp || type == FT::fut_k35_hp;
+}
+
+// The OB-Xd Xpander LP taps get progressively brighter as the pole count
+// drops. These trims keep the shallow modes close to LP4 at a mid cutoff
+// (measured with a saw around 400-500 Hz); they are a loudness aid, not an
+// exact transfer-function match. LP1 is still brighter at very low cutoffs.
+constexpr float kXpanderLpMakeupDb[4] = { -4.0f, -2.6f, -1.3f, 0.0f };
+
+float filterMakeupFor (sst::filters::FilterType type, int subtype)
+{
+    if (type == sst::filters::fut_obxd_2pole_bp)
+        return kBandpassMakeup;
+
+    if (type == sst::filters::fut_obxd_xpander
+        && subtype >= 0 && subtype <= 3)
+        return juce::Decibels::decibelsToGain (kXpanderLpMakeupDb[subtype]);
+
+    return 1.0f;
+}
+
+// Offline A/B diagnostic: a wire filter so the oversampling wrapper can be
+// measured on its own (KLANG_OS_PASSTHROUGH=1).
+SIMD_M128 filterPassthrough (sst::filters::QuadFilterUnitState*, SIMD_M128 in)
+{
+    return in;
+}
 
 // Poly voices are panned with an equal-power law, so a centred voice puts
 // 0.707 into each channel. Paraphonic is mono; use the same centre gain so
@@ -524,7 +579,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
                           "LP OB-Xd 12 dB", "LP OB-Xd 24 dB",
                           "LP Diode Ladder", "HP K35",
                           "HP OB-Xd 12 dB", "BP OB-Xd 12 dB",
-                          "N OB-Xd 12 dB"}, 0));
+                          "N OB-Xd 12 dB", "Multi Xpander",
+                          "LP Cascade 24 dB", "HP Cascade 24 dB",
+                          "BP Cascade 24 dB", "N Cascade 24 dB",
+                          "Peak Cascade 24 dB", "AP Cascade 24 dB"}, 0));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"filterMode", 1}, "Filter Mode",
@@ -544,6 +602,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::StringArray{"Type 1 Comp. (CPU++)", "Type 2 Comp. (CPU+)",
                           "Type 3 Comp.", "Type 1 (CPU++)", "Type 2 (CPU+)",
                           "Type 3"}, 0));
+
+    layout.add(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"xpanderSubtype", 1}, "Xpander Mode",
+        juce::StringArray{"LP1", "LP2", "LP3", "LP4", "HP1",
+                          "HP2", "HP3", "BP2", "BP4", "N2",
+                          "PH3", "HP2+LP1", "HP3+LP1", "N2+LP1",
+                          "PH3+LP1"}, 3));
+
+    layout.add(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"cascadeLpSubtype", 1}, "Cascade LP Variant",
+        juce::StringArray{"Standard", "Driven", "Compensated",
+                          "Driven Compensated"}, 0));
+
+    layout.add(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"cascadeSubtype", 1}, "Cascade Variant",
+        juce::StringArray{"Standard", "Driven"}, 0));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"diodeSubtype", 1}, "Diode Ladder Slope",
@@ -1021,6 +1095,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
+    testSignalPhase = 0.0;
     gainSmooth.reset(sampleRate, 0.02);
     driveGainSmooth.reset(sampleRate, 0.02);
     driveGainSmooth.setCurrentAndTargetValue(1.0f);
@@ -1031,6 +1106,8 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     activeFilterType = -1;
     activeFilterSubtype = -1;
     filterSwitchPending = false;
+    filterOversamplingActive = false;
+    lastFilterOversampling = false;
     presetFadeOutActive = false;
     presetFadeOutAgeSamples = 0;
     resetScopeHistory();
@@ -1175,10 +1252,12 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
         v.auxEnv.reset();
 
         v.coeffMaker.setSampleRateAndBlockSize((float)sampleRate, samplesPerBlock);
+        v.filterOversampler.prepare();
         resetFilter(v);
     }
 
     masterFx.prepare(sampleRate, samplesPerBlock);
+    paraFilterOversampler.prepare();
     resetParaphonicFilter();
 }
 
@@ -1212,6 +1291,7 @@ void MacroSixAudioProcessor::resetFilter(Voice& v)
     v.filterState.sampleRate = (float)currentSampleRate;
     v.filterState.sampleRateInv = 1.0f / (float)currentSampleRate;
 
+    v.filterOversampler.reset();
     v.coeffMaker.Reset();
 }
 
@@ -1238,6 +1318,7 @@ void MacroSixAudioProcessor::resetParaphonicFilter()
 
     paraFilterState.sampleRate = (float)currentSampleRate;
     paraFilterState.sampleRateInv = 1.0f / (float)currentSampleRate;
+    paraFilterOversampler.reset();
     paraFilterReady = false;
 }
 
@@ -1804,7 +1885,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float noiseTilt =
         juce::jlimit(-1.0f, 1.0f, apvts.getRawParameterValue("noiseTilt")->load());
     const int filterType =
-        juce::jlimit(0, 8, (int)apvts.getRawParameterValue("filterType")->load());
+        juce::jlimit(0, 15, (int)apvts.getRawParameterValue("filterType")->load());
 
     sst::filters::FilterType currentFilterType = sst::filters::fut_k35_lp;
     int filterSubtype = 0;
@@ -1854,6 +1935,41 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         currentFilterType = sst::filters::fut_obxd_2pole_n;
         filterSubtype = juce::jlimit(
             0, 1, (int)apvts.getRawParameterValue("obxd2Subtype")->load());
+        break;
+    case 9:
+        currentFilterType = sst::filters::fut_obxd_xpander;
+        filterSubtype = juce::jlimit(
+            0, 14, (int)apvts.getRawParameterValue("xpanderSubtype")->load());
+        break;
+    case 10:
+        currentFilterType = sst::filters::fut_cytomic_cascade_lp;
+        filterSubtype = juce::jlimit(
+            0, 3, (int)apvts.getRawParameterValue("cascadeLpSubtype")->load());
+        break;
+    case 11:
+        currentFilterType = sst::filters::fut_cytomic_cascade_hp;
+        filterSubtype = juce::jlimit(
+            0, 1, (int)apvts.getRawParameterValue("cascadeSubtype")->load());
+        break;
+    case 12:
+        currentFilterType = sst::filters::fut_cytomic_cascade_bp;
+        filterSubtype = juce::jlimit(
+            0, 1, (int)apvts.getRawParameterValue("cascadeSubtype")->load());
+        break;
+    case 13:
+        currentFilterType = sst::filters::fut_cytomic_cascade_n;
+        filterSubtype = juce::jlimit(
+            0, 1, (int)apvts.getRawParameterValue("cascadeSubtype")->load());
+        break;
+    case 14:
+        currentFilterType = sst::filters::fut_cytomic_cascade_pk;
+        filterSubtype = juce::jlimit(
+            0, 1, (int)apvts.getRawParameterValue("cascadeSubtype")->load());
+        break;
+    case 15:
+        currentFilterType = sst::filters::fut_cytomic_cascade_ap;
+        filterSubtype = juce::jlimit(
+            0, 1, (int)apvts.getRawParameterValue("cascadeSubtype")->load());
         break;
     default:
         currentFilterType = sst::filters::fut_k35_lp;
@@ -2513,6 +2629,26 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const auto activeType = (sst::filters::FilterType)activeFilterType;
     const auto activeSubType = (sst::filters::FilterSubType)activeFilterSubtype;
     auto* filterPtr = sst::filters::GetQFPtrFilterUnit(activeType, activeSubType);
+
+    static const bool passthroughForTest =
+        std::getenv ("KLANG_OS_PASSTHROUGH") != nullptr;
+
+    if (passthroughForTest)
+        filterPtr = &filterPassthrough;
+
+    const bool filterOversampleNow =
+        filterPtr != nullptr && filterNeedsOversampling(activeType, activeFilterSubtype);
+
+    if (filterOversampleNow != lastFilterOversampling)
+    {
+        for (auto& v : voices)
+            v.filterOversampler.reset();
+
+        paraFilterOversampler.reset();
+        lastFilterOversampling = filterOversampleNow;
+    }
+
+    filterOversamplingActive = filterOversampleNow;
 
     const auto seqNoteForValue = [&](float value)
     {
@@ -3465,7 +3601,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (filterPtr == nullptr)
                 continue;
 
-            v.coeffMaker.setSampleRateAndBlockSize((float)currentSampleRate, n);
+            const float filterRate = filterOversamplingActive
+                ? 2.0f * (float)currentSampleRate
+                : (float)currentSampleRate;
+            const int filterBlockSize = filterOversamplingActive ? 2 * n : n;
+
+            v.coeffMaker.setSampleRateAndBlockSize(filterRate, filterBlockSize);
+            v.filterState.sampleRate = filterRate;
+            v.filterState.sampleRateInv = 1.0f / filterRate;
 
             const float resonanceValue =
                 juce::jlimit(0.0f, 1.0f, resonance + resonanceMod);
@@ -3507,6 +3650,11 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 for (int c = 0; c < sst::filters::n_cm_coeffs; ++c)
                     paraFilterState.C[c] = voices[paraMaster].filterState.C[c];
 
+                paraFilterState.sampleRate = filterOversamplingActive
+                    ? 2.0f * (float)currentSampleRate
+                    : (float)currentSampleRate;
+                paraFilterState.sampleRateInv = 1.0f / paraFilterState.sampleRate;
+
                 paraFilterReady = true;
             }
             else
@@ -3537,16 +3685,33 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             presetFadeSmooth.setTargetValue(presetFadeOut ? 0.0f : 1.0f);
         }
 
+        const float filterMakeup = filterMakeupFor (activeType, activeFilterSubtype);
+
+        // Offline diagnostic: replace the oscillator/noise mix with a steady
+        // sine at KLANG_FILTER_TEST_HZ, so the filter (and its oversampling
+        // wrapper) can be measured with a known input.
+        static const char* testHzEnv = std::getenv ("KLANG_FILTER_TEST_HZ");
+        static const double testHz = testHzEnv != nullptr ? std::atof (testHzEnv) : 0.0;
+        const bool testSine = testHz > 0.0;
+
         for (int i = 0; i < n; ++i)
         {
+            float testSignal = 0.0f;
+
+            if (testSine)
+            {
+                testSignal = 0.9f * (float) std::sin (testSignalPhase);
+                testSignalPhase += 2.0 * M_PI * testHz / currentSampleRate;
+
+                if (testSignalPhase >= 2.0 * M_PI)
+                    testSignalPhase -= 2.0 * M_PI;
+            }
+
             float l = 0.0f;
             float r = 0.0f;
             float paraInput = 0.0f;
 
             const float driveG = driveGainSmooth.getNextValue();
-            const float filterMakeup =
-                activeFilterType == (int) sst::filters::fut_obxd_2pole_bp
-                    ? kBandpassMakeup : 1.0f;
 
             for (int vi = 0; vi < maxVoices; ++vi)
             {
@@ -3600,15 +3765,38 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                 float scopeSample = sample;
 
+                if (testSine)
+                    sample = testSignal;
+
                 if (filterPtr != nullptr)
                 {
                     if (!v.filterNeedsCoeffs)
                     {
-                        const __m128 y =
-                            filterPtr(&v.filterState, _mm_set1_ps(sample * driveG));
-                        alignas(16) float filtered[4];
-                        _mm_store_ps(filtered, y);
-                        sample = filtered[0] * filterMakeup;
+                        const auto runFilter =
+                            [&filterPtr, &v, driveG] (float x) -> float
+                        {
+                            const __m128 y =
+                                filterPtr(&v.filterState, _mm_set1_ps(x * driveG));
+                            alignas(16) float filtered[4];
+                            _mm_store_ps(filtered, y);
+                            return filtered[0];
+                        };
+
+                        float filtered = 0.0f;
+
+                        if (filterOversamplingActive)
+                        {
+                            float even = 0.0f, odd = 0.0f;
+                            v.filterOversampler.up(sample, even, odd);
+                            filtered = v.filterOversampler.down(
+                                runFilter(even), runFilter(odd));
+                        }
+                        else
+                        {
+                            filtered = runFilter(sample);
+                        }
+
+                        sample = filtered * filterMakeup;
                     }
                     else
                     {
@@ -3751,11 +3939,28 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 {
                     if (paraFilterReady)
                     {
-                        const __m128 y =
-                            filterPtr(&paraFilterState, _mm_set1_ps(paraInput * driveG));
-                        alignas(16) float filteredValues[4];
-                        _mm_store_ps(filteredValues, y);
-                        filtered = filteredValues[0] * filterMakeup;
+                        const auto runParaFilter = [this, &filterPtr, driveG] (float x) -> float
+                        {
+                            const __m128 y =
+                                filterPtr(&paraFilterState, _mm_set1_ps(x * driveG));
+                            alignas(16) float filteredValues[4];
+                            _mm_store_ps(filteredValues, y);
+                            return filteredValues[0];
+                        };
+
+                        if (filterOversamplingActive)
+                        {
+                            float even = 0.0f, odd = 0.0f;
+                            paraFilterOversampler.up(paraInput, even, odd);
+                            filtered = paraFilterOversampler.down(
+                                runParaFilter(even), runParaFilter(odd));
+                        }
+                        else
+                        {
+                            filtered = runParaFilter(paraInput);
+                        }
+
+                        filtered *= filterMakeup;
                     }
                     else
                     {

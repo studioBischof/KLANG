@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Filter
+
+- 2×-Oversampling nur für **K35 LP/HP**. A/B-Messungen und ein musikalischer
+  Blindtest zeigten dort den einzigen belastbaren Alias-Gewinn; Diode, OB-Xd,
+  Xpander, Cascade und Vintage Type 3 laufen wieder auf Hostrate. Details:
+  `docs/filter-oversampling-ab.md`.
+- Neuer Filtertyp **Multi Xpander** mit den 15 OB-Xd-Xpander-Modi
+  (LP1-4, HP1-3, BP2/BP4, N2, PH3 und vier Kombimodi); LP1–LP3 pegeln
+  auf LP4 ab.
+- Neue Filtertypen **LP/HP/BP/N/Peak/AP Cascade 24 dB** (Cytomic Cascade,
+  Andy Simper) mit den Varianten Standard/Driven, LP zusätzlich
+  Compensated/Driven Compensated.
+- Vintage-Ladder-Subtypes zeigen ihre CPU-Kosten (Type 1 = ++, Type 2 = +,
+  Type 3 = niedrig); der pauschale „+CPU“-Hinweis am Filtertyp entfällt.
+
+### UI
+
+- Filter-Menü nutzt jetzt denselben zweispaltigen Browser wie die Presets:
+  Filter nach Familien (K35, Vintage Ladder, OB-Xd, Diode, Xpander, Cascade)
+  gruppiert, der aktuelle Filter wird beim Öffnen im passenden Ordner
+  markiert und sichtbar gescrollt.
+- Trennlinie zwischen zwei ausgewählten Zeilen im Browser nutzt die normale
+  Theme-Linienfarbe (`outline`), damit sie im hellen Atari-Theme sichtbar ist.
+
 ## 1.0.0 - 2026-12-13
 
 First stable KLANG release.

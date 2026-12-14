@@ -12,6 +12,7 @@
 #include "engines/braids/BraidsEngine.h"
 #include "engines/plaits/PlaitsEngine.h"
 
+#include "FilterOversampler.h"
 #include "MasterFx.h"
 
 #include <array>
@@ -362,6 +363,7 @@ private:
 
         sst::filters::FilterCoefficientMaker<> coeffMaker;
         sst::filters::QuadFilterUnitState filterState{};
+        FilterOversampler filterOversampler;
         float delayBufferData[4][kFilterDelayLength]{};
 
         bool active = false;
@@ -492,9 +494,12 @@ private:
     int lastVoiceCount = 12;
 
     sst::filters::QuadFilterUnitState paraFilterState{};
+    FilterOversampler paraFilterOversampler;
     float paraDelayBufferData[4][kFilterDelayLength]{};
     int lastFilterMode = 0;
     bool paraFilterReady = false;
+    bool filterOversamplingActive = false;
+    bool lastFilterOversampling = false;
 
     std::array<bool, 128> keyHeld{};
     std::array<bool, 128> noteSustained{};
@@ -505,6 +510,7 @@ private:
     std::atomic<bool> latchKillRequested{ false };
     bool sustainPedal = false;
     double currentSampleRate = 48000.0;
+    double testSignalPhase = 0.0;
     int lastFilterType = -1;
 
     float lastAmpAttack = -1.0f, lastAmpDecay = -1.0f;

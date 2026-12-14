@@ -15,7 +15,7 @@
 // Theme-aware replacement for the native juce::PopupMenu preset dropdown.
 //
 // The popup is a two-column flyout: the left column lists every folder (plus
-// presets that live directly in the bank root), the right column shows the
+// entries that live directly in the bank root), the right column shows the
 // contents of the folder selected on the left. The full folder structure stays
 // visible on the left; the right side "opens" just the selected folder.
 //
@@ -26,32 +26,28 @@ namespace polyui
 {
 using namespace polytheme;
 
-// One loadable preset. tags/description are intentionally unused for now and
-// reserved for a later metadata pass (sidecar file, comments in the XML, ...).
-// buildPresetTree() fills file/folder/name/flatIndex only.
-struct PresetEntry
+// One browser row. The tree is shared by the preset and filter menus; id is
+// the flat preset index or the filter-type parameter index, name the text.
+struct BrowserEntry
 {
-    juce::File file;
-    juce::String folder;      // relative folder key, e.g. "Braids"; empty at root
-    juce::String name;        // display name (file name without extension)
-    juce::StringArray tags;   // reserved
-    juce::String description; // reserved
-    int flatIndex = -1;       // index in MacroSixEditor::presetFiles
+    juce::String folder; // relative folder key; empty at root
+    juce::String name;   // display name
+    int id = -1;         // flat preset index / filter-type index
 };
 
-struct PresetFolderNode
+struct BrowserFolderNode
 {
     juce::String name;
     juce::String key;
-    std::vector<PresetFolderNode> folders;
-    std::vector<PresetEntry> presets;
+    std::vector<BrowserFolderNode> folders;
+    std::vector<BrowserEntry> entries;
 
     bool isEmpty() const
     {
-        return presets.empty() && folders.empty();
+        return entries.empty() && folders.empty();
     }
 
-    PresetFolderNode& getOrCreateFolder(const juce::String& folderName,
+    BrowserFolderNode& getOrCreateFolder(const juce::String& folderName,
                                         const juce::String& folderKey)
     {
         for (auto& folder : folders)
@@ -68,11 +64,11 @@ struct PresetFolderNode
 
 // Mirrors MacroSixEditor::collectPresetFiles(): the flat order (folders first,
 // files alphabetical, root Init pinned to the top) becomes the tree order, so
-// the popup and the prev/next buttons stay in sync via PresetEntry::flatIndex.
-inline PresetFolderNode buildPresetTree(const std::vector<juce::File>& files,
+// the popup and the prev/next buttons stay in sync via BrowserEntry::id.
+inline BrowserFolderNode buildPresetTree(const std::vector<juce::File>& files,
                                         const juce::File& root)
 {
-    PresetFolderNode tree;
+    BrowserFolderNode tree;
 
     for (int i = 0; i < (int) files.size(); ++i)
     {
@@ -98,35 +94,76 @@ inline PresetFolderNode buildPresetTree(const std::vector<juce::File>& files,
             node = &node->getOrCreateFolder(parts[part], folderKey);
         }
 
-        PresetEntry entry;
-        entry.file = file;
+        BrowserEntry entry;
         entry.folder = node->key;
         entry.name = file.getFileNameWithoutExtension();
-        entry.flatIndex = i;
-        node->presets.push_back(std::move(entry));
+        entry.id = i;
+        node->entries.push_back(std::move(entry));
     }
 
     return tree;
 }
 
-inline bool findFolderKeyForFlatIndex(const PresetFolderNode& node, int flatIndex,
+// Filter-type menu: the same two-column browser, grouped by model family.
+// ids are indices into the filterType choice parameter.
+inline BrowserFolderNode buildFilterTree(const juce::StringArray& filterNames)
+{
+    BrowserFolderNode tree;
+
+    struct Group
+    {
+        const char* key;
+        const char* label;
+        std::initializer_list<int> ids;
+    };
+
+    const Group groups[] = {
+        { "k35", "K35", { 0, 5 } },
+        { "ladder", "Vintage Ladder", { 1 } },
+        { "obxd", "OB-Xd", { 2, 3, 6, 7, 8 } },
+        { "diode", "Diode", { 4 } },
+        { "xpander", "Xpander", { 9 } },
+        { "cascade", "Cascade 24 dB", { 10, 11, 12, 13, 14, 15 } },
+    };
+
+    for (const auto& group : groups)
+    {
+        auto& folder = tree.getOrCreateFolder(group.label, group.key);
+
+        for (int id : group.ids)
+        {
+            if (! juce::isPositiveAndBelow(id, filterNames.size()))
+                continue;
+
+            BrowserEntry entry;
+            entry.folder = folder.key;
+            entry.name = filterNames[id];
+            entry.id = id;
+            folder.entries.push_back(std::move(entry));
+        }
+    }
+
+    return tree;
+}
+
+inline bool findFolderKeyForId(const BrowserFolderNode& node, int id,
                                      juce::String& folderKey)
 {
-    for (const auto& entry : node.presets)
-        if (entry.flatIndex == flatIndex)
+    for (const auto& entry : node.entries)
+        if (entry.id == id)
         {
             folderKey = entry.folder;
             return true;
         }
 
     for (const auto& folder : node.folders)
-        if (findFolderKeyForFlatIndex(folder, flatIndex, folderKey))
+        if (findFolderKeyForId(folder, id, folderKey))
             return true;
 
     return false;
 }
 
-inline const PresetFolderNode* findFolderByKey(const PresetFolderNode& node,
+inline const BrowserFolderNode* findFolderByKey(const BrowserFolderNode& node,
                                                const juce::String& key)
 {
     if (node.key == key)
@@ -160,10 +197,10 @@ public:
     }
 };
 
-class PresetBrowserPopup : public juce::Component
+class BrowserPopup : public juce::Component
 {
 public:
-    PresetBrowserPopup()
+    BrowserPopup()
     {
         setWantsKeyboardFocus(true);
 
@@ -180,7 +217,7 @@ public:
         addAndMakeVisible(rightViewport);
     }
 
-    ~PresetBrowserPopup() override
+    ~BrowserPopup() override
     {
         for (auto* viewport : { &leftViewport, &rightViewport })
         {
@@ -189,18 +226,24 @@ public:
         }
     }
 
-    std::function<void(const juce::File&)> onPresetChosen;
+    std::function<void(int)> onEntryChosen;
     std::function<void()> onClosed;
 
+    // Left column caption and empty-state text. The preset menu leaves these
+    // at the defaults; the filter menu sets "FILTERS".
+    juce::String leftHeaderTitle { "PRESETS" };
+    juce::String emptyEntryText { "No presets" };
+    juce::String emptyFolderText { "Empty folder" };
+
     // Opens the flyout with a fresh tree. anchorInParent is the target combo's
-    // bounds in this overlay's coordinate space. The selected preset's folder
-    // is shown on the right, the preset is marked and scrolled into view.
-    void open(PresetFolderNode tree, int selectedFlatIndex,
+    // bounds in this overlay's coordinate space. The selected item's folder is
+    // shown on the right, the item is marked and scrolled into view.
+    void open(BrowserFolderNode tree, int selectedIdIn,
               juce::Rectangle<int> anchorInParent)
     {
         root = std::move(tree);
         anchorRect = anchorInParent;
-        selectedIndex = selectedFlatIndex;
+        selectedId = selectedIdIn;
         selectedFolder = nullptr;
         leftHover = -1;
         rightHover = -1;
@@ -216,14 +259,14 @@ public:
 
         rebuildLeftRows();
 
-        // Select the folder that holds the current preset. Root presets have no
+        // Select the folder that holds the current preset. Root entries have no
         // folder; in that case show the first folder so the right pane is not
         // blank (the current root preset is still marked on the left).
         juce::String folderKey;
-        if (selectedIndex >= 0)
-            findFolderKeyForFlatIndex(root, selectedIndex, folderKey);
+        if (selectedId >= 0)
+            findFolderKeyForId(root, selectedId, folderKey);
 
-        const PresetFolderNode* folder =
+        const BrowserFolderNode* folder =
             folderKey.isNotEmpty() ? findFolderByKey(root, folderKey) : nullptr;
 
         if (folder == nullptr && ! root.folders.empty())
@@ -232,18 +275,18 @@ public:
         selectedFolder = folder;
         rebuildRightRows();
 
-        rightHighlight = rightRowForFlatIndex(selectedIndex);
+        rightHighlight = rightRowForId(selectedId);
 
         const bool presetInRightPane =
             rightHighlight >= 0
             && rightRows[(size_t) rightHighlight].entry != nullptr
-            && rightRows[(size_t) rightHighlight].entry->flatIndex == selectedIndex;
+            && rightRows[(size_t) rightHighlight].entry->id == selectedId;
 
         if (rightHighlight < 0 && ! rightRows.empty())
             rightHighlight = 0;
 
         leftHighlight = folder != nullptr ? leftRowForFolderKey(folder->key)
-                                          : leftRowForFlatIndex(selectedIndex);
+                                          : leftRowForId(selectedId);
 
         if (leftHighlight < 0 && ! leftRows.empty())
             leftHighlight = 0;
@@ -326,7 +369,7 @@ public:
 
         g.setFont(headerFont());
         g.setColour(dimText);
-        g.drawText("PRESETS", leftHeaderBounds().reduced(scaled(10), 0),
+        g.drawText(leftHeaderTitle, leftHeaderBounds().reduced(scaled(10), 0),
                    juce::Justification::centredLeft, true);
 
         const auto folderName = selectedFolder != nullptr ? selectedFolder->name
@@ -405,17 +448,17 @@ private:
     struct Row
     {
         bool isFolder = false;
-        const PresetFolderNode* folder = nullptr;
-        const PresetEntry* entry = nullptr;
+        const BrowserFolderNode* folder = nullptr;
+        const BrowserEntry* entry = nullptr;
         int depth = 0;
     };
 
     // Row list inside one column viewport. It only paints and reports clicks;
-    // selection, folder state and scrolling live in PresetBrowserPopup.
+    // selection, folder state and scrolling live in BrowserPopup.
     class ColumnList : public juce::Component
     {
     public:
-        ColumnList(PresetBrowserPopup& ownerIn, int columnIn)
+        ColumnList(BrowserPopup& ownerIn, int columnIn)
             : owner(ownerIn), column(columnIn)
         {
             polyui::interaction::declare(
@@ -448,7 +491,7 @@ private:
         }
 
     private:
-        PresetBrowserPopup& owner;
+        BrowserPopup& owner;
         int column = 0;
     };
 
@@ -524,8 +567,8 @@ private:
     {
         leftRows.clear();
 
-        // Root presets first (Init), then the whole folder tree, indented.
-        for (const auto& entry : root.presets)
+        // Root entries first (Init), then the whole folder tree, indented.
+        for (const auto& entry : root.entries)
         {
             Row row;
             row.entry = &entry;
@@ -535,7 +578,7 @@ private:
         appendFolderRows(root, 0);
     }
 
-    void appendFolderRows(const PresetFolderNode& node, int depth)
+    void appendFolderRows(const BrowserFolderNode& node, int depth)
     {
         for (const auto& folder : node.folders)
         {
@@ -559,7 +602,7 @@ private:
 
         // Presets of the selected folder first, then its subfolders as rows.
         // The latter can be opened in place once nested folders appear.
-        for (const auto& entry : selectedFolder->presets)
+        for (const auto& entry : selectedFolder->entries)
         {
             Row row;
             row.entry = &entry;
@@ -585,21 +628,21 @@ private:
         return -1;
     }
 
-    int leftRowForFlatIndex(int flatIndex) const
+    int leftRowForId(int id) const
     {
         for (int i = 0; i < (int) leftRows.size(); ++i)
             if (leftRows[(size_t) i].entry != nullptr
-                && leftRows[(size_t) i].entry->flatIndex == flatIndex)
+                && leftRows[(size_t) i].entry->id == id)
                 return i;
 
         return -1;
     }
 
-    int rightRowForFlatIndex(int flatIndex) const
+    int rightRowForId(int id) const
     {
         for (int i = 0; i < (int) rightRows.size(); ++i)
             if (rightRows[(size_t) i].entry != nullptr
-                && rightRows[(size_t) i].entry->flatIndex == flatIndex)
+                && rightRows[(size_t) i].entry->id == id)
                 return i;
 
         return -1;
@@ -610,7 +653,7 @@ private:
     // Shows the contents of a folder on the right. The folder row stays
     // selected in the left column, whether the folder was clicked there or a
     // subfolder row on the right.
-    void selectFolder(const PresetFolderNode* folder, bool focusRight)
+    void selectFolder(const BrowserFolderNode* folder, bool focusRight)
     {
         if (folder == nullptr || folder == selectedFolder)
         {
@@ -624,7 +667,7 @@ private:
         rebuildRightRows();
 
         leftHighlight = leftRowForFolderKey(folder->key);
-        rightHighlight = rightRowForFlatIndex(selectedIndex);
+        rightHighlight = rightRowForId(selectedId);
 
         if (rightHighlight < 0 && ! rightRows.empty())
             rightHighlight = 0;
@@ -640,7 +683,7 @@ private:
         const bool currentInFolder =
             rightHighlight >= 0
             && rightRows[(size_t) rightHighlight].entry != nullptr
-            && rightRows[(size_t) rightHighlight].entry->flatIndex == selectedIndex;
+            && rightRows[(size_t) rightHighlight].entry->id == selectedId;
 
         if (currentInFolder)
             scrollRowIntoView(1, rightHighlight, true);
@@ -665,19 +708,19 @@ private:
         if (row.isFolder)
             selectFolder(row.folder, column == 1);
         else
-            activatePreset(row.entry);
+            activateEntry(row.entry);
     }
 
-    void activatePreset(const PresetEntry* entry)
+    void activateEntry(const BrowserEntry* entry)
     {
         if (entry == nullptr)
             return;
 
-        const auto file = entry->file;
+        const int chosenId = entry->id;
         close();
 
-        if (onPresetChosen != nullptr)
-            onPresetChosen(file);
+        if (onEntryChosen != nullptr)
+            onEntryChosen(chosenId);
     }
 
     void activateHighlighted()
@@ -693,7 +736,7 @@ private:
         if (row.isFolder)
             selectFolder(row.folder, column == 1);
         else
-            activatePreset(row.entry);
+            activateEntry(row.entry);
     }
 
     // Left: back to the folder list, highlight the active folder.
@@ -927,7 +970,7 @@ private:
         {
             g.setFont(rowFont(false));
             g.setColour(dimText);
-            g.drawText(column == 0 ? "No presets" : "Empty folder",
+            g.drawText(column == 0 ? emptyEntryText : emptyFolderText,
                        listFor(column).getLocalBounds().reduced(scaled(10), 0),
                        juce::Justification::centredLeft, true);
             return;
@@ -943,8 +986,8 @@ private:
                 continue;
 
             const auto& row = rows[(size_t) i];
-            const bool isCurrentPreset =
-                row.entry != nullptr && row.entry->flatIndex == selectedIndex;
+            const bool isCurrentEntry =
+                row.entry != nullptr && row.entry->id == selectedId;
             const bool isSelectedFolder =
                 row.isFolder && selectedFolder != nullptr
                 && row.folder == selectedFolder;
@@ -952,7 +995,7 @@ private:
                                      && i == highlightFor(column);
             const bool hovered = i == hoverFor(column);
 
-            if (isCurrentPreset || isSelectedFolder)
+            if (isCurrentEntry || isSelectedFolder)
             {
                 g.setColour(polytheme::roles::rowHover());
                 g.fillRect(bounds);
@@ -960,9 +1003,11 @@ private:
                 g.fillRect(bounds.getX(), bounds.getY(), scaled(2),
                            bounds.getHeight());
 
-                // 1 px separator so two adjacent selected rows (current preset
-                // and its folder) do not merge into one green block.
-                g.setColour(panel);
+                // 1 px separator so two adjacent selected rows (current entry
+                // and its folder) do not merge into one green block. Use the
+                // normal theme line colour; the panel colour was almost
+                // invisible on the light Atari ground.
+                g.setColour(outline);
                 g.fillRect(bounds.getX(), bounds.getBottom() - 1,
                            bounds.getWidth(), 1);
             }
@@ -995,14 +1040,14 @@ private:
             }
             else if (row.entry != nullptr)
             {
-                g.setFont(rowFont(isCurrentPreset));
-                g.setColour(isCurrentPreset ? accent : text);
+                g.setFont(rowFont(isCurrentEntry));
+                g.setColour(isCurrentEntry ? accent : text);
                 g.drawText(row.entry->name, indent, bounds.getY(),
                            bounds.getWidth() - indent - scaled(26),
                            bounds.getHeight(),
                            juce::Justification::centredLeft, true);
 
-                if (isCurrentPreset)
+                if (isCurrentEntry)
                 {
                     const auto tickArea = juce::Rectangle<int>(
                         bounds.getRight() - scaled(24), bounds.getY(),
@@ -1051,8 +1096,8 @@ private:
                                 juce::PathStrokeType::rounded));
     }
 
-    PresetFolderNode root;
-    const PresetFolderNode* selectedFolder = nullptr;
+    BrowserFolderNode root;
+    const BrowserFolderNode* selectedFolder = nullptr;
     std::vector<Row> leftRows;
     std::vector<Row> rightRows;
     juce::Rectangle<int> anchorRect;
@@ -1062,7 +1107,7 @@ private:
     int headerHeight = 26;
     int panelHeight = 0;
     int dividerX = 0;
-    int selectedIndex = -1;
+    int selectedId = -1;
     int leftHover = -1;
     int rightHover = -1;
     int leftHighlight = -1;

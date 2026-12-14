@@ -9,8 +9,10 @@
 #include "ui/PolyWidgets.h"
 #include "ui/PresetDialog.h"
 #include "ui/UiSectionBuilder.h"
-#include "PresetBrowserPopup.h"
+#include "BrowserPopup.h"
 #include "MasterFxOverlay.h"
+#include "ui/MonitorEffect.h"
+#include "ui/MonitorEffectGL.h"
 #if KLANG_VIDEO_THEME
 #include "VideoBackdrop.h"
 #endif
@@ -113,6 +115,7 @@ private:
     juce::String modelTextFor(const juce::String& source) const;
     void updateHistoryButtons();
     void applyTheme();
+    void applyMonitorSettings(bool saveState);
     void setNumbersMode(int mode, bool saveToState);
     void applyNumbersMode();
 
@@ -126,6 +129,7 @@ private:
     juce::String presetKey(const juce::File& file) const;
     void collectPresetFiles(const juce::File& folder);
     void showPresetMenu();
+    void showFilterMenu();
     void loadPreset(const juce::File& file);
     void applyPresetLoad(const juce::File& file, const juce::ValueTree& state,
                          int theme);
@@ -140,6 +144,10 @@ private:
 
     MacroSixAudioProcessor& processor;
 
+    // Must outlive `content`: content holds a pointer to it while enabled.
+    polyui::MonitorEffect monitorEffect;
+    std::unique_ptr<polyui::MonitorEffectGL> monitorGLEffect;
+
     MacroSixContent content;
 #if KLANG_VIDEO_THEME
     // Sits behind the content and is only visible in the video theme.
@@ -150,6 +158,11 @@ private:
     LogoLabel subtitleLabel;
     int currentTheme = 0;
     int numbersMode = 1;
+    bool monitorOn = false;
+    bool monitorGpu = false;
+    float monitorCurve = 35.0f;
+    float monitorScan = 45.0f;
+    float monitorGlow = 35.0f;
     bool guiStateDirty = false;
     bool hostStateSeen = false;
     juce::String lastPresetProperty;
@@ -253,9 +266,10 @@ private:
     juce::Label undoLabel;
     juce::Label redoLabel;
     std::vector<juce::File> presetFiles;
-    // Custom, themeable replacement for the native preset popup (folders as
-    // expandable rows, not submenus). See PresetBrowserPopup.h.
-    std::unique_ptr<PresetBrowserPopup> presetBrowser;
+    // Shared two-column browser used by the preset and filter menus.
+    std::unique_ptr<BrowserPopup> presetBrowser;
+    std::unique_ptr<BrowserPopup> filterBrowser;
+    MacroSixChoice* filterTypeChoice = nullptr;
     MacroSixKnob* masterVolume = nullptr;
     std::unique_ptr<GuiSettingsOverlay> settingsOverlay;
     std::unique_ptr<MasterFxOverlay> masterFxOverlay;
