@@ -520,7 +520,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"filterType", 1}, "Filter Type",
-        juce::StringArray{"LP K35", "LP Vintage Ladder (+CPU)",
+        juce::StringArray{"LP K35", "LP Vintage Ladder",
                           "LP OB-Xd 12 dB", "LP OB-Xd 24 dB",
                           "LP Diode Ladder", "HP K35",
                           "HP OB-Xd 12 dB", "BP OB-Xd 12 dB",
@@ -541,8 +541,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"ladderSubtype", 1}, "Compensation",
-        juce::StringArray{"Type 1 Compensated", "Type 2 Compensated",
-                          "Type 3 Compensated", "Type 1", "Type 2", "Type 3"}, 0));
+        juce::StringArray{"Type 1 Comp. (CPU++)", "Type 2 Comp. (CPU+)",
+                          "Type 3 Comp.", "Type 1 (CPU++)", "Type 2 (CPU+)",
+                          "Type 3"}, 0));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"diodeSubtype", 1}, "Diode Ladder Slope",

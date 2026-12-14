@@ -114,7 +114,8 @@ MSVC 2026. **Version 1.0.5**.
       Amp-ADSR, Pan Spread, Master Volume
 - [x] Lineares Resampling 48 kHz → Hostrate
 - [x] Filtertypen: LP K35 (Sättigung No/Mild/Moderate/Heavy/Extreme),
-      LP Vintage Ladder (Type 1–3, je mit Bass-Compensation),
+      LP Vintage Ladder (Type 1–3, je mit Bass-Compensation;
+      CPU: Type 1 = ++, Type 2 = +, Type 3 = niedrig),
       LP OB-Xd 12 dB (Standard/Pushed), LP OB-Xd 24 dB
       (6/12/18/24 dB, 24 dB Legacy), LP Diode Ladder (6/12/18/24 dB),
       HP K35 (Sättigung wie LP K35), HP OB-Xd 12 dB,
@@ -306,8 +307,8 @@ Presets liegen als XML-Dateien in:
   LP OB-Xd 24 dB, LP Diode Ladder, HP K35
 - Drive (0-100): Pre-Filter-Gain bis +18 dB (wie "Drive" im Surge-VCF)
 - K35-Sättigung: No / Mild / Moderate / Heavy / Extreme (Default Moderate)
-- Vintage-Ladder-Compensation: Type 1-3 Compensated zuerst,
-  dann Type 1-3 ohne Compensation
+- Vintage-Ladder: Type 1 (CPU++), Type 2 (CPU+), Type 3 (niedrig);
+  "Comp." = Bass-Compensation, zuerst in der Liste
 - OB-Xd 12 dB: Standard / Pushed; OB-Xd 24 dB: 6/12/18/24 dB, 24 dB Legacy
   HP/BP OB-Xd-Cutoff: 20 Hz-2 kHz über den vollen Reglerweg, Mitte ca. 500 Hz
 - Keytrack (-100…+100 %, Default +100 %, negativ = invertiert),
