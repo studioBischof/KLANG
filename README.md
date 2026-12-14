@@ -17,8 +17,6 @@ them with `BRAIDS OSC ─── PLAITS OSC`.
 ## Features
 
 - 63 models: 47 Braids + 16 Plaits, grouped by family in the model menu.
-- `shape` is one choice parameter (`0…46` Braids, `47…62` Plaits); the
-  family is derived from the index, no extra state property.
 - Macro controls: `timbre`, `harmonics`, `morph` (−1…+1), `color` (0…1).
   Braids uses TIMBRE + COLOR, Plaits uses HARMONICS + TIMBRE + MORPH.
 - Noise: `noiseLevel` (0…1) plus `noiseTilt` (−1…+1, ±12 dB around 1 kHz,
@@ -34,7 +32,7 @@ them with `BRAIDS OSC ─── PLAITS OSC`.
 - Envelopes, Surge filters, LFOs, 10-slot mod matrix and step sequencer from
   the shared core. 16 filter types, including OB-Xd Xpander and the 24 dB
   Cytomic Cascade; K35 runs with 2× filter oversampling.
-- Unified, grouped mod-matrix destinations with a per-family mask; Braids-only
+- **Unified, grouped mod-matrix** destinations with a per-family mask; Braids-only
   targets are `Osc/Coarse`, `Osc/Color`, `Osc/FM`, Plaits-only are
   `Osc/Harmonics`, `Osc/Morph`.
 - Custom two-column preset browser: folders + root presets on the left, the
