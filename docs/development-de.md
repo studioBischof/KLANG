@@ -372,8 +372,10 @@ Presets liegen als XML-Dateien in:
   bei anderen Shapes inkl. Pulse ausgegraut),
   Mode (Poly/Mono), Sync Free/Synced; im Sync-Modus zeigt der Rate-Slider
   die Division 128/1 bis 1/128 (langsam → schnell, Default 1/4) statt Hz.
-  Free-Button: globaler, freilaufender LFO ohne Reset durch Notes, Sequencer
-  oder DAW; Synced ist dabei deaktiviert und ausgegraut. Rate 0.010-50.000 Hz,
+  Free-Button: freilaufender LFO ohne Reset durch Notes, Sequencer oder DAW;
+  im Poly-Modus bleiben pro Stimme eigene LFOs aktiv und schwingen mit leicht
+  versetzter Phase. Synced ist dabei deaktiviert und ausgegraut.
+  Rate 0.010-50.000 Hz,
   Fade-in 0-7,5 s (Default 0.5), Fade-out 0-7,5 s (Default 0),
   Amount auf Cutoff (-100…+100 %, Default 0), Amount auf Amp
   (−100…+100 %, Default 0)

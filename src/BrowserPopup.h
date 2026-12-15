@@ -199,8 +199,9 @@ inline const BrowserFolderNode* findFolderByKey(const BrowserFolderNode& node,
     return nullptr;
 }
 
-// Square scrollbar thumb in the theme accent (JUCE's default is a rounded
-// grey pill, which reads as a foreign OS widget next to the square UI).
+// Square scrollbar in the theme's contrast ink (JUCE's default is a rounded
+// grey pill, which reads as a foreign OS widget next to the square UI). Both
+// track and thumb are clearly visible in dark and light themes.
 class PresetPopupScrollLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
@@ -209,6 +210,9 @@ public:
                        int thumbStartPosition, int thumbSize, bool isMouseOver,
                        bool isMouseDown) override
     {
+        g.setColour(polytheme::roles::scrollTrack());
+        g.fillRect(x, y, width, height);
+
         auto thumb = isScrollbarVertical
                          ? juce::Rectangle<int>(x + 2, y + thumbStartPosition,
                                                 juce::jmax(2, width - 4), thumbSize)
@@ -256,8 +260,9 @@ public:
     std::function<void(const juce::String&, juce::Point<int>)> onFolderContextMenu;
     std::function<void()> onClosed;
 
-    // Left column caption and empty-state text. The preset menu leaves these
-    // at the defaults; the filter menu sets "FILTERS".
+    // Dropdown lists do not repeat a heading for the list: the combo above
+    // already names the context. Keep the option for overlays that need it.
+    bool showHeader = false;
     juce::String leftHeaderTitle { "PRESETS" };
     juce::String emptyEntryText { "No presets" };
     juce::String emptyFolderText { "Empty folder" };
@@ -296,10 +301,12 @@ public:
         rowHeight = rowHeightOverride > 0
                         ? scaled (rowHeightOverride)
                         : juce::jmax(18, scaled(designtokens::presetPopup::rowH));
-        headerHeight = scaled(designtokens::presetPopup::headerH);
+        headerHeight = showHeader
+                           ? scaled(designtokens::presetPopup::headerH)
+                           : 0;
 
         for (auto* viewport : { &leftViewport, &rightViewport })
-            viewport->setScrollBarThickness(juce::jmax(6, scaled(8)));
+            viewport->setScrollBarThickness(juce::jmax(8, scaled(10)));
 
         rebuildLeftRows();
 
@@ -340,16 +347,12 @@ public:
 
         activeColumn = presetInRightPane ? 1 : 0;
 
-        // The height is fixed when the popup opens so switching folders only
-        // changes the right list, not the panel geometry.
-        const int maxHeight = juce::jmin(getHeight() - scaled(16),
-                                         scaled(designtokens::presetPopup::panelMaxH));
-        const int leftHeight = (int) leftRows.size() * rowHeight;
-        const int rightHeight = (int) rightRows.size() * rowHeight;
-        const int desired = juce::jmax(leftHeight, rightHeight) + scaled(4)
-                            + headerHeight + scaled(4);
-        panelHeight = juce::jlimit(juce::jmin(scaled(80), maxHeight),
-                                   juce::jmax(1, maxHeight), desired);
+        // Geometry (position, size, width) is fixed when the popup opens, so
+        // opening a folder/submenu only changes the lists and scrollbars, not
+        // the panel itself. The panel prefers opening below the combo and is
+        // capped to the space below it, so long lists scroll instead of
+        // flipping above the dropdown.
+        computePanelRect();
 
         setVisible(true);
         toFront(true);
@@ -417,44 +420,52 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        if (panelRect.isEmpty())
+        if (mainRect.isEmpty())
             return;
 
-        // Soft drop shadow, panel fill, 1 px outline and the accent rule along
-        // the top edge, matching the other in-editor popups.
-        g.setColour(polytheme::roles::shadow());
-        g.fillRect(panelRect.translated(0, scaled(2)).expanded(scaled(2), scaled(1)));
-        g.setColour(background);
-        g.fillRect(panelRect);
-        g.setColour(outline);
-        g.drawRect(panelRect, 1);
-        g.setColour(accent);
-        g.fillRect(panelRect.getX() + 1, panelRect.getY() + 1,
-                   panelRect.getWidth() - 2, scaled(2));
+        const bool subVisible = selectedFolder != nullptr && ! subRect.isEmpty();
 
-        const auto inner = panelRect.reduced(1).withTrimmedTop(scaled(2));
-        const int headerBottom = inner.getY() + headerHeight;
-
-        // Column divider (only with an open folder) and the hairline under the
-        // captions.
-        g.setColour(outline);
-
-        if (selectedFolder != nullptr)
-            g.fillRect(dividerX, inner.getY(), 1, inner.getHeight());
-
-        g.fillRect(inner.getX(), headerBottom, inner.getWidth(), 1);
-
-        g.setFont(headerFont());
-        g.setColour(dimText);
-        g.drawText(leftHeaderTitle, leftHeaderBounds().reduced(scaled(10), 0),
-                   juce::Justification::centredLeft, true);
-
-        if (selectedFolder != nullptr)
+        auto paintBox = [this, &g](const juce::Rectangle<int>& box)
         {
-            g.setColour(accent);
-            g.drawText(selectedFolder->name,
-                       rightHeaderBounds().reduced(scaled(10), 0),
+            // Soft shadow only below the box: no extra dark fringe on the
+            // right/top edges of the first row.
+            g.setColour(polytheme::roles::shadow());
+            g.fillRect(box.translated(0, scaled(2)));
+            g.setColour(background);
+            g.fillRect(box);
+            g.setColour(outline);
+            g.drawRect(box, 1);
+        };
+
+        // The main list keeps its own box; an open submenu is a second box of
+        // equal width to its right that can grow taller on its own. The area
+        // below the main list (next to a taller submenu) stays transparent.
+        paintBox(mainRect);
+
+        if (subVisible)
+            paintBox(subRect);
+
+        if (showHeader && headerHeight > 0)
+        {
+            const auto inner = mainRect.reduced(1).withTrimmedTop(scaled(2));
+            const int headerBottom = inner.getY() + headerHeight;
+
+            g.setColour(outline);
+            g.fillRect(inner.getX(), headerBottom,
+                       inner.getWidth() + (subVisible ? subRect.getWidth() - 1 : 0), 1);
+
+            g.setFont(headerFont());
+            g.setColour(dimText);
+            g.drawText(leftHeaderTitle, leftHeaderBounds().reduced(scaled(10), 0),
                        juce::Justification::centredLeft, true);
+
+            if (subVisible)
+            {
+                g.setColour(accent);
+                g.drawText(selectedFolder->name,
+                           rightHeaderBounds().reduced(scaled(10), 0),
+                           juce::Justification::centredLeft, true);
+            }
         }
     }
 
@@ -463,9 +474,17 @@ public:
         layout();
     }
 
+    bool containsMenuPoint(const juce::Point<int>& point) const
+    {
+        if (mainRect.contains(point))
+            return true;
+
+        return selectedFolder != nullptr && subRect.contains(point);
+    }
+
     void mouseDown(const juce::MouseEvent& e) override
     {
-        if (! panelRect.contains(e.getPosition()))
+        if (! containsMenuPoint(e.getPosition()))
             close();
     }
 
@@ -473,7 +492,7 @@ public:
     {
         if (! contextMenuActive && closeOnPointerLeave)
         {
-            if (! panelRect.contains(e.getPosition()))
+            if (! containsMenuPoint(e.getPosition()))
             {
                 scheduleContextCloseCheck();
                 return;
@@ -651,6 +670,73 @@ private:
                                : designtokens::typography::description;
         return juce::Font(klangfont::options(
             size * uiScale, juce::Font::plain));
+    }
+
+    // Width a single row label needs (indentation + text + trailing
+    // chevron/tick room) so menu widths follow the real text.
+    int measureLabelWidth(const juce::String& label, int indent) const
+    {
+        if (label.isEmpty())
+            return 0;
+
+        const int textWidth = juce::roundToInt(
+            juce::GlyphArrangement::getStringWidth(rowFont(false), label));
+        return indent + textWidth + scaled(26);
+    }
+
+    int measureRowsWidth(const std::vector<Row>& rows) const
+    {
+        int widest = 0;
+
+        for (const auto& row : rows)
+        {
+            const int indent = scaled(10) + row.depth * scaled(14);
+
+            if (row.isFolder && row.folder != nullptr)
+            {
+                widest = juce::jmax(
+                    widest, measureLabelWidth(row.folder->name, indent));
+            }
+            else if (row.entry != nullptr)
+            {
+                widest = juce::jmax(
+                    widest, measureLabelWidth(row.entry->name, indent));
+
+                if (row.entry->description.isNotEmpty())
+                {
+                    const int descriptionWidth = juce::roundToInt(
+                        juce::GlyphArrangement::getStringWidth(
+                            descriptionFont(), row.entry->description));
+                    widest = juce::jmax(widest, indent + descriptionWidth
+                                                    + scaled(26));
+                }
+            }
+        }
+
+        return widest;
+    }
+
+    // Widest label that can appear in the right column for any folder of the
+    // tree. The right column width is reserved from the start (even when the
+    // current selection has no open folder), so opening any submenu never
+    // changes the left list width or shifts the panel.
+    int measureTreeRightWidth(const BrowserFolderNode& node) const
+    {
+        int widest = 0;
+        const int indent = scaled(10);
+
+        for (const auto& entry : node.entries)
+            widest = juce::jmax(widest,
+                                measureLabelWidth(entry.name, indent));
+
+        for (const auto& folder : node.folders)
+        {
+            widest = juce::jmax(widest,
+                                measureLabelWidth(folder.name, indent));
+            widest = juce::jmax(widest, measureTreeRightWidth(folder));
+        }
+
+        return widest;
     }
 
     juce::Colour descriptionColour() const
@@ -1063,7 +1149,7 @@ private:
                                    .roundToInt();
             const auto local = self->getLocalPoint(nullptr, mouse);
 
-            if (! self->panelRect.contains(local))
+            if (! self->containsMenuPoint(local))
                 self->close();
         });
     }
@@ -1077,7 +1163,10 @@ private:
         const int generation = ++hoverCollapseGeneration;
         juce::Component::SafePointer<BrowserPopup> safeThis(this);
 
-        juce::Timer::callAfterDelay(140, [safeThis, generation]
+        // Leave the submenu generously: the pointer may briefly dip below or
+        // beside the panel (for example when moving left from the submenu
+        // under the main list) without immediately collapsing everything.
+        juce::Timer::callAfterDelay(320, [safeThis, generation]
         {
             auto* self = safeThis.getComponent();
 
@@ -1095,7 +1184,15 @@ private:
             const auto rightArea = self->rightViewport.getBounds()
                                        .getUnion(self->rightHeaderBounds());
 
-            if (rightArea.contains(local))
+            // Staying in the main list is fine: the user may just be moving
+            // back to pick another entry/folder. A generous halo around the
+            // panel is tolerated too; only far-away pointer positions
+            // collapse the submenu.
+            const auto halo = self->panelRect
+                                  .getUnion(rightArea)
+                                  .expanded(self->scaled(32));
+
+            if (halo.contains(local))
                 return;
 
             self->collapseHoverSubmenu();
@@ -1179,7 +1276,7 @@ private:
     {
         auto& viewport = viewportFor(column);
         const int contentHeight =
-            (int) rowsFor(column).size() * rowHeight + scaled(4);
+            (int) rowsFor(column).size() * rowHeight;
         const bool needsScrollbar = contentHeight > viewport.getHeight();
         const int contentWidth =
             juce::jmax(1, viewport.getWidth()
@@ -1191,7 +1288,9 @@ private:
                                 juce::jmax(viewport.getHeight(), contentHeight));
     }
 
-    void layout()
+    // Computes the panel rectangle once per open(). Width and height stay
+    // fixed while folders submenus are opened/closed; long columns scroll.
+    void computePanelRect()
     {
         if (getWidth() <= 0 || getHeight() <= 0)
             return;
@@ -1200,82 +1299,148 @@ private:
         const int gap = scaled(designtokens::presetPopup::gap);
         const auto area = getLocalBounds().reduced(margin);
 
-        if (area.isEmpty())
+        if (area.isEmpty() || anchorRect.isEmpty())
             return;
 
-        int width;
+        // Every menu starts flush with its dropdown (left edge = combo left
+        // edge) and grows to the right until all labels are readable. If
+        // there is not enough room to the right, the panel grows to the left.
+        // The first (root) list keeps its width when a submenu opens; only the
+        // panel gains the second column to the right.
+        int closedWidth = juce::jmax(anchorRect.getWidth(),
+                                     measureRowsWidth(leftRows));
 
-        // Folder trees start at the dropdown width and expand when a folder
-        // is open; flat lists (model/choice) keep their content-driven width.
+        if (! root.folders.empty())
+            closedWidth = juce::jmax(closedWidth, measureTreeRightWidth(root));
+
+        // Named per-menu minimum (OSC descriptions); flat lists otherwise use
+        // only anchor and label width. Hard upper bound: at most twice the
+        // dropdown width, so a menu never sprawls across the editor.
+        if (minPanelWidthOverride > 0)
+            closedWidth = juce::jmax(closedWidth, scaled(minPanelWidthOverride));
+
+        const int maxMenuWidth = juce::jmax(
+            1, juce::jmin(area.getWidth(), anchorRect.getWidth() * 2));
+        closedWidth = juce::jlimit(1, maxMenuWidth, closedWidth);
+
+        // One width logic: the first list's width is the reference for every
+        // submenu column. An open folder adds a second column of the same
+        // width to the right (1 px divider between them). If both columns do
+        // not fit side by side, both shrink equally (never one wider).
+        int expandedWidth = closedWidth;
+
         if (! root.folders.empty())
         {
-            const int baseWidth = selectedFolder != nullptr
-                                      ? designtokens::presetPopup::panelW
-                                      : 200;
-            width = juce::jmax(anchorRect.getWidth(), scaled(baseWidth));
-            width = juce::jmin(width, area.getWidth());
+            const int maxColumnWidth = juce::jmax(1, (area.getWidth() + 1) / 2);
+
+            if (closedWidth > maxColumnWidth)
+                closedWidth = maxColumnWidth;
+
+            expandedWidth = closedWidth * 2 - 1;
+        }
+
+        int x = juce::jmax(area.getX(), anchorRect.getX());
+        const int reservedWidth = juce::jmax(closedWidth, expandedWidth);
+
+        if (x + reservedWidth > area.getRight())
+            x = juce::jmax(area.getX(), area.getRight() - reservedWidth);
+
+        panelClosedWidth = closedWidth;
+        panelExpandedWidth = expandedWidth;
+
+        // Initial height follows the main/root list; opening a longer submenu
+        // can later grow downwards up to panelMaxAllowedHeight (never above).
+        const int visibleRows = (int) leftRows.size();
+        // No trailing padding below the last row: the list ends directly at
+        // the panel border, matching the top edge.
+        const int desiredHeight = visibleRows * rowHeight + scaled(4)
+                                  + headerHeight;
+        const int maxHeight = juce::jmin(area.getHeight(),
+                                         scaled(designtokens::presetPopup::panelMaxH));
+        int height = juce::jlimit(1, juce::jmax(1, maxHeight), desiredHeight);
+
+        const int belowY = anchorRect.getBottom() + gap;
+        const int aboveLimitY = anchorRect.getY() - gap;
+        const int belowSpace = juce::jmax(0, area.getBottom() - belowY);
+        const int aboveSpace = juce::jmax(0, aboveLimitY - area.getY());
+        const int minUsable = scaled(96);
+
+        // Prefer below the combo; a long list is shortened (and scrolls)
+        // instead of flipping above. Only open above when there is really no
+        // usable space below.
+        const bool placeBelow = belowSpace >= minUsable
+                                || belowSpace >= aboveSpace;
+        const int available = placeBelow ? belowSpace : aboveSpace;
+
+        // Left edge, top and height stay fixed for the whole open session.
+        // The height is only capped to the available space at open time
+        // (never flipping above the dropdown while a long list is scrolling).
+        panelMaxAllowedHeight = juce::jmax(1, juce::jmin(maxHeight, available));
+        panelOpenedAbove = !placeBelow;
+        height = juce::jmax(1, juce::jmin(height, panelMaxAllowedHeight));
+
+        const int y = placeBelow ? belowY : aboveLimitY - height;
+        // Main list geometry is fixed for the whole session. The submenu box
+        // is created on demand to the right; it may be taller than the main
+        // list without stretching the main list or leaving painted space
+        // below it.
+        mainRect = { x, y, panelClosedWidth, height };
+        subRect = {};
+        panelRect = mainRect;
+    }
+
+    void layout()
+    {
+        if (getWidth() <= 0 || getHeight() <= 0)
+            return;
+
+        if (panelRect.isEmpty())
+            computePanelRect();
+
+        if (panelRect.isEmpty() || mainRect.isEmpty())
+            return;
+
+        const bool hasSub = selectedFolder != nullptr;
+
+        if (hasSub)
+        {
+            // Depth is maximized for the right column up to the space
+            // reserved at open time. The main list keeps its own fixed box;
+            // the area below it next to a taller submenu stays transparent.
+            const int desiredRightHeight =
+                (int) rightRows.size() * rowHeight + scaled(4)
+                + headerHeight;
+            int subHeight = juce::jlimit(
+                1, juce::jmax(1, panelMaxAllowedHeight),
+                desiredRightHeight);
+            subHeight = juce::jmax(mainRect.getHeight(), subHeight);
+
+            const int subY = panelOpenedAbove
+                                 ? mainRect.getBottom() - subHeight
+                                 : mainRect.getY();
+            subRect = { mainRect.getRight() - 1, subY,
+                        panelClosedWidth, subHeight };
+            panelRect = mainRect.getUnion(subRect);
         }
         else
         {
-            width = juce::jmax(anchorRect.getWidth(),
-                               scaled(minPanelWidthOverride > 0
-                                          ? minPanelWidthOverride
-                                          : 200));
-            width = juce::jmin(width, area.getWidth());
-            width = juce::jmax(width,
-                               juce::jmin(anchorRect.getWidth(), area.getWidth()));
+            subRect = {};
+            panelRect = mainRect;
         }
 
-        // Height follows the visible rows; a closed submenu only needs the
-        // left list, so the panel does not keep empty space from a previous
-        // right column.
-        const int visibleRightRows =
-            selectedFolder != nullptr ? (int) rightRows.size() : 0;
-        const int visibleRows = juce::jmax((int) leftRows.size(), visibleRightRows);
-        const int desiredHeight = visibleRows * rowHeight + scaled(4)
-                                  + headerHeight + scaled(4);
-        const int maxHeight = juce::jmin(area.getHeight(),
-                                         scaled(designtokens::presetPopup::panelMaxH));
-        const int height = juce::jlimit(juce::jmin(scaled(80), maxHeight),
-                                        juce::jmax(1, maxHeight), desiredHeight);
+        auto mainColumns = mainRect.reduced(1)
+                               .withTrimmedTop(scaled(2))
+                               .withTrimmedTop(headerHeight);
+        leftViewport.setBounds(mainColumns);
 
-        const int x = juce::jlimit(area.getX(),
-                                   juce::jmax(area.getX(), area.getRight() - width),
-                                   anchorRect.getX());
-        int y = anchorRect.getBottom() + gap;
-
-        if (y + height > area.getBottom())
+        if (hasSub)
         {
-            const int above = anchorRect.getY() - gap - height;
-
-            if (above >= area.getY())
-                y = above;
-            else
-                y = juce::jmax(area.getY(), area.getBottom() - height);
-        }
-
-        panelRect = { x, y, width, height };
-
-        const auto inner = panelRect.reduced(1).withTrimmedTop(scaled(2));
-        auto columns = inner.withTrimmedTop(headerHeight);
-
-        const int contentWidth = columns.getWidth();
-        int leftWidth = juce::roundToInt((float) contentWidth * 0.42f);
-        leftWidth = juce::jmax(scaled(80), leftWidth);
-        leftWidth = juce::jmin(leftWidth,
-                               juce::jmax(0, contentWidth - scaled(110)));
-        leftWidth = juce::jmin(leftWidth, contentWidth);
-
-        const auto fullColumns = columns;
-        auto leftRect = columns.removeFromLeft(leftWidth);
-        const auto rightRect = columns.withTrimmedLeft(1);
-
-        if (selectedFolder != nullptr)
-        {
-            dividerX = leftRect.getRight();
-            leftViewport.setBounds(leftRect);
+            dividerX = subRect.getX();
+            auto subColumns = subRect.reduced(1)
+                                 .withTrimmedTop(scaled(2))
+                                 .withTrimmedTop(headerHeight);
             rightViewport.setVisible(true);
-            rightViewport.setBounds(rightRect);
+            rightViewport.setBounds(subColumns);
 
             updateListSize(0);
             updateListSize(1);
@@ -1286,7 +1451,6 @@ private:
         else
         {
             dividerX = -1;
-            leftViewport.setBounds(fullColumns);
             rightViewport.setVisible(false);
             rightViewport.setBounds({});
 
@@ -1335,19 +1499,10 @@ private:
 
             if (isCurrentEntry || isSelectedFolder)
             {
+                // Selection is marked only by the row wash and the check
+                // mark; no accent bar and no bottom separator line.
                 g.setColour(polytheme::roles::rowHover());
                 g.fillRect(bounds);
-                g.setColour(accent);
-                g.fillRect(bounds.getX(), bounds.getY(), scaled(2),
-                           bounds.getHeight());
-
-                // 1 px separator so two adjacent selected rows (current entry
-                // and its folder) do not merge into one green block. Use the
-                // normal theme line colour; the panel colour was almost
-                // invisible on the light Atari ground.
-                g.setColour(outline);
-                g.fillRect(bounds.getX(), bounds.getBottom() - 1,
-                           bounds.getWidth(), 1);
             }
             else if (highlighted || hovered)
             {
@@ -1413,9 +1568,15 @@ private:
 
                 if (isCurrentEntry)
                 {
+                    // OSC rows have a description line: keep the tick in the
+                    // first (name) line instead of stretching it over both.
+                    const int tickHeight =
+                        row.entry->description.isNotEmpty()
+                            ? juce::roundToInt((float) bounds.getHeight() * 0.55f)
+                            : bounds.getHeight();
                     const auto tickArea = juce::Rectangle<int>(
                         bounds.getRight() - scaled(24), bounds.getY(),
-                        scaled(16), bounds.getHeight());
+                        scaled(16), tickHeight);
                     drawTick(g, tickArea, accent);
                 }
             }
@@ -1469,6 +1630,12 @@ private:
     std::vector<Row> rightRows;
     juce::Rectangle<int> anchorRect;
     juce::Rectangle<int> panelRect;
+    juce::Rectangle<int> mainRect;
+    juce::Rectangle<int> subRect;
+    int panelClosedWidth = 0;
+    int panelExpandedWidth = 0;
+    int panelMaxAllowedHeight = 0;
+    bool panelOpenedAbove = false;
     float uiScale = 1.0f;
     int rowHeight = 26;
     int rowHeightOverride = 0;
@@ -1476,7 +1643,6 @@ private:
     float rowFontSizeOverride = 0.0f;
     float descriptionFontSizeOverride = 0.0f;
     int headerHeight = 26;
-    int panelHeight = 0;
     int dividerX = 0;
     int selectedId = -1;
     juce::String selectedEntryFolderKey;

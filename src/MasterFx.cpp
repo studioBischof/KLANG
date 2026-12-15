@@ -137,6 +137,24 @@ bool readBool(const juce::AudioProcessorValueTreeState& state, const char* id,
 {
     return readParam(state, id, fallback ? 1.0f : 0.0f) > 0.5f;
 }
+
+// Odd, stateless input-drive saturation for Amp Volume above 0 dB. The gain
+// rise above unity feeds an increasingly driven tanh stage; normalising by
+// tanh(g * drive) keeps the ceiling bounded while preserving the small-signal
+// gain. Below/at 0 dB the linear path is used unchanged.
+inline float saturatingAmp(float x, float g, float sat) noexcept
+{
+    const float drive = 1.0f + 2.0f * sat;
+    // Small positive bias makes the positive and negative half-waves compress
+    // differently, adding even harmonics (mainly the 2nd) for a warmer,
+    // rounder coloration. The DC offset is removed after the stage.
+    const float bias = 0.35f * sat;
+    const float u = x * g;
+    const float offset = std::tanh(bias);
+    const float soft =
+        (std::tanh(u * drive + bias) - offset) / std::tanh(g * drive);
+    return u + sat * (soft - u);
+}
 } // namespace
 
 MasterFxChain::MasterFxChain(juce::AudioProcessorValueTreeState& state)
@@ -160,6 +178,10 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     ampSmooth.reset(sampleRate, 0.02);
     ampSmooth.setCurrentAndTargetValue(
         juce::jlimit(0.0f, 2.0f, readParam(apvts, "ampVolume", 1.0f)));
+    ampDcBlockCoeff = 1.0 - std::exp(-juce::MathConstants<double>::twoPi * 25.0
+                                     / juce::jmax(1.0, sampleRate));
+    ampDcBlockState[0] = 0.0;
+    ampDcBlockState[1] = 0.0;
 
     irMixSmooth.reset(sampleRate, 0.05);
     irMixSmooth.setCurrentAndTargetValue(0.0f);
@@ -339,6 +361,8 @@ void MasterFxChain::reset()
     ohNoiseLp = 0.0;
     tapeStageRunning = false;
     irStageRunning = false;
+    ampDcBlockState[0] = 0.0;
+    ampDcBlockState[1] = 0.0;
 
     // The processor sets these again on the next block; clearing them avoids
     // stale modulation after a reset while the tape stage is not running.
@@ -531,12 +555,35 @@ void MasterFxChain::processAmp(juce::AudioBuffer<float>& buffer, int numSamples)
 
     for (int i = 0; i < numSamples; ++i)
     {
-        const float linearGain = juce::jmax(0.0f, ampSmooth.getNextValue());
+        const float gain = juce::jmax(0.0f, ampSmooth.getNextValue());
+        const float sat = juce::jlimit(0.0f, 1.0f, gain - 1.0f);
+
+        if (sat <= 1.0e-6f)
+        {
+            ampDcBlockState[0] = 0.0;
+            ampDcBlockState[1] = 0.0;
+
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                const float x = buffer.getSample(ch, i);
+                const float y = x * gain;
+                buffer.setSample(ch, i, std::isfinite(y) ? y : 0.0f);
+            }
+
+            continue;
+        }
 
         for (int ch = 0; ch < numChannels; ++ch)
         {
             const float x = buffer.getSample(ch, i);
-            const float y = x * linearGain;
+            const int procCh = juce::jmin(ch, 1);
+            const double shaped =
+                (double) saturatingAmp(x, gain, sat);
+            const double dc = ampDcBlockState[procCh]
+                              + ampDcBlockCoeff
+                                    * (shaped - ampDcBlockState[procCh]);
+            ampDcBlockState[procCh] = dc;
+            const float y = (float) (shaped - dc);
 
             buffer.setSample(ch, i, std::isfinite(y) ? y : 0.0f);
         }

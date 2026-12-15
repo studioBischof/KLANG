@@ -25,6 +25,17 @@ constexpr const char* kModEnabledIds[10] = {
     "mod1Enabled", "mod2Enabled", "mod3Enabled", "mod4Enabled", "mod5Enabled",
     "mod6Enabled", "mod7Enabled", "mod8Enabled", "mod9Enabled", "mod10Enabled" };
 
+// Free-running poly LFOs give every voice a different phase offset so the
+// voices never modulate in lockstep. The golden-ratio step spreads any voice
+// count evenly across the cycle; LFO2 uses a shifted sequence.
+double freeLfoVoiceOffset(int voiceIndex, int lfoIndex)
+{
+    constexpr double golden = 0.6180339887498949;
+    const double shift = lfoIndex == 0 ? 0.0 : 0.37;
+    const double phase = (double) (voiceIndex + 1) * golden + shift;
+    return phase - std::floor(phase);
+}
+
 // Stable destination ids for "this slot's amount" targets.
 constexpr int kModAmountDestFirst = 26;
 constexpr int kModAmountDestLast = kModAmountDestFirst + 9;
@@ -1348,6 +1359,8 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     // sample-rate change, re-activation). Only reset it when it follows notes.
     const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f;
     const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f;
+    lastLfoFreeState = freeLfo;
+    lastLfo2FreeState = freeLfo2;
 
     if (!freeLfo)
     {
@@ -1718,14 +1731,49 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
             v.velocity = velocity;
             startGlide(v, midiNote, glideFromNote);
             v.velocitySmooth.setTargetValue(velocity);
-            v.lfoOutGain = 1.0f;
-            v.lfoFadingOut = false;
-            v.lfoDelayRemaining =
-                cachedParam.p_lfoDelay->load();
-            v.lfo2OutGain = 1.0f;
-            v.lfo2FadingOut = false;
-            v.lfo2DelayRemaining =
-                cachedParam.p_lfo2Delay->load();
+            const int voiceIndex = (int) (&v - voices.data());
+            const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f;
+            const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f;
+
+            if (freeLfo)
+            {
+                const double phase =
+                    globalLfoPhase + freeLfoVoiceOffset(voiceIndex, 0);
+                v.lfoPhase = phase - std::floor(phase);
+                v.lfoFadeGain = 1.0f;
+                v.lfoDelayRemaining = 0.0f;
+                v.lfoOutGain = 1.0f;
+                v.lfoFadingOut = false;
+                v.lfoDiv2.phase = v.lfoPhase;
+                v.lfoDiv4.phase = v.lfoPhase;
+            }
+            else
+            {
+                v.lfoOutGain = 1.0f;
+                v.lfoFadingOut = false;
+                v.lfoDelayRemaining =
+                    cachedParam.p_lfoDelay->load();
+            }
+
+            if (freeLfo2)
+            {
+                const double phase =
+                    globalLfo2Phase + freeLfoVoiceOffset(voiceIndex, 1);
+                v.lfo2Phase = phase - std::floor(phase);
+                v.lfo2FadeGain = 1.0f;
+                v.lfo2DelayRemaining = 0.0f;
+                v.lfo2OutGain = 1.0f;
+                v.lfo2FadingOut = false;
+                v.lfo2Div2.phase = v.lfo2Phase;
+                v.lfo2Div4.phase = v.lfo2Phase;
+            }
+            else
+            {
+                v.lfo2OutGain = 1.0f;
+                v.lfo2FadingOut = false;
+                v.lfo2DelayRemaining =
+                    cachedParam.p_lfo2Delay->load();
+            }
             v.triggerModActive = true;
             v.triggerModLockout = 2;
             v.lfoRandomValue = random.nextFloat() * 2.0f - 1.0f;
@@ -1824,22 +1872,54 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
     v.writeIndex = 0;
     v.readIndex = 0;
     v.frac = 0.0;
-    v.lfoPhase = 0.0;
-    v.lfoFadeGain = 0.0f;
-    v.lfoDelayRemaining =
-        cachedParam.p_lfoDelay->load();
-    v.lfoOutGain = 1.0f;
-    v.lfoFadingOut = false;
-    v.lfo2Phase = 0.0;
-    v.lfo2FadeGain = 0.0f;
-    v.lfo2DelayRemaining =
-        cachedParam.p_lfo2Delay->load();
-    v.lfo2OutGain = 1.0f;
-    v.lfo2FadingOut = false;
-    v.lfoDiv2.phase = 0.0;
-    v.lfoDiv4.phase = 0.0;
-    v.lfo2Div2.phase = 0.0;
-    v.lfo2Div4.phase = 0.0;
+
+    const int voiceIndex = (int) (&v - voices.data());
+    const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f;
+    const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f;
+
+    if (freeLfo)
+    {
+        const double phase = globalLfoPhase + freeLfoVoiceOffset(voiceIndex, 0);
+        v.lfoPhase = phase - std::floor(phase);
+        v.lfoFadeGain = 1.0f;
+        v.lfoDelayRemaining = 0.0f;
+        v.lfoOutGain = 1.0f;
+        v.lfoFadingOut = false;
+        v.lfoDiv2.phase = v.lfoPhase;
+        v.lfoDiv4.phase = v.lfoPhase;
+    }
+    else
+    {
+        v.lfoPhase = 0.0;
+        v.lfoFadeGain = 0.0f;
+        v.lfoDelayRemaining = cachedParam.p_lfoDelay->load();
+        v.lfoOutGain = 1.0f;
+        v.lfoFadingOut = false;
+        v.lfoDiv2.phase = 0.0;
+        v.lfoDiv4.phase = 0.0;
+    }
+
+    if (freeLfo2)
+    {
+        const double phase = globalLfo2Phase + freeLfoVoiceOffset(voiceIndex, 1);
+        v.lfo2Phase = phase - std::floor(phase);
+        v.lfo2FadeGain = 1.0f;
+        v.lfo2DelayRemaining = 0.0f;
+        v.lfo2OutGain = 1.0f;
+        v.lfo2FadingOut = false;
+        v.lfo2Div2.phase = v.lfo2Phase;
+        v.lfo2Div4.phase = v.lfo2Phase;
+    }
+    else
+    {
+        v.lfo2Phase = 0.0;
+        v.lfo2FadeGain = 0.0f;
+        v.lfo2DelayRemaining = cachedParam.p_lfo2Delay->load();
+        v.lfo2OutGain = 1.0f;
+        v.lfo2FadingOut = false;
+        v.lfo2Div2.phase = 0.0;
+        v.lfo2Div4.phase = 0.0;
+    }
     v.triggerModActive = true;
     v.triggerModLockout = 2;
     v.lfoRandomValue = random.nextFloat() * 2.0f - 1.0f;
@@ -1950,7 +2030,9 @@ void MacroSixAudioProcessor::releaseVoicesForNote(int midiNote)
             v.env.noteOff();
             v.filterEnv.noteOff();
             v.auxEnv.noteOff();
-            v.lfoFadingOut = true;
+
+            if (cachedParam.p_lfoFree->load() <= 0.5f)
+                v.lfoFadingOut = true;
         }
     }
 }
@@ -2337,8 +2419,31 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float lfoAmount = cachedParam.p_lfoAmount->load();
     const float lfoToAmp = cachedParam.p_lfoToAmp->load();
     const bool lfoFree = cachedParam.p_lfoFree->load() > 0.5f;
+    // Free only changes how the phase runs; Mono/Poly stays independent, so
+    // Free in Poly mode keeps the per-voice LFOs.
     const bool lfoMono =
-        (int)cachedParam.p_lfoMode->load() == 1 || lfoFree;
+        (int)cachedParam.p_lfoMode->load() == 1;
+    if (lfoFree != lastLfoFreeState)
+    {
+        // Toggle Free on or off while notes are held: shift every voice
+        // immediately so the poly LFOs are spread right away (and restored
+        // cleanly when Free is switched off again).
+        const double direction = lfoFree ? 1.0 : -1.0;
+
+        for (int vi = 0; vi < kMaxVoices; ++vi)
+        {
+            auto& voice = voices[(size_t) vi];
+            const double offset = direction * freeLfoVoiceOffset(vi, 0);
+            voice.lfoPhase += offset;
+            voice.lfoPhase -= std::floor(voice.lfoPhase);
+            voice.lfoDiv2.phase += offset;
+            voice.lfoDiv2.phase -= std::floor(voice.lfoDiv2.phase);
+            voice.lfoDiv4.phase += offset;
+            voice.lfoDiv4.phase -= std::floor(voice.lfoDiv4.phase);
+        }
+
+        lastLfoFreeState = lfoFree;
+    }
     const int lfo2Shape =
         juce::jlimit(0, 6, (int)cachedParam.p_lfo2Shape->load());
     const float lfo2Curve =
@@ -2361,7 +2466,25 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float lfo2RateNorm = lfo2RateRange.convertTo0to1(lfo2Rate);
     const bool lfo2Free = cachedParam.p_lfo2Free->load() > 0.5f;
     const bool lfo2Mono =
-        (int)cachedParam.p_lfo2Mode->load() == 1 || lfo2Free;
+        (int)cachedParam.p_lfo2Mode->load() == 1;
+    if (lfo2Free != lastLfo2FreeState)
+    {
+        const double direction = lfo2Free ? 1.0 : -1.0;
+
+        for (int vi = 0; vi < kMaxVoices; ++vi)
+        {
+            auto& voice = voices[(size_t) vi];
+            const double offset = direction * freeLfoVoiceOffset(vi, 1);
+            voice.lfo2Phase += offset;
+            voice.lfo2Phase -= std::floor(voice.lfo2Phase);
+            voice.lfo2Div2.phase += offset;
+            voice.lfo2Div2.phase -= std::floor(voice.lfo2Div2.phase);
+            voice.lfo2Div4.phase += offset;
+            voice.lfo2Div4.phase -= std::floor(voice.lfo2Div4.phase);
+        }
+
+        lastLfo2FreeState = lfo2Free;
+    }
 
     // Free-running means "always audible": cancel a fade-out or delay that was
     // started while the LFO still followed notes (e.g. the user releases a
@@ -3156,6 +3279,15 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             monoLfoNorm = lfo * globalLfoFadeGain * globalLfoOutGain;
             monoLfoOctaves = monoLfoNorm * (lfoAmount / 100.0f) * 10.0f;
         }
+        else if (lfoFree)
+        {
+            // Free poly LFOs share this continuously running clock as their
+            // time base; each voice adds its own phase offset on note-on.
+            globalLfoPhase += lfoPhaseInc * (double) n;
+
+            if (globalLfoPhase >= 1.0)
+                globalLfoPhase -= std::floor(globalLfoPhase);
+        }
 
         float monoLfo2Norm = 0.0f;
         float monoLfo2Octaves = 0.0f;
@@ -3250,10 +3382,17 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             monoLfo2Norm = lfo2 * globalLfo2FadeGain * globalLfo2OutGain;
             monoLfo2Octaves = monoLfo2Norm * (lfo2Amount / 100.0f) * 10.0f;
         }
+        else if (lfo2Free)
+        {
+            globalLfo2Phase += lfo2PhaseInc * (double) n;
 
-        // A global (mono or free-running) LFO keeps going without notes, so
-        // its scope trace must be recorded without an active voice as well.
-        // Otherwise Free looks frozen and only moves while a key is held.
+            if (globalLfo2Phase >= 1.0)
+                globalLfo2Phase -= std::floor(globalLfo2Phase);
+        }
+
+        // A mono/global LFO keeps going without notes, so its scope trace must
+        // be recorded without an active voice as well. Otherwise it looks
+        // frozen and only moves while a key is held.
         const bool scopeLfoIsGlobal =
             scopeLfoMode == 1 ? lfoMono : (scopeLfoMode == 2 && lfo2Mono);
 

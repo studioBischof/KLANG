@@ -362,7 +362,9 @@ kein horizontales Stauchen, kein Abschneiden.
 | `rowHover` | accent 16 % | Preset-Zeile unter der Maus |
 | `rowSelected` | text 13 % | markierte Preset-Zeile |
 | `rowStripe` | text 7 % | ruhige Preset-Zeile |
-| `scrollThumb` | accent 38/65/85 % | Scrollbar (ruhig/hover/drag) |
+| `scrollTrack` | dark: weiß 16 %, light: schwarz 14 % | Scrollbar-Kanal |
+| `scrollThumb` | Kontrast-Tinte (hell auf dunkel, dunkel auf hell) 90/100 % | Scrollbar-Daumen (ruhig/hover bzw. drag) |
+| `menuFill` | Palette-Control ohne Fill-Brightness | native Kontextmenüs |
 | `accentSubtle` | accent 18 % | Menü-Highlight |
 | `accentStrong` | accent 75 % | Undo/Redo |
 | `hoverWash` | accent 10 % | Hover auf Custom-Controls |
@@ -604,7 +606,103 @@ liegt unter `docs/spacing-acceptance.md`.
 
 ---
 
-## 14. Änderungsregeln für dieses Dokument
+## 14. Dropdown- und Menü-Popups (verbindlich)
+
+Geltung: alle `polyui::BrowserPopup`-Menüs — Preset, Filter, OSC-Modell,
+Choice (inkl. Env Mode u. ä.), IR sowie Mod-Matrix-Quelle/-Ziel. Native
+`juce::PopupMenu`-Menüs gibt es nur noch als Kontextmenüs (z. B. Rename/Delete);
+sie nutzen `roles::menuFill()` und werden nicht von der Fill-Brightness
+abgedunkelt.
+
+### 14.1 Aufbau und Inhalt
+
+- **Keine Listen-Überschrift** in Dropdowns: Die Combo darüber benennt den
+  Kontext. `showHeader` ist standardmäßig aus.
+- **Zeilen:** Standard `26 px`; OSC-Modellzeilen `44 px` mit fettem Namen und
+  **einzeiliger** Beschreibung darunter. Zu lange Beschreibungen werden mit
+  Ellipse abgeschnitten (kein Umbruch, keine zweite Zeile).
+- **Auswahl:** Nur Zeilen-Wash (`rowHover`) plus Haken als Markierung. Kein
+  linker Accent-Balken, keine untere Trennlinie an der ausgewählten Zeile.
+- **OSC-Haken:** Sitzt in der ersten (Namens-)Zeile, nicht über die
+  Beschreibungszeile gestreckt.
+- **Listenende:** Kein zusätzlicher Weißabstand unter der letzten Zeile; die
+  Liste endet direkt an der unteren Rahmenkante (wie oben).
+
+### 14.2 Breite
+
+- **Referenzbreite `W`** wird einmal beim Öffnen bestimmt als Maximum aus:
+  Breite der Dropdown-Zeile, breitestem Label der linken Liste (inkl.
+  Einrückung/Chevron/Tick-Reserve) und breitestem Label, das in irgendeiner
+  rechten Untermenü-Spalte auftreten kann. `W` bleibt während der Session
+  konstant.
+- **Dropdown-Zeile in einer Sektion:** Gehören `<`/`>`-Step-Buttons zum
+  Dropdown (Filter, OSC-Modell), zählen sie zur Referenzbreite dazu.
+- **Maximale Breite:** Ein Menü wird höchstens **doppelt so breit wie seine
+  Dropdown-Zeile in der Sektion**; bei Platzmangel im Editor werden beide
+  Spalten gleichmäßig schmaler.
+- **Flache Listen** (Choice, IR): Breite = max. aus Dropdownbreite und
+  benötigter Labelbreite; keine festen Mindestbreiten (nicht 280/220 px). Das
+  OSC-Modellmenü hat als benannte Ausnahme eine Mindestbreite (Beschreibungen),
+  wird aber ebenfalls von der 2×-Obergrenze gekappt.
+- **Zweispaltig (Ordner):** Linke Spalte = `W`. Ein geöffnetes Untermenü ist
+  eine eigene rechte Spalte mit **exakt derselben Breite**; zusammen `2W − 1`
+  inklusive 1-px-Trennlinie. Keine Spalte wird breiter als die andere.
+- **Linke Spalte unveränderlich:** Beim Öffnen/Schließen eines Untermenüs
+  ändert die linke Spalte weder ihre Breite noch ihre innere Spaltenbreite.
+  Geschlossen ist das Panel einspaltig (`W`), offen zweispaltig (`2W − 1`).
+
+### 14.3 Position, Höhe und Tiefe
+
+- **Session-Vertrag:** `x`, `y`, Breite der Hauptliste und Höhe der Hauptliste
+  werden einmal bei `open()` festgelegt und ändern sich bis `close()` nicht.
+  `layout()` schaltet nur die Panelbreite zwischen `W` und `2W − 1` sowie die
+  Sichtbarkeit der rechten Spalte.
+- **Ausrichtung:** Linke Kante = Dropdown-Kante (bündig). Reicht der Platz
+  rechts für `2W − 1` nicht, wird das Panel einmalig beim Öffnen nach links
+  verschoben — nie beim Öffnen eines Untermenüs.
+- **Öffnen:** Bevorzugt unterhalb des Dropdowns (`gap 3 px`), mit maximal
+  verfügbarer Höhe und Scrollbar statt Umklappen. Nur wenn unten kein nutzbarer
+  Platz ist (`< 96 px`) und oben mehr Platz ist, öffnet es einmalig oben.
+- **Höhe der Hauptliste:** Folgt ihren eigenen Zeilen
+  (`Zeilen × rowH + 4 + headerH`), gedeckelt auf `panelMaxH (470 px)` bzw. den
+  verfügbaren Platz. Keine künstliche 80-px-Mindesthöhe (IR mit einem Eintrag
+  ist kompakt).
+- **Höhe des Untermenüs:** Die rechte Spalte darf unabhängig von der linken
+  Liste bis zum maximal verfügbaren Platz nach unten wachsen und scrollt bei
+  Überlauf. Öffnen/Schließen eines Untermenüs verändert die Höhe der
+  Hauptliste nicht.
+- **Transparenz:** Ist das Untermenü höher als die Hauptliste, bleibt die
+  Fläche unterhalb der Hauptliste neben dem Untermenü transparent/ungemalt.
+  Die Hauptliste wächst/schrumpft nicht mit der Tiefe des Untermenüs.
+
+### 14.4 Rahmen, Schatten und Scrollbar
+
+- **Rahmen:** Einheitlich 1-px-`outline` rundum. Kein dickerer schwarzer
+  Accent-Strich oben, kein dickerer linker Rand, keine zusätzliche untere
+  Trennlinie an der Auswahl.
+- **Schatten:** Nur unterhalb des Kastens (kein dunkler Saum an rechter/oberer
+  Kante des ersten Listenelements).
+- **Scrollbar:** Eckig, Dicke `max(8, 10·s)`, in jedem Theme deutlich sichtbar
+  mit sichtbarem Kanal (`scrollTrack`) und Kontrast-Daumen (`scrollThumb`:
+  hell auf dunklen Themes, dunkel auf Atari; Ruhe 90 %, Hover/Drag 100 %).
+
+### 14.5 Interaktion
+
+- Hover/Klick auf einen Ordner öffnet das Untermenü rechts; die linke Liste
+  bleibt dabei stehen.
+- **Großzügiges Verlassen:** Beim Zurückwandern in die Hauptliste (z. B. um
+  einen anderen Eintrag/Ordner zu wählen) wird das Untermenü nicht sofort
+  geschlossen. Karenzzeit `320 ms` plus `32-px`-Toleranzzone um Panel und
+  Untermenü; erst außerhalb davon klappt das Untermenü per Hover zu.
+- Klick außerhalb des Panels oder Esc schließt das Menü; ein geöffnetes
+  Kontextmenü friert das Hover-Einklappen ein.
+- Mod-Matrix-Quelle/-Ziel und IR nutzen denselben Browser (keine nativen Menüs).
+  Das Zielmenü öffnet unterhalb des Dropdowns, gekappt auf den verfügbaren
+  Platz mit Scrollbar.
+
+---
+
+## 15. Änderungsregeln für dieses Dokument
 
 1. Eine neue Regel braucht ein Beispiel und eine Abnahme.
 2. Eine neue Ausnahme braucht einen Eintrag in §5.4 und einen Beschluss.

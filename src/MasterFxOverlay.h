@@ -131,6 +131,11 @@ public:
         irBox.setSelectedId(1, juce::dontSendNotification);
         setComboTextFont(irBox, 13.0f);
         irBox.onChange = [] { /* reserved for IR selection */ };
+        irBox.onShowPopup = [this]
+        {
+            if (onShowIrMenu != nullptr)
+                onShowIrMenu();
+        };
         panel.addAndMakeVisible(irBox);
 
         irPreDelay = addKnob(state, "irPreDelay", "Pre Delay");
@@ -219,6 +224,25 @@ public:
     }
 
     std::function<void()> onClose;
+    std::function<void()> onShowIrMenu;
+
+    juce::Rectangle<int> irComboAreaIn(const juce::Component& owner) const
+    {
+        return owner.getLocalArea(&irBox, irBox.getLocalBounds());
+    }
+
+    int selectedIrIndex() const { return juce::jmax(0, irBox.getSelectedId() - 1); }
+    void selectIrIndex(int index)
+    {
+        irBox.setSelectedId(index + 1, juce::dontSendNotification);
+    }
+    int irItemCount() const { return irBox.getNumItems(); }
+    juce::String irItemText(int index) const
+    {
+        return juce::isPositiveAndBelow(index, irBox.getNumItems())
+                   ? irBox.getItemText(index)
+                   : juce::String();
+    }
 
     // Matches the settings overlay's "show values while dragging" switch.
     void setValuesEnabled(bool shouldShow)
@@ -572,7 +596,7 @@ private:
     juce::Label flutterCaption;
     juce::Label irLabel;
     juce::Label ipsCaption;
-    juce::ComboBox irBox;
+    PresetComboBox irBox;
 
     std::vector<std::unique_ptr<MacroSixKnob>> knobs;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>>

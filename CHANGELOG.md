@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.4.0 - 2026-12-15
+
+### Master FX
+
+- Amp Volume sättigt ab 0 dB: Oberhalb von 0 dB wird die Eingangsstufe
+  zunehmend weich über eine normierte, leicht asymmetrische tanh-Kennlinie
+  komprimiert und fügt so die 2. Harmonische hinzu; ein 25-Hz-DC-Blocker pro
+  Kanal entfernt den dabei entstehenden Gleichanteil. Bei ≤ 0 dB bleibt der
+  bisherige lineare Pfad bit-transparent. Der Ring am Regler zeigt den
+  Sättigungsbereich ab 0 dB; auf hellen Themes dunkelt er nach Schwarz, auf
+  dunklen Themes invertiert er nach Hell ab.
+
+### UI
+
+- Drehregler: Bei Amp Volume wird auch die 0-dB-Stellung (Gain 1.0, Mitte)
+  wie die Wert-0-Markierung auf `#686868` abgedimmt.
+- Dropdown- und Menüsystem vereinheitlicht: Preset, Filter, OSC-Modell,
+  Choice, IR sowie Mod-Matrix-Quelle/-Ziel nutzen denselben themefarbenen
+  Browser ohne Listen-Überschrift. Native Kontextmenüs bleiben unabhängig von
+  der Fill-Brightness lesbar. Alle Regeln (Breite, 2×-Obergrenze inkl.
+  Step-Buttons, gleiche Spaltenbreiten, feste Position/Höhe der Hauptliste,
+  unabhängig nach unten wachsende Untermenü-Spalte mit transparenter Fläche
+  darunter, kompakte Listen ohne Weißabstand, einzeilige OSC-Beschreibung mit
+  Ellipse, Scrollbar-Kontrast, großzügige Hover-Karenz) stehen in
+  `docs/design-system.md`, Abschnitt 14.
+- Ausgewählte Zeilen markieren nur noch Zeilen-Wash und Haken (kein Accent-
+  Balken links, keine untere Trennlinie, kein dickerer Rahmen oben/rechts);
+  im OSC-Menü sitzt der Haken in der Namenszeile.
+- Scrollbars in Popups sind in jedem Theme deutlich kontrastreicher (heller
+  Daumen auf dunklen Themes, dunkler Daumen auf Atari) und breiter.
+- LFO Free: Der Free-Button schaltet nicht mehr zwangsweise auf einen Mono-LFO.
+  Im Poly-Modus bleiben pro Stimme eigene LFOs aktiv, laufen frei mit einem
+  kleinen Phasenversatz zueinander und werden beim Einschalten von Free sofort
+  versetzt.
+
 ## 1.3.0 - 2026-12-15
 
 ### Performance

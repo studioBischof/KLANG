@@ -607,6 +607,8 @@ private:
     float lastAuxAttack = -1.0f, lastAuxDecay = -1.0f;
     float lastAuxSustain = -1.0f, lastAuxRelease = -1.0f;
 
+    bool lastLfoFreeState = false;
+    bool lastLfo2FreeState = false;
     double globalLfoPhase = 0.0;
     float globalLfoRandom = 0.0f;
     float globalLfoRandomPrevious = 0.0f;

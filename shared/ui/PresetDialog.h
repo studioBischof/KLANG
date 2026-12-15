@@ -283,7 +283,8 @@ public:
         }
 
         auto& lf = squareLookAndFeel();
-        lf.setColour(juce::PopupMenu::backgroundColourId, control);
+        lf.setColour(juce::PopupMenu::backgroundColourId,
+                     polytheme::roles::menuFill());
         lf.setColour(juce::PopupMenu::textColourId, text);
         lf.setColour(juce::PopupMenu::highlightedBackgroundColourId,
                      polytheme::roles::accentSubtle());

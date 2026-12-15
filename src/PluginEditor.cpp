@@ -846,6 +846,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     {
         if (masterFxOverlay != nullptr)
         {
+            closeBrowserPopups();
             processor.apvts.state.setProperty("masterFxOpen", true, nullptr);
             masterFxOverlay->setBounds(getLocalBounds());
             masterFxOverlay->setVisible(true);
@@ -967,126 +968,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                         param->convertTo0to1((float)idx));
             };
 
-            combo.onShowPopup = [this, &combo, param, parameterId]
+            combo.onShowPopup = [this, &combo, parameterId]
             {
-                const auto items = param->getAllValueStrings();
-                const int selectedIndex = param->getIndex();
-
-                const bool isDest = parameterId.endsWith("Dest");
-                const auto family = modelcatalog::familyOf(
-                    (int) processor.apvts.getRawParameterValue("shape")->load());
-                const auto oscTitle = juce::String(modelcatalog::familyTitle(family));
-
-                const auto leafOf = [](const juce::String& full)
-                {
-                    return full.contains("/")
-                               ? full.fromFirstOccurrenceOf("/", false, false)
-                               : full;
-                };
-
-                const auto hiddenDest = [isDest, family](const juce::String& full)
-                {
-                    if (! isDest || ! full.startsWith("Osc/"))
-                        return false;
-
-                    const auto leaf = full.fromFirstOccurrenceOf("/", false, false);
-
-                    if (family == OscFamily::Braids)
-                        return leaf == "Harmonics" || leaf == "Morph";
-
-                    return leaf == "Coarse" || leaf == "Color" || leaf == "FM";
-                };
-
-                juce::PopupMenu menu;
-                menu.setLookAndFeel(&combo.getLookAndFeel());
-
-                struct Group
-                {
-                    juce::String name;
-                    std::vector<std::pair<juce::String, int>> items;
-                };
-
-                std::vector<Group> groups;
-                std::vector<std::pair<juce::String, int>> flatItems;
-
-                for (int j = 0; j < items.size(); ++j)
-                {
-                    const auto full = items[j];
-
-                    if (hiddenDest(full))
-                        continue;
-
-                    // "None" (and any other flat entry) stays at the top level.
-                    if (! full.contains("/"))
-                    {
-                        flatItems.emplace_back(full, j + 1);
-                        continue;
-                    }
-
-                    auto section = full.upToFirstOccurrenceOf("/", false, false);
-
-                    if (isDest && section == "Osc")
-                        section = oscTitle;
-
-                    const auto leaf = leafOf(full);
-
-                    auto it = std::find_if(
-                        groups.begin(), groups.end(),
-                        [&section](const Group& g) { return g.name == section; });
-
-                    if (it == groups.end())
-                    {
-                        groups.push_back({ section, {} });
-                        it = groups.end() - 1;
-                    }
-
-                    it->items.emplace_back(leaf, j + 1);
-                }
-
-                auto byName = [](const auto& a, const auto& b)
-                {
-                    return a.first.compareIgnoreCase(b.first) < 0;
-                };
-
-                // Keep the table order: "None" first, then Osc, Filter, Env,
-                // LFO, Seq, Level, Matrix, Tape. Sorting here would move the
-                // family-named OSC folder around between families.
-                (void) byName;
-
-                for (const auto& item : flatItems)
-                    menu.addItem(item.second, item.first, true,
-                                 item.second == selectedIndex + 1);
-
-                for (auto& group : groups)
-                {
-                    juce::PopupMenu sub;
-                    sub.setLookAndFeel(&combo.getLookAndFeel());
-
-                    for (const auto& item : group.items)
-                        sub.addItem(item.second, item.first, true,
-                                    item.second == selectedIndex + 1);
-
-                    menu.addSubMenu(group.name, sub);
-                }
-
-                juce::Component::SafePointer<PresetComboBox> safeCombo(&combo);
-
-                menu.showMenuAsync(
-                    juce::PopupMenu::Options().withTargetComponent(&combo)
-                                              .withMinimumWidth(combo.getWidth()),
-                    [safeCombo](int result)
-                    {
-                        if (safeCombo == nullptr)
-                            return;
-
-                        // The custom popup bypasses ComboBox::showPopup(), so
-                        // the menu-active flag has to be reset manually.
-                        if (result > 0)
-                            safeCombo->setSelectedId(result,
-                                                     juce::sendNotificationSync);
-
-                        safeCombo->hidePopup();
-                    });
+                showModMenu(combo, parameterId);
             };
 
             attachment = std::make_unique<juce::ParameterAttachment>(
@@ -1456,9 +1340,13 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     {
         processor.apvts.state.setProperty("masterFxOpen", false, nullptr);
 
+        if (irBrowser != nullptr && irBrowser->isVisible())
+            irBrowser->close();
+
         if (masterFxOverlay != nullptr)
             masterFxOverlay->setVisible(false);
     };
+    masterFxOverlay->onShowIrMenu = [this] { showIrMenu(); };
     addChildComponent(*masterFxOverlay);
     masterFxOverlay->setVisible(false);
 
@@ -1813,6 +1701,12 @@ void MacroSixEditor::applyTheme()
     if (choiceBrowser != nullptr)
         choiceBrowser->applyTheme();
 
+    if (modBrowser != nullptr)
+        modBrowser->applyTheme();
+
+    if (irBrowser != nullptr)
+        irBrowser->applyTheme();
+
     // Role-specific label colours.
     titleLabel.setColour(juce::Label::textColourId, text);
     subtitleLabel.setColour(juce::Label::textColourId, dimText);
@@ -1850,9 +1744,9 @@ void MacroSixEditor::applyTheme()
     lf.setColour(juce::ComboBox::backgroundColourId, control);
     lf.setColour(juce::ComboBox::outlineColourId, outline);
     lf.setColour(juce::ComboBox::arrowColourId, accent);
-    // Menus use the control surface colour rather than the darker panel, so
-    // they sit at the same brightness as the combo fields and buttons.
-    lf.setColour(juce::PopupMenu::backgroundColourId, control);
+    // Native context menus keep the plain palette fill, unaffected by the
+    // fill brightness styling, so they stay readable on every theme.
+    lf.setColour(juce::PopupMenu::backgroundColourId, roles::menuFill());
     lf.setColour(juce::PopupMenu::textColourId, text);
     lf.setColour(juce::PopupMenu::highlightedBackgroundColourId,
                  roles::accentSubtle());
@@ -2206,8 +2100,7 @@ void MacroSixEditor::showPresetMenu()
     if (presetBrowser != nullptr && presetBrowser->isVisible())
         return;
 
-    if (choiceBrowser != nullptr && choiceBrowser->isVisible())
-        choiceBrowser->close();
+    closeBrowserPopups();
 
     if (presetBrowser == nullptr)
     {
@@ -2358,8 +2251,7 @@ void MacroSixEditor::showFilterMenu()
     if (filterBrowser != nullptr && filterBrowser->isVisible())
         return;
 
-    if (choiceBrowser != nullptr && choiceBrowser->isVisible())
-        choiceBrowser->close();
+    closeBrowserPopups();
 
     auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
         processor.apvts.getParameter("filterType"));
@@ -2391,8 +2283,17 @@ void MacroSixEditor::showFilterMenu()
                      (int) processor.apvts.getRawParameterValue("filterType")->load());
 
     auto& combo = filterTypeChoice->comboBox();
+    // Reference width for the menu includes the two step buttons belonging
+    // to the dropdown row in this section.
+    auto anchor = getLocalArea(&combo, combo.getLocalBounds());
+    anchor = anchor.getUnion(getLocalArea(
+        &filterTypeChoice->previousStepButton(),
+        filterTypeChoice->previousStepButton().getLocalBounds()));
+    anchor = anchor.getUnion(getLocalArea(
+        &filterTypeChoice->nextStepButton(),
+        filterTypeChoice->nextStepButton().getLocalBounds()));
     filterBrowser->open(polyui::buildFilterTree(choice->choices), selected,
-                        getLocalArea(&combo, combo.getLocalBounds()));
+                        anchor);
     filterBrowser->toFront(true);
 }
 
@@ -2404,14 +2305,7 @@ void MacroSixEditor::showModelMenu()
     if (modelBrowser != nullptr && modelBrowser->isVisible())
         return;
 
-    if (choiceBrowser != nullptr && choiceBrowser->isVisible())
-        choiceBrowser->close();
-
-    if (filterBrowser != nullptr && filterBrowser->isVisible())
-        filterBrowser->close();
-
-    if (presetBrowser != nullptr && presetBrowser->isVisible())
-        presetBrowser->close();
+    closeBrowserPopups();
 
     if (modelBrowser == nullptr)
     {
@@ -2442,8 +2336,14 @@ void MacroSixEditor::showModelMenu()
         juce::String(modelcatalog::familyName(family)).toUpperCase() + " MODELS";
 
     auto& combo = modelChoice->comboBox();
-    modelBrowser->open(buildModelTree(family), selected,
-                       getLocalArea(&combo, combo.getLocalBounds()));
+    // Reference width for the model menu includes the two model step buttons
+    // belonging to the dropdown row in the OSC section.
+    auto anchor = getLocalArea(&combo, combo.getLocalBounds());
+    anchor = anchor.getUnion(getLocalArea(
+        &prevModelButton, prevModelButton.getLocalBounds()));
+    anchor = anchor.getUnion(getLocalArea(
+        &nextModelButton, nextModelButton.getLocalBounds()));
+    modelBrowser->open(buildModelTree(family), selected, anchor);
     modelBrowser->toFront(true);
 }
 
@@ -2457,6 +2357,12 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
 
     if (choice == nullptr || choice->choices.isEmpty())
         return;
+
+    if (modBrowser != nullptr && modBrowser->isVisible())
+        modBrowser->close();
+
+    if (irBrowser != nullptr && irBrowser->isVisible())
+        irBrowser->close();
 
     if (filterBrowser != nullptr && filterBrowser->isVisible())
         filterBrowser->close();
@@ -2475,7 +2381,6 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
         choiceBrowser->emptyEntryText = "No options";
         choiceBrowser->emptyFolderText = "Empty folder";
         choiceBrowser->openFirstFolderIfUnselected = false;
-        choiceBrowser->setMinimumPanelWidth(280);
         choiceBrowser->onEntryChosen = [this](int id)
         {
             if (auto* parameter = processor.apvts.getParameter(choiceParamId))
@@ -2505,6 +2410,155 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
     choiceBrowser->open(tree, selected,
                         getLocalArea(&box, box.getLocalBounds()));
     choiceBrowser->toFront(true);
+}
+
+void MacroSixEditor::closeBrowserPopups()
+{
+    for (auto* browser : { presetBrowser.get(), filterBrowser.get(),
+                            modelBrowser.get(), choiceBrowser.get(),
+                            modBrowser.get(), irBrowser.get() })
+        if (browser != nullptr && browser->isVisible())
+            browser->close();
+}
+
+void MacroSixEditor::showModMenu(PresetComboBox& box,
+                                 const juce::String& parameterId)
+{
+    if (modBrowser != nullptr && modBrowser->isVisible())
+        return;
+
+    auto* param = dynamic_cast<juce::AudioParameterChoice*>(
+        processor.apvts.getParameter(parameterId));
+
+    if (param == nullptr)
+        return;
+
+    closeBrowserPopups();
+
+    const auto items = param->getAllValueStrings();
+    const int selectedIndex = param->getIndex();
+    const bool isDest = parameterId.endsWith("Dest");
+    const auto family = modelcatalog::familyOf(
+        (int) processor.apvts.getRawParameterValue("shape")->load());
+    const auto oscTitle = juce::String(modelcatalog::familyTitle(family));
+
+    const auto leafOf = [](const juce::String& full)
+    {
+        return full.contains("/")
+                   ? full.fromFirstOccurrenceOf("/", false, false)
+                   : full;
+    };
+
+    const auto hiddenDest = [isDest, family](const juce::String& full)
+    {
+        if (! isDest || ! full.startsWith("Osc/"))
+            return false;
+
+        const auto leaf = full.fromFirstOccurrenceOf("/", false, false);
+
+        if (family == OscFamily::Braids)
+            return leaf == "Harmonics" || leaf == "Morph";
+
+        return leaf == "Coarse" || leaf == "Color" || leaf == "FM";
+    };
+
+    polyui::BrowserFolderNode tree;
+
+    for (int j = 0; j < items.size(); ++j)
+    {
+        const auto full = items[j];
+
+        if (hiddenDest(full))
+            continue;
+
+        polyui::BrowserEntry entry;
+        entry.name = leafOf(full);
+        entry.id = j;
+
+        if (full.contains("/"))
+        {
+            auto section = full.upToFirstOccurrenceOf("/", false, false);
+
+            if (isDest && section == "Osc")
+                section = oscTitle;
+
+            auto& folder = tree.getOrCreateFolder(section, section);
+            entry.folder = folder.key;
+            folder.entries.push_back(std::move(entry));
+        }
+        else
+        {
+            entry.folder = {};
+            tree.entries.push_back(std::move(entry));
+        }
+    }
+
+    if (modBrowser == nullptr)
+    {
+        modBrowser = std::make_unique<BrowserPopup>();
+        modBrowser->emptyEntryText = "No options";
+        modBrowser->emptyFolderText = "Empty folder";
+        modBrowser->noFolderText = "Select a group";
+        modBrowser->openFirstFolderIfUnselected = false;
+        modBrowser->onEntryChosen = [this](int id)
+        {
+            if (modBrowserCombo != nullptr)
+            {
+                modBrowserCombo->setSelectedId(id + 1,
+                                               juce::sendNotificationSync);
+                modBrowserCombo->hidePopup();
+            }
+        };
+        addChildComponent(*modBrowser);
+    }
+
+    modBrowserParamId = parameterId;
+    modBrowserCombo = &box;
+    modBrowser->setBounds(getLocalBounds());
+    modBrowser->open(std::move(tree), selectedIndex,
+                     getLocalArea(&box, box.getLocalBounds()));
+    modBrowser->toFront(true);
+}
+
+void MacroSixEditor::showIrMenu()
+{
+    if (irBrowser != nullptr && irBrowser->isVisible())
+        return;
+
+    if (masterFxOverlay == nullptr)
+        return;
+
+    closeBrowserPopups();
+
+    if (irBrowser == nullptr)
+    {
+        irBrowser = std::make_unique<BrowserPopup>();
+        irBrowser->emptyEntryText = "No IRs";
+        irBrowser->emptyFolderText = "Empty folder";
+        irBrowser->noFolderText = "Select a folder";
+        irBrowser->openFirstFolderIfUnselected = false;
+        irBrowser->onEntryChosen = [this](int id)
+        {
+            if (masterFxOverlay != nullptr)
+                masterFxOverlay->selectIrIndex(id);
+        };
+        addChildComponent(*irBrowser);
+    }
+
+    polyui::BrowserFolderNode tree;
+
+    for (int i = 0; i < masterFxOverlay->irItemCount(); ++i)
+    {
+        polyui::BrowserEntry entry;
+        entry.name = masterFxOverlay->irItemText(i);
+        entry.id = i;
+        tree.entries.push_back(std::move(entry));
+    }
+
+    irBrowser->setBounds(getLocalBounds());
+    irBrowser->open(std::move(tree), masterFxOverlay->selectedIrIndex(),
+                    masterFxOverlay->irComboAreaIn(*this));
+    irBrowser->toFront(true);
 }
 
 void MacroSixEditor::stepFilterType(int delta)
@@ -4087,6 +4141,22 @@ void MacroSixEditor::resized()
             choiceBrowser->close();
 
         choiceBrowser->setBounds(getLocalBounds());
+    }
+
+    if (modBrowser != nullptr)
+    {
+        if (modBrowser->isVisible())
+            modBrowser->close();
+
+        modBrowser->setBounds(getLocalBounds());
+    }
+
+    if (irBrowser != nullptr)
+    {
+        if (irBrowser->isVisible())
+            irBrowser->close();
+
+        irBrowser->setBounds(getLocalBounds());
     }
 
     if (modelChoice != nullptr)

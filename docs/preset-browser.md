@@ -1,54 +1,70 @@
 # Preset-Browser-Popup
 
-Das Preset-Dropdown im Header öffnet kein natives `juce::PopupMenu` mehr,
-sondern ein eigenes, themebares **zweispaltiges Flyout**. Es übernimmt die
+Das Preset-Dropdown im Header öffnet kein natives `juce::PopupMenu`, sondern
+ein eigenes, themebares **zweispaltiges Flyout**. Es übernimmt die
 Ordnerstruktur aus `Documents/KLANG/Presets` und bleibt mit der flachen
 `presetFiles`-Liste des Editors synchron.
 
-Dieselbe Komponente (`polyui::BrowserPopup`) wird seit dem Filter-Menü-Update
-auch für das Filter-Typ-Dropdown verwendet; dort sind die „Ordner“ nur noch die
-Familien mit mehreren Filtervarianten (K35, OB-Xd, Cascade 24 dB). Einzelne
-Filter (Vintage Ladder, Diode, Xpander) stehen als direkte Root-Einträge.
-Root-Einträge, Ordner und Ordnerinhalte sind alphabetisch sortiert.
+Dieselbe Komponente (`polyui::BrowserPopup`) wird für **alle** Dropdown-Menüs
+verwendet: Preset, Filter-Typ, OSC-Modell, Choice-Dropdowns (inkl. Env Mode
+u. ä.), IR-Auswahl sowie Mod-Matrix-Quelle/-Ziel. Native `juce::PopupMenu`-
+Menüs gibt es nur noch als Kontextmenüs (z. B. Rename/Delete).
 
-Mittlerweile nutzen auch das OSC-Modellmenü, die Filter-Subtypes und die
-übrigen Choice-Dropdowns der Hauptseite denselben In-Editor-Browser. Das
-Modellmenü zeigt nur die Modelle der aktiven Familie (BRAIDS oder PLAITS,
-jeweils mit Beschreibung); die Familie wird bewusst über den
-BRAIDS-/PLAITS-Schalter gewechselt. Einfache Choices laufen als einspaltige
-Root-Liste. Untermenüs öffnen per Hover und schließen wieder, sobald kein
-Eintrag mehr gehovert wird; die Mod-Matrix und das Settings-Overlay sind noch
-native Menüs.
+Die verbindlichen Geometrie- und Interaktionsregeln stehen zentral in
+`docs/design-system.md`, Abschnitt 14. Dieses Dokument beschreibt die
+Umsetzung im Preset-Browser.
 
 ## Aufbau
 
-- **Linke Spalte** (ca. 42 % der Breite): die komplette Ordnerstruktur
-  (`Braids`, `Plaits`, bei Bedarf verschachtelt eingerückt) sowie die Presets,
-  die direkt im Bank-Root liegen (`Init`). Keine Presets aus Unterordnern.
-- **Rechte Spalte**: der Inhalt des links ausgewählten Ordners – zuerst seine
-  Presets, danach ggf. seine Unterordner als Zeilen. Eine Ebene reicht aktuell;
-  die Baumdaten erlauben aber beliebige Tiefe.
-- Beide Spalten haben eine Caption-Zeile (`PRESETS` links, Ordnername rechts),
-  eine Trennlinie in `outline` und einen eigenen, themefarbenen Scrollbalken.
+- **Linke Spalte (Hauptliste):** die komplette Ordnerstruktur (`Braids`,
+  `Plaits`, bei Bedarf verschachtelt eingerückt) sowie Presets direkt im
+  Bank-Root (`Init`). Keine Presets aus Unterordnern. Ihre Breite `W` ist die
+  Referenzbreite für alle weiteren Spalten.
+- **Rechte Spalte (Untermenü):** Inhalt des links ausgewählten Ordners — erst
+  dessen Presets, danach ggf. Unterordner als Zeilen. Sie öffnet als eigene
+  Spalte rechts mit exakt derselben Breite `W` (`2W − 1` inklusive 1-px-
+  Trennlinie) und darf unabhängig von der Hauptliste bis zum maximal
+  verfügbaren Platz nach unten wachsen; längere Inhalte scrollen.
+- Die Hauptliste behält ihre eigene Breite und Höhe. Die Fläche unterhalb der
+  Hauptliste neben einem höheren Untermenü bleibt transparent/ungemalt.
+- Keine Listen-Überschriften/Captions in Dropdowns. Auswahl wird nur über
+  Zeilen-Wash und Haken markiert (kein Accent-Balken, keine Trennlinie).
 
 Beim Öffnen wird der Ordner des aktuell geladenen Presets links markiert, seine
-Presetliste rechts aufgebaut und das aktuelle Preset (Accent-Balken + Häkchen)
-sichtbar gescrollt. Liegt das aktuelle Preset direkt im Root (`Init`) oder hat
-der aktuelle Filter keinen Ordner (Vintage Ladder, Diode, Xpander), bleibt die
-rechte Spalte zunächst geschlossen: Das Panel startet kompakt in
-Dropdown-Breite. Erst Hover (oder Klick) auf einen Ordner klappt die rechte
-Spalte auf und erweitert das Panel auf die Zweispaltenbreite (460 px).
+Presetliste rechts aufgebaut und das aktuelle Preset sichtbar gescrollt. Liegt
+das aktuelle Preset direkt im Root (`Init`) oder hat der aktuelle Filter keinen
+Ordner (Vintage Ladder, Diode, Xpander), bleibt die rechte Spalte zunächst
+geschlossen: Das Panel startet einspaltig in Breite `W`. Hover (oder Klick) auf
+einen Ordner klappt die rechte Spalte auf (`2W − 1`), ohne Position, Höhe oder
+Breite der linken Spalte zu verändern.
+
+### Breite und Position
+
+- `W` wird einmal beim Öffnen bestimmt aus: Breite der Dropdown-Zeile in der
+  Sektion (bei Filter/Modell inklusive der beiden `<`/`>`-Step-Buttons),
+  breitestem Label der linken Liste und breitestem Label, das in irgendeiner
+  rechten Spalte auftreten kann. Obergrenze: **maximal doppelte Breite der
+  Dropdown-Zeile**; bei Platzmangel werden beide Spalten gleichmäßig schmaler.
+- Das Menü beginnt bündig an der linken Kante des Dropdowns. Reicht der Platz
+  rechts für `2W − 1` nicht, wird es einmalig beim Öffnen nach links
+  verschoben. `x`, `y` und die linke Spaltenbreite ändern sich beim Öffnen/
+  Schließen eines Untermenüs nicht.
+- Bevorzugt öffnet das Menü **unterhalb** des Dropdowns (3 px Gap). Lange
+  Listen werden auf den verfügbaren Platz gekappt und scrollen, statt nach
+  oben umzuklappen; nur wenn unten kein nutzbarer Platz ist, öffnet es oben.
+- Höhe der Hauptliste = eigene Zeilen (`Zeilen × rowH + 4`), gedeckelt auf
+  470 px bzw. verfügbaren Platz; kein Weißabstand unter der letzten Zeile.
 
 ## Dateien
 
 - `src/BrowserPopup.h` (header-only): gemeinsames Datenmodell, Baumaufbau und
-  die Popup-Komponente für **Preset- und Filter-Menü**.
-- `src/PluginEditor.h`: Member `presetBrowser` und `filterBrowser`, Include.
-- `src/PluginEditor.cpp`: `MacroSixEditor::showPresetMenu()` und
-  `showFilterMenu()` bauen den jeweiligen Baum und öffnen das Overlay;
-  `applyTheme()` aktualisiert es. Ein Sichtbarkeits-Guard verhindert doppeltes
-  Öffnen, weil die ComboBox das Popup sowohl asynchron aus `mouseDown` als auch
-  direkt aus `mouseUp` anstößt.
+  die Popup-Komponente.
+- `src/PluginEditor.h`: Browser-Member (`presetBrowser`, `filterBrowser`,
+  `modelBrowser`, `choiceBrowser`, `modBrowser`, `irBrowser`), Include.
+- `src/PluginEditor.cpp`: `showPresetMenu()`, `showFilterMenu()`,
+  `showModelMenu()`, `showChoiceMenu()`, `showModMenu()`, `showIrMenu()` bauen
+  den jeweiligen Baum und öffnen das Overlay; `applyTheme()` aktualisiert alle.
+  Sichtbarkeits-Guards verhindern doppeltes Öffnen.
 
 ## Klassen und Datenmodell
 
@@ -68,33 +84,28 @@ Spalte auf und erweitert das Panel auf die Zweispaltenbreite (460 px).
 - `polyui::BrowserPopup`: Voll-Editor-Overlay mit zwei Viewports. `leftRows`
   enthält Root-Einträge und alle Ordner, `rightRows` den Inhalt von
   `selectedFolder`. Öffnen/Schließen, Ordnerwahl, Auswahl, Mausrad, Tastatur
-  und Hover-Aufklappen liegen hier. `leftHeaderTitle`, `emptyEntryText`,
-  `emptyFolderText`, `noFolderText` sowie `openFirstFolderIfUnselected`,
-  `rowHeightOverride` und `setRowFontSizes()` konfigurieren die Menüs
-  (Presets, Filter, Modell, Choices); `descriptionColour()` dunkelt die
-  Beschreibungszeile in dunklen Themes ab.
-- `polyui::PresetPopupScrollLookAndFeel`: eckiger Scrollbar-Daumen in `accent`.
+  und Hover-Aufklappen liegen hier. `emptyEntryText`, `emptyFolderText`,
+  `noFolderText`, `openFirstFolderIfUnselected`, `rowHeightOverride`,
+  `setMinimumPanelWidth` und `setRowFontSizes()` konfigurieren die Menüs;
+  `descriptionColour()` dunkelt die Beschreibungszeile in dunklen Themes ab.
+- `polyui::PresetPopupScrollLookAndFeel`: eckige Scrollbar mit sichtbarem
+  Kanal (`scrollTrack`) und Kontrast-Daumen (`scrollThumb`).
 
 ## Bedienung
 
 - **Hover auf einen Ordner** (links oder in der rechten Spalte) öffnet dessen
-  Inhalt sofort; das Panel erweitert sich dabei von Dropdown-Breite auf die
-  Zweispaltenbreite (460 px). Klick und Tastatur funktionieren weiterhin und
-  halten den Ordner explizit offen.
-- Verlässt die Maus das Untermenü **inklusive seiner Titelzeile**, schließt
-  es nach 140 ms Karenzzeit wieder; Breite und Höhe gehen auf die kompakte
-  linke Liste zurück. Die Karenz erlaubt das Wandern vom Ordner in die rechte
-  Spalte. Ein Root-Eintrag oder ein Klick auf einen Eintrag schließt das Popup
-  wie bisher.
+  Inhalt sofort rechts; die linke Liste bleibt in Breite und Position stehen.
+  Klick und Tastatur funktionieren weiterhin.
+- **Verlassen:** Beim Zurückwandern in die Hauptliste bleibt das Untermenü
+  offen (z. B. um einen anderen Eintrag/Ordner zu wählen). Außerhalb gilt eine
+  Karenzzeit von 320 ms plus 32-px-Toleranzzone um Panel und Untermenü; erst
+  außerhalb davon klappt das Untermenü zu.
 - Beim Öffnen wird der Ordner des aktuellen Eintrags links markiert und der
-  aktuelle Eintrag rechts mit Accent-Balken und Häkchen sichtbar gescrollt –
-  für Presets und Filter gleich.
+  aktuelle Eintrag rechts (Zeilen-Wash + Haken) sichtbar gescrollt.
 - Ordnernamen werden nur dann fett gezeichnet, wenn der aktuelle Eintrag in
-  diesem Ordner (oder einem Unterordner) liegt. Der gerade gehoverte Ordner
-  bleibt normal gewichtet, solange er nicht den aktiven Eintrag enthält.
-- Ohne gewählten Ordner bleibt die rechte Spalte geschlossen; die linke Liste
-  nutzt dann die volle Panelbreite. `openFirstFolderIfUnselected` ist für
-  Presets und Filter aus.
+  diesem Ordner (oder einem Unterordner) liegt.
+- Ohne gewählten Ordner bleibt die rechte Spalte geschlossen.
+  `openFirstFolderIfUnselected` ist für Presets und Filter aus.
 - Rechts gelistete Unterordner öffnen sich per Hover oder Klick in derselben
   Spalte; die linke Markierung wandert mit.
 - Pfeil hoch/runter bewegen die Auswahl in der aktiven Spalte, links/rechts
@@ -108,41 +119,35 @@ Spalte auf und erweitert das Panel auf die Zweispaltenbreite (460 px).
   Explorer. **Rename** benennt die Datei im selben Ordner um, fragt bei
   Namenskonflikten nach und aktualisiert die Auswahl, wenn das aktuelle Preset
   umbenannt wurde. **Delete Preset** fragt vor dem Löschen nach und verschiebt
-  die Datei in den offiziellen System-Papierkorb (`File::moveToTrash()`;
-  Windows-Mülleimer bzw. macOS-Trash). Schlägt das fehl, wird nichts gelöscht.
+  die Datei in den offiziellen System-Papierkorb (`File::moveToTrash()`).
 - Rechtsklick auf einen Ordner (linke oder rechte Spalte) bietet dieselben
   Aktionen für Ordner an (**Rename**, **Show in Explorer**, **Delete Folder**).
   Beim Umbenennen wird die Auswahl bzw. der Preset-Key des aktuellen Presets
   mitgezogen; Löschen fragt mit **Confirm** / **Cancel** nach und verschiebt
   den kompletten Ordner in den System-Papierkorb. Der Bank-Root ist geschützt.
-- Während das Rechtsklick-Menü offen ist, bleibt der Preset-Browser samt
-  rechter Spalte stehen; Hover-Einklappen ist so lange ausgesetzt. Die
-  rechtsgeklickte Zeile bleibt dabei sichtbar ausgewählt und gehovert, auch
-  wenn der Mauszeiger auf dem Kontextmenü liegt. Danach schließt sich das
+- Während das Rechtsklick-Menü offen ist, bleibt der Browser samt rechter
+  Spalte stehen; Hover-Einklappen ist ausgesetzt. Danach schließt sich das
   Preset-Menü erst, wenn die Maus den gesamten Menübereich verlässt.
-- Die **Breite** ist im zugeklappten Zustand die Dropdown-Breite (mind. 200 px)
-  und wächst beim Öffnen eines Ordners auf 460 px. Die **Höhe** folgt den
-  sichtbaren Zeilen und schrumpft beim Schließen des Untermenüs wieder (max.
-  470 px, danach scrollt die Liste).
 
 ## Modell- und Choice-Menüs
 
 - Das OSC-Modellmenü nutzt denselben Browser, zeigt aber nur die Modelle der
-  aktiven Familie (Braids oder Plaits) mit Name + Beschreibung (16 pt,
-  Zeilenhöhe 44 px, Breite 420 px). Die Familie wird bewusst über den
-  BRAIDS-/PLAITS-Schalter gewechselt.
+  aktiven Familie (Braids oder Plaits) mit Name + einzeiligem, bei Bedarf
+  abgeschnittenem Beschreibungstext (16 pt, Zeilenhöhe 44 px, max. doppelte
+  Breite der Dropdown-Zeile inkl. Step-Buttons). Der Haken sitzt in der
+  Namenszeile.
 - Filter-Subtypes und die übrigen Choice-Dropdowns der Hauptseite laufen als
-  einspaltige Root-Liste (Breite 280 px) im selben Overlay.
-- Mod-Matrix und Settings-Overlay sind noch native Menüs.
+  einspaltige Root-Liste im selben Overlay; Breite = max. aus Dropdownbreite
+  und benötigter Labelbreite (keine festen Mindestbreiten).
+- Mod-Matrix-Quelle/-Ziel und IR nutzen denselben Browser. Das IR-Menü ist
+  ohne künstliche Mindesthöhe kompakt und endet direkt an der Rahmenkante.
 
 ## Theme
 
 Alle Farben werden beim Zeichnen aus den `polytheme`-Globals gelesen
 (`background`, `control`, `text`, `dimText`, `accent`, `outline`). Ein
 Theme-Wechsel benötigt daher nur `applyTheme()` → `repaint()`; Dark, Inverse,
-Atari und Video folgen automatisch. Die Trennlinie zwischen zwei ausgewählten
-Zeilen nutzt bewusst `outline`, damit sie auch im hellen Atari-Theme sichtbar
-ist.
+Atari und Video folgen automatisch.
 
 ## Save As mit Ordnerwahl
 
@@ -162,4 +167,5 @@ ist.
 
 Neue Einträge oder Metadaten gehören in `buildPresetTree()` /
 `buildFilterTree()` und `BrowserEntry`; die Zeichnung erfolgt zentral in
-`BrowserPopup::paintColumn()`.
+`BrowserPopup::paintColumn()`. Neue Dropdown-Menüs verwenden `BrowserPopup`
+mit denselben Regeln aus `docs/design-system.md`, Abschnitt 14.

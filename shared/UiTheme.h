@@ -310,12 +310,15 @@ inline float backdropBrightness = 1.0f;
 inline float backdropBaseValue = 1.0f;
 inline float backdropTintHue = -1.0f;
 inline float backdropSaturation = 0.35f;
+// Popup menu surface: the palette control fill without the fill brightness
+// adjustment, so menus stay readable when the text/fill brightness is lowered.
+inline juce::Colour menuSurface { 0xff2a2e36 };
 
-// Applies the font/line tint and brightness to a palette colour. Hue and
-// saturation are changed, the value is kept so dark lines stay dark. Pure
-// black (Atari text/outlines) is lifted to a dark tint instead of staying
-// black, so the colour is visible there too.
-inline juce::Colour stylizeTextColour(juce::Colour colour)
+// Applies only the font/line tint to a palette colour. Hue and saturation are
+// changed, the value is kept so dark lines stay dark. Pure black (Atari
+// text/outlines) is lifted to a dark tint instead of staying black, so the
+// colour is visible there too.
+inline juce::Colour stylizeStrokeColour(juce::Colour colour)
 {
     if (textTintHue >= 0.0f)
     {
@@ -330,7 +333,13 @@ inline juce::Colour stylizeTextColour(juce::Colour colour)
             value, colour.getAlpha());
     }
 
-    return colour.withMultipliedBrightness(
+    return colour;
+}
+
+// Applies the font/line tint and brightness to a palette colour.
+inline juce::Colour stylizeTextColour(juce::Colour colour)
+{
+    return stylizeStrokeColour(colour).withMultipliedBrightness(
         juce::jlimit(0.4f, 1.6f, textBrightness));
 }
 
@@ -472,6 +481,7 @@ inline void applyPalette(int index)
     dimText = stylizeTextColour(p.dimText);
     accent = stylizeTextColour(p.accent);
     outline = stylizeTextColour(p.outline);
+    menuSurface = stylizeStrokeColour(p.control);
     activeTheme = styling;
     atariLook = activeTheme == 2;
     videoBackground = selected == themeVideo;
@@ -523,9 +533,21 @@ inline juce::Colour scrim()          { return juce::Colours::black.withAlpha(0.6
 inline juce::Colour shadow()         { return juce::Colours::black.withAlpha(0.35f); }
 inline juce::Colour backdropWash()   { return page().withAlpha(0.62f); }
 
-// Saturation ring gradient.
-inline juce::Colour ringTransparent() { return juce::Colour(0x00ffffff); }
-inline juce::Colour ringDark()        { return juce::Colour(0xff0a0a0a); }
+// Saturation ring gradient: transparent at 0 dB, then fading towards the
+// theme's contrast ink. Light themes (Atari) darken towards black; dark themes
+// invert the direction and fade towards a light ink so the ring stays visible.
+inline juce::Colour ringInk()
+{
+    if (background.getPerceivedBrightness() < 0.5f)
+        return stylizeTextColour(juce::Colour(0xfff2f2f2));
+
+    return juce::Colour(0xff0a0a0a);
+}
+
+inline juce::Colour ringTransparent() { return ringInk().withAlpha(0.0f); }
+
+// Native popup menus keep the palette fill, unaffected by fill brightness.
+inline juce::Colour menuFill() { return polytheme::menuSurface; }
 
 // Highlighted rotary fill (amp volume).
 inline juce::Colour controlHighlight()
@@ -572,10 +594,23 @@ inline juce::Colour sliderMarker(juce::Slider& slider)
     return slider.findColour(juce::Slider::textBoxTextColourId).withAlpha(0.8f);
 }
 
+inline juce::Colour scrollTrack()
+{
+    return background.getPerceivedBrightness() < 0.5f
+               ? juce::Colours::white.withAlpha(0.16f)
+               : juce::Colours::black.withAlpha(0.14f);
+}
+
+// High-contrast scrollbar thumb: light on dark themes, dark on the bright
+// Atari theme, so it is clearly visible in every theme.
 inline juce::Colour scrollThumb(bool hovering, bool dragging)
 {
-    const float alpha = dragging ? 0.85f : (hovering ? 0.65f : 0.38f);
-    return accentInk().withAlpha(alpha);
+    const auto ink =
+        background.getPerceivedBrightness() < 0.5f
+            ? stylizeTextColour(juce::Colour(0xfff2f2f2))
+            : juce::Colour(0xff101010);
+    const float alpha = (dragging || hovering) ? 1.0f : 0.90f;
+    return ink.withAlpha(alpha);
 }
 
 // Level meter: Atari uses the slider fill grey instead of black.
@@ -736,15 +771,17 @@ public:
                           float rotaryEndAngle, juce::Slider& slider) override
     {
         const auto bounds = juce::Rectangle<int>(x, y, width, height).toFloat();
+
+        // Controls with a saturation ring reserve room for the arc outside the
+        // knob outline so it stays visible inside the slider bounds.
+        const bool hasSatRing = slider.getProperties().contains("polySatStart");
         const float radius =
-            juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.5f - 1.5f;
+            juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.5f
+            - (hasSatRing ? 5.0f : 1.5f);
 
         if (radius <= 0.0f)
             return;
 
-        // Controls with a saturation ring keep the normal knob size; the arc
-        // sits clearly outside the knob outline in the slider's margin.
-        const bool hasSatRing = slider.getProperties().contains("polySatStart");
         const float circleRadius = radius;
 
         const auto centre = bounds.getCentre();
@@ -786,16 +823,21 @@ public:
 
         // At the native zero position (centre for bipolar controls, left/end
         // for unipolar controls) the value marker is dimmed; the circle outline
-        // keeps its normal colour.
-        const bool atZero = std::abs(slider.getValue()) <= 1.0e-6;
+        // keeps its normal colour. Controls whose neutral value is not zero
+        // (Amp Volume: 0 dB = gain 1.0 in the centre) can mark it via
+        // "polyZeroValue".
+        const double zeroValue =
+            slider.getProperties().contains("polyZeroValue")
+                ? (double) slider.getProperties()["polyZeroValue"]
+                : 0.0;
+        const bool atZero = std::abs(slider.getValue() - zeroValue) <= 1.0e-6;
         g.setColour(atZero ? juce::Colour(0xff686868) : accent);
         g.drawLine(juce::Line<float>(from, to), 2.5f);
 
         // Saturation ring: controls that mark a threshold (currently Amp
-        // Volume) get a thin arc just outside the knob outline. It starts a
-        // little after the threshold and ends a little before the maximum, so
-        // it reads as a shorter arc on the right side, fading from light grey
-        // to near black.
+        // Volume) get a thin arc just outside the knob outline. It starts at
+        // the 0 dB threshold and ends a little before the maximum, fading from
+        // transparent to the theme's contrast ink.
         if (hasSatRing)
         {
             const auto startValue =
@@ -809,10 +851,9 @@ public:
                     0.0f, 1.0f, (startValue - minValue) / (maxValue - minValue));
 
                 // The arc starts exactly at the saturation threshold (12
-                // o'clock) fully transparent and fades to near black towards
-                // the end. Near the start it lies slightly outside the slider
-                // bounds, but is invisible there because the colour is
-                // transparent.
+                // o'clock) fully transparent and fades towards the theme ink.
+                // Near the start it lies slightly outside the slider bounds,
+                // but is invisible there because the colour is transparent.
                 constexpr float arcEndT = 0.97f;
                 const float tStart = t0;
                 const float tEnd = arcEndT;
@@ -828,8 +869,8 @@ public:
                     const float arcStart = angleAt(tStart);
                     const float arcEnd = angleAt(tEnd);
                     const float ringRadius = circleRadius + 3.5f;
-                    const auto transparentWhite = roles::ringTransparent();
-                    const auto darkBlack = roles::ringDark();
+                    const auto ringFade = roles::ringTransparent();
+                    const auto ringInk = roles::ringInk();
 
                     constexpr int segments = 48;
 
@@ -840,8 +881,8 @@ public:
                         const float angle0 = arcStart + p0 * (arcEnd - arcStart);
                         const float angle1 = arcStart + p1 * (arcEnd - arcStart);
 
-                        g.setColour(transparentWhite.interpolatedWith(
-                            darkBlack, (p0 + p1) * 0.5f));
+                        g.setColour(ringFade.interpolatedWith(
+                            ringInk, (p0 + p1) * 0.5f));
 
                         const juce::Point<float> arcFrom(
                             centre.x + std::sin(angle0) * ringRadius,

@@ -153,6 +153,9 @@ private:
     void showFilterMenu();
     void showModelMenu();
     void showChoiceMenu(ModelComboBox& box);
+    void showModMenu(PresetComboBox& box, const juce::String& parameterId);
+    void showIrMenu();
+    void closeBrowserPopups();
     void stepFilterType(int delta);
     void loadPreset(const juce::File& file);
     void applyPresetLoad(const juce::File& file, const juce::ValueTree& state,
@@ -310,7 +313,11 @@ private:
     std::unique_ptr<BrowserPopup> filterBrowser;
     std::unique_ptr<BrowserPopup> modelBrowser;
     std::unique_ptr<BrowserPopup> choiceBrowser;
+    std::unique_ptr<BrowserPopup> modBrowser;
+    std::unique_ptr<BrowserPopup> irBrowser;
     juce::String choiceParamId;
+    juce::String modBrowserParamId;
+    juce::Component::SafePointer<PresetComboBox> modBrowserCombo;
     MacroSixChoice* filterTypeChoice = nullptr;
     MacroSixKnob* masterVolume = nullptr;
     std::unique_ptr<GuiSettingsOverlay> settingsOverlay;

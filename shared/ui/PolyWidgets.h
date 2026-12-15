@@ -307,6 +307,11 @@ public:
             {
                 // Fine drag follows the perceived gain, not the linear value.
                 slider.setNormalisedDisplay(true);
+                // 0 dB sits at gain 1.0 in the middle: dim the marker there
+                // like the zero markers on bipolar controls. Saturation starts
+                // at the same point and fades towards the theme ink.
+                slider.getProperties().set("polyZeroValue", 1.0);
+                slider.getProperties().set("polySatStart", 1.0f);
             }
             else if (paramID == "detune")
             {
@@ -1090,6 +1095,8 @@ public:
         resized();
     }
     juce::Component& comboBox() { return box; }
+    juce::Component& previousStepButton() { return prevButton; }
+    juce::Component& nextStepButton() { return nextButton; }
     void setLabelVisible(bool shouldBeVisible)
     {
         showLabel = shouldBeVisible;
