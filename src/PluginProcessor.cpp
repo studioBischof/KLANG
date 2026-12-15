@@ -216,7 +216,7 @@ inline juce::String modSortName(const ModEntry& entry)
                                      : juce::String(entry.name);
 }
 
-constexpr int kModSourceCount = 16;
+constexpr int kModSourceCount = 17;
 // Number of destination choices. The choice index is mapped to the stable
 // destination id via modDestChoiceIds(); ids never move, the visible order is
 // fixed and grouped by section.
@@ -291,7 +291,7 @@ const std::vector<ModEntry>& sortedModSources()
             { "None", 0 }, { "Ctrl/AT", 1, "AT" },
             { "Env/ENV Amp", 2, "ENV A" }, { "Env/ENV Filter", 3, "ENV F" },
             { "LFO/LFO1", 4, "LFO1" }, { "Ctrl/MODW", 5, "MODW" },
-            { "Rand/RAND", 6, "RAND" }, { "Seq/SEQ", 7, "SEQ" },
+            { "Rand/RAND+-", 6, "RAND" }, { "Seq/SEQ", 7, "SEQ" },
             { "Seq/SEQ T", 8, "SEQ T" }, { "Ctrl/VEL", 9, "VEL" },
             { "LFO/LFO2", 10, "LFO2" }, { "Env/ENV AUX", 11, "ENV AUX" },
             // Appended at the end of the choice list so existing source
@@ -299,7 +299,9 @@ const std::vector<ModEntry>& sortedModSources()
             { "LFO/LFO1/2", 12, "Zz/LFO1/2" },
             { "LFO/LFO1/4", 13, "Zz/LFO1/4" },
             { "LFO/LFO2/2", 14, "Zz/LFO2/2" },
-            { "LFO/LFO2/4", 15, "Zz/LFO2/4" }
+            { "LFO/LFO2/4", 15, "Zz/LFO2/4" },
+            // Unipolar version of RAND using the same per-note random value.
+            { "Rand/RAND+", 16, "Zz/RAND+" }
         };
 
         std::sort(e.begin(), e.end(), [](const ModEntry& a, const ModEntry& b)
@@ -3669,8 +3671,11 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 case 5:     // MODW
                     sourceValue = modWheel;
                     break;
-                case 6:     // RAND
+                case 6:     // RAND+- (bipolar -1..+1)
                     sourceValue = v.random1Value;
+                    break;
+                case 16:    // RAND+ (same value mapped to 0..+1)
+                    sourceValue = v.random1Value * 0.5f + 0.5f;
                     break;
                 case 7:     // SEQ
                     sourceValue = seqValue;

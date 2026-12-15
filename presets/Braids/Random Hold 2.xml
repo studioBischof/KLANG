@@ -3,7 +3,10 @@
 <PARAMETERS preset="Braids/Random Hold 2.xml" uiLastBraidsModel="1" modMatrixOrder="14"
             levelPercentOrder="2" ladderOrder="2" lfoShapeOrder="2" lfoDivisionOrder="2"
             envModeOrder="3" oscTriggerOrder="2" filterTypeOrder="2" harmonicsOrder="2"
-            timbreOrder="2" bipolarDefaultsFixed="2" irMixOrder="2">
+            timbreOrder="2" bipolarDefaultsFixed="2" irMixOrder="2" monitorOn="1"
+            monitorCurve0="0.0" monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0"
+            monitorScan1="30.0" monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="4.0"
+            monitorGlow2="0.0" monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0">
   <PARAM id="ampAttack" value="0.179999977350235"/>
   <PARAM id="ampDecay" value="1.0255622863769529"/>
   <PARAM id="ampRelease" value="0.745999813079834"/>
@@ -20,7 +23,7 @@
   <PARAM id="filterSubtype" value="0"/>
   <PARAM id="filterSustain" value="20"/>
   <PARAM id="filterType" value="0"/>
-  <PARAM id="gain" value="-5.3999977111816406"/>
+  <PARAM id="gain" value="-3.799999237060547"/>
   <PARAM id="keytrack" value="0.71100008487701416"/>
   <PARAM id="ladderSubtype" value="0"/>
   <PARAM id="lfoAmount" value="56"/>
@@ -29,10 +32,10 @@
   <PARAM id="lfoMode" value="0"/>
   <PARAM id="lfoRate" value="4.3090004920959473"/>
   <PARAM id="lfoShape" value="5"/>
-  <PARAM id="mod1Amount" value="0"/>
+  <PARAM id="mod1Amount" value="100.0"/>
   <PARAM id="mod1Dest" value="12"/>
   <PARAM id="mod1Source" value="5"/>
-  <PARAM id="mod2Amount" value="0"/>
+  <PARAM id="mod2Amount" value="42.0"/>
   <PARAM id="mod2Dest" value="25"/>
   <PARAM id="mod2Source" value="5"/>
   <PARAM id="mod3Amount" value="0"/>
@@ -46,7 +49,7 @@
   <PARAM id="resonance" value="1"/>
   <PARAM id="scopePost" value="0"/>
   <PARAM id="shape" value="1"/>
-  <PARAM id="spread" value="0"/>
+  <PARAM id="spread" value="0.5"/>
   <PARAM id="stealMode" value="1"/>
   <PARAM id="timbre" value="0.29400002956390381"/>
   <PARAM id="velocityToCutoff" value="0.658000111579895"/>
@@ -109,7 +112,7 @@
   <PARAM id="lfoCurve" value="0"/>
   <PARAM id="lfoRound" value="0"/>
   <PARAM id="latchKill" value="0"/>
-  <PARAM id="scopeLfo" value="0"/>
+  <PARAM id="scopeLfo" value="1.0"/>
   <PARAM id="lfoSync" value="0"/>
   <PARAM id="lfoFree" value="0"/>
   <PARAM id="lfoDivision" value="9"/>
@@ -159,7 +162,7 @@
   <PARAM id="mod10Source" value="0"/>
   <PARAM id="mod10Dest" value="0"/>
   <PARAM id="mod10Amount" value="0"/>
-  <PARAM id="ampVolume" value="0.10000000149011611"/>
+  <PARAM id="ampVolume" value="0.2600000202655792"/>
   <PARAM id="glide" value="0"/>
   <PARAM id="glideAlways" value="0"/>
   <PARAM id="glideTime" value="0.10000000149011611"/>
@@ -179,4 +182,7 @@
   <PARAM id="seqStepOn5" value="1"/>
   <PARAM id="noiseLevel" value="1.0"/>
   <PARAM id="noiseTilt" value="1.0"/>
+  <PARAM id="xpanderSubtype" value="3.0"/>
+  <PARAM id="cascadeLpSubtype" value="0.0"/>
+  <PARAM id="cascadeSubtype" value="0.0"/>
 </PARAMETERS>

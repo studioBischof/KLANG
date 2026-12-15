@@ -384,7 +384,7 @@ Presets liegen als XML-Dateien in:
 - Latch (Default aus): hält gespielte Noten; Kill löscht den Latch-Speicher;
   "Kill Latch" ist als Automation-Parameter verfügbar (steigende Flanke)
 - Modmatrix: 10 × Source (None, Ctrl/AT, Env/ENV A, Env/ENV F, Env/ENV AUX,
-  LFO/LFO1, LFO/LFO2, Ctrl/MODW, Rand/RAND, Seq/SEQ, Seq/SEQ T, Ctrl/VEL,
+  LFO/LFO1, LFO/LFO2, Ctrl/MODW, Rand/RAND+-, Rand/RAND+, Seq/SEQ, Seq/SEQ T, Ctrl/VEL,
   LFO/LFO1/2, LFO/LFO1/4, LFO/LFO2/2, LFO/LFO2/4), Destination (None,
   Amp/Volume, Filter/Cutoff, Env/ENV A, Env/ENV AUX, Env/ENV F, Osc/Fine,
   Osc/Harmonics, LFO/LFO1Rate, LFO/LFO2Rate, Osc/Morph, Osc/Noise,

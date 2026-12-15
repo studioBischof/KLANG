@@ -916,7 +916,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         const auto file = selectedPresetFile();
 
         if (file.existsAsFile())
-            confirmOverwrite(file);
+            writePreset(file);
         else
             showSavePresetDialog();
     };
@@ -1380,7 +1380,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
         for (const char* name : { "textBrightness", "textSaturation",
                                   "textTint", "backdropBrightness",
-                                  "backdropSaturation", "backdropTint" })
+                                  "backdropSaturation", "backdropTint",
+                                  "monitorCurve", "monitorScan",
+                                  "monitorGlow" })
             processor.apvts.state.removeProperty(juce::String(name) + suffix,
                                                  nullptr);
 
@@ -2864,30 +2866,12 @@ void MacroSixEditor::showSavePresetDialog()
             return;
 
         const auto file = presetFolderFor(folderKey).getChildFile(name + ".xml");
-
-        if (file.existsAsFile())
-            confirmOverwrite(file);
-        else
-            writePreset(file);
+        writePreset(file);
     };
 
     presetDialog->setVisible(true);
     presetDialog->toFront(true);
     presetDialog->focusFirstControl();
-}
-
-void MacroSixEditor::confirmOverwrite(const juce::File& file)
-{
-    auto display = presetKey(file);
-
-    if (display.endsWithIgnoreCase(".xml"))
-        display = display.dropLastCharacters(4);
-
-    display = display.replace("/", " / ");
-
-    showPresetDialog("Overwrite \"" + display + "\"?",
-                     {}, {}, "Overwrite",
-                     [this, file](const juce::String&) { writePreset(file); });
 }
 
 void MacroSixEditor::showRenamePresetDialog(const juce::File& file)

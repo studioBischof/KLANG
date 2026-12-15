@@ -18,8 +18,21 @@
   mit Master-FX, ca. 37–43 % ohne Master-FX (inkl. IR-Bypass); Details und
   Messmethode in `docs/performance-optimization.md`.
 
+### Mod-Matrix
+
+- Quelle `RAND` heißt jetzt `RAND+-` (bipolar −1…+1); neue Quelle `RAND+`
+  (unipolar 0…+1) nutzt denselben pro Note gezogenen Zufallswert. Neuer
+  Source-Choice-Index am Listenende, bestehende Preset-Indizes bleiben stabil.
+
 ### UI
 
+- Drehregler: Die Wert-Strichmarkierung wird bei Wert 0 (Mittel- oder
+  Links-Nullposition) auf `#686868` abgedimmt; der Kreisrand bleibt unverändert.
+- Reset unter Themes setzt jetzt auch die CRT-Werte des aktuellen Themes
+  (`monitorCurve/Scan/Glow`) auf die Factory-Defaults zurück (fix für Inverse).
+- Preset **Save** und **Save As** überschreiben ohne zusätzliche
+  „Overwrite …?“-Sicherheitsabfrage; die normale Preset-Bestätigung beim
+  Umbenennen bleibt bestehen.
 - Mod-Matrix-Ziele: Die Sektion `Level` heißt jetzt `Amp` mit den Unterpunkten
   `Volume` und `Pan`; `LFO1Ramp`/`LFO2Ramp` heißen jetzt `LFO1Rate`/`LFO2Rate`
   (Choice-Indizes bleiben unverändert).
@@ -30,6 +43,9 @@
   abgeglichen und 13 Presets korrigiert (u. a. Feierabend mit
   LFO1 → Tape/Drive, Chip Cymbals, Harmonium, LFO_Plucks, Random Hold,
   Rings, Teenytiny, Telephone_Sines).
+- Weitere Preset-Anpassungen übernommen: High Modem Sounds, Ice Christals,
+  Random Hold, Random Hold 2, Rings, Rings Wow sowie neues Preset
+  `Feierabend Poly`.
 - Rechtsklick auf ein Preset oder einen Ordner im Preset-Browser öffnet ein
   themefarbenes Kontextmenü mit **Rename**, **Show in Explorer** und
   **Delete Preset** bzw. **Delete Folder**. Die angeklickte Zeile bleibt dabei

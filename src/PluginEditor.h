@@ -177,7 +177,6 @@ private:
                           const juce::String& initialName,
                           const juce::String& acceptText,
                           std::function<void(const juce::String&)> onAccept);
-    void confirmOverwrite(const juce::File& file);
 
     MacroSixAudioProcessor& processor;
 

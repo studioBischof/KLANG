@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMETERS preset="Rings.xml">
+<PARAMETERS preset="Braids/Rings.xml" monitorOn="1" monitorCurve0="0.0" monitorScan0="20.0"
+            monitorGlow0="15.0" monitorCurve1="0.0" monitorScan1="30.0" monitorGlow1="25.0"
+            monitorCurve2="0.0" monitorScan2="4.0" monitorGlow2="0.0" monitorCurve3="0.0"
+            monitorScan3="12.0" monitorGlow3="18.0" uiLastBraidsModel="13"
+            modMatrixOrder="14" levelPercentOrder="2" ladderOrder="2" lfoShapeOrder="2"
+            lfoDivisionOrder="2" envModeOrder="3" oscTriggerOrder="2" filterTypeOrder="2"
+            harmonicsOrder="2" timbreOrder="2" bipolarDefaultsFixed="2" irMixOrder="2"
+            modSlotCount="2">
   <PARAM id="shape" value="13"/>
   <PARAM id="timbre" value="1"/>
   <PARAM id="color" value="0.9"/>
@@ -39,10 +46,10 @@
   <PARAM id="envMode" value="1"/>
   <PARAM id="mod1Source" value="5"/>
   <PARAM id="mod1Dest" value="2"/>
-  <PARAM id="mod1Amount" value="0"/>
-  <PARAM id="mod2Source" value="0"/>
-  <PARAM id="mod2Dest" value="0"/>
-  <PARAM id="mod2Amount" value="0"/>
+  <PARAM id="mod1Amount" value="1.0"/>
+  <PARAM id="mod2Source" value="8.0"/>
+  <PARAM id="mod2Dest" value="17.0"/>
+  <PARAM id="mod2Amount" value="4.0"/>
   <PARAM id="mod3Source" value="0"/>
   <PARAM id="mod3Dest" value="0"/>
   <PARAM id="mod3Amount" value="0"/>
@@ -179,4 +186,7 @@
   <PARAM id="morph" value="0"/>
   <PARAM id="noiseLevel" value="0"/>
   <PARAM id="noiseTilt" value="0"/>
+  <PARAM id="xpanderSubtype" value="3.0"/>
+  <PARAM id="cascadeLpSubtype" value="0.0"/>
+  <PARAM id="cascadeSubtype" value="0.0"/>
 </PARAMETERS>

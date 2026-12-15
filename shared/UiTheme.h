@@ -784,7 +784,11 @@ public:
         const juce::Point<float> to(centre.x + std::sin(angle) * outer,
                                     centre.y - std::cos(angle) * outer);
 
-        g.setColour(accent);
+        // At the native zero position (centre for bipolar controls, left/end
+        // for unipolar controls) the value marker is dimmed; the circle outline
+        // keeps its normal colour.
+        const bool atZero = std::abs(slider.getValue()) <= 1.0e-6;
+        g.setColour(atZero ? juce::Colour(0xff686868) : accent);
         g.drawLine(juce::Line<float>(from, to), 2.5f);
 
         // Saturation ring: controls that mark a threshold (currently Amp

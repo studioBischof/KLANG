@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMETERS preset="Rings Wow.xml">
+<PARAMETERS preset="Braids/Rings Wow.xml" monitorOn="1" monitorCurve0="0.0"
+            monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0" monitorScan1="30.0"
+            monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="4.0" monitorGlow2="0.0"
+            monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0" modMatrixOrder="14"
+            levelPercentOrder="2" ladderOrder="2" lfoShapeOrder="2" lfoDivisionOrder="2"
+            envModeOrder="3" oscTriggerOrder="2" filterTypeOrder="2" harmonicsOrder="2"
+            timbreOrder="2" bipolarDefaultsFixed="2" irMixOrder="2">
   <PARAM id="shape" value="13"/>
   <PARAM id="timbre" value="1"/>
   <PARAM id="color" value="0.9"/>
@@ -24,7 +30,7 @@
   <PARAM id="ampAttack" value="0.00390625"/>
   <PARAM id="ampDecay" value="0.075842239066451836"/>
   <PARAM id="ampSustain" value="30"/>
-  <PARAM id="ampRelease" value="1.885420680046082"/>
+  <PARAM id="ampRelease" value="3.710424900054932"/>
   <PARAM id="lfoShape" value="0"/>
   <PARAM id="lfoMode" value="0"/>
   <PARAM id="scopePost" value="0"/>
@@ -179,4 +185,7 @@
   <PARAM id="morph" value="0"/>
   <PARAM id="noiseLevel" value="0"/>
   <PARAM id="noiseTilt" value="0"/>
+  <PARAM id="xpanderSubtype" value="3.0"/>
+  <PARAM id="cascadeLpSubtype" value="0.0"/>
+  <PARAM id="cascadeSubtype" value="0.0"/>
 </PARAMETERS>
