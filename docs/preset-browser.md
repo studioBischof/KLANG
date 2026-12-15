@@ -102,6 +102,24 @@ Spalte auf und erweitert das Panel auf die Zweispaltenbreite (460 px).
   Home/End springen an den Rand, Esc schließt.
 - Klick außerhalb des Panels und ein erneuter Klick auf das Dropdown schließen
   ebenfalls; für Presets ruft `onClosed` weiterhin `presetBox.hidePopup()`.
+- Rechtsklick auf ein Preset öffnet das Theme-Menü mit **Rename**, **Show in
+  Explorer** und **Delete Preset**. Der Rechtsklick lädt das Preset nicht.
+  **Show in Explorer** markiert die Preset-Datei per `File::revealToUser()` im
+  Explorer. **Rename** benennt die Datei im selben Ordner um, fragt bei
+  Namenskonflikten nach und aktualisiert die Auswahl, wenn das aktuelle Preset
+  umbenannt wurde. **Delete Preset** fragt vor dem Löschen nach und verschiebt
+  die Datei in den offiziellen System-Papierkorb (`File::moveToTrash()`;
+  Windows-Mülleimer bzw. macOS-Trash). Schlägt das fehl, wird nichts gelöscht.
+- Rechtsklick auf einen Ordner (linke oder rechte Spalte) bietet dieselben
+  Aktionen für Ordner an (**Rename**, **Show in Explorer**, **Delete Folder**).
+  Beim Umbenennen wird die Auswahl bzw. der Preset-Key des aktuellen Presets
+  mitgezogen; Löschen fragt mit **Confirm** / **Cancel** nach und verschiebt
+  den kompletten Ordner in den System-Papierkorb. Der Bank-Root ist geschützt.
+- Während das Rechtsklick-Menü offen ist, bleibt der Preset-Browser samt
+  rechter Spalte stehen; Hover-Einklappen ist so lange ausgesetzt. Die
+  rechtsgeklickte Zeile bleibt dabei sichtbar ausgewählt und gehovert, auch
+  wenn der Mauszeiger auf dem Kontextmenü liegt. Danach schließt sich das
+  Preset-Menü erst, wenn die Maus den gesamten Menübereich verlässt.
 - Die **Breite** ist im zugeklappten Zustand die Dropdown-Breite (mind. 200 px)
   und wächst beim Öffnen eines Ordners auf 460 px. Die **Höhe** folgt den
   sichtbaren Zeilen und schrumpft beim Schließen des Untermenüs wieder (max.
@@ -125,6 +143,20 @@ Theme-Wechsel benötigt daher nur `applyTheme()` → `repaint()`; Dark, Inverse,
 Atari und Video folgen automatisch. Die Trennlinie zwischen zwei ausgewählten
 Zeilen nutzt bewusst `outline`, damit sie auch im hellen Atari-Theme sichtbar
 ist.
+
+## Save As mit Ordnerwahl
+
+- **Save As** öffnet denselben themefarbenen Dialog wie bisher, ergänzt um eine
+  FOLDER-Zeile über der NAME-Zeile (`shared/ui/PresetDialog.h`).
+- Die Ordnerauswahl zeigt die Bank-Struktur als Pfade (`Presets`,
+  `Presets / Braids`, …) im Theme-Popup-Menü. Vorbelegt ist der Ordner des
+  aktuell geladenen Presets, sonst `Presets`.
+- **New...** blendet eine kleine Zeile zum Anlegen eines neuen Unterordners
+  ein; der Ordner wird beim Speichern angelegt. Namenskonflikte werden mit
+  relativem Pfad abgefragt.
+- **Open Folder** im Settings-Overlay öffnet den Explorer direkt beim aktuellen
+  Preset (Datei markiert) und fällt auf den Preset-Bank-Root zurück, wenn kein
+  Preset ausgewählt ist.
 
 ## Erweiterungen
 

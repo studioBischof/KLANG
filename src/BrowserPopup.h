@@ -250,6 +250,10 @@ public:
     }
 
     std::function<void(int)> onEntryChosen;
+    // Right-click on an entry or folder (preset browser). The browser stays
+    // open; the click position is in screen coordinates.
+    std::function<void(int, juce::Point<int>)> onEntryContextMenu;
+    std::function<void(const juce::String&, juce::Point<int>)> onFolderContextMenu;
     std::function<void()> onClosed;
 
     // Left column caption and empty-state text. The preset menu leaves these
@@ -279,7 +283,10 @@ public:
         selectedId = selectedIdIn;
         selectedFolder = nullptr;
         submenuHoverActive = false;
+        contextMenuActive = false;
+        closeOnPointerLeave = false;
         ++hoverCollapseGeneration;
+        ++contextLeaveGeneration;
         leftHover = -1;
         rightHover = -1;
         leftHighlight = -1;
@@ -367,12 +374,36 @@ public:
         leftHover = -1;
         rightHover = -1;
         submenuHoverActive = false;
+        contextMenuActive = false;
+        closeOnPointerLeave = false;
         ++hoverCollapseGeneration;
+        ++contextLeaveGeneration;
         leftHighlight = -1;
         rightHighlight = -1;
 
         if (onClosed != nullptr)
             onClosed();
+    }
+
+    // While a context menu is shown on top of the browser, keep the browser
+    // (including a hover-opened right column) open. After the context menu
+    // closes, the browser closes once the pointer leaves the whole panel.
+    void setContextMenuActive(bool active)
+    {
+        if (contextMenuActive == active)
+            return;
+
+        contextMenuActive = active;
+        ++hoverCollapseGeneration;
+
+        if (active)
+        {
+            closeOnPointerLeave = true;
+            ++contextLeaveGeneration;
+            return;
+        }
+
+        scheduleContextCloseCheck();
     }
 
     // The popup reads polytheme colours while painting, so the editor only
@@ -440,6 +471,17 @@ public:
 
     void mouseMove(const juce::MouseEvent& e) override
     {
+        if (! contextMenuActive && closeOnPointerLeave)
+        {
+            if (! panelRect.contains(e.getPosition()))
+            {
+                scheduleContextCloseCheck();
+                return;
+            }
+
+            ++contextLeaveGeneration;
+        }
+
         if (selectedFolder == nullptr)
             return;
 
@@ -454,6 +496,15 @@ public:
 
     void mouseExit(const juce::MouseEvent&) override
     {
+        if (contextMenuActive)
+            return;
+
+        if (closeOnPointerLeave)
+        {
+            scheduleContextCloseCheck();
+            return;
+        }
+
         scheduleHoverCollapse();
     }
 
@@ -537,16 +588,33 @@ private:
 
         void mouseMove(const juce::MouseEvent& e) override
         {
+            if (owner.contextMenuActive)
+                return;
+
             owner.setHoverRow(column, owner.rowIndexAt(column, e.y));
         }
 
         void mouseExit(const juce::MouseEvent&) override
         {
+            if (owner.contextMenuActive)
+                return;
+
             owner.setHoverRow(column, -1);
+
+            if (owner.closeOnPointerLeave)
+                owner.scheduleContextCloseCheck();
         }
 
         void mouseDown(const juce::MouseEvent& e) override
         {
+            if (e.mods.isPopupMenu())
+            {
+                // Right-click must not activate/load the entry.
+                owner.handleRowContextClick(column, owner.rowIndexAt(column, e.y),
+                                            e.getScreenPosition());
+                return;
+            }
+
             owner.handleRowClick(column, owner.rowIndexAt(column, e.y));
         }
 
@@ -779,6 +847,47 @@ private:
         repaint();
     }
 
+    void handleRowContextClick(int column, int rowIndex,
+                               juce::Point<int> screenPosition)
+    {
+        if (! juce::isPositiveAndBelow(rowIndex, (int) rowsFor(column).size()))
+            return;
+
+        const auto& row = rowsFor(column)[(size_t) rowIndex];
+
+        auto markContextRow = [this, column, rowIndex]
+        {
+            // Keep the right-clicked row visibly selected and hovered while the
+            // context menu is open, even when the mouse moves onto the menu.
+            activeColumn = column;
+            highlightFor(column) = rowIndex;
+            hoverFor(column) = rowIndex;
+            leftList.repaint();
+            rightList.repaint();
+        };
+
+        if (row.isFolder)
+        {
+            if (row.folder != nullptr && onFolderContextMenu != nullptr)
+            {
+                markContextRow();
+                onFolderContextMenu(row.folder->key, screenPosition);
+            }
+
+            return;
+        }
+
+        if (row.entry == nullptr || onEntryContextMenu == nullptr)
+            return;
+
+        const int entryId = row.entry->id;
+
+        // Keep the browser open beneath the context menu; the editor tells us
+        // when the menu closed so the pointer-leave check can resume.
+        markContextRow();
+        onEntryContextMenu(entryId, screenPosition);
+    }
+
     void handleRowClick(int column, int rowIndex)
     {
         if (! juce::isPositiveAndBelow(rowIndex, (int) rowsFor(column).size()))
@@ -932,9 +1041,37 @@ private:
         scheduleHoverCollapse();
     }
 
+    void scheduleContextCloseCheck()
+    {
+        if (! closeOnPointerLeave || contextMenuActive)
+            return;
+
+        const int generation = ++contextLeaveGeneration;
+        juce::Component::SafePointer<BrowserPopup> safeThis(this);
+
+        juce::Timer::callAfterDelay(140, [safeThis, generation]
+        {
+            auto* self = safeThis.getComponent();
+
+            if (self == nullptr || generation != self->contextLeaveGeneration
+                || self->contextMenuActive || ! self->closeOnPointerLeave)
+                return;
+
+            const auto mouse = juce::Desktop::getInstance()
+                                   .getMainMouseSource()
+                                   .getScreenPosition()
+                                   .roundToInt();
+            const auto local = self->getLocalPoint(nullptr, mouse);
+
+            if (! self->panelRect.contains(local))
+                self->close();
+        });
+    }
+
     void scheduleHoverCollapse()
     {
-        if (selectedFolder == nullptr || ! submenuHoverActive)
+        if (contextMenuActive || closeOnPointerLeave
+            || selectedFolder == nullptr || ! submenuHoverActive)
             return;
 
         const int generation = ++hoverCollapseGeneration;
@@ -1325,6 +1462,9 @@ private:
 
     BrowserFolderNode root;
     const BrowserFolderNode* selectedFolder = nullptr;
+    int contextLeaveGeneration = 0;
+    bool contextMenuActive = false;
+    bool closeOnPointerLeave = false;
     std::vector<Row> leftRows;
     std::vector<Row> rightRows;
     juce::Rectangle<int> anchorRect;

@@ -2380,7 +2380,7 @@ public:
         setup(closeButton, texts.close);
 
         rescanButton.setTooltip("Reload the preset folder");
-        openFolderButton.setTooltip("Show the preset folder in the file browser");
+        openFolderButton.setTooltip("Show the current preset in the file browser");
         resetStyleButton.setTooltip("Reset the theme colours to their defaults");
 #if KLANG_VIDEO_THEME
         videoButton.setTooltip("Inverse palette with the looping video backdrop");

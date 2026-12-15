@@ -94,6 +94,17 @@ void removePerThemeStyleProperties(juce::ValueTree& state)
     state.removeProperty("backdropBrightness", nullptr);
     state.removeProperty("backdropTint", nullptr);
 }
+
+juce::String sanitizePresetFileName(const juce::String& raw)
+{
+    auto name = raw.trim();
+
+    for (auto c : { '\\', '/', ':', '*', '?', '"', '<', '>', '|' })
+        name = name.replaceCharacter(c, '_');
+
+    name = name.trimCharactersAtStart(" .").substring(0, 96).trim();
+    return name.trimCharactersAtEnd(" .");
+}
 }
 
 
@@ -1401,8 +1412,16 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     settingsOverlay->onRescan = [this] { refreshPresetList(); };
     settingsOverlay->onOpenFolder = [this]
     {
-        // Open the presets folder itself. revealToUser() would show its parent
-        // with the folder selected, which looks like "one level too high".
+        // Reveal the current preset in the file browser; fall back to opening
+        // the presets folder itself when no preset file is selected.
+        const auto selected = selectedPresetFile();
+
+        if (selected.existsAsFile())
+        {
+            selected.revealToUser();
+            return;
+        }
+
         auto dir = presetDirectory();
         dir.createDirectory();
         dir.startAsProcess();
@@ -2062,6 +2081,79 @@ juce::File MacroSixEditor::presetDirectory() const
     return dir;
 }
 
+juce::File MacroSixEditor::presetFolderFor(const juce::String& folderKey) const
+{
+    auto dir = presetDirectory();
+
+    if (folderKey.isEmpty())
+        return dir;
+
+    auto parts = juce::StringArray::fromTokens(folderKey, "/", "");
+
+    for (const auto& part : parts)
+    {
+        if (part.isEmpty() || part == "." || part == ".."
+            || part.containsChar('\\') || part.containsChar(':'))
+            return presetDirectory();
+
+        dir = dir.getChildFile(part);
+    }
+
+    return dir;
+}
+
+juce::String MacroSixEditor::presetFolderKey(const juce::File& folder) const
+{
+    const auto root = presetDirectory();
+
+    if (folder == root || ! folder.isAChildOf(root))
+        return {};
+
+    auto relative = folder.getRelativePathFrom(root).replaceCharacter('\\', '/');
+
+    if (relative == "." || relative == "/")
+        relative = {};
+
+    return relative;
+}
+
+juce::String MacroSixEditor::presetFolderKeyFor(const juce::File& file) const
+{
+    return presetFolderKey(file.getParentDirectory());
+}
+
+std::vector<PresetFolderOption> MacroSixEditor::collectPresetFolderOptions() const
+{
+    std::vector<PresetFolderOption> options;
+    options.push_back({ {}, "Presets" });
+    collectPresetFolders(presetDirectory(), {}, "Presets", options);
+    return options;
+}
+
+void MacroSixEditor::collectPresetFolders(const juce::File& folder,
+                                          const juce::String& key,
+                                          const juce::String& label,
+                                          std::vector<PresetFolderOption>& out) const
+{
+    auto subFolders = folder.findChildFiles(juce::File::findDirectories, false);
+
+    std::sort(subFolders.begin(), subFolders.end(),
+              [](const juce::File& a, const juce::File& b)
+              {
+                  return a.getFileName().compareIgnoreCase(b.getFileName()) < 0;
+              });
+
+    for (const auto& sub : subFolders)
+    {
+        const auto name = sub.getFileName();
+        const auto childKey = key.isEmpty() ? name : key + "/" + name;
+        const auto childLabel = label + " / " + name;
+
+        out.push_back({ childKey, childLabel });
+        collectPresetFolders(sub, childKey, childLabel, out);
+    }
+}
+
 juce::File MacroSixEditor::selectedPresetFile() const
 {
     const int index = presetBox.getSelectedId() - 1;
@@ -2136,6 +2228,15 @@ void MacroSixEditor::showPresetMenu()
             if (file.existsAsFile())
                 loadPreset(file);
         };
+        presetBrowser->onEntryContextMenu = [this](int id, juce::Point<int> position)
+        {
+            showPresetContextMenu(id, position);
+        };
+        presetBrowser->onFolderContextMenu = [this](const juce::String& folderKey,
+                                                    juce::Point<int> position)
+        {
+            showPresetFolderContextMenu(folderKey, position);
+        };
         // The base combo never entered its own popup; still clear its flag in
         // case a future JUCE version sets it in showPopup().
         presetBrowser->onClosed = [this] { presetBox.hidePopup(); };
@@ -2148,6 +2249,101 @@ void MacroSixEditor::showPresetMenu()
     presetBrowser->open(buildPresetTree(presetFiles, presetDirectory()),
                         presetBox.getSelectedId() - 1,
                         getLocalArea(&presetBox, presetBox.getLocalBounds()));
+}
+
+void MacroSixEditor::showPresetContextMenu(int presetId,
+                                           juce::Point<int> screenPosition)
+{
+    if (! juce::isPositiveAndBelow(presetId, (int) presetFiles.size()))
+        return;
+
+    const auto file = presetFiles[(size_t) presetId];
+
+    if (! file.existsAsFile())
+        return;
+
+    juce::PopupMenu menu;
+    menu.setLookAndFeel(&squareLookAndFeel());
+    menu.addItem(1, "Rename");
+    menu.addItem(2, "Show in Explorer");
+    menu.addItem(3, "Delete Preset");
+
+    if (presetBrowser != nullptr)
+        presetBrowser->setContextMenuActive(true);
+
+    juce::Component::SafePointer<MacroSixEditor> safeThis(this);
+
+    menu.showMenuAsync(
+        juce::PopupMenu::Options()
+            .withTargetScreenArea(
+                juce::Rectangle<int>(screenPosition.x, screenPosition.y, 1, 1))
+            .withMinimumWidth(170),
+        [safeThis, file](int result)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            if (safeThis->presetBrowser != nullptr)
+            {
+                safeThis->presetBrowser->setContextMenuActive(false);
+
+                if (result != 0)
+                    safeThis->presetBrowser->close();
+            }
+
+            if (result == 1)
+                safeThis->showRenamePresetDialog(file);
+            else if (result == 2)
+                safeThis->revealPresetFile(file);
+            else if (result == 3)
+                safeThis->showDeletePresetDialog(file);
+        });
+}
+
+void MacroSixEditor::showPresetFolderContextMenu(const juce::String& folderKey,
+                                                 juce::Point<int> screenPosition)
+{
+    const auto folder = presetFolderFor(folderKey);
+
+    if (presetFolderKey(folder).isEmpty() || ! folder.isDirectory())
+        return;
+
+    juce::PopupMenu menu;
+    menu.setLookAndFeel(&squareLookAndFeel());
+    menu.addItem(1, "Rename");
+    menu.addItem(2, "Show in Explorer");
+    menu.addItem(3, "Delete Folder");
+
+    if (presetBrowser != nullptr)
+        presetBrowser->setContextMenuActive(true);
+
+    juce::Component::SafePointer<MacroSixEditor> safeThis(this);
+
+    menu.showMenuAsync(
+        juce::PopupMenu::Options()
+            .withTargetScreenArea(
+                juce::Rectangle<int>(screenPosition.x, screenPosition.y, 1, 1))
+            .withMinimumWidth(170),
+        [safeThis, folder](int result)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            if (safeThis->presetBrowser != nullptr)
+            {
+                safeThis->presetBrowser->setContextMenuActive(false);
+
+                if (result != 0)
+                    safeThis->presetBrowser->close();
+            }
+
+            if (result == 1)
+                safeThis->showRenamePresetFolderDialog(folder);
+            else if (result == 2)
+                safeThis->revealPresetFolder(folder);
+            else if (result == 3)
+                safeThis->showDeletePresetFolderDialog(folder);
+        });
 }
 
 void MacroSixEditor::showFilterMenu()
@@ -2604,7 +2800,7 @@ void MacroSixEditor::writePreset(const juce::File& file)
 
     processor.clearDefaultPresetLoaded();
 
-    const auto presetName = file.getFileName();
+    const auto presetName = presetKey(file);
     processor.apvts.state.setProperty("preset", presetName, nullptr);
     lastPresetProperty = presetName;
 
@@ -2624,34 +2820,374 @@ void MacroSixEditor::showSavePresetDialog()
     const auto initial = selected.existsAsFile()
                              ? selected.getFileNameWithoutExtension() + " Copy"
                              : juce::String("Preset");
+    const auto folders = collectPresetFolderOptions();
+    auto initialFolder = selected.existsAsFile()
+                             ? presetFolderKeyFor(selected)
+                             : juce::String();
 
-    showPresetDialog("Save Preset as:", {}, initial, "Save",
-                     [this](const juce::String& raw)
-                     {
-                         auto name = raw.trim();
+    bool folderFound = false;
 
-                         for (auto c : { '\\', '/', ':', '*', '?', '"', '<', '>', '|' })
-                             name = name.replaceCharacter(c, '_');
+    for (const auto& option : folders)
+        if (option.key.equalsIgnoreCase(initialFolder))
+        {
+            initialFolder = option.key;
+            folderFound = true;
+            break;
+        }
 
-                         name = name.trimCharactersAtStart(".").substring(0, 96).trim();
+    if (! folderFound)
+        initialFolder.clear();
 
-                         if (name.isEmpty())
-                             return;
+    if (presetDialog == nullptr)
+    {
+        presetDialog = std::make_unique<PresetNameDialog>();
+        addChildComponent(*presetDialog);
+    }
 
-                         const auto file = presetDirectory().getChildFile(name + ".xml");
+    presetDialog->setBounds(getLocalBounds());
+    presetDialog->configure("Save Preset as:", {}, initial, "Save",
+                            &folders, initialFolder);
+    presetDialog->onCancel = [this]
+    {
+        if (presetDialog != nullptr)
+            presetDialog->setVisible(false);
+    };
+    presetDialog->onAccept = [this](const juce::String& raw,
+                                    const juce::String& folderKey)
+    {
+        if (presetDialog != nullptr)
+            presetDialog->setVisible(false);
 
-                         if (file.existsAsFile())
-                             confirmOverwrite(file);
-                         else
-                             writePreset(file);
-                     });
+        const auto name = sanitizePresetFileName(raw);
+
+        if (name.isEmpty())
+            return;
+
+        const auto file = presetFolderFor(folderKey).getChildFile(name + ".xml");
+
+        if (file.existsAsFile())
+            confirmOverwrite(file);
+        else
+            writePreset(file);
+    };
+
+    presetDialog->setVisible(true);
+    presetDialog->toFront(true);
+    presetDialog->focusFirstControl();
 }
 
 void MacroSixEditor::confirmOverwrite(const juce::File& file)
 {
-    showPresetDialog("Overwrite \"" + file.getFileNameWithoutExtension() + "\"?",
+    auto display = presetKey(file);
+
+    if (display.endsWithIgnoreCase(".xml"))
+        display = display.dropLastCharacters(4);
+
+    display = display.replace("/", " / ");
+
+    showPresetDialog("Overwrite \"" + display + "\"?",
                      {}, {}, "Overwrite",
                      [this, file](const juce::String&) { writePreset(file); });
+}
+
+void MacroSixEditor::showRenamePresetDialog(const juce::File& file)
+{
+    if (! file.existsAsFile())
+        return;
+
+    const auto initial = file.getFileNameWithoutExtension();
+
+    showPresetDialog("Rename Preset:", {}, initial, "Rename",
+                     [this, file](const juce::String& raw)
+                     {
+                         const auto name = sanitizePresetFileName(raw);
+
+                         if (name.isEmpty())
+                             return;
+
+                         const auto target =
+                             file.getParentDirectory().getChildFile(name + ".xml");
+
+                         if (target.getFullPathName().equalsIgnoreCase(
+                                 file.getFullPathName()))
+                             return;
+
+                         if (target.existsAsFile())
+                         {
+                             showPresetDialog(
+                                 "Overwrite \"" + target.getFileNameWithoutExtension()
+                                     + "\"?",
+                                 {}, {}, "Overwrite",
+                                 [this, file, target](const juce::String&)
+                                 {
+                                     renamePresetFile(file, target);
+                                 });
+                         }
+                         else
+                         {
+                             renamePresetFile(file, target);
+                         }
+                     });
+}
+
+void MacroSixEditor::renamePresetFile(const juce::File& file,
+                                      const juce::File& target)
+{
+    if (! file.existsAsFile()
+        || target.getFullPathName().equalsIgnoreCase(file.getFullPathName()))
+        return;
+
+    const auto selected = selectedPresetFile();
+    const bool wasSelected = selected.getFullPathName().equalsIgnoreCase(
+        file.getFullPathName());
+    const auto storedPreset =
+        processor.apvts.state.getProperty("preset", "").toString();
+    const bool statePointsToFile = storedPreset.equalsIgnoreCase(presetKey(file));
+
+    const bool moved = target.existsAsFile() ? file.replaceFileIn(target)
+                                             : file.moveFileTo(target);
+
+    if (! moved)
+    {
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::WarningIcon, "Preset",
+            "Could not rename\n" + file.getFullPathName(), "OK", this);
+        return;
+    }
+
+    const auto newKey = presetKey(target);
+    const bool affectsCurrent = wasSelected || statePointsToFile;
+
+    if (affectsCurrent)
+    {
+        processor.apvts.state.setProperty("preset", newKey, nullptr);
+        lastPresetProperty = newKey;
+    }
+
+    refreshPresetList();
+
+    if (affectsCurrent)
+        selectPresetByName(newKey);
+}
+
+void MacroSixEditor::showDeletePresetDialog(const juce::File& file)
+{
+    if (! file.existsAsFile())
+        return;
+
+    auto display = presetKey(file);
+
+    if (display.endsWithIgnoreCase(".xml"))
+        display = display.dropLastCharacters(4);
+
+    display = display.replace("/", " / ");
+
+    showPresetDialog("Really delete \"" + display + "\"?",
+                     {}, {}, "Confirm",
+                     [this, file](const juce::String&)
+                     {
+                         deletePresetFile(file);
+                     });
+}
+
+void MacroSixEditor::deletePresetFile(const juce::File& file)
+{
+    if (! file.existsAsFile())
+        return;
+
+    const auto selected = selectedPresetFile();
+    const bool wasSelected = selected.getFullPathName().equalsIgnoreCase(
+        file.getFullPathName());
+    const auto storedPreset =
+        processor.apvts.state.getProperty("preset", "").toString();
+    const bool statePointsToFile = storedPreset.equalsIgnoreCase(presetKey(file));
+
+    if (! file.moveToTrash())
+    {
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::WarningIcon, "Preset",
+            "Could not move preset to the trash\n" + file.getFullPathName(),
+            "OK", this);
+        return;
+    }
+
+    if (wasSelected || statePointsToFile)
+    {
+        processor.apvts.state.setProperty("preset", "", nullptr);
+        lastPresetProperty = {};
+    }
+
+    refreshPresetList();
+}
+
+void MacroSixEditor::showRenamePresetFolderDialog(const juce::File& folder)
+{
+    if (! folder.isDirectory())
+        return;
+
+    const auto initial = folder.getFileName();
+
+    showPresetDialog("Rename Folder:", {}, initial, "Rename",
+                     [this, folder](const juce::String& raw)
+                     {
+                         const auto name = sanitizePresetFileName(raw);
+
+                         if (name.isEmpty())
+                             return;
+
+                         const auto target =
+                             folder.getParentDirectory().getChildFile(name);
+
+                         if (target.getFullPathName().equalsIgnoreCase(
+                                 folder.getFullPathName()))
+                             return;
+
+                         if (target.exists())
+                         {
+                             juce::AlertWindow::showMessageBoxAsync(
+                                 juce::MessageBoxIconType::WarningIcon, "Preset",
+                                 "A folder with this name already exists.",
+                                 "OK", this);
+                             return;
+                         }
+
+                         renamePresetFolder(folder, target);
+                     });
+}
+
+void MacroSixEditor::renamePresetFolder(const juce::File& folder,
+                                        const juce::File& target)
+{
+    if (! folder.isDirectory() || target.exists()
+        || target.getFullPathName().equalsIgnoreCase(folder.getFullPathName()))
+        return;
+
+    const auto root = presetDirectory();
+    const auto oldKey = presetFolderKey(folder);
+
+    if (oldKey.isEmpty())
+        return;
+
+    const auto parentKey = presetFolderKey(folder.getParentDirectory());
+    const auto newKey = parentKey.isEmpty()
+                            ? target.getFileName()
+                            : parentKey + "/" + target.getFileName();
+    const auto oldPrefix = oldKey + "/";
+    const auto storedPreset =
+        processor.apvts.state.getProperty("preset", "").toString();
+    juce::String updatedStored;
+
+    if (storedPreset.startsWithIgnoreCase(oldPrefix))
+        updatedStored = newKey + storedPreset.substring(oldKey.length());
+
+    const auto selected = selectedPresetFile();
+    juce::String updatedSelected;
+
+    if (selected.getFullPathName().isNotEmpty() && selected.isAChildOf(folder))
+    {
+        auto relative = selected.getRelativePathFrom(root).replaceCharacter('\\', '/');
+
+        if (relative.startsWithIgnoreCase(oldPrefix))
+            updatedSelected = newKey + relative.substring(oldKey.length());
+    }
+
+    if (! folder.moveFileTo(target))
+    {
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::WarningIcon, "Preset",
+            "Could not rename\n" + folder.getFullPathName(), "OK", this);
+        return;
+    }
+
+    const auto affectedKey =
+        updatedSelected.isNotEmpty() ? updatedSelected : updatedStored;
+
+    if (affectedKey.isNotEmpty())
+    {
+        processor.apvts.state.setProperty("preset", affectedKey, nullptr);
+        lastPresetProperty = affectedKey;
+    }
+
+    refreshPresetList();
+
+    if (affectedKey.isNotEmpty())
+        selectPresetByName(affectedKey);
+}
+
+void MacroSixEditor::showDeletePresetFolderDialog(const juce::File& folder)
+{
+    if (! folder.isDirectory())
+        return;
+
+    showPresetDialog("Really delete folder \"" + folder.getFileName() + "\"?",
+                     {}, {}, "Confirm",
+                     [this, folder](const juce::String&)
+                     {
+                         deletePresetFolder(folder);
+                     });
+}
+
+void MacroSixEditor::deletePresetFolder(const juce::File& folder)
+{
+    if (! folder.isDirectory())
+        return;
+
+    const auto folderKey = presetFolderKey(folder);
+
+    // Never delete the preset bank root itself.
+    if (folderKey.isEmpty())
+        return;
+
+    const auto selected = selectedPresetFile();
+    const bool selectedInside =
+        selected.getFullPathName().isNotEmpty() && selected.isAChildOf(folder);
+    const auto storedPreset =
+        processor.apvts.state.getProperty("preset", "").toString();
+    const bool stateInside =
+        storedPreset.startsWithIgnoreCase(folderKey + "/");
+
+    if (! folder.moveToTrash())
+    {
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::WarningIcon, "Preset",
+            "Could not move folder to the trash\n" + folder.getFullPathName(),
+            "OK", this);
+        return;
+    }
+
+    if (selectedInside || stateInside)
+    {
+        processor.apvts.state.setProperty("preset", "", nullptr);
+        lastPresetProperty = {};
+    }
+
+    refreshPresetList();
+}
+
+void MacroSixEditor::revealPresetFolder(const juce::File& folder)
+{
+    const auto target = folder.isDirectory() ? folder : folder.getParentDirectory();
+
+    if (target.isDirectory())
+        target.startAsProcess();
+    else
+        presetDirectory().startAsProcess();
+}
+
+void MacroSixEditor::revealPresetFile(const juce::File& file)
+{
+    if (file.existsAsFile())
+    {
+        file.revealToUser();
+        return;
+    }
+
+    const auto parent = file.getParentDirectory();
+
+    if (parent.isDirectory())
+        parent.startAsProcess();
+    else
+        presetDirectory().startAsProcess();
 }
 
 void MacroSixEditor::showPresetDialog(const juce::String& title,
@@ -2675,7 +3211,8 @@ void MacroSixEditor::showPresetDialog(const juce::String& title,
         if (presetDialog != nullptr)
             presetDialog->setVisible(false);
     };
-    presetDialog->onAccept = [this, onAccept](const juce::String& value)
+    presetDialog->onAccept = [this, onAccept](const juce::String& value,
+                                               const juce::String&)
     {
         if (presetDialog != nullptr)
             presetDialog->setVisible(false);

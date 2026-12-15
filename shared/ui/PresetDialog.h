@@ -2,6 +2,9 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <algorithm>
+#include <vector>
+
 #include "../UiTheme.h"
 #include "../DesignTokens.h"
 #include "../UiFont.h"
@@ -10,9 +13,111 @@ namespace polyui
 {
 using namespace polytheme;
 
+// One entry of the Save-As folder selector. Keys are relative to the preset
+// bank root with '/' separators; an empty key is the bank root itself.
+struct PresetFolderOption
+{
+    juce::String key;
+    juce::String label;
+};
+
+// Themed drop-down field for the folder row. Painted like the header preset
+// combo (control fill, outline frame, accent chevron) so the dialog matches the
+// rest of the editor.
+class PresetFolderBox : public juce::Component
+{
+public:
+    PresetFolderBox()
+    {
+        setWantsKeyboardFocus(true);
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
+
+    std::function<void()> onClick;
+
+    void setText(const juce::String& value)
+    {
+        text = value;
+        repaint();
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto full = getLocalBounds();
+        auto fill = control;
+
+        if (hovered)
+            fill = fill.overlaidWith(roles::hoverWash());
+
+        g.setColour(fill);
+        g.fillRect(full);
+        g.setColour(outline);
+        g.drawRect(full, 1);
+
+        g.setFont(juce::Font(klangfont::options(
+            designtokens::typography::dialogBody)));
+        g.setColour(textColour);
+        g.drawText(text, full.withTrimmedLeft(8).withTrimmedRight(26),
+                   juce::Justification::centredLeft, true);
+
+        const float cx = (float) full.getRight() - 12.0f;
+        const float cy = (float) full.getCentreY();
+        juce::Path arrow;
+        arrow.startNewSubPath(cx - 4.0f, cy - 2.0f);
+        arrow.lineTo(cx, cy + 2.0f);
+        arrow.lineTo(cx + 4.0f, cy - 2.0f);
+        g.setColour(accent);
+        g.strokePath(arrow, juce::PathStrokeType(1.5f));
+    }
+
+    void mouseEnter(const juce::MouseEvent&) override
+    {
+        hovered = true;
+        repaint();
+    }
+
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        hovered = false;
+        repaint();
+    }
+
+    void mouseDown(const juce::MouseEvent&) override
+    {
+        grabKeyboardFocus();
+
+        if (onClick != nullptr)
+            onClick();
+    }
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::returnKey || key == juce::KeyPress::spaceKey)
+        {
+            if (onClick != nullptr)
+                onClick();
+
+            return true;
+        }
+
+        return false;
+    }
+
+    void applyTheme(juce::Colour textIn)
+    {
+        textColour = textIn;
+        repaint();
+    }
+
+private:
+    juce::String text;
+    juce::Colour textColour;
+    bool hovered = false;
+};
+
 // Square, theme-coloured replacement for the system alert window: dimmed
-// background, framed panel, optional name field and two buttons. Enter accepts,
-// Escape cancels.
+// background, framed panel, optional message and folder rows, optional name
+// field and two buttons. Enter accepts, Escape cancels.
 class PresetNameDialog : public juce::Component
 {
 public:
@@ -30,6 +135,20 @@ public:
             designtokens::typography::dialogBody)));
         addAndMakeVisible(message);
 
+        for (auto* label : { &folderLabel, &nameLabel })
+        {
+            label->setJustificationType(juce::Justification::centredLeft);
+            label->setFont(juce::Font(klangfont::options(
+                designtokens::typography::heading, juce::Font::bold)));
+            addChildComponent(*label);
+        }
+
+        folderLabel.setText("FOLDER", juce::dontSendNotification);
+        nameLabel.setText("NAME", juce::dontSendNotification);
+
+        folderBox.onClick = [this] { showFolderMenu(); };
+        addChildComponent(folderBox);
+
         nameEditor.setMultiLine(false);
         nameEditor.setReturnKeyStartsNewLine(false);
         nameEditor.setFont(juce::Font(klangfont::options(
@@ -39,20 +158,46 @@ public:
         nameEditor.onEscapeKey = [this] { cancel(); };
         addChildComponent(nameEditor);
 
-        for (auto* button : { &acceptButton, &cancelButton })
+        newFolderEditor.setMultiLine(false);
+        newFolderEditor.setReturnKeyStartsNewLine(false);
+        newFolderEditor.setFont(juce::Font(klangfont::options(
+            designtokens::typography::dialogBody)));
+        newFolderEditor.setIndents(8, 5);
+        newFolderEditor.setInputRestrictions(64);
+        newFolderEditor.setTextToShowWhenEmpty("Folder name", dimText);
+        newFolderEditor.onReturnKey = [this] { createFolder(); };
+        newFolderEditor.onEscapeKey = [this] { cancelNewFolder(); };
+        addChildComponent(newFolderEditor);
+
+        for (auto* button : { &acceptButton, &cancelButton, &newFolderButton,
+                              &createFolderButton, &cancelNewFolderButton })
         {
             button->setClickingTogglesState(false);
             button->setLookAndFeel(&squareLookAndFeel());
-            addAndMakeVisible(*button);
+            addChildComponent(*button);
         }
+
+        addAndMakeVisible(acceptButton);
+        addAndMakeVisible(cancelButton);
 
         acceptButton.onClick = [this] { accept(); };
         cancelButton.onClick = [this] { cancel(); };
+        newFolderButton.onClick = [this] { beginNewFolder(); };
+        createFolderButton.onClick = [this] { createFolder(); };
+        cancelNewFolderButton.onClick = [this] { cancelNewFolder(); };
+
+        newFolderButton.setButtonText("New...");
+        createFolderButton.setButtonText("Create");
+        cancelNewFolderButton.setButtonText("Cancel");
     }
 
     // An empty name means confirmation only: the text field is hidden.
+    // folderOptions switches the dialog into Save-As mode: a folder selector
+    // row appears above the name field.
     void configure(const juce::String& titleText, const juce::String& messageText,
-                   const juce::String& initialName, const juce::String& acceptText)
+                   const juce::String& initialName, const juce::String& acceptText,
+                   const std::vector<PresetFolderOption>* folderOptions = nullptr,
+                   const juce::String& initialFolderKey = {})
     {
         title.setText(titleText, juce::dontSendNotification);
         message.setText(messageText, juce::dontSendNotification);
@@ -61,12 +206,40 @@ public:
 
         hasName = initialName.isNotEmpty();
         hasMessage = messageText.isNotEmpty();
+        hasFolder = folderOptions != nullptr && ! folderOptions->empty();
+        creatingFolder = false;
+
+        folderOptionsList = hasFolder ? *folderOptions : std::vector<PresetFolderOption>{};
+        selectedFolderKey.clear();
+
+        if (hasFolder)
+        {
+            selectedFolderKey = folderOptionsList.front().key;
+
+            for (const auto& option : folderOptionsList)
+                if (option.key.equalsIgnoreCase(initialFolderKey))
+                {
+                    selectedFolderKey = option.key;
+                    break;
+                }
+
+            updateFolderBoxText();
+        }
+
         message.setVisible(hasMessage);
         nameEditor.setVisible(hasName);
         nameEditor.setText(initialName, false);
         // Anchor the selection at the start of the name; focusFirstControl()
         // then extends it to the end, leaving the caret after the last character.
         nameEditor.setCaretPosition(0);
+
+        folderLabel.setVisible(hasFolder);
+        folderBox.setVisible(hasFolder);
+        newFolderButton.setVisible(hasFolder);
+        nameLabel.setVisible(hasFolder && hasName);
+        newFolderEditor.setVisible(false);
+        createFolderButton.setVisible(false);
+        cancelNewFolderButton.setVisible(false);
 
         applyTheme();
         resized();
@@ -77,6 +250,9 @@ public:
     {
         title.setColour(juce::Label::textColourId, accent);
         message.setColour(juce::Label::textColourId, dimText);
+        folderLabel.setColour(juce::Label::textColourId, accent);
+        nameLabel.setColour(juce::Label::textColourId, accent);
+        folderBox.applyTheme(text);
 
         nameEditor.setColour(juce::TextEditor::backgroundColourId, control);
         nameEditor.applyColourToAllText(text, true);
@@ -87,13 +263,32 @@ public:
         nameEditor.setColour(juce::TextEditor::highlightedTextColourId, text);
         nameEditor.setColour(juce::CaretComponent::caretColourId, accent);
 
-        for (auto* button : { &acceptButton, &cancelButton })
+        newFolderEditor.setColour(juce::TextEditor::backgroundColourId, control);
+        newFolderEditor.applyColourToAllText(text, true);
+        newFolderEditor.setColour(juce::TextEditor::outlineColourId, outline);
+        newFolderEditor.setColour(juce::TextEditor::focusedOutlineColourId, accent);
+        newFolderEditor.setColour(juce::TextEditor::highlightColourId,
+                                  polytheme::roles::editorSelection());
+        newFolderEditor.setColour(juce::TextEditor::highlightedTextColourId, text);
+        newFolderEditor.setColour(juce::CaretComponent::caretColourId, accent);
+        newFolderEditor.setTextToShowWhenEmpty("Folder name", dimText);
+
+        for (auto* button : { &acceptButton, &cancelButton, &newFolderButton,
+                              &createFolderButton, &cancelNewFolderButton })
         {
             button->setColour(juce::TextButton::buttonColourId, control);
             button->setColour(juce::TextButton::buttonOnColourId, accent);
             button->setColour(juce::TextButton::textColourOffId, accent);
             button->setColour(juce::TextButton::textColourOnId, background);
         }
+
+        auto& lf = squareLookAndFeel();
+        lf.setColour(juce::PopupMenu::backgroundColourId, control);
+        lf.setColour(juce::PopupMenu::textColourId, text);
+        lf.setColour(juce::PopupMenu::highlightedBackgroundColourId,
+                     polytheme::roles::accentSubtle());
+        lf.setColour(juce::PopupMenu::highlightedTextColourId, text);
+        lf.setColour(juce::PopupMenu::headerTextColourId, dimText);
     }
 
     void focusFirstControl()
@@ -109,7 +304,7 @@ public:
         }
     }
 
-    std::function<void(const juce::String&)> onAccept;
+    std::function<void(const juce::String& name, const juce::String& folderKey)> onAccept;
     std::function<void()> onCancel;
 
     void paint(juce::Graphics& g) override
@@ -136,10 +331,54 @@ public:
             message.setBounds(panel.removeFromTop(hasName ? 22 : 40));
         }
 
+        if (hasFolder)
+        {
+            panel.removeFromTop(hasMessage ? 10 : 14);
+            folderLabel.setBounds(panel.removeFromTop(14));
+            panel.removeFromTop(4);
+
+            auto folderRow = panel.removeFromTop(30);
+            const int newFolderWidth = 82;
+            newFolderButton.setBounds(folderRow.removeFromRight(newFolderWidth));
+            folderRow.removeFromRight(8);
+            folderBox.setBounds(folderRow);
+
+            if (creatingFolder)
+            {
+                panel.removeFromTop(8);
+                auto createRow = panel.removeFromTop(30);
+                constexpr int smallButtonWidth = 76;
+                constexpr int smallGap = 6;
+                cancelNewFolderButton.setBounds(
+                    createRow.removeFromRight(smallButtonWidth));
+                createRow.removeFromRight(smallGap);
+                createFolderButton.setBounds(
+                    createRow.removeFromRight(smallButtonWidth));
+                createRow.removeFromRight(smallGap);
+                newFolderEditor.setBounds(createRow);
+            }
+            else
+            {
+                newFolderEditor.setBounds({});
+                createFolderButton.setBounds({});
+                cancelNewFolderButton.setBounds({});
+            }
+        }
+
         if (hasName)
         {
-            panel.removeFromTop(hasMessage ? 10 : 18);
-            nameEditor.setBounds(panel.removeFromTop(30));
+            if (hasFolder)
+            {
+                panel.removeFromTop(12);
+                nameLabel.setBounds(panel.removeFromTop(14));
+                panel.removeFromTop(4);
+                nameEditor.setBounds(panel.removeFromTop(30));
+            }
+            else
+            {
+                panel.removeFromTop(hasMessage ? 10 : 18);
+                nameEditor.setBounds(panel.removeFromTop(30));
+            }
         }
 
         auto buttonRow = panel.removeFromBottom(30);
@@ -167,7 +406,11 @@ public:
 
         if (key == juce::KeyPress::escapeKey)
         {
-            cancel();
+            if (creatingFolder)
+                cancelNewFolder();
+            else
+                cancel();
+
             return true;
         }
 
@@ -183,7 +426,7 @@ private:
             return;
 
         if (onAccept != nullptr)
-            onAccept(value);
+            onAccept(value, hasFolder ? selectedFolderKey : juce::String());
     }
 
     void cancel()
@@ -192,28 +435,200 @@ private:
             onCancel();
     }
 
-    juce::Rectangle<int> panelBounds() const
+    juce::String selectedFolderLabel() const
     {
-        int contentHeight = 26;
+        for (const auto& option : folderOptionsList)
+            if (option.key == selectedFolderKey)
+                return option.label;
+
+        return folderOptionsList.empty() ? juce::String("Presets")
+                                         : folderOptionsList.front().label;
+    }
+
+    void updateFolderBoxText()
+    {
+        folderBox.setText(selectedFolderLabel());
+    }
+
+    void showFolderMenu()
+    {
+        if (folderOptionsList.empty())
+            return;
+
+        juce::PopupMenu menu;
+        menu.setLookAndFeel(&squareLookAndFeel());
+
+        constexpr int newFolderItemId = 10000;
+
+        for (int i = 0; i < (int) folderOptionsList.size(); ++i)
+            menu.addItem(i + 1, folderOptionsList[(size_t) i].label, true,
+                         folderOptionsList[(size_t) i].key == selectedFolderKey);
+
+        menu.addSeparator();
+        menu.addItem(newFolderItemId, "New Folder...");
+
+        juce::Component::SafePointer<PresetNameDialog> safeThis(this);
+
+        menu.showMenuAsync(
+            juce::PopupMenu::Options()
+                .withTargetComponent(&folderBox)
+                .withMinimumWidth(juce::jmax(folderBox.getWidth(), 220)),
+            [safeThis, newFolderItemId](int result)
+            {
+                if (safeThis == nullptr || result <= 0)
+                    return;
+
+                if (result == newFolderItemId)
+                {
+                    safeThis->beginNewFolder();
+                    return;
+                }
+
+                const int index = result - 1;
+
+                if (! juce::isPositiveAndBelow(index, (int) safeThis->folderOptionsList.size()))
+                    return;
+
+                safeThis->selectedFolderKey =
+                    safeThis->folderOptionsList[(size_t) index].key;
+                safeThis->updateFolderBoxText();
+                safeThis->repaint();
+            });
+    }
+
+    void beginNewFolder()
+    {
+        if (! hasFolder)
+            return;
+
+        creatingFolder = true;
+        newFolderEditor.setText({}, false);
+        newFolderEditor.setVisible(true);
+        createFolderButton.setVisible(true);
+        cancelNewFolderButton.setVisible(true);
+        resized();
+        repaint();
+        newFolderEditor.grabKeyboardFocus();
+    }
+
+    void cancelNewFolder()
+    {
+        if (! creatingFolder)
+            return;
+
+        creatingFolder = false;
+        newFolderEditor.setVisible(false);
+        createFolderButton.setVisible(false);
+        cancelNewFolderButton.setVisible(false);
+        resized();
+        repaint();
+    }
+
+    void createFolder()
+    {
+        auto name = newFolderEditor.getText().trim();
+
+        for (auto c : { '\\', '/', ':', '*', '?', '"', '<', '>', '|' })
+            name = name.replaceCharacter(c, '_');
+
+        name = name.trimCharactersAtStart(" .").trim();
+        name = name.trimCharactersAtEnd(" .");
+
+        if (name.isEmpty())
+            return;
+
+        name = name.substring(0, 64).trimCharactersAtEnd(" .");
+
+        if (name.isEmpty())
+            return;
+
+        const auto parentLabel = selectedFolderLabel();
+        const auto parentKey = selectedFolderKey;
+        const auto newKey = parentKey.isEmpty() ? name
+                                                : parentKey + "/" + name;
+
+        for (size_t i = 0; i < folderOptionsList.size(); ++i)
+        {
+            if (folderOptionsList[i].key.equalsIgnoreCase(newKey))
+            {
+                selectedFolderKey = folderOptionsList[i].key;
+                updateFolderBoxText();
+                cancelNewFolder();
+                nameEditor.grabKeyboardFocus();
+                return;
+            }
+        }
+
+        PresetFolderOption option;
+        option.key = newKey;
+        option.label = parentLabel + " / " + name;
+        folderOptionsList.push_back(option);
+
+        std::sort(folderOptionsList.begin(), folderOptionsList.end(),
+                  [](const PresetFolderOption& a, const PresetFolderOption& b)
+                  {
+                      return a.label.compareIgnoreCase(b.label) < 0;
+                  });
+
+        selectedFolderKey = newKey;
+        updateFolderBoxText();
+        cancelNewFolder();
+        nameEditor.grabKeyboardFocus();
+    }
+
+    int contentHeight() const
+    {
+        int height = 26;
 
         if (hasMessage)
-            contentHeight += 12 + (hasName ? 22 : 40);
+            height += 12 + (hasName ? 22 : 40);
+
+        if (hasFolder)
+        {
+            height += (hasMessage ? 10 : 14) + 14 + 4 + 30;
+
+            if (creatingFolder)
+                height += 8 + 30;
+        }
 
         if (hasName)
-            contentHeight += (hasMessage ? 10 : 18) + 30;
-        const int panelHeight = 24 + contentHeight + 24 + 30 + 24;
+        {
+            if (hasFolder)
+                height += 12 + 14 + 4 + 30;
+            else
+                height += (hasMessage ? 10 : 18) + 30;
+        }
+
+        return height;
+    }
+
+    juce::Rectangle<int> panelBounds() const
+    {
+        const int panelHeight = 24 + contentHeight() + 24 + 30 + 24;
 
         return getLocalBounds().withSizeKeepingCentre(
-            juce::jlimit(320, 460, getWidth() - 60), panelHeight);
+            juce::jlimit(320, hasFolder ? 520 : 460, getWidth() - 60),
+            panelHeight);
     }
 
     juce::Label title;
     juce::Label message;
+    juce::Label folderLabel;
+    juce::Label nameLabel;
+    PresetFolderBox folderBox;
+    juce::TextEditor newFolderEditor;
     juce::TextEditor nameEditor;
     FlashTextButton acceptButton;
     FlashTextButton cancelButton;
+    FlashTextButton newFolderButton;
+    FlashTextButton createFolderButton;
+    FlashTextButton cancelNewFolderButton;
+    std::vector<PresetFolderOption> folderOptionsList;
+    juce::String selectedFolderKey;
     bool hasName = true;
     bool hasMessage = true;
+    bool hasFolder = false;
+    bool creatingFolder = false;
 };
 
 } // namespace polyui

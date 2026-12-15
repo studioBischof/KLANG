@@ -133,6 +133,14 @@ private:
     void applyNumbersMode();
 
     juce::File presetDirectory() const;
+    juce::File presetFolderFor(const juce::String& folderKey) const;
+    juce::String presetFolderKey(const juce::File& folder) const;
+    juce::String presetFolderKeyFor(const juce::File& file) const;
+    std::vector<PresetFolderOption> collectPresetFolderOptions() const;
+    void collectPresetFolders(const juce::File& folder,
+                              const juce::String& key,
+                              const juce::String& label,
+                              std::vector<PresetFolderOption>& out) const;
     juce::File selectedPresetFile() const;
     juce::File guiStateFile() const;
     void loadGuiState();
@@ -151,6 +159,19 @@ private:
                          int theme);
     void writePreset(const juce::File& file);
     void showSavePresetDialog();
+    void showPresetContextMenu(int presetId, juce::Point<int> screenPosition);
+    void showRenamePresetDialog(const juce::File& file);
+    void renamePresetFile(const juce::File& file, const juce::File& target);
+    void showDeletePresetDialog(const juce::File& file);
+    void deletePresetFile(const juce::File& file);
+    void showPresetFolderContextMenu(const juce::String& folderKey,
+                                     juce::Point<int> screenPosition);
+    void showRenamePresetFolderDialog(const juce::File& folder);
+    void renamePresetFolder(const juce::File& folder, const juce::File& target);
+    void showDeletePresetFolderDialog(const juce::File& folder);
+    void deletePresetFolder(const juce::File& folder);
+    void revealPresetFolder(const juce::File& folder);
+    void revealPresetFile(const juce::File& file);
     void showPresetDialog(const juce::String& title,
                           const juce::String& message,
                           const juce::String& initialName,
