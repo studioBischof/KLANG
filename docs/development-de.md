@@ -386,14 +386,14 @@ Presets liegen als XML-Dateien in:
 - Modmatrix: 10 × Source (None, Ctrl/AT, Env/ENV A, Env/ENV F, Env/ENV AUX,
   LFO/LFO1, LFO/LFO2, Ctrl/MODW, Rand/RAND, Seq/SEQ, Seq/SEQ T, Ctrl/VEL,
   LFO/LFO1/2, LFO/LFO1/4, LFO/LFO2/2, LFO/LFO2/4), Destination (None,
-  Level/Amp, Filter/Cutoff, Env/ENV A, Env/ENV AUX, Env/ENV F, Osc/Fine,
-  Osc/Harmonics, LFO/LFO1Ramp, LFO/LFO2Ramp, Osc/Morph, Osc/Noise,
-  Seq/Notes, Level/Pan, Seq/Pitch, Seq/Range, Filter/Resonance, Osc/Timbre,
+  Amp/Volume, Filter/Cutoff, Env/ENV A, Env/ENV AUX, Env/ENV F, Osc/Fine,
+  Osc/Harmonics, LFO/LFO1Rate, LFO/LFO2Rate, Osc/Morph, Osc/Noise,
+  Seq/Notes, Amp/Pan, Seq/Pitch, Seq/Range, Filter/Resonance, Osc/Timbre,
   Seq/Time, Osc/Trigger, Tape/Drive, Tape/Sat, Tape/Bias, Tape/In, Tape/Out,
   Tape/Wow Depth, Tape/Wow Rate, Tape/Wow Var, Tape/Wow Drift,
   Tape/Flut Depth, Tape/Flut Rate, Matrix/MOD1Am … Matrix/MOD10Am),
   Amount −100…+100 %, Mittelstellung bei 0 markiert;
-  LFO1Ramp/LFO2Ramp regeln die LFO-Rate über den vollen Parameterbereich
+  LFO1Rate/LFO2Rate regeln die LFO-Rate über den vollen Parameterbereich
   (0,01–50 Hz bei 0…100 %); die Auswahllisten erscheinen als nach Sektion
   gruppierte, alphabetisch sortierte Untermenüs
 - Master FX: AMP Volume (0-2, Default 1), IR Mix (0-50 %, Default 10 %),

@@ -37,7 +37,7 @@
   <PARAM id="stealMode" value="1"/>
   <PARAM id="oscTrigger" value="0"/>
   <PARAM id="envMode" value="0"/>
-  <PARAM id="mod1Source" value="6"/>
+  <PARAM id="mod1Source" value="4"/>
   <PARAM id="mod1Dest" value="3"/>
   <PARAM id="mod1Amount" value="80"/>
   <PARAM id="mod2Source" value="0"/>

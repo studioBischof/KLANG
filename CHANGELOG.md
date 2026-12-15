@@ -18,8 +18,18 @@
   mit Master-FX, ca. 37–43 % ohne Master-FX (inkl. IR-Bypass); Details und
   Messmethode in `docs/performance-optimization.md`.
 
+### UI
+
+- Mod-Matrix-Ziele: Die Sektion `Level` heißt jetzt `Amp` mit den Unterpunkten
+  `Volume` und `Pan`; `LFO1Ramp`/`LFO2Ramp` heißen jetzt `LFO1Rate`/`LFO2Rate`
+  (Choice-Indizes bleiben unverändert).
+
 ### Presets
 
+- Mod-Matrix-Routen der Braids-Factory-Presets gegen die polyBraids-Originale
+  abgeglichen und 13 Presets korrigiert (u. a. Feierabend mit
+  LFO1 → Tape/Drive, Chip Cymbals, Harmonium, LFO_Plucks, Random Hold,
+  Rings, Teenytiny, Telephone_Sines).
 - Rechtsklick auf ein Preset oder einen Ordner im Preset-Browser öffnet ein
   themefarbenes Kontextmenü mit **Rename**, **Show in Explorer** und
   **Delete Preset** bzw. **Delete Folder**. Die angeklickte Zeile bleibt dabei

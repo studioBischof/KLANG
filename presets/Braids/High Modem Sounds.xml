@@ -28,7 +28,7 @@
   <PARAM id="lfoShape" value="3"/>
   <PARAM id="mod1Amount" value="38"/>
   <PARAM id="mod1Dest" value="11"/>
-  <PARAM id="mod1Source" value="7"/>
+  <PARAM id="mod1Source" value="5"/>
   <PARAM id="mod2Amount" value="0"/>
   <PARAM id="mod2Dest" value="0"/>
   <PARAM id="mod2Source" value="0"/>
