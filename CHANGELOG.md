@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.3.0 - 2026-12-15
+
+### Presets
+
+- Rechtsklick auf ein Preset oder einen Ordner im Preset-Browser öffnet ein
+  themefarbenes Kontextmenü mit **Rename**, **Show in Explorer** und
+  **Delete Preset** bzw. **Delete Folder**. Die angeklickte Zeile bleibt dabei
+  sichtbar ausgewählt und gehovert; der Browser bleibt samt rechter Spalte
+  offen und schließt erst, wenn die Maus den gesamten Menübereich verlässt.
+- **Rename** benennt Preset-Dateien im selben Ordner bzw. Ordner im selben
+  Elternordner um. Bei Namenskonflikten wird nachgefragt bzw. ein Hinweis
+  angezeigt; Auswahl und Preset-Key des aktuellen Presets werden mitgezogen.
+- **Show in Explorer** markiert die Preset-Datei im Explorer; bei Ordnern wird
+  der Ordner selbst geöffnet.
+- **Delete** fragt mit `Really delete ...?` und **Confirm** / **Cancel** nach
+  (ohne Beschreibungstext) und verschiebt Preset oder Ordner über
+  `File::moveToTrash()` in den offiziellen System-Papierkorb (Windows
+  Mülleimer, macOS Trash). Schlägt das fehl, wird nichts gelöscht. Der
+  Preset-Bank-Root ist vor dem Löschen geschützt; war das aktuelle Preset
+  betroffen, wird die Auswahl zurückgesetzt.
+- **Save As** hat eine FOLDER-Zeile über der NAME-Zeile: Ordnerauswahl
+  (`Presets`, `Presets / Braids`, …) im Stil des Preset-Menüs, vorbelegt mit
+  dem Ordner des aktuellen Presets, plus **New...** zum Anlegen neuer
+  Unterordner. Overwrite-Abfragen zeigen den relativen Pfad.
+- **Open Folder** im Settings-Overlay öffnet den Explorer direkt beim aktuellen
+  Preset (Datei markiert) und fällt ohne gültige Auswahl auf den Preset-Ordner
+  zurück.
+- Preset-State speichert den relativen Preset-Key (`Ordner/Datei.xml`), damit
+  gleichnamige Presets in verschiedenen Ordnern eindeutig bleiben.
+
 ## 1.2.0 - 2026-12-14
 
 ### CRT-Monitor

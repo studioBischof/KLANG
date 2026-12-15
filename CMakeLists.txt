@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KLANG VERSION 1.2.0 LANGUAGES C CXX)
+project(KLANG VERSION 1.3.0 LANGUAGES C CXX)
 
 # Experimental looping video background ("Video" theme). Off by default:
 # see docs/video-theme.md. Enabling it requires the packed frame blob from

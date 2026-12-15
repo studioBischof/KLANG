@@ -8,7 +8,7 @@ KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
 live behind one oscillator interface; the MACRO OSC section switches between
 them.
 
-- **Status:** 1.2.0
+- **Status:** 1.3.0
 - **VST3 code:** `Klng` — CID `ABCDEF019182FAEB426A726E4B6C6E67`
 - **Bundle ID:** `com.studiobischof.klang`
 - **Data folder:** `Documents/KLANG` (presets, UI layouts, GUI state)
@@ -38,6 +38,10 @@ them.
   `Osc/Harmonics`, `Osc/Morph`.
 - Custom two-column preset browser: folders + root presets on the left, the
   active folder's presets on the right, current preset marked and scrolled to.
+- Preset and folder context menu (right-click): **Rename**, **Show in
+  Explorer** and **Delete** (with confirmation, into the system trash).
+  **Save As** selects the target folder above the name and can create new
+  folders; **Open Folder** in Settings reveals the current preset.
 - Themes: **Dark** (default), **Terminal**, **Atari**, **Inverse**;
   experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`.
 
