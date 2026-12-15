@@ -625,8 +625,8 @@ abgedunkelt.
   linker Accent-Balken, keine untere Trennlinie an der ausgewählten Zeile.
 - **OSC-Haken:** Sitzt in der ersten (Namens-)Zeile, nicht über die
   Beschreibungszeile gestreckt.
-- **Listenende:** Kein zusätzlicher Weißabstand unter der letzten Zeile; die
-  Liste endet direkt an der unteren Rahmenkante (wie oben).
+- **Listenränder:** Kein zusätzlicher Abstand oberhalb der ersten oder unterhalb
+  der letzten Zeile; die Liste beginnt und endet direkt an der Rahmenkante.
 
 ### 14.2 Breite
 

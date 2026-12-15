@@ -1353,7 +1353,7 @@ private:
         const int visibleRows = (int) leftRows.size();
         // No trailing padding below the last row: the list ends directly at
         // the panel border, matching the top edge.
-        const int desiredHeight = visibleRows * rowHeight + scaled(4)
+        const int desiredHeight = visibleRows * rowHeight + scaled(2)
                                   + headerHeight;
         const int maxHeight = juce::jmin(area.getHeight(),
                                          scaled(designtokens::presetPopup::panelMaxH));
@@ -1408,7 +1408,7 @@ private:
             // reserved at open time. The main list keeps its own fixed box;
             // the area below it next to a taller submenu stays transparent.
             const int desiredRightHeight =
-                (int) rightRows.size() * rowHeight + scaled(4)
+                (int) rightRows.size() * rowHeight + scaled(2)
                 + headerHeight;
             int subHeight = juce::jlimit(
                 1, juce::jmax(1, panelMaxAllowedHeight),
@@ -1429,7 +1429,6 @@ private:
         }
 
         auto mainColumns = mainRect.reduced(1)
-                               .withTrimmedTop(scaled(2))
                                .withTrimmedTop(headerHeight);
         leftViewport.setBounds(mainColumns);
 
@@ -1437,7 +1436,6 @@ private:
         {
             dividerX = subRect.getX();
             auto subColumns = subRect.reduced(1)
-                                 .withTrimmedTop(scaled(2))
                                  .withTrimmedTop(headerHeight);
             rightViewport.setVisible(true);
             rightViewport.setBounds(subColumns);
