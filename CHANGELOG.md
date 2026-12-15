@@ -2,6 +2,22 @@
 
 ## 1.3.0 - 2026-12-15
 
+### Performance
+
+- Umfangreiche DSP-Optimierungen ohne Klangänderung (Nulltests
+  byte-identisch): gecachte Parameter-Pointer, Hoisting von Noise-/Pan-/
+  Makeup-/LFO-Berechnungen, Filter-Koeffizienten-Sharing, 4-Voice-SIMD-
+  Filterpack für Unison-Lockstep, geteiltes Envelope-Processing, aktive
+  Stimmenliste mit Fused Path für kleine Stimmenzahlen sowie kompakte
+  Mod-Matrix-Slot-Liste.
+- IR-Bypass: Early Reflections überspringen Faltung/Pre-Delay/Low-Cut bei
+  ausgefadetem Mix; Re-Engage setzt den Wet-Zustand zurück.
+- LTCG (`/GL` + `/LTCG`) für MSVC-Release-Targets; optionale AVX2-Option
+  `KLANG_AVX2` (Default OFF).
+- Gemessener Gewinn bei 24 Stimmen Unison (512 Samples, 48 kHz): ca. 28 %
+  mit Master-FX, ca. 37–43 % ohne Master-FX (inkl. IR-Bypass); Details und
+  Messmethode in `docs/performance-optimization.md`.
+
 ### Presets
 
 - Rechtsklick auf ein Preset oder einen Ordner im Preset-Browser öffnet ein

@@ -168,6 +168,7 @@ private:
     juce::File irFile;
     bool irLoaded = false;
     bool irAvailable = false;
+    bool irStageRunning = false;
 
     double currentSampleRate = 48000.0;
     int maximumBlockSize = 0;

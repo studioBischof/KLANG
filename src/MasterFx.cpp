@@ -319,6 +319,7 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     // Convolution::prepare() does not clear its FFT state, so a host re-entry
     // can otherwise produce a start-up noise burst.
     convolution.reset();
+    irStageRunning = false;
 }
 
 void MasterFxChain::reset()
@@ -337,6 +338,7 @@ void MasterFxChain::reset()
     ohNoiseState = 0.0;
     ohNoiseLp = 0.0;
     tapeStageRunning = false;
+    irStageRunning = false;
 
     // The processor sets these again on the next block; clearing them avoids
     // stale modulation after a reset while the tape stage is not running.
@@ -565,7 +567,35 @@ void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
         irMixSmooth.skip(numSamples);
         irPreDelaySmooth.skip(numSamples);
         irLowCutSmooth.skip(numSamples);
+        irStageRunning = false;
         return;
+    }
+
+    // Once the wet mix has faded to zero (stage disabled or mix at 0), skip
+    // the convolution, pre-delay and low-cut entirely. Re-engaging resets the
+    // wet state so no stale tail from before the bypass leaks in.
+    const bool wantProcess =
+        target > 1.0e-6f || irMixSmooth.getCurrentValue() > 1.0e-4f;
+
+    if (!wantProcess)
+    {
+        irMixSmooth.skip(numSamples);
+        irPreDelaySmooth.skip(numSamples);
+        irLowCutSmooth.skip(numSamples);
+        irStageRunning = false;
+        return;
+    }
+
+    if (!irStageRunning)
+    {
+        convolution.reset();
+
+        for (auto& line : irPreDelayLine)
+            line.reset();
+
+        irLowCutFilter[0] = juce::dsp::IIR::Filter<float>();
+        irLowCutFilter[1] = juce::dsp::IIR::Filter<float>();
+        irStageRunning = true;
     }
 
     const int numChannels = buffer.getNumChannels();

@@ -17,6 +17,10 @@ option(KLANG_CUSTOM_FONT "Use a custom UI font (JetBrains Mono)" OFF)
 # editor falls back to the CPU image effect only.
 option(KLANG_CRT_GPU "Enable the GPU CRT postprocess path" ON)
 
+# Optional AVX2 code generation for Windows/MSVC x64 Release builds. Off by
+# default because the resulting binary then requires an AVX2-capable CPU.
+option(KLANG_AVX2 "Build Release with /arch:AVX2 on MSVC x64" OFF)
+
 # Shared UI code. KLANG ships one plain copy under shared/; the sibling
 # polyMutable/shared folder is only a development fallback.
 set(POLY_SHARED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shared")
@@ -35,6 +39,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 if (MSVC)
     add_compile_options(/Zc:__cplusplus)
+    # Function-level linking enables incremental LTCG for Release builds.
+    add_compile_options($<$<CONFIG:Release>:/Gy>)
+    if (KLANG_AVX2)
+        add_compile_options($<$<CONFIG:Release>:/arch:AVX2>)
+    endif()
     add_compile_definitions(_USE_MATH_DEFINES)
 endif()
 
@@ -237,4 +246,16 @@ target_link_libraries(KLANGRender PRIVATE
 
 if (KLANG_VIDEO_THEME)
     target_link_libraries(KLANGRender PRIVATE PlaitsThemeFrames)
+endif()
+
+# Release builds use link-time code generation (/GL + /LTCG) so the plugin and
+# the vendored oscillator libraries are optimized as one unit. Semantics are
+# unchanged; only code generation/optimization differs.
+if (MSVC)
+    foreach(_klang_target KLANG KLANGRender plaits_dsp braids_dsp)
+        if (TARGET ${_klang_target})
+            set_property(TARGET ${_klang_target}
+                         PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+        endif()
+    endforeach()
 endif()

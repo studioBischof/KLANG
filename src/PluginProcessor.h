@@ -143,6 +143,90 @@ public:
 
     float currentLevel() const noexcept { return lastOutput; }
 
+    // Full mutable-state comparison/copy used to share identical lockstep
+    // envelope processing between unison voices. The embedded envelope keeps
+    // pointing at this object's SRProvider after copyStateFrom().
+    bool sameState(const SurgeVoiceEnvelope& o) const noexcept
+    {
+        if (params.attack != o.params.attack
+            || params.decay != o.params.decay
+            || params.sustain != o.params.sustain
+            || params.release != o.params.release
+            || attackNorm != o.attackNorm || decayNorm != o.decayNorm
+            || releaseNorm != o.releaseNorm || attackShape != o.attackShape
+            || decayShape != o.decayShape || releaseShape != o.releaseShape
+            || digital != o.digital || slow != o.slow || gate != o.gate
+            || lastOutput != o.lastOutput || stageStart != o.stageStart
+            || lastStage != o.lastStage
+            || provider.samplerate != o.provider.samplerate)
+            return false;
+
+        const auto& a = env;
+        const auto& b = o.env;
+
+        if (a.output != b.output || a.outputCubed != b.outputCubed
+            || a.eoc_output != b.eoc_output || a.outBlock0 != b.outBlock0
+            || a.current != b.current || a.eoc_countdown != b.eoc_countdown
+            || a.stage != b.stage || a.isDigital != b.isDigital
+            || a.phase != b.phase || a.start != b.start
+            || a.v_c1 != b.v_c1 || a.v_c1_delayed != b.v_c1_delayed
+            || a.discharge != b.discharge
+            || a.coeff_offset != b.coeff_offset || a.rFrom != b.rFrom)
+            return false;
+
+        for (int i = 0; i < kBlockSize; ++i)
+            if (a.outputCache[i] != b.outputCache[i]
+                || a.outputCacheCubed[i] != b.outputCacheCubed[i])
+                return false;
+
+        return true;
+    }
+
+    void copyStateFrom(const SurgeVoiceEnvelope& o) noexcept
+    {
+        params = o.params;
+        attackNorm = o.attackNorm;
+        decayNorm = o.decayNorm;
+        releaseNorm = o.releaseNorm;
+        attackShape = o.attackShape;
+        decayShape = o.decayShape;
+        releaseShape = o.releaseShape;
+        digital = o.digital;
+        slow = o.slow;
+        gate = o.gate;
+        lastOutput = o.lastOutput;
+        stageStart = o.stageStart;
+        lastStage = o.lastStage;
+        provider.samplerate = o.provider.samplerate;
+
+        auto& a = env;
+        const auto& b = o.env;
+
+        a.output = b.output;
+        a.outputCubed = b.outputCubed;
+        a.eoc_output = b.eoc_output;
+        a.outBlock0 = b.outBlock0;
+        a.current = b.current;
+        a.eoc_countdown = b.eoc_countdown;
+        a.stage = b.stage;
+        a.isDigital = b.isDigital;
+        a.phase = b.phase;
+        a.start = b.start;
+        a.v_c1 = b.v_c1;
+        a.v_c1_delayed = b.v_c1_delayed;
+        a.discharge = b.discharge;
+        a.coeff_offset = b.coeff_offset;
+        a.rFrom = b.rFrom;
+
+        for (int i = 0; i < kBlockSize; ++i)
+        {
+            a.outputCache[i] = b.outputCache[i];
+            a.outputCacheCubed[i] = b.outputCacheCubed[i];
+        }
+
+        a.srProvider = &provider;
+    }
+
 private:
     static float shapedProgress(int shape, float progress, bool rising) noexcept
     {
@@ -346,7 +430,7 @@ private:
     static float advanceDividedLfo(DividedLfoState& state, double phaseInc,
                                    float rateScale, int numSamples, int shape,
                                    bool sampleHold, bool smoothRandom,
-                                   float curve, float rounding,
+                                   float shapeExponent, float rounding,
                                    juce::Random& random);
 
     struct Voice
@@ -385,6 +469,9 @@ private:
         float unisonGain = 1.0f;
         float pendingUnisonGain = 1.0f;
         bool filterNeedsCoeffs = false;
+        // Mirrors coeffMaker's private FirstRun flag so coefficient sharing can
+        // verify that two voices start from an identical maker state.
+        bool coeffMakerFirstRun = true;
         float noteFadeGain = 1.0f;
         float noteFadeDelta = 0.0f;
         int shape = -1;
@@ -627,6 +714,115 @@ private:
     void startGlide(Voice& v, int midiNote, int fromNote = -1);
     int lastGlideNote = 60;
     bool legatoGlideAvailable = false;
+
+    struct CachedParameters
+    {
+        std::atomic<float>* p_ampAttack = nullptr;
+        std::atomic<float>* p_ampAttackCurve = nullptr;
+        std::atomic<float>* p_ampDecay = nullptr;
+        std::atomic<float>* p_ampDecayCurve = nullptr;
+        std::atomic<float>* p_ampEnvMode = nullptr;
+        std::atomic<float>* p_ampRelease = nullptr;
+        std::atomic<float>* p_ampReleaseCurve = nullptr;
+        std::atomic<float>* p_ampSustain = nullptr;
+        std::atomic<float>* p_auxAttack = nullptr;
+        std::atomic<float>* p_auxAttackCurve = nullptr;
+        std::atomic<float>* p_auxDecay = nullptr;
+        std::atomic<float>* p_auxDecayCurve = nullptr;
+        std::atomic<float>* p_auxEnvMode = nullptr;
+        std::atomic<float>* p_auxRelease = nullptr;
+        std::atomic<float>* p_auxReleaseCurve = nullptr;
+        std::atomic<float>* p_auxSustain = nullptr;
+        std::atomic<float>* p_cascadeLpSubtype = nullptr;
+        std::atomic<float>* p_cascadeSubtype = nullptr;
+        std::atomic<float>* p_color = nullptr;
+        std::atomic<float>* p_cutoff = nullptr;
+        std::atomic<float>* p_detune = nullptr;
+        std::atomic<float>* p_diodeSubtype = nullptr;
+        std::atomic<float>* p_drive = nullptr;
+        std::atomic<float>* p_envMode = nullptr;
+        std::atomic<float>* p_filterAttack = nullptr;
+        std::atomic<float>* p_filterAttackCurve = nullptr;
+        std::atomic<float>* p_filterDecay = nullptr;
+        std::atomic<float>* p_filterDecayCurve = nullptr;
+        std::atomic<float>* p_filterEnvAmount = nullptr;
+        std::atomic<float>* p_filterMode = nullptr;
+        std::atomic<float>* p_filterRelease = nullptr;
+        std::atomic<float>* p_filterReleaseCurve = nullptr;
+        std::atomic<float>* p_filterSubtype = nullptr;
+        std::atomic<float>* p_filterSustain = nullptr;
+        std::atomic<float>* p_filterType = nullptr;
+        std::atomic<float>* p_fineTuning = nullptr;
+        std::atomic<float>* p_gain = nullptr;
+        std::atomic<float>* p_glide = nullptr;
+        std::atomic<float>* p_glideAlways = nullptr;
+        std::atomic<float>* p_glideTime = nullptr;
+        std::atomic<float>* p_harmonics = nullptr;
+        std::atomic<float>* p_keytrack = nullptr;
+        std::atomic<float>* p_ladderSubtype = nullptr;
+        std::atomic<float>* p_latch = nullptr;
+        std::atomic<float>* p_latchKill = nullptr;
+        std::atomic<float>* p_lfo2Amount = nullptr;
+        std::atomic<float>* p_lfo2Curve = nullptr;
+        std::atomic<float>* p_lfo2Delay = nullptr;
+        std::atomic<float>* p_lfo2Division = nullptr;
+        std::atomic<float>* p_lfo2Fade = nullptr;
+        std::atomic<float>* p_lfo2FadeOut = nullptr;
+        std::atomic<float>* p_lfo2Free = nullptr;
+        std::atomic<float>* p_lfo2Mode = nullptr;
+        std::atomic<float>* p_lfo2Rate = nullptr;
+        std::atomic<float>* p_lfo2Round = nullptr;
+        std::atomic<float>* p_lfo2Shape = nullptr;
+        std::atomic<float>* p_lfo2Sync = nullptr;
+        std::atomic<float>* p_lfo2ToAmp = nullptr;
+        std::atomic<float>* p_lfoAmount = nullptr;
+        std::atomic<float>* p_lfoCurve = nullptr;
+        std::atomic<float>* p_lfoDelay = nullptr;
+        std::atomic<float>* p_lfoDivision = nullptr;
+        std::atomic<float>* p_lfoFade = nullptr;
+        std::atomic<float>* p_lfoFadeOut = nullptr;
+        std::atomic<float>* p_lfoFree = nullptr;
+        std::atomic<float>* p_lfoMode = nullptr;
+        std::atomic<float>* p_lfoRate = nullptr;
+        std::atomic<float>* p_lfoRound = nullptr;
+        std::atomic<float>* p_lfoShape = nullptr;
+        std::atomic<float>* p_lfoSync = nullptr;
+        std::atomic<float>* p_lfoToAmp = nullptr;
+        std::atomic<float>* p_morph = nullptr;
+        std::atomic<float>* p_noiseLevel = nullptr;
+        std::atomic<float>* p_noiseTilt = nullptr;
+        std::atomic<float>* p_obxd2Subtype = nullptr;
+        std::atomic<float>* p_obxd4Subtype = nullptr;
+        std::atomic<float>* p_oscTrigger = nullptr;
+        std::atomic<float>* p_resonance = nullptr;
+        std::atomic<float>* p_scopeLfo = nullptr;
+        std::atomic<float>* p_scopePost = nullptr;
+        std::atomic<float>* p_seqDivision = nullptr;
+        std::atomic<float>* p_seqRange = nullptr;
+        std::atomic<float>* p_seqRate = nullptr;
+        std::atomic<float>* p_seqSync = nullptr;
+        std::atomic<float>* p_shape = nullptr;
+        std::atomic<float>* p_spread = nullptr;
+        std::atomic<float>* p_stealMode = nullptr;
+        std::atomic<float>* p_timbre = nullptr;
+        std::atomic<float>* p_tuning = nullptr;
+        std::atomic<float>* p_unison = nullptr;
+        std::atomic<float>* p_velocityToAmp = nullptr;
+        std::atomic<float>* p_velocityToCutoff = nullptr;
+        std::atomic<float>* p_voiceCount = nullptr;
+        std::atomic<float>* p_xpanderSubtype = nullptr;
+    };
+    CachedParameters cachedParam;
+
+    // Cached raw parameter pointers for the sequencer steps. Resolved off the
+    // audio thread so the per-chunk step logic neither allocates Strings nor
+    // does map lookups in processBlock.
+    std::array<std::atomic<float>*, 5> seqStepParams{};
+    std::array<std::atomic<float>*, 5> seqStepOnParams{};
+    void cacheParameterPointers();
+
+    // One-pole noise tilt split coefficient, constant for a given sample rate.
+    float noiseLpCoeff = 0.0f;
 
     // Buchla-style step sequencer (lives behind AMP ENV).
     float seqPhase = 0.0f;

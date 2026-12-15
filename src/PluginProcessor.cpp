@@ -148,6 +148,56 @@ SIMD_M128 filterPassthrough (sst::filters::QuadFilterUnitState*, SIMD_M128 in)
 // Poly voices are panned with an equal-power law, so a centred voice puts
 // 0.707 into each channel. Paraphonic is mono; use the same centre gain so
 // switching modes does not jump +3 dB.
+// Snapshot of a FilterCoefficientMaker before MakeCoeffs, used to share one
+// coefficient computation between voices that are provably in lockstep.
+struct CoeffMakerSnapshot
+{
+    float noteNum;
+    float resonance;
+    bool firstRun;
+    int leader;
+    std::array<float, sst::filters::n_cm_coeffs> C;
+    std::array<float, sst::filters::n_cm_coeffs> dC;
+    std::array<float, sst::filters::n_cm_coeffs> tC;
+    std::array<float, sst::filters::n_cm_coeffs> fromDirectLast;
+};
+
+void snapshotCoeffMaker(const sst::filters::FilterCoefficientMaker<>& maker,
+                        float noteNum, float resonance, bool firstRun,
+                        int leader, CoeffMakerSnapshot& out) noexcept
+{
+    out.noteNum = noteNum;
+    out.resonance = resonance;
+    out.firstRun = firstRun;
+    out.leader = leader;
+
+    for (int i = 0; i < sst::filters::n_cm_coeffs; ++i)
+    {
+        out.C[(size_t)i] = maker.C[i];
+        out.dC[(size_t)i] = maker.dC[i];
+        out.tC[(size_t)i] = maker.tC[i];
+        out.fromDirectLast[(size_t)i] = maker.fromDirectLast[i];
+    }
+}
+
+bool matchesCoeffMaker(const CoeffMakerSnapshot& snapshot,
+                       const sst::filters::FilterCoefficientMaker<>& maker,
+                       float noteNum, float resonance, bool firstRun) noexcept
+{
+    if (snapshot.noteNum != noteNum || snapshot.resonance != resonance
+        || snapshot.firstRun != firstRun)
+        return false;
+
+    for (int i = 0; i < sst::filters::n_cm_coeffs; ++i)
+        if (snapshot.C[(size_t)i] != maker.C[i]
+            || snapshot.dC[(size_t)i] != maker.dC[i]
+            || snapshot.tC[(size_t)i] != maker.tC[i]
+            || snapshot.fromDirectLast[(size_t)i] != maker.fromDirectLast[i])
+            return false;
+
+    return true;
+}
+
 constexpr float kMonoPanGain = 0.70710678f;
 
 struct ModEntry
@@ -390,14 +440,22 @@ float nextNoiseSample(uint32_t& state)
     return (float)(int32_t)state * (1.0f / 2147483648.0f);
 }
 
-float lfoShapeValue(int shape, double phase, float curve, float rounding)
+float lfoCurveExponent(int shape, float curve) noexcept
+{
+    // curve > 0 bends outward, curve < 0 bends inward, 0 is linear. Only the
+    // shaped wave shapes need the exponent; computing it once per chunk avoids
+    // a pow() on every LFO evaluation.
+    if (shape != 1 && shape != 2 && shape != 4)
+        return 1.0f;
+
+    return std::pow(2.0f, -juce::jlimit(-1.0f, 1.0f, curve));
+}
+
+float lfoShapeValueWithExponent(int shape, double phase, float exponent,
+                                float rounding)
 {
     const auto p = (float)(phase - std::floor(phase));
-    curve = juce::jlimit(-1.0f, 1.0f, curve);
     rounding = juce::jlimit(0.0f, 1.0f, rounding);
-
-    // curve > 0 bends outward, curve < 0 bends inward, 0 is linear.
-    const float exponent = std::pow(2.0f, -curve);
 
     auto shaped = [exponent](float x, bool rising)
     {
@@ -454,6 +512,13 @@ float lfoShapeValue(int shape, double phase, float curve, float rounding)
     }
 }
 
+// Wrapper kept for callers that only evaluate a single point per block.
+float lfoShapeValue(int shape, double phase, float curve, float rounding)
+{
+    return lfoShapeValueWithExponent(
+        shape, phase, lfoCurveExponent(shape, curve), rounding);
+}
+
 // S&H rounds the corner at each new random value over the first part of the
 // cycle; zero keeps the hard step.
 float sampleHoldValue(float current, float previous, double phase, float rounding)
@@ -477,8 +542,8 @@ float sampleHoldValue(float current, float previous, double phase, float roundin
 
 float MacroSixAudioProcessor::advanceDividedLfo(
     DividedLfoState& state, double phaseInc, float rateScale, int numSamples,
-    int shape, bool sampleHold, bool smoothRandom, float curve, float rounding,
-    juce::Random& random)
+    int shape, bool sampleHold, bool smoothRandom, float shapeExponent,
+    float rounding, juce::Random& random)
 {
     float value = 0.0f;
 
@@ -489,7 +554,8 @@ float MacroSixAudioProcessor::advanceDividedLfo(
         value = state.randomValue
                 + (state.randomTarget - state.randomValue) * (float)state.phase;
     else
-        value = lfoShapeValue(shape, state.phase, curve, rounding);
+        value = lfoShapeValueWithExponent(shape, state.phase, shapeExponent,
+                                          rounding);
 
     state.phase += phaseInc * (double)rateScale * (double)numSamples;
 
@@ -517,6 +583,7 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
       apvts(*this, &undoManager, "PARAMETERS", createParameterLayout()),
       masterFx(apvts)
 {
+    cacheParameterPointers();
     gainSmooth.setCurrentAndTargetValue(0.0f);
 
     const auto initFile =
@@ -543,6 +610,111 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
     apvts.state.setProperty("modMatrixOrder", 14, nullptr);
     apvts.state.setProperty("levelPercentOrder", 2, nullptr);
     apvts.state.setProperty("lfoDivisionOrder", 2, nullptr);
+}
+
+void MacroSixAudioProcessor::cacheParameterPointers()
+{
+    cachedParam.p_ampAttack = apvts.getRawParameterValue("ampAttack");
+    cachedParam.p_ampAttackCurve = apvts.getRawParameterValue("ampAttackCurve");
+    cachedParam.p_ampDecay = apvts.getRawParameterValue("ampDecay");
+    cachedParam.p_ampDecayCurve = apvts.getRawParameterValue("ampDecayCurve");
+    cachedParam.p_ampEnvMode = apvts.getRawParameterValue("ampEnvMode");
+    cachedParam.p_ampRelease = apvts.getRawParameterValue("ampRelease");
+    cachedParam.p_ampReleaseCurve = apvts.getRawParameterValue("ampReleaseCurve");
+    cachedParam.p_ampSustain = apvts.getRawParameterValue("ampSustain");
+    cachedParam.p_auxAttack = apvts.getRawParameterValue("auxAttack");
+    cachedParam.p_auxAttackCurve = apvts.getRawParameterValue("auxAttackCurve");
+    cachedParam.p_auxDecay = apvts.getRawParameterValue("auxDecay");
+    cachedParam.p_auxDecayCurve = apvts.getRawParameterValue("auxDecayCurve");
+    cachedParam.p_auxEnvMode = apvts.getRawParameterValue("auxEnvMode");
+    cachedParam.p_auxRelease = apvts.getRawParameterValue("auxRelease");
+    cachedParam.p_auxReleaseCurve = apvts.getRawParameterValue("auxReleaseCurve");
+    cachedParam.p_auxSustain = apvts.getRawParameterValue("auxSustain");
+    cachedParam.p_cascadeLpSubtype = apvts.getRawParameterValue("cascadeLpSubtype");
+    cachedParam.p_cascadeSubtype = apvts.getRawParameterValue("cascadeSubtype");
+    cachedParam.p_color = apvts.getRawParameterValue("color");
+    cachedParam.p_cutoff = apvts.getRawParameterValue("cutoff");
+    cachedParam.p_detune = apvts.getRawParameterValue("detune");
+    cachedParam.p_diodeSubtype = apvts.getRawParameterValue("diodeSubtype");
+    cachedParam.p_drive = apvts.getRawParameterValue("drive");
+    cachedParam.p_envMode = apvts.getRawParameterValue("envMode");
+    cachedParam.p_filterAttack = apvts.getRawParameterValue("filterAttack");
+    cachedParam.p_filterAttackCurve = apvts.getRawParameterValue("filterAttackCurve");
+    cachedParam.p_filterDecay = apvts.getRawParameterValue("filterDecay");
+    cachedParam.p_filterDecayCurve = apvts.getRawParameterValue("filterDecayCurve");
+    cachedParam.p_filterEnvAmount = apvts.getRawParameterValue("filterEnvAmount");
+    cachedParam.p_filterMode = apvts.getRawParameterValue("filterMode");
+    cachedParam.p_filterRelease = apvts.getRawParameterValue("filterRelease");
+    cachedParam.p_filterReleaseCurve = apvts.getRawParameterValue("filterReleaseCurve");
+    cachedParam.p_filterSubtype = apvts.getRawParameterValue("filterSubtype");
+    cachedParam.p_filterSustain = apvts.getRawParameterValue("filterSustain");
+    cachedParam.p_filterType = apvts.getRawParameterValue("filterType");
+    cachedParam.p_fineTuning = apvts.getRawParameterValue("fineTuning");
+    cachedParam.p_gain = apvts.getRawParameterValue("gain");
+    cachedParam.p_glide = apvts.getRawParameterValue("glide");
+    cachedParam.p_glideAlways = apvts.getRawParameterValue("glideAlways");
+    cachedParam.p_glideTime = apvts.getRawParameterValue("glideTime");
+    cachedParam.p_harmonics = apvts.getRawParameterValue("harmonics");
+    cachedParam.p_keytrack = apvts.getRawParameterValue("keytrack");
+    cachedParam.p_ladderSubtype = apvts.getRawParameterValue("ladderSubtype");
+    cachedParam.p_latch = apvts.getRawParameterValue("latch");
+    cachedParam.p_latchKill = apvts.getRawParameterValue("latchKill");
+    cachedParam.p_lfo2Amount = apvts.getRawParameterValue("lfo2Amount");
+    cachedParam.p_lfo2Curve = apvts.getRawParameterValue("lfo2Curve");
+    cachedParam.p_lfo2Delay = apvts.getRawParameterValue("lfo2Delay");
+    cachedParam.p_lfo2Division = apvts.getRawParameterValue("lfo2Division");
+    cachedParam.p_lfo2Fade = apvts.getRawParameterValue("lfo2Fade");
+    cachedParam.p_lfo2FadeOut = apvts.getRawParameterValue("lfo2FadeOut");
+    cachedParam.p_lfo2Free = apvts.getRawParameterValue("lfo2Free");
+    cachedParam.p_lfo2Mode = apvts.getRawParameterValue("lfo2Mode");
+    cachedParam.p_lfo2Rate = apvts.getRawParameterValue("lfo2Rate");
+    cachedParam.p_lfo2Round = apvts.getRawParameterValue("lfo2Round");
+    cachedParam.p_lfo2Shape = apvts.getRawParameterValue("lfo2Shape");
+    cachedParam.p_lfo2Sync = apvts.getRawParameterValue("lfo2Sync");
+    cachedParam.p_lfo2ToAmp = apvts.getRawParameterValue("lfo2ToAmp");
+    cachedParam.p_lfoAmount = apvts.getRawParameterValue("lfoAmount");
+    cachedParam.p_lfoCurve = apvts.getRawParameterValue("lfoCurve");
+    cachedParam.p_lfoDelay = apvts.getRawParameterValue("lfoDelay");
+    cachedParam.p_lfoDivision = apvts.getRawParameterValue("lfoDivision");
+    cachedParam.p_lfoFade = apvts.getRawParameterValue("lfoFade");
+    cachedParam.p_lfoFadeOut = apvts.getRawParameterValue("lfoFadeOut");
+    cachedParam.p_lfoFree = apvts.getRawParameterValue("lfoFree");
+    cachedParam.p_lfoMode = apvts.getRawParameterValue("lfoMode");
+    cachedParam.p_lfoRate = apvts.getRawParameterValue("lfoRate");
+    cachedParam.p_lfoRound = apvts.getRawParameterValue("lfoRound");
+    cachedParam.p_lfoShape = apvts.getRawParameterValue("lfoShape");
+    cachedParam.p_lfoSync = apvts.getRawParameterValue("lfoSync");
+    cachedParam.p_lfoToAmp = apvts.getRawParameterValue("lfoToAmp");
+    cachedParam.p_morph = apvts.getRawParameterValue("morph");
+    cachedParam.p_noiseLevel = apvts.getRawParameterValue("noiseLevel");
+    cachedParam.p_noiseTilt = apvts.getRawParameterValue("noiseTilt");
+    cachedParam.p_obxd2Subtype = apvts.getRawParameterValue("obxd2Subtype");
+    cachedParam.p_obxd4Subtype = apvts.getRawParameterValue("obxd4Subtype");
+    cachedParam.p_oscTrigger = apvts.getRawParameterValue("oscTrigger");
+    cachedParam.p_resonance = apvts.getRawParameterValue("resonance");
+    cachedParam.p_scopeLfo = apvts.getRawParameterValue("scopeLfo");
+    cachedParam.p_scopePost = apvts.getRawParameterValue("scopePost");
+    cachedParam.p_seqDivision = apvts.getRawParameterValue("seqDivision");
+    cachedParam.p_seqRange = apvts.getRawParameterValue("seqRange");
+    cachedParam.p_seqRate = apvts.getRawParameterValue("seqRate");
+    cachedParam.p_seqSync = apvts.getRawParameterValue("seqSync");
+    cachedParam.p_shape = apvts.getRawParameterValue("shape");
+    cachedParam.p_spread = apvts.getRawParameterValue("spread");
+    cachedParam.p_stealMode = apvts.getRawParameterValue("stealMode");
+    cachedParam.p_timbre = apvts.getRawParameterValue("timbre");
+    cachedParam.p_tuning = apvts.getRawParameterValue("tuning");
+    cachedParam.p_unison = apvts.getRawParameterValue("unison");
+    cachedParam.p_velocityToAmp = apvts.getRawParameterValue("velocityToAmp");
+    cachedParam.p_velocityToCutoff = apvts.getRawParameterValue("velocityToCutoff");
+    cachedParam.p_voiceCount = apvts.getRawParameterValue("voiceCount");
+    cachedParam.p_xpanderSubtype = apvts.getRawParameterValue("xpanderSubtype");
+    for (int i = 0; i < 5; ++i)
+    {
+        seqStepParams[(size_t)i] =
+            apvts.getRawParameterValue("seqStep" + juce::String(i + 1));
+        seqStepOnParams[(size_t)i] =
+            apvts.getRawParameterValue("seqStepOn" + juce::String(i + 1));
+    }
 }
 
 static const juce::StringArray& klangModelNames()
@@ -1149,6 +1321,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
+    noiseLpCoeff =
+        1.0f - std::exp(-2.0f * juce::MathConstants<float>::pi * 1000.0f
+                        / (float)currentSampleRate);
     testSignalPhase = 0.0;
     gainSmooth.reset(sampleRate, 0.02);
     driveGainSmooth.reset(sampleRate, 0.02);
@@ -1169,8 +1344,8 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
 
     // A free-running LFO must survive host prepare calls (transport start,
     // sample-rate change, re-activation). Only reset it when it follows notes.
-    const bool freeLfo = apvts.getRawParameterValue("lfoFree")->load() > 0.5f;
-    const bool freeLfo2 = apvts.getRawParameterValue("lfo2Free")->load() > 0.5f;
+    const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f;
+    const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f;
 
     if (!freeLfo)
     {
@@ -1347,6 +1522,7 @@ void MacroSixAudioProcessor::resetFilter(Voice& v)
 
     v.filterOversampler.reset();
     v.coeffMaker.Reset();
+    v.coeffMakerFirstRun = true;
 }
 
 void MacroSixAudioProcessor::resetParaphonicFilter()
@@ -1389,13 +1565,13 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
             legatoGlideAvailable = true;
 
     const int voiceCount =
-        juce::jlimit(1, kMaxVoices, (int)apvts.getRawParameterValue("voiceCount")->load());
+        juce::jlimit(1, kMaxVoices, (int)cachedParam.p_voiceCount->load());
     const int unisonCount = juce::jlimit(
-        1, voiceCount, (int)apvts.getRawParameterValue("unison")->load());
+        1, voiceCount, (int)cachedParam.p_unison->load());
     const bool retriggerSteal =
-        (int)apvts.getRawParameterValue("stealMode")->load() == 1;
+        (int)cachedParam.p_stealMode->load() == 1;
     const bool freeRun =
-        (int)apvts.getRawParameterValue("oscTrigger")->load() == 0;
+        (int)cachedParam.p_oscTrigger->load() == 0;
 
     if (nextVoice >= voiceCount)
         nextVoice = 0;
@@ -1465,8 +1641,8 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
 
     const float stackGain = 1.0f / std::sqrt((float)selectedCount);
 
-    if ((int)apvts.getRawParameterValue("lfoMode")->load() == 1
-        && apvts.getRawParameterValue("lfoFree")->load() <= 0.5f)
+    if ((int)cachedParam.p_lfoMode->load() == 1
+        && cachedParam.p_lfoFree->load() <= 0.5f)
     {
         // Mono LFO: restart delay and fade with every new note. Waiting for
         // all voices to fall silent would keep the shaper from working during
@@ -1474,20 +1650,20 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
         globalLfoPhase = 0.0;
         globalLfoFadeGain = 0.0f;
         globalLfoDelayRemaining =
-            apvts.getRawParameterValue("lfoDelay")->load();
+            cachedParam.p_lfoDelay->load();
         globalLfoOutGain = 1.0f;
         globalLfoFadingOut = false;
         globalLfoDiv2.phase = 0.0;
         globalLfoDiv4.phase = 0.0;
     }
 
-    if ((int)apvts.getRawParameterValue("lfo2Mode")->load() == 1
-        && apvts.getRawParameterValue("lfo2Free")->load() <= 0.5f)
+    if ((int)cachedParam.p_lfo2Mode->load() == 1
+        && cachedParam.p_lfo2Free->load() <= 0.5f)
     {
         globalLfo2Phase = 0.0;
         globalLfo2FadeGain = 0.0f;
         globalLfo2DelayRemaining =
-            apvts.getRawParameterValue("lfo2Delay")->load();
+            cachedParam.p_lfo2Delay->load();
         globalLfo2OutGain = 1.0f;
         globalLfo2FadingOut = false;
         globalLfo2Div2.phase = 0.0;
@@ -1543,11 +1719,11 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
             v.lfoOutGain = 1.0f;
             v.lfoFadingOut = false;
             v.lfoDelayRemaining =
-                apvts.getRawParameterValue("lfoDelay")->load();
+                cachedParam.p_lfoDelay->load();
             v.lfo2OutGain = 1.0f;
             v.lfo2FadingOut = false;
             v.lfo2DelayRemaining =
-                apvts.getRawParameterValue("lfo2Delay")->load();
+                cachedParam.p_lfo2Delay->load();
             v.triggerModActive = true;
             v.triggerModLockout = 2;
             v.lfoRandomValue = random.nextFloat() * 2.0f - 1.0f;
@@ -1574,15 +1750,15 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
 
             v.harmonicsValue = juce::jlimit(
                 0.0f, 1.0f,
-                (apvts.getRawParameterValue("harmonics")->load() + 1.0f) * 0.5f);
+                (cachedParam.p_harmonics->load() + 1.0f) * 0.5f);
             v.timbreValue = juce::jlimit(
                 0.0f, 1.0f,
-                (apvts.getRawParameterValue("timbre")->load() + 1.0f) * 0.5f);
+                (cachedParam.p_timbre->load() + 1.0f) * 0.5f);
             v.morphValue = juce::jlimit(
                 0.0f, 1.0f,
-                (apvts.getRawParameterValue("morph")->load() + 1.0f) * 0.5f);
+                (cachedParam.p_morph->load() + 1.0f) * 0.5f);
             v.colorValue = juce::jlimit(
-                0.0f, 1.0f, apvts.getRawParameterValue("color")->load());
+                0.0f, 1.0f, cachedParam.p_color->load());
             v.plaitsNote = (float)midiNote;
             v.plaitsPitchOffset = 0.0f;
             v.plaitsGate = true;
@@ -1602,10 +1778,10 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
 
 void MacroSixAudioProcessor::startGlide(Voice& v, int midiNote, int fromNote)
 {
-    const bool glideOn = apvts.getRawParameterValue("glide")->load() > 0.5f;
-    const bool always = apvts.getRawParameterValue("glideAlways")->load() > 0.5f;
+    const bool glideOn = cachedParam.p_glide->load() > 0.5f;
+    const bool always = cachedParam.p_glideAlways->load() > 0.5f;
     const float timeSec =
-        apvts.getRawParameterValue("glideTime")->load() * glideTimeScale;
+        cachedParam.p_glideTime->load() * glideTimeScale;
 
     const int glideStart = fromNote >= 0 ? fromNote : lastGlideNote;
 
@@ -1649,13 +1825,13 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
     v.lfoPhase = 0.0;
     v.lfoFadeGain = 0.0f;
     v.lfoDelayRemaining =
-        apvts.getRawParameterValue("lfoDelay")->load();
+        cachedParam.p_lfoDelay->load();
     v.lfoOutGain = 1.0f;
     v.lfoFadingOut = false;
     v.lfo2Phase = 0.0;
     v.lfo2FadeGain = 0.0f;
     v.lfo2DelayRemaining =
-        apvts.getRawParameterValue("lfo2Delay")->load();
+        cachedParam.p_lfo2Delay->load();
     v.lfo2OutGain = 1.0f;
     v.lfo2FadingOut = false;
     v.lfoDiv2.phase = 0.0;
@@ -1694,20 +1870,20 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
 
     v.harmonicsValue = juce::jlimit(
         0.0f, 1.0f,
-        (apvts.getRawParameterValue("harmonics")->load() + 1.0f) * 0.5f);
+        (cachedParam.p_harmonics->load() + 1.0f) * 0.5f);
     v.timbreValue = juce::jlimit(
         0.0f, 1.0f,
-        (apvts.getRawParameterValue("timbre")->load() + 1.0f) * 0.5f);
+        (cachedParam.p_timbre->load() + 1.0f) * 0.5f);
     v.morphValue = juce::jlimit(
         0.0f, 1.0f,
-        (apvts.getRawParameterValue("morph")->load() + 1.0f) * 0.5f);
+        (cachedParam.p_morph->load() + 1.0f) * 0.5f);
     v.colorValue = juce::jlimit(
-        0.0f, 1.0f, apvts.getRawParameterValue("color")->load());
+        0.0f, 1.0f, cachedParam.p_color->load());
     v.plaitsNote = (float)midiNote;
     v.plaitsPitchOffset = 0.0f;
     v.plaitsGate = true;
 
-    const bool freeRun = (int)apvts.getRawParameterValue("oscTrigger")->load() == 0;
+    const bool freeRun = (int)cachedParam.p_oscTrigger->load() == 0;
     configureVoiceEngine(v, freeRun ? OscTrigger::Gate : OscTrigger::Fresh);
 
     v.env.reset();
@@ -1749,12 +1925,12 @@ void MacroSixAudioProcessor::stopNote(int midiNote)
         if (held)
             anyKeyHeld = true;
 
-    if (!anyKeyHeld && (int)apvts.getRawParameterValue("lfoMode")->load() == 1
-        && apvts.getRawParameterValue("lfoFree")->load() <= 0.5f)
+    if (!anyKeyHeld && (int)cachedParam.p_lfoMode->load() == 1
+        && cachedParam.p_lfoFree->load() <= 0.5f)
         globalLfoFadingOut = true;
 
-    if (!anyKeyHeld && (int)apvts.getRawParameterValue("lfo2Mode")->load() == 1
-        && apvts.getRawParameterValue("lfo2Free")->load() <= 0.5f)
+    if (!anyKeyHeld && (int)cachedParam.p_lfo2Mode->load() == 1
+        && cachedParam.p_lfo2Free->load() <= 0.5f)
         globalLfo2FadingOut = true;
 
     releaseVoicesForNote(midiNote);
@@ -1815,7 +1991,7 @@ OscParameters MacroSixAudioProcessor::parametersFor(const Voice& v)
 void MacroSixAudioProcessor::configureVoiceEngine(Voice& v, OscTrigger triggerMode)
 {
     const int currentShape = modelcatalog::clampIndex(
-        (int)apvts.getRawParameterValue("shape")->load());
+        (int)cachedParam.p_shape->load());
 
     const OscFamily target = modelcatalog::familyOf(currentShape);
     const bool familyChanged = target != v.family;
@@ -1872,7 +2048,7 @@ void MacroSixAudioProcessor::renderEngineBlock(Voice& v)
         v.plaitsModTriggerPending = false;
     }
 
-    std::array<float, 32> block {};
+    std::array<float, 32> block;
     engine.renderBlock(block.data());
 
     for (int i = 0; i < engine.blockSize(); ++i)
@@ -1913,33 +2089,33 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         return;
 
     constexpr int maxVoices = kMaxVoices;
-    const float spread = apvts.getRawParameterValue("spread")->load();
-    const float gainDb = apvts.getRawParameterValue("gain")->load();
+    const float spread = cachedParam.p_spread->load();
+    const float gainDb = cachedParam.p_gain->load();
     const float gain = juce::Decibels::decibelsToGain(gainDb);
 
     const int shape = modelcatalog::clampIndex(
-        (int)apvts.getRawParameterValue("shape")->load());
+        (int)cachedParam.p_shape->load());
     const float harmonics =
-        (apvts.getRawParameterValue("harmonics")->load() + 1.0f) * 0.5f;
+        (cachedParam.p_harmonics->load() + 1.0f) * 0.5f;
     const float timbre =
-        (apvts.getRawParameterValue("timbre")->load() + 1.0f) * 0.5f;
+        (cachedParam.p_timbre->load() + 1.0f) * 0.5f;
     const float color =
-        juce::jlimit(0.0f, 1.0f, apvts.getRawParameterValue("color")->load());
+        juce::jlimit(0.0f, 1.0f, cachedParam.p_color->load());
     const float morph =
-        (apvts.getRawParameterValue("morph")->load() + 1.0f) * 0.5f;
+        (cachedParam.p_morph->load() + 1.0f) * 0.5f;
 
-    const float cutoffHz = apvts.getRawParameterValue("cutoff")->load();
-    const float resonance = apvts.getRawParameterValue("resonance")->load();
+    const float cutoffHz = cachedParam.p_cutoff->load();
+    const float resonance = cachedParam.p_resonance->load();
     const float drive =
-        juce::jlimit(0.0f, 100.0f, apvts.getRawParameterValue("drive")->load())
+        juce::jlimit(0.0f, 100.0f, cachedParam.p_drive->load())
         / 100.0f;
     const float driveGain = juce::Decibels::decibelsToGain(drive * 18.0f);
     const float noiseLevel =
-        juce::jlimit(0.0f, 1.0f, apvts.getRawParameterValue("noiseLevel")->load());
+        juce::jlimit(0.0f, 1.0f, cachedParam.p_noiseLevel->load());
     const float noiseTilt =
-        juce::jlimit(-1.0f, 1.0f, apvts.getRawParameterValue("noiseTilt")->load());
+        juce::jlimit(-1.0f, 1.0f, cachedParam.p_noiseTilt->load());
     const int filterType =
-        juce::jlimit(0, 15, (int)apvts.getRawParameterValue("filterType")->load());
+        juce::jlimit(0, 15, (int)cachedParam.p_filterType->load());
 
     sst::filters::FilterType currentFilterType = sst::filters::fut_k35_lp;
     int filterSubtype = 0;
@@ -1951,84 +2127,84 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         currentFilterType = sst::filters::fut_vintageladder;
         static constexpr int ladderOrder[6] = { 1, 3, 5, 0, 2, 4 };
         const int uiIndex = juce::jlimit(
-            0, 5, (int)apvts.getRawParameterValue("ladderSubtype")->load());
+            0, 5, (int)cachedParam.p_ladderSubtype->load());
         filterSubtype = ladderOrder[uiIndex];
         break;
     }
     case 2:
         currentFilterType = sst::filters::fut_obxd_2pole_lp;
         filterSubtype = juce::jlimit(
-            0, 1, (int)apvts.getRawParameterValue("obxd2Subtype")->load());
+            0, 1, (int)cachedParam.p_obxd2Subtype->load());
         break;
     case 3:
         currentFilterType = sst::filters::fut_obxd_4pole;
         filterSubtype = juce::jlimit(
-            0, 4, (int)apvts.getRawParameterValue("obxd4Subtype")->load());
+            0, 4, (int)cachedParam.p_obxd4Subtype->load());
         break;
     case 4:
         currentFilterType = sst::filters::fut_diode;
         filterSubtype = juce::jlimit(
-            0, 3, (int)apvts.getRawParameterValue("diodeSubtype")->load());
+            0, 3, (int)cachedParam.p_diodeSubtype->load());
         break;
     case 5:
         currentFilterType = sst::filters::fut_k35_hp;
         filterSubtype = juce::jlimit(
-            0, 4, (int)apvts.getRawParameterValue("filterSubtype")->load());
+            0, 4, (int)cachedParam.p_filterSubtype->load());
         break;
     case 6:
         currentFilterType = sst::filters::fut_obxd_2pole_hp;
         filterSubtype = juce::jlimit(
-            0, 1, (int)apvts.getRawParameterValue("obxd2Subtype")->load());
+            0, 1, (int)cachedParam.p_obxd2Subtype->load());
         break;
     case 7:
         currentFilterType = sst::filters::fut_obxd_2pole_bp;
         filterSubtype = juce::jlimit(
-            0, 1, (int)apvts.getRawParameterValue("obxd2Subtype")->load());
+            0, 1, (int)cachedParam.p_obxd2Subtype->load());
         break;
     case 8:
         currentFilterType = sst::filters::fut_obxd_2pole_n;
         filterSubtype = juce::jlimit(
-            0, 1, (int)apvts.getRawParameterValue("obxd2Subtype")->load());
+            0, 1, (int)cachedParam.p_obxd2Subtype->load());
         break;
     case 9:
         currentFilterType = sst::filters::fut_obxd_xpander;
         filterSubtype = juce::jlimit(
-            0, 14, (int)apvts.getRawParameterValue("xpanderSubtype")->load());
+            0, 14, (int)cachedParam.p_xpanderSubtype->load());
         break;
     case 10:
         currentFilterType = sst::filters::fut_cytomic_cascade_lp;
         filterSubtype = juce::jlimit(
-            0, 3, (int)apvts.getRawParameterValue("cascadeLpSubtype")->load());
+            0, 3, (int)cachedParam.p_cascadeLpSubtype->load());
         break;
     case 11:
         currentFilterType = sst::filters::fut_cytomic_cascade_hp;
         filterSubtype = juce::jlimit(
-            0, 1, (int)apvts.getRawParameterValue("cascadeSubtype")->load());
+            0, 1, (int)cachedParam.p_cascadeSubtype->load());
         break;
     case 12:
         currentFilterType = sst::filters::fut_cytomic_cascade_bp;
         filterSubtype = juce::jlimit(
-            0, 1, (int)apvts.getRawParameterValue("cascadeSubtype")->load());
+            0, 1, (int)cachedParam.p_cascadeSubtype->load());
         break;
     case 13:
         currentFilterType = sst::filters::fut_cytomic_cascade_n;
         filterSubtype = juce::jlimit(
-            0, 1, (int)apvts.getRawParameterValue("cascadeSubtype")->load());
+            0, 1, (int)cachedParam.p_cascadeSubtype->load());
         break;
     case 14:
         currentFilterType = sst::filters::fut_cytomic_cascade_pk;
         filterSubtype = juce::jlimit(
-            0, 1, (int)apvts.getRawParameterValue("cascadeSubtype")->load());
+            0, 1, (int)cachedParam.p_cascadeSubtype->load());
         break;
     case 15:
         currentFilterType = sst::filters::fut_cytomic_cascade_ap;
         filterSubtype = juce::jlimit(
-            0, 1, (int)apvts.getRawParameterValue("cascadeSubtype")->load());
+            0, 1, (int)cachedParam.p_cascadeSubtype->load());
         break;
     default:
         currentFilterType = sst::filters::fut_k35_lp;
         filterSubtype = juce::jlimit(
-            0, 4, (int)apvts.getRawParameterValue("filterSubtype")->load());
+            0, 4, (int)cachedParam.p_filterSubtype->load());
         break;
     }
 
@@ -2049,15 +2225,15 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         }
     }
 
-    const float keytrack = apvts.getRawParameterValue("keytrack")->load();
-    const float filterEnvAmount = apvts.getRawParameterValue("filterEnvAmount")->load();
-    const float velocityToCutoff = apvts.getRawParameterValue("velocityToCutoff")->load();
-    const float velocityToAmp = apvts.getRawParameterValue("velocityToAmp")->load();
+    const float keytrack = cachedParam.p_keytrack->load();
+    const float filterEnvAmount = cachedParam.p_filterEnvAmount->load();
+    const float velocityToCutoff = cachedParam.p_velocityToCutoff->load();
+    const float velocityToAmp = cachedParam.p_velocityToAmp->load();
     const float detuneCents =
-        juce::jlimit(0.0f, 100.0f, apvts.getRawParameterValue("detune")->load());
+        juce::jlimit(0.0f, 100.0f, cachedParam.p_detune->load());
 
     const int voiceCount =
-        juce::jlimit(1, kMaxVoices, (int)apvts.getRawParameterValue("voiceCount")->load());
+        juce::jlimit(1, kMaxVoices, (int)cachedParam.p_voiceCount->load());
 
     if (voiceCount != lastVoiceCount)
     {
@@ -2097,7 +2273,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     }
 
     const bool paraphonic =
-        (int)apvts.getRawParameterValue("filterMode")->load() == 1;
+        (int)cachedParam.p_filterMode->load() == 1;
 
     if ((lastFilterMode == 1) != paraphonic)
     {
@@ -2105,20 +2281,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         lastFilterMode = paraphonic ? 1 : 0;
     }
 
-    const float fA = apvts.getRawParameterValue("filterAttack")->load();
-    const float fD = apvts.getRawParameterValue("filterDecay")->load();
-    const float fS = apvts.getRawParameterValue("filterSustain")->load() / 100.0f;
-    const float fR = apvts.getRawParameterValue("filterRelease")->load();
+    const float fA = cachedParam.p_filterAttack->load();
+    const float fD = cachedParam.p_filterDecay->load();
+    const float fS = cachedParam.p_filterSustain->load() / 100.0f;
+    const float fR = cachedParam.p_filterRelease->load();
 
-    const float aA = apvts.getRawParameterValue("ampAttack")->load();
-    const float aD = apvts.getRawParameterValue("ampDecay")->load();
-    const float aS = apvts.getRawParameterValue("ampSustain")->load() / 100.0f;
-    const float aR = apvts.getRawParameterValue("ampRelease")->load();
+    const float aA = cachedParam.p_ampAttack->load();
+    const float aD = cachedParam.p_ampDecay->load();
+    const float aS = cachedParam.p_ampSustain->load() / 100.0f;
+    const float aR = cachedParam.p_ampRelease->load();
 
-    const float xA = apvts.getRawParameterValue("auxAttack")->load();
-    const float xD = apvts.getRawParameterValue("auxDecay")->load();
-    const float xS = apvts.getRawParameterValue("auxSustain")->load() / 100.0f;
-    const float xR = apvts.getRawParameterValue("auxRelease")->load();
+    const float xA = cachedParam.p_auxAttack->load();
+    const float xD = cachedParam.p_auxDecay->load();
+    const float xS = cachedParam.p_auxSustain->load() / 100.0f;
+    const float xR = cachedParam.p_auxRelease->load();
 
     // Map the visible choice (Linear / Curve Up / Curve Down) to Surge's
     // internal shape values (1 / 0 / 2).
@@ -2127,53 +2303,53 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         return choice == 1 ? 0 : (choice == 2 ? 2 : 1);
     };
     const int filterAttackCurve = curveShape(
-        (int)apvts.getRawParameterValue("filterAttackCurve")->load());
+        (int)cachedParam.p_filterAttackCurve->load());
     const int filterDecayCurve = curveShape(
-        (int)apvts.getRawParameterValue("filterDecayCurve")->load());
+        (int)cachedParam.p_filterDecayCurve->load());
     const int filterReleaseCurve = curveShape(
-        (int)apvts.getRawParameterValue("filterReleaseCurve")->load());
+        (int)cachedParam.p_filterReleaseCurve->load());
     const int ampAttackCurve = curveShape(
-        (int)apvts.getRawParameterValue("ampAttackCurve")->load());
+        (int)cachedParam.p_ampAttackCurve->load());
     const int ampDecayCurve = curveShape(
-        (int)apvts.getRawParameterValue("ampDecayCurve")->load());
+        (int)cachedParam.p_ampDecayCurve->load());
     const int ampReleaseCurve = curveShape(
-        (int)apvts.getRawParameterValue("ampReleaseCurve")->load());
+        (int)cachedParam.p_ampReleaseCurve->load());
     const int auxAttackCurve = curveShape(
-        (int)apvts.getRawParameterValue("auxAttackCurve")->load());
+        (int)cachedParam.p_auxAttackCurve->load());
     const int auxDecayCurve = curveShape(
-        (int)apvts.getRawParameterValue("auxDecayCurve")->load());
+        (int)cachedParam.p_auxDecayCurve->load());
     const int auxReleaseCurve = curveShape(
-        (int)apvts.getRawParameterValue("auxReleaseCurve")->load());
+        (int)cachedParam.p_auxReleaseCurve->load());
 
     const int lfoShape =
-        juce::jlimit(0, 6, (int)apvts.getRawParameterValue("lfoShape")->load());
+        juce::jlimit(0, 6, (int)cachedParam.p_lfoShape->load());
     const float lfoCurve =
-        juce::jlimit(-1.0f, 1.0f, apvts.getRawParameterValue("lfoCurve")->load());
+        juce::jlimit(-1.0f, 1.0f, cachedParam.p_lfoCurve->load());
     const float lfoRound =
-        juce::jlimit(0.0f, 1.0f, apvts.getRawParameterValue("lfoRound")->load());
+        juce::jlimit(0.0f, 1.0f, cachedParam.p_lfoRound->load());
     const bool sampleHoldLfo = lfoShape == 5;
     const bool smoothRandomLfo = lfoShape == 6;
-    const float lfoRate = apvts.getRawParameterValue("lfoRate")->load();
-    const float lfoFade = apvts.getRawParameterValue("lfoFade")->load();
-    const float lfoFadeOut = apvts.getRawParameterValue("lfoFadeOut")->load();
-    const float lfoAmount = apvts.getRawParameterValue("lfoAmount")->load();
-    const float lfoToAmp = apvts.getRawParameterValue("lfoToAmp")->load();
-    const bool lfoFree = apvts.getRawParameterValue("lfoFree")->load() > 0.5f;
+    const float lfoRate = cachedParam.p_lfoRate->load();
+    const float lfoFade = cachedParam.p_lfoFade->load();
+    const float lfoFadeOut = cachedParam.p_lfoFadeOut->load();
+    const float lfoAmount = cachedParam.p_lfoAmount->load();
+    const float lfoToAmp = cachedParam.p_lfoToAmp->load();
+    const bool lfoFree = cachedParam.p_lfoFree->load() > 0.5f;
     const bool lfoMono =
-        (int)apvts.getRawParameterValue("lfoMode")->load() == 1 || lfoFree;
+        (int)cachedParam.p_lfoMode->load() == 1 || lfoFree;
     const int lfo2Shape =
-        juce::jlimit(0, 6, (int)apvts.getRawParameterValue("lfo2Shape")->load());
+        juce::jlimit(0, 6, (int)cachedParam.p_lfo2Shape->load());
     const float lfo2Curve =
-        juce::jlimit(-1.0f, 1.0f, apvts.getRawParameterValue("lfo2Curve")->load());
+        juce::jlimit(-1.0f, 1.0f, cachedParam.p_lfo2Curve->load());
     const float lfo2Round =
-        juce::jlimit(0.0f, 1.0f, apvts.getRawParameterValue("lfo2Round")->load());
+        juce::jlimit(0.0f, 1.0f, cachedParam.p_lfo2Round->load());
     const bool sampleHoldLfo2 = lfo2Shape == 5;
     const bool smoothRandomLfo2 = lfo2Shape == 6;
-    const float lfo2Rate = apvts.getRawParameterValue("lfo2Rate")->load();
-    const float lfo2Fade = apvts.getRawParameterValue("lfo2Fade")->load();
-    const float lfo2FadeOut = apvts.getRawParameterValue("lfo2FadeOut")->load();
-    const float lfo2Amount = apvts.getRawParameterValue("lfo2Amount")->load();
-    const float lfo2ToAmp = apvts.getRawParameterValue("lfo2ToAmp")->load();
+    const float lfo2Rate = cachedParam.p_lfo2Rate->load();
+    const float lfo2Fade = cachedParam.p_lfo2Fade->load();
+    const float lfo2FadeOut = cachedParam.p_lfo2FadeOut->load();
+    const float lfo2Amount = cachedParam.p_lfo2Amount->load();
+    const float lfo2ToAmp = cachedParam.p_lfo2ToAmp->load();
 
     // Amount 100 % moves a destination by its full normalised range, so the
     // LFO rate needs the parameter range to map the modulation correctly.
@@ -2181,9 +2357,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const auto lfo2RateRange = apvts.getParameterRange("lfo2Rate");
     const float lfoRateNorm = lfoRateRange.convertTo0to1(lfoRate);
     const float lfo2RateNorm = lfo2RateRange.convertTo0to1(lfo2Rate);
-    const bool lfo2Free = apvts.getRawParameterValue("lfo2Free")->load() > 0.5f;
+    const bool lfo2Free = cachedParam.p_lfo2Free->load() > 0.5f;
     const bool lfo2Mono =
-        (int)apvts.getRawParameterValue("lfo2Mode")->load() == 1 || lfo2Free;
+        (int)cachedParam.p_lfo2Mode->load() == 1 || lfo2Free;
 
     // Free-running means "always audible": cancel a fade-out or delay that was
     // started while the LFO still followed notes (e.g. the user releases a
@@ -2203,20 +2379,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         globalLfo2DelayRemaining = 0.0f;
     }
     const int envMode =
-        (int)apvts.getRawParameterValue("envMode")->load();
+        (int)cachedParam.p_envMode->load();
     const int ampEnvMode =
-        (int)apvts.getRawParameterValue("ampEnvMode")->load();
+        (int)cachedParam.p_ampEnvMode->load();
     const int auxEnvMode =
-        (int)apvts.getRawParameterValue("auxEnvMode")->load();
+        (int)cachedParam.p_auxEnvMode->load();
     const bool digitalEnv = (envMode & 1) != 0;
     const bool slowEnv = envMode >= 2;
     const bool ampDigitalEnv = (ampEnvMode & 1) != 0;
     const bool ampSlowEnv = ampEnvMode >= 2;
     const bool auxDigitalEnv = (auxEnvMode & 1) != 0;
     const bool auxSlowEnv = auxEnvMode >= 2;
-    const bool scopePost = (bool)apvts.getRawParameterValue("scopePost")->load();
+    const bool scopePost = (bool)cachedParam.p_scopePost->load();
     const bool scopeLfoOn =
-        apvts.getRawParameterValue("scopeLfo")->load() > 0.5f;
+        cachedParam.p_scopeLfo->load() > 0.5f;
     const int scopeLfoMode = scopeLfoOn ? scopeLfoIndex.load() : 0;
 
     // A different scope source starts with an empty history, so the display
@@ -2227,9 +2403,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         resetScopeHistory();
     }
     const float tuningOctaves =
-        apvts.getRawParameterValue("tuning")->load();
+        cachedParam.p_tuning->load();
     const float fineTuningCents =
-        apvts.getRawParameterValue("fineTuning")->load();
+        cachedParam.p_fineTuning->load();
 
     std::array<int, 10> modSource{};
     std::array<int, 10> modDest{};
@@ -2279,7 +2455,16 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     seqNoteMode = seqNoteMode && seqNoteDepth > 0.0001f;
 
-    const bool seqSync = apvts.getRawParameterValue("seqSync")->load() > 0.5f;
+    // Compact list of enabled slots so disabled slots cost nothing in the
+    // per-voice mod-matrix loops.
+    std::array<int, 10> modEnabledSlots{};
+    int modEnabledCount = 0;
+
+    for (int m = 0; m < 10; ++m)
+        if (modEnabled[(size_t)m])
+            modEnabledSlots[(size_t)modEnabledCount++] = m;
+
+    const bool seqSync = cachedParam.p_seqSync->load() > 0.5f;
     bool hostPlaying = true;
     double hostBpm = 120.0;
 
@@ -2292,7 +2477,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 hostBpm = juce::jlimit(20.0, 300.0, *bpm);
         }
 
-    float sequencerRate = apvts.getRawParameterValue("seqRate")->load();
+    float sequencerRate = cachedParam.p_seqRate->load();
 
     if (seqSync)
     {
@@ -2301,7 +2486,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             0.5, 0.25, 0.125, 0.0625, 0.03125
         };
         const int division = juce::jlimit(
-            0, 14, (int)apvts.getRawParameterValue("seqDivision")->load());
+            0, 14, (int)cachedParam.p_seqDivision->load());
         sequencerRate =
             (float)((hostBpm / 60.0) / divisionBeats[division]);
     }
@@ -2316,7 +2501,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         seqIndex = 0;
         seqNoteModeActive = false;
         seqPendingNoteValid = false;
-        seqValue = apvts.getRawParameterValue("seqStep1")->load() / 100.0f;
+        seqValue = seqStepParams[0]->load() / 100.0f;
 
         if (seqNoteActive && seqNote >= 0)
             releaseVoicesForNote(seqNote);
@@ -2338,7 +2523,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     }
 
     const bool lfoSynced =
-        (int)apvts.getRawParameterValue("lfoSync")->load() == 1 && !lfoFree;
+        (int)cachedParam.p_lfoSync->load() == 1 && !lfoFree;
     double effectiveLfoRate = (double)lfoRate;
 
     if (lfoSynced)
@@ -2349,7 +2534,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         };
         const int division =
             juce::jlimit(0, 14,
-                         (int)apvts.getRawParameterValue("lfoDivision")->load());
+                         (int)cachedParam.p_lfoDivision->load());
         double bpm = 120.0;
 
         if (auto* ph = getPlayHead())
@@ -2369,7 +2554,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                 : 1.0f;
 
     const bool lfo2Synced =
-        (int)apvts.getRawParameterValue("lfo2Sync")->load() == 1 && !lfo2Free;
+        (int)cachedParam.p_lfo2Sync->load() == 1 && !lfo2Free;
     double effectiveLfo2Rate = (double)lfo2Rate;
 
     if (lfo2Synced)
@@ -2380,7 +2565,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         };
         const int division =
             juce::jlimit(0, 14,
-                         (int)apvts.getRawParameterValue("lfo2Division")->load());
+                         (int)cachedParam.p_lfo2Division->load());
         effectiveLfo2Rate =
             (hostBpm / 60.0) / divisionBeats[division];
     }
@@ -2484,9 +2669,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     }
 
     const bool latchEnabled =
-        apvts.getRawParameterValue("latch")->load() > 0.5f;
+        cachedParam.p_latch->load() > 0.5f;
     const bool killParameter =
-        apvts.getRawParameterValue("latchKill")->load() > 0.5f;
+        cachedParam.p_latchKill->load() > 0.5f;
 
     if (killParameter && !lastKillParameter)
         latchKillRequested.store(true, std::memory_order_relaxed);
@@ -2784,6 +2969,17 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     flutterDepthMod = 0.0f;
     flutterRateMod = 0.0f;
 
+    // The scope's selected voice is only changed from note-on handling above,
+    // so it is constant for the whole chunk loop.
+    const int scopeVoiceIndex = scopeVoice.load(std::memory_order_relaxed);
+
+    const float filterMakeup =
+        filterMakeupFor (activeType, activeFilterSubtype, drive,
+                         effectiveCutoffHz, resonance);
+
+    static const bool envSharingDisabled =
+        std::getenv("KLANG_NO_ENV_SHARING") != nullptr;
+
     for (int offset = 0; offset < numSamples; offset += filterChunk)
     {
         const int n = juce::jmin(filterChunk, numSamples - offset);
@@ -2795,7 +2991,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 0.05f, 40.0f, sequencerRate);
             int steps = juce::jlimit(
                 1, 5,
-                (int)std::lround(apvts.getRawParameterValue("seqRange")->load()
+                (int)std::lround(cachedParam.p_seqRange->load()
                                  + seqRangeOffset * 4.0f));
 
             // The range follows the switched-on lights: the loop ends after the
@@ -2803,8 +2999,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             int highestOn = 0;
 
             for (int i = 0; i < steps; ++i)
-                if (apvts.getRawParameterValue(
-                        "seqStepOn" + juce::String(i + 1))->load() > 0.5f)
+                if (seqStepOnParams[(size_t)i]->load() > 0.5f)
                     highestOn = i + 1;
 
             if (highestOn > 0)
@@ -2825,9 +3020,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 {
                     const int candidate = (seqIndex + tries) % steps;
                     const bool enabled =
-                        apvts.getRawParameterValue(
-                            "seqStepOn" + juce::String(candidate + 1))
-                            ->load() > 0.5f;
+                        seqStepOnParams[(size_t)candidate]->load() > 0.5f;
 
                     if (enabled)
                     {
@@ -2840,9 +3033,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (seqIndex >= steps)
                 seqIndex = 0;
 
-            seqValue = apvts.getRawParameterValue(
-                           "seqStep" + juce::String(seqIndex + 1))
-                           ->load() / 100.0f;
+            seqValue = seqStepParams[(size_t)seqIndex]->load() / 100.0f;
 
             if (seqNoteMode && stepAdvanced)
             {
@@ -2855,7 +3046,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
         if (paraphonic)
         {
-            const int lastVoice = scopeVoice.load(std::memory_order_relaxed);
+            const int lastVoice = scopeVoiceIndex;
 
             if (lastVoice >= 0 && lastVoice < maxVoices && voices[lastVoice].active)
             {
@@ -2878,6 +3069,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         if (lfoMono)
         {
             float lfo = 0.0f;
+            const float globalLfoCurve = juce::jlimit(
+                -1.0f, 1.0f, lfoCurve + globalLfoRoundMod);
+            const float globalLfoRounding = juce::jlimit(
+                0.0f, 1.0f, lfoRound + globalLfoRoundMod);
+            const float globalLfoExponent =
+                lfoCurveExponent(lfoShape, globalLfoCurve);
 
             if (globalLfoDelayRemaining > 0.0f)
             {
@@ -2905,10 +3102,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                           + (globalLfoRandomTarget - globalLfoRandom)
                                 * (float)globalLfoPhase;
                 else
-                    lfo = lfoShapeValue(
-                        lfoShape, globalLfoPhase,
-                        juce::jlimit(-1.0f, 1.0f, lfoCurve + globalLfoRoundMod),
-                        juce::jlimit(0.0f, 1.0f, lfoRound + globalLfoRoundMod));
+                    lfo = lfoShapeValueWithExponent(
+                        lfoShape, globalLfoPhase, globalLfoExponent,
+                        globalLfoRounding);
 
                 globalLfoPhase += lfoPhaseInc * (double)globalLfoRateScale * (double)n;
 
@@ -2944,20 +3140,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 advanceDividedLfo(globalLfoDiv2, lfoPhaseInc * 0.5,
                                   globalLfoRateScale, n, lfoShape,
                                   sampleHoldLfo, smoothRandomLfo,
-                                  juce::jlimit(-1.0f, 1.0f,
-                                               lfoCurve + globalLfoRoundMod),
-                                  juce::jlimit(0.0f, 1.0f,
-                                               lfoRound + globalLfoRoundMod),
+                                  globalLfoExponent, globalLfoRounding,
                                   dividedLfoRandom)
                 * globalLfoFadeGain * globalLfoOutGain;
             monoLfoDiv4Norm =
                 advanceDividedLfo(globalLfoDiv4, lfoPhaseInc * 0.25,
                                   globalLfoRateScale, n, lfoShape,
                                   sampleHoldLfo, smoothRandomLfo,
-                                  juce::jlimit(-1.0f, 1.0f,
-                                               lfoCurve + globalLfoRoundMod),
-                                  juce::jlimit(0.0f, 1.0f,
-                                               lfoRound + globalLfoRoundMod),
+                                  globalLfoExponent, globalLfoRounding,
                                   dividedLfoRandom)
                 * globalLfoFadeGain * globalLfoOutGain;
 
@@ -2973,6 +3163,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         if (lfo2Mono)
         {
             float lfo2 = 0.0f;
+            const float globalLfo2Curve = juce::jlimit(
+                -1.0f, 1.0f, lfo2Curve + globalLfo2RoundMod);
+            const float globalLfo2Rounding = juce::jlimit(
+                0.0f, 1.0f, lfo2Round + globalLfo2RoundMod);
+            const float globalLfo2Exponent =
+                lfoCurveExponent(lfo2Shape, globalLfo2Curve);
 
             if (globalLfo2DelayRemaining > 0.0f)
             {
@@ -3000,10 +3196,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                            + (globalLfo2RandomTarget - globalLfo2Random)
                                  * (float)globalLfo2Phase;
                 else
-                    lfo2 = lfoShapeValue(
-                        lfo2Shape, globalLfo2Phase,
-                        juce::jlimit(-1.0f, 1.0f, lfo2Curve + globalLfo2RoundMod),
-                        juce::jlimit(0.0f, 1.0f, lfo2Round + globalLfo2RoundMod));
+                    lfo2 = lfoShapeValueWithExponent(
+                        lfo2Shape, globalLfo2Phase, globalLfo2Exponent,
+                        globalLfo2Rounding);
 
                 globalLfo2Phase += lfo2PhaseInc * (double)globalLfo2RateScale * (double)n;
 
@@ -3039,20 +3234,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 advanceDividedLfo(globalLfo2Div2, lfo2PhaseInc * 0.5,
                                   globalLfo2RateScale, n, lfo2Shape,
                                   sampleHoldLfo2, smoothRandomLfo2,
-                                  juce::jlimit(-1.0f, 1.0f,
-                                               lfo2Curve + globalLfo2RoundMod),
-                                  juce::jlimit(0.0f, 1.0f,
-                                               lfo2Round + globalLfo2RoundMod),
+                                  globalLfo2Exponent, globalLfo2Rounding,
                                   dividedLfoRandom)
                 * globalLfo2FadeGain * globalLfo2OutGain;
             monoLfo2Div4Norm =
                 advanceDividedLfo(globalLfo2Div4, lfo2PhaseInc * 0.25,
                                   globalLfo2RateScale, n, lfo2Shape,
                                   sampleHoldLfo2, smoothRandomLfo2,
-                                  juce::jlimit(-1.0f, 1.0f,
-                                               lfo2Curve + globalLfo2RoundMod),
-                                  juce::jlimit(0.0f, 1.0f,
-                                               lfo2Round + globalLfo2RoundMod),
+                                  globalLfo2Exponent, globalLfo2Rounding,
                                   dividedLfoRandom)
                 * globalLfo2FadeGain * globalLfo2OutGain;
 
@@ -3069,19 +3258,154 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         if (scopeLfoMode > 0 && scopeLfoIsGlobal)
             pushScopeSample(scopeLfoMode == 1 ? monoLfoNorm : monoLfo2Norm);
 
+        // Active voice list for this chunk, built once to avoid repeated
+        // cache-unfriendly scans across the large Voice objects.
+        int chunkActive[kMaxVoices];
+        int chunkActiveCount = 0;
+
         for (int vi = 0; vi < maxVoices; ++vi)
+            if (voices[vi].active)
+                chunkActive[chunkActiveCount++] = vi;
+
+        // Per-chunk voice values that would otherwise be recomputed for every
+        // sample (and are constant across the chunk).
+        std::array<float, kMaxVoices> voiceNoiseLevel{};
+        std::array<float, kMaxVoices> voiceNoiseLowGain{};
+        std::array<float, kMaxVoices> voiceNoiseHighGain{};
+        std::array<float, kMaxVoices> voiceNoiseNorm{};
+        std::array<float, kMaxVoices> voicePanLeft{};
+        std::array<float, kMaxVoices> voicePanRight{};
+        std::array<float, kMaxVoices> voicePanUnisonPos{};
+
+        // Unison voices share identical filter parameters and smoothing state,
+        // so MakeCoeffs only needs to run once per unique state per chunk.
+        std::array<CoeffMakerSnapshot, kMaxVoices> coeffGroups;
+        int coeffGroupCount = 0;
+
+        // Share the per-chunk filter/aux envelope advance between voices that
+        // start the chunk with an identical envelope state (unison lockstep).
+        std::array<int, kMaxVoices> filterEnvLeader{};
+        std::array<int, kMaxVoices> auxEnvLeader{};
+        std::array<float, kMaxVoices> chunkFilterEnvValue{};
+        filterEnvLeader.fill(-1);
+        auxEnvLeader.fill(-1);
+
+        if (envSharingDisabled)
         {
+            for (int ai = 0; ai < chunkActiveCount; ++ai)
+            {
+                const int vi = chunkActive[ai];
+                auto& v = voices[(size_t)vi];
+
+                const float value = v.filterEnv.getNextSample();
+
+                for (int s = 1; s < n; ++s)
+                    v.filterEnv.getNextSample();
+
+                chunkFilterEnvValue[(size_t)vi] = value;
+
+                for (int s = 0; s < n; ++s)
+                    v.auxEnv.getNextSample();
+            }
+        }
+        else
+        {
+            std::array<int, kMaxVoices> filterLeaders{};
+            std::array<int, kMaxVoices> auxLeaders{};
+            int filterLeaderCount = 0;
+            int auxLeaderCount = 0;
+
+            for (int ai = 0; ai < chunkActiveCount; ++ai)
+            {
+                const int vi = chunkActive[ai];
+
+                int found = -1;
+
+                for (int g = 0; g < filterLeaderCount; ++g)
+                {
+                    const int leader = filterLeaders[(size_t)g];
+
+                    if (voices[(size_t)vi].filterEnv.sameState(
+                            voices[(size_t)leader].filterEnv))
+                    {
+                        found = leader;
+                        break;
+                    }
+                }
+
+                if (found < 0)
+                {
+                    filterLeaders[(size_t)filterLeaderCount++] = vi;
+                    found = vi;
+                }
+
+                filterEnvLeader[(size_t)vi] = found;
+
+                found = -1;
+
+                for (int g = 0; g < auxLeaderCount; ++g)
+                {
+                    const int leader = auxLeaders[(size_t)g];
+
+                    if (voices[(size_t)vi].auxEnv.sameState(
+                            voices[(size_t)leader].auxEnv))
+                    {
+                        found = leader;
+                        break;
+                    }
+                }
+
+                if (found < 0)
+                {
+                    auxLeaders[(size_t)auxLeaderCount++] = vi;
+                    found = vi;
+                }
+
+                auxEnvLeader[(size_t)vi] = found;
+            }
+
+            for (int ai = 0; ai < chunkActiveCount; ++ai)
+            {
+                const int vi = chunkActive[ai];
+                auto& v = voices[(size_t)vi];
+                const int fl = filterEnvLeader[(size_t)vi];
+
+                if (fl == vi)
+                {
+                    const float value = v.filterEnv.getNextSample();
+
+                    for (int s = 1; s < n; ++s)
+                        v.filterEnv.getNextSample();
+
+                    chunkFilterEnvValue[(size_t)vi] = value;
+                }
+                else
+                {
+                    v.filterEnv.copyStateFrom(voices[(size_t)fl].filterEnv);
+                    chunkFilterEnvValue[(size_t)vi] =
+                        chunkFilterEnvValue[(size_t)fl];
+                }
+
+                const int xl = auxEnvLeader[(size_t)vi];
+
+                if (xl == vi)
+                {
+                    for (int s = 0; s < n; ++s)
+                        v.auxEnv.getNextSample();
+                }
+                else
+                {
+                    v.auxEnv.copyStateFrom(voices[(size_t)xl].auxEnv);
+                }
+            }
+        }
+
+        for (int ai = 0; ai < chunkActiveCount; ++ai)
+        {
+            const int vi = chunkActive[ai];
             auto& v = voices[vi];
-            if (!v.active)
-                continue;
 
-            const float filterEnvValue = v.filterEnv.getNextSample();
-            for (int s = 1; s < n; ++s)
-                v.filterEnv.getNextSample();
-
-            v.auxEnv.getNextSample();
-            for (int s = 1; s < n; ++s)
-                v.auxEnv.getNextSample();
+            const float filterEnvValue = chunkFilterEnvValue[(size_t)vi];
 
             float lfoNorm = monoLfoNorm;
             float lfoOctaves = monoLfoOctaves;
@@ -3095,6 +3419,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (!lfoMono)
             {
                 float lfo = 0.0f;
+                const float voiceLfoCurve = juce::jlimit(
+                    -1.0f, 1.0f, lfoCurve + v.lfoRoundMod);
+                const float voiceLfoRounding = juce::jlimit(
+                    0.0f, 1.0f, lfoRound + v.lfoRoundMod);
+                const float voiceLfoExponent =
+                    lfoCurveExponent(lfoShape, voiceLfoCurve);
 
                 if (v.lfoDelayRemaining > 0.0f)
                 {
@@ -3122,10 +3452,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                               + (v.lfoRandomTarget - v.lfoRandomValue)
                                     * (float)v.lfoPhase;
                     else
-                        lfo = lfoShapeValue(
-                            lfoShape, v.lfoPhase,
-                            juce::jlimit(-1.0f, 1.0f, lfoCurve + v.lfoRoundMod),
-                            juce::jlimit(0.0f, 1.0f, lfoRound + v.lfoRoundMod));
+                        lfo = lfoShapeValueWithExponent(
+                            lfoShape, v.lfoPhase, voiceLfoExponent,
+                            voiceLfoRounding);
 
                     v.lfoPhase += v.lfoPhaseInc * (double)v.lfoRateScale * (double)n;
 
@@ -3161,20 +3490,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     advanceDividedLfo(v.lfoDiv2, v.lfoPhaseInc * 0.5,
                                       v.lfoRateScale, n, lfoShape,
                                       sampleHoldLfo, smoothRandomLfo,
-                                      juce::jlimit(-1.0f, 1.0f,
-                                                   lfoCurve + v.lfoRoundMod),
-                                      juce::jlimit(0.0f, 1.0f,
-                                                   lfoRound + v.lfoRoundMod),
+                                      voiceLfoExponent, voiceLfoRounding,
                                       dividedLfoRandom)
                     * v.lfoFadeGain * v.lfoOutGain;
                 lfoDiv4Norm =
                     advanceDividedLfo(v.lfoDiv4, v.lfoPhaseInc * 0.25,
                                       v.lfoRateScale, n, lfoShape,
                                       sampleHoldLfo, smoothRandomLfo,
-                                      juce::jlimit(-1.0f, 1.0f,
-                                                   lfoCurve + v.lfoRoundMod),
-                                      juce::jlimit(0.0f, 1.0f,
-                                                   lfoRound + v.lfoRoundMod),
+                                      voiceLfoExponent, voiceLfoRounding,
                                       dividedLfoRandom)
                     * v.lfoFadeGain * v.lfoOutGain;
 
@@ -3185,6 +3508,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (!lfo2Mono)
             {
                 float lfo2 = 0.0f;
+                const float voiceLfo2Curve = juce::jlimit(
+                    -1.0f, 1.0f, lfo2Curve + v.lfo2RoundMod);
+                const float voiceLfo2Rounding = juce::jlimit(
+                    0.0f, 1.0f, lfo2Round + v.lfo2RoundMod);
+                const float voiceLfo2Exponent =
+                    lfoCurveExponent(lfo2Shape, voiceLfo2Curve);
 
                 if (v.lfo2DelayRemaining > 0.0f)
                 {
@@ -3212,10 +3541,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                + (v.lfo2RandomTarget - v.lfo2RandomValue)
                                      * (float)v.lfo2Phase;
                     else
-                        lfo2 = lfoShapeValue(
-                            lfo2Shape, v.lfo2Phase,
-                            juce::jlimit(-1.0f, 1.0f, lfo2Curve + v.lfo2RoundMod),
-                            juce::jlimit(0.0f, 1.0f, lfo2Round + v.lfo2RoundMod));
+                        lfo2 = lfoShapeValueWithExponent(
+                            lfo2Shape, v.lfo2Phase, voiceLfo2Exponent,
+                            voiceLfo2Rounding);
 
                     v.lfo2Phase += v.lfo2PhaseInc * (double)v.lfo2RateScale * (double)n;
 
@@ -3251,20 +3579,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     advanceDividedLfo(v.lfo2Div2, v.lfo2PhaseInc * 0.5,
                                       v.lfo2RateScale, n, lfo2Shape,
                                       sampleHoldLfo2, smoothRandomLfo2,
-                                      juce::jlimit(-1.0f, 1.0f,
-                                                   lfo2Curve + v.lfo2RoundMod),
-                                      juce::jlimit(0.0f, 1.0f,
-                                                   lfo2Round + v.lfo2RoundMod),
+                                      voiceLfo2Exponent, voiceLfo2Rounding,
                                       dividedLfoRandom)
                     * v.lfo2FadeGain * v.lfo2OutGain;
                 lfo2Div4Norm =
                     advanceDividedLfo(v.lfo2Div4, v.lfo2PhaseInc * 0.25,
                                       v.lfo2RateScale, n, lfo2Shape,
                                       sampleHoldLfo2, smoothRandomLfo2,
-                                      juce::jlimit(-1.0f, 1.0f,
-                                                   lfo2Curve + v.lfo2RoundMod),
-                                      juce::jlimit(0.0f, 1.0f,
-                                                   lfo2Round + v.lfo2RoundMod),
+                                      voiceLfo2Exponent, voiceLfo2Rounding,
                                       dividedLfoRandom)
                     * v.lfo2FadeGain * v.lfo2OutGain;
 
@@ -3273,7 +3595,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             }
 
             if (scopeLfoMode > 0 && !scopeLfoIsGlobal
-                && vi == scopeVoice.load(std::memory_order_relaxed))
+                && vi == scopeVoiceIndex)
             {
                 pushScopeSample(scopeLfoMode == 1 ? lfoNorm : lfo2Norm);
             }
@@ -3325,11 +3647,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             std::array<float, 10> sourceValues{};
             std::array<bool, 10> seqNoteDests{};
 
-            for (int m = 0; m < 10; ++m)
+            for (int mi = 0; mi < modEnabledCount; ++mi)
             {
-                if (! modEnabled[(size_t)m])
-                    continue;
-
+                const int m = modEnabledSlots[(size_t)mi];
                 float sourceValue = 0.0f;
 
                 switch (modSource[(size_t)m])
@@ -3392,11 +3712,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             std::array<float, 10> amountMod{};
 
-            for (int k = 0; k < 10; ++k)
+            for (int ki = 0; ki < modEnabledCount; ++ki)
             {
-                if (! modEnabled[(size_t)k])
-                    continue;
-
+                const int k = modEnabledSlots[(size_t)ki];
                 const int dest = modDest[(size_t)k];
 
                 if (dest >= kModAmountDestFirst && dest <= kModAmountDestLast)
@@ -3404,9 +3722,11 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         sourceValues[(size_t)k] * modAmount[(size_t)k];
             }
 
-            for (int m = 0; m < 10; ++m)
+            for (int mi = 0; mi < modEnabledCount; ++mi)
             {
-                if (! modEnabled[(size_t)m] || seqNoteDests[(size_t)m])
+                const int m = modEnabledSlots[(size_t)mi];
+
+                if (seqNoteDests[(size_t)m])
                     continue;
 
                 const float effectiveAmount = juce::jlimit(
@@ -3534,10 +3854,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             v.lfoRoundMod = lfoRoundMod;
             v.lfo2RoundMod = lfo2RoundMod;
 
-            if (lfoMono && vi == scopeVoice.load(std::memory_order_relaxed))
+            if (lfoMono && vi == scopeVoiceIndex)
                 globalLfoRoundMod = lfoRoundMod;
 
-            if (lfo2Mono && vi == scopeVoice.load(std::memory_order_relaxed))
+            if (lfo2Mono && vi == scopeVoiceIndex)
                 globalLfo2RoundMod = lfo2RoundMod;
 
             // Depth of the sources for the next sample.
@@ -3572,18 +3892,16 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             // For the mono/global LFO only the most recently triggered voice
             // controls the rate. Otherwise a still-releasing older voice would
             // keep overwriting the new note's modulation.
-            if (lfoMono
-                && vi == scopeVoice.load(std::memory_order_relaxed))
+            if (lfoMono && vi == scopeVoiceIndex)
                 globalLfoRateScale = v.lfoRateScale;
 
-            if (lfo2Mono
-                && vi == scopeVoice.load(std::memory_order_relaxed))
+            if (lfo2Mono && vi == scopeVoiceIndex)
                 globalLfo2RateScale = v.lfo2RateScale;
 
             // The tape stage runs on the master bus, so only the most recent
             // voice contributes its tape modulation (same rule as the mono LFO
             // rates above).
-            if (vi == scopeVoice.load(std::memory_order_relaxed))
+            if (vi == scopeVoiceIndex)
             {
                 tapeDriveMod = tapeDriveModValue;
                 tapeSatMod = tapeSatModValue;
@@ -3618,6 +3936,23 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             v.noiseModValue = noiseMod;
             v.noiseTiltModValue = noiseTiltMod;
 
+            voiceNoiseLevel[(size_t)vi] = juce::jlimit(
+                0.0f, 1.0f, noiseLevel + v.noiseModValue);
+
+            if (voiceNoiseLevel[(size_t)vi] > 0.0001f)
+            {
+                const float tilt = juce::jlimit(
+                    -1.0f, 1.0f, noiseTilt + v.noiseTiltModValue);
+                const float tiltDb = tilt * 12.0f;
+                const float lowGain = juce::Decibels::decibelsToGain(-tiltDb);
+                const float highGain = juce::Decibels::decibelsToGain(tiltDb);
+                const float norm = 1.0f / std::sqrt(juce::jmax(
+                    1.0e-6f, 0.5f * (lowGain * lowGain + highGain * highGain)));
+                voiceNoiseLowGain[(size_t)vi] = lowGain;
+                voiceNoiseHighGain[(size_t)vi] = highGain;
+                voiceNoiseNorm[(size_t)vi] = norm;
+            }
+
             v.harmonicsValue = juce::jlimit(0.0f, 1.0f, harmonics + harmonicsMod);
             v.timbreValue = juce::jlimit(0.0f, 1.0f, timbre + timbreMod);
             v.morphValue = juce::jlimit(0.0f, 1.0f, morph + morphMod);
@@ -3651,6 +3986,19 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             v.panMod = panMod;
             v.ampGain = juce::jlimit(0.0f, 2.0f, 1.0f + ampMod);
+
+            float pan = v.unisonPos * 0.5f;
+            if (voiceCount > 1)
+            {
+                const int panIndex = juce::jlimit(0, voiceCount - 1, vi);
+                pan += spread * ((float)panIndex / (float)(voiceCount - 1) * 2.0f
+                                 - 1.0f);
+            }
+
+            pan = juce::jlimit(-1.0f, 1.0f, pan + v.panMod);
+            voicePanLeft[(size_t)vi] = std::sqrt(0.5f * (1.0f - pan));
+            voicePanRight[(size_t)vi] = std::sqrt(0.5f * (1.0f + pan));
+            voicePanUnisonPos[(size_t)vi] = v.unisonPos;
 
             if (filterPtr == nullptr)
                 continue;
@@ -3690,11 +4038,292 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             const float noteNum = v.filterNoteSmooth.getNextValue();
             v.filterNoteSmooth.skip(n - 1);
 
-            v.coeffMaker.MakeCoeffs(noteNum, resonanceValue, activeType,
-                                    activeSubType, nullptr, false);
+            static const bool coeffSharingDisabled =
+                std::getenv("KLANG_NO_COEFF_SHARING") != nullptr;
+            bool sharedCoeffs = false;
+
+            if (!coeffSharingDisabled)
+            {
+                for (int g = 0; g < coeffGroupCount; ++g)
+                {
+                    auto& group = coeffGroups[(size_t)g];
+
+                    if (matchesCoeffMaker(group, v.coeffMaker, noteNum,
+                                          resonanceValue,
+                                          v.coeffMakerFirstRun))
+                    {
+                        // The leader already ran MakeCoeffs this chunk; copy
+                        // its post-state so this voice advances exactly as it
+                        // would have done on its own.
+                        v.coeffMaker = voices[(size_t)group.leader].coeffMaker;
+                        v.coeffMakerFirstRun = false;
+                        sharedCoeffs = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!sharedCoeffs)
+            {
+                auto& group = coeffGroups[(size_t)coeffGroupCount++];
+                snapshotCoeffMaker(v.coeffMaker, noteNum, resonanceValue,
+                                   v.coeffMakerFirstRun, vi, group);
+                v.coeffMaker.MakeCoeffs(noteNum, resonanceValue, activeType,
+                                        activeSubType, nullptr, false);
+                v.coeffMakerFirstRun = false;
+            }
+
             v.coeffMaker.updateState(v.filterState);
             v.filterNeedsCoeffs = false;
         }
+
+        // Pack up to four lockstep voices into the four sst filter lanes when
+        // they share identical coefficients. Otherwise the scalar path stays.
+        struct FilterPack
+        {
+            int members[4];
+            int memberCount;
+            bool valid;
+            sst::filters::QuadFilterUnitState state;
+        };
+
+        std::array<FilterPack, kMaxVoices> filterPacks;
+        int filterPackCount = 0;
+        std::array<int, kMaxVoices> voicePackIndex{};
+        voicePackIndex.fill(-1);
+
+        static const bool filterPackDisabled =
+            std::getenv("KLANG_NO_FILTER_PACK") != nullptr;
+
+        if (filterPtr != nullptr && !filterPackDisabled)
+        {
+            const auto lane0 = [](const __m128 v) noexcept
+            { return _mm_cvtss_f32(v); };
+
+            const auto sameFilterCoeffs = [&](const Voice& a,
+                                              const Voice& b) noexcept
+            {
+                if (a.filterState.sampleRate != b.filterState.sampleRate
+                    || a.filterState.sampleRateInv
+                           != b.filterState.sampleRateInv)
+                    return false;
+
+                for (int c = 0; c < sst::filters::n_cm_coeffs; ++c)
+                    if (lane0(a.filterState.C[c]) != lane0(b.filterState.C[c])
+                        || lane0(a.filterState.dC[c])
+                               != lane0(b.filterState.dC[c]))
+                        return false;
+
+                return true;
+            };
+
+            for (int ai = 0; ai < chunkActiveCount; ++ai)
+            {
+                const int vi = chunkActive[ai];
+                const auto& base = voices[vi];
+
+                if (base.filterNeedsCoeffs
+                    || voicePackIndex[(size_t)vi] >= 0)
+                    continue;
+
+                int members[4] = { vi, -1, -1, -1 };
+                int count = 1;
+
+                for (int aj = ai + 1; aj < chunkActiveCount && count < 4;
+                     ++aj)
+                {
+                    const int vj = chunkActive[aj];
+                    const auto& candidate = voices[vj];
+
+                    if (candidate.filterNeedsCoeffs
+                        || voicePackIndex[(size_t)vj] >= 0)
+                        continue;
+
+                    if (!sameFilterCoeffs(base, candidate))
+                        continue;
+
+                    members[count++] = vj;
+                }
+
+                if (count < 2)
+                    continue;
+
+                auto& pack = filterPacks[(size_t)filterPackCount];
+                pack.memberCount = count;
+                pack.valid = true;
+                auto& state = pack.state;
+
+                for (int m = 0; m < 4; ++m)
+                    pack.members[m] = m < count ? members[m] : -1;
+
+                for (int m = 0; m < count; ++m)
+                    voicePackIndex[(size_t)members[m]] = filterPackCount;
+
+                for (int j = 0; j < sst::filters::n_filter_registers; ++j)
+                {
+                    float laneVals[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+                    for (int m = 0; m < count; ++m)
+                        laneVals[m] = lane0(
+                            voices[(size_t)members[m]].filterState.R[j]);
+
+                    state.R[j] = _mm_set_ps(laneVals[3], laneVals[2],
+                                           laneVals[1], laneVals[0]);
+                }
+
+                for (int c = 0; c < sst::filters::n_cm_coeffs; ++c)
+                {
+                    state.C[c] = _mm_set1_ps(lane0(base.filterState.C[c]));
+                    state.dC[c] = _mm_set1_ps(lane0(base.filterState.dC[c]));
+                }
+
+                for (int l = 0; l < 4; ++l)
+                {
+                    if (l < count)
+                    {
+                        auto& mv = voices[(size_t)members[l]];
+                        state.DB[l] = mv.filterState.DB[0];
+                        state.active[l] = mv.filterState.active[0];
+                        state.WP[l] = mv.filterState.WP[0];
+                    }
+                    else
+                    {
+                        state.DB[l] = nullptr;
+                        state.active[l] = 0;
+                        state.WP[l] = 0;
+                    }
+                }
+
+                state.sampleRate = base.filterState.sampleRate;
+                state.sampleRateInv = base.filterState.sampleRateInv;
+                ++filterPackCount;
+            }
+        }
+
+        const auto scatterFilterPack = [&](FilterPack& pack)
+        {
+            if (!pack.valid)
+                return;
+
+            alignas(16) float laneVals[4];
+
+            for (int j = 0; j < sst::filters::n_filter_registers; ++j)
+            {
+                _mm_store_ps(laneVals, pack.state.R[j]);
+
+                for (int m = 0; m < pack.memberCount; ++m)
+                {
+                    auto& mv = voices[(size_t)pack.members[m]];
+
+                    if (mv.filterNeedsCoeffs)
+                        continue;
+
+                    mv.filterState.R[j] = _mm_move_ss(
+                        mv.filterState.R[j], _mm_set_ss(laneVals[m]));
+                }
+            }
+
+            for (int c = 0; c < sst::filters::n_cm_coeffs; ++c)
+            {
+                for (int m = 0; m < pack.memberCount; ++m)
+                {
+                    auto& mv = voices[(size_t)pack.members[m]];
+
+                    if (mv.filterNeedsCoeffs)
+                        continue;
+
+                    mv.filterState.C[c] = pack.state.C[c];
+                    mv.filterState.dC[c] = pack.state.dC[c];
+                }
+            }
+
+            pack.valid = false;
+        };
+
+        // Pre-advance the amp envelopes of lockstep unison voices once per
+        // group and replay the sample values in the per-sample phase. Voices
+        // that steal mid-chunk fall back to live processing from the next
+        // sample on.
+        std::array<int, kMaxVoices> ampEnvGroup{};
+        std::array<bool, kMaxVoices> ampEnvPrecomputed{};
+        std::array<std::array<float, filterChunk>, kMaxVoices> ampEnvValues;
+        std::array<std::array<bool, filterChunk>, kMaxVoices> ampEnvActive;
+        ampEnvGroup.fill(-1);
+        ampEnvPrecomputed.fill(false);
+
+        if (!envSharingDisabled)
+        {
+            std::array<int, kMaxVoices> groupLeader{};
+            std::array<int, kMaxVoices> groupSize{};
+            int groupCount = 0;
+
+            for (int ai = 0; ai < chunkActiveCount; ++ai)
+            {
+                const int vi = chunkActive[ai];
+                auto& v = voices[(size_t)vi];
+
+                if (v.stealing)
+                    continue;
+
+                int group = -1;
+
+                for (int g = 0; g < groupCount; ++g)
+                {
+                    if (v.env.sameState(
+                            voices[(size_t)groupLeader[(size_t)g]].env))
+                    {
+                        group = g;
+                        break;
+                    }
+                }
+
+                if (group < 0)
+                {
+                    group = groupCount++;
+                    groupLeader[(size_t)group] = vi;
+                    groupSize[(size_t)group] = 0;
+                }
+
+                ampEnvGroup[(size_t)vi] = group;
+                ++groupSize[(size_t)group];
+            }
+
+            for (int g = 0; g < groupCount; ++g)
+            {
+                if (groupSize[(size_t)g] < 2)
+                    continue;
+
+                const int leader = groupLeader[(size_t)g];
+                auto& leaderEnv = voices[(size_t)leader].env;
+
+                for (int s = 0; s < n; ++s)
+                {
+                    ampEnvValues[(size_t)g][(size_t)s] =
+                        leaderEnv.getNextSample();
+                    ampEnvActive[(size_t)g][(size_t)s] = leaderEnv.isActive();
+                }
+
+                for (int ai = 0; ai < chunkActiveCount; ++ai)
+                {
+                    const int vi = chunkActive[ai];
+
+                    if (ampEnvGroup[(size_t)vi] != g || vi == leader)
+                        continue;
+
+                    voices[(size_t)vi].env.copyStateFrom(leaderEnv);
+                    ampEnvPrecomputed[(size_t)vi] = true;
+                }
+
+                ampEnvPrecomputed[(size_t)leader] = true;
+            }
+        }
+
+        std::array<float, kMaxVoices> voiceEnv{};
+        std::array<float, kMaxVoices> voiceScopePre{};
+        std::array<float, kMaxVoices> voiceFilterInput{};
+        std::array<float, kMaxVoices> voiceFilteredSample{};
+        std::array<bool, kMaxVoices> voiceReady{};
+        std::array<bool, kMaxVoices> filteredByPack{};
 
         if (paraphonic)
         {
@@ -3739,16 +4368,155 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             presetFadeSmooth.setTargetValue(presetFadeOut ? 0.0f : 1.0f);
         }
 
-        const float filterMakeup =
-            filterMakeupFor (activeType, activeFilterSubtype, drive,
-                             effectiveCutoffHz, resonance);
-
         // Offline diagnostic: replace the oscillator/noise mix with a steady
         // sine at KLANG_FILTER_TEST_HZ, so the filter (and its oversampling
         // wrapper) can be measured with a known input.
         static const char* testHzEnv = std::getenv ("KLANG_FILTER_TEST_HZ");
         static const double testHz = testHzEnv != nullptr ? std::atof (testHzEnv) : 0.0;
         const bool testSine = testHz > 0.0;
+
+        // Per-voice post-processing shared by the fused single-voice loop and
+        // the packed three-phase loop.
+        const auto processVoicePost =
+            [&](int vi, float sample, float scopeSample, float env,
+                int offset, int i, float& l, float& r, float& paraInput)
+        {
+            auto& v = voices[vi];
+
+            // NaN/Inf guard: a runaway recursive filter can poison its own
+            // state, so reset the voice filter and mute this sample.
+            if (!std::isfinite(sample))
+            {
+                if (filterPtr != nullptr)
+                {
+                    resetFilter(v);
+                    v.filterNeedsCoeffs = true;
+                }
+
+                sample = 0.0f;
+            }
+
+            if (v.stealing)
+            {
+                sample *= v.stealFadeGain;
+
+                if (v.stealFadeGain <= v.stealFadeDelta)
+                {
+                    sample = 0.0f;
+
+                    if (v.pendingNote >= 0)
+                    {
+                        startVoiceNow(v, v.pendingNote, v.pendingVelocity, true,
+                                      numSamples - (offset + i),
+                                      v.pendingUnisonPos, -1,
+                                      v.pendingUnisonGain);
+                        ampEnvPrecomputed[(size_t)vi] = false;
+                    }
+                    else
+                    {
+                        v.stealing = false;
+                        v.active = false;
+                        v.note = -1;
+                        v.env.reset();
+                        v.filterEnv.reset();
+                        v.auxEnv.reset();
+                        ampEnvPrecomputed[(size_t)vi] = false;
+                    }
+                }
+                else
+                {
+                    v.stealFadeGain -= v.stealFadeDelta;
+                }
+            }
+
+            if (v.noteFadeGain < 1.0f && !v.filterNeedsCoeffs)
+            {
+                sample *= v.noteFadeGain;
+                v.noteFadeGain =
+                    juce::jmin(1.0f, v.noteFadeGain + v.noteFadeDelta);
+            }
+
+            // Braids <-> Plaits switch: fade the old engine out, swap the
+            // model and ring at silence, then fade the new engine in.
+            if (v.familySwitchPending)
+            {
+                sample *= v.familyGain;
+
+                if (v.familyFadingOut)
+                {
+                    v.familyGain -= v.familyGainDelta;
+
+                    if (v.familyGain <= 0.0f)
+                    {
+                        v.familyGain = 0.0f;
+                        v.familyFadingOut = false;
+                        switchVoiceFamily(v, numSamples - (offset + i));
+                    }
+                }
+                else
+                {
+                    v.familyGain =
+                        juce::jmin(1.0f, v.familyGain + v.familyGainDelta);
+
+                    if (v.familyGain >= 1.0f)
+                        v.familySwitchPending = false;
+                }
+            }
+
+            sample *= v.unisonGain;
+
+            if (paraphonic)
+            {
+                const float velocity = v.velocitySmooth.getNextValue();
+                const float velocityGain =
+                    1.0f - velocityToAmp * (1.0f - velocity);
+                const float lfoAmp = v.lfoAmpSmooth.getNextValue()
+                                     + v.lfo2AmpSmooth.getNextValue();
+                const float amp = juce::jlimit(0.0f, 2.0f, v.ampGain + lfoAmp);
+                sample *= env * velocityGain * amp;
+                paraInput += sample;
+                return;
+            }
+
+            if (scopeLfoMode == 0)
+            {
+                if (scopePost)
+                    scopeSample = sample;
+
+                if (vi == scopeVoiceIndex)
+                    pushScopeSample(scopeSample);
+            }
+
+            const float velocity = v.velocitySmooth.getNextValue();
+            const float velocityGain =
+                1.0f - velocityToAmp * (1.0f - velocity);
+            const float lfoAmp = v.lfoAmpSmooth.getNextValue()
+                                 + v.lfo2AmpSmooth.getNextValue();
+            const float amp = juce::jlimit(0.0f, 2.0f, v.ampGain + lfoAmp);
+            sample *= env * velocityGain * amp;
+
+            // A stolen voice can restart mid-chunk with a new unison
+            // position; refresh its cached pan gains in that case.
+            if (v.unisonPos != voicePanUnisonPos[(size_t)vi])
+            {
+                float pan = v.unisonPos * 0.5f;
+                if (voiceCount > 1)
+                {
+                    const int panIndex = juce::jlimit(0, voiceCount - 1, vi);
+                    pan += spread
+                           * ((float)panIndex / (float)(voiceCount - 1) * 2.0f
+                              - 1.0f);
+                }
+
+                pan = juce::jlimit(-1.0f, 1.0f, pan + v.panMod);
+                voicePanLeft[(size_t)vi] = std::sqrt(0.5f * (1.0f - pan));
+                voicePanRight[(size_t)vi] = std::sqrt(0.5f * (1.0f + pan));
+                voicePanUnisonPos[(size_t)vi] = v.unisonPos;
+            }
+
+            l += sample * voicePanLeft[(size_t)vi];
+            r += sample * voicePanRight[(size_t)vi];
+        };
 
         for (int i = 0; i < n; ++i)
         {
@@ -3769,25 +4537,158 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             const float driveG = driveGainSmooth.getNextValue();
 
-            for (int vi = 0; vi < maxVoices; ++vi)
+            if (filterPackCount == 0)
             {
-                auto& v = voices[vi];
-                if (!v.active)
-                    continue;
-
-                const float env = v.env.getNextSample();
-
-                if (!v.stealing && !v.env.isActive())
+                // No SIMD pack exists for this chunk: process each voice in
+                // one fused pass, exactly like the scalar path.
+                for (int vi = 0; vi < maxVoices; ++vi)
                 {
-                    v.active = false;
-                    v.note = -1;
-                    continue;
+                    auto& v = voices[vi];
+                    if (!v.active)
+                        continue;
+
+                    float env;
+
+                    if (ampEnvPrecomputed[(size_t)vi])
+                    {
+                        const int group = ampEnvGroup[(size_t)vi];
+                        env = ampEnvValues[(size_t)group][(size_t)i];
+
+                        if (!v.stealing
+                            && !ampEnvActive[(size_t)group][(size_t)i])
+                        {
+                            v.active = false;
+                            v.note = -1;
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        env = v.env.getNextSample();
+
+                        if (!v.stealing && !v.env.isActive())
+                        {
+                            v.active = false;
+                            v.note = -1;
+                            continue;
+                        }
+                    }
+
+                    float sample = readResampled(v);
+
+                    const float effectiveLevel = voiceNoiseLevel[(size_t)vi];
+
+                    if (effectiveLevel > 0.0001f)
+                    {
+                        const float white = nextNoiseSample(v.noiseRng);
+
+                        v.noiseLp += noiseLpCoeff * (white - v.noiseLp);
+
+                        const float low = v.noiseLp;
+                        const float high = white - low;
+
+                        const float noiseValue =
+                            (low * voiceNoiseLowGain[(size_t)vi]
+                             + high * voiceNoiseHighGain[(size_t)vi])
+                            * voiceNoiseNorm[(size_t)vi];
+
+                        sample += noiseValue * effectiveLevel * 0.5f;
+                    }
+
+                    float scopeSample = sample;
+
+                    if (testSine)
+                        sample = testSignal;
+
+                    if (filterPtr != nullptr)
+                    {
+                        if (!v.filterNeedsCoeffs)
+                        {
+                            const auto runFilter =
+                                [&filterPtr, &v, driveG] (float x) -> float
+                            {
+                                const __m128 y = filterPtr(
+                                    &v.filterState, _mm_set1_ps(x * driveG));
+                                alignas(16) float filtered[4];
+                                _mm_store_ps(filtered, y);
+                                return filtered[0];
+                            };
+
+                            float filtered = 0.0f;
+
+                            if (filterOversamplingActive)
+                            {
+                                float even = 0.0f, odd = 0.0f;
+                                v.filterOversampler.up(sample, even, odd);
+                                filtered = v.filterOversampler.down(
+                                    runFilter(even), runFilter(odd));
+                            }
+                            else
+                            {
+                                filtered = runFilter(sample);
+                            }
+
+                            sample = filtered * filterMakeup;
+                        }
+                        else
+                        {
+                            sample = 0.0f;
+                        }
+                    }
+
+                    processVoicePost(vi, sample, scopeSample, env, offset, i,
+                                     l, r, paraInput);
+                }
+            }
+            else
+            {
+            // Build the active voice list once per sample so all three phases
+            // only touch active voices.
+            int activeVoices[kMaxVoices];
+            int activeVoiceCount = 0;
+
+            for (int vi = 0; vi < maxVoices; ++vi)
+                if (voices[vi].active)
+                    activeVoices[activeVoiceCount++] = vi;
+
+            // Phase 1: envelopes, voice resampling and noise.
+            voiceReady.fill(false);
+
+            for (int ai = 0; ai < activeVoiceCount; ++ai)
+            {
+                const int vi = activeVoices[ai];
+                auto& v = voices[vi];
+
+                float env;
+
+                if (ampEnvPrecomputed[(size_t)vi])
+                {
+                    const int group = ampEnvGroup[(size_t)vi];
+                    env = ampEnvValues[(size_t)group][(size_t)i];
+
+                    if (!v.stealing
+                        && !ampEnvActive[(size_t)group][(size_t)i])
+                    {
+                        v.active = false;
+                        v.note = -1;
+                        continue;
+                    }
+                }
+                else
+                {
+                    env = v.env.getNextSample();
+
+                    if (!v.stealing && !v.env.isActive())
+                    {
+                        v.active = false;
+                        v.note = -1;
+                        continue;
+                    }
                 }
 
                 float sample = readResampled(v);
 
-                const float effectiveLevel = juce::jlimit(
-                    0.0f, 1.0f, noiseLevel + v.noiseModValue);
+                const float effectiveLevel = voiceNoiseLevel[(size_t)vi];
 
                 if (effectiveLevel > 0.0001f)
                 {
@@ -3796,36 +4697,156 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     // One-pole split at ~1 kHz; the tilt lifts one half and
                     // cuts the other by up to 6 dB. The gain is normalised so
                     // the perceived level stays constant.
-                    const float lpCoeff =
-                        1.0f - std::exp(-2.0f * juce::MathConstants<float>::pi
-                                        * 1000.0f / (float)currentSampleRate);
-                    v.noiseLp += lpCoeff * (white - v.noiseLp);
+                    v.noiseLp += noiseLpCoeff * (white - v.noiseLp);
 
                     const float low = v.noiseLp;
                     const float high = white - low;
-                    const float tilt = juce::jlimit(
-                        -1.0f, 1.0f, noiseTilt + v.noiseTiltModValue);
-                    const float tiltDb = tilt * 12.0f;
-                    const float lowGain = juce::Decibels::decibelsToGain(-tiltDb);
-                    const float highGain = juce::Decibels::decibelsToGain(tiltDb);
-                    const float norm = 1.0f / std::sqrt(juce::jmax(
-                        1.0e-6f, 0.5f * (lowGain * lowGain + highGain * highGain)));
 
                     const float noiseValue =
-                        (low * lowGain + high * highGain) * norm;
+                        (low * voiceNoiseLowGain[(size_t)vi]
+                         + high * voiceNoiseHighGain[(size_t)vi])
+                        * voiceNoiseNorm[(size_t)vi];
 
                     // The noise is part of the voice signal, so it passes
                     // through the filter and amp ADSRs like the oscillator.
                     sample += noiseValue * effectiveLevel * 0.5f;
                 }
 
-                float scopeSample = sample;
+                voiceEnv[(size_t)vi] = env;
+                voiceScopePre[(size_t)vi] = sample;
 
                 if (testSine)
                     sample = testSignal;
 
-                if (filterPtr != nullptr)
+                voiceFilterInput[(size_t)vi] = sample;
+                voiceFilteredSample[(size_t)vi] = sample;
+                voiceReady[(size_t)vi] = true;
+            }
+
+            // Phase 2: filter. Lockstep groups of up to four voices share one
+            // SSE call per filter step; everything else uses the scalar path.
+            filteredByPack.fill(false);
+
+            if (filterPtr != nullptr)
+            {
+                for (int p = 0; p < filterPackCount; ++p)
                 {
+                    auto& pack = filterPacks[(size_t)p];
+
+                    if (!pack.valid)
+                        continue;
+
+                    bool canProcess = true;
+
+                    for (int m = 0; m < pack.memberCount; ++m)
+                    {
+                        const int vi = pack.members[m];
+
+                        if (!voiceReady[(size_t)vi]
+                            || voices[vi].filterNeedsCoeffs)
+                        {
+                            canProcess = false;
+                            break;
+                        }
+                    }
+
+                    if (!canProcess)
+                    {
+                        scatterFilterPack(pack);
+                        continue;
+                    }
+
+                    alignas(16) float lanes[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+                    alignas(16) float outA[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+                    alignas(16) float outB[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+                    if (filterOversamplingActive)
+                    {
+                        alignas(16) float evenLanes[4] = {
+                            0.0f, 0.0f, 0.0f, 0.0f
+                        };
+
+                        for (int m = 0; m < pack.memberCount; ++m)
+                        {
+                            const int vi = pack.members[m];
+                            float even = 0.0f, odd = 0.0f;
+                            voices[vi].filterOversampler.up(
+                                voiceFilterInput[(size_t)vi], even, odd);
+                            lanes[m] = odd * driveG;
+                            evenLanes[m] = even * driveG;
+                        }
+
+                        // Same argument evaluation order as the scalar
+                        // down(runFilter(even), runFilter(odd)) call.
+                        const __m128 yOdd = filterPtr(
+                            &pack.state, _mm_set_ps(lanes[3], lanes[2],
+                                                   lanes[1], lanes[0]));
+                        _mm_store_ps(outB, yOdd);
+                        const __m128 yEven = filterPtr(
+                            &pack.state, _mm_set_ps(evenLanes[3], evenLanes[2],
+                                                   evenLanes[1], evenLanes[0]));
+                        _mm_store_ps(outA, yEven);
+
+                        for (int m = 0; m < pack.memberCount; ++m)
+                        {
+                            const int vi = pack.members[m];
+                            auto& mv = voices[vi];
+                            const float filtered = mv.filterOversampler.down(
+                                outA[m], outB[m]);
+                            float out = filtered * filterMakeup;
+
+                            if (!std::isfinite(out))
+                            {
+                                resetFilter(mv);
+                                mv.filterNeedsCoeffs = true;
+                                out = 0.0f;
+                            }
+
+                            voiceFilteredSample[(size_t)vi] = out;
+                            filteredByPack[(size_t)vi] = true;
+                        }
+                    }
+                    else
+                    {
+                        for (int m = 0; m < pack.memberCount; ++m)
+                            lanes[m] = voiceFilterInput[(size_t)pack.members[m]]
+                                       * driveG;
+
+                        const __m128 y = filterPtr(
+                            &pack.state, _mm_set_ps(lanes[3], lanes[2],
+                                                   lanes[1], lanes[0]));
+                        _mm_store_ps(outA, y);
+
+                        for (int m = 0; m < pack.memberCount; ++m)
+                        {
+                            const int vi = pack.members[m];
+                            auto& mv = voices[vi];
+                            float out = outA[m] * filterMakeup;
+
+                            if (!std::isfinite(out))
+                            {
+                                resetFilter(mv);
+                                mv.filterNeedsCoeffs = true;
+                                out = 0.0f;
+                            }
+
+                            voiceFilteredSample[(size_t)vi] = out;
+                            filteredByPack[(size_t)vi] = true;
+                        }
+                    }
+                }
+
+                for (int ai = 0; ai < activeVoiceCount; ++ai)
+                {
+                    const int vi = activeVoices[ai];
+
+                    if (!voiceReady[(size_t)vi]
+                        || filteredByPack[(size_t)vi])
+                        continue;
+
+                    auto& v = voices[vi];
+                    float sample = voiceFilterInput[(size_t)vi];
+
                     if (!v.filterNeedsCoeffs)
                     {
                         const auto runFilter =
@@ -3858,133 +4879,24 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     {
                         sample = 0.0f;
                     }
+
+                    voiceFilteredSample[(size_t)vi] = sample;
                 }
+            }
 
-                // NaN/Inf guard: a runaway recursive filter can poison its own
-                // state, so reset the voice filter and mute this sample.
-                if (!std::isfinite(sample))
-                {
-                    if (filterPtr != nullptr)
-                    {
-                        resetFilter(v);
-                        v.filterNeedsCoeffs = true;
-                    }
+            // Phase 3: post-processing in the original voice order.
+            for (int ai = 0; ai < activeVoiceCount; ++ai)
+            {
+                const int vi = activeVoices[ai];
 
-                    sample = 0.0f;
-                }
-
-                if (v.stealing)
-                {
-                    sample *= v.stealFadeGain;
-
-                    if (v.stealFadeGain <= v.stealFadeDelta)
-                    {
-                        sample = 0.0f;
-
-                        if (v.pendingNote >= 0)
-                        {
-                            startVoiceNow(v, v.pendingNote, v.pendingVelocity, true,
-                                          numSamples - (offset + i),
-                                          v.pendingUnisonPos, -1,
-                                          v.pendingUnisonGain);
-                        }
-                        else
-                        {
-                            v.stealing = false;
-                            v.active = false;
-                            v.note = -1;
-                            v.env.reset();
-                            v.filterEnv.reset();
-                            v.auxEnv.reset();
-                        }
-                    }
-                    else
-                    {
-                        v.stealFadeGain -= v.stealFadeDelta;
-                    }
-                }
-
-                if (v.noteFadeGain < 1.0f && !v.filterNeedsCoeffs)
-                {
-                    sample *= v.noteFadeGain;
-                    v.noteFadeGain =
-                        juce::jmin(1.0f, v.noteFadeGain + v.noteFadeDelta);
-                }
-
-                // Braids <-> Plaits switch: fade the old engine out, swap the
-                // model and ring at silence, then fade the new engine in.
-                if (v.familySwitchPending)
-                {
-                    sample *= v.familyGain;
-
-                    if (v.familyFadingOut)
-                    {
-                        v.familyGain -= v.familyGainDelta;
-
-                        if (v.familyGain <= 0.0f)
-                        {
-                            v.familyGain = 0.0f;
-                            v.familyFadingOut = false;
-                            switchVoiceFamily(v, numSamples - (offset + i));
-                        }
-                    }
-                    else
-                    {
-                        v.familyGain =
-                            juce::jmin(1.0f, v.familyGain + v.familyGainDelta);
-
-                        if (v.familyGain >= 1.0f)
-                            v.familySwitchPending = false;
-                    }
-                }
-
-                sample *= v.unisonGain;
-
-                if (paraphonic)
-                {
-                    const float velocity = v.velocitySmooth.getNextValue();
-                    const float velocityGain =
-                        1.0f - velocityToAmp * (1.0f - velocity);
-                    const float lfoAmp = v.lfoAmpSmooth.getNextValue()
-                                         + v.lfo2AmpSmooth.getNextValue();
-                    const float amp = juce::jlimit(0.0f, 2.0f, v.ampGain + lfoAmp);
-                    sample *= env * velocityGain * amp;
-                    paraInput += sample;
+                if (!voiceReady[(size_t)vi])
                     continue;
-                }
 
-                if (scopeLfoMode == 0)
-                {
-                    if (scopePost)
-                        scopeSample = sample;
-
-                    if (vi == scopeVoice.load(std::memory_order_relaxed))
-                        pushScopeSample(scopeSample);
-                }
-
-                const float velocity = v.velocitySmooth.getNextValue();
-                const float velocityGain =
-                    1.0f - velocityToAmp * (1.0f - velocity);
-                const float lfoAmp = v.lfoAmpSmooth.getNextValue()
-                                     + v.lfo2AmpSmooth.getNextValue();
-                const float amp = juce::jlimit(0.0f, 2.0f, v.ampGain + lfoAmp);
-                sample *= env * velocityGain * amp;
-
-                float pan = v.unisonPos * 0.5f;
-                if (voiceCount > 1)
-                {
-                    const int panIndex = juce::jlimit(0, voiceCount - 1, vi);
-                    pan += spread * ((float)panIndex / (float)(voiceCount - 1) * 2.0f
-                                     - 1.0f);
-                }
-
-                pan = juce::jlimit(-1.0f, 1.0f, pan + v.panMod);
-
-                const float gl = std::sqrt(0.5f * (1.0f - pan));
-                const float gr = std::sqrt(0.5f * (1.0f + pan));
-
-                l += sample * gl;
-                r += sample * gr;
+                processVoicePost(vi, voiceFilteredSample[(size_t)vi],
+                                 voiceScopePre[(size_t)vi],
+                                 voiceEnv[(size_t)vi], offset, i, l, r,
+                                 paraInput);
+            }
             }
 
             if (paraphonic)
@@ -4031,8 +4943,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     filtered = 0.0f;
                 }
 
-                if (scopeLfoMode == 0
-                    && scopeVoice.load(std::memory_order_relaxed) >= 0)
+                if (scopeLfoMode == 0 && scopeVoiceIndex >= 0)
                 {
                     pushScopeSample(scopePost ? filtered : paraInput);
                 }
@@ -4061,13 +4972,17 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 right[offset + i] = outR;
         }
 
+        for (int p = 0; p < filterPackCount; ++p)
+            scatterFilterPack(filterPacks[(size_t)p]);
+
         // Keep the coefficient maker in sync with the filter's smoothed
         // coefficients. Without this, the next MakeCoeffs call starts from a
         // stale value and the cutoff jumps.
         if (filterPtr != nullptr)
         {
-            for (int vi = 0; vi < maxVoices; ++vi)
+            for (int ai = 0; ai < chunkActiveCount; ++ai)
             {
+                const int vi = chunkActive[ai];
                 auto& v = voices[vi];
                 if (v.active)
                     v.coeffMaker.updateCoefficients(v.filterState);

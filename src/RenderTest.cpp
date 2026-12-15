@@ -4,9 +4,19 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_graphics/juce_graphics.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cstdlib>
+#include <iomanip>
 #include <iostream>
 #include <vector>
+
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace
 {
@@ -294,6 +304,22 @@ int auditInteraction(const juce::var& dump)
 }
 } // namespace
 
+#if defined(_WIN32)
+    // Executed thread cycles (user + kernel), high resolution and excluding
+    // time the thread was preempted by other processes.
+    static double threadCpuCycles()
+    {
+        ULONG64 cycles = 0;
+
+        if (! QueryThreadCycleTime(GetCurrentThread(), &cycles))
+            return 0.0;
+
+        return (double) cycles;
+    }
+#else
+    static double threadCpuCycles() { return 0.0; }
+#endif
+
 int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
@@ -428,6 +454,160 @@ int main(int argc, char** argv)
 
         const int errors = auditInteraction(dump);
         return errors == 0 ? 0 : 1;
+    }
+
+    // Development helper: measure processBlock time for a few voice/FX
+    // configurations. Usage:
+    //   KLANGRender --bench [secondsPerCase=2] [blockSize=512]
+    // Only processBlock is timed; rendering and WAV output are excluded.
+    if (argc > 1 && juce::String(argv[1]) == "--bench")
+    {
+        const double seconds = argc > 2 ? std::atof(argv[2]) : 2.0;
+        const int bs = argc > 3 ? std::max(16, std::atoi(argv[3])) : 512;
+
+        struct BenchCase
+        {
+            const char* label;
+            int voiceCount;
+            int unison;
+            int chord;
+            int filterType;
+            int shape;
+            bool masterFx;
+            // 0 = leave Init state, 1 = all 10 mod slots disabled,
+            // 2 = all 10 enabled with amount 0 (loop cost without sound).
+            int modMode;
+        };
+
+        const std::vector<BenchCase> cases = {
+            { "1v  Braids K35-OS noFX",
+              1, 1, 1, 0, 0, false, 0 },
+            { "6v  unison6 Braids K35-OS noFX",
+              6, 6, 1, 0, 0, false, 0 },
+            { "24v unison8x3 Braids K35-OS noFX",
+              24, 8, 3, 0, 0, false, 0 },
+            { "24v unison8x3 Braids K35-OS noFX modOff",
+              24, 8, 3, 0, 0, false, 1 },
+            { "24v unison8x3 Braids K35-OS noFX modOnZero",
+              24, 8, 3, 0, 0, false, 2 },
+            { "24v unison8x3 Braids Diode noFX",
+              24, 8, 3, 4, 0, false, 0 },
+            { "24v unison8x3 Plaits K35-OS noFX",
+              24, 8, 3, 0, modelcatalog::plaitsBase, false, 0 },
+            { "24v unison8x3 Braids K35-OS FX",
+              24, 8, 3, 0, 0, true, 0 },
+        };
+
+        const int totalBlocks =
+            std::max(1, (int)std::ceil(seconds * sampleRate / (double)bs));
+        const int warmupBlocks = std::min(64, totalBlocks / 4);
+        const double budgetUs = (double)bs / sampleRate * 1.0e6;
+
+        std::cout << "Benchmark: sampleRate=" << sampleRate
+                  << " block=" << bs
+                  << " secondsPerCase=" << seconds
+                  << " warmupBlocks=" << warmupBlocks << "\n";
+
+        for (const auto& c : cases)
+        {
+            auto proc = std::make_unique<MacroSixAudioProcessor>();
+
+            auto setParam = [&](const char* id, float value)
+            {
+                if (auto* p = proc->apvts.getParameter(id))
+                    p->setValueNotifyingHost(p->convertTo0to1(value));
+            };
+
+            setParam("voiceCount", (float)c.voiceCount);
+            setParam("unison", (float)c.unison);
+            setParam("filterType", (float)c.filterType);
+            setParam("shape", (float)c.shape);
+            setParam("masterFxEnabled", c.masterFx ? 1.0f : 0.0f);
+            setParam("compEnabled", c.masterFx ? 1.0f : 0.0f);
+            setParam("tapeEnabled", c.masterFx ? 1.0f : 0.0f);
+
+            if (c.modMode != 0)
+            {
+                for (int m = 1; m <= 10; ++m)
+                {
+                    const juce::String prefix = "mod" + juce::String(m);
+                    setParam((prefix + "Source").toRawUTF8(), 1.0f);
+                    setParam((prefix + "Dest").toRawUTF8(), 2.0f);
+                    setParam((prefix + "Amount").toRawUTF8(), 0.0f);
+                    setParam((prefix + "Enabled").toRawUTF8(),
+                             c.modMode == 2 ? 1.0f : 0.0f);
+                }
+            }
+
+            proc->setPlayConfigDetails(0, 2, sampleRate, bs);
+            proc->prepareToPlay(sampleRate, bs);
+
+            juce::AudioBuffer<float> buffer(2, bs);
+            juce::MidiBuffer midi;
+
+            for (int i = 0; i < c.chord; ++i)
+                midi.addEvent(
+                    juce::MidiMessage::noteOn(1, 60 + i, (juce::uint8)100), 0);
+
+            std::vector<double> timesUs;
+            timesUs.reserve((size_t)totalBlocks);
+            float peak = 0.0f;
+            double cpuStartCycles = 0.0;
+            double cpuEndCycles = 0.0;
+
+            for (int b = 0; b < totalBlocks + warmupBlocks; ++b)
+            {
+                buffer.clear();
+
+                if (b == warmupBlocks)
+                    cpuStartCycles = threadCpuCycles();
+
+                const auto t0 = std::chrono::steady_clock::now();
+                proc->processBlock(buffer, midi);
+                const auto t1 = std::chrono::steady_clock::now();
+                midi.clear();
+
+                if (b >= warmupBlocks)
+                {
+                    timesUs.push_back(
+                        std::chrono::duration<double, std::micro>(t1 - t0)
+                            .count());
+                    peak = juce::jmax(peak, buffer.getMagnitude(0, bs));
+                }
+            }
+
+            cpuEndCycles = threadCpuCycles();
+
+            std::sort(timesUs.begin(), timesUs.end());
+            double sum = 0.0;
+
+            for (double t : timesUs)
+                sum += t;
+
+            const double mean = timesUs.empty() ? 0.0 : sum / (double)timesUs.size();
+            const double minUs = timesUs.empty() ? 0.0 : timesUs.front();
+            const double median = timesUs.empty() ? 0.0 : timesUs[timesUs.size() / 2];
+            const double p95 = timesUs.empty()
+                                   ? 0.0
+                                   : timesUs[(size_t)((double)(timesUs.size() - 1) * 0.95)];
+            const double cpuCycles =
+                totalBlocks > 0
+                    ? (cpuEndCycles - cpuStartCycles) / (double)totalBlocks
+                    : 0.0;
+            const double rtPercent = mean / budgetUs * 100.0;
+
+            std::cout << std::fixed << std::setprecision(2)
+                      << "  " << c.label << "\n"
+                      << "    mean=" << mean << "us "
+                      << "cycles=" << std::setprecision(0) << cpuCycles
+                      << " min=" << std::setprecision(2) << minUs << "us "
+                      << "median=" << median << "us "
+                      << "p95=" << p95 << "us "
+                      << "realtime=" << rtPercent << "% "
+                      << "peak=" << std::setprecision(4) << peak << "\n";
+        }
+
+        return 0;
     }
 
     const float cutoff = argc > 1 ? (float)std::atof(argv[1]) : 70.1f;
