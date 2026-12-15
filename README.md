@@ -1,7 +1,7 @@
 # KLANG
 
 **Dual macro oscillator instrument** — Braids and Plaits DSP in one plugin,
-with Surge filter models and a master FX chain and a master FX chain with early reflections IR, M/S compressor and tape saturation...
+with Surge filter models and a master FX chain with early reflections IR, M/S compressor and tape saturation...
 
 
 KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
