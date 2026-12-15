@@ -190,7 +190,7 @@ endif()
 # Deploy the built VST3 bundle to the shared Bitwig scan folder after every build.
 # The helper script renames a locked bundle aside (Windows keeps a loaded DLL
 # usable via its renamed path), so a build still deploys while the DAW is open.
-set(POLY_DEPLOY_VST3_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../polyMutable/VST3")
+set(POLY_DEPLOY_VST3_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../VST3")
 add_custom_command(TARGET KLANG_VST3 POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "${POLY_DEPLOY_VST3_DIR}"
     COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File

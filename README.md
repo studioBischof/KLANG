@@ -82,7 +82,7 @@ cmake --build build --config Release --target KLANG_VST3
 cmake --build build --config Release --target KLANGRender
 ```
 
-The VST3 build deploys to `../polyMutable/VST3/KLANG.vst3` after every build.
+The VST3 build deploys to `../VST3/KLANG.vst3` after every build.
 `KLANGRender` is the offline render harness and the snapshot tool
 (`--theme-snapshot out.png <themeIndex>`).
 
