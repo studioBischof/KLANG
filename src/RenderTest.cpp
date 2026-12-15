@@ -306,39 +306,28 @@ int main(int argc, char** argv)
     if (argc > 1 && juce::String(argv[1]) == "--theme-snapshot")
     {
         const juce::String outName = argc > 2 ? argv[2] : "theme_snapshot.png";
-        const int theme = argc > 3 ? std::atoi(argv[3]) : 3;
-        const float brightness = argc > 4 ? (float) std::atof(argv[4]) : 100.0f;
-        const float tint = argc > 5 ? (float) std::atof(argv[5]) : -1.0f;
+        const int theme = argc > 3 ? std::atoi(argv[3]) : 0;
         const bool showSettings = argc > 6 ? std::atoi(argv[6]) != 0 : false;
-        const float backdropBrightness =
-            argc > 7 ? (float) std::atof(argv[7]) : -999.0f;
-        const float backdropTint =
-            argc > 8 ? (float) std::atof(argv[8]) : -1.0f;
-        const float textSaturation =
-            argc > 9 ? (float) std::atof(argv[9]) : 45.0f;
-        const float backdropSaturation =
-            argc > 10 ? (float) std::atof(argv[10]) : 35.0f;
 
         // Both objects are large enough to overflow the stack.
         auto processor = std::make_unique<MacroSixAudioProcessor>();
         processor->apvts.state.setProperty("theme", theme, nullptr);
-        processor->apvts.state.setProperty(
-            "textBrightness" + juce::String(theme), brightness, nullptr);
-        processor->apvts.state.setProperty("textTint" + juce::String(theme),
-                                           tint, nullptr);
-        processor->apvts.state.setProperty(
-            "textSaturation" + juce::String(theme), textSaturation, nullptr);
 
-        if (backdropBrightness > -900.0f)
-            processor->apvts.state.setProperty(
-                "backdropBrightness" + juce::String(theme), backdropBrightness,
-                nullptr);
-
-        processor->apvts.state.setProperty(
-            "backdropTint" + juce::String(theme), backdropTint, nullptr);
-        processor->apvts.state.setProperty(
-            "backdropSaturation" + juce::String(theme), backdropSaturation,
-            nullptr);
+        // Optional style overrides. Without them the theme's factory defaults
+        // apply, so snapshots show exactly what a fresh install starts with.
+        const auto setStyle = [&](const char* name, int argIndex)
+        {
+            if (argc > argIndex)
+                processor->apvts.state.setProperty(
+                    juce::String(name) + juce::String(theme),
+                    (double) std::atof(argv[argIndex]), nullptr);
+        };
+        setStyle("textBrightness", 4);
+        setStyle("textTint", 5);
+        setStyle("backdropBrightness", 7);
+        setStyle("backdropTint", 8);
+        setStyle("textSaturation", 9);
+        setStyle("backdropSaturation", 10);
         processor->apvts.state.setProperty("settingsOpen", showSettings, nullptr);
 
         auto editor = std::make_unique<MacroSixEditor>(*processor);

@@ -176,7 +176,7 @@ private:
     LogoLabel subtitleLabel;
     int currentTheme = 0;
     int numbersMode = 1;
-    bool monitorOn = false;
+    bool monitorOn = true;
     bool monitorGpu = true; // internal: false after GL fallback
     double gpuStartedAt = 0.0;
     float monitorCurve = 0.0f;

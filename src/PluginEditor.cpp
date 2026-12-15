@@ -75,7 +75,9 @@ polyui::BrowserFolderNode buildModelTree(OscFamily family)
 // Keeps presets free of per-theme GUI styling.
 void removePerThemeStyleProperties(juce::ValueTree& state)
 {
-    for (int i = 0; i < 4; ++i)
+    // Cover all selectable slots, including the optional video theme and the
+    // legacy fourth (video) slot from before Inverse was added.
+    for (int i = 0; i < 5; ++i)
     {
         const auto suffix = juce::String(i);
         state.removeProperty("textBrightness" + suffix, nullptr);
@@ -1362,7 +1364,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     settingsOverlay->onResetStyle = [this]
     {
         // Drop the per-theme overrides so setTheme() falls back to the
-        // palette defaults the plugin shipped with.
+        // factory defaults the plugin ships with.
         const auto suffix = juce::String(currentTheme);
 
         for (const char* name : { "textBrightness", "textSaturation",
@@ -1666,14 +1668,9 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
 {
     currentTheme = polytheme::clampTheme(index);
 
-    // Each theme carries its own text/line/fill and background styling. A
-    // theme that has never been adjusted starts with the defaults (100%/Off);
-    // the background brightness starts at the brightness of its own palette
-    // background (Atari white = 100%).
-    const int styling = currentTheme == 3 ? 1 : currentTheme;
-    const auto basePalette = polytheme::paletteFor(styling);
-    const double baseValue = basePalette.background.getBrightness();
-    const double defaultBackdrop = 200.0 * baseValue - 100.0;
+    // Each theme carries its own text/line/fill, background and CRT styling.
+    // A theme that has never been adjusted starts with its factory defaults.
+    const auto defaults = polytheme::themeStyleDefaults(currentTheme);
 
     const auto themeKey = [this](const char* name)
     {
@@ -1681,17 +1678,17 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
     };
 
     const double textPercent = (double) processor.apvts.state.getProperty(
-        themeKey("textBrightness"), 100.0);
+        themeKey("textBrightness"), defaults.textBrightness);
     const double textTint = (double) processor.apvts.state.getProperty(
-        themeKey("textTint"), -1.0);
+        themeKey("textTint"), defaults.textTint);
     const double textSat = (double) processor.apvts.state.getProperty(
-        themeKey("textSaturation"), 45.0);
+        themeKey("textSaturation"), defaults.textSaturation);
     const double backdropPercent = (double) processor.apvts.state.getProperty(
-        themeKey("backdropBrightness"), defaultBackdrop);
+        themeKey("backdropBrightness"), defaults.backdropBrightness);
     const double backdropTint = (double) processor.apvts.state.getProperty(
-        themeKey("backdropTint"), -1.0);
+        themeKey("backdropTint"), defaults.backdropTint);
     const double backdropSat = (double) processor.apvts.state.getProperty(
-        themeKey("backdropSaturation"), 35.0);
+        themeKey("backdropSaturation"), defaults.backdropSaturation);
 
     polytheme::textBrightness =
         juce::jlimit(0.4f, 1.6f, (float) textPercent / 100.0f);
@@ -1750,15 +1747,13 @@ void MacroSixEditor::applyTheme()
     {
         styleComponentForTheme(*settingsOverlay);
         settingsOverlay->setState(currentTheme, numbersMode);
+        const auto defaults = polytheme::themeStyleDefaults(currentTheme);
         settingsOverlay->setTextStyle(polytheme::textBrightness * 100.0f,
                                       polytheme::textSaturation * 100.0f,
                                       polytheme::textTintHue);
         settingsOverlay->setBackdropStyle(
             200.0f * polytheme::backdropBrightness - 100.0f,
-            200.0f * polytheme::paletteFor(
-                        currentTheme == 3 ? 1 : currentTheme)
-                        .background.getBrightness()
-                - 100.0f,
+            (float) defaults.backdropBrightness,
             polytheme::backdropSaturation * 100.0f,
             polytheme::backdropTintHue);
         settingsOverlay->setMonitorState(monitorOn, monitorCurve, monitorScan,
@@ -1859,6 +1854,7 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
 {
     // Per-theme, like the colour controls: each theme keeps its own CRT look.
     const auto suffix = juce::String(currentTheme);
+    const auto defaults = polytheme::themeStyleDefaults(currentTheme);
 
     // ON/OFF is global for all themes; the curve/scan/glow values stay per
     // theme. GPU is always the primary path (CPU is the automatic fallback).
@@ -1866,11 +1862,11 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
     monitorCurve = juce::jlimit(
         0.0f, 15.0f,
         (float) (double) processor.apvts.state.getProperty(
-            "monitorCurve" + suffix, 0.0));
+            "monitorCurve" + suffix, defaults.monitorCurve));
     monitorScan = (float) (double) processor.apvts.state.getProperty(
-        "monitorScan" + suffix, 25.0);
+        "monitorScan" + suffix, defaults.monitorScan);
     monitorGlow = (float) (double) processor.apvts.state.getProperty(
-        "monitorGlow" + suffix, 0.0);
+        "monitorGlow" + suffix, defaults.monitorGlow);
 
     // Exactly one path may be active: the GPU post-process, the CPU image
     // effect, or nothing at all.
@@ -3047,6 +3043,13 @@ void MacroSixEditor::loadGuiState()
     if (obj == nullptr)
         return;
 
+    // Version 1 stored the old fourth slot (experimental Video) under index 3.
+    // That slot is now Inverse, so discard those old overrides and let the new
+    // Inverse theme use its factory defaults.
+    const auto versionValue = obj->getProperty("version");
+    const int version = versionValue.isVoid() ? 1 : (int) versionValue;
+    const bool legacyVideoSlot = version < 2;
+
     auto apply = [this, obj](const juce::String& key)
     {
         const auto value = obj->getProperty(key);
@@ -3059,9 +3062,22 @@ void MacroSixEditor::loadGuiState()
     apply("numbersMode");
     apply("monitorOn");
 
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < polytheme::themeCount(); ++i)
     {
         const auto suffix = juce::String(i);
+
+        if (legacyVideoSlot && i == polytheme::themeInverse)
+        {
+            for (const char* name : { "textBrightness", "textSaturation",
+                                      "textTint", "backdropBrightness",
+                                      "backdropSaturation", "backdropTint",
+                                      "monitorCurve", "monitorScan",
+                                      "monitorGlow" })
+                processor.apvts.state.removeProperty(juce::String(name) + suffix,
+                                                     nullptr);
+            continue;
+        }
+
         apply("textBrightness" + suffix);
         apply("textSaturation" + suffix);
         apply("textTint" + suffix);
@@ -3077,7 +3093,7 @@ void MacroSixEditor::loadGuiState()
 void MacroSixEditor::saveGuiState()
 {
     auto* root = new juce::DynamicObject();
-    root->setProperty("version", 1);
+    root->setProperty("version", 2);
     root->setProperty("theme", currentTheme);
     root->setProperty("numbersMode", numbersMode);
     root->setProperty("monitorOn", monitorOn);
@@ -3087,33 +3103,37 @@ void MacroSixEditor::saveGuiState()
         return (double) processor.apvts.state.getProperty(key, fallback);
     };
 
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < polytheme::themeCount(); ++i)
     {
         const auto suffix = juce::String(i);
-        const int styling = i == 3 ? 2 : i;
-        const double defaultBackdrop =
-            200.0 * polytheme::paletteFor(styling).background.getBrightness()
-            - 100.0;
+        const auto defaults = polytheme::themeStyleDefaults(i);
 
         root->setProperty("textBrightness" + suffix,
-                          read("textBrightness" + suffix, 100.0));
+                          read("textBrightness" + suffix,
+                               defaults.textBrightness));
         root->setProperty("textSaturation" + suffix,
-                          read("textSaturation" + suffix, 45.0));
+                          read("textSaturation" + suffix,
+                               defaults.textSaturation));
         root->setProperty("textTint" + suffix,
-                          read("textTint" + suffix, -1.0));
+                          read("textTint" + suffix, defaults.textTint));
         root->setProperty("backdropBrightness" + suffix,
-                          read("backdropBrightness" + suffix, defaultBackdrop));
+                          read("backdropBrightness" + suffix,
+                               defaults.backdropBrightness));
         root->setProperty("backdropSaturation" + suffix,
-                          read("backdropSaturation" + suffix, 35.0));
+                          read("backdropSaturation" + suffix,
+                               defaults.backdropSaturation));
         root->setProperty("backdropTint" + suffix,
-                          read("backdropTint" + suffix, -1.0));
+                          read("backdropTint" + suffix, defaults.backdropTint));
 
         root->setProperty("monitorCurve" + suffix,
-                          read("monitorCurve" + suffix, 0.0));
+                          read("monitorCurve" + suffix,
+                               defaults.monitorCurve));
         root->setProperty("monitorScan" + suffix,
-                          read("monitorScan" + suffix, 25.0));
+                          read("monitorScan" + suffix,
+                               defaults.monitorScan));
         root->setProperty("monitorGlow" + suffix,
-                          read("monitorGlow" + suffix, 0.0));
+                          read("monitorGlow" + suffix,
+                               defaults.monitorGlow));
     }
 
     auto file = guiStateFile();

@@ -38,14 +38,14 @@ them with `BRAIDS OSC ─── PLAITS OSC`.
   `Osc/Harmonics`, `Osc/Morph`.
 - Custom two-column preset browser: folders + root presets on the left, the
   active folder's presets on the right, current preset marked and scrolled to.
-- Themes: **Dark** (default), **Inverse**, **Atari**; experimental **Video**
-  when built with `-DKLANG_VIDEO_THEME=ON`.
+- Themes: **Dark** (default), **Terminal**, **Atari**, **Inverse**;
+  experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`.
 
 ## Options
 
 | Option | Default | Description |
 |---|---|---|
-| `KLANG_VIDEO_THEME` | `OFF` | Experimental video background theme. See `docs/video-theme.md`. |
+| `KLANG_VIDEO_THEME` | `OFF` | Experimental video background theme (optional fifth theme). See `docs/video-theme.md`. |
 | `KLANG_CUSTOM_FONT` | `OFF` | Use JetBrains Mono for all UI text. See `docs/font-option.md`. |
 
 Both options are compile-time switches. With `OFF` the build is unchanged.

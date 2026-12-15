@@ -1989,6 +1989,7 @@ struct GuiSettingsTexts
     juce::String hint        { "Values still appear while holding shift or the right mouse button." };
     juce::String atari       { "Atari" };
     juce::String inverse     { "Inverse" };
+    juce::String terminal    { "Terminal" };
     juce::String video       { "Video" };
     juce::String dark        { "Dark" };
     juce::String monitor     { "MONITOR (GPU)" };
@@ -1997,7 +1998,7 @@ struct GuiSettingsTexts
     juce::String curvature   { "CURVATURE" };
     juce::String scanlines   { "SCANLINES" };
     juce::String glow        { "GLOW" };
-    juce::String monitorHint { "CRT look for the whole page; off by default." };
+    juce::String monitorHint { "CRT look for the whole page." };
     juce::String textStyle   { "TEXT + LINES + FILLS" };
     juce::String backdrop    { "BACKGROUND" };
     juce::String brightness  { "BRIGHTNESS" };
@@ -2013,7 +2014,7 @@ struct GuiSettingsTexts
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 11;
+inline constexpr int guiSettingsSchemaVersion = 12;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -2025,6 +2026,7 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("hint", t.hint);
     root->setProperty("atari", t.atari);
     root->setProperty("inverse", t.inverse);
+    root->setProperty("terminal", t.terminal);
     root->setProperty("video", t.video);
     root->setProperty("dark", t.dark);
     root->setProperty("monitor", t.monitor);
@@ -2088,6 +2090,7 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("hint", texts.hint);
         take("atari", texts.atari);
         take("inverse", texts.inverse);
+        take("terminal", texts.terminal);
         take("video", texts.video);
         take("dark", texts.dark);
         take("monitor", texts.monitor);
@@ -2360,11 +2363,12 @@ public:
             panel.addAndMakeVisible(button);
         };
 
-        // Order: dark first (default), then inverse, then the light Atari
-        // theme. The experimental video theme stays last.
+        // Order: Dark (default), Terminal, Atari, Inverse. The experimental
+        // video theme stays last when compiled in.
         setup(darkButton, texts.dark);
-        setup(inverseButton, texts.inverse);
+        setup(terminalButton, texts.terminal);
         setup(atariButton, texts.atari);
+        setup(inverseButton, texts.inverse);
 #if KLANG_VIDEO_THEME
         setup(videoButton, texts.video);
 #endif
@@ -2423,12 +2427,13 @@ public:
             line.setVisible(false);
         }
 
-        darkButton.onClick = [this] { if (onThemeSelected) onThemeSelected(0); };
+        darkButton.onClick = [this] { if (onThemeSelected) onThemeSelected(polytheme::themeDark); };
         monitorToggle.onClick = [this] { notifyMonitor(); };
-        inverseButton.onClick = [this] { if (onThemeSelected) onThemeSelected(1); };
-        atariButton.onClick = [this] { if (onThemeSelected) onThemeSelected(2); };
+        terminalButton.onClick = [this] { if (onThemeSelected) onThemeSelected(polytheme::themeTerminal); };
+        atariButton.onClick = [this] { if (onThemeSelected) onThemeSelected(polytheme::themeAtari); };
+        inverseButton.onClick = [this] { if (onThemeSelected) onThemeSelected(polytheme::themeInverse); };
 #if KLANG_VIDEO_THEME
-        videoButton.onClick = [this] { if (onThemeSelected) onThemeSelected(3); };
+        videoButton.onClick = [this] { if (onThemeSelected) onThemeSelected(polytheme::themeVideo); };
 #endif
         hideButton.onClick = [this] { if (onNumbersModeSelected) onNumbersModeSelected(0); };
         dragButton.onClick = [this] { if (onNumbersModeSelected) onNumbersModeSelected(1); };
@@ -2539,14 +2544,33 @@ public:
 
     void setState(int themeIndex, int numbersMode)
     {
-        darkButton.setToggleState(themeIndex == 0, juce::dontSendNotification);
-        inverseButton.setToggleState(themeIndex == 1, juce::dontSendNotification);
-        atariButton.setToggleState(themeIndex == 2, juce::dontSendNotification);
+        darkButton.setToggleState(themeIndex == polytheme::themeDark,
+                                  juce::dontSendNotification);
+        terminalButton.setToggleState(themeIndex == polytheme::themeTerminal,
+                                       juce::dontSendNotification);
+        atariButton.setToggleState(themeIndex == polytheme::themeAtari,
+                                    juce::dontSendNotification);
+        inverseButton.setToggleState(themeIndex == polytheme::themeInverse,
+                                      juce::dontSendNotification);
 #if KLANG_VIDEO_THEME
-        videoButton.setToggleState(themeIndex == 3, juce::dontSendNotification);
+        videoButton.setToggleState(themeIndex == polytheme::themeVideo,
+                                    juce::dontSendNotification);
 #endif
         hideButton.setToggleState(numbersMode == 0, juce::dontSendNotification);
         dragButton.setToggleState(numbersMode == 1, juce::dontSendNotification);
+
+        // Double-clicking a slider restores the factory default of the
+        // currently selected theme.
+        const auto defaults = polytheme::themeStyleDefaults(themeIndex);
+        brightnessSlider.setDoubleClickReturnValue(true, defaults.textBrightness);
+        textSaturationSlider.setDoubleClickReturnValue(true, defaults.textSaturation);
+        tintSlider.setDoubleClickReturnValue(true, defaults.textTint);
+        backdropBrightnessSlider.setDoubleClickReturnValue(true, defaults.backdropBrightness);
+        backdropSaturationSlider.setDoubleClickReturnValue(true, defaults.backdropSaturation);
+        backdropTintSlider.setDoubleClickReturnValue(true, defaults.backdropTint);
+        curveSlider.setDoubleClickReturnValue(true, defaults.monitorCurve);
+        scanSlider.setDoubleClickReturnValue(true, defaults.monitorScan);
+        glowSlider.setDoubleClickReturnValue(true, defaults.monitorGlow);
 
         versionLabel.setColour(juce::Label::textColourId, dimText);
         hintLabel.setColour(juce::Label::textColourId, dimText);
@@ -2598,21 +2622,30 @@ public:
         auto themeRow = body.removeFromTop(30);
         constexpr int gap = 10;
 #if KLANG_VIDEO_THEME
-        const int themeWidth = (themeRow.getWidth() - gap * 3) / 4;
-        darkButton.setBounds(themeRow.removeFromLeft(themeWidth));
-        themeRow.removeFromLeft(gap);
-        inverseButton.setBounds(themeRow.removeFromLeft(themeWidth));
-        themeRow.removeFromLeft(gap);
-        atariButton.setBounds(themeRow.removeFromLeft(themeWidth));
-        themeRow.removeFromLeft(gap);
-        videoButton.setBounds(themeRow);
+        const int themeWidth = (themeRow.getWidth() - gap * 4) / 5;
 #else
-        const int themeWidth = (themeRow.getWidth() - gap * 2) / 3;
-        darkButton.setBounds(themeRow.removeFromLeft(themeWidth));
-        themeRow.removeFromLeft(gap);
-        inverseButton.setBounds(themeRow.removeFromLeft(themeWidth));
-        themeRow.removeFromLeft(gap);
-        atariButton.setBounds(themeRow);
+        const int themeWidth = (themeRow.getWidth() - gap * 3) / 4;
+#endif
+        auto placeTheme = [&](juce::TextButton& button, bool last)
+        {
+            if (last)
+            {
+                button.setBounds(themeRow);
+            }
+            else
+            {
+                button.setBounds(themeRow.removeFromLeft(themeWidth));
+                themeRow.removeFromLeft(gap);
+            }
+        };
+        placeTheme(darkButton, false);
+        placeTheme(terminalButton, false);
+        placeTheme(atariButton, false);
+#if KLANG_VIDEO_THEME
+        placeTheme(inverseButton, false);
+        placeTheme(videoButton, true);
+#else
+        placeTheme(inverseButton, true);
 #endif
 
         body.removeFromTop(14);
@@ -2897,6 +2930,7 @@ private:
     PolyOverlayPanel panel;
     juce::TextButton monitorToggle;
     juce::TextButton darkButton;
+    juce::TextButton terminalButton;
     juce::TextButton atariButton;
     juce::TextButton inverseButton;
 #if KLANG_VIDEO_THEME

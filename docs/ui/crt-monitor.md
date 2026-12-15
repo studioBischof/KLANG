@@ -1,6 +1,6 @@
 # CRT-Monitor-Effekt (`MONITOR (GPU)`)
 
-**Status:** aktiv, standardmäßig aus; pro Nutzer einschaltbar.
+**Status:** aktiv, standardmäßig an; pro Nutzer umschaltbar.
 **Geltungsbereich:** gesamter KLANG-Editor inklusive Settings-, Master-FX- und
 Preset-Overlays.
 **Code:** `shared/ui/MonitorEffectGL.h` (GPU), `shared/ui/MonitorEffect.h`
@@ -20,10 +20,11 @@ Preset-Overlays.
 | `SCANLINES` | Tiefe der horizontalen Scanlines (0–100 %). |
 | `GLOW` | Bloom um helle Pixel (0–100 %). |
 
-**Startwerte bei ON:** `CURVATURE 0`, `SCANLINES 25`, `GLOW 0`.
-Die drei Regler gelten **pro Theme**; ON/OFF ist global. Gespeichert wird in
-`<Dokumente>/KLANG/ui/gui-state.json` (`monitorOn`, `monitorCurve<N>`,
-`monitorScan<N>`, `monitorGlow<N>`), nicht im Preset.
+**Startwerte pro Theme:** Dark `0 / 20 / 15`, Terminal `0 / 30 / 25`,
+Atari `0 / 4 / 0`, Inverse `0 / 12 / 18` (jeweils `CURVATURE / SCANLINES /
+GLOW`). Die drei Regler gelten **pro Theme**; ON/OFF ist global (Standard ON).
+Gespeichert wird in `<Dokumente>/KLANG/ui/gui-state.json` (`monitorOn`,
+`monitorCurve<N>`, `monitorScan<N>`, `monitorGlow<N>`), nicht im Preset.
 
 Der Bezel außerhalb der Wölbung verwendet `background` mit 30 % Richtung
 `outline` — dadurch entsteht in jedem Theme ein passender „Fernsehrahmen“.

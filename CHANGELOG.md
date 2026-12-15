@@ -9,6 +9,16 @@
   eingebettete OpenGL-Kindfenster wird erst danach deckend geschaltet. Details:
   `docs/ui/crt-monitor.md`.
 
+### Themes
+
+- Standard-Themes sind **Dark** (Default), **Terminal** (bisher Inverse),
+  **Atari** und **Inverse** (neu); alle vier starten mit den aktuellen
+  Nutzer-Einstellungen. Der CRT-Monitor ist standardmäßig eingeschaltet.
+- GUI-Options zeigen vier Theme-Buttons in der neuen Reihenfolge. Alte
+  `gui-state.json`-Dateien werden migriert (der frühere experimentelle
+  Video-Slot unter Index 3 wird verworfen, damit Inverse mit seinen Werten
+  startet).
+
 ## 1.1.0 - 2026-12-14
 
 ### Filter

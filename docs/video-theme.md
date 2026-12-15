@@ -1,10 +1,10 @@
 # Video-Theme (experimentell, standardmäßig aus)
 
-Das vierte GUI-Theme **„Video“** (Theme-Index 3) legt einen stummen,
+Das optionale GUI-Theme **"Video"** (Theme-Index 4) legt einen stummen,
 vor- und rückwärts laufenden Filmclip hinter die Oberfläche. Es ist derzeit
 **deaktiviert**: Der Button fehlt, der Frame-Blob wird nicht in den Build
-eingebettet, und der Theme-Zyklus umfasst wieder drei Themes (Atari, Inverse,
-Dark).
+eingebettet, und der Theme-Zyklus umfasst die vier Standard-Themes (Dark,
+Terminal, Atari, Inverse).
 
 Der Code bleibt vollständig im Repository, damit das Feature später wieder
 aktiviert oder weiterentwickelt werden kann.
@@ -15,7 +15,7 @@ aktiviert oder weiterentwickelt werden kann.
 | --- | --- |
 | `src/VideoBackdrop.h` | Ping-Pong-Wiedergabe, JPEG-Decode, Cover-Skalierung, Tint/Helligkeit |
 | `tools/pack-theme-video.ps1` | Erzeugt aus einem Video den eingebetteten Frame-Blob |
-| `shared/UiTheme.h` | Theme-Index 3, `videoBackground`, `KLANG_VIDEO_THEME` |
+| `shared/UiTheme.h` | Theme-Index 4, `videoBackground`, `KLANG_VIDEO_THEME` |
 | `shared/ui/PolyWidgets.h` | Video-Button in den GUI-Options (nur mit `KLANG_VIDEO_THEME`) |
 | `src/PluginEditor.cpp/.h` | Backdrop-Lebenszyklus (nur mit `KLANG_VIDEO_THEME`) |
 | `CMakeLists.txt` | Option `KLANG_VIDEO_THEME`, Binary-Data-Target `PlaitsThemeFrames` |
@@ -40,8 +40,8 @@ aktiviert oder weiterentwickelt werden kann.
    ```
    Alternativ den Default in `CMakeLists.txt` auf `ON` setzen.
 
-3. Nach dem Build erscheint in den GUI-Options der vierte Theme-Button
-   **Video**, und der Titel-Klick zyklisiert vier Themes.
+3. Nach dem Build erscheint in den GUI-Options der fünfte Theme-Button
+   **Video**, und der Titel-Klick zyklisiert fünf Themes.
 
 Ohne `-DKLANG_VIDEO_THEME=ON` wird weder der Blob eingebunden noch
 `VideoBackdrop.h` kompiliert; die Dateien bleiben aber im Baum.

@@ -292,8 +292,9 @@ inline juce::Colour accent { 0xff6fd6c0 };
 inline juce::Colour outline { 0xff3a3f4a };
 inline int activeTheme = 0;
 inline bool atariLook = false;
-// Theme 3 ("Video") uses the inverse palette but replaces the page background
-// with the looping clip. Editors query this flag to show/hide the backdrop.
+// The optional experimental video theme uses the inverse palette but replaces
+// the page background with the looping clip. Editors query this flag to
+// show/hide the backdrop.
 inline bool videoBackground = false;
 // Optional global styling of fonts and lines. Brightness is a factor around
 // 1.0; a tint hue below zero keeps the palette's own colours. Saturation
@@ -353,11 +354,17 @@ inline juce::Colour setBackdropValue(juce::Colour colour, float value)
                                  colour.getAlpha());
 }
 
-// Number of selectable themes. The fourth (video) theme is experimental and
-// compiled in only when KLANG_VIDEO_THEME is enabled.
+// Selectable themes, in display order. The experimental video theme is an
+// optional fifth entry compiled in only when KLANG_VIDEO_THEME is enabled.
+inline constexpr int themeDark = 0;
+inline constexpr int themeTerminal = 1;
+inline constexpr int themeAtari = 2;
+inline constexpr int themeInverse = 3;
+inline constexpr int themeVideo = 4;
+
 inline int themeCount()
 {
-    return KLANG_VIDEO_THEME ? 4 : 3;
+    return KLANG_VIDEO_THEME ? 5 : 4;
 }
 
 inline int clampTheme(int index)
@@ -365,14 +372,25 @@ inline int clampTheme(int index)
     return juce::jlimit(0, themeCount() - 1, index);
 }
 
+// Maps a selectable theme to the look-and-feel branch it paints with:
+// dark 0, inverse-style 1 (Terminal, Inverse, Video), light Atari 2.
+inline int stylingThemeIndex(int index)
+{
+    switch (index)
+    {
+    case themeDark:   return 0;
+    case themeAtari:  return 2;
+    default:          return 1;
+    }
+}
+
 inline Palette paletteFor(int index)
 {
-    switch (clampTheme(index))
+    switch (stylingThemeIndex(clampTheme(index)))
     {
     case 1:
-    case 3:
-        // Inverse: dark ground with light strokes. The video theme shares the
-        // palette; only the page background differs.
+        // Terminal / Inverse / Video: dark ground with light strokes. The
+        // shared palette differs only in each theme's default styling.
         return { juce::Colour(0xff2a2a2a), juce::Colour(0xff151515),
                  juce::Colour(0xff3a3a3a), juce::Colour(0xfff7f7f7),
                  juce::Colour(0xffa8a8a8), juce::Colour(0xfffdfdfd),
@@ -391,14 +409,56 @@ inline Palette paletteFor(int index)
     }
 }
 
+// Factory styling defaults per theme. These are the values a fresh install
+// starts with and the target of the Reset button. Stored user adjustments in
+// gui-state.json override them per theme.
+struct ThemeStyleDefaults
+{
+    double textBrightness = 100.0;      // percent, 40..160
+    double textSaturation = 45.0;       // percent, 0..100
+    double textTint = -1.0;             // hue degrees or < 0 for Off
+    double backdropBrightness = 0.0;    // percent, -100..100
+    double backdropSaturation = 35.0;   // percent, 0..100
+    double backdropTint = -1.0;         // hue degrees or < 0 for Off
+    double monitorCurve = 0.0;          // percent, 0..15
+    double monitorScan = 25.0;          // percent, 0..100
+    double monitorGlow = 0.0;           // percent, 0..100
+};
+
+inline ThemeStyleDefaults themeStyleDefaults(int index)
+{
+    const int selected = clampTheme(index);
+    // A flat background defaults to its own palette brightness (Atari white =
+    // 100 %, dark grey = negative percentage).
+    const double paletteBackdrop =
+        200.0 * (double) paletteFor(selected).background.getBrightness() - 100.0;
+
+    switch (selected)
+    {
+    case themeDark:
+        return { 126.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
+                 0.0, 20.0, 15.0 };
+    case themeTerminal:
+        return { 141.0, 100.0, 170.0, -84.0, 25.0, 89.0,
+                 0.0, 30.0, 25.0 };
+    case themeAtari:
+        return { 100.0, 45.0, -1.0, paletteBackdrop, 35.0, -1.0,
+                 0.0, 4.0, 0.0 };
+    default:
+        // Inverse; the optional video theme shares these defaults.
+        return { 100.0, 0.0, 69.0, -76.0, 35.0, -1.0,
+                 0.0, 12.0, 18.0 };
+    }
+}
+
 inline void applyPalette(int index)
 {
     const int selected = clampTheme(index);
     // The video theme is painted with the inverse palette; only the page
     // background is replaced. Keep activeTheme on the styling index so every
     // look-and-feel branch that checks for 1/2 keeps working unchanged.
-    const int styling = selected == 3 ? 1 : selected;
-    const auto p = paletteFor(styling);
+    const int styling = stylingThemeIndex(selected);
+    const auto p = paletteFor(selected);
     const float baseValue = juce::jmax(0.001f, p.background.getBrightness());
     const float targetValue = juce::jlimit(0.0f, 1.0f, backdropBrightness);
     backdropBaseValue = baseValue;
@@ -414,7 +474,7 @@ inline void applyPalette(int index)
     outline = stylizeTextColour(p.outline);
     activeTheme = styling;
     atariLook = activeTheme == 2;
-    videoBackground = selected == 3;
+    videoBackground = selected == themeVideo;
 }
 
 // Floor colour for modal overlay panels: a touch darker than the page/section
