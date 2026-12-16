@@ -303,7 +303,7 @@ inline juce::String modSortName(const ModEntry& entry)
                                      : juce::String(entry.name);
 }
 
-constexpr int kModSourceCount = 18;
+constexpr int kModSourceCount = 19;
 // Number of destination choices. The choice index is mapped to the stable
 // destination id via modDestChoiceIds(); ids never move, the visible order is
 // fixed and grouped by section.
@@ -391,7 +391,12 @@ const std::vector<ModEntry>& sortedModSources()
             { "Rand/RAND+", 16, "Zz/RAND+" },
             // Pitch-bend wheel, bipolar (-1..+1). Appended after all existing
             // sources so stored preset choice indices stay valid.
-            { "Ctrl/BendW", 17, "Zzz/Bend" }
+            { "Ctrl/BendW", 17, "Zzz/Bend" },
+            // Constant unipolar +1. With the bipolar Amount knob it acts as a
+            // manual offset for any destination (for example Plaits Level /
+            // Accent, which otherwise only has a host parameter and no knob).
+            // Appended last so existing source choice indices never move.
+            { "Ctrl/+1", 18, "Zzzz/Const +1" }
         };
 
         std::sort(e.begin(), e.end(), [](const ModEntry& a, const ModEntry& b)
@@ -429,7 +434,7 @@ const std::vector<ModEntry>& sortedModDests()
             { "Osc/Harmonics", 6 },
             { "Osc/Morph", 8 },
             { "Osc/Noise", 9 },
-            { "Osc/Noise Tilt", 47 },
+            { "Osc/Noise Filter", 47 },
             { "Osc/Detune", 19 },
             { "Osc/Trigger", 18 },
             { "Filter/Cutoff", 2 },
@@ -1492,8 +1497,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f, 2.0f), 0.0f));
 
     layout.add(std::make_unique<KlangClapFloatParam>(
-        juce::ParameterID{"noiseTilt", 1}, "Noise Tilt",
-        juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
+        juce::ParameterID{"noiseTilt", 1}, "Noise Filter",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 1.0f));
 
     layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"tuning", 1}, "Tuning",
@@ -2116,9 +2121,26 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
-    noiseLpCoeff =
-        1.0f - std::exp(-2.0f * juce::MathConstants<float>::pi * 1000.0f
-                        / (float)currentSampleRate);
+    {
+        // Logarithmic cutoff sweep from 30 Hz (very dark) to 20 kHz (open).
+        // Two cascaded one-poles give a 12 dB/oct lowpass.
+        constexpr float minHz = 30.0f;
+        constexpr float maxHz = 20000.0f;
+
+        for (int i = 0; i <= kNoiseFilterTableSize; ++i)
+        {
+            const float u = (float)i / (float)kNoiseFilterTableSize;
+            const float hz = minHz * std::pow(maxHz / minHz, u);
+            const float coeff = 1.0f - std::exp(
+                -2.0f * juce::MathConstants<float>::pi * hz
+                / (float)currentSampleRate);
+            noiseFilterCoeffTable[(size_t)i] = juce::jlimit(0.0f, 1.0f, coeff);
+        }
+
+        // Open position: coefficient 1.0 makes both one-pole stages a plain
+        // passthrough, so the default is exactly the original white noise.
+        noiseFilterCoeffTable.back() = 1.0f;
+    }
     testSignalPhase = 0.0;
     gainSmooth.reset(sampleRate, 0.02);
     driveGainSmooth.reset(sampleRate, 0.02);
@@ -3261,8 +3283,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float driveGain = juce::Decibels::decibelsToGain(drive * 18.0f);
     const float noiseLevel =
         juce::jlimit(0.0f, 1.0f, cachedParam.p_noiseLevel->load());
-    const float noiseTilt =
-        juce::jlimit(-1.0f, 1.0f, cachedParam.p_noiseTilt->load());
+    const float noiseFilter =
+        juce::jlimit(0.0f, 1.0f, cachedParam.p_noiseTilt->load());
     const int filterType =
         juce::jlimit(0, 15, (int)cachedParam.p_filterType->load());
 
@@ -4203,22 +4225,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         seqNoteActive = true;
     }
 
-    for (int vi = 0; vi < maxVoices; ++vi)
-    {
-        auto& v = voices[vi];
-        if (!v.active)
-            continue;
-
-        auto& engine = engineFor(v);
-        const int needed = juce::jmin(
-            kRingSize - engine.blockSize() - 2,
-            (int)std::ceil((double)numSamples
-                           * (engine.sampleRate() / currentSampleRate)) + 2);
-
-        while (availableSamples(v) < needed)
-            renderEngineBlock(v);
-    }
-
     float* left = buffer.getWritePointer(0);
     float* right = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
     float blockPeak = 0.0f;
@@ -4308,9 +4314,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     // before being read; the explicit reset fills stay at the start of each
     // chunk where needed.
     std::array<float, kMaxVoices> voiceNoiseLevel;
-    std::array<float, kMaxVoices> voiceNoiseLowGain;
-    std::array<float, kMaxVoices> voiceNoiseHighGain;
-    std::array<float, kMaxVoices> voiceNoiseNorm;
+    std::array<float, kMaxVoices> voiceNoiseFilterCoeff;
     std::array<float, kMaxVoices> voicePanLeft;
     std::array<float, kMaxVoices> voicePanRight;
     std::array<float, kMaxVoices> voicePanUnisonPos;
@@ -4978,7 +4982,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             float ampMod = 0.0f;
             float triggerMod = oscTriggerBase;
             float noiseMod = 0.0f;
-            float noiseTiltMod = 0.0f;
+            float noiseFilterMod = 0.0f;
             float fineMod = 0.0f;
             float lfoRateMod = 0.0f;
             float lfo2RateMod = 0.0f;
@@ -5092,6 +5096,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 case 17:    // Pitch bend (-1..+1, smoothed)
                     sourceValue = pitchBendNorm;
                     break;
+                case 18:    // Constant +1 (manual offset via Amount)
+                    sourceValue = 1.0f;
+                    break;
                 default:
                     break;
                 }
@@ -5182,8 +5189,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 case 9:    // Noise
                     noiseMod += value;
                     break;
-                case 47:   // Noise Tilt
-                    noiseTiltMod += value;
+                case 47:   // Noise Filter
+                    noiseFilterMod += value;
                     break;
                 case 10:    // Notes
                     notesMod += value;
@@ -5347,9 +5354,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     colorMod += v.clapMod[(size_t)Voice::CT_Color];
                 if (cm & Voice::clapBit(Voice::CT_NoiseLevel))
                     noiseMod += v.clapMod[(size_t)Voice::CT_NoiseLevel];
-                if (cm & Voice::clapBit(Voice::CT_NoiseTilt))
-                    noiseTiltMod +=
-                        2.0f * v.clapMod[(size_t)Voice::CT_NoiseTilt];
+                if (cm & Voice::clapBit(Voice::CT_NoiseFilter))
+                    noiseFilterMod += v.clapMod[(size_t)Voice::CT_NoiseFilter];
                 if (cm & Voice::clapBit(Voice::CT_Detune))
                     detuneMod +=
                         100.0f * v.clapMod[(size_t)Voice::CT_Detune];
@@ -5609,23 +5615,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             v.triggerModActive = triggerGate;
 
             v.noiseModValue = noiseMod;
-            v.noiseTiltModValue = noiseTiltMod;
+            v.noiseFilterModValue = noiseFilterMod;
 
             voiceNoiseLevel[(size_t)vi] = juce::jlimit(
                 0.0f, 1.0f, noiseLevel + v.noiseModValue);
 
             if (voiceNoiseLevel[(size_t)vi] > 0.0001f)
             {
-                const float tilt = juce::jlimit(
-                    -1.0f, 1.0f, noiseTilt + v.noiseTiltModValue);
-                const float tiltDb = tilt * 12.0f;
-                const float lowGain = juce::Decibels::decibelsToGain(-tiltDb);
-                const float highGain = juce::Decibels::decibelsToGain(tiltDb);
-                const float norm = 1.0f / std::sqrt(juce::jmax(
-                    1.0e-6f, 0.5f * (lowGain * lowGain + highGain * highGain)));
-                voiceNoiseLowGain[(size_t)vi] = lowGain;
-                voiceNoiseHighGain[(size_t)vi] = highGain;
-                voiceNoiseNorm[(size_t)vi] = norm;
+                const float cutoffNorm = juce::jlimit(
+                    0.0f, 1.0f, noiseFilter + v.noiseFilterModValue);
+                const int tableIndex = juce::jlimit(
+                    0, kNoiseFilterTableSize,
+                    juce::roundToInt(cutoffNorm * (float)kNoiseFilterTableSize));
+                voiceNoiseFilterCoeff[(size_t)vi] =
+                    noiseFilterCoeffTable[(size_t)tableIndex];
             }
 
             v.harmonicsValue = juce::jlimit(0.0f, 1.0f, harmonics + harmonicsMod);
@@ -6361,6 +6364,27 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             r += sample * voicePanRight[(size_t)vi];
         };
 
+        // Render engine samples after this chunk's modulation has been applied.
+        // One-shot Plaits engines (Snare, Bass Drum, Hi-Hat) latch accent and
+        // decay on their trigger edge, so they must see the modulated values of
+        // this chunk rather than the base host parameters from note-on.
+        for (int ai = 0; ai < chunkActiveCount; ++ai)
+        {
+            const int vi = chunkActive[ai];
+            auto& v = voices[(size_t)vi];
+            if (!v.active)
+                continue;
+
+            auto& engine = engineFor(v);
+            const int needed = juce::jmin(
+                kRingSize - engine.blockSize() - 2,
+                (int)std::ceil((double)n
+                               * (engine.sampleRate() / currentSampleRate)) + 2);
+
+            while (availableSamples(v) < needed)
+                renderEngineBlock(v);
+        }
+
         for (int i = 0; i < n; ++i)
         {
             float testSignal = 0.0f;
@@ -6424,18 +6448,22 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     if (effectiveLevel > 0.0001f)
                     {
                         const float white = nextNoiseSample(v.noiseRng);
+                        const float coeff = voiceNoiseFilterCoeff[(size_t)vi];
+                        float noiseOut = white;
 
-                        v.noiseLp += noiseLpCoeff * (white - v.noiseLp);
+                        if (coeff < 0.9999f)
+                        {
+                            v.noiseLp += coeff * (white - v.noiseLp);
+                            v.noiseLp2 += coeff * (v.noiseLp - v.noiseLp2);
+                            noiseOut = v.noiseLp2;
+                        }
+                        else
+                        {
+                            v.noiseLp = white;
+                            v.noiseLp2 = white;
+                        }
 
-                        const float low = v.noiseLp;
-                        const float high = white - low;
-
-                        const float noiseValue =
-                            (low * voiceNoiseLowGain[(size_t)vi]
-                             + high * voiceNoiseHighGain[(size_t)vi])
-                            * voiceNoiseNorm[(size_t)vi];
-
-                        sample += noiseValue * effectiveLevel * 0.5f;
+                        sample += noiseOut * effectiveLevel * 0.5f;
                     }
 
                     float scopeSample = sample;
@@ -6540,23 +6568,28 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 if (effectiveLevel > 0.0001f)
                 {
                     const float white = nextNoiseSample(v.noiseRng);
+                    const float coeff = voiceNoiseFilterCoeff[(size_t)vi];
+                    float noiseOut = white;
 
-                    // One-pole split at ~1 kHz; the tilt lifts one half and
-                    // cuts the other by up to 6 dB. The gain is normalised so
-                    // the perceived level stays constant.
-                    v.noiseLp += noiseLpCoeff * (white - v.noiseLp);
-
-                    const float low = v.noiseLp;
-                    const float high = white - low;
-
-                    const float noiseValue =
-                        (low * voiceNoiseLowGain[(size_t)vi]
-                         + high * voiceNoiseHighGain[(size_t)vi])
-                        * voiceNoiseNorm[(size_t)vi];
+                    // Two cascaded one-poles (12 dB/oct): the FILTER knob is a
+                    // lowpass cutoff for the added white noise, from white at
+                    // open down to very dark rumble. At coeff 1 the stages are
+                    // assigned directly so the open position is exact white.
+                    if (coeff < 0.9999f)
+                    {
+                        v.noiseLp += coeff * (white - v.noiseLp);
+                        v.noiseLp2 += coeff * (v.noiseLp - v.noiseLp2);
+                        noiseOut = v.noiseLp2;
+                    }
+                    else
+                    {
+                        v.noiseLp = white;
+                        v.noiseLp2 = white;
+                    }
 
                     // The noise is part of the voice signal, so it passes
                     // through the filter and amp ADSRs like the oscillator.
-                    sample += noiseValue * effectiveLevel * 0.5f;
+                    sample += noiseOut * effectiveLevel * 0.5f;
                 }
 
                 voiceEnv[(size_t)vi] = env;

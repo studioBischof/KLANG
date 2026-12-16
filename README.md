@@ -32,8 +32,11 @@ data is never overwritten.
 - 63 models: 47 Braids + 16 Plaits, grouped by family in the model menu.
 - Macro controls: `timbre`, `harmonics`, `morph` (−1…+1), `color` (0…1).
   Braids uses TIMBRE + COLOR, Plaits uses HARMONICS + TIMBRE + MORPH.
-- Noise: `noiseLevel` (0…1) plus `noiseTilt` (−1…+1, ±12 dB around 1 kHz,
-  level-compensated).
+- Noise: `noiseLevel` (0…1) plus `noiseTilt` (0…1, noise filter lowpass
+  cutoff: 1 = fully open white noise, turning down sweeps 20 kHz → 30 Hz at
+  12 dB/oct). Both are modulation-matrix destinations (`Osc/Noise`,
+  `Osc/Noise Filter`) and CLAP polyphonic host parameters (`noiseLevel`,
+  `noiseTilt`).
 - **Master FX chain:** convolution IR (pre-delay, low cut, mix), mid/side
   compressor (separate mid/side threshold, ratio, attack, release and makeup),
   and a tape stage (drive, saturation, bias, in/out gain, wow/flutter with
@@ -61,8 +64,10 @@ data is never overwritten.
   including envelope ADSR/trigger targets (`Env/Amp Atk` …), `Filter/Drive`
   and the LFO timing targets; Braids-only targets are `Osc/Coarse`,
   `Osc/Color`, `Osc/FM`, Plaits-only are `Osc/Harmonics`, `Osc/Morph`.
-  Menus sort alphabetically and new entries are appended, so existing
-  presets keep their routings.
+  The source list also offers `Ctrl/+1` (constant +1, a manual offset via
+  Amount for host-only parameters such as Plaits Level / Accent). Menus sort
+  alphabetically and new entries are appended, so existing presets keep their
+  routings.
 - Custom two-column preset browser: folders + root presets on the left, the
   active folder's presets on the right, current preset marked and scrolled to.
 - Preset and folder context menu (right-click): **Rename**, **Show in
@@ -74,8 +79,8 @@ data is never overwritten.
   highlight/background colours via an HSB picker (including a
   **FOLLOW TEXT STYLING** switch); **Load Theme / Save Theme** exchange
   `KLANGTheme` XML files and **Reset Theme** restores the loaded theme.
-  Five factory themes (`Dark_Orange`, `Dark_Standard`, `Dark&Cold`,
-  `Inverse_Orange`, `Inverse_Standard`) are embedded and installed into
+  Four factory themes (`Dark_Standard`, `Dark&Cold`, `Inverse_Standard`,
+  `Inverse_Yellow`) are embedded and installed into
   `Documents/KLANG/Themes` when that folder is empty.
 
 ## Options
@@ -148,10 +153,9 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 - Factory bank: `presets/Init.xml` plus `presets/Braids/*.xml` and
   `presets/Plaits/*.xml`. The folder is embedded as a zip and installed once
   into `Documents/KLANG/Presets` when that folder is empty.
-- Factory themes: the five `themes/*.xml` files (`Dark_Orange`,
-  `Dark_Standard`, `Dark&Cold`, `Inverse_Orange`, `Inverse_Standard`) are
-  embedded as a zip and installed once into `Documents/KLANG/Themes` when
-  that folder is empty.
+- Factory themes: the four `themes/*.xml` files (`Dark_Standard`, `Dark&Cold`,
+  `Inverse_Standard`, `Inverse_Yellow`) are embedded as a zip and installed
+  once into `Documents/KLANG/Themes` when that folder is empty.
 - Migrated from the legacy products with `tools/migrate-presets.ps1`:
   Plaits shape `+47`, Braids timbre `2x−1`, `noise` → `noiseLevel`/`noiseTilt`,
   mod destination indices remapped to the unified table.

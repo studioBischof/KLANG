@@ -61,7 +61,7 @@
   <PARAM id="harmonics" value="0.0"/>
   <PARAM id="morph" value="0.0"/>
   <PARAM id="noiseLevel" value="0.0"/>
-  <PARAM id="noiseTilt" value="0.0"/>
+  <PARAM id="noiseTilt" value="1.0"/>
   <PARAM id="latch" value="0.0"/>
   <PARAM id="tuning" value="0.0"/>
   <PARAM id="fineTuning" value="0.0"/>

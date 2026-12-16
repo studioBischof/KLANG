@@ -1155,11 +1155,13 @@ int main(int argc, char** argv)
         const auto sources = sourceParam->getAllValueStrings();
         const auto dests = destParam->getAllValueStrings();
         const bool choicesOk =
-            sources.size() == 18 && sources[16] == "Rand/RAND+"
-            && sources[17] == "Ctrl/BendW" && dests.size() == 64
+            sources.size() == 19 && sources[16] == "Rand/RAND+"
+            && sources[17] == "Ctrl/BendW" && sources[18] == "Ctrl/+1"
+            && dests.size() == 77
             && dests[47] == "Tape/Flut Rate" && dests[48] == "Env/Amp Atk"
             && dests[62] == "Env/Aux Trig"
-            && dests[63] == "Osc/Bend Range";
+            && dests[63] == "Osc/Bend Range"
+            && dests[66] == "Osc/Level Accent";
         std::cout << "choices=" << (choicesOk ? "ok" : "bad")
                   << " sources=" << sources.size() << " dests=" << dests.size()
                   << "\n";

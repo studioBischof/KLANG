@@ -178,5 +178,5 @@
   <PARAM id="flutterDivision" value="10"/>
   <PARAM id="tapeSpeed" value="2"/>
   <PARAM id="noiseLevel" value="0"/>
-  <PARAM id="noiseTilt" value="0"/>
+  <PARAM id="noiseTilt" value="1.0"/>
 </PARAMETERS>

@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+### Sound
+
+- **Noise filter replaces the tilt:** the FILTER knob next to NOISE is now a
+  12 dB/oct lowpass cutoff for the added white noise instead of a bipolar
+  tilt. `100` (max) is fully open white noise; turning down sweeps the cutoff
+  logarithmically from 20 kHz down to 30 Hz, so noise gets darker and quieter
+  without any bright-boost side. The host parameter ID remains `noiseTilt`
+  (display name and modulation destination renamed to Noise Filter) so
+  existing CLAP/automation mappings keep working; its range is now `0…1`
+  (default `1`) and CLAP polyphonic modulation uses the same normalized delta
+  as `noiseLevel`. The FILTER knob stays adjustable while NOISE is at zero so
+  modulated noise levels can still be filtered.
+- **Factory presets:** all presets were updated for the new range (`0` →
+  `1`, fully open white noise). The three dark/bright noise presets were
+  mapped to cutoffs approximating their old colour: `Plaits/Inverse Klopper`
+  `0.65`, `Braids/Floating + Wind` `0.75`, `Braids/Random Hold 2` `1.0`.
+- **Plaits one-shot modulation timing:** per-chunk matrix/CLAP modulation is
+  now applied before the engine block is rendered, so Plaits Snare, Bass Drum
+  and Hi-Hat latch the modulated `Osc/Level Accent` (and related Plaits input
+  values) on their trigger edge instead of using only the base host value.
+- **Mod-matrix constant source:** new source `Ctrl/+1` sends a constant unipolar
+  `+1`. Combined with the bipolar Amount knob (`-100 … +100 %`) it acts as a
+  manual offset (`-1 … +1`) for any destination, so host-only parameters such
+  as `Plaits Level / Accent`, `Plaits Decay` or `Plaits LPG Colour` can also be
+  adjusted from a matrix slot without a panel knob or host automation.
+- **Factory themes synced:** the embedded `themes/` bank now matches the
+  current `Documents/KLANG/Themes` files: `Dark_Standard.xml`, `Dark&Cold.xml`,
+  `Inverse_Standard.xml` and `Inverse_Yellow.xml` (replacing the old
+  `Dark_Orange.xml` / `Inverse_Orange.xml` entries).
+- **Docs:** Manual and modulation-matrix reference updated to the Noise Filter
+  cutoff and destination name `Osc/Noise Filter`; both Noise controls remain
+  CLAP polyphonic host parameters `noiseLevel` and `noiseTilt`. Modulation
+  Sources documentation explains `Ctrl/+1` as a manual offset; fresh
+  `docs/screenshot-dark.png` rendered with the current theme; README,
+  design-system and status notes updated for four factory themes.
+
 ## 1.5.1 - 2026-12-16
 
 Patch release on top of 1.5.0: sound-neutral performance improvements

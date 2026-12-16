@@ -84,18 +84,18 @@ function Invoke-Migration([string]$source, [string]$destination, [string]$produc
         $values["morph"] = 0.0
     }
 
-    # Old bipolar noise -> level + tilt.
+    # Old bipolar noise -> level + noise filter cutoff (1 = open white).
     if ($values.Contains("noise"))
     {
         $oldNoise = $values["noise"]
         $values["noiseLevel"] = [Math]::Min([Math]::Abs($oldNoise), 0.5) * 2.0
-        $values["noiseTilt"] = if ($oldNoise -lt 0.0) { -0.5 } else { 0.0 }
+        $values["noiseTilt"] = if ($oldNoise -lt 0.0) { 0.55 } else { 1.0 }
         $values.Remove("noise")
     }
     else
     {
         if (-not $values.Contains("noiseLevel")) { $values["noiseLevel"] = 0.0 }
-        if (-not $values.Contains("noiseTilt")) { $values["noiseTilt"] = 0.0 }
+        if (-not $values.Contains("noiseTilt")) { $values["noiseTilt"] = 1.0 }
     }
 
     # Mod-matrix destinations: only Braids presets use non-None targets.

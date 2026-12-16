@@ -384,18 +384,23 @@ Presets liegen als XML-Dateien in:
   Fade-in 0-7,5 s (Default 0.5), Fade-out 0-7,5 s (Default 0),
   Amount auf Cutoff (-100…+100 %, Default 0), Amount auf Amp
   (−100…+100 %, Default 0)
-- Noise (Default 0, -50..+50, fein um 0): links Pink, rechts White,
-  durchläuft Filter und Amp-ADSR
+- Noise: `noiseLevel` 0…1 (Default 0) mischt White Noise vor dem Filter und
+  den Amp-/Filter-ADSRs bei; `noiseTilt` 0…1 (Default 1, Host-ID beibehalten,
+  Anzeigename Noise Filter) ist der FILTER-Knopf daneben und ein 12-dB/oct-
+  Tiefpass für dieses Rauschen: 1 = offen/weiß, 0 = dunkel (log-Sweep
+  20 kHz…30 Hz). Beide sind Modmatrix-Ziele (`Osc/Noise`, `Osc/Noise Filter`)
+  und im CLAP-Build polyphone Host-Parameter (`noiseLevel`, `noiseTilt`)
 - Tuning (Default 0, -2..+2 Oktaven = -24..+24 Halbtöne)
 - Fine Tuning (Default 0, -100..+100 Cent)
 - Latch (Default aus): hält gespielte Noten; Kill löscht den Latch-Speicher;
   "Kill Latch" ist als Automation-Parameter verfügbar (steigende Flanke)
 - Modmatrix: 10 × Source (None, Ctrl/AT, Env/ENV A, Env/ENV F, Env/ENV AUX,
   LFO/LFO1, LFO/LFO2, Ctrl/MODW, Rand/RAND+-, Rand/RAND+, Seq/SEQ, Seq/SEQ T, Ctrl/VEL,
+  Ctrl/+1 (Konstante +1 als manueller Offset über Amount),
   LFO/LFO1/2, LFO/LFO1/4, LFO/LFO2/2, LFO/LFO2/4), Destination (None,
   Amp/Volume, Filter/Cutoff, Env/ENV A, Env/ENV AUX, Env/ENV F, Osc/Fine,
   Osc/Harmonics, LFO/LFO1Rate, LFO/LFO2Rate, Osc/Morph, Osc/Noise,
-  Seq/Notes, Amp/Pan, Seq/Pitch, Seq/Range, Filter/Resonance, Osc/Timbre,
+  Osc/Noise Filter, Seq/Notes, Amp/Pan, Seq/Pitch, Seq/Range, Filter/Resonance, Osc/Timbre,
   Seq/Time, Osc/Trigger, Tape/Drive, Tape/Sat, Tape/Bias, Tape/In, Tape/Out,
   Tape/Wow Depth, Tape/Wow Rate, Tape/Wow Var, Tape/Wow Drift,
   Tape/Flut Depth, Tape/Flut Rate, Matrix/MOD1Am … Matrix/MOD10Am),

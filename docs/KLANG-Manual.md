@@ -1280,7 +1280,7 @@ including settings to try.
 
 Below the macro controls, the MACRO OSC panel carries the shared tuning row
 (**Coarse**, **Fine**, **Bend Range**) and the **NOISE** slider with its small
-**FILTER** tilt knob. These controls work the same for the Braids and Plaits
+**FILTER** cutoff knob. These controls work the same for the Braids and Plaits
 engines.
 
 - **Coarse** transposes the oscillator in whole semitones (`-24 … +24`) — use
@@ -1290,15 +1290,25 @@ engines.
 - **Bend Range** sets how far the pitch wheel bends the pitch (default `±2`
   semitones; `0` turns pitch bend off).
 - **Noise** mixes white noise into the signal before the filter, so the
-  filter shapes the noise together with the oscillator. The **FILTER** knob
-  tilts the noise: negative sounds darker and rumbly, positive brighter and
-  hissier; `0` is balanced. The tilt knob is inactive while Noise is at zero.
+  filter shapes the noise together with the oscillator.
+- The **FILTER** knob is a lowpass cutoff for that noise (12 dB/oct). `100`
+  is fully open white noise; turning it down logarithmically sweeps the
+  cutoff from 20 kHz down to 30 Hz, making the noise darker and quieter
+  down to low rumble. There is no bright-boost side.
+- Both controls are modulation-matrix destinations (`Osc/Noise` for the
+  NOISE slider and `Osc/Noise Filter` for the FILTER cutoff) and, in the
+  CLAP build, per-voice polyphonic host parameters (`noiseLevel` and
+  `noiseTilt`, the legacy host ID for Noise Filter). Matrix and host
+  modulation add to the panel values and are clamped to their valid ranges.
+  The FILTER knob stays adjustable even when Noise is at zero, because a
+  matrix/CLAP modulation of Noise Level can still bring noise in.
 
-**Settings worth trying:** for a breathy attack, Noise `5–15 %` with Tilt
-`+0.3 … +0.6` and a short amp envelope. For wind and drone textures, Noise
-`30–60 %` with the filter opened and Tilt kept in slow motion through the
-matrix (`Osc/Noise Tilt`). For a dark rumble under the note, keep Noise low
-and set Tilt to `-0.5 … -1` so the pitch stays dominant.
+**Settings worth trying:** for a breathy attack, Noise `5–15 %` with the
+Filter open (`70–100`) and a short amp envelope. For wind and drone textures,
+Noise `30–60 %` with the main filter opened and the noise Filter kept in
+slow motion through the matrix (`Osc/Noise Filter`). For a dark rumble under
+the note, keep Noise low and close the noise Filter to around `20–45` so the
+pitch stays dominant.
 
 ## Filter
 
@@ -2065,6 +2075,7 @@ Sources are grouped by section in the dropdown. In short:
 | `Ctrl/BendW` | Pitch-wheel position (independent of the Bend Range knob) |
 | `Ctrl/MODW` | Mod wheel (CC 1) |
 | `Ctrl/VEL` | Note velocity, per voice |
+| `Ctrl/+1` | Constant unipolar `+1`: with the Amount knob it becomes a manual offset from `-1 … +1` for any destination (e.g. set or lower `Osc/Level Accent`, `Osc/Plaits Decay` or other host-only parameters without a panel knob) |
 | `Env/ENV Amp`, `Env/ENV Filter`, `Env/ENV AUX` | The three envelope levels, each scaled by its **Strength** control |
 | `LFO/LFO1`, `LFO/LFO2` | The two LFOs; `/2` and `/4` copies run at half and quarter rate |
 | `Rand/RAND+-`, `Rand/RAND+` | A random value drawn once per note (bipolar or unipolar) |
@@ -2082,7 +2093,7 @@ Jump directly to any destination explanation:
 |---|---|---|
 | [Osc/Coarse](#Osc%2FCoarse) | [Osc/Fine](#Osc%2FFine) | [Osc/Timbre](#Osc%2FTimbre) |
 | [Osc/Color](#Osc%2FColor) | [Osc/FM](#Osc%2FFM) | [Osc/Harmonics](#Osc%2FHarmonics) |
-| [Osc/Morph](#Osc%2FMorph) | [Osc/Noise](#Osc%2FNoise) | [Osc/Noise Tilt](#Osc%2FNoise%20Tilt) |
+| [Osc/Morph](#Osc%2FMorph) | [Osc/Noise](#Osc%2FNoise) | [Osc/Noise Filter](#Osc%2FNoise%20Filter) |
 | [Osc/Detune](#Osc%2FDetune) | [Osc/Trigger](#Osc%2FTrigger) | [Osc/Bend Range](#Osc%2FBend%20Range) |
 | [Osc/Plaits Decay](#Osc%2FPlaits%20Decay) | [Osc/LPG Colour](#Osc%2FLPG%20Colour) | [Osc/Level Accent](#Osc%2FLevel%20Accent) |
 | [Osc/FM Att](#Osc%2FFM%20Att) | [Osc/Timbre Att](#Osc%2FTimbre%20Att) | [Osc/Morph Att](#Osc%2FMorph%20Att) |
@@ -2175,7 +2186,7 @@ VST3 as regular host parameters, but VST3 host modulation is global
 | Oscillator | `color` | [Color](#Osc%2FColor) |
 | Oscillator | `morph` | [Morph](#Osc%2FMorph) |
 | Oscillator | `noiseLevel` | [Noise Level](#Osc%2FNoise) |
-| Oscillator | `noiseTilt` | [Noise Tilt](#Osc%2FNoise%20Tilt) |
+| Oscillator | `noiseTilt` | [Noise Filter](#Osc%2FNoise%20Filter) |
 | Oscillator | `tuning` | [Tuning](#Osc%2FCoarse) |
 | Oscillator | `fineTuning` | [Fine Tuning](#Osc%2FFine) |
 | Oscillator | `detune` | [Detune](#Osc%2FDetune) |
@@ -2370,7 +2381,7 @@ is the authoritative list of CLAP polyphonic parameters.
 
 ### Osc/Noise
 
-> **What:** Modulates the noise mix level.
+> **What:** Modulates the NOISE slider (noise mix level).
 >
 > **Effect:** Adds or removes noise from the oscillator mix. The noise level
 > control is normalized `0 … 1`; modulation can push it from silent to full
@@ -2381,23 +2392,30 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by both families. The noise source is mixed after the
 > oscillator path and before the filter; the destination modulates the level
-> control, not the noise colour.
+> control, not the noise colour. In the CLAP build this is also the
+> polyphonic host parameter `noiseLevel` (`0 … 1`), including note-addressed
+> per-voice modulation.
 
 ---
 
-### Osc/Noise Tilt
+### Osc/Noise Filter
 
-> **What:** Modulates the noise tilt/colour control.
+> **What:** Modulates the FILTER knob next to NOISE (noise lowpass cutoff).
 >
-> **Effect:** Shifts the noise spectrum between darker low-frequency content and
-> brighter high-frequency content around the 1 kHz centre, up to roughly
-> `±12 dB` tilt. With zero modulation the noise is spectrally balanced.
+> **Effect:** Controls a 12 dB/oct lowpass on the added white noise. `1`
+> (`100 %`) is fully open white noise; turning it down sweeps the cutoff
+> logarithmically from 20 kHz down to 30 Hz, making the noise darker and
+> quieter down to a low rumble. There is no bright-boost side.
 >
-> **Use:** Moving a noise layer from rumble to hiss, matching noise colour to
-> note dynamics, and creating evolving wind/percussion textures.
+> **Use:** Darkening a noise layer from hiss to rumble, shaping breath or wind
+> textures, matching noise colour to note dynamics, and creating evolving
+> darkening sweeps with envelopes or LFOs.
 >
-> **Details:** Shared by both families. Range is bipolar `-1 … +1`; the matrix
-> adds a bipolar modulation value to that normalized range.
+> **Details:** Shared by both families. The control range is `0 … 1`; the
+> matrix adds a bipolar modulation value to that normalised cutoff position
+> and clamps it to `0 … 1`. In the CLAP build this is also the polyphonic
+> host parameter `noiseTilt` (`0 … 1`, the legacy host parameter ID; display
+> name Noise Filter), including note-addressed per-voice modulation.
 
 ---
 
@@ -2506,7 +2524,14 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Plaits only. Range `0 … 1`; host parameter `Plaits Level / Accent`
 > defaults to `1.0`. The level input is only patched on percussive/string/modal
-> models where Plaits uses its internal gate path.
+> models where Plaits uses its internal gate path. Because the base defaults to
+> the maximum, positive modulation alone cannot raise it further; lower the
+> host parameter or route `Ctrl/+1` with a negative Amount to create headroom
+> for velocity/envelope modulation. `Ctrl/+1` with a positive Amount can also
+> provide a fixed base when the host parameter is zero. On one-shot Plaits drum
+> models (Snare, Bass Drum, Hi-Hat) the accent value is latched on each trigger;
+> matrix and CLAP modulation are applied before the trigger, so velocity,
+> envelope and constant offsets shape each hit.
 
 ---
 

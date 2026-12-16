@@ -287,6 +287,13 @@ public:
                 slider.setPercentDecimals(paramID == "cutoff" ? 2 : 1);
                 decimals = 0;
             }
+            else if (paramID == "noiseTilt")
+            {
+                // 0 = darkest cutoff, 100 = fully open white noise.
+                slider.setNormalisedDisplay(true);
+                slider.setPercentDecimals(0);
+                decimals = 0;
+            }
             else if (paramID == "filterEnvAmount" || paramID == "velocityToCutoff"
                      || paramID == "keytrack" || paramID == "pan")
             {

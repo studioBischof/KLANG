@@ -97,9 +97,9 @@ Dateien: `shared/UiTheme.h`, `shared/ui/PolyWidgets.h`, `src/PluginEditor.cpp`,
   aktuellen Preset-Bank-Stand (`Folderidoo`, `Saturatisfying`, aktualisiertes
   `Harmonium`; `Fold Flute` entfernt) und werden nur in einen leeren
   Preset-Ordner installiert.
-- **Factory-Themes:** Alle fünf Dateien `themes/Dark_Standard.xml`,
-  `themes/Dark_Orange.xml`, `themes/Inverse_Standard.xml`,
-  `themes/Inverse_Orange.xml` und `themes/Dark&Cold.xml` werden als Zip
+- **Factory-Themes:** Die vier Dateien `themes/Dark_Standard.xml`,
+  `themes/Inverse_Yellow.xml`, `themes/Inverse_Standard.xml` und
+  `themes/Dark&Cold.xml` werden als Zip
   (`KlangThemes`) eingebettet und beim ersten Start in
   `Dokumente/KLANG/Themes` installiert, wenn der Ordner leer ist (vorhandene
   Themes werden nicht überschrieben). Sie sind eingebettete Lade-Presets

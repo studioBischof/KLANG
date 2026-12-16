@@ -446,9 +446,9 @@ ebenfalls in `roles`, damit kein Widget den Theme-Index kennen muss.
 
 ### 8.5 Factory-Theme-XMLs
 
-In `themes/` liegen fünf XML-Dateien: `Dark_Standard.xml`, `Dark_Orange.xml`
-(Slot Dark) sowie `Inverse_Standard.xml`, `Inverse_Orange.xml`,
-`Dark&Cold.xml` (Slot Inverse). Sie werden als `KlangThemes`-Zip eingebettet
+In `themes/` liegen vier XML-Dateien: `Dark_Standard.xml`, `Inverse_Yellow.xml`
+(Slot Dark) sowie `Inverse_Standard.xml`, `Dark&Cold.xml` (Slot Inverse). Sie
+werden als `KlangThemes`-Zip eingebettet
 und beim ersten Start in `Dokumente/KLANG/Themes` installiert, wenn der Ordner
 leer ist. Sie sind **Lade-Presets**, **keine** Factory-Defaults — die
 Factory-Defaults stehen in `themeStyleDefaults()` in `UiTheme.h`; nur die

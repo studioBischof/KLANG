@@ -628,9 +628,10 @@ private:
         float pink1 = 0.0f;
         float pink2 = 0.0f;
         float noiseLp = 0.0f;
+        float noiseLp2 = 0.0f;
                     int noiseSign = 0;
         float noiseModValue = 0.0f;
-        float noiseTiltModValue = 0.0f;
+        float noiseFilterModValue = 0.0f;
 
         double ratio = 2.0;
         // Heap-allocated so the 128 KB resampling ring does not bloat the
@@ -668,7 +669,7 @@ private:
             CT_Color,
             CT_Morph,
             CT_NoiseLevel,
-            CT_NoiseTilt,
+            CT_NoiseFilter,
             CT_Tuning,
             CT_FineTuning,
             CT_Detune,
@@ -1226,8 +1227,12 @@ private:
     juce::NormalisableRange<float> clapTuningRange;
 #endif
 
-    // One-pole noise tilt split coefficient, constant for a given sample rate.
-    float noiseLpCoeff = 0.0f;
+    // Two-pole noise lowpass coefficients, indexed by the normalised noise
+    // filter cutoff (0 = dark, 1 = fully open white noise), rebuilt in
+    // prepareToPlay for the current sample rate. The last entry is 1.0 so the
+    // open position passes white noise bit-exactly.
+    static constexpr int kNoiseFilterTableSize = 1024;
+    std::array<float, kNoiseFilterTableSize + 1> noiseFilterCoeffTable{};
 
     // Buchla-style step sequencer (lives behind AMP ENV).
     float seqPhase = 0.0f;

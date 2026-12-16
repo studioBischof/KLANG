@@ -178,5 +178,5 @@
   <PARAM id="seqStep5" value="50"/>
   <PARAM id="seqStepOn5" value="1"/>
   <PARAM id="noiseLevel" value="0.4320000112056732"/>
-  <PARAM id="noiseTilt" value="-1.0"/>
+  <PARAM id="noiseTilt" value="0.65"/>
 </PARAMETERS>

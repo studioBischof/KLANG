@@ -19,7 +19,7 @@ Jump directly to any destination explanation:
 |---|---|---|
 | [Osc/Coarse](#Osc%2FCoarse) | [Osc/Fine](#Osc%2FFine) | [Osc/Timbre](#Osc%2FTimbre) |
 | [Osc/Color](#Osc%2FColor) | [Osc/FM](#Osc%2FFM) | [Osc/Harmonics](#Osc%2FHarmonics) |
-| [Osc/Morph](#Osc%2FMorph) | [Osc/Noise](#Osc%2FNoise) | [Osc/Noise Tilt](#Osc%2FNoise%20Tilt) |
+| [Osc/Morph](#Osc%2FMorph) | [Osc/Noise](#Osc%2FNoise) | [Osc/Noise Filter](#Osc%2FNoise%20Filter) |
 | [Osc/Detune](#Osc%2FDetune) | [Osc/Trigger](#Osc%2FTrigger) | [Osc/Bend Range](#Osc%2FBend%20Range) |
 | [Osc/Plaits Decay](#Osc%2FPlaits%20Decay) | [Osc/LPG Colour](#Osc%2FLPG%20Colour) | [Osc/Level Accent](#Osc%2FLevel%20Accent) |
 | [Osc/FM Att](#Osc%2FFM%20Att) | [Osc/Timbre Att](#Osc%2FTimbre%20Att) | [Osc/Morph Att](#Osc%2FMorph%20Att) |
@@ -118,7 +118,7 @@ VST3 as regular host parameters, but VST3 host modulation is global
 | Oscillator | `color` | [Color](#Osc%2FColor) |
 | Oscillator | `morph` | [Morph](#Osc%2FMorph) |
 | Oscillator | `noiseLevel` | [Noise Level](#Osc%2FNoise) |
-| Oscillator | `noiseTilt` | [Noise Tilt](#Osc%2FNoise%20Tilt) |
+| Oscillator | `noiseTilt` | [Noise Filter](#Osc%2FNoise%20Filter) |
 | Oscillator | `tuning` | [Tuning](#Osc%2FCoarse) |
 | Oscillator | `fineTuning` | [Fine Tuning](#Osc%2FFine) |
 | Oscillator | `detune` | [Detune](#Osc%2FDetune) |
@@ -313,7 +313,7 @@ is the authoritative list of CLAP polyphonic parameters.
 
 ### Osc/Noise
 
-> **What:** Modulates the noise mix level.
+> **What:** Modulates the NOISE slider (noise mix level).
 >
 > **Effect:** Adds or removes noise from the oscillator mix. The noise level
 > control is normalized `0 … 1`; modulation can push it from silent to full
@@ -324,23 +324,30 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by both families. The noise source is mixed after the
 > oscillator path and before the filter; the destination modulates the level
-> control, not the noise colour.
+> control, not the noise colour. In the CLAP build this is also the
+> polyphonic host parameter `noiseLevel` (`0 … 1`), including note-addressed
+> per-voice modulation.
 
 ---
 
-### Osc/Noise Tilt
+### Osc/Noise Filter
 
-> **What:** Modulates the noise tilt/colour control.
+> **What:** Modulates the FILTER knob next to NOISE (noise lowpass cutoff).
 >
-> **Effect:** Shifts the noise spectrum between darker low-frequency content and
-> brighter high-frequency content around the 1 kHz centre, up to roughly
-> `±12 dB` tilt. With zero modulation the noise is spectrally balanced.
+> **Effect:** Controls a 12 dB/oct lowpass on the added white noise. `1`
+> (`100 %`) is fully open white noise; turning it down sweeps the cutoff
+> logarithmically from 20 kHz down to 30 Hz, making the noise darker and
+> quieter down to a low rumble. There is no bright-boost side.
 >
-> **Use:** Moving a noise layer from rumble to hiss, matching noise colour to
-> note dynamics, and creating evolving wind/percussion textures.
+> **Use:** Darkening a noise layer from hiss to rumble, shaping breath or wind
+> textures, matching noise colour to note dynamics, and creating evolving
+> darkening sweeps with envelopes or LFOs.
 >
-> **Details:** Shared by both families. Range is bipolar `-1 … +1`; the matrix
-> adds a bipolar modulation value to that normalized range.
+> **Details:** Shared by both families. The control range is `0 … 1`; the
+> matrix adds a bipolar modulation value to that normalised cutoff position
+> and clamps it to `0 … 1`. In the CLAP build this is also the polyphonic
+> host parameter `noiseTilt` (`0 … 1`, the legacy host parameter ID; display
+> name Noise Filter), including note-addressed per-voice modulation.
 
 ---
 
@@ -449,7 +456,10 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Plaits only. Range `0 … 1`; host parameter `Plaits Level / Accent`
 > defaults to `1.0`. The level input is only patched on percussive/string/modal
-> models where Plaits uses its internal gate path.
+> models where Plaits uses its internal gate path. On one-shot drum models
+> (Snare, Bass Drum, Hi-Hat) the accent is latched on each trigger; matrix and
+> CLAP modulation are applied before the trigger, so per-note offsets shape
+> each hit.
 
 ---
 

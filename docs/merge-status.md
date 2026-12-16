@@ -68,16 +68,17 @@ None, Osc, Filter, Env, LFO, Seq, Level, Matrix, Tape
 
 - The choice index maps to a stable destination id via `modDestChoiceIds()`.
 - Braids targets use the ids `7` (Coarse), `14` (Color), `20` (FM);
-  `Osc/Noise Tilt` is id `47`.
+  `Osc/Noise Filter` is id `47`.
 - Braids-only targets are ignored in the Plaits family and vice versa.
 - The UI hides unsupported destinations and names the oscillator folder
   `BRAIDS OSC` / `PLAITS OSC`.
 
 ## Noise
 
-- `noiseLevel` 0…1, `noiseTilt` −1…+1.
-- One-pole split at ~1 kHz; tilt applies ±12 dB with RMS normalisation.
-- `Osc/Noise` modulates the level, `Osc/Noise Tilt` the tilt.
+- `noiseLevel` 0…1, `noiseTilt` 0…1 (legacy host ID; display name Noise Filter).
+- Two cascaded one-poles (12 dB/oct) lowpass the white noise; 1 = open white,
+  0 = 30 Hz dark; log cutoff sweep 20 kHz…30 Hz. Both are CLAP poly targets.
+- `Osc/Noise` modulates the level, `Osc/Noise Filter` the cutoff.
 - The DSP scales the level by 0.5; the old bipolar noise is gone.
 
 ## State and presets

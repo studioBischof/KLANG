@@ -794,9 +794,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     };
     content.addAndMakeVisible(*noiseTiltKnob);
 
-    // Caption for the tilt rotary, in the same green caption style as the
-    // macro slot titles. Drawn as its own label so the knob keeps its 28 px
-    // footprint and the label can sit above it.
+    // Caption for the noise filter rotary, in the same green caption style as
+    // the macro slot titles. Drawn as its own label so the knob keeps its
+    // 28 px footprint and the label can sit above it.
     noiseTiltCaption.setText("FILTER", juce::dontSendNotification);
     noiseTiltCaption.setFont(juce::Font(klangfont::options(designtokens::typography::heading, juce::Font::bold)));
     noiseTiltCaption.setColour(juce::Label::textColourId, accent);
@@ -3694,10 +3694,11 @@ void MacroSixEditor::timerCallback()
 
     if (noiseTiltKnob != nullptr)
     {
-        const bool levelOn =
-            processor.apvts.getRawParameterValue("noiseLevel")->load() > 0.001f;
-        noiseTiltKnob->setEnabled(levelOn);
-        noiseTiltKnob->setAlpha(levelOn ? 1.0f : 0.35f);
+        // The noise filter stays adjustable even while the base NOISE slider
+        // is at zero: a matrix/CLAP modulation of Noise Level can still bring
+        // noise in, and the cutoff then shapes it.
+        noiseTiltKnob->setEnabled(true);
+        noiseTiltKnob->setAlpha(1.0f);
     }
 
     const bool masterFxOn =
@@ -4551,7 +4552,7 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
         y += sliderHeight + gap;
     }
 
-    // Noise slider + filter-tilt rotary. The rotary keeps its original 28 px
+    // Noise slider + noise filter rotary. The rotary keeps its original 28 px
     // slot; the slider is shortened by 2 px so the clear gap between track
     // ink and circle ink doubles from 2 px to 4 px. Nothing else moves.
     constexpr int filterKnobWidth = 28;
@@ -4562,7 +4563,7 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
     if (noiseTiltKnob != nullptr)
         noiseTiltKnob->setBounds(x + w - 30, noiseTop + 12, 28, 28);
 
-    // Right-aligned over the tilt knob, sharing the caption row of the noise
+    // Right-aligned over the filter knob, sharing the caption row of the noise
     // slider title.
     noiseTiltCaption.setBounds(x + w - 44, noiseTop, 48, 13);
 

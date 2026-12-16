@@ -54,6 +54,11 @@ inline juce::String formatValue(const juce::String& id, float value,
     if (id == "cutoff")
         return withUnit(fixed(value, 0), "Hz");
 
+    // Noise filter cutoff is stored 0..1 (log sweep 30 Hz..20 kHz) and shown
+    // as an open amount: 100 = fully open white noise, 0 = darkest.
+    if (id == "noiseTilt")
+        return fixed(range.convertTo0to1(value) * 100.0f, 0);
+
     if (id == "resonance")
         return fixed(range.convertTo0to1(value) * 100.0f, 1);
 
@@ -163,6 +168,9 @@ inline float parseValue(const juce::String& id, const juce::String& text,
 
     if (id == "tuning")
         return clamp(value / 12.0f);
+
+    if (id == "noiseTilt")
+        return clamp(value / 100.0f);
 
     if (id == "resonance" || id == "spread"
         || id == "filterEnvAmount" || id == "velocityToCutoff"
