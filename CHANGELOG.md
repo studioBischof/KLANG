@@ -14,7 +14,7 @@
 ### Modulation / Performance
 
 - **Matrix destinations for Filter Drive and LFO timing:** Filter/Drive, LFO/LFO1Delay, LFO/LFO1Fade, LFO/LFO1FadeOut, LFO/LFO2Delay, LFO/LFO2Fade, LFO/LFO2FadeOut are now internal modulation-matrix destinations and documented in the CLAP/mod-matrix reference.
-- **Performance:** Envelope modulation fast path skips log/exp range conversion when no envelope destination is modulated; per-voice drive/makeup paths are bypassed when unused. Larger heuristics: tape hysteresis and its 2× oversampling are skipped bit-exactly while saturation is bypassed, the 32K resampling ring lives on the heap outside the per-voice state, and exact 1:1/2:1 engine-to-host ratios use a resampler fast path.
+- **Performance:** Envelope modulation fast path skips log/exp range conversion when no envelope destination is modulated; per-voice drive/makeup paths are bypassed when unused. Larger heuristics: tape hysteresis and its 2× oversampling are skipped bit-exactly while saturation is bypassed, the 32K resampling ring lives on the heap outside the per-voice state, and exact 1:1/2:1 engine-to-host ratios use a resampler fast path. The R4 bit-exact optimizations from `clap-prototype` (`bc9a70c`) are merged into `main`; the CLAP prototype stays behind `KLANG_CLAP_PROTOTYPE` (default OFF).
 - **Modulation-matrix destination reference:** `docs/Clap+Mod-Matrix-Desitinations.md`
   documents every destination in English (What / Effect / Use / Details) and is
   staged with release artefacts and the shared VST3 folder. Internal jump

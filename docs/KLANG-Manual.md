@@ -6,6 +6,7 @@ and every modulation-matrix destination.
 
 ## Manual Contents
 
+- [Theme and Appearance](#Theme%20and%20Appearance)
 - [Oscillator Modes](#Oscillator%20Modes)
 - [Modulation Matrix Destination Index](#Modulation%20Matrix%20Destination%20Index)
 - [CLAP Polyphonic Host Parameters](#CLAP%20Polyphonic%20Host%20Parameters)
@@ -19,6 +20,113 @@ Each reference entry follows the same structure:
 - **Use** - musical applications and why it is useful.
 - **Details** - optional notes about ranges, units, engine differences,
   per-voice behaviour and settings worth trying.
+
+## Theme and Appearance
+
+Open **GUI OPTIONS** from the title bar (the small `•••` button, or click the
+**KLANG** title to cycle themes) to change the look of the editor.
+
+### Storage and Preset Independence
+
+Theme and appearance are **user-global GUI settings**, not part of the sound
+preset:
+
+- All theme slots (`Dark`, `Terminal`, `Atari`, `Inverse`, and optionally
+  `Video`) keep their own independent settings in
+  `Documents/KLANG/ui/gui-state.json` (per-theme keys such as
+  `highlightColor0`, `textTint0`, `backdropColor0`, `monitorCurve0`, …).
+- Presets store the sound only. When saving a preset, all per-theme style keys
+  (`highlightColor*`, `highlightFollowTextStyle*`, `textBrightness*`,
+  `textSaturation*`, `textTint*`, `backdropColor*`, `backdropBrightness*`,
+  `backdropSaturation*`, `backdropTint*`, `monitorCurve*`, `monitorScan*`,
+  `monitorGlow*`) and the active `theme` key are stripped. Loading a preset
+  ignores/removes any style keys an older preset file may contain, and the
+  current theme and appearance stay unchanged.
+- When the DAW restores a project state, the global GUI style from
+  `gui-state.json` wins as well, so the look does not jump between projects
+  just because a preset was saved with a different theme.
+- **Load Theme / Save Theme** exchange one slot as a standalone
+  `KLANGTheme` XML file in `Documents/KLANG/Themes`; that XML is independent
+  of the sound preset too.
+
+### Settings Sections at a Glance
+
+| Section | Purpose |
+|---|---|
+| **THEME** | Select the active theme slot (`Dark`, `Terminal`, `Atari`, `Inverse`, optionally `Video`). Each slot has its own colour and monitor settings. |
+| **TEXT + LINES + FILLS** | **HIGHLIGHT** colour picker (RGB/HEX/HSB) for captions, active controls, meters and the KLANG title, plus **HUE / BRIGHTNESS / SATURATION** for normal/dim text, outlines and control/panel fills. **FOLLOW TEXT STYLING** (in the Highlight picker) couples the highlight to that text styling. |
+| **BACKGROUND** | Direct HSB editing of the page background through **HUE / BRIGHTNESS / SATURATION** (no colour picker). |
+| **MONITOR (GPU)** | CRT look for the whole page: global **ON/OFF**, per-theme **CURVATURE**, **SCANLINES** and **GLOW**. |
+| **Load / Save / Reset Theme** | Load a theme XML into the selected slot, save the selected slot as `<SlotName>.xml` in `Documents/KLANG/Themes`, or restore the selected slot's factory defaults. |
+| **VALUE LABELS** | Switch value popups between **Hidden** and **While Dragging**. |
+| **PRESET FOLDER** | **Rescan Folder** refreshes the preset list; **Open Folder** reveals the current preset in `Documents/KLANG/Presets`. |
+| **Footer** | Version, project link, open-source credits and **Close** for the overlay. |
+
+### Theme Slots
+
+The **THEME** row selects the active theme slot. Each slot keeps its own
+independent colour and monitor settings. **Load Theme / Save Theme / Reset
+Theme** below the sliders act on the currently selected slot:
+
+- **Load Theme** opens the OS file dialog in `Documents/KLANG/Themes` and
+  loads a `KLANGTheme` XML file into the selected slot.
+- **Save Theme** writes the selected slot as `<SlotName>.xml`
+  (highlight colour, follow switch, text style, background colour, monitor
+  curve/scan/glow) into `Documents/KLANG/Themes`.
+- **Reset Theme** removes the per-theme overrides so the selected slot returns
+  to its factory defaults.
+
+### TEXT + LINES + FILLS
+
+This section styles the typography, outlines, fills and the highlight colour:
+
+- **HIGHLIGHT** is the base colour for captions, active controls, meters, the
+  **KLANG** title and other accent elements. Click the swatch/hex field to open
+  the colour picker with **R/G/B** (`0-255`), **HEX** (`#RRGGBB`) and HSB
+  sliders **HUE** (`0-360°`), **BRIGHTNESS** (`0-100%`) and **SATURATION**
+  (`0-100%`). The picker remembers the last hue when a colour becomes black or
+  grey.
+- **FOLLOW TEXT STYLING** (inside the Highlight Color picker, under
+  SATURATION; default on) decides whether the highlight colour follows the
+  text styling below. On: the highlight runs through the same
+  HUE/BRIGHTNESS/SATURATION transform as text, lines and fills. Off: the
+  picked highlight colour is used exactly as selected.
+- **HUE** (`Off` or `0-360°`) changes the colour hue of normal text, dim
+  text, outlines and the fills of buttons, knobs and panels. `Off` keeps the
+  palette's own hues. When a hue is active, **SATURATION** (`0-100%`) sets the
+  saturation of those recoloured elements (`0%` neutral grey).
+- **BRIGHTNESS** (`40-160%`) scales the brightness of text, lines and fills
+  relative to the palette value, so you can dim or lift the whole UI without
+  changing the background.
+- The **KLANG** title uses the highlight colour, while the subtitle and normal
+  labels follow the text styling.
+
+### BACKGROUND
+
+The page background is edited directly in HSB with **HUE / BRIGHTNESS /
+SATURATION** (there is no separate colour picker):
+
+- **HUE** (`0-360°`) chooses the background hue.
+- **BRIGHTNESS** (`-100` to `+100%`) sets the absolute background value
+  (`-100%` black, `0%` half brightness, `+100%` white).
+- **SATURATION** (`0-100%`) sets the background saturation (`0%` neutral
+  grey).
+
+The resulting colour is stored per theme as the backdrop colour and is used
+for the flat page background (and in the Video theme for the page around the
+clip).
+
+### MONITOR (GPU)
+
+The optional CRT look applies to the whole editor page. **ON/OFF** is global
+across themes; **CURVATURE** (`0-15%`), **SCANLINES** (`0-100%`) and **GLOW**
+(`0-100%`) are stored per theme.
+
+### Other Overlay Options
+
+**VALUE LABELS** switches between **Hidden** and **While Dragging** value
+popups for the knobs and sliders. **PRESET FOLDER** provides **Rescan Folder**
+and **Open Folder** for the bank in `Documents/KLANG/Presets`.
 
 ## Oscillator Modes
 

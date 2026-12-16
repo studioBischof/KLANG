@@ -6,12 +6,20 @@ Performance-Optimierungen. Basis-Commit vor diesem Stand: `0219057`.
 
 ## 1. Bäume und Commits
 
-- **Hauptbaum:** `C:\Users\bjoern\Documents\OpenCode\KLANG` (Branch `main`)
+- **Hauptbaum:** `C:\Users\bjoern\Documents\OpenCode\KLANG` (Branch `main`,
+  Stand `e95a9ea`)
   - Enthält die produktiven VST3-/Standalone-Quellen, das Manual, die
     Preset-/Theme-UI-Änderungen und die Planungsdokumente.
-  - Keine CLAP-Prototyp-Experimente im Hauptbaum.
+  - Enthält seit Merge-Commit `2190031` auch die beiden Commits aus
+    `clap-prototype` (`fab07be` CLAP-Prototyp/Performance-Heuristiken,
+    `bc9a70c` R4-Optimierungen). Der CLAP-Prototyp bleibt über die
+    Build-Option `KLANG_CLAP_PROTOTYPE` (Default `OFF`) abgeschaltet; der
+    normale VST3-/Standalone-Build ist davon unverändert.
+- **Theme-UI-Commit:** `e95a9ea` – HSB-Picker für Highlight, Follow Text
+  Styling, Background nur über HUE/BRIGHTNESS/SATURATION, Load/Save Theme
+  (XML), kompakteres Settings-Overlay, Titel `KLANG` in Highlight-Farbe.
 - **CLAP-Worktree:** `C:\Users\bjoern\Documents\OpenCode\KLANG-clap`
-  - Branch `clap-prototype` (von `0219057` abgezweigt).
+  - Branch `clap-prototype` (auf `bc9a70c`, in `main` gemergt).
   - Enthält den CLAP-Prototyp mit polyphoner Modulation sowie die neuen
     Performance-Optimierungen in `PluginProcessor`, `MasterFx` und
     `RenderTest`.
@@ -27,6 +35,9 @@ Performance-Optimierungen. Basis-Commit vor diesem Stand: `0219057`.
 ## 2. Dokumentation
 
 - `docs/KLANG-Manual.md` – vollständiges kombiniertes Manual:
+  - Abschnitt **Theme and Appearance** (Theme-Slots, Highlight/HSB-Picker,
+    Follow Text Styling, TEXT + LINES + FILLS, BACKGROUND, MONITOR, Load/Save/
+    Reset Theme, Persistenz in `gui-state.json`, Presets ohne Theme-Daten).
   - OSC-Modes: Index aller 47 Braids- und 16 Plaits-Modes mit Sprunglinks und
     je einem Eintrag **What / Effect / Use / Details**.
   - CLAP-Parameterreferenz, Filterklassen mit Klangcharakter, Master-FX-Kette
@@ -101,7 +112,7 @@ Dateien: `shared/UiTheme.h`, `shared/ui/PolyWidgets.h`, `src/PluginEditor.cpp`,
     (`PresetNameDialog::validateName` in `shared/ui/PresetDialog.h`);
     `sanitizePresetFileName` nutzt dieselbe Whitelist.
 
-## 5. CLAP-Prototyp und Modulationsmatrix (Worktree)
+## 5. CLAP-Prototyp und Modulationsmatrix (in `main` integriert, Build-Option OFF)
 
 - Alle 77 internen Matrixziele mit stabilen IDs `0–76`; neue IDs `64–69` für
   Plaits-Parameter, `70` = `Filter/Drive`, `71–76` = LFO1/2 Delay/Fade/
@@ -149,13 +160,19 @@ stehen in `docs/r4-klangneutral-plan.md`.
 
 ## 7. Builds, Tests und Deploy-Stände
 
-- Hauptbaum `KLANG_VST3` und `KLANGRender`: gebaut (Release). Shared VST3:
-  `..\VST3\KLANG.vst3`; Manual-Kopie `..\VST3\KLANG-Manual.md`.
-- Worktree `KLANG_CLAP`: gebaut (Release) und nach
-  `..\CLAP\KLANG.clap` sowie `%LOCALAPPDATA%\Programs\Common\CLAP\KLANG.clap`
-  kopiert (jeweils SHA-gleich mit dem Build-Artefakt).
-- Theme-Snapshots mit `KLANGRender --theme-snapshot` geprüft (Highlight-/
-  Background-Picker, Dark-Default, Settings-Overlay).
+- Hauptbaum `KLANG_VST3` und `KLANGRender`: nach dem Merge von
+  `clap-prototype` und dem Theme-UI-Commit gebaut (Release, 16.12.2026
+  13:44). Shared VST3 `..\VST3\KLANG.vst3` ist SHA-gleich mit dem
+  Build-Artefakt (enthält `Load Theme` / `Save Theme`); Manual-Kopie
+  `..\VST3\KLANG-Manual.md`.
+- Worktree `KLANG_CLAP`: früherer Release-Build und Kopien nach
+  `..\CLAP\KLANG.clap` sowie `%LOCALAPPDATA%\Programs\Common\CLAP\KLANG.clap`.
+  Achtung: Der R4-Build aus dem Worktree hatte den Shared-VST3-Deploy
+  zwischenzeitlich mit einem älteren UI-Stand überschrieben; der aktuelle
+  Deploy kommt wieder aus `main`.
+- Theme-Snapshots mit `KLANGRender --theme-snapshot` geprüft (Highlight-Picker
+  mit HSB + Follow-Schalter, Background ohne Color-Picker, Dark-Default,
+  Settings-Overlay mit Load/Save Theme, Titel in Highlight-Farbe).
 - Alle 32 Preset-XMLs in beiden Bäumen valide; Factory-Zip enthält
   `presets/Braids/High&Saw.xml` mit escaped `&amp;`.
 - `KLANGRender --bench 3 512` für Performance-Vergleiche genutzt (Maschine
@@ -163,14 +180,14 @@ stehen in `docs/r4-klangneutral-plan.md`.
 
 ## 8. Offen / Nächste Schritte
 
-1. **R4 klangneutral:** Plan in `docs/r4-klangneutral-plan.md` umsetzen
-   (zuerst P1: Filterkoeffizienten über 16er-Chunk-Grenzen cachen, bit-exakt
-   testen).
-2. **CLAP-Prototyp später in `main` zusammenführen:** Die UI-/Preset-Fixes
-   sind in beiden Bäumen inhaltsgleich; der Worktree-Branch enthält zusätzlich
-   CLAP- und DSP-Performance-Änderungen. Merge/Rebase erst nach Freigabe.
+1. **R4 klangneutral:** Mit `bc9a70c` in `main` integriert (bit-exakte
+   Optimierungen; Hintergrund und Messwerte in `docs/r4-klangneutral-plan.md`).
+   Weitere R4-Ausbaustufen nur nach separater Messung/Freigabe.
+2. **CLAP-Prototyp:** In `main` gemergt (`2190031`), Build weiterhin nur mit
+   `-DKLANG_CLAP_PROTOTYPE=ON`; Bitwig-/CLAP-Deploy bei Bedarf aus `main`
+   erneuern.
 3. **Vendor-Anpassung dokumentieren:** Der lokale Patch in
    `vendor/clap-juce-extensions` (`src/wrapper/clap-juce-wrapper.cpp`) ist
    nicht Teil des KLANG-Repos und muss beim Setup erhalten bleiben.
-4. Keine Commits/Pushes ohne Freigabe (dieser Stand wurde mit ausdrücklicher
-   Freigabe des Nutzers committet).
+4. Keine Commits/Pushes ohne Freigabe (die Commits `2190031` und `e95a9ea`
+   wurden mit ausdrücklicher Freigabe des Nutzers erstellt).
