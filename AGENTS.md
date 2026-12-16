@@ -23,6 +23,11 @@ Gilt für alle Agenten, die in diesem Repository arbeiten.
 Sonst hält der Plugin-Host die alte DLL, und im Bitwig-Browser entstehen
 Mehrfacheinträge.
 
+- **Deploy-Ordner sind reine Plugin-Ordner:** Gebaute VST3 nur nach
+  `../VST3`, gebaute CLAP nur nach `../Clap` ablegen. In beiden Ordnern
+  liegen ausschließlich die Plugin-Bundles — keine Manuals, Skripte oder
+  sonstigen Dateien.
+
 - Erscheint ein VST in Bitwig mehrfach mit gleichem Namen (z. B. `KLANG`),
   ist der **neueste Build immer der unterste Eintrag** in der Liste. Immer
   diesen untersten Eintrag wählen/öffnen.

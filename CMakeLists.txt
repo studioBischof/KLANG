@@ -275,15 +275,19 @@ add_custom_command(TARGET KLANG_VST3 POST_BUILD
     COMMENT "Staging Clap+Mod-Matrix-Desitinations.md and KLANG-Manual.md with release artefacts"
     VERBATIM)
 
-if (WIN32)
-    add_custom_command(TARGET KLANG_VST3 POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CMAKE_CURRENT_SOURCE_DIR}/docs/Clap+Mod-Matrix-Desitinations.md"
-                "${POLY_DEPLOY_VST3_DIR}/Clap+Mod-Matrix-Desitinations.md"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CMAKE_CURRENT_SOURCE_DIR}/docs/KLANG-Manual.md"
-                "${POLY_DEPLOY_VST3_DIR}/KLANG-Manual.md"
-        COMMENT "Staging manual and modulation-matrix reference to ${POLY_DEPLOY_VST3_DIR}"
+# Deploy the built CLAP bundle to ../Clap after every CLAP build, mirroring
+# the VST3 deploy above. ../VST3 and ../Clap are shared Bitwig scan folders
+# and hold plugin bundles only - no manuals or other files (the manual and
+# matrix reference stay staged in the build artefacts dir above).
+if (WIN32 AND KLANG_CLAP_PROTOTYPE)
+    set(POLY_DEPLOY_CLAP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Clap")
+    add_custom_command(TARGET KLANG_CLAP POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${POLY_DEPLOY_CLAP_DIR}"
+        COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
+                "${CMAKE_CURRENT_SOURCE_DIR}/cmake/deploy-vst3.ps1"
+                "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/CLAP/KLANG.clap"
+                "${POLY_DEPLOY_CLAP_DIR}/KLANG.clap"
+        COMMENT "Deploying KLANG.clap -> ${POLY_DEPLOY_CLAP_DIR}"
         VERBATIM)
 endif()
 
