@@ -1,6 +1,7 @@
 #include "MasterFx.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <limits>
 #include <vector>
 
@@ -138,23 +139,13 @@ bool readBool(const juce::AudioProcessorValueTreeState& state, const char* id,
     return readParam(state, id, fallback ? 1.0f : 0.0f) > 0.5f;
 }
 
-// Odd, stateless input-drive saturation for Amp Volume above 0 dB. The gain
-// rise above unity feeds an increasingly driven tanh stage; normalising by
-// tanh(g * drive) keeps the ceiling bounded while preserving the small-signal
-// gain. Below/at 0 dB the linear path is used unchanged.
-inline float saturatingAmp(float x, float g, float sat) noexcept
-{
-    const float drive = 1.0f + 2.0f * sat;
-    // Small positive bias makes the positive and negative half-waves compress
-    // differently, adding even harmonics (mainly the 2nd) for a warmer,
-    // rounder coloration. The DC offset is removed after the stage.
-    const float bias = 0.35f * sat;
-    const float u = x * g;
-    const float offset = std::tanh(bias);
-    const float soft =
-        (std::tanh(u * drive + bias) - offset) / std::tanh(g * drive);
-    return u + sat * (soft - u);
-}
+// Odd, stateless input-drive saturation used by processAmp for Amp Volume
+// above 0 dB (see the cached tanh terms there): the gain rise above unity
+// feeds an increasingly driven tanh stage; normalising by tanh(g * drive)
+// keeps the ceiling bounded while preserving the small-signal gain. A small
+// positive bias makes the positive and negative half-waves compress
+// differently, adding even harmonics (mainly the 2nd) for a warmer, rounder
+// coloration; the DC offset is removed after the stage.
 } // namespace
 
 MasterFxChain::MasterFxChain(juce::AudioProcessorValueTreeState& state)
@@ -174,6 +165,10 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
     maximumBlockSize = juce::jmax(1, samplesPerBlock);
+
+    idleGateSamples = juce::roundToInt(sampleRate * kIdleGateSeconds);
+    idleSilentSamples = 0;
+    idleBypassActive = false;
 
     ampSmooth.reset(sampleRate, 0.02);
     ampSmooth.setCurrentAndTargetValue(
@@ -349,6 +344,10 @@ void MasterFxChain::reset()
     convolution.reset();
     compMid.reset();
     compSide.reset();
+
+    idleSilentSamples = 0;
+    idleBypassActive = false;
+
     wetBuffer.clear();
     delayBuffer.clear();
     delayWriteIndex = 0;
@@ -518,18 +517,71 @@ void MasterFxChain::process(juce::AudioBuffer<float>& buffer, int numSamples)
     if (numSamples <= 0)
         return;
 
-    processAmp(buffer, numSamples);
+    // Bitwise-zero scan of the voice mix, early exit on the first non-zero
+    // sample. Feeds only the idle bypass decision; with the bypass
+    // disabled (KLANG_NO_IDLE_BYPASS) the scan is skipped entirely.
+    static const bool idleBypassDisabled =
+        std::getenv("KLANG_NO_IDLE_BYPASS") != nullptr;
+
+    bool inputSilent = !idleBypassDisabled;
+
+    if (inputSilent)
+    {
+        const int silentChannels = buffer.getNumChannels();
+
+        for (int ch = 0; ch < silentChannels && inputSilent; ++ch)
+        {
+            const float* samples = buffer.getReadPointer(ch);
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                if (samples[i] != 0.0f)
+                {
+                    inputSilent = false;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!inputSilent)
+    {
+        idleSilentSamples = 0;
+
+        if (idleBypassActive)
+            idleBypassActive = false;
+    }
+    else if (!idleBypassActive)
+    {
+        // Cap the counter at the gate threshold; once the bypass is active
+        // the count no longer matters and cannot overflow.
+        idleSilentSamples = juce::jmin(idleGateSamples,
+                                       idleSilentSamples + numSamples);
+
+        if (idleSilentSamples >= idleGateSamples)
+            idleBypassActive = true;
+    }
 
     const bool masterOn = readBool(apvts, "masterFxEnabled", true);
-    processIr(buffer, numSamples,
-              readBool(apvts, "irEnabled", true) && masterOn);
+    const bool irEnabled = readBool(apvts, "irEnabled", true) && masterOn;
+
+    processAmp(buffer, numSamples);
+
+    if (idleBypassActive)
+        advanceIrSilence(buffer, numSamples, irEnabled);
+    else
+        processIr(buffer, numSamples, irEnabled);
 
     // Always call: the compressor needs to see bypass transitions so it can
     // reset its detector before being enabled again.
     processCompressor(buffer, numSamples);
 
     const bool tapeOn = readBool(apvts, "tapeEnabled", true) && masterOn;
-    processTape(buffer, numSamples, tapeOn);
+
+    if (idleBypassActive)
+        advanceTapeSilence(buffer, numSamples, tapeOn);
+    else
+        processTape(buffer, numSamples, tapeOn);
 
     // Last line of defence for every stage.
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
@@ -554,6 +606,16 @@ void MasterFxChain::processAmp(juce::AudioBuffer<float>& buffer, int numSamples)
 
     const int numChannels = buffer.getNumChannels();
 
+    // The two input-independent tanh terms of the saturation curve only
+    // change while the gain smoother moves, so they are cached per gain/sat
+    // value. The DC blocker states are only reset when the saturated path
+    // actually ran (the linear path leaves them at exactly zero).
+    bool dcBlockNeedsReset = false;
+    float cachedGain = -1.0f;
+    float cachedSat = -1.0f;
+    float cachedBiasOffset = 0.0f;
+    float cachedTanhGainDrive = 1.0f;
+
     for (int i = 0; i < numSamples; ++i)
     {
         const float gain = juce::jmax(0.0f, ampSmooth.getNextValue());
@@ -561,8 +623,12 @@ void MasterFxChain::processAmp(juce::AudioBuffer<float>& buffer, int numSamples)
 
         if (sat <= 1.0e-6f)
         {
-            ampDcBlockState[0] = 0.0;
-            ampDcBlockState[1] = 0.0;
+            if (dcBlockNeedsReset)
+            {
+                ampDcBlockState[0] = 0.0;
+                ampDcBlockState[1] = 0.0;
+                dcBlockNeedsReset = false;
+            }
 
             for (int ch = 0; ch < numChannels; ++ch)
             {
@@ -574,12 +640,28 @@ void MasterFxChain::processAmp(juce::AudioBuffer<float>& buffer, int numSamples)
             continue;
         }
 
+        dcBlockNeedsReset = true;
+
+        const float drive = 1.0f + 2.0f * sat;
+        const float bias = 0.35f * sat;
+
+        if (gain != cachedGain || sat != cachedSat)
+        {
+            cachedGain = gain;
+            cachedSat = sat;
+            cachedBiasOffset = std::tanh(bias);
+            cachedTanhGainDrive = std::tanh(gain * drive);
+        }
+
         for (int ch = 0; ch < numChannels; ++ch)
         {
             const float x = buffer.getSample(ch, i);
             const int procCh = juce::jmin(ch, 1);
-            const double shaped =
-                (double) saturatingAmp(x, gain, sat);
+            const float u = x * gain;
+            const float soft =
+                (std::tanh(u * drive + bias) - cachedBiasOffset)
+                / cachedTanhGainDrive;
+            const double shaped = (double) (u + sat * (soft - u));
             const double dc = ampDcBlockState[procCh]
                               + ampDcBlockCoeff
                                     * (shaped - ampDcBlockState[procCh]);
@@ -668,15 +750,21 @@ void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
     convolution.process(context);
 
     // Wet path only: pre-delay, then a 2-pole low cut. The dry side of the
-    // equal-power crossfade below stays untouched.
+    // equal-power crossfade below stays untouched. The coefficients are
+    // rebuilt only when the (block-final) cutoff value actually changes.
     const float lowCut = juce::jlimit(
         20.0f, (float)currentSampleRate * 0.45f,
         irLowCutSmooth.skip(numSamples));
-    const auto lowCutCoeffs =
-        juce::dsp::IIR::Coefficients<float>::makeHighPass(
+
+    if (lowCut != irLowCutCoeffsHz)
+    {
+        irLowCutCoeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(
             currentSampleRate, lowCut, 0.7071f);
-    irLowCutFilter[0].coefficients = lowCutCoeffs;
-    irLowCutFilter[1].coefficients = lowCutCoeffs;
+        irLowCutCoeffsHz = lowCut;
+    }
+
+    irLowCutFilter[0].coefficients = irLowCutCoeffs;
+    irLowCutFilter[1].coefficients = irLowCutCoeffs;
 
     const float maxPreDelay =
         (float)juce::jmax(1, irPreDelayLine[0].getMaximumDelayInSamples());
@@ -716,6 +804,69 @@ void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
             buffer.setSample(ch, i, std::isfinite(y) ? y : 0.0f);
         }
     }
+}
+
+void MasterFxChain::advanceIrSilence(juce::AudioBuffer<float>& buffer,
+                                      int numSamples, bool enabled)
+{
+    // Settled idle path for the IR stage: replicates processIr's control
+    // flow and state transitions on a bitwise-zero buffer while the
+    // convolution itself (whose internal state is exactly zero after the
+    // IR tail) and the per-sample pre-delay/low-cut/crossfade loops are
+    // skipped.
+    const float target = enabled
+                             ? juce::jlimit(
+                                   0.0f, 1.0f,
+                                   readParam(apvts, "irMix", 10.0f) * 0.01f)
+                             : 0.0f;
+
+    irMixSmooth.setTargetValue(target);
+    irPreDelaySmooth.setTargetValue(
+        juce::jlimit(0.0f, 50.0f, readParam(apvts, "irPreDelay", 15.0f))
+        * (float)currentSampleRate / 1000.0f);
+    irLowCutSmooth.setTargetValue(
+        juce::jlimit(20.0f, 1000.0f, readParam(apvts, "irLowCut", 53.0f)));
+
+    const auto skipIrSmoothers = [this, numSamples]
+    {
+        irMixSmooth.skip(numSamples);
+        irPreDelaySmooth.skip(numSamples);
+        irLowCutSmooth.skip(numSamples);
+    };
+
+    if (!irAvailable)
+    {
+        skipIrSmoothers();
+        irStageRunning = false;
+        return;
+    }
+
+    const bool wantProcess =
+        target > 1.0e-6f || irMixSmooth.getCurrentValue() > 1.0e-4f;
+
+    if (!wantProcess)
+    {
+        skipIrSmoothers();
+        irStageRunning = false;
+        return;
+    }
+
+    // A ramp in flight (a knob moved during the silence) or a stage
+    // re-enable runs the full path: skip(n) is not sample-identical to n
+    // per-sample getNextValue() calls while a ramp is running.
+    if (!irStageRunning
+        || irMixSmooth.isSmoothing()
+        || irPreDelaySmooth.isSmoothing()
+        || irLowCutSmooth.isSmoothing())
+    {
+        processIr(buffer, numSamples, enabled);
+        return;
+    }
+
+    // Settled: with a bitwise-zero input every wet-path state is exactly
+    // zero, and the settled smoothers return their target with or without
+    // the skip.
+    skipIrSmoothers();
 }
 
 void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
@@ -770,6 +921,21 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     auto* left = buffer.getWritePointer(0);
     auto* right = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
 
+    // The makeup gains only change while their smoothers move. In the
+    // settled case the dB -> gain conversion runs once per block instead of
+    // twice per sample; a settled getNextValue() returns the target without
+    // touching the smoother state, so the value is identical either way.
+    const bool makeupMidMoving = compMakeupMidSmooth.isSmoothing();
+    const bool makeupSideMoving = compMakeupSideSmooth.isSmoothing();
+    const float makeupMidSettled = makeupMidMoving
+        ? 1.0f
+        : juce::Decibels::decibelsToGain(
+              compMakeupMidSmooth.getNextValue());
+    const float makeupSideSettled = makeupSideMoving
+        ? 1.0f
+        : juce::Decibels::decibelsToGain(
+              compMakeupSideSmooth.getNextValue());
+
     for (int i = 0; i < numSamples; ++i)
     {
         const float l = left[i];
@@ -780,10 +946,14 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
         const float mid = l + r;
         const float side = l - r;
 
-        const float makeupMid = juce::Decibels::decibelsToGain(
-            compMakeupMidSmooth.getNextValue());
-        const float makeupSide = juce::Decibels::decibelsToGain(
-            compMakeupSideSmooth.getNextValue());
+        const float makeupMid = makeupMidMoving
+            ? juce::Decibels::decibelsToGain(
+                  compMakeupMidSmooth.getNextValue())
+            : makeupMidSettled;
+        const float makeupSide = makeupSideMoving
+            ? juce::Decibels::decibelsToGain(
+                  compMakeupSideSmooth.getNextValue())
+            : makeupSideSettled;
 
         const float midP = compMid.process(mid) * makeupMid;
         const float sideP = compSide.process(side) * makeupSide;
@@ -843,8 +1013,10 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
 
     // Capture the dry signal before oversampling and hysteresis, so the
     // enable crossfade blends against the untouched input of this stage.
+    // The buffer is fully overwritten by makeCopyOf right after, so the
+    // setSize clear is skipped.
     const int numChannels = buffer.getNumChannels();
-    tapeDryBuffer.setSize(numChannels, numSamples, false, true, false);
+    tapeDryBuffer.setSize(numChannels, numSamples, false, false, false);
     tapeDryBuffer.makeCopyOf(buffer);
 
     const float driveTarget =
@@ -1013,8 +1185,10 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
 
     // --- Hysteresis (2x oversampled, double precision) ---
     // prepare() already sized this buffer to the maximum block, so the call
-    // below only adjusts the visible length without reallocating.
-    tapeDoubleBuffer.setSize(numChannels, numSamples, false, true, true);
+    // below only adjusts the visible length without reallocating. Both the
+    // copy and the bypassed dry-fill below write the whole visible region,
+    // so the setSize clear is skipped.
+    tapeDoubleBuffer.setSize(numChannels, numSamples, false, false, true);
 
     if (hysteresisBypassed)
     {
@@ -1108,10 +1282,19 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     tapeToneSmooth.setTargetValue(toneSpeedMode == 0 ? 0.0f : 1.0f);
 
     const double toneGain = juce::Decibels::decibelsToGain(6.0);
-    auto toneCoeffs = juce::dsp::IIR::Coefficients<double>::makeHighShelf(
-        sampleRate, 7000.0, 0.707, toneGain);
-    tapeToneFilter[0].coefficients = toneCoeffs;
-    tapeToneFilter[1].coefficients = toneCoeffs;
+
+    // The shelf parameters are constant for a given sample rate, so the
+    // coefficients are built once and only re-assigned per block.
+    if (tapeToneCoeffs == nullptr
+        || tapeToneCoeffsSampleRate != sampleRate)
+    {
+        tapeToneCoeffs = juce::dsp::IIR::Coefficients<double>::makeHighShelf(
+            sampleRate, 7000.0, 0.707, toneGain);
+        tapeToneCoeffsSampleRate = sampleRate;
+    }
+
+    tapeToneFilter[0].coefficients = tapeToneCoeffs;
+    tapeToneFilter[1].coefficients = tapeToneCoeffs;
 
     // Output gain after the tone shelf (ChowTape's "Output Gain").
     const double outGainDb =
@@ -1274,6 +1457,220 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
             const float wet = buffer.getSample(ch, i);
             buffer.setSample(ch, i, dry + (wet - dry) * e);
         }
+    }
+}
+
+void MasterFxChain::advanceTapeSilence(juce::AudioBuffer<float>& buffer,
+                                       int numSamples, bool enabled)
+{
+    // Settled idle path for the tape stage: replicates the state-affecting
+    // operations of processTape on a bitwise-zero block. The hysteresis,
+    // its oversampler, the DC/tone/loss filters and the delay line are all
+    // exactly zero after the gate threshold, so only the wow/flutter
+    // timing state (phases, OU noise, drift draws, warm-up counter, delay
+    // write position) keeps moving - exactly like the running path.
+    tapeEnableSmooth.setTargetValue(enabled ? 1.0f : 0.0f);
+
+    const bool wantProcess =
+        enabled || tapeEnableSmooth.getCurrentValue() > 1.0e-4f;
+
+    if (!wantProcess)
+    {
+        // Fully faded out: keep the smoother in step and drop the stale state.
+        tapeEnableSmooth.skip(numSamples);
+        tapeStageRunning = false;
+        return;
+    }
+
+    // Block-level parameter targets, in processTape's order.
+    const float driveTarget = juce::jlimit(
+        0.0f, 1.0f,
+        readParam(apvts, "tapeDrive", 0.2f) + tapeDriveMod);
+    const float satTarget = juce::jlimit(
+        0.0f, 1.0f,
+        readParam(apvts, "tapeSaturation", 0.25f) + tapeSatMod);
+    const float biasTarget = juce::jlimit(
+        0.0f, 1.0f,
+        readParam(apvts, "tapeBias", 0.5f) + tapeBiasMod);
+
+    tapeDriveSmooth.setTargetValue(driveTarget);
+    tapeSatSmooth.setTargetValue(satTarget);
+    tapeBiasSmooth.setTargetValue(biasTarget);
+    tapeSatWetSmooth.setTargetValue(satTarget <= 1.0e-6f ? 0.0f : 1.0f);
+    tapeDcBlockSmooth.setTargetValue(satTarget <= 1.0e-6f ? 0.0f : 1.0f);
+
+    const float wowDepthTarget = juce::jlimit(
+        0.0f, 1.0f,
+        readParam(apvts, "wowDepth", 0.0f) + wowDepthMod);
+    const float flutterDepthTarget = juce::jlimit(
+        0.0f, 1.0f,
+        readParam(apvts, "flutterDepth", 0.3f) + flutterDepthMod);
+
+    const double curDepthWow = std::pow((double)wowDepthTarget, 3.0);
+    const double curDepthFlutter =
+        std::sqrt(std::pow((double)flutterDepthTarget, 3.0) * 81.0 / 625.0);
+
+    wowDepthSmooth.setTargetValue(
+        (float)juce::jmax(kWowDepthSlewMin, curDepthWow));
+    flutterDepthSmooth.setTargetValue(
+        (float)juce::jmax(kWowDepthSlewMin, curDepthFlutter));
+
+    const bool wantDelay = wowDepthTarget > 1.0e-6f
+                           || flutterDepthTarget > 1.0e-6f;
+
+    if (delayWarmupSamples > 0)
+        wowGateSmooth.setCurrentAndTargetValue(0.0f);
+    else
+        wowGateSmooth.setTargetValue(wantDelay ? 1.0f : 0.0f);
+
+    const bool hasDelayMemory =
+        wantDelay || wowGateSmooth.getCurrentValue() > 1.0e-6f;
+
+    if (hasDelayMemory && !delayActive)
+        delayActive = true;
+    else if (!hasDelayMemory)
+        delayActive = false;
+
+    const int toneSpeedMode = juce::jlimit(
+        0, 2, juce::roundToInt(readParam(apvts, "tapeSpeed", 0.0f)));
+    tapeToneSmooth.setTargetValue(toneSpeedMode == 0 ? 0.0f : 1.0f);
+
+    // Any transition or ramp in flight (a knob moved during the silence, or
+    // the stage re-enabled) runs the full path: the per-sample smoothers
+    // would not be advanced sample-identically by skip(n).
+    if (!tapeStageRunning
+        || tapeEnableSmooth.isSmoothing()
+        || tapeSatWetSmooth.isSmoothing()
+        || tapeDcBlockSmooth.isSmoothing()
+        || tapeToneSmooth.isSmoothing()
+        || wowDepthSmooth.isSmoothing()
+        || flutterDepthSmooth.isSmoothing()
+        || wowGateSmooth.isSmoothing())
+    {
+        processTape(buffer, numSamples, enabled);
+        return;
+    }
+
+    // Settled: the block-skip smoothers advance exactly like the running
+    // path, and only the wow/flutter timing state keeps moving.
+    tapeDriveSmooth.skip(numSamples);
+    tapeSatSmooth.skip(numSamples);
+    tapeBiasSmooth.skip(numSamples);
+
+    const double sampleRate = juce::jmax(1.0, currentSampleRate);
+    const double twoPi = juce::MathConstants<double>::twoPi;
+
+    static constexpr double divisionBeats[15] = {
+        512.0, 256.0, 128.0, 64.0, 32.0, 16.0, 8.0, 4.0, 2.0, 1.0,
+        0.5, 0.25, 0.125, 0.0625, 0.03125
+    };
+
+    double wowRate =
+        (double)juce::jlimit(0.05f, 5.0f,
+                             readParam(apvts, "wowRate", 1.0f) + wowRateMod);
+
+    if (readBool(apvts, "wowSync", false))
+    {
+        const int division = juce::jlimit(
+            0, 14, (int)readParam(apvts, "wowDivision", 9.0f));
+        wowRate = (hostBpm / 60.0) / divisionBeats[division];
+        wowRate = juce::jlimit(0.05, 5.0, wowRate);
+    }
+
+    // Wow drift: a fresh random speed offset per block, like the running
+    // path, so the random sequence and the phase increments stay identical.
+    const double wowDrift =
+        (double)juce::jlimit(0.0f, 1.0f,
+                             readParam(apvts, "wowDrift", 0.0f) + wowDriftMod);
+
+    if (wowDrift > 0.0)
+        wowRate *= 1.0
+                   + std::pow((double)wowRandom.nextFloat(), 1.25) * wowDrift;
+
+    double flutterFreq = 0.0;
+
+    if (readBool(apvts, "flutterSync", false))
+    {
+        const int division = juce::jlimit(
+            0, 14, (int)readParam(apvts, "flutterDivision", 10.0f));
+        flutterFreq = (hostBpm / 60.0) / divisionBeats[division];
+        flutterFreq = juce::jlimit(0.1, 100.0, flutterFreq);
+    }
+    else
+    {
+        const double flutterRate =
+            (double)juce::jlimit(0.0f, 1.0f,
+                                 readParam(apvts, "flutterRate", 0.3f)
+                                     + flutterRateMod);
+        flutterFreq = 0.1 * std::pow(1000.0, flutterRate);
+    }
+
+    // Wow variance: Ornstein-Uhlenbeck noise added to the wow LFO.
+    const double wowVariance =
+        (double)juce::jlimit(0.0f, 1.0f,
+                             readParam(apvts, "wowVariance", 0.0f) + wowVarMod);
+    const double ohAmt = std::pow(wowVariance, 1.25);
+    const double ohDamping = ohAmt * 20.0 + 1.0;
+    const double ohMean = ohAmt;
+
+    const double angleDeltaWow = twoPi * wowRate / sampleRate;
+    const double angleDeltaFlutter1 = twoPi * flutterFreq / sampleRate;
+    const double angleDeltaFlutter2 = 2.0 * angleDeltaFlutter1;
+    const double angleDeltaFlutter3 = 3.0 * angleDeltaFlutter1;
+
+    const int delayCapacity = delayBuffer.getNumSamples();
+    const int delayChannels = juce::jmin(2, buffer.getNumChannels());
+    float* delayLines[2] = { nullptr, nullptr };
+
+    if (delayCapacity > 0 && delayChannels > 0)
+        for (int ch = 0; ch < delayChannels; ++ch)
+            delayLines[ch] = delayBuffer.getWritePointer(ch);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        if (delayWarmupSamples > 0)
+            --delayWarmupSamples;
+
+        if (ohAmt > 0.0)
+        {
+            // Same Box-Muller draw and OU update as the running path, so
+            // the noise state stays on the exact trajectory.
+            const double u1 = juce::jmax(1.0e-7, (double)wowRandom.nextFloat());
+            const double u2 = (double)wowRandom.nextFloat();
+            const double gauss =
+                std::sqrt(-2.0 * std::log(u1)) * std::cos(twoPi * u2);
+
+            ohNoiseState += std::sqrt(1.0 / sampleRate) * gauss / 2.33 * ohAmt;
+            ohNoiseState += ohDamping * (ohMean - ohNoiseState) / sampleRate;
+            ohNoiseLp += ohNoiseLpCoeff * (ohNoiseState - ohNoiseLp);
+        }
+
+        // Keep the delay line fresh with zeros and the write position
+        // moving, like the running path on a zero block.
+        if (delayCapacity > 0 && delayChannels > 0)
+        {
+            for (int ch = 0; ch < delayChannels; ++ch)
+                delayLines[ch][delayWriteIndex] = 0.0f;
+
+            delayWriteIndex = (delayWriteIndex + 1) % delayCapacity;
+        }
+
+        wowPhase += angleDeltaWow;
+        flutterPhase += angleDeltaFlutter1;
+        flutterPhase2 += angleDeltaFlutter2;
+        flutterPhase3 += angleDeltaFlutter3;
+
+        while (wowPhase >= twoPi)
+            wowPhase -= twoPi;
+
+        while (flutterPhase >= twoPi)
+            flutterPhase -= twoPi;
+
+        while (flutterPhase2 >= twoPi)
+            flutterPhase2 -= twoPi;
+
+        while (flutterPhase3 >= twoPi)
+            flutterPhase3 -= twoPi;
     }
 }
 

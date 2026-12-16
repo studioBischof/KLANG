@@ -1406,6 +1406,36 @@ void MacroSixAudioProcessor::cacheParameterPointers()
         seqStepOnParams[(size_t)i] =
             apvts.getRawParameterValue("seqStepOn" + juce::String(i + 1));
     }
+    for (int i = 0; i < 10; ++i)
+    {
+        cachedParam.p_modSource[(size_t)i] =
+            apvts.getRawParameterValue(kModSourceIds[i]);
+        cachedParam.p_modDest[(size_t)i] =
+            apvts.getRawParameterValue(kModDestIds[i]);
+        cachedParam.p_modAmount[(size_t)i] =
+            apvts.getRawParameterValue(kModAmountIds[i]);
+        cachedParam.p_modEnabled[(size_t)i] =
+            apvts.getRawParameterValue(kModEnabledIds[i]);
+    }
+
+    // Immutable parameter metadata. Caching these avoids per-block
+    // string-table lookups in processBlock (the ranges never change after
+    // construction).
+    lfoRateRange = apvts.getParameterRange("lfoRate");
+    lfo2RateRange = apvts.getParameterRange("lfo2Rate");
+    cachedCutoffParam = apvts.getParameter("cutoff");
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    clapFilterAttackRange = apvts.getParameterRange("filterAttack");
+    clapFilterDecayRange = apvts.getParameterRange("filterDecay");
+    clapFilterReleaseRange = apvts.getParameterRange("filterRelease");
+    clapAmpAttackRange = apvts.getParameterRange("ampAttack");
+    clapAmpDecayRange = apvts.getParameterRange("ampDecay");
+    clapAmpReleaseRange = apvts.getParameterRange("ampRelease");
+    clapAuxAttackRange = apvts.getParameterRange("auxAttack");
+    clapAuxDecayRange = apvts.getParameterRange("auxDecay");
+    clapAuxReleaseRange = apvts.getParameterRange("auxRelease");
+    clapTuningRange = apvts.getParameterRange("tuning");
+#endif
 }
 
 static const juce::StringArray& klangModelNames()
@@ -3220,7 +3250,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     const float cutoffHz = cachedParam.p_cutoff->load();
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
-    auto* clapCutoffParam = apvts.getParameter("cutoff");
+    auto* clapCutoffParam = cachedCutoffParam;
     const float clapCutoffBaseNorm =
         clapCutoffParam != nullptr ? clapCutoffParam->convertTo0to1(cutoffHz) : 0.0f;
 #endif
@@ -3335,9 +3365,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     if (filterType == 6 || filterType == 7)
     {
-        if (auto* cutoffParam = apvts.getParameter("cutoff"))
+        if (cachedCutoffParam != nullptr)
         {
-            const float norm = cutoffParam->convertTo0to1(cutoffHz);
+            const float norm = cachedCutoffParam->convertTo0to1(cutoffHz);
             // 20 Hz … 2 kHz, centre ≈ 500 Hz so negative envelope amounts
             // still have useful low-frequency headroom.
             effectiveCutoffHz = 20.0f + 1980.0f * std::pow(norm, 2.044f);
@@ -3416,25 +3446,19 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float xR = cachedParam.p_auxRelease->load();
 
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
-    const auto clapFilterAttackRange =
-        apvts.getParameterRange("filterAttack");
-    const auto clapFilterDecayRange =
-        apvts.getParameterRange("filterDecay");
-    const auto clapFilterReleaseRange =
-        apvts.getParameterRange("filterRelease");
-    const auto clapAmpAttackRange =
-        apvts.getParameterRange("ampAttack");
-    const auto clapAmpDecayRange =
-        apvts.getParameterRange("ampDecay");
-    const auto clapAmpReleaseRange =
-        apvts.getParameterRange("ampRelease");
-    const auto clapAuxAttackRange =
-        apvts.getParameterRange("auxAttack");
-    const auto clapAuxDecayRange =
-        apvts.getParameterRange("auxDecay");
-    const auto clapAuxReleaseRange =
-        apvts.getParameterRange("auxRelease");
-    const auto clapTuningRange = apvts.getParameterRange("tuning");
+    // Immutable ranges cached in cacheParameterPointers(); the per-block
+    // lookups would otherwise run ten string-table searches (and the CLAP
+    // wrapper can call processBlock in 64-sample sub-blocks).
+    const auto& clapFilterAttackRange = this->clapFilterAttackRange;
+    const auto& clapFilterDecayRange = this->clapFilterDecayRange;
+    const auto& clapFilterReleaseRange = this->clapFilterReleaseRange;
+    const auto& clapAmpAttackRange = this->clapAmpAttackRange;
+    const auto& clapAmpDecayRange = this->clapAmpDecayRange;
+    const auto& clapAmpReleaseRange = this->clapAmpReleaseRange;
+    const auto& clapAuxAttackRange = this->clapAuxAttackRange;
+    const auto& clapAuxDecayRange = this->clapAuxDecayRange;
+    const auto& clapAuxReleaseRange = this->clapAuxReleaseRange;
+    const auto& clapTuningRange = this->clapTuningRange;
     const float clapTuningWidth = clapTuningRange.end - clapTuningRange.start;
 #endif
 
@@ -3518,8 +3542,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     // Amount 100 % moves a destination by its full normalised range, so the
     // LFO rate needs the parameter range to map the modulation correctly.
-    const auto lfoRateRange = apvts.getParameterRange("lfoRate");
-    const auto lfo2RateRange = apvts.getParameterRange("lfo2Rate");
+    // The ranges are immutable and cached in cacheParameterPointers().
     const float lfoRateNorm = lfoRateRange.convertTo0to1(lfoRate);
     const float lfo2RateNorm = lfo2RateRange.convertTo0to1(lfo2Rate);
     const bool lfo2Free = cachedParam.p_lfo2Free->load() > 0.5f;
@@ -3600,13 +3623,13 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     for (int m = 0; m < 10; ++m)
     {
         modSource[(size_t)m] =
-            (int)apvts.getRawParameterValue(kModSourceIds[m])->load();
+            (int)cachedParam.p_modSource[(size_t)m]->load();
         modDest[(size_t)m] =
-            (int)apvts.getRawParameterValue(kModDestIds[m])->load();
+            (int)cachedParam.p_modDest[(size_t)m]->load();
         modAmount[(size_t)m] =
-            apvts.getRawParameterValue(kModAmountIds[m])->load() / 100.0f;
+            cachedParam.p_modAmount[(size_t)m]->load() / 100.0f;
         modEnabled[(size_t)m] =
-            apvts.getRawParameterValue(kModEnabledIds[m])->load() > 0.5f;
+            cachedParam.p_modEnabled[(size_t)m]->load() > 0.5f;
     }
 
     // Map the alphabetical choice index to the stable internal id.

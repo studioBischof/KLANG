@@ -246,6 +246,41 @@ private:
     juce::dsp::IIR::Filter<double> tapeToneFilter[2];
     juce::AudioBuffer<double> tapeDoubleBuffer;
 
+    // Cached IIR coefficient objects. Both filters' coefficients are pure
+    // functions of values that change only on knob moves (IR low cut) or
+    // sample-rate changes (tape tone shelf), so the per-block assignment
+    // reuses the same object instead of allocating a new
+    // ReferenceCountedObject on the audio thread every block.
+    juce::dsp::IIR::Coefficients<float>::Ptr irLowCutCoeffs;
+    float irLowCutCoeffsHz = -1.0f;
+    juce::dsp::IIR::Coefficients<double>::Ptr tapeToneCoeffs;
+    double tapeToneCoeffsSampleRate = -1.0;
+
+    // --- Idle bypass -----------------------------------------------------
+    // After kIdleGateSeconds of bitwise-zero input every state variable of
+    // the IR and tape stages is exactly zero: the convolution buffers after
+    // the <= 565 ms IR tail, the pre-delay line after its capacity, the
+    // hysteresis and its oversampler with H = 0, and the DC/tone/loss/head
+    // bump filters flushed to zero by the denormal FTZ mode (the slowest is
+    // the 20 Hz IR low-cut at <= 1.55 s). While the gate is active those
+    // two stages are skipped and resume bit-exactly on the next non-zero
+    // block. The compressor envelope needs ~27 s to reach exactly zero, so
+    // the compressor and the cheap amp stage keep running on silence.
+    // Wow/flutter phases, the OU noise draws and the per-block drift draw
+    // keep advancing exactly like the running path, so a later re-entry is
+    // identical. Any smoother ramp or stage transition observed during the
+    // silence falls back to the full path for that block.
+    // KLANG_NO_IDLE_BYPASS=1 disables the bypass for A/B null tests.
+    static constexpr double kIdleGateSeconds = 2.0;
+    int idleGateSamples = 96000;
+    int idleSilentSamples = 0;
+    bool idleBypassActive = false;
+
+    void advanceIrSilence(juce::AudioBuffer<float>& buffer, int numSamples,
+                          bool enabled);
+    void advanceTapeSilence(juce::AudioBuffer<float>& buffer, int numSamples,
+                            bool enabled);
+
     // One-pole DC blocker after the hysteresis stage (per channel).
     double dcBlockCoeff = 0.0;
     double dcBlockState[2] = { 0.0, 0.0 };
