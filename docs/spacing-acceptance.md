@@ -151,8 +151,9 @@ Bilder: `docs/assets/t8/settings-dark.png`, `settings-inverse.png`,
 
 ## 5. Offen
 
-- **T9:** Sichtprüfung der Hover-Zustände im laufenden Editor
-  (statische Snapshots zeigen keinen Hover).
+- **T9 (erledigt):** Hover-Policy ist in VST3/CLAP umgesetzt und vom Nutzer
+  im laufenden Editor abgestimmt; Nachweis über den Interaktions-Audit
+  (§9.3 im Design-System), nicht über statische Snapshots.
 - **Einzige Designentscheidung:** FILTER MODS behält 84 px Luft. Eine Änderung
   braucht einen Inhaltsbeschluss, keine Höhenänderung. Die 84 px sind in
   `spacing_model.py` als Invariante abgesichert (`slack == 70`, `h == 308`).

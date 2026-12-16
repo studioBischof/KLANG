@@ -643,7 +643,7 @@ Die Tools liegen im Repo-Stand unter `KLANG/tools` (`measure_spacing.py`,
 | T4 | **erledigt** | Spaltenplan, Zielhöhen, gemeinsame Unterkante 678 |
 | T5 | **erledigt** | Schema 54, JSON ohne Rahmenhöhe, Altlasten |
 | T8 | **erledigt** | Overlay-Raster/-Typografie, Popup-Rollen, Settings-Skala 696 |
-| T9 | **Protokoll angelegt** | `docs/spacing-acceptance.md`; Hover-Sichtprüfung offen |
+| T9 | **erledigt** | `docs/spacing-acceptance.md`; Hover-Policy in VST/CLAP umgesetzt und abgestimmt, Audit Exit 0 (§9.3) |
 | T10 | **erledigt** | Token-Hygiene 16.12.: row*-Tokens real, editorWidth/editorHeight verwendet, columnX abgeleitet, sliderTrackInset/titleRuleY/zeroMarker, 84px-Invariante in spacing_model.py, verify-layout 0–3 + Audit Exit 0 |
 
 **Aktueller Ist-Stand:** Die Zielgeometrie aus §5.3 ist erreicht;
@@ -655,10 +655,11 @@ das stört, braucht es einen Inhaltsbeschluss (z. B. eine dritte Reglerzeile),
 keine Höhenänderung. Die 84 px sind seit 16.12.2026 per Invariante in
 `spacing_model.py` abgesichert (Slack 70 / Höhe 308).
 
-**Offene Sichtprüfung:** Hover lässt sich nicht über einen statischen Snapshot
-abnehmen. Die zentrale Policy ist implementiert; die Prüfung im laufenden
-Editor (Dark/Terminal/Inverse/Atari) steht als Teil von T9 aus. Das Abnahmeprotokoll
-liegt unter `docs/spacing-acceptance.md`.
+**Hover-Abnahme:** Die zentrale Policy (§9) ist in VST3 und CLAP umgesetzt
+und wurde vom Nutzer in den letzten Sessions im laufenden Editor abgestimmt.
+Sie lässt sich nicht über statische Snapshots abnehmen; der Nachweis läuft
+über den Interaktions-Audit (§9.3, Exit 0). Das Abnahmeprotokoll liegt unter
+`docs/spacing-acceptance.md`.
 
 ---
 
