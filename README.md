@@ -10,7 +10,7 @@ KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
 live behind one oscillator interface; the MACRO OSC section switches between
 them.
 
-- **Status:** 1.5.0
+- **Status:** 1.5.1
 - **VST3 code:** `Klng` — CID `ABCDEF019182FAEB426A726E4B6C6E67`
 - **Bundle ID:** `com.studiobischof.klang`
 - **Data folder:** `Documents/KLANG` (presets, UI layouts, GUI state)
@@ -19,7 +19,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.5.0** — [`KLANG-1.5.0-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
+Latest release: **KLANG 1.5.1** — [`KLANG-1.5.1-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP

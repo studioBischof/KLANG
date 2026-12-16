@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.5.1 - 2026-12-16
+
+Patch release on top of 1.5.0: sound-neutral performance improvements
+(bit-exact per null test against the 1.5.0 reference renders) and the
+completed KLANG Manual. No sound, preset-format or parameter changes;
+existing presets, themes and `Documents/KLANG` data load unchanged.
 
 ### Performance (klangneutral, bit-exakt per Nulltest)
 
@@ -25,6 +30,16 @@
   `KLANGRender --idle-render` (Note → Stille → Re-Entry).
 - **Getestet und verworfen:** 4-lane-SSE-Oversampler-Pack (≈ 1–1,5 %,
   Komplexität) und MSVC-PGO (~1,5–2 % langsamer als per-TU-Codegen).
+
+### Documentation
+
+- **KLANG Manual completed:** `docs/KLANG-Manual.md` (included in the
+  download) now has the full panel operating reference — Envelopes,
+  Sequencer, LFOs, Voices/Glide, Amp, Scope, Modulation Sources, Preset
+  Browser and Tuning/Bend/Noise chapters — and the filter documentation is
+  restructured along the signal flow: Filter panel controls and the
+  dropdown below Drive first, then Filter Classes, then Filter Mods as
+  its own section with TOC entry.
 
 ## 1.5.0 - 2026-12-16
 
