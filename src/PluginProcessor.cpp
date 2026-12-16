@@ -42,6 +42,10 @@ constexpr int kModAmountDestLast = kModAmountDestFirst + 9;
 // Master FX tape destination ids (appended after the existing list).
 constexpr int kModTapeDestFirst = 36;
 constexpr int kModTapeDestLast = kModTapeDestFirst + 10;
+// ADSR + trigger destinations for the three envelopes (Amp, Filter, Aux),
+// appended after the existing list so old preset choice indices stay stable.
+constexpr int kEnvDestFirst = 48;
+constexpr int kEnvDestLast = kEnvDestFirst + 14;
 
 // The OB-Xd 2-pole bandpass returns 0.5 * y1 while lowpass/highpass return
 // unity. Compensate its passband level so it matches the other topologies and
@@ -227,11 +231,11 @@ inline juce::String modSortName(const ModEntry& entry)
                                      : juce::String(entry.name);
 }
 
-constexpr int kModSourceCount = 17;
+constexpr int kModSourceCount = 18;
 // Number of destination choices. The choice index is mapped to the stable
 // destination id via modDestChoiceIds(); ids never move, the visible order is
 // fixed and grouped by section.
-constexpr int kModDestCount = 48;
+constexpr int kModDestCount = 64;
 
 // Case-insensitive comparison that compares digit runs numerically, so
 // MOD2Am sorts before MOD10Am.
@@ -312,7 +316,10 @@ const std::vector<ModEntry>& sortedModSources()
             { "LFO/LFO2/2", 14, "Zz/LFO2/2" },
             { "LFO/LFO2/4", 15, "Zz/LFO2/4" },
             // Unipolar version of RAND using the same per-note random value.
-            { "Rand/RAND+", 16, "Zz/RAND+" }
+            { "Rand/RAND+", 16, "Zz/RAND+" },
+            // Pitch-bend wheel, bipolar (-1..+1). Appended after all existing
+            // sources so stored preset choice indices stay valid.
+            { "Ctrl/BendW", 17, "Zzz/Bend" }
         };
 
         std::sort(e.begin(), e.end(), [](const ModEntry& a, const ModEntry& b)
@@ -388,7 +395,28 @@ const std::vector<ModEntry>& sortedModDests()
             { "Tape/Wow Var", 43 },
             { "Tape/Wow Drift", 44 },
             { "Tape/Flut Depth", 45 },
-            { "Tape/Flut Rate", 46 }
+            { "Tape/Flut Rate", 46 },
+            // Envelope 1 = Amp, 2 = Filter, 3 = Aux. Attack/Decay/Sustain/
+            // Release modulate the envelope parameters; Trig retriggers the
+            // envelope on a rising edge. Appended to keep old choice indices.
+            { "Env/Amp Atk", 48 },
+            { "Env/Amp Dec", 49 },
+            { "Env/Amp Sus", 50 },
+            { "Env/Amp Rel", 51 },
+            { "Env/Amp Trig", 52 },
+            { "Env/Filter Atk", 53 },
+            { "Env/Filter Dec", 54 },
+            { "Env/Filter Sus", 55 },
+            { "Env/Filter Rel", 56 },
+            { "Env/Filter Trig", 57 },
+            { "Env/Aux Atk", 58 },
+            { "Env/Aux Dec", 59 },
+            { "Env/Aux Sus", 60 },
+            { "Env/Aux Rel", 61 },
+            { "Env/Aux Trig", 62 },
+            // Pitch-bend range target. Appended at the end so old preset
+            // choice indices stay valid.
+            { "Osc/Bend Range", 63 }
         };
     }();
 
@@ -551,6 +579,20 @@ float sampleHoldValue(float current, float previous, double phase, float roundin
     const float smooth = t * t * (3.0f - 2.0f * t);
     return previous + (current - previous) * smooth;
 }
+
+// Envelope time ranges use the same 13-octave logarithmic mapping as the
+// parameter layout: 1/256 s .. 32 s -> 0 .. 1.
+float envTimeToNorm(float seconds) noexcept
+{
+    return juce::jlimit(0.0f, 1.0f,
+                        (std::log2(juce::jmax(1.0e-6f, seconds)) + 8.0f)
+                            / 13.0f);
+}
+
+float envTimeFromNorm(float norm) noexcept
+{
+    return std::exp2(-8.0f + juce::jlimit(0.0f, 1.0f, norm) * 13.0f);
+}
 } // namespace
 
 float MacroSixAudioProcessor::advanceDividedLfo(
@@ -643,6 +685,7 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_auxRelease = apvts.getRawParameterValue("auxRelease");
     cachedParam.p_auxReleaseCurve = apvts.getRawParameterValue("auxReleaseCurve");
     cachedParam.p_auxSustain = apvts.getRawParameterValue("auxSustain");
+    cachedParam.p_bendRange = apvts.getRawParameterValue("bendRange");
     cachedParam.p_cascadeLpSubtype = apvts.getRawParameterValue("cascadeLpSubtype");
     cachedParam.p_cascadeSubtype = apvts.getRawParameterValue("cascadeSubtype");
     cachedParam.p_color = apvts.getRawParameterValue("color");
@@ -794,6 +837,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"fineTuning", 1}, "Fine Tuning",
         juce::NormalisableRange<float>(-100.0f, 100.0f, 1.0f), 0.0f));
+
+    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+        juce::ParameterID{"bendRange", 1}, "Bend Range",
+        juce::NormalisableRange<float>(0.0f, 12.0f, 1.0f), 2.0f));
 
     auto cutoffRange = juce::NormalisableRange<float>(20.0f, 20000.0f, 0.0f);
     cutoffRange.setSkewForCentre(1000.0f);
@@ -1341,6 +1388,9 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     gainSmooth.reset(sampleRate, 0.02);
     driveGainSmooth.reset(sampleRate, 0.02);
     driveGainSmooth.setCurrentAndTargetValue(1.0f);
+    pitchBend = 0.0f;
+    pitchBendSmooth.reset(sampleRate, 0.01);
+    pitchBendSmooth.setCurrentAndTargetValue(0.0f);
     presetFadeSmooth.reset(sampleRate, 0.01);
     presetFadeSmooth.setCurrentAndTargetValue(1.0f);
     filterSwitchSmooth.reset(sampleRate, 0.004);
@@ -1494,6 +1544,12 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
         v.auxEnv.setSampleRate(sampleRate);
         v.auxEnv.setParameters({ 0.004f, 0.428f, 0.307f, 0.204f });
         v.auxEnv.reset();
+
+        v.appliedAmpEnvParams.reset();
+        v.appliedFilterEnvParams.reset();
+        v.appliedAuxEnvParams.reset();
+        v.envTrigActive = { true, true, true };
+        v.envTrigLockout = { 2, 2, 2 };
 
         v.coeffMaker.setSampleRateAndBlockSize((float)sampleRate, samplesPerBlock);
         v.filterOversampler.prepare();
@@ -1776,6 +1832,8 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
             }
             v.triggerModActive = true;
             v.triggerModLockout = 2;
+            v.envTrigActive = { true, true, true };
+            v.envTrigLockout = { 2, 2, 2 };
             v.lfoRandomValue = random.nextFloat() * 2.0f - 1.0f;
             v.lfoRandomPrevious = v.lfoRandomValue;
             v.lfoRandomTarget = random.nextFloat() * 2.0f - 1.0f;
@@ -1922,6 +1980,8 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
     }
     v.triggerModActive = true;
     v.triggerModLockout = 2;
+    v.envTrigActive = { true, true, true };
+    v.envTrigLockout = { 2, 2, 2 };
     v.lfoRandomValue = random.nextFloat() * 2.0f - 1.0f;
     v.lfoRandomPrevious = v.lfoRandomValue;
     v.lfoRandomTarget = random.nextFloat() * 2.0f - 1.0f;
@@ -2531,6 +2591,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         cachedParam.p_tuning->load();
     const float fineTuningCents =
         cachedParam.p_fineTuning->load();
+    const float bendRangeSemitones = juce::jlimit(
+        0.0f, 12.0f, cachedParam.p_bendRange->load());
 
     std::array<int, 10> modSource{};
     std::array<int, 10> modDest{};
@@ -2708,6 +2770,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     gainSmooth.setTargetValue(gain);
     driveGainSmooth.setTargetValue(driveGain);
+    pitchBendSmooth.setTargetValue(pitchBend);
 
     const bool ampParamsChanged = aA != lastAmpAttack || aD != lastAmpDecay
                                   || aS != lastAmpSustain || aR != lastAmpRelease;
@@ -2775,6 +2838,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         lastAmpDecay = aD;
         lastAmpSustain = aS;
         lastAmpRelease = aR;
+
+        for (auto& v : voices)
+            v.appliedAmpEnvParams.reset();
     }
 
     if (filterParamsChanged)
@@ -2783,6 +2849,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         lastFilterDecay = fD;
         lastFilterSustain = fS;
         lastFilterRelease = fR;
+
+        for (auto& v : voices)
+            v.appliedFilterEnvParams.reset();
     }
 
     if (auxParamsChanged)
@@ -2791,6 +2860,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         lastAuxDecay = xD;
         lastAuxSustain = xS;
         lastAuxRelease = xR;
+
+        for (auto& v : voices)
+            v.appliedAuxEnvParams.reset();
     }
 
     const bool latchEnabled =
@@ -2915,6 +2987,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                 sustainPedal = down;
             }
+        }
+        else if (msg.isPitchWheel())
+        {
+            pitchBend = juce::jlimit(
+                -1.0f, 1.0f,
+                (float)(msg.getPitchWheelValue() - 8192) / 8192.0f);
         }
         else if (msg.isChannelPressure())
             aftertouch = msg.getChannelPressureValue() / 127.0f;
@@ -3105,9 +3183,39 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     static const bool envSharingDisabled =
         std::getenv("KLANG_NO_ENV_SHARING") != nullptr;
 
+    // Recompute one envelope's modded ADSR only when its effective values
+    // change. The envelope object keeps its release calculation intact when
+    // no modulation is applied.
+    const auto applyEnvelopeParams =
+        [](SurgeVoiceEnvelope& envelope, float baseAttack, float baseDecay,
+           float baseSustain, float baseRelease, float attackMod,
+           float decayMod, float sustainMod, float releaseMod, auto& applied)
+    {
+        const float attack =
+            envTimeFromNorm(envTimeToNorm(baseAttack) + attackMod);
+        const float decay =
+            envTimeFromNorm(envTimeToNorm(baseDecay) + decayMod);
+        const float sustain =
+            juce::jlimit(0.0f, 1.0f, baseSustain + sustainMod);
+        const float release =
+            envTimeFromNorm(envTimeToNorm(baseRelease) + releaseMod);
+
+        if (attack != applied.attack || decay != applied.decay
+            || sustain != applied.sustain || release != applied.release)
+        {
+            envelope.setParameters({ attack, decay, sustain, release });
+            applied.attack = attack;
+            applied.decay = decay;
+            applied.sustain = sustain;
+            applied.release = release;
+        }
+    };
+
     for (int offset = 0; offset < numSamples; offset += filterChunk)
     {
         const int n = juce::jmin(filterChunk, numSamples - offset);
+        const float pitchBendNorm = pitchBendSmooth.getNextValue();
+        pitchBendSmooth.skip(n - 1);
         scopeLfoSampleRate.store(currentSampleRate / (double)juce::jmax(1, n));
 
         // Buchla-style step sequencer (shown behind AMP ENV).
@@ -3770,6 +3878,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             float coarseMod = 0.0f;
             float colorMod = 0.0f;
             float fmMod = 0.0f;
+            float bendRangeMod = 0.0f;
+            std::array<float, 3> envAttackMod{};
+            std::array<float, 3> envDecayMod{};
+            std::array<float, 3> envSustainMod{};
+            std::array<float, 3> envReleaseMod{};
+            std::array<float, 3> envTrigMod{};
 
             // Tape destinations are block-level; accumulate per voice and
             // hand the value of the most recent voice to the master chain.
@@ -3843,6 +3957,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 case 15:    // LFO2/4
                     sourceValue = lfo2Div4Norm * v.lfo2Strength;
                     break;
+                case 17:    // Pitch bend (-1..+1, smoothed)
+                    sourceValue = pitchBendNorm;
+                    break;
                 default:
                     break;
                 }
@@ -3876,8 +3993,38 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 const float effectiveAmount = juce::jlimit(
                     -1.0f, 1.0f, modAmount[(size_t)m] + amountMod[(size_t)m]);
                 const float value = sourceValues[(size_t)m] * effectiveAmount;
+                const int dest = modDest[(size_t)m];
 
-                switch (modDest[(size_t)m])
+                if (dest >= kEnvDestFirst && dest <= kEnvDestLast)
+                {
+                    const int envIndex = (dest - kEnvDestFirst) / 5;
+                    const int envParam = (dest - kEnvDestFirst) % 5;
+
+                    switch (envParam)
+                    {
+                    case 0:
+                        envAttackMod[(size_t)envIndex] += value;
+                        break;
+                    case 1:
+                        envDecayMod[(size_t)envIndex] += value;
+                        break;
+                    case 2:
+                        envSustainMod[(size_t)envIndex] += value;
+                        break;
+                    case 3:
+                        envReleaseMod[(size_t)envIndex] += value;
+                        break;
+                    case 4:
+                        envTrigMod[(size_t)envIndex] += value;
+                        break;
+                    default:
+                        break;
+                    }
+
+                    continue;
+                }
+
+                switch (dest)
                 {
                 case 1:    // Amp
                     ampMod += value;
@@ -3990,6 +4137,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 case 46:    // Flut Rate
                     flutterRateModValue += value;
                     break;
+                case 63:    // Bend Range (full normalised range = 0..12 st)
+                    bendRangeMod += value;
+                    break;
                 default:
                     break;
                 }
@@ -4008,6 +4158,58 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             v.envAStrength = juce::jlimit(0.0f, 2.0f, 1.0f + envAStrengthMod);
             v.envFStrength = juce::jlimit(0.0f, 2.0f, 1.0f + envFStrengthMod);
             v.envXStrength = juce::jlimit(0.0f, 2.0f, 1.0f + envXStrengthMod);
+
+            applyEnvelopeParams(v.env, aA, aD, aS, aR,
+                                envAttackMod[0], envDecayMod[0],
+                                envSustainMod[0], envReleaseMod[0],
+                                v.appliedAmpEnvParams);
+            applyEnvelopeParams(v.filterEnv, fA, fD, fS, fR,
+                                envAttackMod[1], envDecayMod[1],
+                                envSustainMod[1], envReleaseMod[1],
+                                v.appliedFilterEnvParams);
+            applyEnvelopeParams(v.auxEnv, xA, xD, xS, xR,
+                                envAttackMod[2], envDecayMod[2],
+                                envSustainMod[2], envReleaseMod[2],
+                                v.appliedAuxEnvParams);
+
+            for (int envIndex = 0; envIndex < 3; ++envIndex)
+            {
+                const bool gate = envTrigMod[(size_t)envIndex] > 0.5f;
+
+                if (v.envTrigLockout[(size_t)envIndex] > 0)
+                    --v.envTrigLockout[(size_t)envIndex];
+
+                if (gate && !v.envTrigActive[(size_t)envIndex]
+                    && v.envTrigLockout[(size_t)envIndex] == 0)
+                {
+                    if (envIndex == 0)
+                    {
+                        // Do not restart the amp envelope on a released note:
+                        // noteOnFromCurrent() would set the gate again and
+                        // leave the voice hanging without a future note-off.
+                        const bool noteHeld =
+                            v.note >= 0 && v.note < 128
+                            && (keyHeld[(size_t)v.note]
+                                || noteSustained[(size_t)v.note]
+                                || latchedNotes[(size_t)v.note]);
+
+                        if (noteHeld)
+                            v.env.noteOnFromCurrent();
+                    }
+                    else if (envIndex == 1)
+                    {
+                        v.filterEnv.noteOnFromCurrent();
+                    }
+                    else
+                    {
+                        v.auxEnv.noteOnFromCurrent();
+                    }
+
+                    v.envTrigLockout[(size_t)envIndex] = 2;
+                }
+
+                v.envTrigActive[(size_t)envIndex] = gate;
+            }
 
             // Rate follows the parameter range: +100 % reaches the maximum,
             // -100 % the minimum, 0 % stays at the knob value.
@@ -4113,10 +4315,17 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     v.glideNote = v.glideTarget;
             }
 
+            // Bend Range is a per-voice mod target; 100 % amount spans the
+            // full 0..12 semitone parameter range.
+            const float voiceBendRange = juce::jlimit(
+                0.0f, 12.0f, bendRangeSemitones + bendRangeMod * 12.0f);
+            const float pitchBendSemitones = pitchBendNorm * voiceBendRange;
+
             v.plaitsPitchOffset = pitchMod * 24.0f;
             v.plaitsNote = juce::jlimit(
                 -24.0f, 151.99f,
-                v.glideNote + v.plaitsPitchOffset + tuningOctaves * 12.0f
+                v.glideNote + v.plaitsPitchOffset + pitchBendSemitones
+                + tuningOctaves * 12.0f
                 + v.unisonPos
                       * juce::jlimit(0.0f, 100.0f, detuneCents + detuneMod)
                       * 0.005f

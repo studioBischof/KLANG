@@ -358,16 +358,15 @@ kein horizontales Stauchen, kein Abschneiden.
 | `editorSelection` | accent 30 % | Button-On |
 | `accentMuted` | accent 40 % | inaktive Scope-Modi |
 | `selectionWash` | accent 12 % | gedrückter Curve-Switch |
-| `accentWash` | accent 15 % | Popup-Hover |
-| `rowHover` | accent 16 % | Preset-Zeile unter der Maus |
-| `rowSelected` | text 13 % | markierte Preset-Zeile |
-| `rowStripe` | text 7 % | ruhige Preset-Zeile |
+| `accentWash` | accent 15 % | Hover-Zeile im Modell-Dropdown |
+| `rowHover` | accent 16 % | markierte/aktuelle Listen-Zeile |
+| `rowSelected` | text 13 % | aktive Listen-Zeile |
+| `rowStripe` | text 7 % | Hover-Zeile in offenen Dropdown-Listen |
 | `scrollTrack` | dark: weiß 16 %, light: schwarz 14 % | Scrollbar-Kanal |
 | `scrollThumb` | Kontrast-Tinte (hell auf dunkel, dunkel auf hell) 90/100 % | Scrollbar-Daumen (ruhig/hover bzw. drag) |
 | `menuFill` | Palette-Control ohne Fill-Brightness | native Kontextmenüs |
 | `accentSubtle` | accent 18 % | Menü-Highlight |
 | `accentStrong` | accent 75 % | Undo/Redo |
-| `hoverWash` | accent 10 % | Hover auf Custom-Controls |
 | `pressedWash` | accent 18 % | gedrückte Custom-Controls |
 | `disabledStroke` | textMuted 50 % | deaktivierte Rahmen |
 | `disabledInk` | textMuted 60 % | deaktivierte Icons |
@@ -401,29 +400,31 @@ die man nicht schon an ihrer Form als klickbar erkennt.
 
 | Komponente | Cursor | Warum |
 |---|---|---|
-| Text-Button, Choice-Button, Segmented Toggle | Pfeil | sieht aus wie ein Button |
+| Text-Button, Choice-Button, ComboBox | Hand | klickbares Ziel |
+| MacroSixToggle, Custom-Button | Hand | klickbares Ziel |
+| Custom-Klickziel (Seiten, Add, Steps, Scope-Modi, Text-Link) | Hand | klickbares Ziel |
 | Slider, Knob, LFO-Curve, Fader | Pfeil | Drag-Control |
-| Envelope-Shape-Icon | Hand | Icon ohne Button-Rahmen |
-| Section-Page-Switch, Section-Title-Switch | Hand | Text/Namen als Klickziel |
-| Dashed-Add, Mod-Slot-Bar, Step-Lights | Hand | kleines, ungewöhnliches Ziel |
-| Scope-Modi, Text-Link | Hand | Text als Klickziel |
-| Text-Titel „FX:“ in der Kopfzeile | Hand | Text-only, öffnet das Overlay |
-| Titel/Untertitel (Fullscreen) | Hand | versteckte Funktion |
 
 ### 9.2 Hover-Regel
 
+**Hover wird ausschließlich durch den Mauscursor gezeigt** (Pfeil → Zeigefinger).
+Buttons, Toggles und Flächen legen dabei **keine graue Füllung** über und ändern
+weder Geometrie noch Schriftgröße noch Bedeutung. Nur Pressed-Zustände dürfen
+weiterhin `pressedWash` verwenden.
+
+**Ausnahme:** Offene Dropdown-Listen (Preset, Filter, Modell, Mod-Matrix, IR,
+Choice) zeigen weiterhin eine Hover-Zeile (`rowStripe`/`accentWash`), solange
+das Dropdown offen ist.
+
 | Typ | Hover | Pressed |
 |---|---|---|
-| Standard-Button (TextButton) | `hoverWash` über der Button-Fläche | `pressedWash` |
-| Custom-Button (MacroSixPushButton) | `hoverWash` | `pressedWash` |
-| Segmented Toggle | `hoverWash` im Switch-Feld | aktive Seite bleibt bold/unterstrichen |
-| Custom-Klickziel (Seiten, Add, Steps) | `hoverWash`; Outline/Icon unverändert | aktiver Zustand |
-| Segmentierter Text (SCOPE PRE/POST/LFO) | `hoverWash` nur unter der Option, nicht über dem ganzen Feld | aktive Option bleibt bold/unterstrichen |
-| Drag-Control | **kein** Hover-Fill | Control bewegt sich |
-| Deaktiviert | **kein** Hover | – |
-
-**Regel:** Hover verändert nie die Geometrie, nie die Schriftgröße und nie die
-Bedeutung. Er fügt nur einen Wash hinzu oder hebt den aktiven Zustand hervor.
+| Standard-Button (TextButton), Choice-Button, ComboBox | Zeigefinger | `pressedWash` |
+| Custom-Button (MacroSixPushButton) | Zeigefinger | `pressedWash` |
+| Segmented Toggle | Zeigefinger | aktive Seite bleibt bold/unterstrichen |
+| Custom-Klickziel (Seiten, Add, Steps, Scope-Modi, Text-Link) | Zeigefinger | aktiver Zustand |
+| Offene Dropdown-Liste | Zeigefinger + Zeilen-Highlight | Auswahl |
+| Drag-Control (Slider, Knob, Fader) | Pfeil, kein Hover-Fill | Control bewegt sich |
+| Deaktiviert | kein Hover | – |
 
 ### 9.3 Deklaration und Audit
 
@@ -431,23 +432,22 @@ Jede eigene interaktive Klasse deklariert ihre Politik einmal im Konstruktor:
 
 ```cpp
 interaction::declare(*this, interaction::Cursor::Hand,
-                     interaction::Hover::Wash);
+                     interaction::Hover::None);
 ```
 
 Erlaubte Werte:
 
 | Cursor | Bedeutung |
 |---|---|
-| `Arrow` | Control sieht klickbar aus oder ist ein Drag-Control |
-| `Hand` | klickbares Ziel, das nicht offensichtlich ist |
+| `Arrow` | Drag-Control (Slider, Knob, Fader) |
+| `Hand` | klickbares Ziel (Button, Choice, ComboBox, Toggle, Fläche) |
 
 | Hover | Bedeutung |
 |---|---|
-| `None` | kein Hover (z. B. Scope-Fläche) |
-| `Wash` | gemeinsamer Akzent-Wash |
-| `LookAndFeel` | Standard-Button-Hover |
+| `None` | Hover nur über den Cursor (Zeigefinger) |
 | `Drag` | Drag-Control, kein Hover-Fill |
 | `Underline` | Text-Link |
+| `List` | Zeilen-Highlight in offener Dropdown-Liste (Ausnahme) |
 
 **Audit:**
 
@@ -458,13 +458,14 @@ KLANGRender.exe --audit-interaction interaction.json
 Der Audit läuft den Komponentenbaum ab und prüft:
 
 - Standard-Controls (Button, Slider, ComboBox, TextEditor) sind Pfeil, außer
-  sie sind ausdrücklich deklariert (z. B. ModSlotSwitch).
-- Slider/Knobs dürfen keinen `Wash` haben.
+  sie sind ausdrücklich deklariert (klickbare Buttons/Combos: Hand).
+- Hover-Fills außerhalb offener Dropdown-Listen sind verboten; Hover zeigt
+  sonst nur den Zeigefinger-Cursor (`List` ist die Listen-Ausnahme).
 - `Hand` + `Drag` ist ein Widerspruch.
 - Jede Pflichtklasse (Toggle, Shape-Icon, Curve, Push-Button, Link, Mod-Slot,
   Add, Page-/Title-Switch, Step-Light, Scope) muss deklariert sein.
 
-Aktueller Stand: **63 deklariert, 185 Standard, 36 Hand, Exit 0.**
+Aktueller Stand: **128 deklariert, 205 Standard, 159 Hand, Exit 0.**
 Eine neue interaktive Klasse wird im Konstruktor deklariert **und** in die
 Pflichtliste in `RenderTest.cpp` aufgenommen.
 
@@ -500,8 +501,8 @@ Die vollständigen Element-IDs und annotierten Grafiken stehen in
 | „Wert und Caption doppelt“ | `filter.cutoff` | Textslot | einer statt zwei | Caption-Slot | T1 |
 | „Beschreibung springt beim Modellwechsel“ | `macroOsc.description` | Zeilenanzahl | fix 2 | 34 px / 2 Zeilen | T0 / T9 |
 | „Titel-Linie zu weit von PRE“ | `scope.title` | rechtes Linienende | +8 | 8 px vor PRE-Tinte | P7 / §4 |
-| „Hand auf Save“ | `header.save` | Cursor | Pfeil | NormalCursor | §9.1 |
-| „Kein Hover auf Seitenzahlen“ | PageSwitch | Hover | Wash | hoverWash | §9.2 |
+| „Pfeil auf Save“ | `header.save` | Cursor | Hand | PointingHandCursor | §9.1 |
+| „Graue Hover-Fläche“ | PageSwitch | Hover | Fill | nur Zeigefinger | §9.2 |
 | „Grau zu dunkel“ | `textMuted` | Rolle | heller | Palette/Rolle | §8.4 |
 
 ### 10.3 Entscheidungsbaum

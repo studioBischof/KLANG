@@ -34,10 +34,6 @@ inline void styleCaptionLabel(juce::Label& label)
     label.getProperties().set("polyCaption", true);
 }
 
-// One hover rule for custom-drawn click targets. The wash sits behind the
-// component's own drawing; it never replaces its outline or icon.
-// (Defined in UiTheme.h so overlays and the scope can use it too.)
-
 // JUCE keeps the combo's text label private; this sets its font so long item
 // names fit instead of being cut off with an ellipsis.
 inline void setComboTextFont(juce::ComboBox& box, float height)
@@ -52,6 +48,18 @@ inline void setComboTextFont(juce::ComboBox& box, float height)
 class PresetComboBox : public juce::ComboBox
 {
 public:
+    PresetComboBox()
+    {
+        interaction::declare(*this, interaction::Cursor::Hand,
+                             interaction::Hover::None);
+    }
+
+    void lookAndFeelChanged() override
+    {
+        juce::ComboBox::lookAndFeelChanged();
+        interaction::setHandCursorRecursive(*this);
+    }
+
     std::function<void()> onShowPopup;
 
     void showPopup() override
@@ -413,6 +421,13 @@ public:
                 return juce::String(juce::roundToInt(value));
             };
         }
+        else if (paramID == "bendRange")
+        {
+            slider.textFromValueFunction = [](double value)
+            {
+                return juce::String(juce::roundToInt(value));
+            };
+        }
 
         // Tape Bias defaults to 0.5. Pin the double-click target explicitly so
         // a host that cached the old 0.4 default cannot override it.
@@ -445,7 +460,8 @@ public:
 
         // Voices and Unison keep their current value visible inside the knob.
         // Coarse and Fine do the same, but only while they are away from 0.
-        centreValueWhenNonZero = paramID == "tuning" || paramID == "fineTuning";
+        centreValueWhenNonZero = paramID == "tuning" || paramID == "fineTuning"
+                                 || paramID == "bendRange";
         setCentreValueVisible(paramID == "voiceCount" || paramID == "unison"
                               || centreValueWhenNonZero);
         slider.onRightMouse = [this](bool down)
@@ -781,6 +797,18 @@ private:
 class ModelComboBox : public juce::ComboBox
 {
 public:
+    ModelComboBox()
+    {
+        interaction::declare(*this, interaction::Cursor::Hand,
+                             interaction::Hover::None);
+    }
+
+    void lookAndFeelChanged() override
+    {
+        juce::ComboBox::lookAndFeelChanged();
+        interaction::setHandCursorRecursive(*this);
+    }
+
     using ModelItemFactory =
         std::function<std::unique_ptr<juce::PopupMenu::CustomComponent>(int index,
                                                                        float scale)>;
@@ -944,6 +972,8 @@ public:
             button->setColour(juce::TextButton::textColourOnId, background);
             button->setLookAndFeel(&squareLookAndFeel());
             button->setVisible(false);
+            interaction::declare(*button, interaction::Cursor::Hand,
+                                 interaction::Hover::None);
             addChildComponent(*button);
         }
 
@@ -1141,7 +1171,7 @@ public:
         styleCaptionLabel(label);
         addAndMakeVisible(label);
 
-        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::Wash);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
 
         if (auto* choice =
                 dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramID)))
@@ -1188,21 +1218,12 @@ public:
         resized();
     }
 
-    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
-    void mouseExit(const juce::MouseEvent&) override { repaint(); }
-
     void paint(juce::Graphics& g) override
     {
         if (numChoices < 2)
             return;
 
         auto bounds = switchBounds;
-
-        if (isMouseOver())
-        {
-            g.setColour(roles::hoverWash());
-            g.fillRect(bounds);
-        }
 
         g.setColour(outline);
         g.drawRect(bounds, 1);
@@ -1390,7 +1411,7 @@ public:
                         const juce::String& paramID, bool shouldAscend)
         : ascending(shouldAscend)
     {
-        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
 
         if (auto* choice =
                 dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramID)))
@@ -1409,16 +1430,13 @@ public:
         }
     }
 
-    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
-    void mouseExit(const juce::MouseEvent&) override { repaint(); }
-
     void paint(juce::Graphics& g) override
     {
         auto bounds = getLocalBounds();
 
         if (dragging)
         {
-            // Pressed feedback; hover is the shared wash.
+            // Pressed feedback only; hover is the cursor change.
             g.setColour(roles::selectionWash());
             g.fillRect(bounds);
         }
@@ -1637,7 +1655,7 @@ class MacroSixPushButton : public juce::Button
 public:
     explicit MacroSixPushButton(const juce::String& text) : juce::Button(text)
     {
-        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::LookAndFeel);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
     }
 
     // Latched toggles in the title bar are only a word with an underline, so
@@ -1690,14 +1708,11 @@ public:
         const auto r = getLocalBounds();
         const bool on = getToggleState();
 
+        juce::ignoreUnused(highlighted);
+
         if (down)
         {
             g.setColour(roles::pressedWash());
-            g.fillRect(r);
-        }
-        else if (highlighted)
-        {
-            g.setColour(roles::hoverWash());
             g.fillRect(r);
         }
 
@@ -1862,7 +1877,17 @@ private:
 class FlashTextButton : public juce::TextButton
 {
 public:
-    using juce::TextButton::TextButton;
+    FlashTextButton() : juce::TextButton()
+    {
+        interaction::declare(*this, interaction::Cursor::Hand,
+                             interaction::Hover::None);
+    }
+
+    explicit FlashTextButton(const juce::String& text) : juce::TextButton(text)
+    {
+        interaction::declare(*this, interaction::Cursor::Hand,
+                             interaction::Hover::None);
+    }
 
     int flashLengthMs = 50;
 
@@ -1890,7 +1915,7 @@ public:
                          const juce::String& paramID)
     {
         setClickingTogglesState(false);
-        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::LookAndFeel);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
 
         if (auto* choice =
                 dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramID)))
@@ -2000,8 +2025,8 @@ struct GuiSettingsTexts
     juce::String video       { "Video" };
     juce::String dark        { "Dark" };
     juce::String monitor     { "MONITOR (GPU)" };
-    juce::String monitorOn   { "ON" };
-    juce::String monitorOff  { "OFF" };
+    juce::String monitorOn   { "On" };
+    juce::String monitorOff  { "Off" };
     juce::String curvature   { "CURVATURE" };
     juce::String scanlines   { "SCANLINES" };
     juce::String glow        { "GLOW" };
@@ -2012,7 +2037,7 @@ struct GuiSettingsTexts
     juce::String saturation  { "SATURATION" };
     juce::String tint        { "TINT" };
     juce::String themeHint   { "Theme adjustments are saved separately from the presets." };
-    juce::String reset       { "Reset" };
+    juce::String reset       { "Reset Theme" };
     juce::String hidden      { "Hidden" };
     juce::String dragging    { "While Dragging" };
     juce::String folder      { "PRESET FOLDER" };
@@ -2021,7 +2046,7 @@ struct GuiSettingsTexts
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 12;
+inline constexpr int guiSettingsSchemaVersion = 13;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -2124,6 +2149,59 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
 
     return texts;
 }
+
+// Boxed button for the GUI options overlay. Active toggles keep the normal
+// button fill and are marked with bold text plus an accent underline instead
+// of the old inverse fill, matching the other latched switches in KLANG.
+class GuiSettingsButton : public juce::TextButton
+{
+public:
+    GuiSettingsButton()
+    {
+        interaction::declare(*this, interaction::Cursor::Hand,
+                             interaction::Hover::None);
+    }
+
+    void paintButton(juce::Graphics& g, bool highlighted, bool down) override
+    {
+        juce::ignoreUnused(highlighted);
+        const auto r = getLocalBounds();
+        auto fill = findColour(juce::TextButton::buttonColourId);
+
+        if (isEnabled() && down)
+            fill = fill.overlaidWith(roles::pressedWash());
+
+        g.setColour(fill);
+        g.fillRect(r);
+        g.setColour(outline);
+        g.drawRect(r, 1);
+
+        const bool on = getToggleState();
+        auto font = juce::Font(klangfont::options(
+            juce::jmin(designtokens::typography::buttonMax,
+                       (float)getHeight() * designtokens::typography::heightRatio)));
+        if (on)
+            font = font.boldened();
+
+        g.setFont(font);
+        g.setColour(findColour(juce::TextButton::textColourOffId));
+        g.drawFittedText(getButtonText(), r.reduced(2, 0),
+                         juce::Justification::centred, 1, 0.7f);
+
+        if (on)
+        {
+            const float width = juce::GlyphArrangement::getStringWidth(
+                font, getButtonText());
+            const float underlineY =
+                (float)r.getBottom()
+                - juce::jmax(3.0f, (float)r.getHeight() * 0.16f);
+            g.setColour(accent);
+            g.fillRect(juce::Rectangle<float>(
+                (float)r.getCentreX() - width * 0.5f, underlineY,
+                width, 2.0f));
+        }
+    }
+};
 
 class GuiSettingsOverlay : public juce::Component,
                            private juce::Timer
@@ -2278,7 +2356,7 @@ public:
         styleCaptionLabel(monitorCaption);
         panel.addAndMakeVisible(monitorCaption);
 
-        monitorToggle.setButtonText(texts.monitorOff);
+        monitorToggle.setButtonText(texts.monitorOn);
         monitorToggle.setClickingTogglesState(true);
         monitorToggle.setColour(juce::TextButton::buttonColourId, control);
         monitorToggle.setColour(juce::TextButton::buttonOnColourId, accent);
@@ -2286,6 +2364,8 @@ public:
         monitorToggle.setColour(juce::TextButton::textColourOnId, background);
         monitorToggle.setLookAndFeel(&squareLookAndFeel());
         monitorToggle.setTooltip(texts.monitorHint);
+        interaction::declare(monitorToggle, interaction::Cursor::Hand,
+                             interaction::Hover::None);
         panel.addAndMakeVisible(monitorToggle);
 
         curveCaption.setText(texts.curvature, juce::dontSendNotification);
@@ -2367,6 +2447,8 @@ public:
             button.setColour(juce::TextButton::textColourOffId, accent);
             button.setColour(juce::TextButton::textColourOnId, background);
             button.setLookAndFeel(&squareLookAndFeel());
+            interaction::declare(button, interaction::Cursor::Hand,
+                                 interaction::Hover::None);
             panel.addAndMakeVisible(button);
         };
 
@@ -2508,7 +2590,8 @@ public:
                          float scanPercent, float glowPercent)
     {
         monitorToggle.setToggleState(enabled, juce::dontSendNotification);
-        monitorToggle.setButtonText(enabled ? texts.monitorOn : texts.monitorOff);
+        monitorToggle.setButtonText(texts.monitorOn);
+        updateMonitorSliderState(enabled);
 
         curveSlider.setValue(curvePercent, juce::dontSendNotification);
         scanSlider.setValue(scanPercent, juce::dontSendNotification);
@@ -2657,7 +2740,9 @@ public:
 
         body.removeFromTop(14);
 
-        auto styleBlock = body.removeFromTop(110);
+        // Title row is 30 px high so the MONITOR button can use the standard
+        // button height; the slider rows start below it.
+        auto styleBlock = body.removeFromTop(126);
         constexpr int styleGap = 20;
         const int styleWidth = (styleBlock.getWidth() - styleGap * 2) / 3;
         auto textColumn = styleBlock.removeFromLeft(styleWidth);
@@ -2676,7 +2761,7 @@ public:
                                     MacroSixSlider& saturation)
         {
             caption.setBounds(column.removeFromTop(14));
-            column.removeFromTop(6);
+            column.removeFromTop(22);
 
             auto row = column.removeFromTop(26);
             brightnessLabel.setBounds(row.removeFromLeft(80));
@@ -2703,13 +2788,14 @@ public:
                           backdropTintCaption, backdropTintSlider,
                           backdropSaturationCaption, backdropSaturationSlider);
 
-        // Monitor column: caption row with its own on/off switch, then the
-        // same three slider rows as the colour columns.
+        // Monitor column: caption row with its own ON switch, then the same
+        // three slider rows as the colour columns. The switch uses the standard
+        // 30 px button height.
         {
-            auto captionRow = monitorColumn.removeFromTop(14);
-            monitorCaption.setBounds(captionRow);
-            monitorToggle.setBounds(captionRow.getRight() - 46,
-                                    captionRow.getY() - 2, 46, 18);
+            auto captionCell = monitorColumn.removeFromTop(30);
+            monitorCaption.setBounds(captionCell.withHeight(14));
+            monitorToggle.setBounds(captionCell.getRight() - 46,
+                                    captionCell.getY(), 46, 30);
             monitorColumn.removeFromTop(6);
 
             auto row = monitorColumn.removeFromTop(26);
@@ -2734,7 +2820,7 @@ public:
         styleHintRow.removeFromRight(gap);
         styleHintLabel.setBounds(styleHintRow);
 
-        body.removeFromTop(14);
+        body.removeFromTop(10);
         numbersCaption.setBounds(body.removeFromTop(14));
         body.removeFromTop(8);
 
@@ -2744,10 +2830,10 @@ public:
         numbersRow.removeFromLeft(gap);
         dragButton.setBounds(numbersRow);
 
-        body.removeFromTop(14);
+        body.removeFromTop(10);
         hintLabel.setBounds(body.removeFromTop(18));
 
-        body.removeFromTop(16);
+        body.removeFromTop(10);
         folderCaption.setBounds(body.removeFromTop(14));
         body.removeFromTop(8);
 
@@ -2832,6 +2918,7 @@ private:
     void notifyMonitor()
     {
         updateActiveValue();
+        updateMonitorSliderState(monitorToggle.getToggleState());
 
         if (onMonitorChanged != nullptr)
             onMonitorChanged(monitorToggle.getToggleState(),
@@ -2909,6 +2996,18 @@ private:
                 juce::dontSendNotification);
     }
 
+    void updateMonitorSliderState(bool enabled)
+    {
+        for (auto* slider : { &curveSlider, &scanSlider, &glowSlider })
+        {
+            slider->setEnabled(enabled);
+            slider->setAlpha(enabled ? 1.0f : 0.35f);
+        }
+
+        for (auto* caption : { &curveCaption, &scanCaption, &glowCaption })
+            caption->setAlpha(enabled ? 1.0f : 0.35f);
+    }
+
     void setAdjustingStyle(bool shouldAdjust)
     {
         if (adjustingStyle != shouldAdjust)
@@ -2935,16 +3034,16 @@ private:
     juce::Label scanCaption;
     juce::Label glowCaption;
     PolyOverlayPanel panel;
-    juce::TextButton monitorToggle;
-    juce::TextButton darkButton;
-    juce::TextButton terminalButton;
-    juce::TextButton atariButton;
-    juce::TextButton inverseButton;
+    GuiSettingsButton monitorToggle;
+    GuiSettingsButton darkButton;
+    GuiSettingsButton terminalButton;
+    GuiSettingsButton atariButton;
+    GuiSettingsButton inverseButton;
 #if KLANG_VIDEO_THEME
-    juce::TextButton videoButton;
+    GuiSettingsButton videoButton;
 #endif
-    juce::TextButton hideButton;
-    juce::TextButton dragButton;
+    GuiSettingsButton hideButton;
+    GuiSettingsButton dragButton;
     MacroSixSlider brightnessSlider;
     MacroSixSlider tintSlider;
     MacroSixSlider textSaturationSlider;
@@ -2986,7 +3085,7 @@ public:
     ModSlotSwitch() : juce::Button("Mod slot enabled")
     {
         setClickingTogglesState(true);
-        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
     }
 
     // Compact bar for the master FX group in the title bar: the vertical bar
@@ -2999,12 +3098,7 @@ public:
 
     void paintButton(juce::Graphics& g, bool highlighted, bool /*down*/) override
     {
-        if (highlighted)
-        {
-            g.setColour(roles::hoverWash());
-            g.fillRect(getLocalBounds());
-        }
-
+        juce::ignoreUnused(highlighted);
         const auto r = getLocalBounds().toFloat();
         const float barWidth = juce::jmin(6.0f, r.getWidth());
         // Mod matrix rows keep their 1 px inset; the compact master FX bar
@@ -3038,21 +3132,15 @@ class DashedAddButton : public juce::Component,
 public:
     DashedAddButton()
     {
-        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
     }
 
     std::function<void()> onClick;
-
-    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
-    void mouseExit(const juce::MouseEvent&) override { repaint(); }
 
     void paint(juce::Graphics& g) override
     {
         const auto r = getLocalBounds().toFloat().reduced(1.0f);
         const float dashes[] = { 6.0f, 4.0f };
-
-        // Hover adds the shared wash; outline and plus icon stay unchanged.
-        fillHoverWash(g, *this);
 
         // Dimmed palette tone. Goes through the font/line styling so the
         // placeholder follows a custom tint like the rest of the matrix.
@@ -3091,7 +3179,7 @@ class SectionPageSwitch : public juce::Component
 public:
     SectionPageSwitch()
     {
-        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
     }
 
     void setPageCount(int count)
@@ -3132,15 +3220,10 @@ public:
 
     std::function<void(int)> onSelect;
 
-    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
-    void mouseExit(const juce::MouseEvent&) override { repaint(); }
-
     void paint(juce::Graphics& g) override
     {
         if (pageCount < 2)
             return;
-
-        fillHoverWash(g, *this);
 
         const juce::Font font(klangfont::options(designtokens::typography::heading, juce::Font::bold));
         g.setFont(font);
@@ -3225,7 +3308,7 @@ class SectionTitleSwitch : public juce::Component
 public:
     SectionTitleSwitch()
     {
-        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
     }
 
     void setTitles(const juce::String& first, const juce::String& second)
@@ -3245,13 +3328,8 @@ public:
 
     std::function<void(int)> onSelect;
 
-    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
-    void mouseExit(const juce::MouseEvent&) override { repaint(); }
-
     void paint(juce::Graphics& g) override
     {
-        fillHoverWash(g, *this);
-
         const juce::Font font(klangfont::options(designtokens::typography::heading, juce::Font::bold));
         g.setFont(font);
         g.setColour(accent);
@@ -3331,22 +3409,17 @@ public:
     explicit SeqStepLight(std::function<int()> stepProvider)
         : getStep(std::move(stepProvider))
     {
-        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
         startTimerHz(30);
     }
 
     ~SeqStepLight() override { stopTimer(); }
-
-    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
-    void mouseExit(const juce::MouseEvent&) override { repaint(); }
 
     std::function<bool(int)> isStepEnabled;
     std::function<void(int)> onStepClicked;
 
     void paint(juce::Graphics& g) override
     {
-        fillHoverWash(g, *this);
-
         const int count = 5;
         const int cellWidth = getWidth() / count;
         const int size = juce::jmin(10, juce::jmax(6, cellWidth - 8));
@@ -3638,8 +3711,8 @@ public:
         : CustomComponent(true), info(modelInfo), uiScale(scale),
           nameWidth(nameWidth)
     {
-        interaction::declare(*this, interaction::Cursor::Arrow,
-                             interaction::Hover::Wash);
+        interaction::declare(*this, interaction::Cursor::Hand,
+                             interaction::Hover::List);
     }
 
     void getIdealSize(int& width, int& height) override
@@ -3659,6 +3732,8 @@ public:
 
     void paint(juce::Graphics& g) override
     {
+        // Exception to cursor-only hover: open model dropdown rows keep their
+        // hover highlight.
         if (isMouseOver())
             g.fillAll(roles::accentWash());
 

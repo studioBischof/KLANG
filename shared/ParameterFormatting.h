@@ -48,6 +48,9 @@ inline juce::String formatValue(const juce::String& id, float value,
     if (id == "fineTuning")
         return withUnit(fixed(value, 0), "ct");
 
+    if (id == "bendRange")
+        return withUnit(fixed(value, 0), "st");
+
     if (id == "cutoff")
         return withUnit(fixed(value, 0), "Hz");
 

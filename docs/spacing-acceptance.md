@@ -74,13 +74,13 @@ model:   gemeinsame Oberkante 96, gemeinsame Unterkante 678, Gap 16.
 |---|---|
 | `masterFx::*` / `presetPopup::*` Tokens | eingeführt und verwendet |
 | Overlay-Typografie | `overlayTitle`, `dialogTitle`, `popupRow`, `popupHeader`, `popupItem` |
-| Popup-Farben | `scrollThumb`, `rowHover`, `rowSelected`, `rowStripe` |
+| Popup-Farben | `scrollThumb`, `rowHover`, `rowSelected` |
 | Settings-Skala | 676 → 696; Panel sitzt vollständig im Bild |
 | Haupt-Snapshot | byte-identisch zu T5 (`D81599B7…`) |
 | Font-Literale außerhalb `DesignTokens.h` | **0** |
 | `withAlpha` außerhalb `UiTheme.h` | nur `VideoBackdrop` (dynamischer Wash) |
 | `activeTheme` im Painting-Code | **0** (nur Log/Dump) |
-| `--audit-interaction` | **Exit 0** — 63 deklariert, 185 Standard, 36 Hand |
+| `--audit-interaction` | **Exit 0** — 128 deklariert, 205 Standard, 159 Hand |
 
 Bilder: `docs/assets/t8/settings-dark.png`, `settings-inverse.png`,
 `overlay-dark.png`. Audit-Dump: `tools/interaction-audit.json`.

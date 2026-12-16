@@ -44,7 +44,7 @@ public:
     {
         setInterceptsMouseClicks(true, false);
         polyui::interaction::declare(*this, polyui::interaction::Cursor::Hand,
-                                     polyui::interaction::Hover::Wash);
+                                     polyui::interaction::Hover::None);
     }
 
     std::function<void()> onClick;
@@ -60,7 +60,6 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        polytheme::fillHoverWash(g, *this);
         const auto r = getLocalBounds().toFloat();
         const float halfHeight = juce::jmin(5.0f, r.getHeight() * 0.32f);
         const float halfWidth = juce::jmin(3.0f, r.getWidth() * 0.32f);
@@ -253,6 +252,7 @@ private:
     juce::Label macroTuningLabel;
     std::unique_ptr<MacroSixKnob> tuningKnob;
     std::unique_ptr<MacroSixKnob> fineTuningKnob;
+    std::unique_ptr<MacroSixKnob> bendRangeKnob;
     int macroFamily = -1;
     void layoutMacroOscBody(juce::Rectangle<int> frame);
     void selectFamily(OscFamily family);

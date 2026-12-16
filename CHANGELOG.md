@@ -1,5 +1,51 @@
 # Changelog
 
+## Unreleased
+
+### Modulation / Performance
+
+- **Pitch Bend / Bend Range**: MIDI pitch-wheel messages from the
+  host/controller now shift KLANG's pitch (smoothed). New parameter `Bend
+  Range` (0–12 semitones, default 2) controls the direct pitch range; it sits
+  as the third rotary knob (`BEND RANGE`) to the right of `COARSE` and `FINE`
+  in the OSC section. `Ctrl/BendW` is also available as a bipolar mod-matrix
+  source; source submenus are shown alphabetically (e.g. `AT`, `BendW`,
+  `MODW`, `VEL` under `CTRL`).
+- **Bend Range als Mod-Matrix-Ziel**: `Osc/Bend Range` moduliert den
+  Pitch-Bend-Bereich (0–12 Halbtöne, voller normierter Bereich bei 100 %);
+  der Ziel-Eintrag ist am Listenende angehängt, alte Indizes bleiben stabil.
+- **Envelope mod-matrix destinations**: for each envelope (`Amp`, `Filter`,
+  `Aux`) Attack, Decay, Sustain and Release are now modulation targets
+  (`Env/Amp Atk` … `Env/Aux Rel`). `Env/Amp Trig`, `Env/Filter Trig` and
+  `Env/Aux Trig` retrigger the corresponding envelope on a rising modulation
+  edge (the amp envelope only while the note is still held/latched/sustained).
+- Existing mod-matrix choice indices are unchanged; the new source and
+  destination entries are appended at the end of their lists. Mod-matrix
+  source and destination popups now both sort every folder and entry
+  alphabetically (numeric runs naturally, e.g. `MOD2Am` before `MOD10Am`), so
+  `Amp` lists `Pan` before `Volume`; stored choice indices stay untouched.
+
+### UI
+
+- Hover feedback is shown only by the mouse cursor switching from arrow to the
+  pointing hand (like links). The gray hover washes on buttons, toggles, custom
+  click targets and surfaces were removed; pressed states keep their wash.
+  Standard buttons, combo boxes and custom click controls now all use the
+  pointing-hand cursor on hover. Combo boxes apply the pointing hand to their
+  whole surface including the inner text label, not only the arrow area.
+  **Exception:** open dropdown lists (preset, filter, model, mod-matrix, IR,
+  choice) keep their row hover highlight while the dropdown is open.
+- GUI options overlay: active toggle buttons (themes, value-label mode, GPU
+  monitor) keep the normal button fill and are marked with bold text and an
+  accent underline instead of the inverse fill, matching the rest of the synth.
+  The GPU monitor button now has the standard 30 px button height, always reads
+  `On`, and the title row has more vertical room so the sliders stay below it.
+  When the monitor switch is off, the three CRT sliders and their captions are
+  greyed out and disabled. The reset button is now labelled `Reset Theme`
+  (settings migration rewrites older `settings.json` files); the monitor
+  button text is fixed to `On` and the dropdown hand cursor applies to the
+  whole combo surface including its inner label text.
+
 ## 1.4.0 - 2026-12-15
 
 ### Master FX

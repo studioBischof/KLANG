@@ -47,7 +47,7 @@ public:
     explicit ScopePathSwitchT(ProcessorType& p)
         : processor(p)
     {
-        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Wash);
+        interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
     }
 
     void mouseEnter(const juce::MouseEvent&) override { repaint(); }
@@ -60,13 +60,6 @@ public:
         const int active = scopeModeFor(processor);
         static const juce::StringArray labels{ "PRE", "POST", "LFO" };
 
-        const int hovered =
-            isMouseOver()
-                ? juce::jlimit(0, labels.size() - 1,
-                               getMouseXYRelative().x * labels.size()
-                                   / juce::jmax(1, getWidth()))
-                : -1;
-
         const auto normalFont = juce::Font(klangfont::options(designtokens::typography::small));
         const auto boldFont = juce::Font(
             klangfont::options(designtokens::typography::small, juce::Font::bold));
@@ -78,13 +71,6 @@ public:
             const int x1 = i == labels.size() - 1 ? r.getRight()
                                                   : r.getX() + (i + 1) * cellWidth;
             juce::Rectangle<int> area(x0, r.getY(), x1 - x0, r.getHeight());
-
-            if (i == hovered)
-            {
-                g.setColour(polytheme::roles::hoverWash());
-                g.fillRect(area);
-            }
-
             const bool isActive = i == active;
             const auto& font = isActive ? boldFont : normalFont;
             const auto textArea = area.withTrimmedRight(2);

@@ -3,10 +3,10 @@
 // Declared interaction policy for custom-drawn controls.
 //
 // The rule from DESIGN-SYSTEM.md §9:
-//   - arrow for controls that already look interactive (buttons, toggles,
-//     sliders) and for drag controls
-//   - hand only for clickable targets that are not obvious from their shape
-//   - hover wash only for clickable targets; never for drag controls
+//   - pointer for drag controls (sliders, knobs, curve sliders)
+//   - pointing hand on hover for clickable controls and areas
+//   - hover never paints a fill, except open dropdown lists show a row
+//     highlight; only pressed states may use a wash
 //
 // Every custom interactive class declares its policy once in the constructor.
 // KLANGRender --audit-interaction walks the component tree and fails when an
@@ -28,10 +28,9 @@ enum class Cursor
 enum class Hover
 {
     None,
-    Wash,
-    LookAndFeel,
     Drag,
-    Underline
+    Underline,
+    List
 };
 
 inline const char* cursorToken(Cursor cursor)
@@ -39,14 +38,22 @@ inline const char* cursorToken(Cursor cursor)
     return cursor == Cursor::Hand ? "hand" : "arrow";
 }
 
+inline void setHandCursorRecursive(juce::Component& component)
+{
+    component.setMouseCursor(juce::MouseCursor::PointingHandCursor);
+
+    for (auto* child : component.getChildren())
+        if (child != nullptr)
+            setHandCursorRecursive(*child);
+}
+
 inline const char* hoverToken(Hover hover)
 {
     switch (hover)
     {
-    case Hover::Wash: return "wash";
-    case Hover::LookAndFeel: return "lookandfeel";
     case Hover::Drag: return "drag";
     case Hover::Underline: return "underline";
+    case Hover::List: return "list";
     case Hover::None:
     default: return "none";
     }
@@ -56,9 +63,10 @@ inline void declare(juce::Component& component, Cursor cursor, Hover hover)
 {
     component.getProperties().set("polyCursor", cursorToken(cursor));
     component.getProperties().set("polyHover", hoverToken(hover));
-    component.setMouseCursor(cursor == Cursor::Hand
-                                 ? juce::MouseCursor::PointingHandCursor
-                                 : juce::MouseCursor::NormalCursor);
+    if (cursor == Cursor::Hand)
+        setHandCursorRecursive(component);
+    else
+        component.setMouseCursor(juce::MouseCursor::NormalCursor);
 }
 
 inline bool isDeclared(const juce::Component& component)

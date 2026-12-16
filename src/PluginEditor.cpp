@@ -30,6 +30,63 @@ juce::Rectangle<int> layoutFrameOf(const juce::var& value)
     return {};
 }
 
+// Case-insensitive menu ordering with numeric runs compared as numbers, so
+// MOD2Am sorts before MOD10Am and the dropdown order is alphabetical.
+int compareMenuNames(const juce::String& a, const juce::String& b)
+{
+    int i = 0;
+    int j = 0;
+
+    while (i < a.length() && j < b.length())
+    {
+        const auto ca = a[i];
+        const auto cb = b[j];
+
+        if (juce::CharacterFunctions::isDigit(ca)
+            && juce::CharacterFunctions::isDigit(cb))
+        {
+            int ia = i;
+            int jb = j;
+
+            while (ia < a.length()
+                   && juce::CharacterFunctions::isDigit(a[ia]))
+                ++ia;
+
+            while (jb < b.length()
+                   && juce::CharacterFunctions::isDigit(b[jb]))
+                ++jb;
+
+            const auto na = a.substring(i, ia).getLargeIntValue();
+            const auto nb = b.substring(j, jb).getLargeIntValue();
+
+            if (na != nb)
+                return na < nb ? -1 : 1;
+
+            i = ia;
+            j = jb;
+        }
+        else
+        {
+            const auto la = juce::CharacterFunctions::toLowerCase(ca);
+            const auto lb = juce::CharacterFunctions::toLowerCase(cb);
+
+            if (la != lb)
+                return la < lb ? -1 : 1;
+
+            ++i;
+            ++j;
+        }
+    }
+
+    if (i < a.length())
+        return 1;
+
+    if (j < b.length())
+        return -1;
+
+    return 0;
+}
+
 juce::String componentTypeName(const juce::Component& component)
 {
     juce::String name(typeid(component).name());
@@ -559,6 +616,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         processor.apvts, "fineTuning", "Fine", MacroSixKnobStyle::Rotary);
     content.addAndMakeVisible(*fineTuningKnob);
 
+    bendRangeKnob = std::make_unique<MacroSixKnob>(
+        processor.apvts, "bendRange", "Bend Range", MacroSixKnobStyle::Rotary);
+    content.addAndMakeVisible(*bendRangeKnob);
+
 
     modMatrixSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
     modMatrixSection->registerCustomLayout("modMatrix",
@@ -798,11 +859,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     fxTitleButton.setDrawsBox(false);
     fxTitleButton.setBoldText(true);
 
-    // Text-only title that opens the master FX overlay: not obvious enough
-    // for the arrow cursor.
+    // Text-only title that opens the master FX overlay: pointing-hand hover.
     polyui::interaction::declare(fxTitleButton,
                                  polyui::interaction::Cursor::Hand,
-                                 polyui::interaction::Hover::LookAndFeel);
+                                 polyui::interaction::Hover::None);
 
     erButton.setCalmText(true);
     compButton.setCalmText(true);
@@ -2493,6 +2553,29 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
         }
     }
 
+    // Choice indices stay fixed for presets, so both the source and the
+    // destination popup sort their visible entries and folders alphabetically
+    // instead of showing appended entries last.
+    {
+        const auto byEntryName = [](const polyui::BrowserEntry& a,
+                                    const polyui::BrowserEntry& b)
+        {
+            return compareMenuNames(a.name, b.name) < 0;
+        };
+
+        std::sort(tree.entries.begin(), tree.entries.end(), byEntryName);
+
+        for (auto& folder : tree.folders)
+            std::sort(folder.entries.begin(), folder.entries.end(), byEntryName);
+
+        std::sort(tree.folders.begin(), tree.folders.end(),
+                  [](const polyui::BrowserFolderNode& a,
+                     const polyui::BrowserFolderNode& b)
+                  {
+                      return compareMenuNames(a.name, b.name) < 0;
+                  });
+    }
+
     if (modBrowser == nullptr)
     {
         modBrowser = std::make_unique<BrowserPopup>();
@@ -3919,9 +4002,11 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
     macroTuningLabel.setBounds(x, tuningTop, w, 13);
 
     const int tuningY = tuningTop + 16;
-    const int half = (w - 8) / 2;
-    tuningKnob->setBounds(x, tuningY, half, 64);
-    fineTuningKnob->setBounds(x + half + 8, tuningY, half, 64);
+    const int knobGap = designtokens::knobRowGap3;
+    const int third = (w - knobGap * 2) / 3;
+    tuningKnob->setBounds(x, tuningY, third, 64);
+    fineTuningKnob->setBounds(x + third + knobGap, tuningY, third, 64);
+    bendRangeKnob->setBounds(x + 2 * (third + knobGap), tuningY, third, 64);
 }
 
 void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,

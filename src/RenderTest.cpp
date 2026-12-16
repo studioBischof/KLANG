@@ -258,17 +258,13 @@ int auditInteraction(const juce::var& dump)
             if (cursor != "arrow" && cursor != "hand")
                 fail(type + ": ungueltiger Cursor '" + cursor + "'");
 
-            if (hover != "none" && hover != "wash" && hover != "lookandfeel"
-                && hover != "drag" && hover != "underline")
+            if (hover != "none" && hover != "drag" && hover != "underline"
+                && hover != "list")
                 fail(type + ": ungueltiger Hover '" + hover + "'");
         }
 
         if (standard && cursor == "hand" && ! declared)
             fail(type + ": Hand auf Standard-Control ohne Deklaration");
-
-        if ((type.containsIgnoreCase("Slider") || type.containsIgnoreCase("Knob"))
-            && hover == "wash")
-            fail(type + ": Wash auf Drag-Control");
 
         if (cursor == "hand" && hover == "drag")
             fail(type + ": Hand + Drag widersprechen sich");
@@ -1008,6 +1004,206 @@ int main(int argc, char** argv)
 
         std::cout << "latched=" << sustained << " killed=" << killed << "\n";
         return 0;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--check-modmatrix")
+    {
+        auto set = [&](MacroSixAudioProcessor& p, const char* id, float value)
+        {
+            if (auto* param = p.apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+
+        auto* sourceParam = dynamic_cast<juce::AudioParameterChoice*>(
+            processor->apvts.getParameter("mod1Source"));
+        auto* destParam = dynamic_cast<juce::AudioParameterChoice*>(
+            processor->apvts.getParameter("mod1Dest"));
+        const auto sources = sourceParam->getAllValueStrings();
+        const auto dests = destParam->getAllValueStrings();
+        const bool choicesOk =
+            sources.size() == 18 && sources[16] == "Rand/RAND+"
+            && sources[17] == "Ctrl/BendW" && dests.size() == 64
+            && dests[47] == "Tape/Flut Rate" && dests[48] == "Env/Amp Atk"
+            && dests[62] == "Env/Aux Trig"
+            && dests[63] == "Osc/Bend Range";
+        std::cout << "choices=" << (choicesOk ? "ok" : "bad")
+                  << " sources=" << sources.size() << " dests=" << dests.size()
+                  << "\n";
+
+        auto renderFreq = [&](int bendValue, int modSource, int modDest,
+                              float modAmount, float bendRange)
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            set(*p, "shape", 0.0f);
+            set(*p, "timbre", -1.0f);
+            set(*p, "color", 0.0f);
+            set(*p, "cutoff", 1200.0f);
+            set(*p, "resonance", 0.0f);
+            set(*p, "filterEnvAmount", 0.0f);
+            set(*p, "velocityToCutoff", 0.0f);
+            set(*p, "velocityToAmp", 0.0f);
+            set(*p, "keytrack", 0.0f);
+            set(*p, "ampAttack", 0.005f);
+            set(*p, "ampDecay", 0.1f);
+            set(*p, "ampSustain", 100.0f);
+            set(*p, "masterFxEnabled", 0.0f);
+            set(*p, "voiceCount", 1.0f);
+            set(*p, "bendRange", bendRange);
+            set(*p, "mod1Source", (float)modSource);
+            set(*p, "mod1Dest", (float)modDest);
+            set(*p, "mod1Amount", modAmount);
+            p->setPlayConfigDetails(0, 2, 48000.0, 256);
+            p->prepareToPlay(48000.0, 256);
+
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::pitchWheel(1, bendValue), 0);
+            midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+            int crossings = 0;
+            float previous = 0.0f;
+            int sampleIndex = 0;
+
+            for (int block = 0; block < 200; ++block)
+            {
+                buffer.clear();
+                p->processBlock(buffer, midi);
+                midi.clear();
+                const float* data = buffer.getReadPointer(0);
+
+                for (int i = 0; i < 256; ++i, ++sampleIndex)
+                {
+                    if (sampleIndex < 12000 || sampleIndex >= 36000)
+                        continue;
+
+                    if (previous <= 0.0f && data[i] > 0.0f)
+                        ++crossings;
+
+                    previous = data[i];
+                }
+            }
+
+            return (double)crossings / 0.5;
+        };
+
+        const double centerHz = renderFreq(8192, 0, 0, 0.0f, 2.0f);
+        const double bendHz = renderFreq(16383, 0, 0, 0.0f, 2.0f);
+        const double bendModHz = renderFreq(16383, 17, 2, 100.0f, 2.0f);
+        const double bendZeroHz = renderFreq(16383, 0, 0, 0.0f, 0.0f);
+        const double bendAltHz = renderFreq(16383, 17, 2, 100.0f, 0.0f);
+        const double bendRangeModHz =
+            renderFreq(16383, 11, 63, 100.0f, 0.0f);
+        const double expectedBendRangeMod = std::pow(2.0, 100.0 / 127.0);
+        const bool pitchOk = std::abs(bendHz / centerHz - 1.12246) < 0.03
+                             && std::abs(bendModHz / bendHz - 1.12246) < 0.03
+                             && std::abs(bendZeroHz / centerHz - 1.0) < 0.03
+                             && std::abs(bendAltHz / centerHz - 1.12246) < 0.03
+                             && std::abs(bendRangeModHz / centerHz
+                                         - expectedBendRangeMod) < 0.06;
+        std::cout << std::fixed << std::setprecision(1)
+                  << "pitchHz center=" << centerHz << " bend=" << bendHz
+                  << " bendMod=" << bendModHz
+                  << " bendRange0=" << bendZeroHz
+                  << " bendAlt=" << bendAltHz
+                  << " bendRangeMod=" << bendRangeModHz << " "
+                  << (pitchOk ? "ok" : "bad") << "\n";
+
+        auto renderAdsrRms = [&](float attackMod)
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            set(*p, "shape", 0.0f);
+            set(*p, "cutoff", 1200.0f);
+            set(*p, "filterEnvAmount", 0.0f);
+            set(*p, "velocityToCutoff", 0.0f);
+            set(*p, "velocityToAmp", 0.0f);
+            set(*p, "ampAttack", 0.1f);
+            set(*p, "ampDecay", 0.1f);
+            set(*p, "ampSustain", 100.0f);
+            set(*p, "masterFxEnabled", 0.0f);
+            set(*p, "voiceCount", 1.0f);
+            set(*p, "mod1Source", 11.0f);  // VEL
+            set(*p, "mod1Dest", 48.0f);    // Env/Amp Atk
+            set(*p, "mod1Amount", attackMod);
+            p->setPlayConfigDetails(0, 2, 48000.0, 256);
+            p->prepareToPlay(48000.0, 256);
+
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)127), 0);
+            double rms = 0.0;
+            int count = 0;
+
+            for (int block = 0; block < 50; ++block)
+            {
+                buffer.clear();
+                p->processBlock(buffer, midi);
+                midi.clear();
+
+                if (block >= 25)
+                {
+                    rms += buffer.getRMSLevel(0, 0, 256);
+                    ++count;
+                }
+            }
+
+            return rms / (double)count;
+        };
+
+        const double attackBase = renderAdsrRms(0.0f);
+        const double attackMod = renderAdsrRms(100.0f);
+        const bool adsrOk = attackMod < attackBase * 0.5;
+        std::cout << std::fixed << std::setprecision(4)
+                  << "attackRms base=" << attackBase << " mod=" << attackMod
+                  << " " << (adsrOk ? "ok" : "bad") << "\n";
+
+        auto p = std::make_unique<MacroSixAudioProcessor>();
+        set(*p, "shape", 0.0f);
+        set(*p, "cutoff", 1200.0f);
+        set(*p, "filterEnvAmount", 0.0f);
+        set(*p, "velocityToCutoff", 0.0f);
+        set(*p, "velocityToAmp", 0.0f);
+        set(*p, "ampAttack", 0.005f);
+        set(*p, "ampDecay", 0.05f);
+        set(*p, "ampSustain", 20.0f);
+        set(*p, "masterFxEnabled", 0.0f);
+        set(*p, "voiceCount", 1.0f);
+        set(*p, "mod1Source", 7.0f);  // MODW
+        set(*p, "mod1Dest", 52.0f);   // Env/Amp Trig
+        set(*p, "mod1Amount", 100.0f);
+        p->setPlayConfigDetails(0, 2, 48000.0, 256);
+        p->prepareToPlay(48000.0, 256);
+
+        juce::AudioBuffer<float> buffer(2, 256);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+        auto renderRms = [&](int blocks, int ccValue, bool sendCc)
+        {
+            double sum = 0.0;
+
+            for (int b = 0; b < blocks; ++b)
+            {
+                if (b == 0 && sendCc)
+                    midi.addEvent(juce::MidiMessage::controllerEvent(1, 1, ccValue), 0);
+
+                buffer.clear();
+                p->processBlock(buffer, midi);
+                midi.clear();
+                sum += buffer.getRMSLevel(0, 0, 256);
+            }
+
+            return sum / (double)juce::jmax(1, blocks);
+        };
+
+        renderRms(50, 0, false);
+        const double ampLow = renderRms(25, 0, false);
+        const double ampTrig = renderRms(4, 127, true);
+        const bool trigOk = ampTrig > ampLow * 1.5;
+        std::cout << std::fixed << std::setprecision(4)
+                  << "envTrig low=" << ampLow << " trig=" << ampTrig << " "
+                  << (trigOk ? "ok" : "bad") << "\n";
+
+        return choicesOk && pitchOk && adsrOk && trigOk ? 0 : 1;
     }
 
     if (argc > 1 && juce::String(argv[1]) == "--check-theme")

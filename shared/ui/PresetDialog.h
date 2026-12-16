@@ -30,7 +30,8 @@ public:
     PresetFolderBox()
     {
         setWantsKeyboardFocus(true);
-        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        interaction::declare(*this, interaction::Cursor::Hand,
+                             interaction::Hover::None);
     }
 
     std::function<void()> onClick;
@@ -44,10 +45,7 @@ public:
     void paint(juce::Graphics& g) override
     {
         const auto full = getLocalBounds();
-        auto fill = control;
-
-        if (hovered)
-            fill = fill.overlaidWith(roles::hoverWash());
+        const auto fill = control;
 
         g.setColour(fill);
         g.fillRect(full);
@@ -68,18 +66,6 @@ public:
         arrow.lineTo(cx + 4.0f, cy - 2.0f);
         g.setColour(accent);
         g.strokePath(arrow, juce::PathStrokeType(1.5f));
-    }
-
-    void mouseEnter(const juce::MouseEvent&) override
-    {
-        hovered = true;
-        repaint();
-    }
-
-    void mouseExit(const juce::MouseEvent&) override
-    {
-        hovered = false;
-        repaint();
     }
 
     void mouseDown(const juce::MouseEvent&) override
@@ -112,7 +98,6 @@ public:
 private:
     juce::String text;
     juce::Colour textColour;
-    bool hovered = false;
 };
 
 // Square, theme-coloured replacement for the system alert window: dimmed

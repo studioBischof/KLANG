@@ -599,8 +599,8 @@ private:
             : owner(ownerIn), column(columnIn)
         {
             polyui::interaction::declare(
-                *this, polyui::interaction::Cursor::Arrow,
-                polyui::interaction::Hover::Wash);
+                *this, polyui::interaction::Cursor::Hand,
+                polyui::interaction::Hover::List);
         }
 
         void paint(juce::Graphics& g) override { owner.paintColumn(g, column); }
@@ -1504,8 +1504,8 @@ private:
             }
             else if (highlighted || hovered)
             {
-                // Derived from the text colour so the row highlight stays
-                // visible on the light Atari ground as well.
+                // Exception to cursor-only hover: open dropdown lists keep
+                // their row highlight while the pointer is over an entry.
                 g.setColour(highlighted ? polytheme::roles::rowSelected()
                                         : polytheme::roles::rowStripe());
                 g.fillRect(bounds);

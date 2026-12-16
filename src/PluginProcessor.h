@@ -494,6 +494,30 @@ private:
         float familyGain = 1.0f;
         float familyGainDelta = 0.0f;
 
+        // Per-voice envelope parameters last applied to each envelope. Used
+        // by the ADSR mod-matrix destinations to avoid redundant
+        // setParameters() calls while still reapplying after base changes.
+        struct AppliedEnvParams
+        {
+            float attack = -1.0f;
+            float decay = -1.0f;
+            float sustain = -1.0f;
+            float release = -1.0f;
+
+            void reset() noexcept
+            {
+                attack = decay = sustain = release = -1.0f;
+            }
+        };
+
+        AppliedEnvParams appliedAmpEnvParams;
+        AppliedEnvParams appliedFilterEnvParams;
+        AppliedEnvParams appliedAuxEnvParams;
+
+        // Rising-edge state for the EnvTrig1/2/3 destinations.
+        std::array<bool, 3> envTrigActive{ true, true, true };
+        std::array<int, 3> envTrigLockout{ 2, 2, 2 };
+
         double lfoPhase = 0.0;
         double lfoPhaseInc = 0.0;
         float lfoFadeGain = 0.0f;
@@ -654,6 +678,8 @@ private:
 
     float modWheel = 0.0f;
     float aftertouch = 0.0f;
+    float pitchBend = 0.0f;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> pitchBendSmooth;
 
     static constexpr int kScopeBufferSize = 32768;
     std::atomic<juce::uint32> noteOnCount{0};
@@ -735,6 +761,7 @@ private:
         std::atomic<float>* p_auxRelease = nullptr;
         std::atomic<float>* p_auxReleaseCurve = nullptr;
         std::atomic<float>* p_auxSustain = nullptr;
+        std::atomic<float>* p_bendRange = nullptr;
         std::atomic<float>* p_cascadeLpSubtype = nullptr;
         std::atomic<float>* p_cascadeSubtype = nullptr;
         std::atomic<float>* p_color = nullptr;

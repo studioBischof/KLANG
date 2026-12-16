@@ -524,7 +524,6 @@ inline juce::Colour rowSelected()    { return textPrimary().withAlpha(0.13f); }
 inline juce::Colour rowStripe()      { return textPrimary().withAlpha(0.07f); }
 inline juce::Colour accentSubtle()   { return accentInk().withAlpha(0.18f); }
 inline juce::Colour accentStrong()   { return accentInk().withAlpha(0.75f); }
-inline juce::Colour hoverWash()      { return accentInk().withAlpha(0.10f); }
 inline juce::Colour pressedWash()    { return accentInk().withAlpha(0.18f); }
 inline juce::Colour disabledStroke() { return textMuted().withAlpha(0.50f); }
 inline juce::Colour disabledInk()    { return textMuted().withAlpha(0.60f); }
@@ -644,17 +643,6 @@ inline juce::Colour stepOffFill()
 
 } // namespace roles
 
-// One hover rule for custom-drawn click targets. The wash sits behind the
-// component's own drawing; it never replaces its outline or icon.
-inline void fillHoverWash(juce::Graphics& g, const juce::Component& component)
-{
-    if (component.isMouseOver())
-    {
-        g.setColour(roles::hoverWash());
-        g.fillRect(component.getLocalBounds());
-    }
-}
-
 // --- Shared look-and-feel --------------------------------------------------
 
 class SquareLookAndFeel : public juce::LookAndFeel_V4
@@ -712,14 +700,11 @@ public:
         const auto full = button.getLocalBounds();
         auto fill = backgroundColour;
 
-        // One hover/pressed rule for every TextButton in the editor.
-        if (button.isEnabled())
-        {
-            if (down)
-                fill = fill.overlaidWith(roles::pressedWash());
-            else if (highlighted)
-                fill = fill.overlaidWith(roles::hoverWash());
-        }
+        // Pressed feedback only; hover is shown by the pointing-hand cursor.
+        juce::ignoreUnused(highlighted);
+
+        if (button.isEnabled() && down)
+            fill = fill.overlaidWith(roles::pressedWash());
 
         g.setColour(fill);
         g.fillRect(full);
