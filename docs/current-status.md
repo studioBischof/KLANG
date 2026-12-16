@@ -7,7 +7,7 @@ Performance-Optimierungen. Basis-Commit vor diesem Stand: `0219057`.
 ## 1. Bäume und Commits
 
 - **Hauptbaum:** `C:\Users\bjoern\Documents\OpenCode\KLANG` (Branch `main`,
-  Stand `e95a9ea`)
+  Stand `09a1a99`)
   - Enthält die produktiven VST3-/Standalone-Quellen, das Manual, die
     Preset-/Theme-UI-Änderungen und die Planungsdokumente.
   - Enthält seit Merge-Commit `2190031` auch die beiden Commits aus
@@ -15,14 +15,18 @@ Performance-Optimierungen. Basis-Commit vor diesem Stand: `0219057`.
     `bc9a70c` R4-Optimierungen). Der CLAP-Prototyp bleibt über die
     Build-Option `KLANG_CLAP_PROTOTYPE` (Default `OFF`) abgeschaltet; der
     normale VST3-/Standalone-Build ist davon unverändert.
-- **Theme-UI-Commit:** `e95a9ea` – HSB-Picker für Highlight, Follow Text
-  Styling, Background nur über HUE/BRIGHTNESS/SATURATION, Load/Save Theme
-  (XML), kompakteres Settings-Overlay, Titel `KLANG` in Highlight-Farbe.
+- **Theme-UI-Commits:** `e95a9ea`, `d769b5c`, `09a1a99` – HSB-Picker für
+  Highlight, Follow Text Styling, Background nur über
+  HUE/BRIGHTNESS/SATURATION, Load/Save Theme (XML), kompakteres
+  Settings-Overlay, Titel `KLANG` in Highlight-Farbe, Factory-Presets/Themes
+  gebündelt.
 - **CLAP-Worktree:** `C:\Users\bjoern\Documents\OpenCode\KLANG-clap`
-  - Branch `clap-prototype` (auf `bc9a70c`, in `main` gemergt).
-  - Enthält den CLAP-Prototyp mit polyphoner Modulation sowie die neuen
-    Performance-Optimierungen in `PluginProcessor`, `MasterFx` und
-    `RenderTest`.
+  - Branch `clap-prototype` (auf `09a1a99` fast-forwarded; zusätzlich
+    Performance-Commit `24fb319` mit P4-LFO-Sharing und LTCG-Abschaltung,
+    noch nicht in `main`).
+  - Enthält den CLAP-Prototyp mit polyphoner Modulation sowie die
+    Performance-Optimierungen in `PluginProcessor`, `MasterFx`, `RenderTest`,
+    `FilterOversampler` und den Engine-Adaptern.
   - Teilt die Theme-/Preset-UI-Änderungen mit dem Hauptbaum.
 - **Nicht versioniert (extern/lokal):**
   - `vendor/clap-juce-extensions/` (separater Git-Clone der
@@ -163,11 +167,43 @@ Größere Hebel (getestet):
 | R4 `filterChunk` 16 → 32 | verworfen | 10–13 % schneller, aber deutlich klangverändernd → zurück auf 16 |
 | R5 Braids 96 kHz → 48 kHz | nicht umgesetzt | zu invasiv (Pitch/Aliasing) |
 
-Benchmark-Fall `24v unison8x3 Braids K35-OS FX tapeSat0` ist in
-`src/RenderTest.cpp` ergänzt. Aktueller Stand: 24v noFX ca. 1,42 ms min, 24v FX
-ca. 2,08 ms min (Budget bei 48 kHz/512 Samples: 10,67 ms). Referenz-WAVs sind
-bit-exakt zu den Ausgangs-Hashes; Details, Messwerte und der nächste Ansatz
-stehen in `docs/r4-klangneutral-plan.md`.
+Erweiterte R4-Optimierungen in `24fb319` (alle bit-exakt):
+
+- **P1 Filterkoeffizienten-Cache:** unveränderte Zielkoeffizienten laufen
+  über `FromDirect` mit gecachtem N; bei laufendem LFO selten Treffer, bei
+  statischen Patches wirksam.
+- **Engine-Ringpuffer:** `renderEngineBlock` ohne virtuellen Dispatch pro
+  24er-Block, direkte Ausgabe in den Ringpuffer, Bitmaske statt Modulo.
+- **FilterOversampler:** die festen 6 Allpass-Stufen (3+3) sind unrolled.
+- **P4 LFO-Sharing:** pro-Chunk-Vorpass evaluiert die per-Voice-LFOs einmal;
+  Lockstep-Stimmen mit identischem, nicht-randomisiertem Zustand übernehmen
+  Phase/Fade/Divider und Ausgabe; ungenutzte LFO-Produkte/Divider werden ohne
+  Wertauswertung state-exakt fortgeschrieben; bei nur einer aktiven Stimme
+  entfällt der Key-Aufbau.
+- **LTCG/IPO deaktiviert:** `INTERPROCEDURAL_OPTIMIZATION_RELEASE` ist für
+  `KLANG`, `KLANGRender`, `plaits_dsp` und `braids_dsp` aus. Mit MSVC 19.52
+  war /GL + /LTCG auf diesem Projekt ca. 10–12 % langsamer (u. a. durch
+  schlechtere Optimierung des großen `processBlock`/Sample-Loops), besonders
+  zusammen mit dem LFO-Vorpass.
+- **P2 Filter-Pack-Cache:** getestet (persistente Packs mit Epoch-Validierung),
+  blieb im A/B aber bei ±0–1 % (Rauschen) und wurde wegen Komplexität
+  verworfen. P3 (Envelope-Gruppierung) wurde nicht weiter vertieft.
+
+Aktueller Stand (A/B-Minima, 48 kHz, Block 512, Budget 10,67 ms):
+
+| Fall | `bc9a70c` (LTCG) | `24fb319` | Δ |
+|---|---:|---:|---:|
+| 6v unison6 Braids K35-OS noFX | 394 µs | 318 µs | −19 % |
+| 24v unison8x3 Braids K35-OS noFX | 1313 µs | 1117 µs | −15 % |
+| 24v unison8x3 Braids K35-OS FX | 1989 µs | 1791 µs | −10 % |
+| 24v unison8x3 Braids K35-OS FX tapeSat0 | 1550 µs | 1356 µs | −13 % |
+| 24v unison8x3 Braids Diode noFX | 1087 µs | 872 µs | −20 % |
+| 24v unison8x3 Plaits K35-OS noFX | 1604 µs | 1427 µs | −11 % |
+
+Der P4-Anteil auf dem Nicht-LTCG-Stand beträgt ca. −3 bis −7 % in 24v/6v
+(1v neutral). Alle 13 Referenz-WAVs (5 bestehende + 8 erweiterte Fälle)
+blieben bit-exakt; Details und Messprotokoll stehen in
+`docs/r4-klangneutral-plan.md`.
 
 ## 7. Builds, Tests und Deploy-Stände
 
@@ -176,11 +212,12 @@ stehen in `docs/r4-klangneutral-plan.md`.
   13:44). Shared VST3 `..\VST3\KLANG.vst3` ist SHA-gleich mit dem
   Build-Artefakt (enthält `Load Theme` / `Save Theme`); Manual-Kopie
   `..\VST3\KLANG-Manual.md`.
-- Worktree `KLANG_CLAP`: früherer Release-Build und Kopien nach
-  `..\CLAP\KLANG.clap` sowie `%LOCALAPPDATA%\Programs\Common\CLAP\KLANG.clap`.
-  Achtung: Der R4-Build aus dem Worktree hatte den Shared-VST3-Deploy
-  zwischenzeitlich mit einem älteren UI-Stand überschrieben; der aktuelle
-  Deploy kommt wieder aus `main`.
+- Worktree `KLANG_CLAP` (Stand `24fb319`): `KLANGRender`, `KLANG_VST3` und
+  `KLANG_CLAP` (Release) erfolgreich gebaut. Shared VST3
+  `..\VST3\KLANG.vst3` ist mit dem Worktree-Artefakt deckungsgleich
+  (SHA-256-Präfix `DCA6A9D0D48E`); CLAP deployt nach
+  `..\CLAP\KLANG.clap` und `%LOCALAPPDATA%\Programs\Common\CLAP\KLANG.clap`
+  (Präfix `62FDB86F2ACD`, beide identisch).
 - Theme-Snapshots mit `KLANGRender --theme-snapshot` geprüft (Highlight-Picker
   mit HSB + Follow-Schalter, Background ohne Color-Picker, Dark-Default,
   Settings-Overlay mit Load/Save Theme, Titel in Highlight-Farbe).
@@ -191,14 +228,17 @@ stehen in `docs/r4-klangneutral-plan.md`.
 
 ## 8. Offen / Nächste Schritte
 
-1. **R4 klangneutral:** Mit `bc9a70c` in `main` integriert (bit-exakte
-   Optimierungen; Hintergrund und Messwerte in `docs/r4-klangneutral-plan.md`).
-   Weitere R4-Ausbaustufen nur nach separater Messung/Freigabe.
+1. **R4 klangneutral:** Basis `bc9a70c` ist in `main` integriert;
+   die P4-/LTCG-Erweiterung `24fb319` liegt auf `clap-prototype` und ist
+   bit-exakt dokumentiert. Nächster Schritt: nach Freigabe in `main` mergen.
 2. **CLAP-Prototyp:** In `main` gemergt (`2190031`), Build weiterhin nur mit
-   `-DKLANG_CLAP_PROTOTYPE=ON`; Bitwig-/CLAP-Deploy bei Bedarf aus `main`
-   erneuern.
+   `-DKLANG_CLAP_PROTOTYPE=ON`; der aktuelle Worktree-Deploy (`24fb319`) ist
+   auf beiden CLAP-Pfaden vorhanden.
 3. **Vendor-Anpassung dokumentieren:** Der lokale Patch in
    `vendor/clap-juce-extensions` (`src/wrapper/clap-juce-wrapper.cpp`) ist
    nicht Teil des KLANG-Repos und muss beim Setup erhalten bleiben.
-4. Keine Commits/Pushes ohne Freigabe (die Commits `2190031` und `e95a9ea`
-   wurden mit ausdrücklicher Freigabe des Nutzers erstellt).
+4. **Optionale Resthebel:** P2 (Filter-Pack-Cache) wurde verworfen; P3
+   (Envelope-Gruppierung) ist nur noch mit geringem Erwartungswert offen.
+5. Keine Commits/Pushes ohne Freigabe (die Commits `2190031`, `e95a9ea`,
+   `d769b5c`, `09a1a99`, `bc9a70c` und `24fb319` wurden mit ausdrücklicher
+   Freigabe des Nutzers erstellt).

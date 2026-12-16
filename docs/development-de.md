@@ -215,6 +215,11 @@ $cmake = "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 & $cmake --build build --config Release --target MacroSix_VST3 MacroSixRender --parallel 8
 ```
 
+Release-Builds setzen `INTERPROCEDURAL_OPTIMIZATION_RELEASE` bewusst auf
+`FALSE`: Mit MSVC 19.52 war /GL + /LTCG für den großen `processBlock`/
+Sample-Loop ca. 10–12 % langsamer (siehe `docs/r4-klangneutral-plan.md`,
+Abschnitt 10). Per-TU-Codegen ist der gemessene schnellere Stand.
+
 Der fertige VST3-Bundle liegt unter `build/MacroSix_artefacts/Release/VST3/polyPlaits.vst3`.
 Der Build deployt automatisch nach `../VST3/polyPlaits.vst3`.
 

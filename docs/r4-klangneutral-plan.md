@@ -275,3 +275,102 @@ implementieren, bauen, nulltesten, benchmarken:
    geringste Klangrisikopunkt mit klarer Bit-exakt-Prüfung.
 5. Danach P2/P3/P4/P5 nach Messung entscheiden; nach jedem Schritt Nulltest +
    Benchmark.
+
+## 10. Fortsetzung / Ergebnis (16.12.2026)
+
+Dieser Abschnitt dokumentiert die Umsetzung der Session nach Abschluss des
+ursprünglichen Plans. Worktree `KLANG-clap`, Branch `clap-prototype`.
+
+### Behaltene Änderungen
+
+- **Commit `bc9a70c` (Basis-R4, bereits in `main`):**
+  - P1: Filterkoeffizienten-Cache über `FromDirect` mit gecachtem Ziel-N.
+  - `SurgeVoiceEnvelope::copyStateFrom`: kompakte Struct-Kopie (bit-exakt).
+  - `renderEngineBlock`: direkter Engine-Aufruf ohne virtuellen Dispatch,
+    direkte Ausgabe in den Ringpuffer (Wrap-Fallback), Bitmaske bei
+    `availableSamples`.
+  - `FilterOversampler`: feste 6 Allpass-Stufen (3+3) unrolled, generischer
+    Fallback bleibt; größter Einzelgewinn der Runde.
+  - Engine-Adapters: gemeinsame Int16→Float-Blockkonvertierung (SSE2,
+    bit-identisch zu `/ 32768.0f`).
+- **Commit `24fb319` (auf `clap-prototype`, nach Fast-Forward auf
+  `09a1a99`):**
+  - P4 LFO-Sharing: pro-Chunk-Vorpass `evaluateChunkLfos()` wertet die
+    per-Voice-LFOs einmal pro Chunk aus. Lockstep-Stimmen mit identischem,
+    nicht-randomisiertem Zustand (Shape nicht S&H/Random Smooth, kein
+    CLAP-Per-Voice-Mod, gleicher Key aus Phase/Rate/Fade/Delay/Divider-Phasen)
+    übernehmen danach nur Phase/Fade-/Out-Gain-/Divider-Zustand und die
+    fertigen LFO-Werte. Random-Zustände werden nicht überschrieben, bleiben
+    also für spätere Umschaltung auf S&H/Random erhalten. Ungenutzte
+    LFO-Produkte und Divider werden weiter state-exakt fortgeschrieben
+    (inkl. Random-Draws bei Wrap), aber ohne Wellenform-Auswertung; bei nur
+    einer aktiven Stimme entfällt der Key-Aufbau.
+  - **LTCG/IPO abgeschaltet:** In `CMakeLists.txt` ist
+    `INTERPROCEDURAL_OPTIMIZATION_RELEASE` für `KLANG`, `KLANGRender`,
+    `plaits_dsp` und `braids_dsp` auf `FALSE` gesetzt. Mit MSVC 19.52 war
+    /GL + /LTCG auf diesem Projekt ca. 10–12 % langsamer; der Effekt wurde
+    besonders deutlich, sobald P4 den großen `processBlock` veränderte.
+    Getestet wurden: P4 in separater TU mit LTCG (weiter ~8–11 % langsamer),
+    separate TU mit `/GL-` (ebenfalls langsam), P4 mit IPO aus (deutlicher
+    Gewinn). Per-TU-Codegen ist daher der neue Release-Standard.
+
+### Getestete und verworfene Hebel
+
+- **P2 Filter-Pack-Cache:** Persistente Packs mit `filterResetEpoch`,
+  Validierung über aktive Stimmliste/Koeffizientengruppe und direktem
+  `coeffMaker.C`-Sync implementiert. Funktionierte bit-exakt (99,97 % Cache-
+  Treffer im Bench), blieb im A/B gegen `bc9a70c` aber bei ±0–1 % (Rauschen).
+  Ursache: Im Steady-State kostet die Gruppierung ohnehin nur ~18
+  Koeffizientenvergleiche; der Wegfall von R-Gather/Scatter wird durch
+  Validierung, C/dC/DB/active/WP-Reset und Maker-Sync fast vollständig
+  aufgewogen. Wegen Komplexität zurückgerollt.
+- **P3 Envelope-Gruppierung:** Nicht weiter vertieft; der Hauptanteil ist die
+  echte Envelope-Berechnung, nicht `sameState`/`copyStateFrom`.
+- **Weitere Kleinversuche ohne stabilen Gewinn:** Engine-Parameter-Cache,
+  LFO-Rate-Hoisting, SampleRate-Cache, `fillEngineRing`, SIMD-Int16-Konvertierung
+  in den Engine-Adapters (letztere nur als Teil von `bc9a70c` im Build).
+
+### Messwerte (A/B, `KLANGRender --bench`, 48 kHz, Block 512)
+
+Minima in µs; Maschine bei Medians teils stark belastet, daher A/B im Wechsel:
+
+| Fall | `bc9a70c` (LTCG) | ohne LTCG (`09a1a99`-Quellen) | `24fb319` (P4 + kein LTCG) | Δ gesamt |
+|---|---:|---:|---:|---:|
+| 1v Braids K35-OS noFX | 125 | 106 | 105 | −16 % |
+| 6v unison6 Braids K35-OS noFX | 394 | 331 | 318 | −19 % |
+| 24v unison8x3 Braids K35-OS noFX | 1313 | 1175 | 1117 | −15 % |
+| 24v unison8x3 Braids K35-OS noFX modOff | 1302 | 1171 | 1117 | −14 % |
+| 24v unison8x3 Braids K35-OS noFX modOnZero | 1407 | 1209 | 1148 | −18 % |
+| 24v unison8x3 Braids K35-OS FX | 1989 | 1843 | 1791 | −10 % |
+| 24v unison8x3 Braids K35-OS FX tapeSat0 | 1550 | 1412 | 1356 | −13 % |
+| 24v unison8x3 Braids Diode noFX | 1087 | 941 | 872 | −20 % |
+| 24v unison8x3 Plaits K35-OS noFX | 1604 | 1471 | 1427 | −11 % |
+
+P4-Anteil auf dem Nicht-LTCG-Stand: ca. −3 bis −7 % in 24v/6v, 1v neutral.
+
+### Nulltest
+
+13 Referenz-WAVs, alle **bit-exakt** (SHA-256):
+
+- Bestehend: `klang_render.wav` `72ABC2F52D3114B7`, `render_init.wav`
+  `ED53277444D914D4`, `render_ladder.wav` `D8D1A44BDF1D78C7`,
+  `render_plaits.wav` `B948BBB8A568AD2F`, `render_sat0.wav`
+  `7A43F2139082C0E6`.
+- Zusätzlich: `ref_mod_active.wav` `A005E42A85C76FA1`,
+  `ref_lfo_sh_random.wav` `18E4A61D87D8F1CE`,
+  `ref_slow_env.wav` `2459EA5243EBFB90`, `ref_fast_env.wav`
+  `E4892B1332219739`, `ref_poly_unison.wav` `27B5AB9C8F0ED02D`,
+  `ref_paraphonic.wav` `DCD43A5F3C4F80A0`, `ref_plaits_multi.wav`
+  `E7E6F3D777797FCC`, `ref_braids_fx.wav` `CB75984D3D426188`.
+  (Test-Presets/Referenzen liegen unter
+  `%TEMP%\opencode\klang-perf\refset\`.)
+
+### Build-/Deploy-Stand
+
+- `KLANGRender`, `KLANG_VST3`, `KLANG_CLAP` (Release) erfolgreich gebaut.
+- VST3 nach `..\VST3\KLANG.vst3` deployt (SHA-256-Präfix `DCA6A9D0D48E`).
+- CLAP nach `..\CLAP\KLANG.clap` und
+  `%LOCALAPPDATA%\Programs\Common\CLAP\KLANG.clap` deployt
+  (SHA-256-Präfix `62FDB86F2ACD`).
+- Branch `clap-prototype` ist auf `09a1a99` fast-forwarded und enthält
+  `24fb319`; ein Merge in `main` steht noch aus.
