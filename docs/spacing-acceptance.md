@@ -134,7 +134,8 @@ Bilder: `docs/assets/t8/settings-dark.png`, `settings-inverse.png`,
   `rowSlider`, `rowKnobs`, `rowTitle`) stehen in `DesignTokens.h` und werden in
   den C++-Fallback-Specs (`UiLayout.h`) verwendet. Ergänzt: `titleRuleY`
   (`titleInsetY + titleRuleOffset` = 17), `sliderTrackInset` (13) und
-  `roles::zeroMarker()` (`#686868`, einzige Festwert-Rolle).
+  `roles::zeroMarker()` (Highlight abgeschwächt Richtung `page`; korrigiert
+  16.12.: kein Festwert-Grau mehr, Farbton folgt dem Theme-Highlight).
 - **Editor/Spalten:** `editorWidth`/`editorHeight` werden im Editor verwendet;
   `columnX(n) = edgeMargin + n × (columnWidth + columnGap)` leitet die
   Spalten-x-Positionen in `PluginEditor.cpp` ab.

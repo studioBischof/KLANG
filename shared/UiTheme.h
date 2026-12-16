@@ -621,8 +621,11 @@ inline juce::Colour pressedWash()    { return accentInk().withAlpha(0.18f); }
 inline juce::Colour disabledStroke() { return textMuted().withAlpha(0.50f); }
 inline juce::Colour disabledInk()    { return textMuted().withAlpha(0.60f); }
 inline juce::Colour faintStroke()    { return stroke().withAlpha(0.80f); }
-// Dimmed zero marker of rotary knobs; the only exception role with a fixed value.
-inline juce::Colour zeroMarker()     { return juce::Colour(0xff686868); }
+// Dimmed zero marker of rotary knobs: the highlight (accent) colour faded
+// towards the page, so the hue follows the per-theme highlight (e.g. weakened
+// green in Terminal) instead of a fixed grey. Black/white highlights fade to
+// grey against the opposite page.
+inline juce::Colour zeroMarker()     { return accentInk().interpolatedWith(page(), 0.55f); }
 inline juce::Colour scrim()          { return juce::Colours::black.withAlpha(0.60f); }
 inline juce::Colour shadow()         { return juce::Colours::black.withAlpha(0.35f); }
 inline juce::Colour backdropWash()   { return page().withAlpha(0.62f); }

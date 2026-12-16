@@ -409,7 +409,7 @@ werden aus `themeStyleDefaults()` abgeleitet (keine Hex-Werte hier dupliziert).
 | `disabledStroke` | textMuted 50 % | deaktivierte Rahmen |
 | `disabledInk` | textMuted 60 % | deaktivierte Icons |
 | `faintStroke` | stroke 80 % | Curve-Handle |
-| `zeroMarker` | `0xff686868` (`#686868`, einzige Festwert-Rolle) | gedimmte 0-Markierung an Drehreglern |
+| `zeroMarker` | accent 55 % Richtung `page` abgeschwächt | gedimmte 0-Markierung an Drehreglern; Farbton folgt der Highlight-Farbe (z. B. abgeschwächtes Grün im Terminal), Schwarz/Weiß wird zu Grau |
 | `ringInk` | Kontrast-Tinte je Theme (hell auf dunkel, dunkel auf hell) | Sättigungsring am Amp-Volume-Knob |
 | `ringTransparent` | ringInk mit Alpha 0 | Start des Sättigungsrings |
 | `scrim` | schwarz 60 % | Modal-Dim |
