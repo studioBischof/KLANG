@@ -10,11 +10,11 @@
   <PARAM id="shape" value="38"/>
   <PARAM id="timbre" value="-0.45199996232986461"/>
   <PARAM id="color" value="0.15800000727176669"/>
-  <PARAM id="cutoff" value="2625.380615234375"/>
-  <PARAM id="resonance" value="0.61500000953674316"/>
+  <PARAM id="cutoff" value="3520.137451171875"/>
+  <PARAM id="resonance" value="0.1830000132322311"/>
   <PARAM id="filterSubtype" value="0"/>
-  <PARAM id="drive" value="53"/>
-  <PARAM id="filterType" value="0"/>
+  <PARAM id="drive" value="42.0"/>
+  <PARAM id="filterType" value="1.0"/>
   <PARAM id="filterMode" value="0"/>
   <PARAM id="obxd2Subtype" value="0"/>
   <PARAM id="obxd4Subtype" value="3"/>
@@ -48,14 +48,14 @@
   <PARAM id="mod1Amount" value="2.0"/>
   <PARAM id="mod2Source" value="5.0"/>
   <PARAM id="mod2Dest" value="25.0"/>
-  <PARAM id="mod2Amount" value="100.0"/>
+  <PARAM id="mod2Amount" value="54.0"/>
   <PARAM id="mod3Source" value="0"/>
   <PARAM id="mod3Dest" value="0"/>
   <PARAM id="mod3Amount" value="0"/>
   <PARAM id="mod4Source" value="0"/>
   <PARAM id="mod4Dest" value="0"/>
   <PARAM id="mod4Amount" value="0"/>
-  <PARAM id="gain" value="-21"/>
+  <PARAM id="gain" value="-13.39999771118164"/>
   <PARAM id="spread" value="0"/>
   <PARAM id="latch" value="1"/>
   <PARAM id="tuning" value="0"/>
@@ -178,7 +178,7 @@
   <PARAM id="mod10Source" value="0"/>
   <PARAM id="mod10Dest" value="0"/>
   <PARAM id="mod10Amount" value="0"/>
-  <PARAM id="ampVolume" value="1"/>
+  <PARAM id="ampVolume" value="0.6200000047683716"/>
   <PARAM id="harmonics" value="0"/>
   <PARAM id="morph" value="0"/>
   <PARAM id="noiseLevel" value="0.232000008225441"/>
@@ -186,4 +186,22 @@
   <PARAM id="xpanderSubtype" value="3.0"/>
   <PARAM id="cascadeLpSubtype" value="0.0"/>
   <PARAM id="cascadeSubtype" value="0.0"/>
+  <PARAM id="oscFm" value="0.0"/>
+  <PARAM id="oscTriggerGate" value="0.0"/>
+  <PARAM id="plaitsDecay" value="0.5"/>
+  <PARAM id="plaitsLpgColour" value="1.0"/>
+  <PARAM id="plaitsLevel" value="1.0"/>
+  <PARAM id="plaitsFmAmount" value="0.0"/>
+  <PARAM id="plaitsTimbreAmount" value="0.0"/>
+  <PARAM id="plaitsMorphAmount" value="0.0"/>
+  <PARAM id="bendRange" value="2.0"/>
+  <PARAM id="envAmpStrength" value="0.0"/>
+  <PARAM id="envFilterStrength" value="0.0"/>
+  <PARAM id="envAuxStrength" value="0.0"/>
+  <PARAM id="envAmpTrig" value="0.0"/>
+  <PARAM id="envFilterTrig" value="0.0"/>
+  <PARAM id="envAuxTrig" value="0.0"/>
+  <PARAM id="seqNotes" value="0.0"/>
+  <PARAM id="seqPitch" value="0.0"/>
+  <PARAM id="voiceAmp" value="1.0"/>
 </PARAMETERS>
