@@ -34,9 +34,10 @@
 - **Docs:** Manual and modulation-matrix reference updated to the Noise Filter
   cutoff and destination name `Osc/Noise Filter`; both Noise controls remain
   CLAP polyphonic host parameters `noiseLevel` and `noiseTilt`. Modulation
-  Sources documentation explains `Ctrl/+1` as a manual offset; fresh
-  `docs/screenshot-dark.png` rendered with the current theme; README,
-  design-system and status notes updated for four factory themes.
+  Sources documentation explains `Ctrl/+1` as a manual offset; README,
+  design-system and status notes updated for four factory themes. The
+  landing-page screenshot `docs/screenshot-dark.png` stays on the green theme
+  matching the homepage.
 
 ## 1.5.1 - 2026-12-16
 
