@@ -1,17 +1,30 @@
 # KLANG - Manual
 
-This manual collects the reference documentation for KLANG: the oscillator
-modes, CLAP polyphonic host parameters, filter classes, the master FX chain
-and every modulation-matrix destination.
+This manual collects the reference documentation for KLANG, following the
+signal flow: the oscillator modes and tuning/noise, filter classes, the
+operating reference for the envelope, sequencer, LFO, voice and amp panels,
+the master FX chain and scope, preset browsing and management, CLAP
+polyphonic host parameters, and every modulation-matrix source and
+destination.
 
 ## Manual Contents
 
 - [Theme and Appearance](#Theme%20and%20Appearance)
+- [Presets and the Preset Browser](#Presets%20and%20the%20Preset%20Browser)
 - [Oscillator Modes](#Oscillator%20Modes)
+- [Oscillator Tuning Bend Range and Noise](#Oscillator%20Tuning%20Bend%20Range%20and%20Noise)
+- [Filter](#Filter)
+- [Filter Mods](#Filter%20Mods)
+- [Envelopes](#Envelopes)
+- [Sequencer](#Sequencer)
+- [LFOs](#LFOs)
+- [Voices Glide and Voice Hold](#Voices%20Glide%20and%20Voice%20Hold)
+- [Amp Section](#Amp%20Section)
+- [Master FX Chain](#Master%20FX%20Chain)
+- [Scope](#Scope)
+- [Modulation Sources](#Modulation%20Sources)
 - [Modulation Matrix Destination Index](#Modulation%20Matrix%20Destination%20Index)
 - [CLAP Polyphonic Host Parameters](#CLAP%20Polyphonic%20Host%20Parameters)
-- [Filter Classes](#Filter%20Classes)
-- [Master FX Chain](#Master%20FX%20Chain)
 
 Each reference entry follows the same structure:
 
@@ -59,7 +72,7 @@ preset:
 | **THEME** | Select the active theme slot (`Dark`, `Terminal`, `Atari`, `Inverse`, optionally `Video`). Each slot has its own colour and monitor settings. |
 | **TEXT + LINES + FILLS** | **HIGHLIGHT** colour picker (RGB/HEX/HSB) for captions, active controls, meters and the KLANG title, plus **HUE / BRIGHTNESS / SATURATION** for normal/dim text, outlines and control/panel fills. **FOLLOW TEXT STYLING** (in the Highlight picker) couples the highlight to that text styling. |
 | **BACKGROUND** | Direct HSB editing of the page background through **HUE / BRIGHTNESS / SATURATION** (no colour picker). |
-| **MONITOR (GPU)** | CRT look for the whole page: global **ON/OFF**, per-theme **CURVATURE**, **SCANLINES** and **GLOW**. |
+| **MONITOR (GPU)** | CRT look for the whole page: global switch (always labelled **On**), per-theme **CURVATURE**, **SCANLINES** and **GLOW**. |
 | **Load / Save / Reset Theme** | Load a theme XML into the selected slot (it becomes the slot's saved default), save the selected slot as `<SlotName>.xml` in `Documents/KLANG/Themes`, or restore the slot's saved default (loaded theme, else built-in factory default). |
 | **VALUE LABELS** | Switch value popups between **Hidden** and **While Dragging**. |
 | **PRESET FOLDER** | **Rescan Folder** refreshes the preset list; **Open Folder** reveals the current preset in `Documents/KLANG/Presets`. |
@@ -125,15 +138,82 @@ clip).
 
 ### MONITOR (GPU)
 
-The optional CRT look applies to the whole editor page. **ON/OFF** is global
-across themes; **CURVATURE** (`0-15%`), **SCANLINES** (`0-100%`) and **GLOW**
-(`0-100%`) are stored per theme.
+The optional CRT look applies to the whole editor page, overlays included.
+The **On** button switches it on or off globally across themes (its state is
+shown by the toggle styling; the label always reads **On**). **CURVATURE**
+(`0-15%`), **SCANLINES** (`0-100%`) and **GLOW** (`0-100%`) are stored per
+theme and are greyed out while the monitor is off.
 
 ### Other Overlay Options
 
 **VALUE LABELS** switches between **Hidden** and **While Dragging** value
 popups for the knobs and sliders. **PRESET FOLDER** provides **Rescan Folder**
-and **Open Folder** for the bank in `Documents/KLANG/Presets`.
+and **Open Folder** for the bank in `Documents/KLANG/Presets`; Open Folder
+reveals the currently selected preset in the file manager (or opens the
+`Presets` folder itself when no preset is selected).
+
+### Dropdowns and Hover Feedback
+
+All list dropdowns (presets, filter type, oscillator model, mod-matrix
+source/destination, IR and the other choice menus) open as theme-coloured
+lists inside the editor, with scrolling, keyboard navigation and the CRT look
+applied. Right-click context menus (such as in the preset browser) are native
+popups that keep the square editor style.
+
+Clickable controls (buttons, toggles, dropdowns, the scope) show a pointing
+hand cursor on hover; knobs and sliders keep the drag cursor and do not
+brighten. An open dropdown keeps its row hover highlight.
+
+## Presets and the Preset Browser
+
+Presets are XML files in `Documents/KLANG/Presets`; subfolders show up as
+folders in the browser. The factory bank is only copied into a completely
+empty preset folder, so an existing bank is never overwritten. Loading a
+preset changes the sound only — it never changes the theme.
+
+### Browsing presets
+
+Click the preset name to open the two-column browser: the left column shows
+the folder tree, the right column shows the contents of the selected folder
+(presets first, then subfolders). Hovering a folder opens it, and clicking a
+preset loads it. The loaded preset is marked and its folder is opened and
+scrolled into view. Click outside, press `Esc`, or click the preset name again
+to close the browser. The list is refreshed on every open, so newly saved
+presets appear without a rescan.
+
+Keyboard: up/down and `Home`/`End` move the highlight, `Left`/`Right` switch
+columns, `Enter` loads, `Esc` closes.
+
+The **<** / **>** buttons step through the presets in browser order (a root
+`Init.xml` first, then folders and files alphabetically). They wrap around at
+both ends and are disabled when there are fewer than two presets. The
+**Undo** / **Redo** buttons next to the preset controls undo and redo
+parameter edits.
+
+### Saving presets
+
+- **Save** overwrites the currently selected preset file without asking. If
+  no preset is selected, it opens **Save As** instead.
+- **Save As** asks for a **FOLDER** and a **NAME**. **New...** adds a
+  subfolder below the selected folder; the folder is created when the preset
+  is saved. The name starts as `<current name> Copy` (or `Preset`). `Enter`
+  accepts, `Esc` cancels.
+- Names may be up to 96 characters long and use letters, numbers, spaces and
+  `_`, `-`, `+` or `&`. Invalid names show an inline error and the dialog
+  stays open.
+
+### Renaming, revealing and deleting
+
+Right-click a preset or folder in the browser for **Rename**, **Show in
+Explorer** and **Delete Preset** / **Delete Folder**.
+
+- **Rename** renames the file or folder in place and asks before overwriting
+  an existing preset; renaming a folder to an existing name is refused.
+- **Show in Explorer** selects the preset in the file manager (or opens the
+  folder itself).
+- **Delete** asks for confirmation and moves the preset or folder to the
+  operating system's trash, not a permanent erase. If the deleted preset was
+  the loaded one, the selection is cleared.
 
 ## Oscillator Modes
 
@@ -1196,170 +1276,35 @@ including settings to try.
 > OSC index 62).
 
 ---
-## Modulation Matrix Destination Index
+## Oscillator Tuning Bend Range and Noise
 
-Jump directly to any destination explanation:
+Below the macro controls, the MACRO OSC panel carries the shared tuning row
+(**Coarse**, **Fine**, **Bend Range**) and the **NOISE** slider with its small
+**FILTER** tilt knob. These controls work the same for the Braids and Plaits
+engines.
 
-**Oscillator Destinations**
+- **Coarse** transposes the oscillator in whole semitones (`-24 … +24`) — use
+  it for octave or interval layers. For continuous detuning use **Fine**
+  (`-100 … +100` cents), e.g. to add gentle beating between layers or to tune
+  KLANG to a sample or another instrument.
+- **Bend Range** sets how far the pitch wheel bends the pitch (default `±2`
+  semitones; `0` turns pitch bend off).
+- **Noise** mixes white noise into the signal before the filter, so the
+  filter shapes the noise together with the oscillator. The **FILTER** knob
+  tilts the noise: negative sounds darker and rumbly, positive brighter and
+  hissier; `0` is balanced. The tilt knob is inactive while Noise is at zero.
 
-| Destination | Destination | Destination |
-|---|---|---|
-| [Osc/Coarse](#Osc%2FCoarse) | [Osc/Fine](#Osc%2FFine) | [Osc/Timbre](#Osc%2FTimbre) |
-| [Osc/Color](#Osc%2FColor) | [Osc/FM](#Osc%2FFM) | [Osc/Harmonics](#Osc%2FHarmonics) |
-| [Osc/Morph](#Osc%2FMorph) | [Osc/Noise](#Osc%2FNoise) | [Osc/Noise Tilt](#Osc%2FNoise%20Tilt) |
-| [Osc/Detune](#Osc%2FDetune) | [Osc/Trigger](#Osc%2FTrigger) | [Osc/Bend Range](#Osc%2FBend%20Range) |
-| [Osc/Plaits Decay](#Osc%2FPlaits%20Decay) | [Osc/LPG Colour](#Osc%2FLPG%20Colour) | [Osc/Level Accent](#Osc%2FLevel%20Accent) |
-| [Osc/FM Att](#Osc%2FFM%20Att) | [Osc/Timbre Att](#Osc%2FTimbre%20Att) | [Osc/Morph Att](#Osc%2FMorph%20Att) |
+**Settings worth trying:** for a breathy attack, Noise `5–15 %` with Tilt
+`+0.3 … +0.6` and a short amp envelope. For wind and drone textures, Noise
+`30–60 %` with the filter opened and Tilt kept in slow motion through the
+matrix (`Osc/Noise Tilt`). For a dark rumble under the note, keep Noise low
+and set Tilt to `-0.5 … -1` so the pitch stays dominant.
 
-**Filter Destinations**
-
-| Destination | Destination | Destination |
-|---|---|---|
-| [Filter/Cutoff](#Filter%2FCutoff) | [Filter/Resonance](#Filter%2FResonance) | [Filter/Drive](#Filter%2FDrive) |
-
-**Envelope Source Destinations**
-
-| Destination | Destination | Destination |
-|---|---|---|
-| [Env/Amp Strength](#Env%2FAmp%20Strength) | [Env/Filter Strength](#Env%2FFilter%20Strength) | [Env/Aux Strength](#Env%2FAux%20Strength) |
-
-**LFO Destinations**
-
-| Destination | Destination | Destination |
-|---|---|---|
-| [LFO/LFO1Rate](#LFO%2FLFO1Rate) | [LFO/LFO2Rate](#LFO%2FLFO2Rate) | [LFO/LFO1Shape](#LFO%2FLFO1Shape) |
-| [LFO/LFO2Shape](#LFO%2FLFO2Shape) | [LFO/LFO1Delay](#LFO%2FLFO1Delay) | [LFO/LFO1Fade](#LFO%2FLFO1Fade) |
-| [LFO/LFO1FadeOut](#LFO%2FLFO1FadeOut) | [LFO/LFO2Delay](#LFO%2FLFO2Delay) | [LFO/LFO2Fade](#LFO%2FLFO2Fade) |
-| [LFO/LFO2FadeOut](#LFO%2FLFO2FadeOut) |  |  |
-
-**Sequencer Destinations**
-
-| Destination | Destination | Destination |
-|---|---|---|
-| [Seq/Notes](#Seq%2FNotes) | [Seq/Pitch](#Seq%2FPitch) | [Seq/Range](#Seq%2FRange) |
-| [Seq/Time](#Seq%2FTime) |  |  |
-
-**Amp Destinations**
-
-| Destination | Destination | Destination |
-|---|---|---|
-| [Amp/Volume](#Amp%2FVolume) | [Amp/Pan](#Amp%2FPan) |  |
-
-**Matrix Destinations**
-
-| Destination | Destination | Destination |
-|---|---|---|
-| [Matrix/MOD1Am](#Matrix%2FMOD1Am) | [Matrix/MOD2Am](#Matrix%2FMOD2Am) | [Matrix/MOD3Am](#Matrix%2FMOD3Am) |
-| [Matrix/MOD4Am](#Matrix%2FMOD4Am) | [Matrix/MOD5Am](#Matrix%2FMOD5Am) | [Matrix/MOD6Am](#Matrix%2FMOD6Am) |
-| [Matrix/MOD7Am](#Matrix%2FMOD7Am) | [Matrix/MOD8Am](#Matrix%2FMOD8Am) | [Matrix/MOD9Am](#Matrix%2FMOD9Am) |
-| [Matrix/MOD10Am](#Matrix%2FMOD10Am) |  |  |
-
-**Tape / Master FX Destinations**
-
-| Destination | Destination | Destination |
-|---|---|---|
-| [Tape/Drive](#Tape%2FDrive) | [Tape/Sat](#Tape%2FSat) | [Tape/Bias](#Tape%2FBias) |
-| [Tape/In](#Tape%2FIn) | [Tape/Out](#Tape%2FOut) | [Tape/Wow Depth](#Tape%2FWow%20Depth) |
-| [Tape/Wow Rate](#Tape%2FWow%20Rate) | [Tape/Wow Var](#Tape%2FWow%20Var) | [Tape/Wow Drift](#Tape%2FWow%20Drift) |
-| [Tape/Flut Depth](#Tape%2FFlut%20Depth) | [Tape/Flut Rate](#Tape%2FFlut%20Rate) |  |
-
-**Envelope ADSR and Trigger Destinations**
-
-| Destination | Destination | Destination |
-|---|---|---|
-| [Env/Amp Atk](#Env%2FAmp%20Atk) | [Env/Amp Dec](#Env%2FAmp%20Dec) | [Env/Amp Sus](#Env%2FAmp%20Sus) |
-| [Env/Amp Rel](#Env%2FAmp%20Rel) | [Env/Amp Trig](#Env%2FAmp%20Trig) | [Env/Filter Atk](#Env%2FFilter%20Atk) |
-| [Env/Filter Dec](#Env%2FFilter%20Dec) | [Env/Filter Sus](#Env%2FFilter%20Sus) | [Env/Filter Rel](#Env%2FFilter%20Rel) |
-| [Env/Filter Trig](#Env%2FFilter%20Trig) | [Env/Aux Atk](#Env%2FAux%20Atk) | [Env/Aux Dec](#Env%2FAux%20Dec) |
-| [Env/Aux Sus](#Env%2FAux%20Sus) | [Env/Aux Rel](#Env%2FAux%20Rel) | [Env/Aux Trig](#Env%2FAux%20Trig) |
-
-**None**
-
-| Destination | Destination | Destination |
-|---|---|---|
-| [None](#None) |  |  |
-
-## CLAP Polyphonic Host Parameters
-
-All parameters below are exposed in the CLAP build with
-`CLAP_PARAM_IS_MODULATABLE` plus `PER_NOTE_ID`, `PER_KEY`, `PER_CHANNEL` and
-`PER_PORT` capability. In Bitwig they therefore appear as **per-voice /
-polyphonically modulatable** parameters and can receive note-addressed
-`CLAP_EVENT_PARAM_MOD` modulation. The same parameters are also available in
-VST3 as regular host parameters, but VST3 host modulation is global
-(monophonic); the per-voice/polyphonic path is CLAP-specific.
-
-| Section | Parameter ID | Host / UI Name |
-|---|---|---|
-| Filter | `cutoff` | [Cutoff](#Filter%2FCutoff) |
-| Filter | `resonance` | [Resonance](#Filter%2FResonance) |
-| Filter | `drive` | [Drive](#Filter%2FDrive) |
-| Filter | `filterAttack` | [Filter Attack](#Env%2FFilter%20Atk) |
-| Filter | `filterDecay` | [Filter Decay](#Env%2FFilter%20Dec) |
-| Filter | `filterSustain` | [Filter Sustain](#Env%2FFilter%20Sus) |
-| Filter | `filterRelease` | [Filter Release](#Env%2FFilter%20Rel) |
-| Amp / Pan | `voiceAmp` | [Voice Amp](#Amp%2FVolume) |
-| Amp / Pan | `pan` | [Pan](#Amp%2FPan) |
-| Oscillator | `harmonics` | [Harmonics](#Osc%2FHarmonics) |
-| Oscillator | `timbre` | [Timbre](#Osc%2FTimbre) |
-| Oscillator | `color` | [Color](#Osc%2FColor) |
-| Oscillator | `morph` | [Morph](#Osc%2FMorph) |
-| Oscillator | `noiseLevel` | [Noise Level](#Osc%2FNoise) |
-| Oscillator | `noiseTilt` | [Noise Tilt](#Osc%2FNoise%20Tilt) |
-| Oscillator | `tuning` | [Tuning](#Osc%2FCoarse) |
-| Oscillator | `fineTuning` | [Fine Tuning](#Osc%2FFine) |
-| Oscillator | `detune` | [Detune](#Osc%2FDetune) |
-| Oscillator | `bendRange` | [Bend Range](#Osc%2FBend%20Range) |
-| Oscillator | `oscFm` | [Osc FM](#Osc%2FFM) |
-| Oscillator | `oscTriggerGate` | [Osc Trigger](#Osc%2FTrigger) |
-| Oscillator | `plaitsDecay` | [Plaits Decay](#Osc%2FPlaits%20Decay) |
-| Oscillator | `plaitsLpgColour` | [Plaits LPG Colour](#Osc%2FLPG%20Colour) |
-| Oscillator | `plaitsLevel` | [Plaits Level / Accent](#Osc%2FLevel%20Accent) |
-| Oscillator | `plaitsFmAmount` | [Plaits FM Att](#Osc%2FFM%20Att) |
-| Oscillator | `plaitsTimbreAmount` | [Plaits Timbre Att](#Osc%2FTimbre%20Att) |
-| Oscillator | `plaitsMorphAmount` | [Plaits Morph Att](#Osc%2FMorph%20Att) |
-| Envelope | `ampAttack` | [Amp Attack](#Env%2FAmp%20Atk) |
-| Envelope | `ampDecay` | [Amp Decay](#Env%2FAmp%20Dec) |
-| Envelope | `ampSustain` | [Amp Sustain](#Env%2FAmp%20Sus) |
-| Envelope | `ampRelease` | [Amp Release](#Env%2FAmp%20Rel) |
-| Envelope | `auxAttack` | [Aux Attack](#Env%2FAux%20Atk) |
-| Envelope | `auxDecay` | [Aux Decay](#Env%2FAux%20Dec) |
-| Envelope | `auxSustain` | [Aux Sustain](#Env%2FAux%20Sus) |
-| Envelope | `auxRelease` | [Aux Release](#Env%2FAux%20Rel) |
-| Envelope | `envAmpStrength` | [Amp Strength](#Env%2FAmp%20Strength) |
-| Envelope | `envFilterStrength` | [Filter Strength](#Env%2FFilter%20Strength) |
-| Envelope | `envAuxStrength` | [Aux Strength](#Env%2FAux%20Strength) |
-| Envelope | `envAmpTrig` | [Amp Env Trig](#Env%2FAmp%20Trig) |
-| Envelope | `envFilterTrig` | [Filter Env Trig](#Env%2FFilter%20Trig) |
-| Envelope | `envAuxTrig` | [Aux Env Trig](#Env%2FAux%20Trig) |
-| LFO 1 | `lfoRate` | [LFO Rate](#LFO%2FLFO1Rate) |
-| LFO 1 | `lfoDelay` | [LFO Delay](#LFO%2FLFO1Delay) |
-| LFO 1 | `lfoFade` | [LFO Fade In](#LFO%2FLFO1Fade) |
-| LFO 1 | `lfoFadeOut` | [LFO Fade Out](#LFO%2FLFO1FadeOut) |
-| LFO 1 | `lfoRound` | [LFO Shape Rounding](#LFO%2FLFO1Shape) |
-| LFO 2 | `lfo2Rate` | [LFO2 Rate](#LFO%2FLFO2Rate) |
-| LFO 2 | `lfo2Delay` | [LFO2 Delay](#LFO%2FLFO2Delay) |
-| LFO 2 | `lfo2Fade` | [LFO2 Fade In](#LFO%2FLFO2Fade) |
-| LFO 2 | `lfo2FadeOut` | [LFO2 Fade Out](#LFO%2FLFO2FadeOut) |
-| LFO 2 | `lfo2Round` | [LFO2 Shape Rounding](#LFO%2FLFO2Shape) |
-| Sequencer | `seqRange` | [Sequencer Range](#Seq%2FRange) |
-| Sequencer | `glideTime` | [Glide Time](#Seq%2FTime) |
-| Sequencer | `seqNotes` | [Seq Notes](#Seq%2FNotes) |
-| Sequencer | `seqPitch` | [Seq Pitch](#Seq%2FPitch) |
-
-**Not polyphonic / not a CLAP per-voice target:** every parameter that is not
-listed in the table above stays a global host parameter. This includes all
-master/FX parameters (Tape, IR, compressor, Master Volume, Amp Volume, Pan
-Spread), matrix slot configuration (`Mod N Enabled` / `Source` / `Dest` /
-`Amount`), envelope mode and curve choices, filter type/subtype choices,
-oscillator model (`shape`), LFO sync/division/mode choices, sequencer step
-configuration, sync/free switches and preset/utility switches. The table above
-is the authoritative list of CLAP polyphonic parameters.
-
-## Filter Classes
+## Filter
 
 KLANG's filter section offers sixteen types drawn from classic analog filter
-families. The type is more than a slope selector: each family has its own
+families; the type is selected with the dropdown at the top of the **FILTER**
+panel. The type is more than a slope selector: each family has its own
 topology, resonance behaviour, level scaling and distortion character.
 Changing the filter type can therefore change loudness, cutoff scaling and
 how the resonance responds even when the knob positions look identical.
@@ -1367,24 +1312,15 @@ how the resonance responds even when the knob positions look identical.
 All filter types share the main controls:
 
 - **Cutoff** (`20 Hz … 20 kHz`, default `70.1 Hz`) and **Resonance**
-  (`0 … 1`) — the resonance range and its character are scaled per model.
+  (`0 … 1`, default `0.425`) — the resonance range and its character are
+  scaled per model.
 - **Drive** (`0 … 100 %`) — pre-gain into the filter up to about `+18 dB`.
   Higher drive pushes the filter core into its own nonlinearity. Drive is also
   available as the internal `Filter/Drive` mod-matrix destination.
-- **Keytrack** (`-1 … +1`, default `1.0`) — tracks the played note when
-  positive, holds the cutoff fixed at `0`, or inverts tracking when negative.
-- **Filter EG Amount** (`-1 … +1`, default `0.5`) and **Velocity to Cutoff**
-  (`-1 … +1`, default `0.27`) — how strongly the filter envelope and note
-  velocity open or close the cutoff.
-- **Filter ADSR**: attack, decay, sustain, release and per-stage curves.
-  The filter envelope is also available as a modulation source.
-- **Filter Mode** — `Poly` gives every voice its own filter instance and
-  per-voice cutoff/modulation response. `Paraphonic` sums all voices into one
-  shared filter (the envelope and amp remain per voice), which is useful for
-  mono/legato basses, classic "one filter, many notes" string-machine sounds
-  and paraphonic sweeps. Switching type or mode fades briefly to avoid clicks.
 
-The second selector next to Drive is context-sensitive; its label and choices
+### The Dropdown Below Drive
+
+The selector below Drive is context-sensitive; its label and choices
 change with the filter type. Only the K35 lowpass and highpass models use the
 `filterSubtype` (`Saturation`) parameter; every other family selects its own
 subtype parameter and ignores `filterSubtype`.
@@ -1405,7 +1341,9 @@ subtype parameter and ignores `filterSubtype`.
 All other models run at host rate; their nonlinear behaviour is part of the
 intended character.
 
-### LP K35
+### Filter Classes
+
+#### LP K35
 
 > **What:** Two-pole (12 dB/oct) Korg-35-style nonlinear lowpass with its own
 > `Saturation` selector.
@@ -1423,7 +1361,7 @@ intended character.
 > for aggressive acid, try resonance around `0.7–0.9`, drive `60–100`,
 > Saturation `Heavy/Extreme`, short filter decay and filter EG amount `0.3–0.5`.
 
-### LP Vintage Ladder
+#### LP Vintage Ladder
 
 > **What:** Four-pole (24 dB) transistor-ladder lowpass with six variants in
 > the `Compensation` selector.
@@ -1442,7 +1380,7 @@ intended character.
 > cutoff `500–1500 Hz` and slow filter envelope; for a classic resonant bass
 > try resonance `0.4–0.7` with a Comp variant and a short filter decay.
 
-### LP OB-Xd 12 dB
+#### LP OB-Xd 12 dB
 
 > **What:** Two-pole Oberheim-SEM-flavoured state-variable lowpass with
 > `Standard` and `Pushed` types.
@@ -1459,7 +1397,7 @@ intended character.
 > `0.3–0.6`, moderate filter envelope; switch to `Pushed` for a more forward
 > resonant character.
 
-### LP OB-Xd 24 dB
+#### LP OB-Xd 24 dB
 
 > **What:** Four-pole OB-Xd lowpass with `6`, `12`, `18`, `24 dB` and
 > `24 dB Legacy` slopes.
@@ -1476,7 +1414,7 @@ intended character.
 > **Details:** Default `24 dB`. For bass use `24 dB` with filter keytrack
 > near `0.5–1.0`; for pads try `12 dB` and a slow envelope.
 
-### LP Diode Ladder
+#### LP Diode Ladder
 
 > **What:** Diode-ladder lowpass with `6`, `12`, `18` or `24 dB` slope.
 >
@@ -1493,7 +1431,7 @@ intended character.
 > short filter envelope; lower Slope options sound more open and less
 > aggressive.
 
-### HP K35
+#### HP K35
 
 > **What:** Two-pole Korg-35-style nonlinear highpass with the same
 > `Saturation` choices as LP K35.
@@ -1510,7 +1448,7 @@ intended character.
 > plucky top-end movement; higher resonance + high drive gives an aggressive
 > resonant edge. It is 2× oversampled like LP K35.
 
-### HP OB-Xd 12 dB
+#### HP OB-Xd 12 dB
 
 > **What:** Two-pole OB-Xd-style highpass with `Standard` and `Pushed` types.
 >
@@ -1527,7 +1465,7 @@ intended character.
 > for subtle cleanup, or higher resonance with an envelope for vocal "oh"
 > shapes.
 
-### BP OB-Xd 12 dB
+#### BP OB-Xd 12 dB
 
 > **What:** Two-pole OB-Xd bandpass.
 >
@@ -1540,7 +1478,7 @@ intended character.
 > **Details:** Default `Standard`. Modulate cutoff with an LFO or envelope for
 > talking/phaser-like sweeps; `Pushed` gives more resonant bite.
 
-### N OB-Xd 12 dB
+#### N OB-Xd 12 dB
 
 > **What:** Two-pole OB-Xd notch filter.
 >
@@ -1554,7 +1492,7 @@ intended character.
 > **Details:** Default `Standard`. Slow LFO sweeps around `0.2–0.5 Hz` give a
 > phaser-like effect; faster envelopes create short hollow "wow" gestures.
 
-### Multi Xpander
+#### Multi Xpander
 
 > **What:** Oberheim Xpander-style multimode filter with 15 modes:
 > `LP1, LP2, LP3, LP4, HP1, HP2, HP3, BP2, BP4, N2, PH3, HP2+LP1,
@@ -1575,7 +1513,7 @@ intended character.
 > `PH3`, `N2+LP1` and `HP3+LP1` with slow modulation; use `LP1–LP4` for more
 > conventional swept-filter tones.
 
-### LP Cascade 24 dB
+#### LP Cascade 24 dB
 
 > **What:** Cytomic Cascade-style 24 dB lowpass (two coupled state-variable
 > filters) with `Standard`, `Driven`, `Compensated` and
@@ -1593,7 +1531,7 @@ intended character.
 > `Driven` with high resonance for resonant percussion/screams, and
 > `Compensated`/`Driven Compensated` for bass-heavy patches.
 
-### HP Cascade 24 dB
+#### HP Cascade 24 dB
 
 > **What:** 24 dB highpass version of the Cascade core with `Standard` and
 > `Driven` variants.
@@ -1608,7 +1546,7 @@ intended character.
 > **Details:** Default `Standard`. Use filter keytrack or envelope amount to
 > make the highpass move with pitch/notes; combine with Drive for more grit.
 
-### BP Cascade 24 dB
+#### BP Cascade 24 dB
 
 > **What:** 24 dB bandpass Cascade with `Standard` and `Driven` variants.
 >
@@ -1621,7 +1559,7 @@ intended character.
 > **Details:** Default `Standard`. Modulate cutoff with an LFO/envelope for
 > vowel-like movement; higher resonance narrows the band.
 
-### N Cascade 24 dB
+#### N Cascade 24 dB
 
 > **What:** 24 dB notch Cascade with `Standard` and `Driven` variants.
 >
@@ -1635,7 +1573,7 @@ intended character.
 > phaser-like sweep; combine with HP/BP variants or parallel dry signal for
 > stronger comb/phase effects.
 
-### Peak Cascade 24 dB
+#### Peak Cascade 24 dB
 
 > **What:** Peak/band-emphasis 24 dB Cascade with `Standard` and `Driven`
 > variants.
@@ -1650,7 +1588,7 @@ intended character.
 > **Details:** Default `Standard`. Try moderate resonance with keytrack for
 > note-dependent emphasis, or an LFO on cutoff for a wah-like peak.
 
-### AP Cascade 24 dB
+#### AP Cascade 24 dB
 
 > **What:** Allpass 24 dB Cascade with `Standard` and `Driven` variants.
 >
@@ -1666,7 +1604,7 @@ intended character.
 > moving phase notches when summed with the dry signal; pair with delay or
 > modulation for richer movement.
 
-### Filter quick map
+#### Filter quick map
 
 | Want | Try |
 |---|---|
@@ -1682,6 +1620,248 @@ intended character.
 
 ---
 
+## Filter Mods
+
+The **FILTER MODS** panel controls how the cutoff moves from note to note:
+the **Poly/Paraphonic** switch at the top, then **EG AMOUNT**, **LFO1
+AMOUNT**, **VELOCITY AMOUNT** and **KEYTRACK**. All amount knobs are bipolar,
+so negative values invert their source.
+
+- **Keytrack** lets the cutoff follow the played note. Positive values keep
+  the filter colour consistent across the keyboard, `0` holds the cutoff
+  fixed, negative values invert the tracking.
+- **Filter EG Amount** sets how strongly the filter envelope opens or closes
+  the cutoff — the main control for plucks, basses and filter sweeps. The
+  envelope itself is edited in the [Envelopes](#Envelopes) panel.
+- **Velocity Amount** makes harder notes open the filter more, for expressive
+  dynamics; negative values do the opposite.
+- **LFO1 Amount** adds direct LFO1 movement to the cutoff. LFO2 reaches the
+  cutoff through the modulation matrix (`LFO/LFO2` → `Filter/Cutoff`).
+- **Filter Mode:** **Poly** gives every voice its own filter, so each note
+  has its own cutoff response. **Paraphonic** routes all voices through one
+  shared filter (while envelopes and amp stay per voice) — good for mono or
+  legato basses, "one filter, many notes" string-machine sounds and wide
+  paraphonic sweeps. Switching filter type or mode fades briefly to avoid
+  clicks.
+
+**Settings worth trying:** for a pluck, Filter EG Amount `0.3–0.5` with a
+short filter decay and `0 %` sustain. For acid, push resonance to `0.7–0.9`
+and use a short filter envelope. For filter wobble, LFO1 Amount `10–30` with
+a slow triangle LFO. For a smooth legato bass, try Paraphonic mode.
+
+## Envelopes
+
+KLANG has three ADSR envelopes. Each shapes a note over time with **Attack**
+(time to reach peak), **Decay** (time to fall to the sustain level),
+**Sustain** (level held while the note is held) and **Release** (fade after
+the note is released).
+
+| Envelope | Panel | What it controls |
+|---|---|---|
+| **Amp** | **AMP ENVELOPE** (title switch to Sequencer) | Voice volume — always shapes every note |
+| **Filter** | **FILTER ENVELOPE** (title switch to Aux) | Cutoff, via **Filter EG Amount** in FILTER MODS |
+| **Aux** | **AUX ENVELOPE** (behind the FILTER ENVELOPE title) | Nothing directly — a free envelope for the modulation matrix (`Env/ENV AUX`) |
+
+The panel title switches between the Amp/Sequencer and Filter/Aux panels, so
+all three envelopes are one click away.
+
+### Curves and envelope modes
+
+Each stage has a small curve control (**Linear**, **Curve Up**, **Curve Down**)
+that bends how the stage reaches its target. The default `Linear` is fine for
+most sounds; use curves when a stage feels too mechanical.
+
+Each envelope also has an **Env Mode**:
+
+- **Analog** (default) follows each stage with a rounded, exponential-like
+  curve and feels more played; **Digital** moves more evenly and predictably.
+- **Fast** covers the normal range of a few milliseconds up to about half a
+  minute. **Slow** stretches the same sliders much further (up to roughly two
+  minutes), which is useful for long pads and ambient gestures.
+
+### Retriggering and modulation
+
+- The sustain pedal (CC 64) holds notes and keeps the envelopes in their held
+  stage until the pedal is released.
+- The `Env/Amp Trig`, `Env/Filter Trig` and `Env/Aux Trig` matrix destinations
+  retrigger an envelope on a rising edge — e.g. an LFO can retrigger the amp
+  envelope rhythmically without new notes.
+- Envelopes do not respond to velocity or key by themselves. Velocity reaches
+  the filter through **Velocity Amount** and loudness through **Vel > Amp**;
+  the played note reaches the cutoff through **Keytrack**. Stage times can be
+  modulated via the matrix (`Env/... Atk/Dec/Sus/Rel`), and `Env/... Strength`
+  scales an envelope when it is used as a matrix source.
+
+**Settings worth trying:**
+
+- **Pluck:** Filter Attack at minimum, Decay `0.2–0.5 s`, Sustain `0 %`;
+  Amp Decay a little shorter than the filter decay so the note dies before
+  the brightness does.
+- **Pad:** Amp Attack `0.5–2 s`, Sustain `70–100 %`, Release `1–4 s`; try
+  **Analog Slow** for very long, blooming fades.
+- **Percussion:** Amp Attack at minimum, Decay `0.05–0.3 s`, Sustain `0 %`,
+  short Release.
+- **Slow auxiliary sweep:** Aux Attack/Decay in the seconds range, Sustain
+  mid-level, routed with `Env/ENV AUX` to `Osc/Timbre` or `Filter/Cutoff` — a
+  second, independent slow movement layer on top of the main envelopes.
+
+## Sequencer
+
+The **SEQUENCER** panel is behind the **AMP ENVELOPE** title — click the title
+to switch panels and back. It is a simple forward-running 5-step sequencer
+that can modulate any parameter or play short melodic patterns.
+
+- Drag the five step faders (`0 … 100 %`) to set the values. The running
+  light shows the current step; click a step light to switch that step on or
+  off.
+- **Range** sets the last step of the loop (`1 … 5`). Disabled steps inside
+  the loop are skipped, and switching off the last step shortens the loop.
+- With **Sync** off, **Rate** sets the speed in Hz and the sequencer runs
+  independently of the host transport. With **Sync** on, the Rate knob
+  becomes **Division**; the sequencer follows the host tempo, starts and stops
+  with the transport and resets to step 1 on playback start.
+
+The current step value is available as the modulation source `Seq/SEQ` and
+can be routed to any destination — cutoff, timbre, pan, tape drive and so on.
+
+Special case: route `Seq/SEQ T` to **Seq/Notes** or **Seq/Pitch** and the
+sequencer plays actual transposed notes instead of a continuous modulation
+value. The root is the last MIDI note you played; a step value of `50 %` is
+the root, lower steps play below it and higher steps above it (about ±2
+octaves at `100 %` amount). Each step advance starts the next note, so keep
+the amp release short for clear steps. Stopping the transport while synced,
+or removing the routing, releases the playing note.
+
+`Seq/Range` adds to the Range knob, and `Seq/Time` scales the glide time (see
+the destination entries).
+
+**Settings worth trying:**
+
+- **Filter pattern:** steps `20 / 80 / 40 / 100 / 60 %`, `Seq/SEQ` →
+  `Filter/Cutoff` at `30–60 %` amount, synced `1/8` or free `4–8 Hz`.
+- **Melodic loop:** `Seq/SEQ T` → `Seq/Pitch` at `100 %` with steps around
+  `50 %` (e.g. `50 / 58 / 67 / 75 / 62 %`), Range 4, synced `1/4`; shorten the
+  amp release so each step speaks as its own note.
+- **Evolving length:** modulate `Seq/Range` with a slow LFO so the loop
+  breathes between two and five steps.
+
+## LFOs
+
+KLANG has two identical LFOs, **LFO1** and **LFO2**, switched with the
+**LFO1 / LFO2** title. Their output is bipolar and can drive any modulation
+matrix destination, or go directly to the filter (**LFO1 Amount** in FILTER
+MODS) and the amp (**LFO1 > Amp** in the AMP panel). Typical roles: one LFO
+for vibrato, the other for slow filter movement or tremolo.
+
+### Shape, rate and timing
+
+- **Shape:** **Sine** (smooth), **Saw up** / **Saw down** (rising/falling
+  ramps), **Triangle**, **Pulse** (high first half, low second half), **S&H**
+  (a new random value each cycle, held) and **Random Smooth** (random targets
+  reached smoothly).
+- The small slider under Shape depends on the shape: for Saw and Triangle it
+  bends the ramp (**Curve**, positive earlier, negative later); for Pulse and
+  S&H it rounds the edges (**Rounding**, from sharp to smooth). Sine and
+  Random Smooth leave it inactive.
+- **Rate** is free in Hz, or **Synced** to host tempo via the division knob.
+- **Free** lets the LFO run continuously, independent of notes and the
+  transport; it ignores Delay and fades. Without Free the LFO restarts with
+  each note.
+- **Mono LFO** (off by default = Poly): off means every voice has its own
+  LFO restarted at each note-on; on means one shared LFO drives all voices
+  and fades out when the last key is released.
+- **Delay** waits after note-on before the LFO starts, **Fade In** ramps it
+  up from zero and **Fade Out** fades it out when a voice or the last key is
+  released. This is how you get vibrato that grows into held notes.
+
+### Routing
+
+- Directly to the cutoff: **LFO1 Amount** in FILTER MODS; LFO2 uses the
+  matrix (`LFO/LFO2` → `Filter/Cutoff`).
+- Directly to the volume: **LFO1 > Amp** in the AMP panel (tremolo/gating);
+  LFO2 via the `LFO2 to Amp` host parameter.
+- Through the matrix: `LFO/LFO1` and `LFO/LFO2` are the full-rate sources;
+  `/2` and `/4` copies run slower with the same shape and fades.
+- The LFOs can also be modulated: `LFO/LFO1Rate` / `LFO/LFO2Rate` change the
+  rate, and `LFO/LFO1Shape` / `LFO/LFO2Shape` bend the curve or rounding.
+
+**Settings worth trying:**
+
+- **Delayed vibrato:** Sine → `Osc/Fine` at a small amount, Delay
+  `0.3–0.8 s`, Fade In `0.5–1.5 s`, Poly mode — vibrato grows into held
+  notes only.
+- **Filter wobble:** Triangle or Sine at `0.1–1 Hz`, FILTER MODS **LFO1
+  Amount** `10–30`; **Mono LFO** for a shared classic sweep, or Poly/Free for
+  drifting per-voice movement.
+- **Tempo-locked gating:** Pulse shape, Synced `1/4`, Rounding mid-way,
+  routed `LFO/LFO1` → `Amp/Volume` or `Env/Amp Trig`.
+- **Random timbre per note:** S&H or Random Smooth in Poly mode →
+  `Osc/Timbre` or `Osc/Color` at modest amounts; the `/4` copy evolves more
+  slowly across a chord.
+
+## Voices Glide and Voice Hold
+
+The **VOICES** panel (with the **GLIDE** row at its foot) and the **VOICE
+HOLD** row control polyphony, unison stacking and pitch transitions.
+
+- **Voices** (`1 … 24`) sets how many voices can sound at once.
+- **Unison** stacks several voices per note (up to 8, limited by Voices) for
+  a thicker sound; **Detune** spreads the stack in cents, and **Pan Spread**
+  distributes the voices across the stereo field. Each stack member is
+  levelled down so louder stacks do not simply get louder.
+- **Voice Phase:** **Free** lets the oscillators keep running between notes,
+  so successive notes can start at different phases (organic, warm). **Retrigger**
+  fires a fresh start on every note-on, so percussive and phase-critical
+  models speak consistently.
+- **Steal Mode** decides what happens when a new note needs a voice that is
+  still sounding: **Current** continues from the current envelope level for
+  smooth, legato-like transitions; **Retrigger** fades the old note out
+  briefly and starts the new note fresh, so every attack is fully audible.
+- **Glide** slides the pitch from the previous note to the new one over the
+  **Glide Time**. It happens on overlapping notes by default; switch
+  **Always** on to glide on every note. With Glide off (or time `0`), notes
+  start at pitch.
+- **Latch** (Voice Hold) holds notes after you release the keys, so you can
+  build chords and drones hands-free. While keys are still held, new notes add
+  to the chord; after all keys are released, the next note starts a new chord.
+  Turning Latch off releases the held notes; **Kill** releases all latched
+  notes immediately while leaving the Latch switch on.
+
+**Settings worth trying:**
+
+- **Supersaw pad:** Voices `12–24`, Unison `5–7`, Detune `15–30` cents, Pan
+  Spread `0.4–0.8`, Voice Phase Free.
+- **Mono bass:** Glide on with Always on, Glide Time `0.05–0.15 s`, Steal
+  Mode Current, Paraphonic filter — sliding, click-free note changes.
+- **Drone / cluster:** Latch on, play a chord and let go, add more notes on
+  top, then use Kill to release everything at once.
+
+## Amp Section
+
+The **AMP** panel holds **Vel > Amp**, **LFO1 > Amp** and **Volume**. Note
+that **Volume** here is the input gain into the master FX chain (above `1.0`
+it adds soft saturation — see [Amp Volume (pre-stage)](#Amp%20Volume%20%28pre-stage%29)),
+while the final output level is the **Master** volume in the header. The
+per-voice level is **Voice Amp** (`Amp/Volume` in the matrix or the host
+parameter).
+
+- **Vel > Amp** sets how much playing velocity affects loudness. `1.0` (default)
+  plays soft notes quieter, `0` keeps every note equally loud, and a negative
+  value reverses the response.
+- **LFO1 > Amp** adds the LFO1 level to the voice volume for tremolo:
+  a slow sine at `20–40 %` gives gentle tremolo, higher amounts or a pulse
+  shape gate the voice. LFO2 does the same through the `LFO2 to Amp` host
+  parameter.
+- There is no pan knob here: stereo placement comes from **Pan Spread** in
+  the VOICES panel, the `Amp/Pan` matrix destination, or the host **Pan**
+  parameter.
+
+**Settings worth trying:** Vel > Amp `0` for pads and sequences that should
+stay at an even level regardless of playing velocity; Vel > Amp `1` with a
+short LFO1 > Amp pulse for gated, velocity-accented plucks. For extra density,
+raise **Volume** to `1.2–1.5` so the master FX chain is driven a little
+harder, and correct the final level with Master.
+
 ## Master FX Chain
 
 The master FX chain processes the complete voice mix in this order:
@@ -1693,6 +1873,25 @@ switch (`ER`, `COMP`, `TAPE`). The output meter reads the final post-master
 level. Factory presets include the chain with the master switch on (only
 `Chip Cymbals` ships with it off); use the **Master FX** switch to bypass or
 re-enable the whole chain.
+
+### Operating the Chain
+
+In the title bar, the switch left of **ER / COMP / TAPE** toggles the whole
+chain (**Master FX**), and each word toggles its own stage (early reflections,
+compressor, tape). Clicking **FX:** opens the **MASTER FX CHAIN** overlay with
+the same switches and every knob of the chain; the overlay switches mirror
+the title-bar ones.
+
+While the Master FX switch is off, the whole chain is dimmed and nothing is
+processed. A stage that is switched off is skipped entirely (the IR stage is
+also skipped while its Mix is `0`), no matter what its knobs say. All
+parameters remain stored with the preset and automatable while bypassed.
+
+The IR selector in the overlay currently offers a single placeholder entry,
+**Studio B Close** — use the IR shaping knobs to adjust the room. For the
+tape Wow/Flutter, each section has its own **Sync** switch to lock its rate to
+the host tempo; **IPS SPEED** chooses the tape-speed colouration (Off, 30 IPS
+or 15 IPS).
 
 ### Amp Volume (pre-stage)
 
@@ -1833,6 +2032,199 @@ re-enable the whole chain.
 | Drifting ambient | Wow `0.25`, Variance `0.4`, Drift `0.3`, Wow sync on, IR `30 %`, slow comp attack |
 
 ---
+
+## Scope
+
+The **SCOPE** panel shows the waveform of one voice. A switch in its title
+line (or clicking the waveform itself) cycles through **PRE / POST / LFO**:
+
+- **PRE** is the oscillator output (including the noise mix) before the
+  filter; **POST** is the same voice after the filter. Comparing the two is
+  the easiest way to see what cutoff, resonance, drive and the filter envelope
+  are doing.
+- **LFO** shows the currently selected LFO tab (LFO1 or LFO2), including its
+  delay and fade shaping.
+
+In Poly mode the scope follows the most recently triggered voice. Before the
+first note arrives it shows a short greeting once, then stays empty until a
+note plays.
+
+## Modulation Sources
+
+The modulation matrix has ten slots (shown in two pages of five; the `+`
+button reveals the next slot). Each slot has an enable switch, a **Source**
+dropdown, a **Destination** dropdown and an **Amount** knob (`-100 … +100 %`;
+negative values invert the modulation, double-click resets to `0`). A slot's
+amount can itself be modulated with a `Matrix/MODnAm` destination.
+
+Sources are grouped by section in the dropdown. In short:
+
+| Source | What it gives you |
+|---|---|
+| `Ctrl/AT` | Channel aftertouch |
+| `Ctrl/BendW` | Pitch-wheel position (independent of the Bend Range knob) |
+| `Ctrl/MODW` | Mod wheel (CC 1) |
+| `Ctrl/VEL` | Note velocity, per voice |
+| `Env/ENV Amp`, `Env/ENV Filter`, `Env/ENV AUX` | The three envelope levels, each scaled by its **Strength** control |
+| `LFO/LFO1`, `LFO/LFO2` | The two LFOs; `/2` and `/4` copies run at half and quarter rate |
+| `Rand/RAND+-`, `Rand/RAND+` | A random value drawn once per note (bipolar or unipolar) |
+| `Seq/SEQ` | Current sequencer step value |
+| `Seq/SEQ T` | Plays transposed notes when routed to `Seq/Notes` or `Seq/Pitch` (see [Sequencer](#Sequencer)) |
+| `None` | Slot inactive |
+
+## Modulation Matrix Destination Index
+
+Jump directly to any destination explanation:
+
+**Oscillator Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Osc/Coarse](#Osc%2FCoarse) | [Osc/Fine](#Osc%2FFine) | [Osc/Timbre](#Osc%2FTimbre) |
+| [Osc/Color](#Osc%2FColor) | [Osc/FM](#Osc%2FFM) | [Osc/Harmonics](#Osc%2FHarmonics) |
+| [Osc/Morph](#Osc%2FMorph) | [Osc/Noise](#Osc%2FNoise) | [Osc/Noise Tilt](#Osc%2FNoise%20Tilt) |
+| [Osc/Detune](#Osc%2FDetune) | [Osc/Trigger](#Osc%2FTrigger) | [Osc/Bend Range](#Osc%2FBend%20Range) |
+| [Osc/Plaits Decay](#Osc%2FPlaits%20Decay) | [Osc/LPG Colour](#Osc%2FLPG%20Colour) | [Osc/Level Accent](#Osc%2FLevel%20Accent) |
+| [Osc/FM Att](#Osc%2FFM%20Att) | [Osc/Timbre Att](#Osc%2FTimbre%20Att) | [Osc/Morph Att](#Osc%2FMorph%20Att) |
+
+**Filter Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Filter/Cutoff](#Filter%2FCutoff) | [Filter/Resonance](#Filter%2FResonance) | [Filter/Drive](#Filter%2FDrive) |
+
+**Envelope Source Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Env/Amp Strength](#Env%2FAmp%20Strength) | [Env/Filter Strength](#Env%2FFilter%20Strength) | [Env/Aux Strength](#Env%2FAux%20Strength) |
+
+**LFO Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [LFO/LFO1Rate](#LFO%2FLFO1Rate) | [LFO/LFO2Rate](#LFO%2FLFO2Rate) | [LFO/LFO1Shape](#LFO%2FLFO1Shape) |
+| [LFO/LFO2Shape](#LFO%2FLFO2Shape) | [LFO/LFO1Delay](#LFO%2FLFO1Delay) | [LFO/LFO1Fade](#LFO%2FLFO1Fade) |
+| [LFO/LFO1FadeOut](#LFO%2FLFO1FadeOut) | [LFO/LFO2Delay](#LFO%2FLFO2Delay) | [LFO/LFO2Fade](#LFO%2FLFO2Fade) |
+| [LFO/LFO2FadeOut](#LFO%2FLFO2FadeOut) |  |  |
+
+**Sequencer Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Seq/Notes](#Seq%2FNotes) | [Seq/Pitch](#Seq%2FPitch) | [Seq/Range](#Seq%2FRange) |
+| [Seq/Time](#Seq%2FTime) |  |  |
+
+**Amp Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Amp/Volume](#Amp%2FVolume) | [Amp/Pan](#Amp%2FPan) |  |
+
+**Matrix Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Matrix/MOD1Am](#Matrix%2FMOD1Am) | [Matrix/MOD2Am](#Matrix%2FMOD2Am) | [Matrix/MOD3Am](#Matrix%2FMOD3Am) |
+| [Matrix/MOD4Am](#Matrix%2FMOD4Am) | [Matrix/MOD5Am](#Matrix%2FMOD5Am) | [Matrix/MOD6Am](#Matrix%2FMOD6Am) |
+| [Matrix/MOD7Am](#Matrix%2FMOD7Am) | [Matrix/MOD8Am](#Matrix%2FMOD8Am) | [Matrix/MOD9Am](#Matrix%2FMOD9Am) |
+| [Matrix/MOD10Am](#Matrix%2FMOD10Am) |  |  |
+
+**Tape / Master FX Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Tape/Drive](#Tape%2FDrive) | [Tape/Sat](#Tape%2FSat) | [Tape/Bias](#Tape%2FBias) |
+| [Tape/In](#Tape%2FIn) | [Tape/Out](#Tape%2FOut) | [Tape/Wow Depth](#Tape%2FWow%20Depth) |
+| [Tape/Wow Rate](#Tape%2FWow%20Rate) | [Tape/Wow Var](#Tape%2FWow%20Var) | [Tape/Wow Drift](#Tape%2FWow%20Drift) |
+| [Tape/Flut Depth](#Tape%2FFlut%20Depth) | [Tape/Flut Rate](#Tape%2FFlut%20Rate) |  |
+
+**Envelope ADSR and Trigger Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Env/Amp Atk](#Env%2FAmp%20Atk) | [Env/Amp Dec](#Env%2FAmp%20Dec) | [Env/Amp Sus](#Env%2FAmp%20Sus) |
+| [Env/Amp Rel](#Env%2FAmp%20Rel) | [Env/Amp Trig](#Env%2FAmp%20Trig) | [Env/Filter Atk](#Env%2FFilter%20Atk) |
+| [Env/Filter Dec](#Env%2FFilter%20Dec) | [Env/Filter Sus](#Env%2FFilter%20Sus) | [Env/Filter Rel](#Env%2FFilter%20Rel) |
+| [Env/Filter Trig](#Env%2FFilter%20Trig) | [Env/Aux Atk](#Env%2FAux%20Atk) | [Env/Aux Dec](#Env%2FAux%20Dec) |
+| [Env/Aux Sus](#Env%2FAux%20Sus) | [Env/Aux Rel](#Env%2FAux%20Rel) | [Env/Aux Trig](#Env%2FAux%20Trig) |
+
+## CLAP Polyphonic Host Parameters
+
+All parameters below are exposed in the CLAP build with
+`CLAP_PARAM_IS_MODULATABLE` plus `PER_NOTE_ID`, `PER_KEY`, `PER_CHANNEL` and
+`PER_PORT` capability. In Bitwig they therefore appear as **per-voice /
+polyphonically modulatable** parameters and can receive note-addressed
+`CLAP_EVENT_PARAM_MOD` modulation. The same parameters are also available in
+VST3 as regular host parameters, but VST3 host modulation is global
+(monophonic); the per-voice/polyphonic path is CLAP-specific.
+
+| Section | Parameter ID | Host / UI Name |
+|---|---|---|
+| Filter | `cutoff` | [Cutoff](#Filter%2FCutoff) |
+| Filter | `resonance` | [Resonance](#Filter%2FResonance) |
+| Filter | `drive` | [Drive](#Filter%2FDrive) |
+| Filter | `filterAttack` | [Filter Attack](#Env%2FFilter%20Atk) |
+| Filter | `filterDecay` | [Filter Decay](#Env%2FFilter%20Dec) |
+| Filter | `filterSustain` | [Filter Sustain](#Env%2FFilter%20Sus) |
+| Filter | `filterRelease` | [Filter Release](#Env%2FFilter%20Rel) |
+| Amp / Pan | `voiceAmp` | [Voice Amp](#Amp%2FVolume) |
+| Amp / Pan | `pan` | [Pan](#Amp%2FPan) |
+| Oscillator | `harmonics` | [Harmonics](#Osc%2FHarmonics) |
+| Oscillator | `timbre` | [Timbre](#Osc%2FTimbre) |
+| Oscillator | `color` | [Color](#Osc%2FColor) |
+| Oscillator | `morph` | [Morph](#Osc%2FMorph) |
+| Oscillator | `noiseLevel` | [Noise Level](#Osc%2FNoise) |
+| Oscillator | `noiseTilt` | [Noise Tilt](#Osc%2FNoise%20Tilt) |
+| Oscillator | `tuning` | [Tuning](#Osc%2FCoarse) |
+| Oscillator | `fineTuning` | [Fine Tuning](#Osc%2FFine) |
+| Oscillator | `detune` | [Detune](#Osc%2FDetune) |
+| Oscillator | `bendRange` | [Bend Range](#Osc%2FBend%20Range) |
+| Oscillator | `oscFm` | [Osc FM](#Osc%2FFM) |
+| Oscillator | `oscTriggerGate` | [Osc Trigger](#Osc%2FTrigger) |
+| Oscillator | `plaitsDecay` | [Plaits Decay](#Osc%2FPlaits%20Decay) |
+| Oscillator | `plaitsLpgColour` | [Plaits LPG Colour](#Osc%2FLPG%20Colour) |
+| Oscillator | `plaitsLevel` | [Plaits Level / Accent](#Osc%2FLevel%20Accent) |
+| Oscillator | `plaitsFmAmount` | [Plaits FM Att](#Osc%2FFM%20Att) |
+| Oscillator | `plaitsTimbreAmount` | [Plaits Timbre Att](#Osc%2FTimbre%20Att) |
+| Oscillator | `plaitsMorphAmount` | [Plaits Morph Att](#Osc%2FMorph%20Att) |
+| Envelope | `ampAttack` | [Amp Attack](#Env%2FAmp%20Atk) |
+| Envelope | `ampDecay` | [Amp Decay](#Env%2FAmp%20Dec) |
+| Envelope | `ampSustain` | [Amp Sustain](#Env%2FAmp%20Sus) |
+| Envelope | `ampRelease` | [Amp Release](#Env%2FAmp%20Rel) |
+| Envelope | `auxAttack` | [Aux Attack](#Env%2FAux%20Atk) |
+| Envelope | `auxDecay` | [Aux Decay](#Env%2FAux%20Dec) |
+| Envelope | `auxSustain` | [Aux Sustain](#Env%2FAux%20Sus) |
+| Envelope | `auxRelease` | [Aux Release](#Env%2FAux%20Rel) |
+| Envelope | `envAmpStrength` | [Amp Strength](#Env%2FAmp%20Strength) |
+| Envelope | `envFilterStrength` | [Filter Strength](#Env%2FFilter%20Strength) |
+| Envelope | `envAuxStrength` | [Aux Strength](#Env%2FAux%20Strength) |
+| Envelope | `envAmpTrig` | [Amp Env Trig](#Env%2FAmp%20Trig) |
+| Envelope | `envFilterTrig` | [Filter Env Trig](#Env%2FFilter%20Trig) |
+| Envelope | `envAuxTrig` | [Aux Env Trig](#Env%2FAux%20Trig) |
+| LFO 1 | `lfoRate` | [LFO Rate](#LFO%2FLFO1Rate) |
+| LFO 1 | `lfoDelay` | [LFO Delay](#LFO%2FLFO1Delay) |
+| LFO 1 | `lfoFade` | [LFO Fade In](#LFO%2FLFO1Fade) |
+| LFO 1 | `lfoFadeOut` | [LFO Fade Out](#LFO%2FLFO1FadeOut) |
+| LFO 1 | `lfoRound` | [LFO Shape Rounding](#LFO%2FLFO1Shape) |
+| LFO 2 | `lfo2Rate` | [LFO2 Rate](#LFO%2FLFO2Rate) |
+| LFO 2 | `lfo2Delay` | [LFO2 Delay](#LFO%2FLFO2Delay) |
+| LFO 2 | `lfo2Fade` | [LFO2 Fade In](#LFO%2FLFO2Fade) |
+| LFO 2 | `lfo2FadeOut` | [LFO2 Fade Out](#LFO%2FLFO2FadeOut) |
+| LFO 2 | `lfo2Round` | [LFO2 Shape Rounding](#LFO%2FLFO2Shape) |
+| Sequencer | `seqRange` | [Sequencer Range](#Seq%2FRange) |
+| Sequencer | `glideTime` | [Glide Time](#Seq%2FTime) |
+| Sequencer | `seqNotes` | [Seq Notes](#Seq%2FNotes) |
+| Sequencer | `seqPitch` | [Seq Pitch](#Seq%2FPitch) |
+
+**Not polyphonic / not a CLAP per-voice target:** every parameter that is not
+listed in the table above stays a global host parameter. This includes all
+master/FX parameters (Tape, IR, compressor, Master Volume, Amp Volume, Pan
+Spread), matrix slot configuration (`Mod N Enabled` / `Source` / `Dest` /
+`Amount`), envelope mode and curve choices, filter type/subtype choices,
+oscillator model (`shape`), LFO sync/division/mode choices, sequencer step
+configuration, sync/free switches and preset/utility switches. The table above
+is the authoritative list of CLAP polyphonic parameters.
 
 ## Conventions
 
@@ -2303,8 +2695,11 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > movement, and rate modulation from a second LFO.
 >
 > **Details:** Host parameter `LFO Rate` spans `0.01 … 50 Hz` with a skewed
-> response centred near `1 Hz`. In mono mode the LFO rate is global; in poly mode
-> it follows the voice.
+> response centred near `1 Hz`. The modulation maps through that full range:
+> `+100 %` reaches `50 Hz`, `−100 %` the `0.01 Hz` minimum, `0 %` leaves the
+> knob value; with tempo sync on, the same offsets scale the synced rate
+> within those bounds. In mono mode the LFO rate is global; in poly mode it
+> follows the voice. See [LFOs](#LFOs).
 
 ---
 
@@ -2332,8 +2727,11 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > **Use:** Evolving waveform character, soft versus hard-edged modulation, and
 > adding movement to otherwise static shapes.
 >
-> **Details:** Host parameter `LFO Shape Rounding` (`0 … 1`). The exact audible
-> effect depends on the selected LFO shape.
+> **Details:** Host parameter `LFO Shape Rounding` (`0 … 1`). The modulation
+> offsets both the Rounding and the Curve parameter (each clamped to its own
+> range), so with Saw/Triangle shapes it bends the curve and with Pulse/S&H
+> it changes the rounding; with Sine/Random Smooth neither applies. See
+> [LFOs](#LFOs).
 
 ---
 
@@ -2345,7 +2743,9 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Independent waveform character changes for the second LFO.
 >
-> **Details:** Host parameter `LFO2 Shape Rounding` (`0 … 1`).
+> **Details:** Host parameter `LFO2 Shape Rounding` (`0 … 1`). Like
+> `LFO/LFO1Shape`, the modulation offsets both Rounding and Curve, each
+> clamped to its range. See [LFOs](#LFOs).
 
 ---
 
@@ -2465,7 +2865,9 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Details:** Host parameter `Seq Notes` is bipolar `-1 … +1`. The sequencer
 > step values themselves remain unchanged; this destination offsets the note
-> selection.
+> selection. Exception: with source `Seq/SEQ T`, this destination plays
+> transposed notes instead of offsetting continuously — see
+> [Sequencer](#Sequencer).
 
 ---
 
@@ -2481,7 +2883,10 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > **Use:** Pitch slides, sequence transposition, vibrato-like movement on
 > sequenced notes, and expressive bends.
 >
-> **Details:** Host parameter `Seq Pitch` is bipolar `-1 … +1`.
+> **Details:** Host parameter `Seq Pitch` is bipolar `-1 … +1`. With source
+> `Seq/SEQ T` this destination plays transposed notes (step advance starts a
+> new note from the last played root note) instead of a continuous pitch
+> offset — see [Sequencer](#Sequencer).
 
 ---
 
