@@ -71,6 +71,12 @@ public:
     // Surge shapes: 0 = curve up, 1 = linear, 2 = curve down.
     void setShapes(int attack, int decay, int release)
     {
+        // Early-out: processBlock calls this for every voice of every
+        // block; with unchanged choices the writes below would be no-ops.
+        if (attackShape == attack && decayShape == decay
+            && releaseShape == release)
+            return;
+
         attackShape = juce::jlimit(0, 2, attack);
         decayShape = juce::jlimit(0, 2, decay);
         releaseShape = juce::jlimit(0, 2, release);
@@ -1071,6 +1077,14 @@ private:
 
     struct CachedParameters
     {
+        // Mod-matrix slot parameters (source/dest/amount/enabled for the
+        // 10 slots), cached like the single parameters so the per-block
+        // read does not run 40 string-table lookups.
+        std::array<std::atomic<float>*, 10> p_modSource{};
+        std::array<std::atomic<float>*, 10> p_modDest{};
+        std::array<std::atomic<float>*, 10> p_modAmount{};
+        std::array<std::atomic<float>*, 10> p_modEnabled{};
+
         std::atomic<float>* p_ampAttack = nullptr;
         std::atomic<float>* p_ampAttackCurve = nullptr;
         std::atomic<float>* p_ampDecay = nullptr;
@@ -1193,6 +1207,24 @@ private:
     std::array<std::atomic<float>*, 5> seqStepParams{};
     std::array<std::atomic<float>*, 5> seqStepOnParams{};
     void cacheParameterPointers();
+
+    // Immutable parameter metadata cached once in cacheParameterPointers();
+    // the per-block lookups would otherwise run string-table searches.
+    juce::NormalisableRange<float> lfoRateRange;
+    juce::NormalisableRange<float> lfo2RateRange;
+    juce::RangedAudioParameter* cachedCutoffParam = nullptr;
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    juce::NormalisableRange<float> clapFilterAttackRange;
+    juce::NormalisableRange<float> clapFilterDecayRange;
+    juce::NormalisableRange<float> clapFilterReleaseRange;
+    juce::NormalisableRange<float> clapAmpAttackRange;
+    juce::NormalisableRange<float> clapAmpDecayRange;
+    juce::NormalisableRange<float> clapAmpReleaseRange;
+    juce::NormalisableRange<float> clapAuxAttackRange;
+    juce::NormalisableRange<float> clapAuxDecayRange;
+    juce::NormalisableRange<float> clapAuxReleaseRange;
+    juce::NormalisableRange<float> clapTuningRange;
+#endif
 
     // One-pole noise tilt split coefficient, constant for a given sample rate.
     float noiseLpCoeff = 0.0f;

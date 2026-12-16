@@ -496,6 +496,15 @@ int main(int argc, char** argv)
               24, 8, 3, 0, 0, true, 0 },
             { "24v unison8x3 Braids K35-OS FX tapeSat0",
               24, 8, 3, 0, 0, true, 0, 0.0f },
+            // Idle floor: chord = 0 sends no notes, so no voice ever
+            // starts. Measures the block overhead with the default master
+            // FX chain (IR + compressor + tape) running on silence.
+            { "idle FX default",
+              24, 8, 0, 0, 0, true, 0 },
+            { "idle FX tapeSat0",
+              24, 8, 0, 0, 0, true, 0, 0.0f },
+            { "idle noFX",
+              24, 8, 0, 0, 0, false, 0 },
         };
 
         const int totalBlocks =
@@ -751,6 +760,124 @@ int main(int argc, char** argv)
         std::cout << "Wrote " << outFile.getFullPathName() << "\n";
         std::cout << "Peak: " << peak << "\n";
         std::cout << "RMS:  " << rms / (float)juce::jmax(1, rmsBlocks) << "\n";
+
+        return 0;
+    }
+
+    //   KLANGRender --idle-render [out.wav] [preset.xml]
+    //
+    // Idle-bypass reference render: a chord plays for 0.5 s, is released,
+    // and after >= 3 s of digital silence (long enough for the master FX
+    // idle bypass to engage) the same chord plays again for 0.5 s. The
+    // render must stay bit-identical with the idle bypass enabled vs.
+    // disabled (KLANG_NO_IDLE_BYPASS), so the re-entry after the bypass
+    // is covered by the null test.
+    if (argc > 1 && juce::String(argv[1]) == "--idle-render")
+    {
+        const juce::String outName = argc > 2 ? argv[2] : "idle_render.wav";
+        const juce::String presetName = argc > 3 ? argv[3] : "";
+
+        if (presetName.isNotEmpty())
+        {
+            auto presetFile =
+                juce::File::getCurrentWorkingDirectory().getChildFile(presetName);
+
+            if (!presetFile.existsAsFile())
+                presetFile = juce::File(presetName);
+
+            auto xml = juce::XmlDocument::parse(presetFile);
+
+            if (xml == nullptr)
+            {
+                std::cerr << "Could not read preset "
+                          << presetFile.getFullPathName() << "\n";
+                return 1;
+            }
+
+            processor->loadState(juce::ValueTree::fromXml(*xml));
+        }
+
+        processor->setPlayConfigDetails(0, 2, sampleRate, blockSize);
+        processor->prepareToPlay(sampleRate, blockSize);
+
+        juce::AudioBuffer<float> buffer(2, blockSize);
+        juce::MidiBuffer midi;
+
+        auto sendOn = [&midi]()
+        {
+            for (int i = 0; i < 3; ++i)
+                midi.addEvent(
+                    juce::MidiMessage::noteOn(1, 60 + 4 * i, (juce::uint8)100),
+                    0);
+        };
+
+        auto sendOff = [&midi]()
+        {
+            for (int i = 0; i < 3; ++i)
+                midi.addEvent(juce::MidiMessage::noteOff(1, 60 + 4 * i), 0);
+        };
+
+        auto secondsToBlocks = [sampleRate, blockSize](double seconds)
+        { return (int)(sampleRate * seconds / (double)blockSize); };
+
+        const int totalBlocks = secondsToBlocks(6.5);
+        const int firstOffBlock = secondsToBlocks(0.5);
+        const int secondOnBlock = secondsToBlocks(5.0);
+        const int secondOffBlock = secondsToBlocks(5.5);
+
+        const auto outFile = juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        outFile.deleteFile();
+
+        juce::WavAudioFormat wavFormat;
+        std::unique_ptr<juce::FileOutputStream> stream(outFile.createOutputStream());
+
+        if (stream == nullptr)
+        {
+            std::cerr << "Could not create output file\n";
+            return 1;
+        }
+
+        std::unique_ptr<juce::AudioFormatWriter> writer(
+            wavFormat.createWriterFor(stream.get(), sampleRate, 2, 24, {}, 0));
+
+        if (writer != nullptr)
+            stream.release();
+
+        sendOn();
+        float peak = 0.0f;
+
+        for (int block = 0; block < totalBlocks; ++block)
+        {
+            if (block == firstOffBlock)
+                sendOff();
+
+            if (block == secondOnBlock)
+            {
+                midi.clear();
+                sendOn();
+            }
+
+            if (block == secondOffBlock)
+            {
+                midi.clear();
+                sendOff();
+            }
+
+            buffer.clear();
+            processor->processBlock(buffer, midi);
+            midi.clear();
+
+            peak = juce::jmax(peak, buffer.getMagnitude(0, 0, blockSize));
+
+            if (writer != nullptr)
+                writer->writeFromAudioSampleBuffer(buffer, 0, blockSize);
+        }
+
+        if (writer != nullptr)
+            writer.reset();
+
+        std::cout << "Wrote " << outFile.getFullPathName() << "\n";
+        std::cout << "Peak: " << peak << "\n";
 
         return 0;
     }
