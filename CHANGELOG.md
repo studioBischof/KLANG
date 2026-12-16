@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.2 - 2026-12-17
 
 ### Sound
 
@@ -44,11 +44,25 @@
   targets while Braids is selected, and keeps `Osc/FM` available for Plaits
   (it feeds the `Plaits FM Att` frequency-modulation input; on Braids the same
   destination is the direct continuous pitch offset).
+- **Master FX IR presets:** the Early Reflections IR selector now offers four
+  embedded stereo ER responses instead of one fixed file: **Medium Tiled**
+  (brighter, reflective; snare/claps, noise layers, rhythmic stabs, short
+  arps), **Small Wooden** (woody, tight, slightly nasal/boxy; vintage/lo-fi
+  synth sounds, plucks, percussive clicks), **Studio A** (open and natural;
+  pads, leads) and **Studio B** (dry, neutral all-round; default). The captures
+  are trimmed to the 565 ms IR window, faded to zero at the end and normalised
+  to unit energy per channel. **<** / **>** step buttons next to the dropdown
+  switch IRs quickly. The selection is stored as the global host parameter
+  `irModel` ("IR Model") with presets and host state and crossfades on change.
+  The external `POLY_IR_DIR` dependency is gone: the WAVs live in
+  `resources/irs/` and are embedded in the plugin binary.
 - **Docs:** Manual and modulation-matrix reference updated to the Noise Filter
   cutoff and destination name `Osc/Noise Filter`; both Noise controls remain
   CLAP polyphonic host parameters `noiseLevel` and `noiseTilt`. Modulation
   Sources documentation explains `Ctrl/+1` as a manual offset; README,
-  design-system and status notes updated for four factory themes. The
+  design-system and status notes updated for four factory themes. The Master
+  FX manual section documents the four selectable IR presets with character
+  and use, and the port notes describe the embedded IR resources. The
   landing-page screenshot `docs/screenshot-dark.png` stays on the green theme
   matching the homepage.
 

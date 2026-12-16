@@ -742,8 +742,8 @@ abgedunkelt.
   Platz ist (`< 96 px`) und oben mehr Platz ist, öffnet es einmalig oben.
 - **Höhe der Hauptliste:** Folgt ihren eigenen Zeilen
   (`Zeilen × rowH + 4 + headerH`), gedeckelt auf `panelMaxH (470 px)` bzw. den
-  verfügbaren Platz. Keine künstliche 80-px-Mindesthöhe (IR mit einem Eintrag
-  ist kompakt).
+  verfügbaren Platz. Keine künstliche 80-px-Mindesthöhe (beispielsweise bleibt
+  die IR-Liste mit vier Einträgen kompakt).
 - **Höhe des Untermenüs:** Die rechte Spalte darf unabhängig von der linken
   Liste bis zum maximal verfügbaren Platz nach unten wachsen und scrollt bei
   Überlauf. Öffnen/Schließen eines Untermenüs verändert die Höhe der

@@ -24,9 +24,6 @@ public:
     void prepare(double sampleRate, int samplesPerBlock);
     void reset();
 
-    // Optional override. The change becomes active on the next prepare().
-    void setIrFile(const juce::File& file);
-
     // Host transport tempo, used by the synced wow/flutter rates. Values
     // outside the musical range are clamped.
     void setHostTempo(double bpm) { hostBpm = juce::jlimit(20.0, 300.0, bpm); }
@@ -134,7 +131,8 @@ private:
         double processSample(int channel, double sample);
     };
 
-    bool loadIr();
+    int selectedIrPreset() const;
+    bool loadIr(int presetIndex);
     void processAmp(juce::AudioBuffer<float>& buffer, int numSamples);
     void processIr(juce::AudioBuffer<float>& buffer, int numSamples, bool enabled);
     void processCompressor(juce::AudioBuffer<float>& buffer, int numSamples);
@@ -165,8 +163,7 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>
         irLowCutSmooth;
 
-    juce::File irFile;
-    bool irLoaded = false;
+    int loadedIrPreset = -1;
     bool irAvailable = false;
     bool irStageRunning = false;
 

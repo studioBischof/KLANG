@@ -15,12 +15,11 @@ schon vorbereitet ist und welche Baustellen bekannt sind.
 - **Manuelles/Referenz-Doku wird weiter in den Artefakt-Ordner kopiert**
   (`KLANG_artefacts/<Config>/KLANG-Manual.md`,
   `Clap+Mod-Matrix-Desitinations.md`).
-- **IR-Ordner fehlt in einem frischen Klon:** `POLY_DEFAULT_IR_DIR` zeigt
-  standardmäßig auf `../polyMutable/IRs` (außerhalb des Repositories). Fehlt
-  der Ordner, gibt CMake nur einen Status-Hinweis aus; der Build läuft durch,
-  und Master FX startet ohne Factory-IR. Eigene IR per
-  `-DPOLY_IR_DIR=/pfad/zum/ordner` (dort liegt
-  `7H Studio B Close 100% 96kHz.wav`) setzen.
+- **Factory-IRs eingebettet:** Die vier Early-Reflection-IRs liegen unter
+  `resources/irs/*.wav` und werden als BinaryData (`KlangIRs`) in die
+  Binärdateien eingebettet. Es gibt keinen externen `POLY_IR_DIR`- oder
+  `POLY_DEFAULT_IR_DIR`-Schalter mehr; ein frischer Klon baut mit allen vier
+  IR-Presets.
 - **Plattformneutrale Teile:** JUCE (inkl. VST3/Standalone, Dateidialoge,
   OpenGL-Context), Plaits/Braids/stmlib, sst-filters; Presets, Themes und
   UI-JSON liegen unter `~/Documents/KLANG` (via

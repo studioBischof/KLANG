@@ -120,23 +120,72 @@ public:
         irLabel.setJustificationType(juce::Justification::centredLeft);
         ipsCaption.setJustificationType(juce::Justification::centred);
 
-        // IR selection: one entry for now, deliberately not a parameter (the
-        // dropdown is a placeholder for a later IR list).
+        // IR selection is the stored host parameter "irModel". The custom
+        // browser edits it through selectIrIndex(); ParameterAttachment keeps
+        // the combo in sync with preset loads and host automation.
         irBox.setColour(juce::ComboBox::backgroundColourId, control);
         irBox.setColour(juce::ComboBox::textColourId, text);
         irBox.setColour(juce::ComboBox::outlineColourId, outline);
         irBox.setColour(juce::ComboBox::arrowColourId, accent);
         irBox.setLookAndFeel(&squareLookAndFeel());
-        irBox.addItem("Studio B Close", 1);
-        irBox.setSelectedId(1, juce::dontSendNotification);
+
+        if (auto* param = dynamic_cast<juce::AudioParameterChoice*>(
+                state.getParameter("irModel")))
+        {
+            irChoice = param;
+            const auto names = param->getAllValueStrings();
+
+            for (int i = 0; i < names.size(); ++i)
+                irBox.addItem(names[i], i + 1);
+
+            irBox.setSelectedId(param->getIndex() + 1,
+                                juce::dontSendNotification);
+            irAttachment = std::make_unique<juce::ParameterAttachment>(
+                *param,
+                [this](float newValue)
+                {
+                    const int index = juce::jlimit(
+                        0, juce::jmax(0, irBox.getNumItems() - 1),
+                        juce::roundToInt(newValue));
+                    irBox.setSelectedId(index + 1, juce::dontSendNotification);
+                },
+                nullptr);
+            irAttachment->sendInitialUpdate();
+        }
+
         setComboTextFont(irBox, 13.0f);
-        irBox.onChange = [] { /* reserved for IR selection */ };
+        irBox.onChange = [this]
+        {
+            const int index = irBox.getSelectedId() - 1;
+
+            if (index >= 0)
+                selectIrIndex(index);
+        };
         irBox.onShowPopup = [this]
         {
             if (onShowIrMenu != nullptr)
                 onShowIrMenu();
         };
         panel.addAndMakeVisible(irBox);
+
+        // Quick previous/next IR stepping, matching the model/choice buttons
+        // on the main page.
+        for (auto* button : { &irPrevButton, &irNextButton })
+        {
+            button->setColour(juce::TextButton::buttonColourId, control);
+            button->setColour(juce::TextButton::buttonOnColourId, accent);
+            button->setColour(juce::TextButton::textColourOffId, text);
+            button->setColour(juce::TextButton::textColourOnId, background);
+            button->setLookAndFeel(&squareLookAndFeel());
+            interaction::declare(*button, interaction::Cursor::Hand,
+                                 interaction::Hover::None);
+            panel.addAndMakeVisible(*button);
+        }
+
+        irPrevButton.setTooltip("Previous IR");
+        irNextButton.setTooltip("Next IR");
+        irPrevButton.onClick = [this] { stepIr(-1); };
+        irNextButton.onClick = [this] { stepIr(1); };
 
         irPreDelay = addKnob(state, "irPreDelay", "Pre Delay");
         irLowCut = addKnob(state, "irLowCut", "Low Cut");
@@ -231,10 +280,35 @@ public:
         return owner.getLocalArea(&irBox, irBox.getLocalBounds());
     }
 
-    int selectedIrIndex() const { return juce::jmax(0, irBox.getSelectedId() - 1); }
+    int selectedIrIndex() const
+    {
+        if (irChoice != nullptr)
+            return irChoice->getIndex();
+
+        return juce::jmax(0, irBox.getSelectedId() - 1);
+    }
     void selectIrIndex(int index)
     {
+        if (irChoice != nullptr)
+        {
+            const int count = irChoice->choices.size();
+            index = juce::jlimit(0, juce::jmax(0, count - 1), index);
+
+            if (irChoice->getIndex() != index)
+                irChoice->setValueNotifyingHost(
+                    irChoice->convertTo0to1((float) index));
+        }
+
         irBox.setSelectedId(index + 1, juce::dontSendNotification);
+    }
+    void stepIr(int delta)
+    {
+        if (irChoice == nullptr || irChoice->choices.isEmpty())
+            return;
+
+        const int count = irChoice->choices.size();
+        const int current = juce::jlimit(0, count - 1, irChoice->getIndex());
+        selectIrIndex((current + delta % count + count) % count);
     }
     int irItemCount() const { return irBox.getNumItems(); }
     juce::String irItemText(int index) const
@@ -333,9 +407,11 @@ public:
         placeKnob(compRatioSide, 7, 160);
         placeKnob(compMakeupSide, 8, 160);
 
-        // Row C: IR dropdown + attack/release.
+        // Row C: IR dropdown with < > step buttons + attack/release.
         irLabel.setBounds(pad + 26, pad + 235, 24, 14);
-        irBox.setBounds(pad + 46, pad + 229, 204, 26);
+        irBox.setBounds(pad + 46, pad + 229, 170, 26);
+        irPrevButton.setBounds(pad + 220, pad + 229, 21, 26);
+        irNextButton.setBounds(pad + 243, pad + 229, 21, 26);
         placeKnob(compAttackMid, 3, 222);
         placeKnob(compReleaseMid, 4, 222);
         placeKnob(compAttackSide, 6, 222);
@@ -597,6 +673,8 @@ private:
     juce::Label irLabel;
     juce::Label ipsCaption;
     PresetComboBox irBox;
+    juce::TextButton irPrevButton{ "<" };
+    juce::TextButton irNextButton{ ">" };
 
     std::vector<std::unique_ptr<MacroSixKnob>> knobs;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>>
@@ -614,6 +692,9 @@ private:
     MacroSixPushButton ipsThirtyButton{ "30" };
     std::unique_ptr<juce::ParameterAttachment> tapeSpeedAttachment;
     bool ipsAvailable = false;
+
+    juce::AudioParameterChoice* irChoice = nullptr;
+    std::unique_ptr<juce::ParameterAttachment> irAttachment;
 
     MacroSixKnob* irPreDelay = nullptr;
     MacroSixKnob* irLowCut = nullptr;

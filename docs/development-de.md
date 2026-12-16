@@ -408,9 +408,10 @@ Presets liegen als XML-Dateien in:
   LFO1Rate/LFO2Rate regeln die LFO-Rate über den vollen Parameterbereich
   (0,01–50 Hz bei 0…100 %); die Auswahllisten erscheinen als nach Sektion
   gruppierte, alphabetisch sortierte Untermenüs
-- Master FX: AMP Volume (0-2, Default 1), IR Mix (0-50 %, Default 10 %),
-  IR Pre-Delay (0-50 ms, Default 15 ms), IR Low Cut (20-1000 Hz, Default
-  53 Hz); Compressor Mid/Side mit Threshold (-30…0 dB), Ratio (1-10),
+- Master FX: AMP Volume (0-2, Default 1), IR Model (Medium Tiled / Small
+  Wooden / Studio A / Studio B, Default Studio B), IR Mix (0-50 %,
+  Default 10 %), IR Pre-Delay (0-50 ms, Default 15 ms), IR Low Cut (20-1000
+  Hz, Default 53 Hz); Compressor Mid/Side mit Threshold (-30…0 dB), Ratio (1-10),
   Attack (1-100 ms), Release (10-1000 ms) und Makeup (-12…+24 dB);
   Tape Drive/Saturation/Bias (0-1), Tape In (-20…+20 dB), Tape Out
   (-5…+35 dB), Wow/Flutter Depth/Rate, Wow Variance/Drift, Wow/Flutter Sync

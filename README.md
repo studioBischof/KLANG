@@ -10,7 +10,7 @@ KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
 live behind one oscillator interface; the MACRO OSC section switches between
 them.
 
-- **Status:** 1.5.1
+- **Status:** 1.5.2
 - **VST3 code:** `Klng` — CID `ABCDEF019182FAEB426A726E4B6C6E67`
 - **Bundle ID:** `com.studiobischof.klang`
 - **Data folder:** `Documents/KLANG` (presets, UI layouts, GUI state)
@@ -19,7 +19,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.5.1** — [`KLANG-1.5.1-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
+Latest release: **KLANG 1.5.2** — [`KLANG-1.5.2-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -37,9 +37,11 @@ data is never overwritten.
   12 dB/oct). Both are modulation-matrix destinations (`Osc/Noise`,
   `Osc/Noise Filter`) and CLAP polyphonic host parameters (`noiseLevel`,
   `noiseTilt`).
-- **Master FX chain:** convolution IR (pre-delay, low cut, mix), mid/side
-  compressor (separate mid/side threshold, ratio, attack, release and makeup),
-  and a tape stage (drive, saturation, bias, in/out gain, wow/flutter with
+- **Master FX chain:** convolution IR with four selectable early-reflection
+  presets (Medium Tiled, Small Wooden, Studio A, Studio B; pre-delay, low cut,
+  mix), mid/side compressor (separate mid/side threshold, ratio,
+  attack, release and makeup), and a tape stage (drive, saturation, bias,
+  in/out gain, wow/flutter with
   sync, IPS 15/30). Dedicated overlay, per-stage toggles in the title bar and
   a master bypass.
 - **Polyphony & unison:** up to 24 voices with round-robin allocation and

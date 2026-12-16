@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KLANG VERSION 1.5.1 LANGUAGES C CXX)
+project(KLANG VERSION 1.5.2 LANGUAGES C CXX)
 
 # Experimental looping video background ("Video" theme). Off by default:
 # see docs/video-theme.md. Enabling it requires the packed frame blob from
@@ -31,19 +31,6 @@ option(KLANG_CLAP_PROTOTYPE "Build the CLAP (polyphonic modulation)" OFF)
 set(POLY_SHARED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shared")
 if (NOT EXISTS "${POLY_SHARED_DIR}/UiTheme.h")
     set(POLY_SHARED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../polyMutable/shared")
-endif()
-
-# Factory impulse response, kept in the polyMutable workspace next to the
-# legacy products. Overridable with -DPOLY_IR_DIR=...
-set(POLY_IR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../polyMutable/IRs" CACHE PATH
-    "Folder containing the default impulse response")
-if (NOT EXISTS "${POLY_IR_DIR}")
-    # Fork/port friendly: the factory IR lives outside this repository, so a
-    # fresh clone builds fine but starts with an empty Master FX IR slot.
-    message(STATUS
-        "KLANG: default IR folder '${POLY_IR_DIR}' not found. Master FX IR "
-        "convolution starts without the factory IR; pass -DPOLY_IR_DIR=<folder> "
-        "to point at a folder containing the default IR.")
 endif()
 
 set(CMAKE_CXX_STANDARD 20)
@@ -158,6 +145,19 @@ if (KLANG_THEME_FILES)
     add_dependencies(KlangThemes KlangThemeZip)
 endif()
 
+# Factory early-reflection impulse responses. The WAVs in resources/irs/ are
+# trimmed to the 565 ms IR window, tail-faded to zero and normalised to unit
+# energy per channel, then embedded in the plugin binary.
+set(KLANG_IR_FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/irs/medium_tiled.wav"
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/irs/small_wooden.wav"
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/irs/studio_a.wav"
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/irs/studio_b_close.wav")
+juce_add_binary_data(KlangIRs
+    NAMESPACE KlangIRs
+    HEADER_NAME KlangIRsData.h
+    SOURCES ${KLANG_IR_FILES})
+
 # Ping-pong frame blob for the experimental "Video" GUI theme. The theme is
 # disabled by default; regenerate the blob with tools/pack-theme-video.ps1 and
 # configure with -DKLANG_VIDEO_THEME=ON to build it in.
@@ -209,7 +209,6 @@ target_include_directories(KLANG PRIVATE
 
 target_compile_definitions(KLANG PRIVATE
     POLY_VERSION_STRING="${PROJECT_VERSION}"
-    POLY_DEFAULT_IR_DIR="${POLY_IR_DIR}"
     KLANG_VIDEO_THEME=$<BOOL:${KLANG_VIDEO_THEME}>
     KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
     KLANG_CRT_GPU=$<BOOL:${KLANG_CRT_GPU}>
@@ -223,6 +222,7 @@ target_compile_definitions(KLANG PRIVATE
 target_link_libraries(KLANG PRIVATE
     KlangPresets
     KlangThemes
+    KlangIRs
     plaits_dsp
     braids_dsp
     juce::juce_audio_utils
@@ -314,7 +314,6 @@ target_include_directories(KLANGRender PRIVATE
 
 target_compile_definitions(KLANGRender PRIVATE
     POLY_VERSION_STRING="${PROJECT_VERSION}"
-    POLY_DEFAULT_IR_DIR="${POLY_IR_DIR}"
     KLANG_VIDEO_THEME=$<BOOL:${KLANG_VIDEO_THEME}>
     KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
     JUCE_WEB_BROWSER=0
@@ -326,6 +325,7 @@ target_compile_definitions(KLANGRender PRIVATE
 target_link_libraries(KLANGRender PRIVATE
     KlangPresets
     KlangThemes
+    KlangIRs
     plaits_dsp
     braids_dsp
     juce::juce_audio_utils

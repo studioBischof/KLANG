@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "IrCatalog.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_graphics/juce_graphics.h>
@@ -948,6 +949,165 @@ int main(int argc, char** argv)
                   << " editorShape=" << value("shape") << "\n";
 
         return 0;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--check-ir")
+    {
+        auto* irParam = dynamic_cast<juce::AudioParameterChoice*>(
+            processor->apvts.getParameter("irModel"));
+
+        if (irParam == nullptr)
+        {
+            std::cout << "irModel missing\n";
+            return 1;
+        }
+
+        const auto expectedNames = klangir::presetNames();
+        bool namesOk = irParam->choices == expectedNames;
+        bool defaultOk = irParam->getIndex() == klangir::defaultPresetIndex;
+        std::cout << "irModel choices=" << irParam->choices.joinIntoString("|")
+                  << " default=" << irParam->getIndex() << "\n";
+
+        const auto render = [](int irIndex, float irMix)
+        {
+            auto proc = std::make_unique<MacroSixAudioProcessor>();
+            auto set = [&](const char* id, float value)
+            {
+                if (auto* param = proc->apvts.getParameter(id))
+                    param->setValueNotifyingHost(param->convertTo0to1(value));
+            };
+
+            set("masterFxEnabled", 1.0f);
+            set("irEnabled", 1.0f);
+            set("compEnabled", 0.0f);
+            set("tapeEnabled", 0.0f);
+            set("compRatioMid", 1.0f);
+            set("irModel", (float) irIndex);
+            set("irMix", irMix);
+            set("irPreDelay", 0.0f);
+            set("irLowCut", 20.0f);
+            set("gain", 0.0f);
+            set("voiceCount", 1.0f);
+            set("unison", 1.0f);
+            set("ampAttack", 0.005f);
+            set("ampDecay", 0.05f);
+            set("ampSustain", 100.0f);
+            set("ampRelease", 0.05f);
+
+            for (int m = 1; m <= 10; ++m)
+                set(("mod" + juce::String(m) + "Enabled").toRawUTF8(), 0.0f);
+
+            proc->prepareToPlay(48000.0, 512);
+
+            juce::AudioBuffer<float> buffer(2, 512);
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100),
+                          0);
+
+            std::vector<float> samples;
+            samples.reserve(512 * 32);
+
+            for (int b = 0; b < 32; ++b)
+            {
+                buffer.clear();
+                proc->processBlock(buffer, midi);
+                midi.clear();
+
+                for (int i = 0; i < 512; ++i)
+                    samples.push_back(buffer.getSample(0, i));
+            }
+
+            return samples;
+        };
+
+        const auto rms = [](const std::vector<float>& v)
+        {
+            double sum = 0.0;
+
+            for (float s : v)
+                sum += (double) s * (double) s;
+
+            return std::sqrt(sum / (double) juce::jmax<size_t>(1, v.size()));
+        };
+
+        const auto diffRms = [](const std::vector<float>& a,
+                                const std::vector<float>& b)
+        {
+            double sum = 0.0;
+            const size_t n = juce::jmin(a.size(), b.size());
+
+            for (size_t i = 0; i < n; ++i)
+            {
+                const double d = (double) a[i] - (double) b[i];
+                sum += d * d;
+            }
+
+            return std::sqrt(sum / (double) juce::jmax<size_t>(1, n));
+        };
+
+        const auto dry = render(klangir::defaultPresetIndex, 0.0f);
+        const double dryRms = rms(dry);
+        std::vector<std::vector<float>> wet;
+
+        bool resourcesOk = dryRms > 1.0e-5;
+        std::cout << std::fixed << std::setprecision(6)
+                  << "dry rms=" << dryRms << "\n";
+
+        for (int ir = 0; ir < klangir::presetCount; ++ir)
+        {
+            wet.push_back(render(ir, 50.0f));
+            const double wetRms = rms(wet.back());
+            const double d = diffRms(dry, wet.back());
+            const bool ok = wetRms > 1.0e-5 && d > dryRms * 0.01;
+            resourcesOk = resourcesOk && ok;
+
+            std::cout << "ir " << ir << " "
+                      << expectedNames[ir].toStdString()
+                      << " rms=" << wetRms << " diffFromDry=" << d << " "
+                      << (ok ? "ok" : "bad") << "\n";
+        }
+
+        bool distinctOk = true;
+
+        for (int a = 0; a < klangir::presetCount; ++a)
+            for (int b = a + 1; b < klangir::presetCount; ++b)
+            {
+                const double d = diffRms(wet[(size_t) a], wet[(size_t) b]);
+                const bool ok = d > dryRms * 0.005;
+                distinctOk = distinctOk && ok;
+
+                std::cout << "diff " << a << "/" << b << "=" << d << " "
+                          << (ok ? "ok" : "bad") << "\n";
+            }
+
+        // The selection is an APVTS parameter, so it must survive a host
+        // state save/restore round trip.
+        auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+            processor->apvts.getParameter("irModel"));
+        choice->setValueNotifyingHost(choice->convertTo0to1(1.0f));
+
+        // copyState() flushes pending parameter changes into the ValueTree,
+        // like the APVTS timer does on the message thread in the real plugin.
+        processor->apvts.copyState();
+
+        juce::MemoryBlock state;
+        processor->getStateInformation(state);
+
+        auto restored = std::make_unique<MacroSixAudioProcessor>();
+        restored->setStateInformation(state.getData(), (int) state.getSize());
+        auto* restoredChoice = dynamic_cast<juce::AudioParameterChoice*>(
+            restored->apvts.getParameter("irModel"));
+        const int restoredIndex =
+            restoredChoice != nullptr ? restoredChoice->getIndex() : -1;
+        const bool stateOk = restoredIndex == 1;
+        std::cout << "state irModel=" << restoredIndex << " "
+                  << (stateOk ? "ok" : "bad") << "\n";
+
+        const bool allOk =
+            namesOk && defaultOk && resourcesOk && distinctOk && stateOk;
+
+        std::cout << "ir check " << (allOk ? "ok" : "bad") << "\n";
+        return allOk ? 0 : 1;
     }
 
     if (argc > 1 && juce::String(argv[1]) == "--check-bipolar")

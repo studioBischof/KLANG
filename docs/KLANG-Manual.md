@@ -1898,11 +1898,14 @@ processed. A stage that is switched off is skipped entirely (the IR stage is
 also skipped while its Mix is `0`), no matter what its knobs say. All
 parameters remain stored with the preset and automatable while bypassed.
 
-The IR selector in the overlay currently offers a single placeholder entry,
-**Studio B Close** — use the IR shaping knobs to adjust the room. For the
-tape Wow/Flutter, each section has its own **Sync** switch to lock its rate to
-the host tempo; **IPS SPEED** chooses the tape-speed colouration (Off, 30 IPS
-or 15 IPS).
+The IR selector in the overlay offers four embedded early-reflection IRs:
+**Medium Tiled**, **Small Wooden**, **Studio A** and **Studio B** (default) —
+use the **<** / **>** buttons next to the dropdown to step through them
+quickly; see [Early Reflections IR](#Early%20Reflections%20IR) for their
+character and use. The selection is stored with the preset and host state and
+exposed as the global host parameter `IR Model`. For the tape Wow/Flutter,
+each section has its own **Sync** switch to lock its rate to the host tempo;
+**IPS SPEED** chooses the tape-speed colouration (Off, 30 IPS or 15 IPS).
 
 ### Amp Volume (pre-stage)
 
@@ -1922,9 +1925,21 @@ or 15 IPS).
 
 ### Early Reflections IR
 
-> **What:** Stereo convolution with a studio early-reflections impulse
-> response. The current build uses `Studio B Close` (`7H Studio B Close 100%
-> 96 kHz`) and presents it as one selectable IR in the overlay.
+> **What:** Stereo convolution with one of four embedded studio
+> early-reflections impulse responses. Each capture is trimmed to the first
+> `565 ms`, faded to zero at the end and normalised to unit energy per channel,
+> so switching IRs keeps the dry/wet balance consistent. Changing the IR
+> crossfades smoothly; the selection is saved with the preset and host state
+> and available as the global host parameter `IR Model`.
+>
+> **Characters and uses:**
+>
+> | IR | Character | Use |
+> |---|---|---|
+> | **Studio B** (default) | Dry, neutral and tight; close-room with little colour | Standard/all-round: subtle glue and space for any sound, tight basses and drums |
+> | **Studio A** | Open, natural and airier than Studio B | Pads and leads that need more room and a wider image |
+> | **Small Wooden** | Woody, tight, slightly nasal/boxy | Vintage/lo-fi synth sounds, plucks and percussive clicks |
+> | **Medium Tiled** | Brighter, reflective early reflections | Snare and claps, noise layers, rhythmic stabs and short arps |
 >
 > **Effect:** Adds depth, room reflection and stereo width without the long
 > tail of a reverb. `IR Mix` is an equal-power dry/wet crossfade capped at
@@ -1938,10 +1953,14 @@ or 15 IPS).
 > `35–50 %` for a washed, doubled texture.
 >
 > **Details / settings to try:**
-> - **Tight studio glue:** Mix `8–12 %`, Pre-Delay `15–20 ms`, Low Cut
->   `80–120 Hz`.
-> - **Audible room:** Mix `20–30 %`, Pre-Delay `25–40 ms`, Low Cut
+> - **Studio B (all-round):** Mix `8–12 %`, Pre-Delay `15–20 ms`, Low
+>   Cut `80–120 Hz`.
+> - **Studio A (pads/leads):** Mix `15–25 %`, Pre-Delay `20–35 ms`, Low Cut
 >   `100–200 Hz`.
+> - **Small Wooden (vintage/lo-fi, plucks):** Mix `15–25 %`, Pre-Delay
+>   `10–25 ms`, Low Cut `120–300 Hz`.
+> - **Medium Tiled (snare, noise, stabs):** Mix `12–22 %`, Pre-Delay
+>   `15–30 ms`, Low Cut `120–250 Hz`.
 > - **Bass-friendly room:** keep Low Cut `30–60 Hz` and Mix below `15 %` so
 >   sub-bass stays dry and solid.
 > - **Lo-fi/thin wash:** Low Cut `250–600 Hz` and Mix `25–40 %`.
@@ -2037,10 +2056,12 @@ or 15 IPS).
 | Goal | Try |
 |---|---|
 | Dry and honest | Master FX off, or all stages on with IR Mix `0`, Tape Saturation `0`, Comp ratio `1` |
-| Glue + depth without obvious effect | Amp `1.0`, IR `8 %`, pre-delay `18 ms`, low cut `80 Hz`, comp defaults, tape defaults |
-| Wide and open | Mid threshold `-18`, Side threshold `-24`, Side makeup `+1 dB`, IR `20 %` |
+| Glue + depth without obvious effect | Amp `1.0`, Studio B, IR `8 %`, pre-delay `18 ms`, low cut `80 Hz`, comp defaults, tape defaults |
+| Wide and open | Studio A, Mid threshold `-18`, Side threshold `-24`, Side makeup `+1 dB`, IR `20 %` |
+| Snare/clap or rhythmic stabs | Medium Tiled, IR `15–22 %`, pre-delay `15–25 ms`, low cut `150 Hz` |
+| Vintage/lo-fi plucks | Small Wooden, IR `15–25 %`, pre-delay `10–20 ms`, low cut `200 Hz` |
 | Old tape / lo-fi | Speed `15 IPS`, Saturation `0.65`, Bias `0.62`, Wow `0.2`, Flutter `0.2`, Variance `0.3` |
-| Drifting ambient | Wow `0.25`, Variance `0.4`, Drift `0.3`, Wow sync on, IR `30 %`, slow comp attack |
+| Drifting ambient | Studio A, Wow `0.25`, Variance `0.4`, Drift `0.3`, Wow sync on, IR `30 %`, slow comp attack |
 
 ---
 
@@ -2231,8 +2252,9 @@ VST3 as regular host parameters, but VST3 host modulation is global
 
 **Not polyphonic / not a CLAP per-voice target:** every parameter that is not
 listed in the table above stays a global host parameter. This includes all
-master/FX parameters (Tape, IR, compressor, Master Volume, Amp Volume, Pan
-Spread), matrix slot configuration (`Mod N Enabled` / `Source` / `Dest` /
+master/FX parameters (Tape, IR including the `IR Model` preset choice,
+compressor, Master Volume, Amp Volume, Pan Spread), matrix slot configuration
+(`Mod N Enabled` / `Source` / `Dest` /
 `Amount`), envelope mode and curve choices, filter type/subtype choices,
 oscillator model (`shape`), LFO sync/division/mode choices, sequencer step
 configuration, sync/free switches and preset/utility switches. The table above

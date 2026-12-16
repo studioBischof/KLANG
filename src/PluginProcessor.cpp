@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 
+#include "IrCatalog.h"
 #include "ParameterFormatting.h"
 #include "PlaitsModelInfo.h"
 #include "PluginEditor.h"
@@ -1943,6 +1944,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     layout.add(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{"masterFxEnabled", 1}, "Master FX", true));
+
+    // Factory IR selection. Order matches IrCatalog.h / MasterFx.cpp; Studio B
+    // stays the default so existing states keep their sound.
+    layout.add(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"irModel", 1}, "IR Model",
+        klangir::presetNames(), klangir::defaultPresetIndex));
 
     // IR. The mix is capped at 50 % wet so the useful range (against Bitwig's
     // un-normalised IR the plugin already reaches ~30 % wet at value 12) gets

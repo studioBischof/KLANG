@@ -162,7 +162,8 @@ VST3 as regular host parameters, but VST3 host modulation is global
 
 **Not polyphonic / not a CLAP per-voice target:** every parameter that is not
 listed in the table above stays a global host parameter. This includes all
-master/FX parameters (Tape, IR, compressor, Master Volume, Amp Volume, Pan
+master/FX parameters (Tape, IR including the `irModel` / IR Model preset
+choice, compressor, Master Volume, Amp Volume, Pan
 Spread), matrix slot configuration (`Mod N Enabled` / `Source` / `Dest` /
 `Amount`), envelope mode and curve choices, filter type/subtype choices,
 oscillator model (`shape`), LFO sync/division/mode choices, sequencer step

@@ -1,31 +1,45 @@
 #include "MasterFx.h"
 
+#include "IrCatalog.h"
+#include "KlangIRsData.h"
+
 #include <algorithm>
 #include <cstdlib>
-#include <limits>
 #include <vector>
-
-#ifndef POLY_DEFAULT_IR_DIR
- #define POLY_DEFAULT_IR_DIR ""
-#endif
 
 namespace
 {
-constexpr const char* kDefaultIrName = "7H Studio B Close 100% 96kHz.wav";
-
-juce::File defaultIrFile()
+struct IrBinaryResource
 {
-    return juce::File(POLY_DEFAULT_IR_DIR).getChildFile(kDefaultIrName);
+    const char* data = nullptr;
+    int size = 0;
+};
+
+// Order matches klangir::presetNames() in IrCatalog.h.
+IrBinaryResource irResourceFor(int presetIndex)
+{
+    switch (presetIndex)
+    {
+        case 0:
+            return { KlangIRs::medium_tiled_wav,
+                     KlangIRs::medium_tiled_wavSize };
+        case 1:
+            return { KlangIRs::small_wooden_wav,
+                     KlangIRs::small_wooden_wavSize };
+        case 2:
+            return { KlangIRs::studio_a_wav, KlangIRs::studio_a_wavSize };
+        case 3:
+        default:
+            return { KlangIRs::studio_b_close_wav,
+                     KlangIRs::studio_b_close_wavSize };
+    }
 }
 
-// The loaded impulse response is normalised to unit energy (sum of squares =
-// 1). For broadband material the convolved wet signal then has roughly the
-// same RMS as the dry input, which is what makes the equal-power dry/wet
-// crossfade level-neutral.
-constexpr float kIrReferenceEnergy = 1.0f;
-
-// Only the first 565 ms of the IR are used (matches the user's Bitwig setup).
-constexpr double kIrMaxLengthSeconds = 0.565;
+// The factory impulse responses embedded in resources/irs/ are already
+// trimmed to the 565 ms IR window, faded to zero and normalised to unit energy
+// per channel (sum of squares = 1). For broadband material the convolved wet
+// signal therefore has roughly the same RMS as the dry input, which is what
+// makes the equal-power dry/wet crossfade level-neutral.
 
 // Wow/flutter delay line. The modulation is a modulated fractional delay
 // after the hysteresis stage; the line also has to hold the largest delay the
@@ -151,14 +165,6 @@ bool readBool(const juce::AudioProcessorValueTreeState& state, const char* id,
 MasterFxChain::MasterFxChain(juce::AudioProcessorValueTreeState& state)
     : apvts(state)
 {
-    irFile = defaultIrFile();
-}
-
-void MasterFxChain::setIrFile(const juce::File& file)
-{
-    irFile = file;
-    irLoaded = false;
-    irAvailable = false;
 }
 
 void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
@@ -319,7 +325,11 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     tapeDcBlockSmooth.setCurrentAndTargetValue(initialSat <= 1.0e-6f ? 0.0f
                                                                     : 1.0f);
 
-    const bool reloadedIr = !irLoaded ? loadIr() : false;
+    const int selectedIr = selectedIrPreset();
+    const bool reloadedIr = selectedIr != loadedIrPreset || !irAvailable;
+
+    if (reloadedIr)
+        loadIr(selectedIr);
 
     if (reloadedIr || lastConvSampleRate != sampleRate
         || lastConvBlockSize != maximumBlockSize)
@@ -428,80 +438,39 @@ void MasterFxChain::reset()
     wasCompEnabled = false;
 }
 
-bool MasterFxChain::loadIr()
+int MasterFxChain::selectedIrPreset() const
 {
-    irLoaded = true;
+    return juce::jlimit(
+        0, klangir::presetCount - 1,
+        juce::roundToInt(readParam(apvts, "irModel",
+                                   (float)klangir::defaultPresetIndex)));
+}
+
+bool MasterFxChain::loadIr(int presetIndex)
+{
+    loadedIrPreset = juce::jlimit(0, klangir::presetCount - 1, presetIndex);
     irAvailable = false;
 
-    if (!irFile.existsAsFile())
+    const auto resource = irResourceFor(loadedIrPreset);
+
+    if (resource.data == nullptr || resource.size <= 0)
     {
-        juce::Logger::writeToLog("MasterFx: IR file not found: "
-                                 + irFile.getFullPathName()
+        juce::Logger::writeToLog("MasterFx: IR resource missing for preset "
+                                 + juce::String(loadedIrPreset)
                                  + " - IR stage disabled.");
         return false;
     }
 
-    juce::AudioFormatManager formats;
-    formats.registerBasicFormats();
-
-    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(irFile));
-
-    if (reader == nullptr)
-    {
-        juce::Logger::writeToLog("MasterFx: could not read IR file: "
-                                 + irFile.getFullPathName()
-                                 + " - IR stage disabled.");
-        return false;
-    }
-
-    const int numChannels = juce::jlimit(1, 2, (int)reader->numChannels);
-    const double irSampleRate = reader->sampleRate;
-
-    int numSamples = juce::jlimit(
-        1, (int)std::numeric_limits<int>::max() / 4, (int)reader->lengthInSamples);
-
-    // Use only the first 565 ms of the IR, like the user's Bitwig setup.
-    const int irMaxSamples = juce::jmax(
-        1, juce::roundToInt(kIrMaxLengthSeconds * irSampleRate));
-    numSamples = juce::jmin(numSamples, irMaxSamples);
-
-    juce::AudioBuffer<float> irBuffer(numChannels, numSamples);
-    irBuffer.clear();
-
-    if (!reader->read(&irBuffer, 0, numSamples, 0, true, true))
-    {
-        juce::Logger::writeToLog("MasterFx: failed to decode IR file: "
-                                 + irFile.getFullPathName()
-                                 + " - IR stage disabled.");
-        return false;
-    }
-
-    // Normalise each IR channel to unit energy (sum of squares = 1). For
-    // broadband material each convolved side then has roughly the dry level,
-    // and the equal-power crossfade stays level-neutral. True stereo (one IR
-    // per channel) keeps the stereo image of the file.
-    for (int ch = 0; ch < numChannels; ++ch)
-    {
-        const auto* data = irBuffer.getReadPointer(ch);
-        double energy = 0.0;
-
-        for (int i = 0; i < numSamples; ++i)
-        {
-            const double sample = (double)data[i];
-            energy += sample * sample;
-        }
-
-        if (energy > 1.0e-20)
-        {
-            const float scale = std::sqrt(kIrReferenceEnergy / (float)energy);
-            irBuffer.applyGain(ch, 0, numSamples, scale);
-        }
-    }
-
-    convolution.loadImpulseResponse(std::move(irBuffer), irSampleRate,
-                                    juce::dsp::Convolution::Stereo::yes,
-                                    juce::dsp::Convolution::Trim::yes,
-                                    juce::dsp::Convolution::Normalise::no);
+    // The embedded WAVs are already trimmed/faded/normalised to unit energy per
+    // channel. Convolution decodes and resamples the memory buffer on its
+    // background thread and crossfades to the new engine, so switching presets
+    // is wait-free on the audio thread.
+    convolution.loadImpulseResponse(
+        resource.data, (size_t)resource.size,
+        juce::dsp::Convolution::Stereo::yes,
+        juce::dsp::Convolution::Trim::yes,
+        (size_t)0,
+        juce::dsp::Convolution::Normalise::no);
 
     irAvailable = true;
     return true;
@@ -516,6 +485,14 @@ void MasterFxChain::process(juce::AudioBuffer<float>& buffer, int numSamples)
 
     if (numSamples <= 0)
         return;
+
+    // The IR selector is a regular host parameter, so pick up preset loads,
+    // host automation and UI changes here. Convolution crossfades to the new
+    // engine once it is ready.
+    const int selectedIr = selectedIrPreset();
+
+    if (selectedIr != loadedIrPreset)
+        loadIr(selectedIr);
 
     // Bitwise-zero scan of the voice mix, early exit on the first non-zero
     // sample. Feeds only the idle bypass decision; with the bypass
