@@ -722,6 +722,492 @@ float MacroSixAudioProcessor::advanceDividedLfo(
     return value;
 }
 
+namespace
+{
+struct ChunkLfoStateKey
+{
+    double lfoPhase;
+    double lfoPhaseInc;
+    double lfoDiv2Phase;
+    double lfoDiv4Phase;
+    float lfoRateScale;
+    float lfoFadeGain;
+    float lfoFadeInc;
+    float lfoDelayRemaining;
+    float lfoOutGain;
+    float lfoRoundMod;
+    float lfoFadeModValue;
+    float lfoFadeOutModValue;
+    bool lfoFadingOut;
+
+    double lfo2Phase;
+    double lfo2PhaseInc;
+    double lfo2Div2Phase;
+    double lfo2Div4Phase;
+    float lfo2RateScale;
+    float lfo2FadeGain;
+    float lfo2FadeInc;
+    float lfo2DelayRemaining;
+    float lfo2OutGain;
+    float lfo2RoundMod;
+    float lfo2FadeModValue;
+    float lfo2FadeOutModValue;
+    bool lfo2FadingOut;
+
+    int needMask;
+
+    bool operator==(const ChunkLfoStateKey& o) const noexcept
+    {
+        return lfoPhase == o.lfoPhase && lfoPhaseInc == o.lfoPhaseInc
+               && lfoDiv2Phase == o.lfoDiv2Phase
+               && lfoDiv4Phase == o.lfoDiv4Phase
+               && lfoRateScale == o.lfoRateScale
+               && lfoFadeGain == o.lfoFadeGain && lfoFadeInc == o.lfoFadeInc
+               && lfoDelayRemaining == o.lfoDelayRemaining
+               && lfoOutGain == o.lfoOutGain && lfoRoundMod == o.lfoRoundMod
+               && lfoFadeModValue == o.lfoFadeModValue
+               && lfoFadeOutModValue == o.lfoFadeOutModValue
+               && lfoFadingOut == o.lfoFadingOut && lfo2Phase == o.lfo2Phase
+               && lfo2PhaseInc == o.lfo2PhaseInc
+               && lfo2Div2Phase == o.lfo2Div2Phase
+               && lfo2Div4Phase == o.lfo2Div4Phase
+               && lfo2RateScale == o.lfo2RateScale
+               && lfo2FadeGain == o.lfo2FadeGain
+               && lfo2FadeInc == o.lfo2FadeInc
+               && lfo2DelayRemaining == o.lfo2DelayRemaining
+               && lfo2OutGain == o.lfo2OutGain
+               && lfo2RoundMod == o.lfo2RoundMod
+               && lfo2FadeModValue == o.lfo2FadeModValue
+               && lfo2FadeOutModValue == o.lfo2FadeOutModValue
+               && lfo2FadingOut == o.lfo2FadingOut && needMask == o.needMask;
+    }
+};
+}
+
+void MacroSixAudioProcessor::evaluateChunkLfos(
+    int n, const int* activeVoices, int activeVoiceCount,
+    const VoiceLfoSettings& s,
+    std::array<VoiceLfoValues, kMaxVoices>& out)
+{
+    const auto advanceUnusedDivider =
+        [&](DividedLfoState& state, double phaseInc, float rateScale,
+            bool sampleHold, bool smoothRandom)
+    {
+        state.phase += phaseInc * (double)rateScale * (double)n;
+
+        if (state.phase >= 1.0)
+        {
+            state.phase -= std::floor(state.phase);
+
+            if (sampleHold)
+            {
+                state.randomPrevious = state.randomValue;
+                state.randomValue = random.nextFloat() * 2.0f - 1.0f;
+            }
+            else if (smoothRandom)
+            {
+                state.randomValue = state.randomTarget;
+                state.randomTarget = random.nextFloat() * 2.0f - 1.0f;
+            }
+        }
+    };
+
+    // Voices in lockstep (same note stack, typically unison) share identical
+    // LFO state. When the waveform has no random state, evaluate the LFO for
+    // the first voice and copy phase/fade results to the identical followers.
+    std::array<ChunkLfoStateKey, kMaxVoices> leaderKeys;
+    std::array<int, kMaxVoices> leaderVoices{};
+    int leaderCount = 0;
+
+    const bool canShareShape =
+        !s.lfoMono && !s.lfo2Mono && !s.sampleHoldLfo && !s.smoothRandomLfo
+        && !s.sampleHoldLfo2 && !s.smoothRandomLfo2;
+
+    for (int ai = 0; ai < activeVoiceCount; ++ai)
+    {
+        const int vi = activeVoices[ai];
+        auto& v = voices[(size_t)vi];
+        auto& o = out[(size_t)vi];
+        o.lfoNorm = s.monoLfoNorm;
+        o.lfoOctaves = s.monoLfoOctaves;
+        o.lfo2Norm = s.monoLfo2Norm;
+        o.lfo2Octaves = s.monoLfo2Octaves;
+        o.lfoDiv2Norm = s.monoLfoDiv2Norm;
+        o.lfoDiv4Norm = s.monoLfoDiv4Norm;
+        o.lfo2Div2Norm = s.monoLfo2Div2Norm;
+        o.lfo2Div4Norm = s.monoLfo2Div4Norm;
+
+        const bool scopeThisLfo1 =
+            s.scopeLfoMode == 1 && !s.scopeLfoIsGlobal
+            && vi == s.scopeVoiceIndex;
+        const bool scopeThisLfo2 =
+            s.scopeLfoMode == 2 && !s.scopeLfoIsGlobal
+            && vi == s.scopeVoiceIndex;
+        const bool needLfo1Value =
+            s.lfoAmount != 0.0f || s.lfoToAmp != 0.0f || s.modUsesLfo1
+            || scopeThisLfo1;
+        const bool needLfo2Value =
+            s.lfo2Amount != 0.0f || s.lfo2ToAmp != 0.0f || s.modUsesLfo2
+            || scopeThisLfo2;
+
+        if (canShareShape && activeVoiceCount > 1 && v.clapModMask == 0)
+        {
+            ChunkLfoStateKey key;
+            key.lfoPhase = v.lfoPhase;
+            key.lfoPhaseInc = v.lfoPhaseInc;
+            key.lfoDiv2Phase = v.lfoDiv2.phase;
+            key.lfoDiv4Phase = v.lfoDiv4.phase;
+            key.lfoRateScale = v.lfoRateScale;
+            key.lfoFadeGain = v.lfoFadeGain;
+            key.lfoFadeInc = v.lfoFadeInc;
+            key.lfoDelayRemaining = v.lfoDelayRemaining;
+            key.lfoOutGain = v.lfoOutGain;
+            key.lfoRoundMod = v.lfoRoundMod;
+            key.lfoFadeModValue = v.lfoFadeModValue;
+            key.lfoFadeOutModValue = v.lfoFadeOutModValue;
+            key.lfoFadingOut = v.lfoFadingOut;
+            key.lfo2Phase = v.lfo2Phase;
+            key.lfo2PhaseInc = v.lfo2PhaseInc;
+            key.lfo2Div2Phase = v.lfo2Div2.phase;
+            key.lfo2Div4Phase = v.lfo2Div4.phase;
+            key.lfo2RateScale = v.lfo2RateScale;
+            key.lfo2FadeGain = v.lfo2FadeGain;
+            key.lfo2FadeInc = v.lfo2FadeInc;
+            key.lfo2DelayRemaining = v.lfo2DelayRemaining;
+            key.lfo2OutGain = v.lfo2OutGain;
+            key.lfo2RoundMod = v.lfo2RoundMod;
+            key.lfo2FadeModValue = v.lfo2FadeModValue;
+            key.lfo2FadeOutModValue = v.lfo2FadeOutModValue;
+            key.lfo2FadingOut = v.lfo2FadingOut;
+            key.needMask = (needLfo1Value ? 1 : 0) | (needLfo2Value ? 2 : 0);
+
+            bool shared = false;
+
+            for (int g = 0; g < leaderCount; ++g)
+            {
+                if (!(leaderKeys[(size_t)g] == key))
+                    continue;
+
+                const int lv = leaderVoices[(size_t)g];
+                const auto& src = voices[(size_t)lv];
+                v.lfoPhase = src.lfoPhase;
+                v.lfoFadeGain = src.lfoFadeGain;
+                v.lfoDelayRemaining = src.lfoDelayRemaining;
+                v.lfoOutGain = src.lfoOutGain;
+                v.lfoFadingOut = src.lfoFadingOut;
+                v.lfoDiv2.phase = src.lfoDiv2.phase;
+                v.lfoDiv4.phase = src.lfoDiv4.phase;
+                v.lfo2Phase = src.lfo2Phase;
+                v.lfo2FadeGain = src.lfo2FadeGain;
+                v.lfo2DelayRemaining = src.lfo2DelayRemaining;
+                v.lfo2OutGain = src.lfo2OutGain;
+                v.lfo2FadingOut = src.lfo2FadingOut;
+                v.lfo2Div2.phase = src.lfo2Div2.phase;
+                v.lfo2Div4.phase = src.lfo2Div4.phase;
+                o = out[(size_t)lv];
+                shared = true;
+                break;
+            }
+
+            if (shared)
+                continue;
+
+            if (leaderCount < kMaxVoices)
+            {
+                leaderKeys[(size_t)leaderCount] = key;
+                leaderVoices[(size_t)leaderCount] = vi;
+                ++leaderCount;
+            }
+        }
+
+        if (!s.lfoMono)
+        {
+            float lfo = 0.0f;
+            float voiceLfoFadeInc = v.lfoFadeInc;
+            float voiceLfoOutInc = s.lfoOutInc;
+
+            if (v.lfoFadeModValue != 0.0f
+                || (v.clapModMask & Voice::clapBit(Voice::CT_LfoFade)) != 0)
+            {
+                const float voiceLfoFadeSec = juce::jlimit(
+                    0.0f, 7.5f,
+                    s.lfoFade + 7.5f * v.lfoFadeModValue
+                        + 7.5f * v.clapMod[(size_t)Voice::CT_LfoFade]);
+                voiceLfoFadeInc =
+                    voiceLfoFadeSec > 0.0001f
+                        ? 1.0f / (voiceLfoFadeSec * s.sampleRate)
+                        : 1.0f;
+            }
+
+            if (v.lfoFadeOutModValue != 0.0f
+                || (v.clapModMask & Voice::clapBit(Voice::CT_LfoFadeOut)) != 0)
+            {
+                const float voiceLfoOutSec = juce::jlimit(
+                    0.0f, 7.5f,
+                    s.lfoFadeOut + 7.5f * v.lfoFadeOutModValue
+                        + 7.5f * v.clapMod[(size_t)Voice::CT_LfoFadeOut]);
+                voiceLfoOutInc =
+                    voiceLfoOutSec > 0.0001f
+                        ? 1.0f / (voiceLfoOutSec * s.sampleRate)
+                        : 1.0f;
+            }
+
+            const float voiceLfoCurve =
+                juce::jlimit(-1.0f, 1.0f, s.lfoCurve + v.lfoRoundMod);
+            const float voiceLfoRounding =
+                juce::jlimit(0.0f, 1.0f, s.lfoRound + v.lfoRoundMod);
+            const float voiceLfoExponent =
+                lfoCurveExponent(s.lfoShape, voiceLfoCurve);
+
+            if (v.lfoDelayRemaining > 0.0f)
+            {
+                v.lfoDelayRemaining -= (float)n / s.sampleRate;
+
+                if (v.lfoDelayRemaining < 0.0f)
+                    v.lfoDelayRemaining = 0.0f;
+
+                v.lfoPhase = 0.0;
+                v.lfoFadeGain = 0.0f;
+                v.lfoDiv2.phase = 0.0;
+                v.lfoDiv4.phase = 0.0;
+            }
+            else
+            {
+                if (needLfo1Value)
+                {
+                    if (s.sampleHoldLfo)
+                        lfo = sampleHoldValue(v.lfoRandomValue,
+                                              v.lfoRandomPrevious, v.lfoPhase,
+                                              juce::jlimit(0.0f, 1.0f,
+                                                           s.lfoRound
+                                                               + v.lfoRoundMod));
+                    else if (s.smoothRandomLfo)
+                        lfo = v.lfoRandomValue
+                              + (v.lfoRandomTarget - v.lfoRandomValue)
+                                    * (float)v.lfoPhase;
+                    else
+                        lfo = lfoShapeValueWithExponent(
+                            s.lfoShape, v.lfoPhase, voiceLfoExponent,
+                            voiceLfoRounding);
+                }
+
+                v.lfoPhase +=
+                    v.lfoPhaseInc * (double)v.lfoRateScale * (double)n;
+
+                if (v.lfoPhase >= 1.0)
+                {
+                    v.lfoPhase -= std::floor(v.lfoPhase);
+
+                    if (s.sampleHoldLfo)
+                    {
+                        v.lfoRandomPrevious = v.lfoRandomValue;
+                        v.lfoRandomValue = random.nextFloat() * 2.0f - 1.0f;
+                    }
+                    else if (s.smoothRandomLfo)
+                    {
+                        v.lfoRandomValue = v.lfoRandomTarget;
+                        v.lfoRandomTarget = random.nextFloat() * 2.0f - 1.0f;
+                    }
+                }
+                v.lfoFadeGain =
+                    std::min(1.0f, v.lfoFadeGain + voiceLfoFadeInc * (float)n);
+
+                if (v.lfoFadingOut)
+                {
+                    v.lfoOutGain = std::max(
+                        0.0f, v.lfoOutGain - voiceLfoOutInc * (float)n);
+
+                    if (v.lfoOutGain <= 0.0f)
+                        v.lfoFadingOut = false;
+                }
+            }
+
+            if (s.modUsesLfo1Div2)
+            {
+                o.lfoDiv2Norm =
+                    advanceDividedLfo(v.lfoDiv2, v.lfoPhaseInc * 0.5,
+                                      v.lfoRateScale, n, s.lfoShape,
+                                      s.sampleHoldLfo, s.smoothRandomLfo,
+                                      voiceLfoExponent, voiceLfoRounding,
+                                      dividedLfoRandom)
+                    * v.lfoFadeGain * v.lfoOutGain;
+            }
+            else
+            {
+                advanceUnusedDivider(v.lfoDiv2, v.lfoPhaseInc * 0.5,
+                                     v.lfoRateScale, s.sampleHoldLfo,
+                                     s.smoothRandomLfo);
+                o.lfoDiv2Norm = 0.0f;
+            }
+
+            if (s.modUsesLfo1Div4)
+            {
+                o.lfoDiv4Norm =
+                    advanceDividedLfo(v.lfoDiv4, v.lfoPhaseInc * 0.25,
+                                      v.lfoRateScale, n, s.lfoShape,
+                                      s.sampleHoldLfo, s.smoothRandomLfo,
+                                      voiceLfoExponent, voiceLfoRounding,
+                                      dividedLfoRandom)
+                    * v.lfoFadeGain * v.lfoOutGain;
+            }
+            else
+            {
+                advanceUnusedDivider(v.lfoDiv4, v.lfoPhaseInc * 0.25,
+                                     v.lfoRateScale, s.sampleHoldLfo,
+                                     s.smoothRandomLfo);
+                o.lfoDiv4Norm = 0.0f;
+            }
+
+            o.lfoNorm = lfo * v.lfoFadeGain * v.lfoOutGain;
+            o.lfoOctaves = o.lfoNorm * (s.lfoAmount / 100.0f) * 10.0f;
+        }
+
+        if (!s.lfo2Mono)
+        {
+            float lfo2 = 0.0f;
+            float voiceLfo2FadeInc = v.lfo2FadeInc;
+            float voiceLfo2OutInc = s.lfo2OutInc;
+
+            if (v.lfo2FadeModValue != 0.0f
+                || (v.clapModMask & Voice::clapBit(Voice::CT_Lfo2Fade)) != 0)
+            {
+                const float voiceLfo2FadeSec = juce::jlimit(
+                    0.0f, 7.5f,
+                    s.lfo2Fade + 7.5f * v.lfo2FadeModValue
+                        + 7.5f * v.clapMod[(size_t)Voice::CT_Lfo2Fade]);
+                voiceLfo2FadeInc =
+                    voiceLfo2FadeSec > 0.0001f
+                        ? 1.0f / (voiceLfo2FadeSec * s.sampleRate)
+                        : 1.0f;
+            }
+
+            if (v.lfo2FadeOutModValue != 0.0f
+                || (v.clapModMask & Voice::clapBit(Voice::CT_Lfo2FadeOut)) != 0)
+            {
+                const float voiceLfo2OutSec = juce::jlimit(
+                    0.0f, 7.5f,
+                    s.lfo2FadeOut + 7.5f * v.lfo2FadeOutModValue
+                        + 7.5f * v.clapMod[(size_t)Voice::CT_Lfo2FadeOut]);
+                voiceLfo2OutInc =
+                    voiceLfo2OutSec > 0.0001f
+                        ? 1.0f / (voiceLfo2OutSec * s.sampleRate)
+                        : 1.0f;
+            }
+
+            const float voiceLfo2Curve =
+                juce::jlimit(-1.0f, 1.0f, s.lfo2Curve + v.lfo2RoundMod);
+            const float voiceLfo2Rounding =
+                juce::jlimit(0.0f, 1.0f, s.lfo2Round + v.lfo2RoundMod);
+            const float voiceLfo2Exponent =
+                lfoCurveExponent(s.lfo2Shape, voiceLfo2Curve);
+
+            if (v.lfo2DelayRemaining > 0.0f)
+            {
+                v.lfo2DelayRemaining -= (float)n / s.sampleRate;
+
+                if (v.lfo2DelayRemaining < 0.0f)
+                    v.lfo2DelayRemaining = 0.0f;
+
+                v.lfo2Phase = 0.0;
+                v.lfo2FadeGain = 0.0f;
+                v.lfo2Div2.phase = 0.0;
+                v.lfo2Div4.phase = 0.0;
+            }
+            else
+            {
+                if (needLfo2Value)
+                {
+                    if (s.sampleHoldLfo2)
+                        lfo2 = sampleHoldValue(v.lfo2RandomValue,
+                                               v.lfo2RandomPrevious,
+                                               v.lfo2Phase,
+                                               juce::jlimit(0.0f, 1.0f,
+                                                            s.lfo2Round
+                                                                + v.lfo2RoundMod));
+                    else if (s.smoothRandomLfo2)
+                        lfo2 = v.lfo2RandomValue
+                               + (v.lfo2RandomTarget - v.lfo2RandomValue)
+                                     * (float)v.lfo2Phase;
+                    else
+                        lfo2 = lfoShapeValueWithExponent(
+                            s.lfo2Shape, v.lfo2Phase, voiceLfo2Exponent,
+                            voiceLfo2Rounding);
+                }
+
+                v.lfo2Phase +=
+                    v.lfo2PhaseInc * (double)v.lfo2RateScale * (double)n;
+
+                if (v.lfo2Phase >= 1.0)
+                {
+                    v.lfo2Phase -= std::floor(v.lfo2Phase);
+
+                    if (s.sampleHoldLfo2)
+                    {
+                        v.lfo2RandomPrevious = v.lfo2RandomValue;
+                        v.lfo2RandomValue = random.nextFloat() * 2.0f - 1.0f;
+                    }
+                    else if (s.smoothRandomLfo2)
+                    {
+                        v.lfo2RandomValue = v.lfo2RandomTarget;
+                        v.lfo2RandomTarget = random.nextFloat() * 2.0f - 1.0f;
+                    }
+                }
+                v.lfo2FadeGain =
+                    std::min(1.0f, v.lfo2FadeGain + voiceLfo2FadeInc * (float)n);
+
+                if (v.lfo2FadingOut)
+                {
+                    v.lfo2OutGain = std::max(
+                        0.0f, v.lfo2OutGain - voiceLfo2OutInc * (float)n);
+
+                    if (v.lfo2OutGain <= 0.0f)
+                        v.lfo2FadingOut = false;
+                }
+            }
+
+            if (s.modUsesLfo2Div2)
+            {
+                o.lfo2Div2Norm =
+                    advanceDividedLfo(v.lfo2Div2, v.lfo2PhaseInc * 0.5,
+                                      v.lfo2RateScale, n, s.lfo2Shape,
+                                      s.sampleHoldLfo2, s.smoothRandomLfo2,
+                                      voiceLfo2Exponent, voiceLfo2Rounding,
+                                      dividedLfoRandom)
+                    * v.lfo2FadeGain * v.lfo2OutGain;
+            }
+            else
+            {
+                advanceUnusedDivider(v.lfo2Div2, v.lfo2PhaseInc * 0.5,
+                                     v.lfo2RateScale, s.sampleHoldLfo2,
+                                     s.smoothRandomLfo2);
+                o.lfo2Div2Norm = 0.0f;
+            }
+
+            if (s.modUsesLfo2Div4)
+            {
+                o.lfo2Div4Norm =
+                    advanceDividedLfo(v.lfo2Div4, v.lfo2PhaseInc * 0.25,
+                                      v.lfo2RateScale, n, s.lfo2Shape,
+                                      s.sampleHoldLfo2, s.smoothRandomLfo2,
+                                      voiceLfo2Exponent, voiceLfo2Rounding,
+                                      dividedLfoRandom)
+                    * v.lfo2FadeGain * v.lfo2OutGain;
+            }
+            else
+            {
+                advanceUnusedDivider(v.lfo2Div4, v.lfo2PhaseInc * 0.25,
+                                     v.lfo2RateScale, s.sampleHoldLfo2,
+                                     s.smoothRandomLfo2);
+                o.lfo2Div4Norm = 0.0f;
+            }
+
+            o.lfo2Norm = lfo2 * v.lfo2FadeGain * v.lfo2OutGain;
+            o.lfo2Octaves = o.lfo2Norm * (s.lfo2Amount / 100.0f) * 10.0f;
+        }
+    }
+}
+
+
 MacroSixAudioProcessor::MacroSixAudioProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts(*this, &undoManager, "PARAMETERS", createParameterLayout()),
@@ -3164,6 +3650,29 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             && modDest[(size_t)m] != 0)
             modEnabledSlots[(size_t)modEnabledCount++] = m;
 
+    // Which LFO products are actually consumed by enabled mod-matrix slots.
+    // Unused sources still advance their state, but skip waveform evaluation.
+    bool modUsesLfo1 = false;
+    bool modUsesLfo1Div2 = false;
+    bool modUsesLfo1Div4 = false;
+    bool modUsesLfo2 = false;
+    bool modUsesLfo2Div2 = false;
+    bool modUsesLfo2Div4 = false;
+
+    for (int si = 0; si < modEnabledCount; ++si)
+    {
+        switch (modSource[(size_t)modEnabledSlots[(size_t)si]])
+        {
+        case 4:  modUsesLfo1 = true; break;
+        case 10: modUsesLfo2 = true; break;
+        case 12: modUsesLfo1Div2 = true; break;
+        case 13: modUsesLfo1Div4 = true; break;
+        case 14: modUsesLfo2Div2 = true; break;
+        case 15: modUsesLfo2Div4 = true; break;
+        default: break;
+        }
+    }
+
     bool anyInternalEnvMod = false;
     bool anyInternalEnvTrigMod = false;
 
@@ -3817,6 +4326,45 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     std::array<float, kMaxVoices> voiceDriveG;
     std::array<bool, kMaxVoices> voiceReady;
     std::array<bool, kMaxVoices> filteredByPack;
+    std::array<VoiceLfoValues, kMaxVoices> chunkLfoValues;
+
+    const bool scopeLfoIsGlobal =
+        scopeLfoMode == 1 ? lfoMono : (scopeLfoMode == 2 && lfo2Mono);
+
+    VoiceLfoSettings lfoSettings;
+    lfoSettings.lfoShape = lfoShape;
+    lfoSettings.lfoCurve = lfoCurve;
+    lfoSettings.lfoRound = lfoRound;
+    lfoSettings.lfoAmount = lfoAmount;
+    lfoSettings.lfoToAmp = lfoToAmp;
+    lfoSettings.sampleHoldLfo = sampleHoldLfo;
+    lfoSettings.smoothRandomLfo = smoothRandomLfo;
+    lfoSettings.lfoMono = lfoMono;
+    lfoSettings.lfoFade = lfoFade;
+    lfoSettings.lfoFadeOut = lfoFadeOut;
+    lfoSettings.lfoOutInc = lfoOutInc;
+    lfoSettings.lfo2Shape = lfo2Shape;
+    lfoSettings.lfo2Curve = lfo2Curve;
+    lfoSettings.lfo2Round = lfo2Round;
+    lfoSettings.lfo2Amount = lfo2Amount;
+    lfoSettings.lfo2ToAmp = lfo2ToAmp;
+    lfoSettings.sampleHoldLfo2 = sampleHoldLfo2;
+    lfoSettings.smoothRandomLfo2 = smoothRandomLfo2;
+    lfoSettings.lfo2Mono = lfo2Mono;
+    lfoSettings.lfo2Fade = lfo2Fade;
+    lfoSettings.lfo2FadeOut = lfo2FadeOut;
+    lfoSettings.lfo2OutInc = lfo2OutInc;
+    lfoSettings.sampleRate = (float)currentSampleRate;
+    lfoSettings.modUsesLfo1 = modUsesLfo1;
+    lfoSettings.modUsesLfo1Div2 = modUsesLfo1Div2;
+    lfoSettings.modUsesLfo1Div4 = modUsesLfo1Div4;
+    lfoSettings.modUsesLfo2 = modUsesLfo2;
+    lfoSettings.modUsesLfo2Div2 = modUsesLfo2Div2;
+    lfoSettings.modUsesLfo2Div4 = modUsesLfo2Div4;
+    lfoSettings.scopeLfoMode = scopeLfoMode;
+    lfoSettings.scopeLfoIsGlobal = scopeLfoIsGlobal;
+    lfoSettings.scopeVoiceIndex = scopeVoiceIndex;
+
 
     for (int offset = 0; offset < numSamples; offset += filterChunk)
     {
@@ -4108,9 +4656,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         // A mono/global LFO keeps going without notes, so its scope trace must
         // be recorded without an active voice as well. Otherwise it looks
         // frozen and only moves while a key is held.
-        const bool scopeLfoIsGlobal =
-            scopeLfoMode == 1 ? lfoMono : (scopeLfoMode == 2 && lfo2Mono);
-
         if (scopeLfoMode > 0 && scopeLfoIsGlobal)
             pushScopeSample(scopeLfoMode == 1 ? monoLfoNorm : monoLfo2Norm);
 
@@ -4122,6 +4667,19 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         for (int vi = 0; vi < maxVoices; ++vi)
             if (voices[vi].active)
                 chunkActive[chunkActiveCount++] = vi;
+
+        // Evaluate the per-voice LFOs (with lockstep sharing) once per chunk.
+        lfoSettings.monoLfoNorm = monoLfoNorm;
+        lfoSettings.monoLfoOctaves = monoLfoOctaves;
+        lfoSettings.monoLfoDiv2Norm = monoLfoDiv2Norm;
+        lfoSettings.monoLfoDiv4Norm = monoLfoDiv4Norm;
+        lfoSettings.monoLfo2Norm = monoLfo2Norm;
+        lfoSettings.monoLfo2Octaves = monoLfo2Octaves;
+        lfoSettings.monoLfo2Div2Norm = monoLfo2Div2Norm;
+        lfoSettings.monoLfo2Div4Norm = monoLfo2Div4Norm;
+        evaluateChunkLfos(n, chunkActive, chunkActiveCount, lfoSettings,
+                          chunkLfoValues);
+
 
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
         const auto clapEffectiveEnvTime =
@@ -4368,268 +4926,15 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             const float filterEnvValue = chunkFilterEnvValue[(size_t)vi];
 
-            float lfoNorm = monoLfoNorm;
-            float lfoOctaves = monoLfoOctaves;
-            float lfo2Norm = monoLfo2Norm;
-            float lfo2Octaves = monoLfo2Octaves;
-            float lfoDiv2Norm = monoLfoDiv2Norm;
-            float lfoDiv4Norm = monoLfoDiv4Norm;
-            float lfo2Div2Norm = monoLfo2Div2Norm;
-            float lfo2Div4Norm = monoLfo2Div4Norm;
-
-            if (!lfoMono)
-            {
-                float lfo = 0.0f;
-                float voiceLfoFadeInc = v.lfoFadeInc;
-                float voiceLfoOutInc = lfoOutInc;
-
-                if (v.lfoFadeModValue != 0.0f
-                    || (v.clapModMask
-                        & Voice::clapBit(Voice::CT_LfoFade)) != 0)
-                {
-                    const float voiceLfoFadeSec = juce::jlimit(
-                        0.0f, 7.5f,
-                        lfoFade
-                            + 7.5f * v.lfoFadeModValue
-                            + 7.5f * v.clapMod[(size_t)Voice::CT_LfoFade]);
-                    voiceLfoFadeInc =
-                        voiceLfoFadeSec > 0.0001f
-                            ? 1.0f
-                                  / (voiceLfoFadeSec
-                                     * (float)currentSampleRate)
-                            : 1.0f;
-                }
-
-                if (v.lfoFadeOutModValue != 0.0f
-                    || (v.clapModMask
-                        & Voice::clapBit(Voice::CT_LfoFadeOut)) != 0)
-                {
-                    const float voiceLfoOutSec = juce::jlimit(
-                        0.0f, 7.5f,
-                        lfoFadeOut
-                            + 7.5f * v.lfoFadeOutModValue
-                            + 7.5f
-                                  * v.clapMod[(size_t)Voice::CT_LfoFadeOut]);
-                    voiceLfoOutInc =
-                        voiceLfoOutSec > 0.0001f
-                            ? 1.0f
-                                  / (voiceLfoOutSec
-                                     * (float)currentSampleRate)
-                            : 1.0f;
-                }
-
-                const float voiceLfoCurve = juce::jlimit(
-                    -1.0f, 1.0f, lfoCurve + v.lfoRoundMod);
-                const float voiceLfoRounding = juce::jlimit(
-                    0.0f, 1.0f, lfoRound + v.lfoRoundMod);
-                const float voiceLfoExponent =
-                    lfoCurveExponent(lfoShape, voiceLfoCurve);
-
-                if (v.lfoDelayRemaining > 0.0f)
-                {
-                    v.lfoDelayRemaining -=
-                        (float)n / (float)currentSampleRate;
-
-                    if (v.lfoDelayRemaining < 0.0f)
-                        v.lfoDelayRemaining = 0.0f;
-
-                    v.lfoPhase = 0.0;
-                    v.lfoFadeGain = 0.0f;
-                    v.lfoDiv2.phase = 0.0;
-                    v.lfoDiv4.phase = 0.0;
-                }
-                else
-                {
-                    if (sampleHoldLfo)
-                        lfo = sampleHoldValue(v.lfoRandomValue,
-                                              v.lfoRandomPrevious,
-                                              v.lfoPhase,
-                                              juce::jlimit(0.0f, 1.0f,
-                                                           lfoRound + v.lfoRoundMod));
-                    else if (smoothRandomLfo)
-                        lfo = v.lfoRandomValue
-                              + (v.lfoRandomTarget - v.lfoRandomValue)
-                                    * (float)v.lfoPhase;
-                    else
-                        lfo = lfoShapeValueWithExponent(
-                            lfoShape, v.lfoPhase, voiceLfoExponent,
-                            voiceLfoRounding);
-
-                    v.lfoPhase += v.lfoPhaseInc * (double)v.lfoRateScale * (double)n;
-
-                    if (v.lfoPhase >= 1.0)
-                    {
-                        v.lfoPhase -= std::floor(v.lfoPhase);
-
-                        if (sampleHoldLfo)
-                        {
-                            v.lfoRandomPrevious = v.lfoRandomValue;
-                            v.lfoRandomValue = random.nextFloat() * 2.0f - 1.0f;
-                        }
-                        else if (smoothRandomLfo)
-                        {
-                            v.lfoRandomValue = v.lfoRandomTarget;
-                            v.lfoRandomTarget = random.nextFloat() * 2.0f - 1.0f;
-                        }
-                    }
-                    v.lfoFadeGain =
-                        std::min(1.0f, v.lfoFadeGain + voiceLfoFadeInc * (float)n);
-
-                    if (v.lfoFadingOut)
-                    {
-                        v.lfoOutGain =
-                            std::max(0.0f, v.lfoOutGain - voiceLfoOutInc * (float)n);
-
-                        if (v.lfoOutGain <= 0.0f)
-                            v.lfoFadingOut = false;
-                    }
-                }
-
-                lfoDiv2Norm =
-                    advanceDividedLfo(v.lfoDiv2, v.lfoPhaseInc * 0.5,
-                                      v.lfoRateScale, n, lfoShape,
-                                      sampleHoldLfo, smoothRandomLfo,
-                                      voiceLfoExponent, voiceLfoRounding,
-                                      dividedLfoRandom)
-                    * v.lfoFadeGain * v.lfoOutGain;
-                lfoDiv4Norm =
-                    advanceDividedLfo(v.lfoDiv4, v.lfoPhaseInc * 0.25,
-                                      v.lfoRateScale, n, lfoShape,
-                                      sampleHoldLfo, smoothRandomLfo,
-                                      voiceLfoExponent, voiceLfoRounding,
-                                      dividedLfoRandom)
-                    * v.lfoFadeGain * v.lfoOutGain;
-
-                lfoNorm = lfo * v.lfoFadeGain * v.lfoOutGain;
-                lfoOctaves = lfoNorm * (lfoAmount / 100.0f) * 10.0f;
-            }
-
-            if (!lfo2Mono)
-            {
-                float lfo2 = 0.0f;
-                float voiceLfo2FadeInc = v.lfo2FadeInc;
-                float voiceLfo2OutInc = lfo2OutInc;
-
-                if (v.lfo2FadeModValue != 0.0f
-                    || (v.clapModMask
-                        & Voice::clapBit(Voice::CT_Lfo2Fade)) != 0)
-                {
-                    const float voiceLfo2FadeSec = juce::jlimit(
-                        0.0f, 7.5f,
-                        lfo2Fade
-                            + 7.5f * v.lfo2FadeModValue
-                            + 7.5f * v.clapMod[(size_t)Voice::CT_Lfo2Fade]);
-                    voiceLfo2FadeInc =
-                        voiceLfo2FadeSec > 0.0001f
-                            ? 1.0f
-                                  / (voiceLfo2FadeSec
-                                     * (float)currentSampleRate)
-                            : 1.0f;
-                }
-
-                if (v.lfo2FadeOutModValue != 0.0f
-                    || (v.clapModMask
-                        & Voice::clapBit(Voice::CT_Lfo2FadeOut)) != 0)
-                {
-                    const float voiceLfo2OutSec = juce::jlimit(
-                        0.0f, 7.5f,
-                        lfo2FadeOut
-                            + 7.5f * v.lfo2FadeOutModValue
-                            + 7.5f
-                                  * v.clapMod[(size_t)Voice::CT_Lfo2FadeOut]);
-                    voiceLfo2OutInc =
-                        voiceLfo2OutSec > 0.0001f
-                            ? 1.0f
-                                  / (voiceLfo2OutSec
-                                     * (float)currentSampleRate)
-                            : 1.0f;
-                }
-
-                const float voiceLfo2Curve = juce::jlimit(
-                    -1.0f, 1.0f, lfo2Curve + v.lfo2RoundMod);
-                const float voiceLfo2Rounding = juce::jlimit(
-                    0.0f, 1.0f, lfo2Round + v.lfo2RoundMod);
-                const float voiceLfo2Exponent =
-                    lfoCurveExponent(lfo2Shape, voiceLfo2Curve);
-
-                if (v.lfo2DelayRemaining > 0.0f)
-                {
-                    v.lfo2DelayRemaining -=
-                        (float)n / (float)currentSampleRate;
-
-                    if (v.lfo2DelayRemaining < 0.0f)
-                        v.lfo2DelayRemaining = 0.0f;
-
-                    v.lfo2Phase = 0.0;
-                    v.lfo2FadeGain = 0.0f;
-                    v.lfo2Div2.phase = 0.0;
-                    v.lfo2Div4.phase = 0.0;
-                }
-                else
-                {
-                    if (sampleHoldLfo2)
-                        lfo2 = sampleHoldValue(v.lfo2RandomValue,
-                                               v.lfo2RandomPrevious,
-                                               v.lfo2Phase,
-                                               juce::jlimit(0.0f, 1.0f,
-                                                            lfo2Round + v.lfo2RoundMod));
-                    else if (smoothRandomLfo2)
-                        lfo2 = v.lfo2RandomValue
-                               + (v.lfo2RandomTarget - v.lfo2RandomValue)
-                                     * (float)v.lfo2Phase;
-                    else
-                        lfo2 = lfoShapeValueWithExponent(
-                            lfo2Shape, v.lfo2Phase, voiceLfo2Exponent,
-                            voiceLfo2Rounding);
-
-                    v.lfo2Phase += v.lfo2PhaseInc * (double)v.lfo2RateScale * (double)n;
-
-                    if (v.lfo2Phase >= 1.0)
-                    {
-                        v.lfo2Phase -= std::floor(v.lfo2Phase);
-
-                        if (sampleHoldLfo2)
-                        {
-                            v.lfo2RandomPrevious = v.lfo2RandomValue;
-                            v.lfo2RandomValue = random.nextFloat() * 2.0f - 1.0f;
-                        }
-                        else if (smoothRandomLfo2)
-                        {
-                            v.lfo2RandomValue = v.lfo2RandomTarget;
-                            v.lfo2RandomTarget = random.nextFloat() * 2.0f - 1.0f;
-                        }
-                    }
-                    v.lfo2FadeGain =
-                        std::min(1.0f, v.lfo2FadeGain + voiceLfo2FadeInc * (float)n);
-
-                    if (v.lfo2FadingOut)
-                    {
-                        v.lfo2OutGain =
-                            std::max(0.0f, v.lfo2OutGain - voiceLfo2OutInc * (float)n);
-
-                        if (v.lfo2OutGain <= 0.0f)
-                            v.lfo2FadingOut = false;
-                    }
-                }
-
-                lfo2Div2Norm =
-                    advanceDividedLfo(v.lfo2Div2, v.lfo2PhaseInc * 0.5,
-                                      v.lfo2RateScale, n, lfo2Shape,
-                                      sampleHoldLfo2, smoothRandomLfo2,
-                                      voiceLfo2Exponent, voiceLfo2Rounding,
-                                      dividedLfoRandom)
-                    * v.lfo2FadeGain * v.lfo2OutGain;
-                lfo2Div4Norm =
-                    advanceDividedLfo(v.lfo2Div4, v.lfo2PhaseInc * 0.25,
-                                      v.lfo2RateScale, n, lfo2Shape,
-                                      sampleHoldLfo2, smoothRandomLfo2,
-                                      voiceLfo2Exponent, voiceLfo2Rounding,
-                                      dividedLfoRandom)
-                    * v.lfo2FadeGain * v.lfo2OutGain;
-
-                lfo2Norm = lfo2 * v.lfo2FadeGain * v.lfo2OutGain;
-                lfo2Octaves = lfo2Norm * (lfo2Amount / 100.0f) * 10.0f;
-            }
+            const VoiceLfoValues& chunkLfo = chunkLfoValues[(size_t)vi];
+            const float lfoNorm = chunkLfo.lfoNorm;
+            const float lfoOctaves = chunkLfo.lfoOctaves;
+            const float lfo2Norm = chunkLfo.lfo2Norm;
+            const float lfo2Octaves = chunkLfo.lfo2Octaves;
+            const float lfoDiv2Norm = chunkLfo.lfoDiv2Norm;
+            const float lfoDiv4Norm = chunkLfo.lfoDiv4Norm;
+            const float lfo2Div2Norm = chunkLfo.lfo2Div2Norm;
+            const float lfo2Div4Norm = chunkLfo.lfo2Div4Norm;
 
             if (scopeLfoMode > 0 && !scopeLfoIsGlobal
                 && vi == scopeVoiceIndex)

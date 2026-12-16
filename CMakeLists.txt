@@ -302,14 +302,16 @@ if (KLANG_VIDEO_THEME)
     target_link_libraries(KLANGRender PRIVATE PlaitsThemeFrames)
 endif()
 
-# Release builds use link-time code generation (/GL + /LTCG) so the plugin and
-# the vendored oscillator libraries are optimized as one unit. Semantics are
-# unchanged; only code generation/optimization differs.
+# Link-time code generation (/GL + /LTCG) was tested and measured slower for
+# the large processBlock/filter loops in this project (~10 % on the 24-voice
+# benchmark with MSVC 19.52), especially together with the LFO sharing pass.
+# Keep per-translation-unit Release codegen so the optimizer does not
+# over-inline the hot chunk/sample paths.
 if (MSVC)
     foreach(_klang_target KLANG KLANGRender plaits_dsp braids_dsp)
         if (TARGET ${_klang_target})
             set_property(TARGET ${_klang_target}
-                         PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+                         PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE FALSE)
         endif()
     endforeach()
 endif()

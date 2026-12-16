@@ -776,6 +776,74 @@ private:
         }
     };
 
+    // Per-block LFO parameters passed to the per-chunk LFO evaluator. Kept
+    // outside processBlock so the hot chunk/sample loops stay compact.
+    struct VoiceLfoSettings
+    {
+        int lfoShape = 0;
+        float lfoCurve = 0.0f;
+        float lfoRound = 0.0f;
+        float lfoAmount = 0.0f;
+        float lfoToAmp = 0.0f;
+        bool sampleHoldLfo = false;
+        bool smoothRandomLfo = false;
+        bool lfoMono = false;
+        float lfoFade = 0.0f;
+        float lfoFadeOut = 0.0f;
+        float lfoOutInc = 1.0f;
+
+        int lfo2Shape = 0;
+        float lfo2Curve = 0.0f;
+        float lfo2Round = 0.0f;
+        float lfo2Amount = 0.0f;
+        float lfo2ToAmp = 0.0f;
+        bool sampleHoldLfo2 = false;
+        bool smoothRandomLfo2 = false;
+        bool lfo2Mono = false;
+        float lfo2Fade = 0.0f;
+        float lfo2FadeOut = 0.0f;
+        float lfo2OutInc = 1.0f;
+
+        float sampleRate = 48000.0f;
+        bool modUsesLfo1 = false;
+        bool modUsesLfo1Div2 = false;
+        bool modUsesLfo1Div4 = false;
+        bool modUsesLfo2 = false;
+        bool modUsesLfo2Div2 = false;
+        bool modUsesLfo2Div4 = false;
+        int scopeLfoMode = 0;
+        bool scopeLfoIsGlobal = false;
+        int scopeVoiceIndex = -1;
+
+        float monoLfoNorm = 0.0f;
+        float monoLfoOctaves = 0.0f;
+        float monoLfoDiv2Norm = 0.0f;
+        float monoLfoDiv4Norm = 0.0f;
+        float monoLfo2Norm = 0.0f;
+        float monoLfo2Octaves = 0.0f;
+        float monoLfo2Div2Norm = 0.0f;
+        float monoLfo2Div4Norm = 0.0f;
+    };
+
+    struct VoiceLfoValues
+    {
+        float lfoNorm = 0.0f;
+        float lfoOctaves = 0.0f;
+        float lfo2Norm = 0.0f;
+        float lfo2Octaves = 0.0f;
+        float lfoDiv2Norm = 0.0f;
+        float lfoDiv4Norm = 0.0f;
+        float lfo2Div2Norm = 0.0f;
+        float lfo2Div4Norm = 0.0f;
+    };
+
+#if defined(_MSC_VER)
+    __declspec(noinline)
+#endif
+    void evaluateChunkLfos(int n, const int* activeVoices, int activeVoiceCount,
+                           const VoiceLfoSettings& s,
+                           std::array<VoiceLfoValues, kMaxVoices>& out);
+
     std::array<Voice, kMaxVoices> voices;
     int nextVoice = 0;
     int lastVoiceCount = 12;
