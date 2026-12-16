@@ -102,8 +102,12 @@ public:
 
         osc.Render(patch, modulations, frames, kBlock);
 
+        int16_t raw[kBlock];
+
         for (int i = 0; i < kBlock; ++i)
-            out[i] = (float) frames[i].out / 32768.0f;
+            raw[i] = frames[i].out;
+
+        convertInt16BlockToFloat(raw, out);
     }
 
 private:

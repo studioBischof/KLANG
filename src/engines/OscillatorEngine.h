@@ -1,5 +1,7 @@
 #pragma once
 
+#include <emmintrin.h>
+
 #include "core/ModelCatalog.h"
 
 // Final values for one render block. The processor resolves envelopes, LFOs
@@ -29,6 +31,27 @@ enum class OscTrigger
     Gate,   // keep the running engine alive and send a rising gate edge
     Mod     // a modulation-driven retrigger
 };
+
+// Converts an engine block of 24 signed 16-bit samples to float in -1..1.
+// Multiplication by the exact power-of-two reciprocal is bit-identical to
+// dividing by 32768.0f.
+inline void convertInt16BlockToFloat(const int16_t* src, float* dst) noexcept
+{
+    const __m128 scale = _mm_set1_ps(1.0f / 32768.0f);
+
+    for (int i = 0; i < 24; i += 8)
+    {
+        const __m128i x =
+            _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i));
+        const __m128i lo =
+            _mm_srai_epi32(_mm_unpacklo_epi16(x, x), 16);
+        const __m128i hi =
+            _mm_srai_epi32(_mm_unpackhi_epi16(x, x), 16);
+
+        _mm_storeu_ps(dst + i, _mm_mul_ps(_mm_cvtepi32_ps(lo), scale));
+        _mm_storeu_ps(dst + i + 4, _mm_mul_ps(_mm_cvtepi32_ps(hi), scale));
+    }
+}
 
 class OscillatorEngine
 {

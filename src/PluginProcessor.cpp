@@ -1841,6 +1841,7 @@ void MacroSixAudioProcessor::resetFilter(Voice& v)
     v.filterOversampler.reset();
     v.coeffMaker.Reset();
     v.coeffMakerFirstRun = true;
+    v.coeffTargetValid = false;
 }
 
 void MacroSixAudioProcessor::resetParaphonicFilter()
@@ -2564,24 +2565,63 @@ void MacroSixAudioProcessor::switchVoiceFamily(Voice& v, int fillSamples)
 
 void MacroSixAudioProcessor::renderEngineBlock(Voice& v)
 {
-    auto& engine = engineFor(v);
-
-    if (v.plaitsModTriggerPending)
+    if (v.family == OscFamily::Braids)
     {
-        engine.trigger(OscTrigger::Mod);
-        v.plaitsModTriggerPending = false;
+        if (v.plaitsModTriggerPending)
+        {
+            v.braids.trigger(OscTrigger::Mod);
+            v.plaitsModTriggerPending = false;
+        }
+
+        constexpr int blockSamples = BraidsEngine::kBlock;
+        const int write = v.writeIndex;
+
+        if (write + blockSamples <= kRingSize)
+        {
+            v.braids.renderBlock(v.ring.get() + write);
+            v.writeIndex = (write + blockSamples) & (kRingSize - 1);
+        }
+        else
+        {
+            std::array<float, 32> block;
+            v.braids.renderBlock(block.data());
+            const int first = kRingSize - write;
+            std::memcpy(v.ring.get() + write, block.data(),
+                        sizeof(float) * (size_t)first);
+            std::memcpy(v.ring.get(), block.data() + first,
+                        sizeof(float) * (size_t)(blockSamples - first));
+            v.writeIndex = blockSamples - first;
+        }
     }
-
-    std::array<float, 32> block;
-    engine.renderBlock(block.data());
-
-    for (int i = 0; i < engine.blockSize(); ++i)
+    else
     {
-        v.ring[v.writeIndex] = block[(size_t) i];
-        v.writeIndex = (v.writeIndex + 1) % kRingSize;
+        if (v.plaitsModTriggerPending)
+        {
+            v.plaits.trigger(OscTrigger::Mod);
+            v.plaitsModTriggerPending = false;
+        }
+
+        constexpr int blockSamples = PlaitsEngine::kBlock;
+        const int write = v.writeIndex;
+
+        if (write + blockSamples <= kRingSize)
+        {
+            v.plaits.renderBlock(v.ring.get() + write);
+            v.writeIndex = (write + blockSamples) & (kRingSize - 1);
+        }
+        else
+        {
+            std::array<float, 32> block;
+            v.plaits.renderBlock(block.data());
+            const int first = kRingSize - write;
+            std::memcpy(v.ring.get() + write, block.data(),
+                        sizeof(float) * (size_t)first);
+            std::memcpy(v.ring.get(), block.data() + first,
+                        sizeof(float) * (size_t)(blockSamples - first));
+            v.writeIndex = blockSamples - first;
+        }
     }
 }
-
 float MacroSixAudioProcessor::readResampled(Voice& v)
 {
     // Fast paths for exact integer engine-to-host ratios. At 48 kHz the
@@ -5481,6 +5521,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         // would have done on its own.
                         v.coeffMaker = voices[(size_t)group.leader].coeffMaker;
                         v.coeffMakerFirstRun = false;
+                        v.coeffTargetValid = true;
+                        v.coeffTargetNoteNum = noteNum;
+                        v.coeffTargetResonance = resonanceValue;
+                        v.coeffTargetType = (int)activeType;
+                        v.coeffTargetSubType = (int)activeSubType;
+                        v.coeffTargetSampleRate = filterRate;
                         sharedCoeffs = true;
                         break;
                     }
@@ -5492,9 +5538,40 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 auto& group = coeffGroups[(size_t)coeffGroupCount++];
                 snapshotCoeffMaker(v.coeffMaker, noteNum, resonanceValue,
                                    v.coeffMakerFirstRun, vi, group);
-                v.coeffMaker.MakeCoeffs(noteNum, resonanceValue, activeType,
-                                        activeSubType, nullptr, false);
-                v.coeffMakerFirstRun = false;
+
+                static const bool coeffTargetCacheDisabled =
+                    std::getenv("KLANG_NO_COEFF_TARGET_CACHE") != nullptr;
+                const bool sameTarget =
+                    !coeffTargetCacheDisabled
+                    && v.coeffTargetValid && !v.coeffMakerFirstRun
+                    && v.coeffTargetNoteNum == noteNum
+                    && v.coeffTargetResonance == resonanceValue
+                    && v.coeffTargetType == (int)activeType
+                    && v.coeffTargetSubType == (int)activeSubType
+                    && v.coeffTargetSampleRate == filterRate;
+
+                if (sameTarget)
+                {
+                    // MakeCoeffs would compute the same target coefficients
+                    // again. Reuse them and run the exact FromDirect smoothing
+                    // update (tC/dC) that MakeCoeffs would have performed.
+                    float cachedTarget[sst::filters::n_cm_coeffs];
+                    std::memcpy(cachedTarget, v.coeffMaker.fromDirectLast,
+                                sizeof(cachedTarget));
+                    v.coeffMaker.FromDirect(cachedTarget);
+                }
+                else
+                {
+                    v.coeffMaker.MakeCoeffs(noteNum, resonanceValue, activeType,
+                                            activeSubType, nullptr, false);
+                    v.coeffMakerFirstRun = false;
+                    v.coeffTargetValid = true;
+                    v.coeffTargetNoteNum = noteNum;
+                    v.coeffTargetResonance = resonanceValue;
+                    v.coeffTargetType = (int)activeType;
+                    v.coeffTargetSubType = (int)activeSubType;
+                    v.coeffTargetSampleRate = filterRate;
+                }
             }
 
             v.coeffMaker.updateState(v.filterState);

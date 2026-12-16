@@ -452,6 +452,7 @@ private:
                                    float shapeExponent, float rounding,
                                    juce::Random& random);
 
+
     struct Voice
     {
         // Only one engine renders at a time. Both are kept alive so a family
@@ -491,6 +492,16 @@ private:
         // Mirrors coeffMaker's private FirstRun flag so coefficient sharing can
         // verify that two voices start from an identical maker state.
         bool coeffMakerFirstRun = true;
+        // Last input state used to build the filter target coefficients. When
+        // it repeats, MakeCoeffs can be replaced by feeding the cached target
+        // (fromDirectLast) through FromDirect, keeping the smoothing sequence
+        // bit-identical while skipping the expensive coefficient math.
+        bool coeffTargetValid = false;
+        float coeffTargetNoteNum = 0.0f;
+        float coeffTargetResonance = 0.0f;
+        int coeffTargetType = -1;
+        int coeffTargetSubType = -1;
+        float coeffTargetSampleRate = -1.0f;
         float noteFadeGain = 1.0f;
         float noteFadeDelta = 0.0f;
         int shape = -1;

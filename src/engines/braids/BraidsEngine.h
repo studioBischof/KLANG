@@ -83,9 +83,7 @@ public:
     void renderBlock(float* out) override
     {
         osc.Render(syncBuffer, braidsBuffer, kBlock);
-
-        for (int i = 0; i < kBlock; ++i)
-            out[i] = (float) braidsBuffer[i] / 32768.0f;
+        convertInt16BlockToFloat(braidsBuffer, out);
     }
 
 private:
