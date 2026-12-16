@@ -360,6 +360,7 @@ void MasterFxChain::reset()
     ohNoiseState = 0.0;
     ohNoiseLp = 0.0;
     tapeStageRunning = false;
+    tapeHysteresisBypassed = false;
     irStageRunning = false;
     ampDcBlockState[0] = 0.0;
     ampDcBlockState[1] = 0.0;
@@ -836,6 +837,7 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
         for (auto& hyst : tapeHyst)
             hyst.reset();
 
+        tapeHysteresisBypassed = false;
         tapeStageRunning = true;
     }
 
@@ -919,6 +921,21 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     const double makeup =
         (1.0 + 0.6 * width) / juce::jmax(1.0e-6, tapeHyst[0].M_s);
 
+    // Dry-path gain matching the model's small-signal gain plus makeup, so
+    // the saturation bypass does not jump in level.
+    const double dryGain =
+        makeup * tapeHyst[0].M_s
+        / (3.0 * juce::jmax(1.0e-6, tapeHyst[0].a));
+
+    // When saturation is fully bypassed (target and smoother both at 0), the
+    // 2x oversampler and RK2 hysteresis solver have no audible effect: the
+    // wet/dry crossfade returns the dry path exactly. Skip that whole block
+    // and just apply the level-matched dry gain; reset the model on re-entry
+    // so its field history cannot go stale while bypassed.
+    const bool hysteresisBypassed =
+        tapeSatWetSmooth.getTargetValue() <= 1.0e-6f
+        && tapeSatWetSmooth.getCurrentValue() <= 1.0e-6f;
+
     const double sampleRate = juce::jmax(1.0, currentSampleRate);
     const double twoPi = juce::MathConstants<double>::twoPi;
     const double pi = juce::MathConstants<double>::pi;
@@ -998,46 +1015,66 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     // prepare() already sized this buffer to the maximum block, so the call
     // below only adjusts the visible length without reallocating.
     tapeDoubleBuffer.setSize(numChannels, numSamples, false, true, true);
-    tapeDoubleBuffer.makeCopyOf(buffer, true); // float -> double
 
-    juce::dsp::AudioBlock<double> block(tapeDoubleBuffer);
-    juce::dsp::AudioBlock<double> osBlock =
-        tapeOversampling.processSamplesUp(block);
-    const int osNumSamples = (int)osBlock.getNumSamples();
-
-    // Input gain before the hysteresis (ChowTape's "Input Gain"), so the
-    // amount of drive can be set independently of the drive parameter.
-    const double inGainDb =
-        (double)juce::jlimit(-20.0f, 20.0f,
-                             readParam(apvts, "tapeInGain", 0.0f)
-                                 + tapeInGainMod);
-    const double inGain = juce::Decibels::decibelsToGain(inGainDb);
-
-    for (int ch = 0; ch < numChannels; ++ch)
+    if (hysteresisBypassed)
     {
-        const int procCh = juce::jmin(ch, 1);
-        auto* x = osBlock.getChannelPointer((size_t)ch);
+        tapeSatWetSmooth.skip(numSamples);
+        tapeHysteresisBypassed = true;
 
-        for (int i = 0; i < osNumSamples; ++i)
+        for (int ch = 0; ch < numChannels; ++ch)
         {
-            // RK2 is only stable with a bounded field.
-            const double h = juce::jlimit(-8.0, 8.0, x[i] * inGain);
-            x[i] = tapeHyst[(size_t)procCh].process(h) * makeup;
+            const float* dry = tapeDryBuffer.getReadPointer(ch);
+            double* dst = tapeDoubleBuffer.getWritePointer(ch);
+
+            for (int i = 0; i < numSamples; ++i)
+                dst[i] = (double)dry[i] * dryGain;
         }
     }
-
-    tapeOversampling.processSamplesDown(block);
-
-    // --- Saturation bypass ---
-    // At saturation 0 the hysteresis is bypassed: blend the model output back
-    // to the untouched stage input. The dry path is scaled by the model's
-    // small-signal gain plus makeup, so the bypass does not jump in level.
-    // Tape EQ, wow/flutter and output gain still apply, and the model keeps
-    // running so it is warm when saturation returns.
+    else
     {
-        const double dryGain =
-            makeup * tapeHyst[0].M_s
-            / (3.0 * juce::jmax(1.0e-6, tapeHyst[0].a));
+        if (tapeHysteresisBypassed)
+        {
+            for (auto& hyst : tapeHyst)
+                hyst.reset();
+
+            tapeOversampling.reset();
+            tapeHysteresisBypassed = false;
+        }
+
+        tapeDoubleBuffer.makeCopyOf(buffer, true); // float -> double
+
+        juce::dsp::AudioBlock<double> block(tapeDoubleBuffer);
+        juce::dsp::AudioBlock<double> osBlock =
+            tapeOversampling.processSamplesUp(block);
+        const int osNumSamples = (int)osBlock.getNumSamples();
+
+        // Input gain before the hysteresis (ChowTape's "Input Gain"), so the
+        // amount of drive can be set independently of the drive parameter.
+        const double inGainDb =
+            (double)juce::jlimit(-20.0f, 20.0f,
+                                 readParam(apvts, "tapeInGain", 0.0f)
+                                     + tapeInGainMod);
+        const double inGain = juce::Decibels::decibelsToGain(inGainDb);
+
+        for (int ch = 0; ch < numChannels; ++ch)
+        {
+            const int procCh = juce::jmin(ch, 1);
+            auto* x = osBlock.getChannelPointer((size_t)ch);
+
+            for (int i = 0; i < osNumSamples; ++i)
+            {
+                // RK2 is only stable with a bounded field.
+                const double h = juce::jlimit(-8.0, 8.0, x[i] * inGain);
+                x[i] = tapeHyst[(size_t)procCh].process(h) * makeup;
+            }
+        }
+
+        tapeOversampling.processSamplesDown(block);
+
+        // --- Saturation crossfade ---
+        // Blend the model output with the untouched stage input during the
+        // short saturation bypass fade. The dry path is scaled by the model's
+        // small-signal gain plus makeup, so the fade does not jump in level.
         const int mixChannels = juce::jmin(2, numChannels);
         double* wetPtr[2] { nullptr, nullptr };
         const float* dryPtr[2] { nullptr, nullptr };

@@ -35,6 +35,12 @@ public:
         reset();
     }
 
+    // The fixed 0.1 / -100 dB design yields six allpass stages, split three
+    // and three between the two up/down branches. Unrolling those stages keeps
+    // the per-sample path free of loop overhead.
+    static constexpr int fastStages = 6;
+    static constexpr int fastDirectStages = 3;
+
     void reset() noexcept
     {
         for (auto& s : upState)
@@ -49,6 +55,55 @@ public:
     // One input sample at the base rate -> two samples at twice the rate.
     inline void up (float x, float& even, float& odd) noexcept
     {
+        if (directStages == fastDirectStages && numStages == fastStages)
+        {
+            float in = x;
+
+            {
+                const float a = coeffs[0];
+                const float y = a * in + upState[0];
+                upState[0] = in - a * y;
+                in = y;
+            }
+            {
+                const float a = coeffs[1];
+                const float y = a * in + upState[1];
+                upState[1] = in - a * y;
+                in = y;
+            }
+            {
+                const float a = coeffs[2];
+                const float y = a * in + upState[2];
+                upState[2] = in - a * y;
+                in = y;
+            }
+
+            even = in;
+            in = x;
+
+            {
+                const float a = coeffs[3];
+                const float y = a * in + upState[3];
+                upState[3] = in - a * y;
+                in = y;
+            }
+            {
+                const float a = coeffs[4];
+                const float y = a * in + upState[4];
+                upState[4] = in - a * y;
+                in = y;
+            }
+            {
+                const float a = coeffs[5];
+                const float y = a * in + upState[5];
+                upState[5] = in - a * y;
+                in = y;
+            }
+
+            odd = in;
+            return;
+        }
+
         float in = x;
 
         for (int i = 0; i < directStages; ++i)
@@ -77,6 +132,56 @@ public:
     // The two filtered samples at twice the rate -> one sample at the base rate.
     inline float down (float even, float odd) noexcept
     {
+        if (directStages == fastDirectStages && numStages == fastStages)
+        {
+            float in = even;
+
+            {
+                const float a = coeffs[0];
+                const float y = a * in + downState[0];
+                downState[0] = in - a * y;
+                in = y;
+            }
+            {
+                const float a = coeffs[1];
+                const float y = a * in + downState[1];
+                downState[1] = in - a * y;
+                in = y;
+            }
+            {
+                const float a = coeffs[2];
+                const float y = a * in + downState[2];
+                downState[2] = in - a * y;
+                in = y;
+            }
+
+            const float direct = in;
+            in = odd;
+
+            {
+                const float a = coeffs[3];
+                const float y = a * in + downState[3];
+                downState[3] = in - a * y;
+                in = y;
+            }
+            {
+                const float a = coeffs[4];
+                const float y = a * in + downState[4];
+                downState[4] = in - a * y;
+                in = y;
+            }
+            {
+                const float a = coeffs[5];
+                const float y = a * in + downState[5];
+                downState[5] = in - a * y;
+                in = y;
+            }
+
+            const float out = 0.5f * (downDelay + direct);
+            downDelay = in;
+            return out;
+        }
+
         float in = even;
 
         for (int i = 0; i < directStages; ++i)

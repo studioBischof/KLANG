@@ -19,6 +19,11 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <memory>
+
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+#include <clap-juce-extensions/clap-juce-extensions.h>
+#endif
 
 // Surge-style ADSR using the same envelope code as Surge XT's EGs.
 class SurgeVoiceEnvelope
@@ -316,10 +321,24 @@ private:
 };
 
 class MacroSixAudioProcessor : public juce::AudioProcessor
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    , public clap_juce_extensions::clap_juce_audio_processor_capabilities
+#endif
 {
 public:
     MacroSixAudioProcessor();
     ~MacroSixAudioProcessor() override = default;
+
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    bool supportsDirectEvent(uint16_t spaceId, uint16_t type) override;
+    void handleDirectEvent(const clap_event_header_t* event, int sampleOffset) override;
+    bool supportsOutboundEvents() override { return true; }
+    void addOutboundEventsToQueue(const clap_output_events* outEvents,
+                                  const juce::MidiBuffer& midiBuffer,
+                                  int sampleOffset) override;
+    bool supportsVoiceInfo() override { return true; }
+    bool voiceInfoGet(clap_voice_info* info) override;
+#endif
 
     void prepareToPlay(double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
@@ -433,6 +452,7 @@ private:
                                    float shapeExponent, float rounding,
                                    juce::Random& random);
 
+
     struct Voice
     {
         // Only one engine renders at a time. Both are kept alive so a family
@@ -472,6 +492,16 @@ private:
         // Mirrors coeffMaker's private FirstRun flag so coefficient sharing can
         // verify that two voices start from an identical maker state.
         bool coeffMakerFirstRun = true;
+        // Last input state used to build the filter target coefficients. When
+        // it repeats, MakeCoeffs can be replaced by feeding the cached target
+        // (fromDirectLast) through FromDirect, keeping the smoothing sequence
+        // bit-identical while skipping the expensive coefficient math.
+        bool coeffTargetValid = false;
+        float coeffTargetNoteNum = 0.0f;
+        float coeffTargetResonance = 0.0f;
+        int coeffTargetType = -1;
+        int coeffTargetSubType = -1;
+        float coeffTargetSampleRate = -1.0f;
         float noteFadeGain = 1.0f;
         float noteFadeDelta = 0.0f;
         int shape = -1;
@@ -481,6 +511,13 @@ private:
         float timbreValue = 0.5f;
         float morphValue = 0.5f;
         float colorValue = 0.0f;
+        float plaitsDecayValue = 0.5f;
+        float plaitsLpgColourValue = 1.0f;
+        float plaitsLevelValue = 1.0f;
+        float plaitsFmAmountValue = 0.0f;
+        float plaitsTimbreAmountValue = 0.0f;
+        float plaitsMorphAmountValue = 0.0f;
+        float plaitsFmSignalValue = 0.0f;
         float plaitsNote = 60.0f;
         float plaitsPitchOffset = 0.0f;
         bool plaitsGate = false;
@@ -562,6 +599,14 @@ private:
         float lfo2RateScale = 1.0f;
         float lfoRoundMod = 0.0f;
         float lfo2RoundMod = 0.0f;
+        float lfoDelayModValue = 0.0f;
+        float lfoFadeModValue = 0.0f;
+        float lfoFadeOutModValue = 0.0f;
+        float lfo2DelayModValue = 0.0f;
+        float lfo2FadeModValue = 0.0f;
+        float lfo2FadeOutModValue = 0.0f;
+        float lastLfoDelayMod = 0.0f;
+        float lastLfo2DelayMod = 0.0f;
 
         // Portamento: current pitch in semitones and its ramp to the target.
         float glideNote = 60.0f;
@@ -582,7 +627,9 @@ private:
         float noiseTiltModValue = 0.0f;
 
         double ratio = 2.0;
-        std::array<float, kRingSize> ring{};
+        // Heap-allocated so the 128 KB resampling ring does not bloat the
+        // per-voice state that is touched on every sample/chunk.
+        std::unique_ptr<float[]> ring;
         int writeIndex = 0;
         int readIndex = 0;
         double frac = 0.0;
@@ -591,9 +638,138 @@ private:
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> filterNoteSmooth;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> lfoAmpSmooth;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> lfo2AmpSmooth;
+        juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> clapDriveSmooth;
         bool filterSmoothInitialized = false;
 
+        // CLAP polyphonic modulation state (note-id addressed, per voice).
+        // The modulation amounts are normalized deltas in the parameter's
+        // 0..1 range, as sent by Bitwig in CLAP_EVENT_PARAM_MOD.
+        enum ClapTarget : int
+        {
+            CT_Cutoff = 0,
+            CT_Resonance,
+            CT_Drive,
+            CT_FilterAttack,
+            CT_FilterDecay,
+            CT_FilterSustain,
+            CT_FilterRelease,
+            CT_AmpAttack,
+            CT_AmpDecay,
+            CT_AmpSustain,
+            CT_AmpRelease,
+            CT_Harmonics,
+            CT_Timbre,
+            CT_Color,
+            CT_Morph,
+            CT_NoiseLevel,
+            CT_NoiseTilt,
+            CT_Tuning,
+            CT_FineTuning,
+            CT_Detune,
+            CT_VoiceAmp,
+            CT_Pan,
+            CT_LfoRate,
+            CT_LfoDelay,
+            CT_LfoFade,
+            CT_LfoFadeOut,
+            CT_Lfo2Rate,
+            CT_Lfo2Delay,
+            CT_Lfo2Fade,
+            CT_Lfo2FadeOut,
+            CT_BendRange,
+            CT_OscFm,
+            CT_OscTrigger,
+            CT_EnvAmpStrength,
+            CT_EnvFilterStrength,
+            CT_EnvAuxStrength,
+            CT_EnvAmpTrig,
+            CT_EnvFilterTrig,
+            CT_EnvAuxTrig,
+            CT_SeqNotes,
+            CT_SeqPitch,
+            CT_PlaitsDecay,
+            CT_PlaitsLpgColour,
+            CT_PlaitsLevel,
+            CT_PlaitsFmAmount,
+            CT_PlaitsTimbreAmount,
+            CT_PlaitsMorphAmount,
+            CT_AuxAttack,
+            CT_AuxDecay,
+            CT_AuxSustain,
+            CT_AuxRelease,
+            CT_LfoRound,
+            CT_Lfo2Round,
+            CT_SeqRange,
+            CT_GlideTime,
+            CT_Count
+        };
+        static constexpr int kClapTargetCount = (int)CT_Count;
+
+        int32_t clapNoteId = -1;
+        int16_t clapPort = 0;
+        int16_t clapChannel = 0;
+        int16_t clapKey = -1;
+        std::array<float, kClapTargetCount> clapMod{};
+        uint64_t clapModMask = 0;
+        int32_t pendingClapNoteId = -1;
+        int16_t pendingClapPort = 0;
+        int16_t pendingClapChannel = 0;
+        int16_t pendingClapKey = -1;
+        std::array<float, kClapTargetCount> pendingClapMod{};
+        uint64_t pendingClapModMask = 0;
+        std::array<float, 4> lastClapFilterEnv{ -1.0f, -1.0f, -1.0f, -1.0f };
+        std::array<float, 4> lastClapAmpEnv{ -1.0f, -1.0f, -1.0f, -1.0f };
+        std::array<float, 4> lastClapAuxEnv{ -1.0f, -1.0f, -1.0f, -1.0f };
+        float clapDriveGain = 1.0f;
+        float clapFilterMakeup = 1.0f;
+        bool perVoiceDriveActive = false;
+        bool perVoiceMakeupActive = false;
+        bool clapEnvModActive = false;
+        int makeupFilterKey = -1;
+        float makeupDrive = -1.0f;
+        float makeupCutoffHz = -1.0f;
+        float makeupResonance = -1.0f;
+
+        static constexpr uint64_t clapBit(int target) noexcept
+        {
+            return uint64_t{ 1 } << (unsigned)target;
+        }
+
+        void setClapMod(int target, float amount) noexcept
+        {
+            clapMod[(size_t)target] = amount;
+            const auto bit = clapBit(target);
+
+            if (amount != 0.0f)
+                clapModMask |= bit;
+            else
+                clapModMask &= ~bit;
+        }
+
+        void setPendingClapMod(int target, float amount) noexcept
+        {
+            pendingClapMod[(size_t)target] = amount;
+            const auto bit = clapBit(target);
+
+            if (amount != 0.0f)
+                pendingClapModMask |= bit;
+            else
+                pendingClapModMask &= ~bit;
+        }
+
+        void setClapMods(
+            const std::array<float, kClapTargetCount>& mods) noexcept
+        {
+            clapMod = mods;
+            clapModMask = 0;
+
+            for (int i = 0; i < kClapTargetCount; ++i)
+                if (mods[(size_t)i] != 0.0f)
+                    clapModMask |= clapBit(i);
+        }
+
         Voice()
+            : ring(std::make_unique<float[]>(kRingSize))
         {
             braids.reset();
             plaits.reset();
@@ -616,6 +792,86 @@ private:
     std::array<bool, 128> noteSustained{};
     std::array<bool, 128> latchHeld{};
     std::array<bool, 128> latchedNotes{};
+
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    struct ClapInputEvent
+    {
+        enum class Kind { NoteOn, NoteOff, NoteChoke, ParamMod };
+        Kind kind = Kind::NoteOn;
+        int time = 0;
+        int32_t noteId = -1;
+        int16_t port = 0;
+        int16_t channel = 0;
+        int16_t key = -1;
+        float velocity = 0.0f;
+        uint32_t paramId = 0;
+        double amount = 0.0;
+    };
+
+    struct ClapEndedNote
+    {
+        int32_t noteId = -1;
+        int16_t port = 0;
+        int16_t channel = 0;
+        int16_t key = -1;
+        uint32_t time = 0;
+    };
+
+    struct ClapPendingMod
+    {
+        int32_t noteId = -1;
+        std::array<float, Voice::kClapTargetCount> mods{};
+        uint64_t modsMask = 0;
+
+        void setMod(int target, float amount) noexcept
+        {
+            mods[(size_t)target] = amount;
+            const auto bit = Voice::clapBit(target);
+
+            if (amount != 0.0f)
+                modsMask |= bit;
+            else
+                modsMask &= ~bit;
+        }
+    };
+
+    static constexpr int kClapMaxInputEvents = 512;
+    static constexpr int kClapMaxEndedNotes = 64;
+    static constexpr int kClapPendingModSlots = 64;
+    static constexpr int kClapKeyQueueLength = 32;
+
+    std::array<ClapInputEvent, kClapMaxInputEvents> clapInputEvents{};
+    int clapInputEventCount = 0;
+    std::array<ClapEndedNote, kClapMaxEndedNotes> clapEndedNotes{};
+    int clapEndedCount = 0;
+    std::array<ClapPendingMod, kClapPendingModSlots> clapPendingMods{};
+    std::array<int16_t, 128> clapPendingLookup{};
+    int clapPendingModNext = 0;
+    std::array<float, Voice::kClapTargetCount> clapGlobalMods{};
+    std::array<uint32_t, Voice::kClapTargetCount> clapTargetParamIds{};
+    std::array<std::pair<uint32_t, uint8_t>, Voice::kClapTargetCount>
+        clapTargetLookup{};
+    // FIFO of active note ids per MIDI key, so a NOTE_OFF with note_id=-1
+    // releases the oldest matching note instead of every voice on that key.
+    std::array<std::array<int32_t, kClapKeyQueueLength>, 128> clapKeyNoteIds{};
+    std::array<int, 128> clapKeyNoteCount{};
+    std::array<int, 128> clapKeyNoteHead{};
+
+    void processClapInputEvents();
+    void queueClapNoteEnd(const Voice& v, uint32_t time);
+    void applyClapParamMod(const ClapInputEvent& e);
+    bool lookupPendingClapMod(int32_t noteId,
+                              std::array<float, Voice::kClapTargetCount>& mods);
+    void storePendingClapMod(int32_t noteId,
+                             const std::array<float, Voice::kClapTargetCount>& mods);
+    void updatePendingClapMod(int32_t noteId, int target, float amount);
+    int findPendingClapSlot(int32_t noteId);
+    int createPendingClapSlot(int32_t noteId);
+    void pushClapKeyNote(int key, int32_t noteId);
+    int32_t popClapKeyNote(int key, bool removeNoteId = false,
+                           int32_t noteIdToRemove = -1);
+    void clearClapKeyNotes();
+#endif
     bool latchWasEnabled = false;
     bool lastKillParameter = false;
     std::atomic<bool> latchKillRequested{ false };
@@ -630,6 +886,7 @@ private:
     float lastFilterSustain = -1.0f, lastFilterRelease = -1.0f;
     float lastAuxAttack = -1.0f, lastAuxDecay = -1.0f;
     float lastAuxSustain = -1.0f, lastAuxRelease = -1.0f;
+    bool lastInternalEnvModActive = false;
 
     bool lastLfoFreeState = false;
     bool lastLfo2FreeState = false;
@@ -723,9 +980,10 @@ private:
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    void startNote(int midiNote, float velocity);
+    void startNote(int midiNote, float velocity, int32_t clapNoteId = -1,
+                   int16_t clapChannel = 0, int16_t clapPort = 0);
     void stopNote(int midiNote);
-    void releaseVoicesForNote(int midiNote);
+    void releaseVoicesForNote(int midiNote, int32_t clapNoteId = -1);
     void releaseSustainedNotes();
     void startVoiceNow(Voice& v, int midiNote, float velocity, bool fadeIn = false,
                        int fillSamples = 0, float unisonPos = 0.0f,
@@ -823,6 +1081,22 @@ private:
         std::atomic<float>* p_obxd2Subtype = nullptr;
         std::atomic<float>* p_obxd4Subtype = nullptr;
         std::atomic<float>* p_oscTrigger = nullptr;
+        std::atomic<float>* p_oscFm = nullptr;
+        std::atomic<float>* p_oscTriggerGate = nullptr;
+        std::atomic<float>* p_envAmpStrength = nullptr;
+        std::atomic<float>* p_envFilterStrength = nullptr;
+        std::atomic<float>* p_envAuxStrength = nullptr;
+        std::atomic<float>* p_envAmpTrig = nullptr;
+        std::atomic<float>* p_envFilterTrig = nullptr;
+        std::atomic<float>* p_envAuxTrig = nullptr;
+        std::atomic<float>* p_seqNotes = nullptr;
+        std::atomic<float>* p_seqPitch = nullptr;
+        std::atomic<float>* p_plaitsDecay = nullptr;
+        std::atomic<float>* p_plaitsLpgColour = nullptr;
+        std::atomic<float>* p_plaitsLevel = nullptr;
+        std::atomic<float>* p_plaitsFmAmount = nullptr;
+        std::atomic<float>* p_plaitsTimbreAmount = nullptr;
+        std::atomic<float>* p_plaitsMorphAmount = nullptr;
         std::atomic<float>* p_resonance = nullptr;
         std::atomic<float>* p_scopeLfo = nullptr;
         std::atomic<float>* p_scopePost = nullptr;
@@ -838,6 +1112,8 @@ private:
         std::atomic<float>* p_unison = nullptr;
         std::atomic<float>* p_velocityToAmp = nullptr;
         std::atomic<float>* p_velocityToCutoff = nullptr;
+        std::atomic<float>* p_voiceAmp = nullptr;
+        std::atomic<float>* p_pan = nullptr;
         std::atomic<float>* p_voiceCount = nullptr;
         std::atomic<float>* p_xpanderSubtype = nullptr;
     };

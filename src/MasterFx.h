@@ -232,6 +232,9 @@ private:
     bool delayActive = false;
     int delayWarmupSamples = 0;
     bool tapeStageRunning = false;
+    // True while the hysteresis/oversampling block is skipped because
+    // saturation is fully bypassed; used to reset the model on re-entry.
+    bool tapeHysteresisBypassed = false;
 
     std::array<TapeHysteresis, 2> tapeHyst;
 

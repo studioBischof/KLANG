@@ -21,6 +21,10 @@ option(KLANG_CRT_GPU "Enable the GPU CRT postprocess path" ON)
 # default because the resulting binary then requires an AVX2-capable CPU.
 option(KLANG_AVX2 "Build Release with /arch:AVX2 on MSVC x64" OFF)
 
+# Experimental CLAP prototype with per-voice polyphonic modulation.
+# Off by default; the existing VST3/Standalone build is unchanged.
+option(KLANG_CLAP_PROTOTYPE "Build the CLAP prototype (polyphonic modulation)" OFF)
+
 # Shared UI code. KLANG ships one plain copy under shared/; the sibling
 # polyMutable/shared folder is only a development fallback.
 set(POLY_SHARED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shared")
@@ -48,6 +52,10 @@ if (MSVC)
 endif()
 
 add_subdirectory(vendor/JUCE)
+
+if (KLANG_CLAP_PROTOTYPE)
+    add_subdirectory(vendor/clap-juce-extensions EXCLUDE_FROM_ALL)
+endif()
 
 
 # Plaits DSP, compiled at its native 47.872 kHz / 24-sample block size.
@@ -185,6 +193,15 @@ target_link_libraries(KLANG PRIVATE
 
 if (KLANG_VIDEO_THEME)
     target_link_libraries(KLANG PRIVATE PlaitsThemeFrames)
+endif()
+
+if (KLANG_CLAP_PROTOTYPE)
+    target_compile_definitions(KLANG PRIVATE KLANG_CLAP_PROTOTYPE=1)
+    clap_juce_extensions_plugin(TARGET KLANG
+        CLAP_ID "com.studiobischof.klang"
+        CLAP_FEATURES instrument synthesizer
+        CLAP_PROCESS_EVENTS_RESOLUTION_SAMPLES 64
+    )
 endif()
 
 # Deploy the built VST3 bundle to the shared Bitwig scan folder after every build.

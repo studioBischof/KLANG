@@ -67,12 +67,12 @@ public:
         patch.harmonics = clamp01(parameters.harmonics);
         patch.timbre = clamp01(parameters.timbre);
         patch.morph = clamp01(parameters.morph);
-        patch.frequency_modulation_amount = 0.0f;
-        patch.timbre_modulation_amount = 0.0f;
-        patch.morph_modulation_amount = 0.0f;
+        patch.frequency_modulation_amount = clampBipolar(parameters.fmAmount);
+        patch.timbre_modulation_amount = clampBipolar(parameters.timbreAmount);
+        patch.morph_modulation_amount = clampBipolar(parameters.morphAmount);
         patch.engine = kEngineBase + model;
-        patch.decay = 0.5f;
-        patch.lpg_colour = 1.0f; // transparent LPG: the plugin ADSR shapes the amp
+        patch.decay = clamp01(parameters.decay);
+        patch.lpg_colour = clamp01(parameters.lpgColour);
 
         float trigger = parameters.gate ? 1.0f : 0.0f;
 
@@ -85,13 +85,13 @@ public:
         plaits::Modulations modulations {};
         modulations.engine = 0.0f;
         modulations.note = parameters.pitchSemis;
-        modulations.frequency = 0.0f;
+        modulations.frequency = parameters.fmSignal * 60.0f;
         modulations.harmonics = 0.0f;
         modulations.timbre = 0.0f;
         modulations.morph = 0.0f;
         modulations.trigger = trigger;
-        modulations.level = 1.0f;
-        modulations.frequency_patched = false;
+        modulations.level = clamp01(parameters.level);
+        modulations.frequency_patched = true;
         modulations.timbre_patched = false;
         modulations.morph_patched = false;
 
@@ -102,14 +102,23 @@ public:
 
         osc.Render(patch, modulations, frames, kBlock);
 
+        int16_t raw[kBlock];
+
         for (int i = 0; i < kBlock; ++i)
-            out[i] = (float) frames[i].out / 32768.0f;
+            raw[i] = frames[i].out;
+
+        convertInt16BlockToFloat(raw, out);
     }
 
 private:
     static float clamp01(float value) noexcept
     {
         return value < 0.0f ? 0.0f : (value > 1.0f ? 1.0f : value);
+    }
+
+    static float clampBipolar(float value) noexcept
+    {
+        return value < -1.0f ? -1.0f : (value > 1.0f ? 1.0f : value);
     }
 
     plaits::Voice osc;
