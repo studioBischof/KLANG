@@ -408,14 +408,21 @@ public:
         placeKnob(compMakeupSide, 8, 160);
 
         // Row C: IR dropdown with < > step buttons + attack/release. The
-        // row starts at the Pre Delay circle's left edge (pad + 26) and
-        // ends at the Mix circle's right edge (pad + 250), mirroring the
-        // knob row above, with a full 28 px for each step button instead
-        // of the space left over next to a 170 px dropdown.
-        irLabel.setBounds(pad + 26, pad + 235, 24, 14);
-        irBox.setBounds(pad + 46, pad + 229, 140, 26);
-        irPrevButton.setBounds(pad + 190, pad + 229, 28, 26);
-        irNextButton.setBounds(pad + 222, pad + 229, 28, 26);
+        // row starts where the PRE DELAY caption text above begins: the
+        // knob caption is centred in its column cell, so its text left
+        // edge sits at the cell centre minus half the rendered caption
+        // width. Label, dropdown and step buttons follow from there,
+        // with a full 28 px for each step button.
+        const juce::Font captionFont {
+            klangfont::options(designtokens::typography::heading, juce::Font::bold) };
+        const float preDelayCaptionW =
+            juce::GlyphArrangement::getStringWidth(captionFont, "PRE DELAY");
+        const int irRowLeft = pad + juce::roundToInt(
+            ((float)designtokens::masterFx::colW - preDelayCaptionW) * 0.5f);
+        irLabel.setBounds(irRowLeft, pad + 235, 24, 14);
+        irBox.setBounds(irRowLeft + 20, pad + 229, 140, 26);
+        irPrevButton.setBounds(irRowLeft + 164, pad + 229, 28, 26);
+        irNextButton.setBounds(irRowLeft + 196, pad + 229, 28, 26);
         placeKnob(compAttackMid, 3, 222);
         placeKnob(compReleaseMid, 4, 222);
         placeKnob(compAttackSide, 6, 222);
