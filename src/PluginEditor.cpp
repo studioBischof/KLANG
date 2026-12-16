@@ -17,6 +17,19 @@ using ScopeComponent = polyui::ScopeComponentT<MacroSixAudioProcessor>;
 
 namespace
 {
+juce::String themeSlotName(int index)
+{
+    switch (polytheme::clampTheme(index))
+    {
+    case polytheme::themeDark:     return "Dark";
+    case polytheme::themeTerminal: return "Terminal";
+    case polytheme::themeAtari:    return "Atari";
+    case polytheme::themeInverse:  return "Inverse";
+    case polytheme::themeVideo:    return "Video";
+    default:                       return "Dark";
+    }
+}
+
 // --- Layout dump helpers ---------------------------------------------------
 juce::Rectangle<int> layoutFrameOf(const juce::var& value)
 {
@@ -138,6 +151,7 @@ void removePerThemeStyleProperties(juce::ValueTree& state)
     {
         const auto suffix = juce::String(i);
         state.removeProperty("highlightColor" + suffix, nullptr);
+        state.removeProperty("highlightFollowTextStyle" + suffix, nullptr);
         state.removeProperty("textBrightness" + suffix, nullptr);
         state.removeProperty("textTint" + suffix, nullptr);
         state.removeProperty("textSaturation" + suffix, nullptr);
@@ -149,6 +163,7 @@ void removePerThemeStyleProperties(juce::ValueTree& state)
 
     // Keys from before the settings were split per theme.
     state.removeProperty("highlightColor", nullptr);
+    state.removeProperty("highlightFollowTextStyle", nullptr);
     state.removeProperty("textBrightness", nullptr);
     state.removeProperty("textTint", nullptr);
     state.removeProperty("backdropColor", nullptr);
@@ -402,7 +417,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     titleLabel.setText("KLANG", juce::dontSendNotification);
     titleLabel.setFont(juce::Font(klangfont::options(designtokens::typography::display,
                                                     juce::Font::bold)));
-    titleLabel.setColour(juce::Label::textColourId, text);
+    titleLabel.setColour(juce::Label::textColourId, accent);
     titleLabel.setJustificationType(juce::Justification::centredLeft);
     titleLabel.setInterceptsMouseClicks(true, false);
     polyui::interaction::declare(titleLabel, polyui::interaction::Cursor::Hand,
@@ -1513,6 +1528,15 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             setTheme(currentTheme, false);
             guiStateDirty = true;
         };
+    settingsOverlay->onHighlightFollowTextStyleChanged =
+        [this](bool follow)
+        {
+            const auto themeSuffix = juce::String(currentTheme);
+            processor.apvts.state.setProperty(
+                "highlightFollowTextStyle" + themeSuffix, follow, nullptr);
+            setTheme(currentTheme, false);
+            guiStateDirty = true;
+        };
     settingsOverlay->onBackdropColorChanged =
         [this](juce::Colour colour)
         {
@@ -1529,18 +1553,21 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             setTheme(currentTheme, false);
             guiStateDirty = true;
         };
+    settingsOverlay->onLoadTheme = [this] { showLoadThemeDialog(); };
+    settingsOverlay->onSaveTheme = [this] { showSaveThemeDialog(); };
     settingsOverlay->onResetStyle = [this]
     {
         // Drop the per-theme overrides so setTheme() falls back to the
         // factory defaults the plugin ships with.
         const auto suffix = juce::String(currentTheme);
 
-        for (const char* name : { "highlightColor", "textBrightness",
-                                  "textSaturation", "textTint",
-                                  "backdropColor", "backdropBrightness",
-                                  "backdropSaturation", "backdropTint",
-                                  "monitorCurve", "monitorScan",
-                                  "monitorGlow" })
+        for (const char* name : { "highlightColor",
+                                  "highlightFollowTextStyle",
+                                  "textBrightness", "textSaturation",
+                                  "textTint", "backdropColor",
+                                  "backdropBrightness", "backdropSaturation",
+                                  "backdropTint", "monitorCurve",
+                                  "monitorScan", "monitorGlow" })
             processor.apvts.state.removeProperty(juce::String(name) + suffix,
                                                  nullptr);
 
@@ -1869,6 +1896,10 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
                                   .toString();
     polytheme::highlightColor = polytheme::colourFromHexString(
         highlightHex, highlightDefault);
+    polytheme::highlightFollowTextStyle =
+        (bool) processor.apvts.state.getProperty(
+            themeKey("highlightFollowTextStyle"),
+            defaults.highlightFollowTextStyle);
 
     const double textPercent = (double) processor.apvts.state.getProperty(
         themeKey("textBrightness"), defaults.textBrightness);
@@ -1931,12 +1962,18 @@ void MacroSixEditor::applyTheme()
     }
 #endif
 
+    // Per-theme CRT settings: pick up this theme's monitor look before the
+    // overlay fills its sliders from the cached values.
+    applyMonitorSettings(false);
+
     if (settingsOverlay != nullptr)
     {
         styleComponentForTheme(*settingsOverlay);
         settingsOverlay->setState(currentTheme, numbersMode);
         const auto defaults = polytheme::themeStyleDefaults(currentTheme);
         settingsOverlay->setHighlightColor(polytheme::highlightColor);
+        settingsOverlay->setHighlightFollowTextStyle(
+            polytheme::highlightFollowTextStyle);
         settingsOverlay->setTextStyle(polytheme::textBrightness * 100.0f,
                                       polytheme::textSaturation * 100.0f,
                                       polytheme::textTintHue);
@@ -1947,9 +1984,6 @@ void MacroSixEditor::applyTheme()
                                          monitorGlow);
         settingsOverlay->repaint();
     }
-
-    // Per-theme CRT settings: pick up this theme's monitor look.
-    applyMonitorSettings(false);
 
     if (masterFxOverlay != nullptr)
     {
@@ -1986,7 +2020,7 @@ void MacroSixEditor::applyTheme()
         irBrowser->applyTheme();
 
     // Role-specific label colours.
-    titleLabel.setColour(juce::Label::textColourId, text);
+    titleLabel.setColour(juce::Label::textColourId, accent);
     subtitleLabel.setColour(juce::Label::textColourId, dimText);
     const auto historyCaptionColour =
         atariLook ? dimText : roles::accentStrong();
@@ -2250,6 +2284,16 @@ juce::File MacroSixEditor::presetDirectory() const
     auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
                    .getChildFile("KLANG")
                    .getChildFile("Presets");
+
+    dir.createDirectory();
+    return dir;
+}
+
+juce::File MacroSixEditor::themeDirectory() const
+{
+    auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                   .getChildFile("KLANG")
+                   .getChildFile("Themes");
 
     dir.createDirectory();
     return dir;
@@ -3957,18 +4001,20 @@ void MacroSixEditor::loadGuiState()
 
         if (legacyVideoSlot && i == polytheme::themeInverse)
         {
-            for (const char* name : { "highlightColor", "textBrightness",
-                                      "textSaturation", "textTint",
-                                      "backdropColor", "backdropBrightness",
-                                      "backdropSaturation", "backdropTint",
-                                      "monitorCurve", "monitorScan",
-                                      "monitorGlow" })
+            for (const char* name : { "highlightColor",
+                                      "highlightFollowTextStyle",
+                                      "textBrightness", "textSaturation",
+                                      "textTint", "backdropColor",
+                                      "backdropBrightness", "backdropSaturation",
+                                      "backdropTint", "monitorCurve",
+                                      "monitorScan", "monitorGlow" })
                 processor.apvts.state.removeProperty(juce::String(name) + suffix,
                                                      nullptr);
             continue;
         }
 
         apply("highlightColor" + suffix);
+        apply("highlightFollowTextStyle" + suffix);
         apply("textBrightness" + suffix);
         apply("textSaturation" + suffix);
         apply("textTint" + suffix);
@@ -4011,6 +4057,11 @@ void MacroSixEditor::saveGuiState()
             readString("highlightColor" + suffix,
                        polytheme::colourToHexString(
                            polytheme::themeDefaultHighlightColour(i))));
+        root->setProperty(
+            "highlightFollowTextStyle" + suffix,
+            (bool) processor.apvts.state.getProperty(
+                "highlightFollowTextStyle" + suffix,
+                defaults.highlightFollowTextStyle));
         root->setProperty("textBrightness" + suffix,
                           read("textBrightness" + suffix,
                                defaults.textBrightness));
@@ -4038,6 +4089,193 @@ void MacroSixEditor::saveGuiState()
     auto file = guiStateFile();
     file.getParentDirectory().createDirectory();
     file.replaceWithText(juce::JSON::toString(juce::var(root), true));
+}
+
+void MacroSixEditor::showLoadThemeDialog()
+{
+    const int themeIndex = currentTheme;
+    themeFileChooser = std::make_unique<juce::FileChooser>(
+        "Load Theme", themeDirectory(), "*.xml", true, false, this);
+    juce::Component::SafePointer<MacroSixEditor> safeThis(this);
+    themeFileChooser->launchAsync(
+        juce::FileBrowserComponent::openMode
+            | juce::FileBrowserComponent::canSelectFiles,
+        [safeThis, themeIndex](const juce::FileChooser& chooser)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            const auto file = chooser.getResult();
+
+            if (file == juce::File())
+                return;
+
+            safeThis->loadThemeFromFile(themeIndex, file);
+        });
+}
+
+void MacroSixEditor::showSaveThemeDialog()
+{
+    const int themeIndex = currentTheme;
+    const auto suggested =
+        themeDirectory().getChildFile(themeSlotName(themeIndex) + ".xml");
+    themeFileChooser = std::make_unique<juce::FileChooser>(
+        "Save Theme", suggested, "*.xml", true, false, this);
+    juce::Component::SafePointer<MacroSixEditor> safeThis(this);
+    themeFileChooser->launchAsync(
+        juce::FileBrowserComponent::saveMode
+            | juce::FileBrowserComponent::canSelectFiles
+            | juce::FileBrowserComponent::warnAboutOverwriting,
+        [safeThis, themeIndex](const juce::FileChooser& chooser)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            auto file = chooser.getResult();
+
+            if (file == juce::File())
+                return;
+
+            if (file.getFileExtension().isEmpty())
+                file = file.withFileExtension(".xml");
+
+            safeThis->saveThemeToFile(themeIndex, file);
+        });
+}
+
+void MacroSixEditor::saveThemeToFile(int themeIndex, const juce::File& file)
+{
+    const int index = polytheme::clampTheme(themeIndex);
+    const auto suffix = juce::String(index);
+    const auto defaults = polytheme::themeStyleDefaults(index);
+    auto& state = processor.apvts.state;
+
+    const auto readDouble = [&state, &suffix](const char* name, double fallback)
+    {
+        return (double) state.getProperty(juce::String(name) + suffix, fallback);
+    };
+    const auto readString = [&state, &suffix](const char* name,
+                                              const juce::String& fallback)
+    {
+        const auto value = state.getProperty(juce::String(name) + suffix);
+        return value.isVoid() ? fallback : value.toString();
+    };
+
+    juce::XmlElement xml("KLANGTheme");
+    xml.setAttribute("version", 1);
+    xml.setAttribute("slot", themeSlotName(index));
+    xml.setAttribute(
+        "highlightColor",
+        readString("highlightColor",
+                   polytheme::colourToHexString(
+                       polytheme::themeDefaultHighlightColour(index))));
+    xml.setAttribute(
+        "highlightFollowTextStyle",
+        (bool) state.getProperty(juce::String("highlightFollowTextStyle") + suffix,
+                                 defaults.highlightFollowTextStyle)
+            ? 1
+            : 0);
+    xml.setAttribute("textBrightness",
+                     readDouble("textBrightness", defaults.textBrightness));
+    xml.setAttribute("textSaturation",
+                     readDouble("textSaturation", defaults.textSaturation));
+    xml.setAttribute("textTint", readDouble("textTint", defaults.textTint));
+    xml.setAttribute(
+        "backdropColor",
+        polytheme::colourToHexString(
+            resolveBackdropColour(state, index)));
+    xml.setAttribute("monitorCurve",
+                     readDouble("monitorCurve", defaults.monitorCurve));
+    xml.setAttribute("monitorScan",
+                     readDouble("monitorScan", defaults.monitorScan));
+    xml.setAttribute("monitorGlow",
+                     readDouble("monitorGlow", defaults.monitorGlow));
+
+    file.getParentDirectory().createDirectory();
+
+    if (! xml.writeTo(file))
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::WarningIcon, "Save Theme",
+            "Could not write\n" + file.getFullPathName(), "OK", this);
+}
+
+void MacroSixEditor::loadThemeFromFile(int themeIndex, const juce::File& file)
+{
+    const int index = polytheme::clampTheme(themeIndex);
+    auto xml = juce::XmlDocument::parse(file);
+
+    if (xml == nullptr || ! xml->hasTagName("KLANGTheme"))
+    {
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::WarningIcon, "Load Theme",
+            "Not a valid KLANG theme file:\n" + file.getFullPathName(), "OK",
+            this);
+        return;
+    }
+
+    const auto suffix = juce::String(index);
+    const auto defaults = polytheme::themeStyleDefaults(index);
+    auto& state = processor.apvts.state;
+
+    const auto readDouble = [&xml](const char* name, double fallback)
+    {
+        return xml->hasAttribute(name) ? xml->getDoubleAttribute(name, fallback)
+                                       : fallback;
+    };
+    const auto setDouble = [&state, &suffix](const char* name, double value)
+    {
+        state.setProperty(juce::String(name) + suffix, value, nullptr);
+    };
+
+    const auto highlightText = xml->getStringAttribute(
+        "highlightColor",
+        polytheme::colourToHexString(
+            polytheme::themeDefaultHighlightColour(index)));
+    const auto highlight = polytheme::colourFromHexString(
+        highlightText, polytheme::themeDefaultHighlightColour(index));
+    state.setProperty("highlightColor" + suffix,
+                      polytheme::colourToHexString(highlight), nullptr);
+    state.setProperty(
+        "highlightFollowTextStyle" + suffix,
+        xml->hasAttribute("highlightFollowTextStyle")
+            ? xml->getBoolAttribute("highlightFollowTextStyle",
+                                    defaults.highlightFollowTextStyle)
+            : defaults.highlightFollowTextStyle,
+        nullptr);
+
+    setDouble("textBrightness",
+              juce::jlimit(40.0, 160.0,
+                           readDouble("textBrightness", defaults.textBrightness)));
+    setDouble("textSaturation",
+              juce::jlimit(0.0, 100.0,
+                           readDouble("textSaturation", defaults.textSaturation)));
+    const double tint = readDouble("textTint", defaults.textTint);
+    setDouble("textTint", tint < 0.0 ? -1.0 : juce::jlimit(0.0, 360.0, tint));
+
+    const auto backdropText = xml->getStringAttribute(
+        "backdropColor",
+        polytheme::colourToHexString(
+            polytheme::themeDefaultBackdropColour(index)));
+    const auto backdrop = polytheme::colourFromHexString(
+        backdropText, polytheme::themeDefaultBackdropColour(index));
+    state.setProperty("backdropColor" + suffix,
+                      polytheme::colourToHexString(backdrop), nullptr);
+    state.removeProperty("backdropBrightness" + suffix, nullptr);
+    state.removeProperty("backdropSaturation" + suffix, nullptr);
+    state.removeProperty("backdropTint" + suffix, nullptr);
+
+    setDouble("monitorCurve",
+              juce::jlimit(0.0, 15.0,
+                           readDouble("monitorCurve", defaults.monitorCurve)));
+    setDouble("monitorScan",
+              juce::jlimit(0.0, 100.0,
+                           readDouble("monitorScan", defaults.monitorScan)));
+    setDouble("monitorGlow",
+              juce::jlimit(0.0, 100.0,
+                           readDouble("monitorGlow", defaults.monitorGlow)));
+
+    setTheme(currentTheme, false);
+    saveGuiState();
 }
 
 void MacroSixEditor::setLfoPanelMode(int mode, bool store)

@@ -144,6 +144,11 @@ private:
     juce::File guiStateFile() const;
     void loadGuiState();
     void saveGuiState();
+    juce::File themeDirectory() const;
+    void showLoadThemeDialog();
+    void showSaveThemeDialog();
+    void loadThemeFromFile(int themeIndex, const juce::File& file);
+    void saveThemeToFile(int themeIndex, const juce::File& file);
     void refreshPresetList();
     bool selectPresetByName(const juce::String& fileName);
     juce::String presetKey(const juce::File& file) const;
@@ -321,6 +326,7 @@ private:
     MacroSixChoice* filterTypeChoice = nullptr;
     MacroSixKnob* masterVolume = nullptr;
     std::unique_ptr<GuiSettingsOverlay> settingsOverlay;
+    std::unique_ptr<juce::FileChooser> themeFileChooser;
     std::unique_ptr<MasterFxOverlay> masterFxOverlay;
     std::unique_ptr<juce::Component> scope;
     std::unique_ptr<juce::Component> levelMeter;

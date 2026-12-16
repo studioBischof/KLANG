@@ -50,26 +50,40 @@ Dateien: `shared/UiTheme.h`, `shared/ui/PolyWidgets.h`, `src/PluginEditor.cpp`,
 
 - **Per-Theme Highlight Color:**
   - Erste Zeile unter **TEXT + LINES + FILLS** (Label `HIGHLIGHT`, Swatch +
-    Hex-Anzeige, Popup mit R/G/B-Reglern `0–255` und Hex-Feld `#RRGGBB`).
-  - **Tint, Saturation und Brightness beeinflussen die Highlight-Farbe nicht
-    mehr** – sie wirken nur auf die übrigen Flächen, Texte und Linien.
+    Hex-Anzeige, Popup mit R/G/B-Reglern `0–255`, Hex-Feld `#RRGGBB` und
+    HSB-Reglern **HUE / BRIGHTNESS / SATURATION**; letzter Hue bleibt bei
+    Schwarz/Grau erhalten).
+  - **FOLLOW TEXT STYLING** im Highlight-Color-Popup direkt unter dem
+    Saturation-Regler (pro Theme, Default **an**): an = Highlight durchläuft
+    dieselbe Hue/Brightness-Stilisierung wie Texte, Linien und Flächen; aus =
+    Highlight bleibt exakt die gewählte Farbe.
   - Wachstums-/Reset-Defaults pro Theme: Dark `#84FFE5`, Terminal `#00FFD5`,
     Atari `#000000`, Inverse `#FDFDFD` (entsprechen den bisherigen effektiven
     Akzentfarben).
 - **Background:**
-  - Reihenfolge jetzt **COLOR / BRIGHTNESS / TINT / SATURATION**.
-  - `COLOR` nutzt denselben Farbwähler (Swatch/Hex + RGB/Hex-Popup) und
-    speichert die Background-Farbe pro Theme als `backdropColor0…3`.
-  - `BRIGHTNESS` und `SATURATION` bearbeiten direkt die HSB-Komponenten der
-    Background-Farbe; `TINT` bleibt als Schnellregler für den Farbton und ist
-    mit COLOR/Hex synchronisiert.
+  - Die Background-Farbe wird ausschließlich über **HUE / BRIGHTNESS /
+    SATURATION** gewählt; der COLOR-Picker ist entfernt.
+  - `HUE` (früher `TINT`), `BRIGHTNESS` und `SATURATION` bearbeiten direkt die
+    HSB-Komponenten der Background-Farbe; die resultierende Farbe wird pro
+    Theme als `backdropColor0…3` gespeichert.
   - Bisherige Theme-Standardhintergründe bleiben erhalten (Dark `#1B1D22`);
     alte `backdropBrightness`/`backdropSaturation`/`backdropTint`-Werte werden
     beim Laden automatisch in eine Farbe migriert.
-- **Reset Theme** entfernt auch `highlightColor*` und `backdropColor*`.
+- **Load Theme / Save Theme:** Links neben **Reset Theme** im Settings-Overlay.
+  OS-Dateidialoge mit Standardordner `Dokumente/KLANG/Themes`. Save Theme
+  speichert den ausgewählten Slot als `<SlotName>.xml` (`KLANGTheme`-XML mit
+  Highlight-Farbe, Follow-Schalter, Text-Style, Background-Farbe und
+  Monitor-Curve/Scan/Glow); Load Theme lädt eine solche XML-Datei in den
+  ausgewählten Slot und schreibt sie in `gui-state.json`.
+- **Reset Theme** entfernt auch `highlightColor*`, `highlightFollowTextStyle*`
+  und `backdropColor*`.
+- Der Titel `KLANG` nutzt die Highlight-Farbe des Themes.
+- Der Settings-Overlay-Footer ist kompakter; der Close-Button sitzt rechts auf
+  Unterkante der Credits-Zeilen.
 - Presets speichern keine Theme-/GUI-Style-Properties (`removePerThemeStyleProperties`).
-- GUI-Settings-Schema in `PolyWidgets.h` auf Version 15 erhöht (Texte
-  `HIGHLIGHT`, `HIGHLIGHT COLOR`, `R/G/B`, `HEX`, `COLOR`).
+- GUI-Settings-Schema in `PolyWidgets.h` auf Version 17 erhöht (Texte
+  `HIGHLIGHT`, `HIGHLIGHT COLOR`, `R/G/B`, `HEX`, `COLOR`, `HUE`,
+  `FOLLOW TEXT STYLING`, `Load Theme`, `Save Theme`).
 
 ## 4. Preset-Browser und XML-Dateinamen
 

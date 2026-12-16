@@ -4,7 +4,8 @@
 
 ### Theme / GUI
 
-- **Highlight Color and Background Color per theme:** The TEXT + LINES + FILLS group now starts with a HIGHLIGHT swatch/hex field and RGB/hex picker; Tint and Brightness recolour text, lines and fills but leave the highlight colour unchanged. The BACKGROUND group offers COLOR / BRIGHTNESS / TINT / SATURATION: COLOR uses the same swatch/hex picker, BRIGHTNESS/SATURATION/TINT edit the same HSB colour directly (TINT acts as a quick hue slider), and the previous Dark theme defaults are kept as the base. All values are stored per theme in `gui-state.json`.
+- **Load / Save Theme:** The settings overlay has **Load Theme** and **Save Theme** buttons left of Reset Theme. Load Theme opens the OS file dialog in `Documents/KLANG/Themes` and loads a `KLANGTheme` XML file into the selected theme slot. Save Theme writes the selected slot (highlight colour, follow switch, text style, background colour, monitor curve/scan/glow) as `SlotName.xml` into the same folder.
+- **Highlight Color and Background Color per theme:** The TEXT + LINES + FILLS group starts with a HIGHLIGHT swatch/hex field and an RGB/hex picker that now also offers HUE / BRIGHTNESS / SATURATION sliders (preserving the last hue at black or grey). Both colour columns use the same order HUE / BRIGHTNESS / SATURATION (the previous TINT label is now HUE). The BACKGROUND section is edited solely through HUE / BRIGHTNESS / SATURATION (no colour picker), while the highlight colour picker has a per-theme **FOLLOW TEXT STYLING** switch under its saturation slider (default on) that makes the highlight colour follow the text tint/brightness styling when enabled, or keeps it exactly as picked when off. The KLANG title label now uses the theme's highlight colour, the settings overlay footer is shorter and the Close button sits level with the last credits line. All values are stored per theme in `gui-state.json`.
 
 ### Preset Browser
 

@@ -291,9 +291,12 @@ inline juce::Colour dimText { 0xff8a919e };
 inline juce::Colour accent { 0xff6fd6c0 };
 inline juce::Colour outline { 0xff3a3f4a };
 // Base highlight colour (captions, active controls, meters). Stored per theme;
-// the factory defaults reproduce each theme's previous effective accent. Tint
-// applies to text/lines/fills, not to this highlight colour.
+// the factory defaults reproduce each theme's previous effective accent. When
+// highlightFollowTextStyle is enabled the highlight runs through the same
+// tint/brightness styling as text, lines and fills; the selected colour stays
+// the base value.
 inline juce::Colour highlightColor { 0xff84ffe5 };
+inline bool highlightFollowTextStyle = true;
 // Final page background colour (per theme). The BACKGROUND sliders edit its
 // HSB components; tint is no longer separate because COLOR determines hue.
 inline juce::Colour backdropColor { 0xff1b1d22 };
@@ -439,6 +442,7 @@ struct ThemeStyleDefaults
     double monitorCurve = 0.0;          // percent, 0..15
     double monitorScan = 25.0;          // percent, 0..100
     double monitorGlow = 0.0;           // percent, 0..100
+    bool highlightFollowTextStyle = true;
 };
 
 inline ThemeStyleDefaults themeStyleDefaults(int index)
@@ -453,17 +457,17 @@ inline ThemeStyleDefaults themeStyleDefaults(int index)
     {
     case themeDark:
         return { 126.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
-                 0.0, 20.0, 15.0 };
+                 0.0, 20.0, 15.0, true };
     case themeTerminal:
         return { 141.0, 100.0, 170.0, -84.0, 25.0, 89.0,
-                 0.0, 30.0, 25.0 };
+                 0.0, 30.0, 25.0, true };
     case themeAtari:
         return { 100.0, 45.0, -1.0, paletteBackdrop, 35.0, -1.0,
-                 0.0, 4.0, 0.0 };
+                 0.0, 4.0, 0.0, true };
     default:
         // Inverse; the optional video theme shares these defaults.
         return { 100.0, 0.0, 69.0, -76.0, 35.0, -1.0,
-                 0.0, 12.0, 18.0 };
+                 0.0, 12.0, 18.0, true };
     }
 }
 
@@ -564,9 +568,11 @@ inline void applyPalette(int index)
     control = stylizeTextColour(p.control);
     text = stylizeTextColour(p.text);
     dimText = stylizeTextColour(p.dimText);
-    // Tint and Brightness style text, lines and fills, but the chosen
-    // highlight colour stays exactly as picked.
-    accent = highlightColor;
+    // Tint, brightness and saturation style text, lines and fills. The
+    // highlight colour optionally follows that styling; otherwise it stays
+    // exactly as picked.
+    accent = highlightFollowTextStyle ? stylizeTextColour(highlightColor)
+                                      : highlightColor;
     outline = stylizeTextColour(p.outline);
     menuSurface = stylizeStrokeColour(p.control);
     activeTheme = styling;

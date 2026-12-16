@@ -447,9 +447,10 @@ Eine Datei pro Sektion: `voices`, `filter`, `filterEnv`, `auxEnv`, `ampEnv`,
 `filterMods`, `scope`. Dazu kommt
 `settings.json` mit den Texten des Optionen-Dialogs (`title`, `theme`,
 `valueLabels`, `hint`, `atari`, `inverse`, `video`, `dark`, `textStyle`,
-`backdrop`, `brightness`, `saturation`, `tint`, `themeHint`, `reset`, `hidden`,
-`dragging`, `folder`, `rescan`, `openFolder`, `close`); fehlende Eintraege
-werden durch die Defaults ersetzt.
+`backdrop`, `brightness`, `saturation`, `hue`, `followTextStyle`, `themeHint`,
+`loadTheme`, `saveTheme`, `reset`, `hidden`, `dragging`, `folder`, `rescan`,
+`openFolder`, `close`);
+fehlende Eintraege werden durch die Defaults ersetzt.
 
 Verhalten:
 
@@ -457,7 +458,7 @@ Verhalten:
   geschrieben.
 - Dateien mit aelterer `version` (aktuell 41) werden ueberschrieben.
 - Eine aeltere `settings.json`-Version wird beim Start mit den aktuellen
-  Default-Texten neu geschrieben (aktuell Schema 9).
+  Default-Texten neu geschrieben (aktuell Schema 17).
 - Theme und Zahlenmodus gehoeren zum Plugin-State, nicht in die Sektionen.
 - Keine Style-Overrides: Schriftgroessen, Farben und Reglergroessen sind fest
   im Code (11 px fett fuer Titel, 13 px fuer Beschreibungen; Regler 47 px,

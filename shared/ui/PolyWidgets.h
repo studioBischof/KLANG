@@ -2042,8 +2042,11 @@ struct GuiSettingsTexts
     juce::String backdrop    { "BACKGROUND" };
     juce::String brightness  { "BRIGHTNESS" };
     juce::String saturation  { "SATURATION" };
-    juce::String tint        { "TINT" };
+    juce::String hue         { "HUE" };
+    juce::String followTextStyle { "FOLLOW TEXT STYLING" };
     juce::String themeHint   { "Theme adjustments are saved separately from the presets." };
+    juce::String loadTheme   { "Load Theme" };
+    juce::String saveTheme   { "Save Theme" };
     juce::String reset       { "Reset Theme" };
     juce::String hidden      { "Hidden" };
     juce::String dragging    { "While Dragging" };
@@ -2053,7 +2056,7 @@ struct GuiSettingsTexts
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 15;
+inline constexpr int guiSettingsSchemaVersion = 17;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -2086,8 +2089,11 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("backdrop", t.backdrop);
     root->setProperty("brightness", t.brightness);
     root->setProperty("saturation", t.saturation);
-    root->setProperty("tint", t.tint);
+    root->setProperty("hue", t.hue);
+    root->setProperty("followTextStyle", t.followTextStyle);
     root->setProperty("themeHint", t.themeHint);
+    root->setProperty("loadTheme", t.loadTheme);
+    root->setProperty("saveTheme", t.saveTheme);
     root->setProperty("reset", t.reset);
     root->setProperty("hidden", t.hidden);
     root->setProperty("dragging", t.dragging);
@@ -2157,8 +2163,11 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("backdrop", texts.backdrop);
         take("brightness", texts.brightness);
         take("saturation", texts.saturation);
-        take("tint", texts.tint);
+        take("hue", texts.hue);
+        take("followTextStyle", texts.followTextStyle);
         take("themeHint", texts.themeHint);
+        take("loadTheme", texts.loadTheme);
+        take("saveTheme", texts.saveTheme);
         take("reset", texts.reset);
         take("hidden", texts.hidden);
         take("dragging", texts.dragging);
@@ -2349,6 +2358,64 @@ public:
         setupChannel(greenLabel, greenSlider, greenValue, "G");
         setupChannel(blueLabel, blueSlider, blueValue, "B");
 
+        auto setupHsb = [this](juce::Label& label, MacroSixSlider& slider,
+                               juce::Label& valueLabel,
+                               const juce::String& channelText)
+        {
+            label.setText(channelText, juce::dontSendNotification);
+            label.setFont(juce::Font(klangfont::options(
+                designtokens::typography::valueCompact, juce::Font::bold)));
+            label.setJustificationType(juce::Justification::centredLeft);
+            addAndMakeVisible(label);
+
+            slider.setSliderStyle(juce::Slider::LinearHorizontal);
+            slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+            slider.setRange(0.0, 360.0, 1.0);
+            slider.setDisplayDecimals(0);
+            slider.setLookAndFeel(&squareLookAndFeel());
+            slider.setTooltip("Highlight Color " + channelText);
+            slider.onValueChange = [this] { handleHsbChange(); };
+            slider.onDragStart = [this]
+            {
+                if (onAdjustingChanged != nullptr)
+                    onAdjustingChanged(true);
+            };
+            slider.onDragEnd = [this]
+            {
+                flushPending();
+                if (onAdjustingChanged != nullptr)
+                    onAdjustingChanged(false);
+            };
+            addAndMakeVisible(slider);
+
+            valueLabel.setFont(juce::Font(klangfont::options(
+                designtokens::typography::valueCompact)));
+            valueLabel.setJustificationType(juce::Justification::centredRight);
+            valueLabel.setText("0", juce::dontSendNotification);
+            addAndMakeVisible(valueLabel);
+        };
+
+        setupHsb(hueLabel, hueSlider, hueValue, "HUE");
+        hueSlider.setRange(0.0, 360.0, 1.0);
+        setupHsb(brightnessLabel, brightnessSlider, brightnessValue,
+                 "BRIGHTNESS");
+        brightnessSlider.setRange(0.0, 100.0, 1.0);
+        setupHsb(saturationLabel, saturationSlider, saturationValue,
+                 "SATURATION");
+        saturationSlider.setRange(0.0, 100.0, 1.0);
+
+        followButton.setButtonText("FOLLOW TEXT STYLING");
+        followButton.setClickingTogglesState(true);
+        followButton.setColour(juce::TextButton::buttonColourId, control);
+        followButton.setColour(juce::TextButton::textColourOffId, accent);
+        followButton.setLookAndFeel(&squareLookAndFeel());
+        followButton.onClick = [this]
+        {
+            if (onFollowTextStyleChanged != nullptr)
+                onFollowTextStyleChanged(followButton.getToggleState());
+        };
+        addAndMakeVisible(followButton);
+
         closeButton.setButtonText("Close");
         closeButton.setLookAndFeel(&squareLookAndFeel());
         closeButton.onClick = [this]
@@ -2358,12 +2425,25 @@ public:
         };
         addAndMakeVisible(closeButton);
 
+        setColourValue(juce::Colour(0xff84ffe5));
         applyTheme();
     }
 
     void setColourValue(juce::Colour colour)
     {
+        colour = colour.withAlpha(1.0f);
+
+        // Ignore the echo of a colour this picker has just produced itself; it
+        // would erase the remembered hue or saturation at black/greys.
+        if (colour == currentColour)
+            return;
+
         currentColour = colour;
+        const auto saturation = colour.getSaturation();
+
+        if (saturation > 0.0001f)
+            currentHue = colour.getHue();
+
         updating = true;
 
         const auto r = (int) colour.getRed();
@@ -2384,6 +2464,18 @@ public:
         greenValue.setText(juce::String(g), juce::dontSendNotification);
         blueValue.setText(juce::String(b), juce::dontSendNotification);
 
+        if (! hueSlider.isMouseButtonDown())
+            hueSlider.setValue((double)(currentHue * 360.0f),
+                               juce::dontSendNotification);
+        if (! brightnessSlider.isMouseButtonDown())
+            brightnessSlider.setValue(
+                (double)(colour.getBrightness() * 100.0f),
+                juce::dontSendNotification);
+        if (! saturationSlider.isMouseButtonDown())
+            saturationSlider.setValue((double)(saturation * 100.0f),
+                                      juce::dontSendNotification);
+        updateHsbValueLabels();
+
         const auto hex = "#" + polytheme::colourToHexString(colour).toUpperCase();
 
         if (! hexEditor.hasKeyboardFocus(false)
@@ -2401,11 +2493,39 @@ public:
         closeButton.setButtonText(text.isNotEmpty() ? text : "Close");
     }
 
+    void setTitleText(const juce::String& text)
+    {
+        if (text.isNotEmpty())
+            title.setText(text, juce::dontSendNotification);
+    }
+
+    void setFollowTextStyleText(const juce::String& text)
+    {
+        if (text.isNotEmpty())
+            followButton.setButtonText(text);
+    }
+
+    void setFollowTextStyle(bool follow)
+    {
+        followButton.setToggleState(follow, juce::dontSendNotification);
+    }
+
+    bool getFollowTextStyle() const noexcept
+    {
+        return followButton.getToggleState();
+    }
+
     void setDefaultColour(juce::Colour colour)
     {
         redSlider.setDoubleClickReturnValue(true, (double) colour.getRed());
         greenSlider.setDoubleClickReturnValue(true, (double) colour.getGreen());
         blueSlider.setDoubleClickReturnValue(true, (double) colour.getBlue());
+        hueSlider.setDoubleClickReturnValue(true,
+                                            (double) colour.getHue() * 360.0);
+        brightnessSlider.setDoubleClickReturnValue(
+            true, (double) colour.getBrightness() * 100.0);
+        saturationSlider.setDoubleClickReturnValue(
+            true, (double) colour.getSaturation() * 100.0);
     }
 
     void applyTheme()
@@ -2421,18 +2541,21 @@ public:
         hexEditor.setColour(juce::TextEditor::highlightColourId,
                             roles::selectionFill());
         hexEditor.applyColourToAllText(text, true);
-        redLabel.setColour(juce::Label::textColourId, accent);
-        greenLabel.setColour(juce::Label::textColourId, accent);
-        blueLabel.setColour(juce::Label::textColourId, accent);
-        redValue.setColour(juce::Label::textColourId, text);
-        greenValue.setColour(juce::Label::textColourId, text);
-        blueValue.setColour(juce::Label::textColourId, text);
+        for (auto* label : { &redLabel, &greenLabel, &blueLabel, &hueLabel,
+                             &brightnessLabel, &saturationLabel })
+            label->setColour(juce::Label::textColourId, accent);
+        for (auto* value : { &redValue, &greenValue, &blueValue, &hueValue,
+                             &brightnessValue, &saturationValue })
+            value->setColour(juce::Label::textColourId, text);
+        followButton.setColour(juce::TextButton::buttonColourId, control);
+        followButton.setColour(juce::TextButton::textColourOffId, accent);
         repaint();
     }
 
     std::function<void(juce::Colour)> onColourChanged;
     std::function<void()> onClose;
     std::function<void(bool)> onAdjustingChanged;
+    std::function<void(bool)> onFollowTextStyleChanged;
 
     void paint(juce::Graphics& g) override
     {
@@ -2457,20 +2580,28 @@ public:
         body.removeFromTop(8);
 
         auto layoutChannel = [&body](juce::Label& label, MacroSixSlider& slider,
-                                     juce::Label& value)
+                                     juce::Label& value, int labelWidth)
         {
             auto row = body.removeFromTop(24);
-            label.setBounds(row.removeFromLeft(22));
+            label.setBounds(row.removeFromLeft(labelWidth));
             row.removeFromLeft(2);
-            value.setBounds(row.removeFromRight(30));
+            value.setBounds(row.removeFromRight(34));
             row.removeFromRight(4);
             slider.setBounds(row);
             body.removeFromTop(4);
         };
 
-        layoutChannel(redLabel, redSlider, redValue);
-        layoutChannel(greenLabel, greenSlider, greenValue);
-        layoutChannel(blueLabel, blueSlider, blueValue);
+        layoutChannel(redLabel, redSlider, redValue, 22);
+        layoutChannel(greenLabel, greenSlider, greenValue, 22);
+        layoutChannel(blueLabel, blueSlider, blueValue, 22);
+
+        body.removeFromTop(2);
+        layoutChannel(hueLabel, hueSlider, hueValue, 78);
+        layoutChannel(brightnessLabel, brightnessSlider, brightnessValue, 78);
+        layoutChannel(saturationLabel, saturationSlider, saturationValue, 78);
+
+        body.removeFromTop(2);
+        followButton.setBounds(body.removeFromTop(26));
 
         body.removeFromTop(4);
         closeButton.setBounds(body.removeFromBottom(24));
@@ -2492,7 +2623,20 @@ private:
 
         currentColour = juce::Colour((juce::uint8) r, (juce::uint8) g,
                                      (juce::uint8) b);
+        const auto saturation = currentColour.getSaturation();
+
+        if (saturation > 0.0001f)
+            currentHue = currentColour.getHue();
+
         updating = true;
+        hueSlider.setValue((double)(currentHue * 360.0f),
+                           juce::dontSendNotification);
+        brightnessSlider.setValue(
+            (double)(currentColour.getBrightness() * 100.0f),
+            juce::dontSendNotification);
+        saturationSlider.setValue((double)(saturation * 100.0f),
+                                  juce::dontSendNotification);
+        updateHsbValueLabels();
 
         if (! hexEditor.hasKeyboardFocus(false))
             hexEditor.setText(
@@ -2504,6 +2648,61 @@ private:
 
         if (onColourChanged != nullptr)
             onColourChanged(currentColour);
+    }
+
+    void handleHsbChange()
+    {
+        if (updating)
+            return;
+
+        currentHue = juce::jlimit(0.0f, 1.0f,
+                                  (float) hueSlider.getValue() / 360.0f);
+        const auto brightness = juce::jlimit(
+            0.0f, 1.0f, (float) brightnessSlider.getValue() / 100.0f);
+        const auto saturation = juce::jlimit(
+            0.0f, 1.0f, (float) saturationSlider.getValue() / 100.0f);
+        const auto colour =
+            juce::Colour::fromHSV(currentHue, saturation, brightness, 1.0f);
+
+        updateHsbValueLabels();
+
+        const auto r = (int) colour.getRed();
+        const auto g = (int) colour.getGreen();
+        const auto b = (int) colour.getBlue();
+        updating = true;
+        redSlider.setValue((double) r, juce::dontSendNotification);
+        greenSlider.setValue((double) g, juce::dontSendNotification);
+        blueSlider.setValue((double) b, juce::dontSendNotification);
+        redValue.setText(juce::String(r), juce::dontSendNotification);
+        greenValue.setText(juce::String(g), juce::dontSendNotification);
+        blueValue.setText(juce::String(b), juce::dontSendNotification);
+
+        if (! hexEditor.hasKeyboardFocus(false))
+            hexEditor.setText(
+                "#" + polytheme::colourToHexString(colour).toUpperCase(), false);
+        updating = false;
+
+        const bool changed = colour != currentColour;
+        currentColour = colour;
+        repaint();
+
+        if (changed && onColourChanged != nullptr)
+            onColourChanged(currentColour);
+    }
+
+    void updateHsbValueLabels()
+    {
+        const auto hueDegrees =
+            juce::roundToInt(hueSlider.getValue()) % 360;
+        hueValue.setText(juce::String(hueDegrees)
+                             + juce::String::fromUTF8("\xc2\xb0"),
+                         juce::dontSendNotification);
+        brightnessValue.setText(
+            juce::String(juce::roundToInt(brightnessSlider.getValue())) + "%",
+            juce::dontSendNotification);
+        saturationValue.setText(
+            juce::String(juce::roundToInt(saturationSlider.getValue())) + "%",
+            juce::dontSendNotification);
     }
 
     void handleHexChange()
@@ -2531,6 +2730,11 @@ private:
         if (colour == currentColour)
             return;
 
+        const auto saturation = colour.getSaturation();
+
+        if (saturation > 0.0001f)
+            currentHue = colour.getHue();
+
         updating = true;
         redSlider.setValue((double) colour.getRed(),
                            juce::dontSendNotification);
@@ -2544,6 +2748,14 @@ private:
                            juce::dontSendNotification);
         blueValue.setText(juce::String((int) colour.getBlue()),
                           juce::dontSendNotification);
+        hueSlider.setValue((double)(currentHue * 360.0f),
+                           juce::dontSendNotification);
+        brightnessSlider.setValue(
+            (double)(colour.getBrightness() * 100.0f),
+            juce::dontSendNotification);
+        saturationSlider.setValue((double)(saturation * 100.0f),
+                                  juce::dontSendNotification);
+        updateHsbValueLabels();
         updating = false;
 
         currentColour = colour;
@@ -2564,9 +2776,14 @@ private:
     juce::TextEditor hexEditor;
     juce::Label redLabel, greenLabel, blueLabel;
     juce::Label redValue, greenValue, blueValue;
+    juce::Label hueLabel, brightnessLabel, saturationLabel;
+    juce::Label hueValue, brightnessValue, saturationValue;
     MacroSixSlider redSlider, greenSlider, blueSlider;
+    MacroSixSlider hueSlider, brightnessSlider, saturationSlider;
+    GuiSettingsButton followButton;
     FlashTextButton closeButton;
-    juce::Colour currentColour { 0xff84ffe5 };
+    juce::Colour currentColour { 0x00000000 };
+    float currentHue = 0.0f;
     bool updating = false;
 };
 
@@ -2684,7 +2901,7 @@ public:
         styleCaptionLabel(brightnessCaption);
         panel.addAndMakeVisible(brightnessCaption);
 
-        tintCaption.setText(texts.tint, juce::dontSendNotification);
+        tintCaption.setText(texts.hue, juce::dontSendNotification);
         styleCaptionLabel(tintCaption);
         panel.addAndMakeVisible(tintCaption);
 
@@ -2697,21 +2914,12 @@ public:
         styleCaptionLabel(backdropCaption);
         panel.addAndMakeVisible(backdropCaption);
 
-        backdropColorCaption.setText(texts.color, juce::dontSendNotification);
-        styleCaptionLabel(backdropColorCaption);
-        panel.addAndMakeVisible(backdropColorCaption);
-
-        backdropColorButton.setTooltip(texts.backdrop + ": " + texts.color);
-        interaction::declare(backdropColorButton, interaction::Cursor::Hand,
-                             interaction::Hover::None);
-        panel.addAndMakeVisible(backdropColorButton);
-
         backdropBrightnessCaption.setText(texts.brightness,
                                           juce::dontSendNotification);
         styleCaptionLabel(backdropBrightnessCaption);
         panel.addAndMakeVisible(backdropBrightnessCaption);
 
-        backdropTintCaption.setText(texts.tint, juce::dontSendNotification);
+        backdropTintCaption.setText(texts.hue, juce::dontSendNotification);
         styleCaptionLabel(backdropTintCaption);
         panel.addAndMakeVisible(backdropTintCaption);
 
@@ -2843,12 +3051,12 @@ public:
         };
 
         bindValueLabel(brightnessSlider, brightnessCaption, texts.brightness);
-        bindValueLabel(tintSlider, tintCaption, texts.tint);
+        bindValueLabel(tintSlider, tintCaption, texts.hue);
         bindValueLabel(textSaturationSlider, textSaturationCaption,
                        texts.saturation);
         bindValueLabel(backdropBrightnessSlider, backdropBrightnessCaption,
                        texts.brightness);
-        bindValueLabel(backdropTintSlider, backdropTintCaption, texts.tint);
+        bindValueLabel(backdropTintSlider, backdropTintCaption, texts.hue);
         bindValueLabel(backdropSaturationSlider, backdropSaturationCaption,
                        texts.saturation);
 
@@ -2857,13 +3065,13 @@ public:
         bindValueLabel(glowSlider, glowCaption, texts.glow);
 
         brightnessSlider.setTooltip(texts.textStyle + ": " + texts.brightness);
-        tintSlider.setTooltip(texts.textStyle + ": " + texts.tint);
+        tintSlider.setTooltip(texts.textStyle + ": " + texts.hue);
         textSaturationSlider.setTooltip(texts.textStyle + ": "
                                         + texts.saturation);
         backdropBrightnessSlider.setTooltip(texts.backdrop + ": "
                                             + texts.brightness);
         backdropTintSlider.setTooltip(texts.backdrop + ": " + texts.color
-                                      + " / " + texts.tint);
+                                      + " / " + texts.hue);
         backdropSaturationSlider.setTooltip(texts.backdrop + ": "
                                             + texts.saturation);
         curveSlider.setTooltip(texts.monitor + ": " + texts.curvature);
@@ -2897,10 +3105,19 @@ public:
         setup(dragButton, texts.dragging);
         setup(rescanButton, texts.rescan);
         setup(openFolderButton, texts.openFolder);
+        setup(loadThemeButton, texts.loadTheme);
+        setup(saveThemeButton, texts.saveTheme);
         setup(resetStyleButton, texts.reset);
         setup(closeButton, texts.close);
 
         highlightPicker.setCloseText(texts.close);
+        highlightPicker.setTitleText(texts.highlightColor);
+        highlightPicker.setFollowTextStyleText(texts.followTextStyle);
+        highlightPicker.onFollowTextStyleChanged = [this](bool follow)
+        {
+            if (onHighlightFollowTextStyleChanged != nullptr)
+                onHighlightFollowTextStyleChanged(follow);
+        };
         highlightPicker.onColourChanged = [this](juce::Colour colour)
         {
             highlightButton.setColourValue(colour);
@@ -2924,49 +3141,21 @@ public:
             if (highlightPicker.isVisible())
                 hideHighlightPicker();
             else
-            {
-                hideBackdropColorPicker();
                 showHighlightPicker();
-            }
-        };
-
-        backdropColorPicker.setCloseText(texts.close);
-        backdropColorPicker.onColourChanged = [this](juce::Colour colour)
-        {
-            applyBackdropColour(colour);
-        };
-        backdropColorPicker.onClose = [this]
-        {
-            hideBackdropColorPicker();
-        };
-        backdropColorPicker.onAdjustingChanged = [this](bool adjusting)
-        {
-            if (! adjusting)
-                flushPendingStyle();
-
-            setAdjustingStyle(adjusting);
-        };
-        panel.addAndMakeVisible(backdropColorPicker);
-        backdropColorPicker.setVisible(false);
-        backdropColorButton.onClick = [this]
-        {
-            if (backdropColorPicker.isVisible())
-                hideBackdropColorPicker();
-            else
-            {
-                hideHighlightPicker();
-                showBackdropColorPicker();
-            }
         };
 
         rescanButton.setTooltip("Reload the preset folder");
         openFolderButton.setTooltip("Show the current preset in the file browser");
+        loadThemeButton.setTooltip("Load a theme XML file into the selected slot");
+        saveThemeButton.setTooltip("Save the selected slot as a theme XML file");
         resetStyleButton.setTooltip("Reset the theme colours to their defaults");
 #if KLANG_VIDEO_THEME
         videoButton.setTooltip("Inverse palette with the looping video backdrop");
 #endif
         rescanButton.onClick = [this] { if (onRescan) onRescan(); };
         openFolderButton.onClick = [this] { if (onOpenFolder) onOpenFolder(); };
+        loadThemeButton.onClick = [this] { if (onLoadTheme) onLoadTheme(); };
+        saveThemeButton.onClick = [this] { if (onSaveTheme) onSaveTheme(); };
         resetStyleButton.onClick = [this] { if (onResetStyle) onResetStyle(); };
 
         closeButton.setColour(juce::TextButton::textColourOffId, text);
@@ -3010,33 +3199,28 @@ public:
         darkButton.onClick = [this]
         {
             hideHighlightPicker();
-            hideBackdropColorPicker();
             if (onThemeSelected) onThemeSelected(polytheme::themeDark);
         };
         monitorToggle.onClick = [this] { notifyMonitor(); };
         terminalButton.onClick = [this]
         {
             hideHighlightPicker();
-            hideBackdropColorPicker();
             if (onThemeSelected) onThemeSelected(polytheme::themeTerminal);
         };
         atariButton.onClick = [this]
         {
             hideHighlightPicker();
-            hideBackdropColorPicker();
             if (onThemeSelected) onThemeSelected(polytheme::themeAtari);
         };
         inverseButton.onClick = [this]
         {
             hideHighlightPicker();
-            hideBackdropColorPicker();
             if (onThemeSelected) onThemeSelected(polytheme::themeInverse);
         };
 #if KLANG_VIDEO_THEME
         videoButton.onClick = [this]
         {
             hideHighlightPicker();
-            hideBackdropColorPicker();
             if (onThemeSelected) onThemeSelected(polytheme::themeVideo);
         };
 #endif
@@ -3050,13 +3234,17 @@ public:
     std::function<void()> onClose;
     std::function<void()> onRescan;
     std::function<void()> onOpenFolder;
-    // Restores the six theme sliders to the defaults of the current theme.
+    // Per-theme XML load/save and reset to factory defaults.
+    std::function<void()> onLoadTheme;
+    std::function<void()> onSaveTheme;
     std::function<void()> onResetStyle;
     // Brightness in percent (40..160), saturation in percent (0..100) and
     // tint hue in degrees; a negative hue means "Off".
     std::function<void(float, float, float)> onTextStyleChanged;
     // Highlight colour picker: RGB channels in 0..255.
     std::function<void(int, int, int)> onHighlightColorChanged;
+    // Whether the highlight colour follows the text tint/brightness styling.
+    std::function<void(bool)> onHighlightFollowTextStyleChanged;
     // Background colour picker: exact RGB value after BRIGHTNESS/SATURATION
     // adjustments were folded into the colour.
     std::function<void(juce::Colour)> onBackdropColorChanged;
@@ -3068,6 +3256,11 @@ public:
     {
         highlightButton.setColourValue(colour);
         highlightPicker.setColourValue(colour);
+    }
+
+    void setHighlightFollowTextStyle(bool follow)
+    {
+        highlightPicker.setFollowTextStyle(follow);
     }
 
     void setTextStyle(float brightnessPercent, float saturationPercent,
@@ -3098,8 +3291,6 @@ public:
             backdropHue = backdropColor.getHue();
 
         updateBackdropSlidersFromColour();
-        backdropColorButton.setColourValue(backdropColor);
-        backdropColorPicker.setColourValue(backdropColor);
 
         const auto defaultBrightness =
             200.0 * (double) defaultColour.getBrightness() - 100.0;
@@ -3111,7 +3302,6 @@ public:
             true, (double) defaultColour.getHue() * 360.0);
         backdropSaturationSlider.setDoubleClickReturnValue(
             true, defaultSaturation);
-        backdropColorPicker.setDefaultColour(defaultColour);
     }
 
     void setMonitorState(bool enabled, float curvePercent,
@@ -3185,8 +3375,6 @@ public:
         highlightPicker.applyTheme();
         const auto defaultBackdrop =
             polytheme::themeDefaultBackdropColour(themeIndex);
-        backdropColorPicker.setDefaultColour(defaultBackdrop);
-        backdropColorPicker.applyTheme();
         brightnessSlider.setDoubleClickReturnValue(true, defaults.textBrightness);
         textSaturationSlider.setDoubleClickReturnValue(true, defaults.textSaturation);
         tintSlider.setDoubleClickReturnValue(true, defaults.textTint);
@@ -3224,16 +3412,23 @@ public:
     void visibilityChanged() override
     {
         if (! isVisible())
-        {
             hideHighlightPicker();
-            hideBackdropColorPicker();
-        }
     }
 
     void resized() override
     {
         constexpr float virtWidth = 660.0f;
-        const float virtHeight = creditsVisible ? 712.0f : 612.0f;
+        constexpr int creditLineHeight = 15;
+        constexpr int creditLineGap = 2;
+        const int creditsHeight =
+            creditsVisible
+                ? 14 + 6 + creditLineCount * creditLineHeight
+                      + (creditLineCount > 0
+                             ? (creditLineCount - 1) * creditLineGap
+                             : 0)
+                : 0;
+        const float virtHeight =
+            creditsVisible ? (float)(558 + creditsHeight) : 550.0f;
 
         // Same scale factor as the main page (1220 x 696), so the overlay
         // grows and shrinks exactly with the editor content.
@@ -3302,10 +3497,10 @@ public:
         auto layoutStyleColumn = [this](juce::Rectangle<int> column,
                                         juce::Label& caption,
                                         bool withHighlight,
+                                        juce::Label& hueLabel,
+                                        MacroSixSlider& hue,
                                         juce::Label& brightnessLabel,
                                         MacroSixSlider& brightness,
-                                        juce::Label& tintLabel,
-                                        MacroSixSlider& tint,
                                         juce::Label& saturationLabel,
                                         MacroSixSlider& saturation)
         {
@@ -3321,21 +3516,20 @@ public:
             }
             else
             {
-                auto row = column.removeFromTop(26);
-                backdropColorCaption.setBounds(row.removeFromLeft(80));
-                backdropColorButton.setBounds(row);
-                column.removeFromTop(6);
+                // Keep the HUE row aligned with the text column although the
+                // background no longer has a colour swatch row.
+                column.removeFromTop(32);
             }
 
             auto row = column.removeFromTop(26);
-            brightnessLabel.setBounds(row.removeFromLeft(80));
-            brightness.setBounds(row);
+            hueLabel.setBounds(row.removeFromLeft(80));
+            hue.setBounds(row);
 
             column.removeFromTop(6);
 
             row = column.removeFromTop(26);
-            tintLabel.setBounds(row.removeFromLeft(80));
-            tint.setBounds(row);
+            brightnessLabel.setBounds(row.removeFromLeft(80));
+            brightness.setBounds(row);
 
             column.removeFromTop(6);
 
@@ -3344,26 +3538,20 @@ public:
             saturation.setBounds(row);
         };
 
-        layoutStyleColumn(textColumn, textStyleCaption, true,
-                          brightnessCaption, brightnessSlider, tintCaption,
-                          tintSlider, textSaturationCaption,
-                          textSaturationSlider);
+        layoutStyleColumn(textColumn, textStyleCaption, true, tintCaption,
+                          tintSlider, brightnessCaption, brightnessSlider,
+                          textSaturationCaption, textSaturationSlider);
         layoutStyleColumn(backdropColumn, backdropCaption, false,
-                          backdropBrightnessCaption, backdropBrightnessSlider,
                           backdropTintCaption, backdropTintSlider,
+                          backdropBrightnessCaption, backdropBrightnessSlider,
                           backdropSaturationCaption, backdropSaturationSlider);
 
         constexpr int pickerWidth = 232;
-        constexpr int pickerHeight = 190;
+        constexpr int pickerHeight = 306;
         highlightPicker.setBounds(
             juce::jmin((int) virtWidth - 24 - pickerWidth,
                        highlightButton.getRight() + 8),
             juce::jmax(0, highlightButton.getY() - 2), pickerWidth,
-            pickerHeight);
-        backdropColorPicker.setBounds(
-            juce::jmin((int) virtWidth - 24 - pickerWidth,
-                       backdropColorButton.getX()),
-            juce::jmax(0, backdropColorButton.getY() - 2), pickerWidth,
             pickerHeight);
 
         // Monitor column: caption row with its own ON switch, then the same
@@ -3391,10 +3579,15 @@ public:
             glowSlider.setBounds(row);
         }
 
-        // One row under the sliders: note on the left, reset on the right.
+        // One row under the sliders: note on the left, theme actions on the right.
         body.removeFromTop(8);
         auto styleHintRow = body.removeFromTop(30);
+        constexpr int themeActionWidth = 104;
         resetStyleButton.setBounds(styleHintRow.removeFromRight(110));
+        styleHintRow.removeFromRight(gap);
+        saveThemeButton.setBounds(styleHintRow.removeFromRight(themeActionWidth));
+        styleHintRow.removeFromRight(gap);
+        loadThemeButton.setBounds(styleHintRow.removeFromRight(themeActionWidth));
         styleHintRow.removeFromRight(gap);
         styleHintLabel.setBounds(styleHintRow);
 
@@ -3421,21 +3614,22 @@ public:
         folderRow.removeFromLeft(gap);
         openFolderButton.setBounds(folderRow);
 
-        // Footer pinned to the bottom with generous spacing.
-        auto closeRow = body.removeFromBottom(30);
-        closeButton.setBounds(closeRow.removeFromRight(120));
+        body.removeFromTop(10);
+        auto aboutRow = body.removeFromTop(40);
+        versionLabel.setBounds(aboutRow.removeFromTop(18));
+        aboutRow.removeFromTop(4);
+        linkLabel.setBounds(aboutRow.removeFromTop(18));
+
+        // The Close button sits on the right of the credits block, with its
+        // bottom edge level with the last credit line, so the overlay does not
+        // need an extra footer row underneath.
+        const int closeTop = creditsVisible ? 0 : aboutRow.getBottom() - 30;
 
         if (creditsVisible)
         {
-            body.removeFromBottom(16);
-
-            constexpr int creditLineHeight = 15;
-            constexpr int creditLineGap = 2;
-            const int creditsHeight =
-                14 + 6 + creditLineCount * creditLineHeight
-                + (creditLineCount > 0 ? (creditLineCount - 1) * creditLineGap : 0);
-
-            auto creditsBlock = body.removeFromBottom(creditsHeight);
+            body.removeFromTop(8);
+            auto creditsBlock = body.removeFromTop(creditsHeight);
+            const int creditsBottom = creditsBlock.getBottom();
             creditsTitle.setBounds(creditsBlock.removeFromTop(14));
             creditsBlock.removeFromTop(6);
 
@@ -3448,17 +3642,13 @@ public:
                     creditsBlock.removeFromTop(creditLineGap);
             }
 
-            body.removeFromBottom(14);
+            closeButton.setBounds(body.getRight() - 120, creditsBottom - 30, 120,
+                                  30);
         }
         else
         {
-            body.removeFromBottom(20);
+            closeButton.setBounds(body.getRight() - 120, closeTop, 120, 30);
         }
-
-        auto aboutRow = body.removeFromBottom(46);
-        versionLabel.setBounds(aboutRow.removeFromTop(18));
-        aboutRow.removeFromTop(4);
-        linkLabel.setBounds(aboutRow.removeFromTop(18));
     }
 
     void mouseDown(const juce::MouseEvent& e) override
@@ -3482,18 +3672,6 @@ private:
             highlightPicker.setVisible(false);
     }
 
-    void showBackdropColorPicker()
-    {
-        backdropColorPicker.setVisible(true);
-        backdropColorPicker.toFront(false);
-    }
-
-    void hideBackdropColorPicker()
-    {
-        if (backdropColorPicker.isVisible())
-            backdropColorPicker.setVisible(false);
-    }
-
     void updateBackdropSlidersFromColour()
     {
         if (activeValueSlider != &backdropBrightnessSlider)
@@ -3512,21 +3690,6 @@ private:
             backdropSaturationSlider.setValue(
                 100.0 * (double) backdropColor.getSaturation(),
                 juce::dontSendNotification);
-    }
-
-    void applyBackdropColour(juce::Colour colour)
-    {
-        backdropColor = colour.withAlpha(1.0f);
-
-        if (backdropColor.getSaturation() > 0.0001f)
-            backdropHue = backdropColor.getHue();
-
-        backdropColorButton.setColourValue(backdropColor);
-        updateBackdropSlidersFromColour();
-        backdropColorPending = true;
-
-        if (! isTimerRunning())
-            startTimerHz(60);
     }
 
     void notifyTextStyle()
@@ -3553,11 +3716,8 @@ private:
         const auto value = juce::jlimit(
             0.0f, 1.0f,
             ((float) backdropBrightnessSlider.getValue() + 100.0f) / 200.0f);
-        const auto colour = juce::Colour::fromHSV(
+        backdropColor = juce::Colour::fromHSV(
             backdropHue, saturation, value, 1.0f);
-        backdropColor = colour;
-        backdropColorButton.setColourValue(colour);
-        backdropColorPicker.setColourValue(colour);
         backdropColorPending = true;
 
         if (! isTimerRunning())
@@ -3687,9 +3847,6 @@ private:
     juce::Label tintCaption;
     juce::Label textSaturationCaption;
     juce::Label backdropCaption;
-    juce::Label backdropColorCaption;
-    HighlightColorButton backdropColorButton;
-    HighlightColorPicker backdropColorPicker;
     juce::Label backdropBrightnessCaption;
     juce::Label backdropTintCaption;
     juce::Label backdropSaturationCaption;
@@ -3723,6 +3880,8 @@ private:
     MacroSixSlider glowSlider;
     FlashTextButton rescanButton;
     FlashTextButton openFolderButton;
+    FlashTextButton loadThemeButton;
+    FlashTextButton saveThemeButton;
     FlashTextButton resetStyleButton;
     FlashTextButton closeButton;
     GuiSettingsTexts texts;
