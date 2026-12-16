@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Performance (klangneutral, bit-exakt per Nulltest)
+
+- **Idle-Bypass:** Nach 2 s digitaler Stille (bitweise Null-Mix) überspringt
+  die Master-FX-Kette IR-Faltung und Tape-Stage; Amp- und Compressor-Stage
+  laufen weiter. Wow/Flutter-Phasen, OU-Noise-Draws und Drift-Draws werden
+  zustandsgenau weitergeführt; Smoother-Ramps und Stage-Re-Enables fallen
+  vorübergehend auf den vollen Pfad zurück, das Re-Entry ist bit-exakt.
+  Stille Instanzen sinken von ~452 µs auf ~54–62 µs pro 512er-Block
+  (−86 %, FX default); A/B-Schalter `KLANG_NO_IDLE_BYPASS=1`.
+- **Master FX:** IIR-Koeffizienten (IR-LowCut, Tape-Tone) werden nicht mehr
+  pro Block allokliert (keine Heap-Allokation auf dem Audio-Thread);
+  Compressor-Makeup dB→Gain (2 powf/Sample) nur bei laufendem Smoother;
+  `processAmp` ohne Dead-Stores mit gecachten tanh-Termen (Amp > 0 dB);
+  Tape-Puffer `setSize` ohne unnötiges clear.
+- **processBlock-Prolog:** 40 Mod-Matrix-String-Lookups pro Block durch
+  gecachte Pointer ersetzt; LFO-Rate-Ranges, `cutoff` und die CLAP-Ranges
+  einmal cachen; `setShapes`-Early-Out. Fixkosten 11,4 → ~4,5 µs/Block
+  (1v mit 64er-Block: −31 %) — wirkt besonders bei kleinen Host-Puffern
+  und CLAP-Subblocks.
+- **Bench/Tests:** neue Bench-Fälle `idle FX default/tapeSat0/noFX` und
+  `KLANGRender --idle-render` (Note → Stille → Re-Entry).
+- **Getestet und verworfen:** 4-lane-SSE-Oversampler-Pack (≈ 1–1,5 %,
+  Komplexität) und MSVC-PGO (~1,5–2 % langsamer als per-TU-Codegen).
+
 ## 1.5.0 - 2026-12-16
 
 ### CLAP

@@ -117,3 +117,93 @@ Byte-identische WAV-Ausgabe (alt vs. neu bzw. mit/ohne Diagnose-Schalter):
 VST3-Release-Build (LTCG, AVX2 aus) in Bitwig Studio geladen, Akkord auf
 Track 0 gespielt: Master-Peak 0,357 / RMS 0,338, Audio-Engine aktiv, keine
 Fehler; Gerät danach entfernt und GUI-State/Trackname wiederhergestellt.
+
+---
+
+## 2026-12-16 — Idle-Bypass, Master-FX- und Prolog-Optimierungen (klangneutral)
+
+Alle Änderungen sind per Nulltest bit-exakt abgesichert: 14 Referenz-WAVs
+(SHA-256; u. a. `idle_render`: Note → 5 s Stille → Re-Entry), verglichen
+gegen den pristine Release-Stand `658bc82`. Hashliste und Kommandos:
+`%TEMP%\opencode\klang-perf\k1refs\hashes.txt`.
+
+### Messbasis (pristine `658bc82`, 48 kHz, Block 512, min)
+
+| Fall | min | Bemerkung |
+|---|---:|---|
+| Idle, FX default (IR + Comp + Tape) | 452,3 µs | ≈ 4,2 % eines Kerns pro stiller Instanz |
+| Idle, FX tapeSat0 | 230,8 µs | |
+| Idle noFX | 34,4 µs | Chunk-Loop + Prolog auf Stille |
+| Fixkosten pro Block | ≈ 11,4 µs | aus Blockgrößen 64/128/512 abgeleitet |
+
+Der Idle-Fall war der größte Hebel: die Master-FX-Kette arbeitet
+signalunabhängig weiter (FFT-Faltung, Hysterese auf Nullsignal).
+
+### K1 — Idle-Bypass für IR und Tape (`src/MasterFx.cpp`)
+
+- `process()` scannt den Voice-Mix bitwise auf 0.0 (Early-Exit auf dem
+  ersten Nichtnull-Sample); nach `kIdleGateSeconds = 2,0 s` Stille werden
+  IR- und Tape-Stage übersprungen, Amp- und Compressor-Stage laufen weiter
+  (die Compressor-Envelope braucht ~27 s bis exakt 0,0).
+- `advanceIrSilence()`/`advanceTapeSilence()` replizieren den
+  zustandsbewegenden Teil des vollen Pfades exakt: Wow/Flutter-Phasen pro
+  Sample (inkl. Per-Block-Drift-Draw und OU-Noise-Draws bei Varianz > 0),
+  Delay-Line-Nullschreiben + Write-Index, Warmup-Zähler, alle
+  setTargetValue/skip-Aufrufe. Bei laufendem Smoother-Ramp oder
+  Stage-Re-Enable läuft derselbe Block komplett über den vollen Pfad
+  (skip(n) ist während eines Ramps nicht sample-identisch zu n ×
+  getNextValue()).
+- Bit-exakt-Argument: bei Engagement sind alle übersprungenen Zustände
+  exakt 0.0 (FTZ): IR-Puffer nach ≤ 0,565 s, Pre-Delay-Linie, Hysterese und
+  Oversampler bei H = 0, DC/Tone/Loss-/Head-Bump-Filter ≤ ~0,6 s. Langsamer
+  Zustand ist der 20-Hz-IR-LowCut mit ≤ 1,55 s → 2,0 s Schwelle mit ~30 %
+  Margin.
+- A/B-Schalter `KLANG_NO_IDLE_BYPASS=1`; `idle_render`/`idle_sat0` mit und
+  ohne Bypass hash-identisch.
+- Ergebnis: **Idle FX 452,3 → 54–62 µs min (−86 %)**, Idle tapeSat0
+  230,8 → 54–63 µs; aktive Fälle unverändert. Eine stille KLANG-Instanz
+  lastet die DAW damit von ~4,2 % auf < 1 % eines Kerns.
+
+### K2 — Master-FX-Micro-Paket (`src/MasterFx.cpp/.h`)
+
+- **K2a** IIR-Koeffizienten-Cache: `makeHighPass`/`makeHighShelf` haben
+  pro Block neue ReferenceCountedObjects allokliert (IR-LowCut + Tape-Tone)
+  → einmalig bauen/cachen; keine Heap-Allokation mehr auf dem Audio-Thread.
+- **K2b** Compressor-Makeup: 2 × `decibelsToGain` (powf) pro Sample nur bei
+  laufendem Smoother, sonst 1 × pro Block (Idle-Floor 62 → 54 µs).
+- **K2c** `processAmp`: DC-Dead-Stores nur beim Übergang sat→linear; die
+  zwei eingangsunabhängigen tanh-Terme nur bei geändertem Gain/Sat
+  (Ersparnis nur bei Amp > 0 dB).
+- **K2e** `tapeDryBuffer`/`tapeDoubleBuffer` `setSize` ohne clear (werden
+  sofort vollständig überschrieben).
+
+### K3 — processBlock-Prolog (`src/PluginProcessor.cpp/.h`)
+
+- 40 Mod-Matrix-String-Lookups pro Block (10 Slots × 4 ×
+  `getRawParameterValue`, je eine `std::map`-Baumsuche) → gecachte
+  `std::atomic<float>*`-Pointer.
+- `lfoRate`/`lfo2Rate`-Ranges, `cutoff`-Parameter und die 10 CLAP-only
+  Ranges einmal in `cacheParameterPointers()` cachen.
+- `setShapes`-Early-Out im Envelope (216 jlimits pro Block entfallen).
+- Ergebnis: **Fixkosten 11,4 → ~4,5 µs pro Block**; 1v@64: 23,1 → 16,0 µs
+  (−31 %). Wichtig für kleine Host-Puffer und CLAP-Subblocks bei
+  polyphoner Host-Modulation (der Wrapper splittet bei PARAM-MOD-Events
+  auf das 64er-Raster, `CLAP_ALWAYS_SPLIT_BLOCK` bleibt 0).
+
+### Getestet und verworfen (16.12.2026)
+
+| Hebel | Test | Ergebnis |
+|---|---|---|
+| **K4** 4-lane-SSE-Oversampler im Filterpack (Gather/Scatter analog zu den Filterregistern) | bit-exakt (14/14) | nur ~10–17 µs auf 24v K35-OS (≈ 1–1,5 %; `KLANG_OS_PASSTHROUGH`-Diagnose 957,5 → 940 µs). Die skalaren Allpässe waren bereits register-resident mit 24 unabhängigen ILP-Ketten → wegen Komplexität + AVX2-FMA-Vorbehalt zurückgerollt. |
+| **K5** PGO (`/GL` + `/LTCG:PGInstrument`, Bench-Profil, `/LTCG:PGUpdate`) | Interleave-A/B gegen per-TU-Codegen | konsistent ~1,5–2 % **langsamer** (6v +7,8 %) → bestätigt die LTCG-Diagnose aus `24fb319`; verworfen. Hinweis: das instrumentierte Binary startet nur mit dem MSVC-bin-Verzeichnis im PATH (`pgort140.dll`). |
+| **K2d** Wow/Flutter-Fastpath bei Gate 0 | nicht umgesetzt | hilft nur bei Wow+Flutter = 0 (Default flutter 0,3) → kein Bench-Nachweis; optionaler Kandidat, falls Bedarf. |
+
+### Neue Testwerkzeuge (bleiben im Baum)
+
+- Bench-Fälle `idle FX default` / `idle FX tapeSat0` / `idle noFX`
+  (`KLANGRender --bench`).
+- `KLANGRender --idle-render [out.wav] [preset.xml]`: Akkord → Release →
+  ≥ 3 s digitale Stille (Bypass greift) → Re-Entry; Referenz für den
+  Nulltest des Idle-Bypass.
+- Die 5 dokumentierten Basisrenders reproduzieren mit dem neuen Binary die
+  Release-Hashes; `refset-*`-Renders laufen mit `--preset-render … 60 1`.
