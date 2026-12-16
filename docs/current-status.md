@@ -93,13 +93,21 @@ Dateien: `shared/UiTheme.h`, `shared/ui/PolyWidgets.h`, `src/PluginEditor.cpp`,
   normalisiert als Slot-Default unter `Dokumente/KLANG/ui/theme-defaults/<slot>.xml`.
 - **Reset Theme** stellt den gespeicherten Slot-Default wieder her (geladenes
   Theme-XML, falls vorhanden; sonst eingebaute Factory-Defaults).
-- **Factory-Settings:** `themes/Dark_Orange.xml` und `themes/Dark_Standard.xml`
-  werden als Zip (`KlangThemes`) eingebettet und beim ersten Start in
+- **Factory-Settings:** Die Factory-Presets unter `presets/` entsprechen dem
+  aktuellen Preset-Bank-Stand (`Folderidoo`, `Saturatisfying`, aktualisiertes
+  `Harmonium`; `Fold Flute` entfernt) und werden nur in einen leeren
+  Preset-Ordner installiert.
+- **Factory-Themes:** Alle fünf Dateien `themes/Dark_Standard.xml`,
+  `themes/Dark_Orange.xml`, `themes/Inverse_Standard.xml`,
+  `themes/Inverse_Orange.xml` und `themes/Dark&Cold.xml` werden als Zip
+  (`KlangThemes`) eingebettet und beim ersten Start in
   `Dokumente/KLANG/Themes` installiert, wenn der Ordner leer ist (vorhandene
-  Themes werden nicht überschrieben). Die Factory-Presets unter `presets/`
-  entsprechen dem aktuellen Preset-Bank-Stand (`Folderidoo`, `Saturatisfying`,
-  aktualisiertes `Harmonium`; `Fold Flute` entfernt) und werden ebenfalls nur
-  in einen leeren Preset-Ordner installiert.
+  Themes werden nicht überschrieben). Sie sind eingebettete Lade-Presets
+  (Slots Dark bzw. Inverse), **keine** Factory-Defaults; die Factory-Defaults
+  stehen in `themeStyleDefaults()` in `shared/UiTheme.h`, und nur die beiden
+  `*_Standard`-Dateien stimmen damit überein. Für Terminal und Atari gibt es
+  derzeit keine Factory-XMLs; Reset Theme fällt dort auf die Code-Defaults
+  zurück.
 - **Reset Theme** ohne geladenen Slot-Default entfernt `highlightColor*`,
   `highlightFollowTextStyle*` und `backdropColor*` (Fallback auf die
   eingebauten Factory-Defaults).

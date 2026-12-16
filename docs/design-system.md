@@ -1,10 +1,11 @@
 # KLANG Design System — Document of Truth
 
 **Status:** verbindlich ab 13.12.2026
+**Stand:** Nachführung 16.12.2026 (Token-/Theme-Hygiene, s. §12)
 **Geltungsbereich:** KLANG-Haupteditor, gemeinsame UI-Widgets, Overlays
 **Code-Wahrheit:** `KLANG/shared/DesignTokens.h` (Zahlen) und
 `KLANG/shared/UiTheme.h` (`polytheme::roles`, Farben)
-**Arbeitsauftrag/Migration:** `DESIGN-SPACING-BRIEFING.md`
+**Arbeitsauftrag/Migration:** `DESIGN-SPACING-BRIEFING.md` (extern, liegt im Schwester-Repo `polyMutable`)
 
 Dieses Dokument beschreibt die **Regeln**, nach denen KLANG aussieht und sich
 anfühlt. Es ist die Referenz, um einen Bug zu benennen: Ein Bug ist ein
@@ -30,11 +31,11 @@ Dieses Dokument beantwortet drei Fragen:
 
 | Ebene | Datei | Inhalt |
 |---|---|---|
-| Regeln | `DESIGN-SYSTEM.md` (dieses Dokument) | Prinzipien, Vokabular, Platzierung |
+| Regeln | `docs/design-system.md` (dieses Dokument) | Prinzipien, Vokabular, Platzierung |
 | Zahlen | `KLANG/shared/DesignTokens.h` | Abstände, Höhen, Typografie |
 | Farben | `KLANG/shared/UiTheme.h` | Palette + `roles` |
 | Inhalt | `ui/*.json` | Sektionen, Nodes, Reihenfolge (keine Rahmenhöhe) |
-| Abnahme | `tools/measure_spacing.py`, `tools/spacing_model.py`, `KLANGRender --verify-layout` | Ist/Soll |
+| Abnahme | `KLANG/tools/measure_spacing.py`, `KLANG/tools/spacing_model.py` (identische Kopien in `polyMutable/tools`, synchron halten), `KLANGRender --verify-layout` | Ist/Soll |
 
 Wenn zwei Quellen widersprechen, gewinnt in dieser Reihenfolge:
 **Code → Modell/Messung → Dokument → Screenshot.**
@@ -42,7 +43,7 @@ Ein Screenshot ist nie eine Quelle, sondern ein Beweis.
 
 ---
 
-## 1. Die sechs Prinzipien
+## 1. Die sieben Prinzipien
 
 | # | Prinzip | Regel in einem Satz |
 |---|---|---|
@@ -60,7 +61,7 @@ Ein Screenshot ist nie eine Quelle, sondern ein Beweis.
 
 ## 2. Der Container-Baum
 
-![Container-Baum](docs/assets/design/01-container-tree.png)
+(Abbildung `polyMutable/docs/assets/design/01-container-tree.png` — im KLANG-Repo nicht enthalten)
 
 ```text
 Editor    Grid    5 Spalten · Rand 18 · Header 64 · Unterkante 678
@@ -99,15 +100,15 @@ liegen die ersten Controls aller oben beginnenden Sektionen auf **y = 96**.
 **R5 — Summe.** `natural = contentTop + Σ(gap + rowHeight) + contentBottom`.
 Eine Sektion ist nie „zufällig“ 314 px hoch.
 
-**R6 — Ausnahmen.** Es gibt genau vier: Scope-Canvas, Macro-Body,
-Envelope-Fill, Overlay-Raster. Neue Ausnahmen brauchen einen Beschluss und
-einen Eintrag in §5.4.
+**R6 — Ausnahmen.** Es gibt genau fünf: Scope-Canvas, Macro-Body,
+Envelope-Fill, Overlay-Raster, Sequencer-Panel. Neue Ausnahmen brauchen einen
+Beschluss und einen Eintrag in §5.4.
 
 ---
 
 ## 3. Das Raster
 
-![Raster und Spalten](docs/assets/design/03-grid-columns.png)
+(Abbildung `polyMutable/docs/assets/design/03-grid-columns.png` — im KLANG-Repo nicht enthalten)
 
 | Größe | Token | Wert |
 |---|---|---:|
@@ -123,6 +124,8 @@ einen Eintrag in §5.4.
 
 Der Außenrand ist **abgeleitet**, nicht gewählt:
 `(1220 − 5×224 − 4×16) / 2 = 18`.
+Im Code ist die Spalten-x-Position entsprechend abgeleitet:
+`columnX(n) = edgeMargin + n × (columnWidth + columnGap)` (`PluginEditor.cpp`).
 
 **Konsequenz für Bugmeldungen:** „Die Spalte ist 2 px zu weit links“ ist kein
 gültiger Auftrag, solange nicht klar ist, ob der Rand, die Spaltenbreite oder
@@ -138,7 +141,7 @@ Unsichtbare Component-Bounds und Padding sind keine Referenz. Das gilt für
 
 ## 4. Die Sektion
 
-![Sektion und Bänder](docs/assets/design/02-section-bands.png)
+(Abbildung `polyMutable/docs/assets/design/02-section-bands.png` — im KLANG-Repo nicht enthalten)
 
 ```text
 ┌──────────────────────────────┐  y
@@ -157,7 +160,7 @@ Unsichtbare Component-Bounds und Padding sind keine Referenz. Das gilt für
 | `titleInsetX` | 12 | Rahmen → Titeltext (gleich wie Inhalt) |
 | `titleInsetY` | 11 | Rahmen → Titeltext oben |
 | `titleTextHeight` | 13 | Titelzeile |
-| `titleRuleY` | 17 | Trennlinie |
+| `titleRuleY` | 17 | Trennlinie (`titleInsetY + titleRuleOffset` = 11 + 6) |
 
 **Slack.** Restluft im Inhaltsband bleibt am unteren Rand. Sie wird nicht auf
 die Gaps verteilt und nicht zentriert. Die sichtbare Luft bis zur Unterkante
@@ -200,18 +203,25 @@ letzte Unterkante = 678
 | 4 | 316, 282 | 598 + 16 |
 | 5 | 290, 74, 86, 116 | 566 + 48 |
 
-### 5.4 Die vier Ausnahmen
+### 5.4 Die fünf Ausnahmen
 
 | Ausnahme | Wirkung | Begründung |
 |---|---|---|
 | **Scope-Canvas** | `contentTop = 0` | zeichnet bis unter die Titelzeile |
-| **Macro-Body** | eigenes Bottom-Anchoring | Body ist eine Komposition, kein Stack |
+| **Macro-Body** | eigenes Bottom-Anchoring, fixe Zielhöhe 436 lt. §5.3 | Body ist eine Komposition, kein Stack |
 | **Envelope-Fill** | `vSliderRow` 234 → 199, Min 180 | zwei gleiche Sektionen müssen 299 passen |
 | **Overlay-Raster** | eigenes Raster | andere Inhaltsdichte |
+| **Sequencer-Panel** | eigenes Layout im alternativen AMP-ENV-Zustand in `resized()` (`PluginEditor.cpp`) | noch nicht tokenisiert, außerhalb des Spaltenplans der Primäransicht |
+
+**Präzisierungen:** Der Scope-Canvas bleibt wie oben (`contentTop = 0`). Das
+**ModMatrix-Canvas** hat ein effektives `contentTop` von 32: Das Custom-Layout
+offsettet seine Header um +32 vom Slot-Rand; der `canvasSlot`-Default 0 ist
+beabsichtigt (Kommentar im Code, `PluginEditor.cpp`).
 
 **Bewusste Luft:** FILTER MODS hat 70 px Slack + 14 px Fußband = **84 px**.
 Das ist eine Entscheidung, kein Fehler. Wer sie ändern will, braucht einen
-Inhaltsbeschluss, keine Höhenänderung.
+Inhaltsbeschluss, keine Höhenänderung. Die 84 px sind im Modell als Invariante
+in `spacing_model.py` abgesichert.
 
 ---
 
@@ -226,6 +236,11 @@ Inhaltsbeschluss, keine Höhenänderung.
 | Knobs | `rowKnobs` | 64 | Kreis + 14 Label |
 | Titelzeile | `rowTitle` | 18 | Text, keine Control |
 
+Die Row-Tokens stehen in `DesignTokens.h` und werden in den C++-Fallback-Specs
+(`UiLayout.h`) verwendet. Ausnahmen: `component`-/`custom`-/`curveSwitch`-/
+`componentRow`-Nodehöhen in `UiLayout.h` sowie Nodehöhen in `ui/*.json`
+bleiben Datenliterale und müssen zu den Tokens passen.
+
 **Grid-Regeln:**
 
 - `knobRow`: gleiche Spalten; Gap 6, bei drei Knobs 1.
@@ -238,6 +253,8 @@ Inhaltsbeschluss, keine Höhenänderung.
 - Horizontale Slider-Tracks laufen über die **volle Content-Breite** (200 px).
   Der Thumb-Radius-Inset von JUCE wird entfernt; der Thumb wird an den Enden
   innerhalb des Tracks geklemmt. Captions beginnen an derselben Content-Kante.
+  Der Track-Inset für die horizontale Ausrichtung ist als Token
+  `sliderTrackInset` (13) hinterlegt.
 - Der horizontale Thumb ist die rotierte Form des vertikalen Fader-Thumbs:
   **11 × 18 px** (vertikal: 18 × 11 px).
 - Der Noise-Slider nutzt die volle Breite bis zum Tilt-Knopf.
@@ -248,7 +265,7 @@ Inhaltsbeschluss, keine Höhenänderung.
 
 ## 7. Text-Hierarchie und Platzierung
 
-![Text-Hierarchie](docs/assets/design/04-text-placement.png)
+(Abbildung `polyMutable/docs/assets/design/04-text-placement.png` — im KLANG-Repo nicht enthalten)
 
 ### 7.1 Rollen
 
@@ -275,8 +292,9 @@ Inhaltsbeschluss, keine Höhenänderung.
 **T0 — Text folgt dem Layout.**
 Jeder Textslot hat eine feste Höhe und Zeilenanzahl. Textlänge, Modellwechsel
 und Drag-Werte dürfen keine Kante verschieben. Die Modellbeschreibung
-reserviert immer zwei Zeilen (34 px), wird aber als **eine Zeile** angezeigt;
-der Text wird darin eingepasst, nie zum Umbruch gezwungen.
+reserviert einen **34-px-Slot** (zwei Zeilen); der Text beginnt **oben** darin,
+bleibt einzeilig, wenn er passt, und darf sonst die zweite Zeile nutzen. Nie
+stauchen oder abschneiden.
 
 **T1 — Ein Slot pro Control.**
 Ein Control zeigt nie Caption und Wert gleichzeitig in zwei Zeilen. Beide
@@ -329,25 +347,45 @@ kein horizontales Stauchen, kein Abschneiden.
 
 ## 8. Farbe und Füllung
 
-![Farbe und Füllung](docs/assets/design/06-colour-layers.png)
+(Abbildung `polyMutable/docs/assets/design/06-colour-layers.png` — im KLANG-Repo nicht enthalten)
 
 ### 8.1 Drei Ebenen
 
-1. **Palette:** 7 Basisrollen pro Theme. Nur hier stehen Hex-Werte.
+1. **Palette:** 7 Basiswerte je Styling-Gruppe. Roh-Hex steht nur in `paletteFor()` und den Rollen (§8.4).
 2. **Rollen:** abgeleitete Farben (Alpha, Theme-Ausnahmen).
 3. **Widgets:** fragen Rollen an. Kein `activeTheme`-Branch, kein Roh-Hex.
 
+`paletteFor()` liefert drei Styling-Gruppen: 0 Dark, 1 Terminal/Inverse/Video,
+2 Atari. Die Slots sind Dark=0, Terminal=1, Atari=2, Inverse=3 (+ Video=4 nur
+mit `KLANG_VIDEO_THEME`). `activeTheme` ist die Styling-Gruppe, **nicht** der
+Slot-Index; der gespeicherte `theme`-Key in `gui-state.json` ist der Slot.
+
 ### 8.2 Basis-Palette (Dark)
 
-| Rolle | Wert | Verwendung |
-|---|---|---|
-| `page` | `#1b1d22` | Seitenhintergrund |
-| `panel` | `#14161a` | Sektionen, Popups |
-| `control` | `#2a2e36` | Knobs, Combos, Buttons |
-| `text` | `#e8ecf2` | Primärtext |
-| `textMuted` | `#8a919e` | Sekundärtext |
-| `accent` | `#6fd6c0` | Captions, aktive Zustände |
-| `stroke` | `#3a3f4a` | Rahmen, Trennlinien |
+| Palette-Feld | Rolle | Wert | Verwendung |
+|---|---|---|---|
+| `background` | `page` | `#1b1d22` | Seitenhintergrund |
+| `panel` | `panelFill` | `#14161a` | Sektionen, Popups |
+| `control` | `controlFill` | `#2a2e36` | Knobs, Combos, Buttons |
+| `text` | `textPrimary` | `#e8ecf2` | Primärtext |
+| `dimText` | `textMuted` | `#8a919e` | Sekundärtext |
+| `accent` | `accentInk` | `#6fd6c0` | Captions, aktive Zustände |
+| `outline` | `stroke` | `#3a3f4a` | Rahmen, Trennlinien |
+
+`paletteFor()` enthält zusätzlich die Graustufen-Palette für Gruppe 1
+(Terminal/Inverse/Video) und die Atari-Palette für Gruppe 2 (weißer Grund,
+schwarze Tinte).
+
+**Per-Theme-Defaults:** `themeStyleDefaults()` in `UiTheme.h` definiert pro Slot
+zusätzlich Werte für Text-Styling (Brightness/Saturation/Tint),
+Backdrop-Styling, Monitor (`monitorCurve`/`monitorScan`/`monitorGlow`) und
+`highlightFollowTextStyle`. `themeDefaultHighlightColour()` ist daraus
+abgeleitet (Palette-Accent + Text-Styling), `themeDefaultBackdropColour()`
+ebenso aus Palette-Background + Backdrop-Styling; Highlight- und
+Backdrop-Farbe werden zusätzlich pro Slot in `gui-state.json` gespeichert.
+Belegter Highlight-Default: Dark `#84FFE5` (`shared/UiTheme.h`,
+`themes/Dark_Standard.xml`, `docs/current-status.md`); die übrigen Slots
+werden aus `themeStyleDefaults()` abgeleitet (keine Hex-Werte hier dupliziert).
 
 ### 8.3 Abgeleitete Rollen
 
@@ -371,6 +409,9 @@ kein horizontales Stauchen, kein Abschneiden.
 | `disabledStroke` | textMuted 50 % | deaktivierte Rahmen |
 | `disabledInk` | textMuted 60 % | deaktivierte Icons |
 | `faintStroke` | stroke 80 % | Curve-Handle |
+| `zeroMarker` | `0xff686868` (`#686868`, einzige Festwert-Rolle) | gedimmte 0-Markierung an Drehreglern |
+| `ringInk` | Kontrast-Tinte je Theme (hell auf dunkel, dunkel auf hell) | Sättigungsring am Amp-Volume-Knob |
+| `ringTransparent` | ringInk mit Alpha 0 | Start des Sättigungsrings |
 | `scrim` | schwarz 60 % | Modal-Dim |
 | `shadow` | schwarz 35 % | Popup-Schatten |
 | `backdropWash` | page 62 % | Master-FX-Dim |
@@ -382,16 +423,43 @@ ebenfalls in `roles`, damit kein Widget den Theme-Index kennen muss.
 ### 8.4 Regeln
 
 1. Roh-Hex nur in `paletteFor()` und `roles`.
-2. `withAlpha` nur in `roles`.
+2. `withAlpha` nur in `roles` (innerhalb `UiTheme.h` zusätzlich in
+   `applyPalette` sowie in den Theme-Rollen `sliderMarker`/`scrollTrack`/
+   `scrollThumb`/`curveHandleFill`). Dokumentierte Ausnahmen außerhalb
+   `UiTheme.h` (per grep, Stand 16.12.2026):
+   - `src/VideoBackdrop.h` (nur `KLANG_VIDEO_THEME`): schwarzer/weißer Wash
+     für die Helligkeit über/unter der Basis (`black/white.withAlpha`).
+   - `src/BrowserPopup.h`: `accent.withAlpha(0.75f)` für die Beschreibung der
+     aktuellen OSC-Zeile.
+   - `src/PluginEditor.cpp`: `backdropColour.withAlpha(1.0f)` beim Setzen der
+     Backdrop-Farbe (Alpha-Normalisierung).
+   - `shared/ui/PolyWidgets.h`: `colour.withAlpha(1.0f)` in Highlight- und
+     Backdrop-Picker (Alpha-Normalisierung).
+   - `shared/ui/MonitorEffect.h`: `black.withAlpha(strength)` für die
+     Scanline-Deckkraft des Monitor-Effekts.
 3. Kein `activeTheme`-Branch im Painting-Code.
-4. Themes ändern nur die 7 Basiswerte; Tint/Helligkeit wirken auf die Rollen.
+4. Paletten-Gruppen (0 Dark, 1 Terminal/Inverse/Video, 2 Atari) ändern die 7
+   Basiswerte; Slots unterscheiden sich zusätzlich über Per-Theme-Defaults
+   (Highlight, Backdrop, Text-/Backdrop-Styling, Monitor); Tint/Helligkeit
+   wirken beim `applyPalette` auf die Rollen.
 5. Ein neues Grau ist ein Bug, keine Lösung.
+
+### 8.5 Factory-Theme-XMLs
+
+In `themes/` liegen fünf XML-Dateien: `Dark_Standard.xml`, `Dark_Orange.xml`
+(Slot Dark) sowie `Inverse_Standard.xml`, `Inverse_Orange.xml`,
+`Dark&Cold.xml` (Slot Inverse). Sie werden als `KlangThemes`-Zip eingebettet
+und beim ersten Start in `Dokumente/KLANG/Themes` installiert, wenn der Ordner
+leer ist. Sie sind **Lade-Presets**, **keine** Factory-Defaults — die
+Factory-Defaults stehen in `themeStyleDefaults()` in `UiTheme.h`; nur die
+beiden `*_Standard`-Dateien stimmen damit überein. Für Terminal und Atari gibt
+es derzeit keine Factory-XMLs; Reset fällt dort auf die Code-Defaults zurück.
 
 ---
 
 ## 9. Maus und Hover
 
-![Maus und Hover](docs/assets/design/05-interaction.png)
+(Abbildung `polyMutable/docs/assets/design/05-interaction.png` — im KLANG-Repo nicht enthalten)
 
 ### 9.1 Cursor-Regel
 
@@ -465,7 +533,8 @@ Der Audit läuft den Komponentenbaum ab und prüft:
 - Jede Pflichtklasse (Toggle, Shape-Icon, Curve, Push-Button, Link, Mod-Slot,
   Add, Page-/Title-Switch, Step-Light, Scope) muss deklariert sein.
 
-Aktueller Stand: **128 deklariert, 205 Standard, 159 Hand, Exit 0.**
+Stand 16.12.2026: **133 deklariert, 217 Standard, 164 Hand, Exit 0.**
+Zahlen ändern sich mit neuen Controls — der Audit ist die Wahrheit.
 Eine neue interaktive Klasse wird im Konstruktor deklariert **und** in die
 Pflichtliste in `RenderTest.cpp` aufgenommen.
 
@@ -473,7 +542,7 @@ Pflichtliste in `RenderTest.cpp` aufgenommen.
 
 ## 10. Einen Bug richtig benennen
 
-![Bug benennen](docs/assets/design/07-bug-naming.png)
+(Abbildung `polyMutable/docs/assets/design/07-bug-naming.png` — im KLANG-Repo nicht enthalten)
 
 ### 10.1 Pflichtformat
 
@@ -490,7 +559,7 @@ Rückbau. Zielwerte und Referenzen beziehen sich immer auf **sichtbare**
 Kanten (P7), nicht auf Component-Bounds.
 
 Die vollständigen Element-IDs und annotierten Grafiken stehen in
-`ELEMENT-REGISTER.md`.
+`ELEMENT-REGISTER.md` (extern im Schwester-Repo `polyMutable`).
 
 ### 10.2 Beispiele
 
@@ -509,11 +578,11 @@ Die vollständigen Element-IDs und annotierten Grafiken stehen in
 
 ```text
 Beobachtung
-├─ Abstand, Kante, Höhe, Gap?        → Spaltenplan/Tokens (T3/T4)
-├─ Schriftgröße?                     → typography-Rolle (T8)
-├─ Wo steht Text?                    → §7 Platzierungsregel (T1–T8)
-├─ Farbe oder Füllung?               → roles (T8)
-├─ Cursor oder Hover?                → §9 (T8)
+├─ Abstand, Kante, Höhe, Gap?        → §3/§5 Tokens + Spaltenplan
+├─ Schriftgröße?                     → typography / §7.1
+├─ Wo steht Text?                    → §7 Platzierungsregel (T0–T9)
+├─ Farbe oder Füllung?               → roles / §8
+├─ Cursor oder Hover?                → §9
 └─ Verhalten, DSP, Preset?           → eigener Auftrag, nicht dieses System
 ```
 
@@ -550,9 +619,13 @@ python C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\spacing_model.py
   --verify-layout C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\spacing-expect.json 0
 ```
 
+Die Tools liegen im Repo-Stand unter `KLANG/tools` (`measure_spacing.py`,
+`spacing_model.py`); die Aufrufe nutzen die synchron gehaltenen Kopien in
+`polyMutable/tools`.
+
 **Regeln der Abnahme:**
 
-- Immer `--theme-snapshot` mit explizitem Theme 0/1/2.
+- Immer `--theme-snapshot` mit explizitem Theme 0/1/2/3.
 - `gui-state.json` vorher sichern (macht das Skript).
 - Nie gegen ein altes PNG messen.
 - Ein „sieht gut aus“ ist keine Abnahme; ein Diff ohne benannte Regel auch nicht.
@@ -571,6 +644,7 @@ python C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\spacing_model.py
 | T5 | **erledigt** | Schema 54, JSON ohne Rahmenhöhe, Altlasten |
 | T8 | **erledigt** | Overlay-Raster/-Typografie, Popup-Rollen, Settings-Skala 696 |
 | T9 | **Protokoll angelegt** | `docs/spacing-acceptance.md`; Hover-Sichtprüfung offen |
+| T10 | **erledigt** | Token-Hygiene 16.12.: row*-Tokens real, editorWidth/editorHeight verwendet, columnX abgeleitet, sliderTrackInset/titleRuleY/zeroMarker, 84px-Invariante in spacing_model.py, verify-layout 0–3 + Audit Exit 0 |
 
 **Aktueller Ist-Stand:** Die Zielgeometrie aus §5.3 ist erreicht;
 `measure_spacing.py --expect` und `--verify-layout` liefern **Exit 0**.
@@ -578,11 +652,12 @@ Der alte Baseline-Stand (14 Abweichungen) ist abgelöst.
 
 **Einzige offene Designentscheidung:** FILTER MODS behält 84 px Luft. Wenn
 das stört, braucht es einen Inhaltsbeschluss (z. B. eine dritte Reglerzeile),
-keine Höhenänderung.
+keine Höhenänderung. Die 84 px sind seit 16.12.2026 per Invariante in
+`spacing_model.py` abgesichert (Slack 70 / Höhe 308).
 
 **Offene Sichtprüfung:** Hover lässt sich nicht über einen statischen Snapshot
 abnehmen. Die zentrale Policy ist implementiert; die Prüfung im laufenden
-Editor (Dark/Inverse/Atari) steht als Teil von T9 aus. Das Abnahmeprotokoll
+Editor (Dark/Terminal/Inverse/Atari) steht als Teil von T9 aus. Das Abnahmeprotokoll
 liegt unter `docs/spacing-acceptance.md`.
 
 ---

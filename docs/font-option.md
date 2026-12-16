@@ -76,4 +76,4 @@ verwenden. Die `MemoryBlock`-Lebensdauer bleibt wie im aktuellen Loader.
 - `-DKLANG_CUSTOM_FONT=OFF`: Snapshot byte-identisch zum vorherigen Stand.
 - `-DKLANG_CUSTOM_FONT=ON`: Font sichtbar; `--verify-layout` und
   `--audit-interaction` bleiben Exit 0.
-- Drei Themes prüfen (Dark/Inverse/Atari).
+- Vier Themes prüfen (Dark/Terminal/Atari/Inverse; Video optional).

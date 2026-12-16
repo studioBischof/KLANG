@@ -15,14 +15,15 @@ Preset-Overlays.
 
 | Element | Bedeutung |
 |---|---|
-| `ON/OFF` | Schaltet den Effekt. Gilt **global für alle Themes**. |
+| Schalter (`On`) | Schaltet den Effekt; Zustand über Toggle-Stil, Label fest `On`. Gilt **global für alle Themes**. |
 | `CURVATURE` | Wölbung, **0–15 %**. 0 = keine Verzerrung, keine Vignette, keine runden Ecken. |
 | `SCANLINES` | Tiefe der horizontalen Scanlines (0–100 %). |
 | `GLOW` | Bloom um helle Pixel (0–100 %). |
 
 **Startwerte pro Theme:** Dark `0 / 20 / 15`, Terminal `0 / 30 / 25`,
 Atari `0 / 4 / 0`, Inverse `0 / 12 / 18` (jeweils `CURVATURE / SCANLINES /
-GLOW`). Die drei Regler gelten **pro Theme**; ON/OFF ist global (Standard ON).
+GLOW`). Die drei Regler gelten **pro Theme**; der MONITOR-Schalter ist global
+(Standard an, Label fest `On`).
 Gespeichert wird in `<Dokumente>/KLANG/ui/gui-state.json` (`monitorOn`,
 `monitorCurve<N>`, `monitorScan<N>`, `monitorGlow<N>`), nicht im Preset.
 
@@ -53,8 +54,8 @@ ist inert.
 
 `polyui::MonitorEffect` ist ein `juce::ImageEffectFilter` auf dem Editor
 (Warp, Vignette, Scanlines, Bloom). Er übernimmt automatisch, wenn nach 2 s
-kein OpenGL-Kontext bereitsteht (`KLANG_CRT_GPU`-Pfad), sowie manuell über
-`MONITOR OFF/ON`-Neustart.
+kein OpenGL-Kontext bereitsteht (`KLANG_CRT_GPU`-Pfad), sowie manuell nach
+Aus- und Wiedereinschalten des MONITOR-Schalters (Neustart).
 
 ### Scope
 
@@ -148,7 +149,8 @@ Weitere Checks:
 - `CURVATURE=0, SCANLINES=0, GLOW=0` → Bild 1:1 scharf, keine Y-Flip-Fehler.
 - Bezel-Farbe pro Theme: Dark `(36,39,45)`, Atari `(179,179,179)` bei
   Hintergrund `(24,25,30)` bzw. `(221,223,223)`.
-- `MONITOR OFF` → Hook inaktiv, Software-Pfad unverändert.
+- MONITOR-Schalter aus (Toggle `On` deaktiviert) → Hook inaktiv,
+  Software-Pfad unverändert.
 - Fallback: kein GL-Kontext → nach 2 s CPU-Effekt, UI bleibt bedienbar.
 
 ### Test-Workflow

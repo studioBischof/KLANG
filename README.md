@@ -88,7 +88,7 @@ data is never overwritten.
 | `KLANG_AVX2` | `OFF` | Build Release with `/arch:AVX2` (requires an AVX2-capable CPU). |
 | `KLANG_CLAP_PROTOTYPE` | `OFF` | Build the CLAP artefact with per-voice polyphonic modulation (the release CLAP is built with this ON). Requires a `vendor/clap-juce-extensions` clone, see Build. |
 
-Both options are compile-time switches. With `OFF` the build is unchanged.
+All options are compile-time switches. With `OFF` the build is unchanged.
 
 ## Layout
 

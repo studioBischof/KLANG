@@ -621,6 +621,8 @@ inline juce::Colour pressedWash()    { return accentInk().withAlpha(0.18f); }
 inline juce::Colour disabledStroke() { return textMuted().withAlpha(0.50f); }
 inline juce::Colour disabledInk()    { return textMuted().withAlpha(0.60f); }
 inline juce::Colour faintStroke()    { return stroke().withAlpha(0.80f); }
+// Dimmed zero marker of rotary knobs; the only exception role with a fixed value.
+inline juce::Colour zeroMarker()     { return juce::Colour(0xff686868); }
 inline juce::Colour scrim()          { return juce::Colours::black.withAlpha(0.60f); }
 inline juce::Colour shadow()         { return juce::Colours::black.withAlpha(0.35f); }
 inline juce::Colour backdropWash()   { return page().withAlpha(0.62f); }
@@ -909,7 +911,7 @@ public:
                 ? (double) slider.getProperties()["polyZeroValue"]
                 : 0.0;
         const bool atZero = std::abs(slider.getValue() - zeroValue) <= 1.0e-6;
-        g.setColour(atZero ? juce::Colour(0xff686868) : accent);
+        g.setColour(atZero ? roles::zeroMarker() : accent);
         g.drawLine(juce::Line<float>(from, to), 2.5f);
 
         // Saturation ring: controls that mark a threshold (currently Amp

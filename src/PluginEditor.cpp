@@ -392,8 +392,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     // Only proportional scaling makes sense: without this the host could make
     // the window wider or taller than the fixed content, leaving dead bands.
     if (auto* constrainer = getConstrainer())
-        constrainer->setFixedAspectRatio(1220.0 / 696.0);
-    setSize(1220, 696);
+        constrainer->setFixedAspectRatio((double)designtokens::editorWidth
+                                         / (double)designtokens::editorHeight);
+    setSize(designtokens::editorWidth, designtokens::editorHeight);
 
     // GUI style is global to the user, not part of the DAW project: load the
     // last global values before anything reads the theme or value mode.
@@ -410,7 +411,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 #endif
 
     addAndMakeVisible(content);
-    content.setBounds(0, 0, 1220, 696);
+    content.setBounds(0, 0, designtokens::editorWidth, designtokens::editorHeight);
 
     // Section frames sit behind the controls and define the TOS-style grid.
 
@@ -4738,13 +4739,14 @@ void MacroSixEditor::syncModMatrixSlots()
 
 void MacroSixEditor::resized()
 {
-    content.setBounds(0, 0, 1220, 696);
+    content.setBounds(0, 0, designtokens::editorWidth, designtokens::editorHeight);
 
     // Anchor the fixed-size layout at the top left instead of centring it, so
     // shrinking the window never opens a dead band above or below the content.
     // Any spare room stays to the right/bottom.
     const float scale =
-        juce::jmin((float)getWidth() / 1220.0f, (float)getHeight() / 696.0f);
+        juce::jmin((float)getWidth() / (float)designtokens::editorWidth,
+                   (float)getHeight() / (float)designtokens::editorHeight);
 
     content.setTransform(juce::AffineTransform::scale(scale));
 
@@ -4815,6 +4817,13 @@ void MacroSixEditor::resized()
     if (modelChoice != nullptr)
         modelChoice->setPopupScale(scale);
 
+    // Column x positions follow the shared grid: edgeMargin + n * (columnWidth + columnGap).
+    const auto columnX = [](int n)
+    {
+        return designtokens::edgeMargin
+               + n * (designtokens::columnWidth + designtokens::columnGap);
+    };
+
     // Header controls share one row, vertically centred in the 64 px title
     // bar: 18 px above and 18 px below a 28 px control.
     // 4 px of clear space between the title glyphs and the subtitle.
@@ -4826,15 +4835,15 @@ void MacroSixEditor::resized()
 
     // Header geometry shared with the columns below: the master FX chain ends
     // with the LFO column, and the master volume starts with the VOICES column.
-    constexpr int lfoColumnX = 738;      // same x as the LFO section
-    constexpr int voicesColumnX = 978;   // same x as the VOICES section
-    constexpr int sectionWidth = 224;
+    const int lfoColumnX = columnX(3);      // derived via columnX(3), same x as the LFO section
+    const int voicesColumnX = columnX(4);   // derived via columnX(4), same x as the VOICES section
+    constexpr int sectionWidth = designtokens::columnWidth;
     constexpr int settingsX = 1174;
 
     // A horizontal MacroSixKnob draws its track 13 px inside its bounds (2 px
     // component padding + 11 px thumb radius). Offset the control so the
     // visible track starts exactly at the VOICES frame edge.
-    constexpr int sliderTrackInset = 13;
+    constexpr int sliderTrackInset = designtokens::sliderTrackInset;
     constexpr int masterSliderWidth = 196;
 
     if (masterVolume != nullptr)
@@ -4844,12 +4853,12 @@ void MacroSixEditor::resized()
     // [bar] FX: ER (knob) > Comp > Tape - the master FX chain section, matching
     // the LFO section's width. "FX:" and the chevrons open the overlay.
     {
-        constexpr int fxLeft = lfoColumnX;
+        const int fxLeft = lfoColumnX;
         constexpr int fxWidth = sectionWidth;
         constexpr int fxY = 18;
         constexpr int fxHeight = 28;
         constexpr int frameInsetX = 5;
-        constexpr int fxRight = fxLeft + fxWidth - frameInsetX;
+        const int fxRight = fxLeft + fxWidth - frameInsetX;
         constexpr int fxTitleWidth = 26;
         constexpr int tapeWidth = 38;
         constexpr int compWidth = 42;
@@ -5004,23 +5013,26 @@ void MacroSixEditor::resized()
             frame.getWidth() - 2 * designtokens::titleInsetX, 14);
     };
 
-    polyui::ColumnPlan column1 { 18, colTop, colBottom, colGap, {
+    polyui::ColumnPlan column1 { columnX(0), colTop, colBottom, colGap, {
+        // fixed target height per design-system §5.3 (Macro-Body exception, §5.4).
         fixedSlot(macroOscSection.get(), 436),
         canvasSlot(scopeSection.get(), 100, 1, 0) } };
     polyui::layoutColumn(column1);
 
-    polyui::ColumnPlan column2 { 258, colTop, colBottom, colGap, {
+    polyui::ColumnPlan column2 { columnX(1), colTop, colBottom, colGap, {
         contentSlot(filterSection.get()),
         contentSlot(filterModsSection.get(), 1) } };
     polyui::layoutColumn(column2);
 
-    polyui::ColumnPlan column3 { 498, colTop, colBottom, colGap, {
+    polyui::ColumnPlan column3 { columnX(2), colTop, colBottom, colGap, {
         contentSlot(filterEnvSection.get()),
         contentSlot(ampEnvSection.get()) } };
     polyui::layoutColumn(column3);
 
     polyui::ColumnPlan column4 { lfoColumnX, colTop, colBottom, colGap, {
         contentSlot(lfoSection.get()),
+        // effective contentTop is 32 — the custom mod-matrix layout offsets its
+        // headers by +32 from the slot top (see layoutModMatrixSection).
         canvasSlot(modMatrixSection.get(), 200, 1) } };
     polyui::layoutColumn(column4);
 

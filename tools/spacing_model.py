@@ -291,6 +291,19 @@ def checks(model: dict) -> list[str]:
                for c in model["columns"]}
     if bottoms != {COLUMN_BOTTOM}:
         errors.append(f"bottoms {sorted(bottoms)}, expected {COLUMN_BOTTOM}")
+
+    # Invariant: the filterMods section carries the decided 84 px of air
+    # (design-system §5.4/§12 "84 px Luft = 70 Slack + 14 Fußband"). That split
+    # is a decision, not a coincidence, so fail hard when it drifts.
+    for column in model["columns"]:
+        for section in column["sections"]:
+            if section["id"] != "filterMods":
+                continue
+            if section["slack"] != 70 or section["h"] != 308:
+                raise SystemExit(
+                    f"filterMods: invariant broken - slack {section['slack']} "
+                    f"(expected 70), height {section['h']} (expected 308): "
+                    "design-system §5.4/§12 fixes 84 px air = 70 slack + 14 bottom band")
     return errors
 
 

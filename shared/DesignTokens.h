@@ -35,11 +35,20 @@ inline constexpr int titleInsetY  = 11;
 inline constexpr int titleSwitchInsetY = 9;
 inline constexpr int titleTextHeight = 13;
 inline constexpr int titleRuleOffset = 6;   // rule y = titleInsetY + 6
+inline constexpr int titleRuleY = titleInsetY + titleRuleOffset;   // rule line y below frame top
 inline constexpr int titleRuleTextGap = 8;  // rule starts after the text
 
 // Band model (T3/T4): every content section starts its first row here.
 inline constexpr int contentTop    = 32;
 inline constexpr int contentBottom = 14;
+
+// ---- Row heights (design-system.md §6) -------------------------------------
+inline constexpr int rowToggle       = 28;   // toggle / switch row
+inline constexpr int rowChoice       = 28;   // choice / dropdown without title
+inline constexpr int rowChoiceTitled = 46;   // choice / dropdown with title
+inline constexpr int rowSlider       = 42;   // titled horizontal slider
+inline constexpr int rowKnobs        = 64;   // knob row / knob grid
+inline constexpr int rowTitle        = 18;   // caption row
 
 // ---- Choice / dropdown ----------------------------------------------------
 inline constexpr int choiceLabelHeight       = 18;
@@ -52,6 +61,8 @@ inline constexpr int   toggleSwitchMaxWidth   = 132;
 inline constexpr float toggleSwitchWidthRatio = 0.62f;
 inline constexpr int   toggleLabelRightTrim   = 6;
 inline constexpr int   toggleSwitchHeight     = 20;
+// Horizontal slider track inset = 2 px padding + 11 px thumb radius.
+inline constexpr int   sliderTrackInset       = 13;
 
 // ---- Knob internals -------------------------------------------------------
 inline constexpr int knobLabelHeight          = 14;

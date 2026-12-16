@@ -36,7 +36,9 @@ Die Rahmenhöhen kommen aus `UiColumnPlan.h`, nicht aus JSON.
 | `uiSchemaVersion` | 54; Sektions-JSONs ohne `height`/`spaceAfterSectionTitle` |
 | UI-Sicherung | `Documents/KLANG/ui-backup-pre-t4` |
 
-**Beweise:**
+**Beweise:** In den Ausgaben bezeichnet `Content-Top 64` bzw. `contentTop 64`
+den Spaltenstart (`columnTop 64` = `headerHeight`; nicht zu verwechseln mit
+`contentTop = 32` lt. Design-System §4).
 
 ```text
 measure: Editor 1220x696
@@ -52,6 +54,9 @@ verify:  Layout OK: 5 Spalten, 12 Sektionen, contentTop 64, Unterkante 678.
 
 model:   gemeinsame Oberkante 96, gemeinsame Unterkante 678, Gap 16.
 ```
+
+*Fußnote:* Das Literal `contentTop 64` im Verify-Output ist der Spaltenstart
+(`headerHeight` 64), nicht der Rahmen-Content-Top 32 (Design-System §4).
 
 ---
 
@@ -77,10 +82,10 @@ model:   gemeinsame Oberkante 96, gemeinsame Unterkante 678, Gap 16.
 | Popup-Farben | `scrollThumb`, `rowHover`, `rowSelected` |
 | Settings-Skala | 676 → 696; Panel sitzt vollständig im Bild |
 | Haupt-Snapshot | byte-identisch zu T5 (`D81599B7…`) |
-| Font-Literale außerhalb `DesignTokens.h` | **0** |
-| `withAlpha` außerhalb `UiTheme.h` | nur `VideoBackdrop` (dynamischer Wash) |
-| `activeTheme` im Painting-Code | **0** (nur Log/Dump) |
-| `--audit-interaction` | **Exit 0** — 128 deklariert, 205 Standard, 159 Hand |
+| Font-Literale außerhalb `DesignTokens.h` | **0** im Standardbuild; Ausnahme `KLANG_CUSTOM_FONT`-Block in `UiTheme.h` (15/13) |
+| `withAlpha` außerhalb `UiTheme.h` | dokumentierte Ausnahmen: `VideoBackdrop` (nur `KLANG_VIDEO_THEME`), `BrowserPopup` (Akzent-Alpha der aktuellen OSC-Beschreibung), `PluginEditor`/`PolyWidgets` (Alpha-Normalisierung auf 1.0), `MonitorEffect` (Scanline-Stärke) |
+| `activeTheme` im Painting-Code | **0** außerhalb `UiTheme.h` (nur Log/Dump: `RenderTest.cpp:372/405`, `PluginEditor.cpp:1802`); bekannte `atariLook`-Direktbranches (`PluginEditor.cpp:2011`, `BrowserPopup.h:746`) als offene Nachführung vermerkt |
+| `--audit-interaction` | **Exit 0** — Stand 16.12.2026: 133 deklariert, 217 Standard, 164 Hand |
 
 Bilder: `docs/assets/t8/settings-dark.png`, `settings-inverse.png`,
 `overlay-dark.png`. Audit-Dump: `tools/interaction-audit.json`.
@@ -123,12 +128,34 @@ Bilder: `docs/assets/t8/settings-dark.png`, `settings-inverse.png`,
 
 ---
 
+## 4e. Nachtrag: Token-Hygiene (16.12.2026)
+
+- **Tokens:** Die Row-Tokens (`rowToggle`, `rowChoice`, `rowChoiceTitled`,
+  `rowSlider`, `rowKnobs`, `rowTitle`) stehen in `DesignTokens.h` und werden in
+  den C++-Fallback-Specs (`UiLayout.h`) verwendet. Ergänzt: `titleRuleY`
+  (`titleInsetY + titleRuleOffset` = 17), `sliderTrackInset` (13) und
+  `roles::zeroMarker()` (`#686868`, einzige Festwert-Rolle).
+- **Editor/Spalten:** `editorWidth`/`editorHeight` werden im Editor verwendet;
+  `columnX(n) = edgeMargin + n × (columnWidth + columnGap)` leitet die
+  Spalten-x-Positionen in `PluginEditor.cpp` ab.
+- **ModMatrix:** Effektives `contentTop` ist 32 — das Custom-Layout offsettet
+  die Header um +32 vom Slot-Rand; der `canvasSlot`-Default 0 ist beabsichtigt
+  (Kommentar im Code).
+- **84-px-Invariante:** `spacing_model.py` erzwingt für FILTER MODS
+  `slack == 70` und `h == 308` (84 px Luft = 70 Slack + 14 Fußband).
+- **Verifikation:** KLANGRender-Build grün; `--verify-layout` Theme 0–3 Exit 0;
+  `spacing_model.py` Exit 0; Audit Exit 0 (133 deklariert, 217 Standard,
+  164 Hand). Keine Verhaltensänderung, Geometrie unverändert.
+
+---
+
 ## 5. Offen
 
 - **T9:** Sichtprüfung der Hover-Zustände im laufenden Editor
   (statische Snapshots zeigen keinen Hover).
 - **Einzige Designentscheidung:** FILTER MODS behält 84 px Luft. Eine Änderung
-  braucht einen Inhaltsbeschluss, keine Höhenänderung.
+  braucht einen Inhaltsbeschluss, keine Höhenänderung. Die 84 px sind in
+  `spacing_model.py` als Invariante abgesichert (`slack == 70`, `h == 308`).
 
 ---
 

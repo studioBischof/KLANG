@@ -18,13 +18,13 @@ aktiviert oder weiterentwickelt werden kann.
 | `shared/UiTheme.h` | Theme-Index 4, `videoBackground`, `KLANG_VIDEO_THEME` |
 | `shared/ui/PolyWidgets.h` | Video-Button in den GUI-Options (nur mit `KLANG_VIDEO_THEME`) |
 | `src/PluginEditor.cpp/.h` | Backdrop-Lebenszyklus (nur mit `KLANG_VIDEO_THEME`) |
-| `CMakeLists.txt` | Option `KLANG_VIDEO_THEME`, Binary-Data-Target `PlaitsThemeFrames` |
+| `CMakeLists.txt` | Option `KLANG_VIDEO_THEME`, Binary-Data-Target `PlaitsThemeFrames` (Blob `resources/theme/forest_960.bin`) |
 
 ## Wieder aktivieren
 
 1. Frame-Blob erzeugen (ffmpeg muss im PATH liegen):
    ```powershell
-   cd polyPlaits
+   cd KLANG
    pwsh tools/pack-theme-video.ps1 `
        -Video "C:\clips\clip.mp4" `
        -Output "resources/theme/forest_960.bin" `
@@ -36,7 +36,7 @@ aktiviert oder weiterentwickelt werden kann.
 2. CMake mit aktivierter Option konfigurieren, z. B.:
    ```powershell
    cmake -S . -B build -DKLANG_VIDEO_THEME=ON
-   cmake --build build --config Release --target MacroSix_VST3
+   cmake --build build --config Release --target KLANG_VST3
    ```
    Alternativ den Default in `CMakeLists.txt` auf `ON` setzen.
 

@@ -153,7 +153,7 @@ public:
         if (lineEnd > lineStart)
         {
             g.setColour(outline);
-            g.drawHorizontalLine(titleTop + designtokens::titleRuleOffset,
+            g.drawHorizontalLine(designtokens::titleRuleY,
                                  lineStart, lineEnd);
         }
     }
@@ -497,7 +497,7 @@ public:
     // Horizontal sliders can use the full content width: the caller expands
     // the component by this inset on both sides, and the caption is pulled
     // back so it still starts at the content edge.
-    static constexpr int fullTrackInset = 13;
+    static constexpr int fullTrackInset = designtokens::sliderTrackInset;
 
     void setFullWidthTrack(bool shouldUse)
     {
@@ -2281,7 +2281,7 @@ public:
     }
 
 private:
-    juce::Colour colourValue { 0xff84ffe5 };
+    juce::Colour colourValue { polytheme::highlightColor };
 };
 
 // Popup colour picker for the highlight colour: RGB sliders for quick
@@ -2425,7 +2425,7 @@ public:
         };
         addAndMakeVisible(closeButton);
 
-        setColourValue(juce::Colour(0xff84ffe5));
+        setColourValue(polytheme::highlightColor);
         applyTheme();
     }
 
@@ -3873,7 +3873,7 @@ private:
     MacroSixSlider backdropBrightnessSlider;
     MacroSixSlider backdropTintSlider;
     MacroSixSlider backdropSaturationSlider;
-    juce::Colour backdropColor { 0xff1b1d22 };
+    juce::Colour backdropColor { polytheme::backdropColor };
     float backdropHue = 0.0f;
     MacroSixSlider curveSlider;
     MacroSixSlider scanSlider;
@@ -4508,8 +4508,8 @@ private:
             // Use the editor's content aspect (1220 x 696) so the scaled
             // content fills the fullscreen window exactly; a different aspect
             // would fight the fixed-aspect constrainer and grow the height.
-            constexpr float contentWidth = 1220.0f;
-            constexpr float contentHeight = 696.0f;
+            constexpr float contentWidth = (float)designtokens::editorWidth;
+            constexpr float contentHeight = (float)designtokens::editorHeight;
             const float scale =
                 juce::jmin((float)area.getWidth() / contentWidth,
                            (float)area.getHeight() / contentHeight);
@@ -4527,8 +4527,8 @@ private:
 
     juce::AudioProcessorEditor& editor;
     bool fullscreen = false;
-    int storedWidth = 1220;
-    int storedHeight = 696;
+    int storedWidth = designtokens::editorWidth;
+    int storedHeight = designtokens::editorHeight;
 };
 
 template <typename Info>

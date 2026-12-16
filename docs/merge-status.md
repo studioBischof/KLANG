@@ -1,5 +1,7 @@
 # Merge status and architecture
 
+**Historischer Stand 13.12.2026 (KLANG 0.1.0)** — Theme-/Spacing-Aussagen durch `docs/design-system.md` und `docs/current-status.md` überholt.
+
 Stand: 2026-12-13, KLANG 0.1.0.
 
 ## Engines
