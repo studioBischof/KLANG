@@ -26,6 +26,11 @@
   now applied before the engine block is rendered, so Plaits Snare, Bass Drum
   and Hi-Hat latch the modulated `Osc/Level Accent` (and related Plaits input
   values) on their trigger edge instead of using only the base host value.
+- **Braids percussive note trigger:** Braids' physical/percussive models
+  (`PLUK`, `BOWD`, `BLOW`, `FLUT`, `BELL`, `DRUM`, `KICK`, `CYMB`, `SNAR`) now
+  receive their exciter `Strike()` on every note-on even in Voice Phase Free
+  mode. Previously only a model/voice change or the Retrigger phase mode
+  struck them, so repeated notes on DRUM/KICK/SNARE could stay silent.
 - **Mod-matrix constant source:** new source `Ctrl/+1` sends a constant unipolar
   `+1`. Combined with the bipolar Amount knob (`-100 … +100 %`) it acts as a
   manual offset (`-1 … +1`) for any destination, so host-only parameters such

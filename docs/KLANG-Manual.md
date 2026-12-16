@@ -716,10 +716,10 @@ including settings to try.
 > **Use:** Plucks, harps, guitars, kalimbas, mallets and rhythmic arps;
 > excellent with short amp envelopes and delay/reverb.
 >
-> **Details:** TIMBRE = damping, COLOR = pluck position. Set Osc/Trigger to
-> Retrigger so every note excites the string. Try lower damping for long
-> ringing tails and higher damping for muted plucks; move pluck position for
-> bright/nasal vs round tones. Engine index 28.
+> **Details:** TIMBRE = damping, COLOR = pluck position. Every note strikes
+> the string; Retrigger additionally resets the oscillator phase. Try lower
+> damping for long ringing tails and higher damping for muted plucks; move
+> pluck position for bright/nasal vs round tones. Engine index 28.
 
 ### Braids 29 BOWD
 
@@ -732,8 +732,8 @@ including settings to try.
 > **Use:** Solo bowed strings, drones, string pads, experimental chamber
 > textures and lead lines with slow attack.
 >
-> **Details:** TIMBRE = friction, COLOR = bow position. Use Osc/Trigger =
-> Retrigger and a slower amp attack for bowed swells. Try low friction for
+> **Details:** TIMBRE = friction, COLOR = bow position. Every note strikes the
+> bow exciter; use a slower amp attack for bowed swells. Try low friction for
 > airy bow noise, higher friction for a brighter, pressed string; move COLOR
 > toward/away from the bridge for soft vs edgy tone. Engine index 29.
 
@@ -1821,8 +1821,9 @@ HOLD** row control polyphony, unison stacking and pitch transitions.
   levelled down so louder stacks do not simply get louder.
 - **Voice Phase:** **Free** lets the oscillators keep running between notes,
   so successive notes can start at different phases (organic, warm). **Retrigger**
-  fires a fresh start on every note-on, so percussive and phase-critical
-  models speak consistently.
+  fires a fresh start on every note-on for phase-critical tonal models. Braids'
+  physical/percussive models (`PLUK`, `BOWD`, `BLOW`, `FLUT`, `BELL`, `DRUM`,
+  `KICK`, `CYMB`, `SNAR`) always receive their note-on strike in both modes.
 - **Steal Mode** decides what happens when a new note needs a voice that is
   still sounding: **Current** continues from the current envelope level for
   smooth, legato-like transitions; **Retrigger** fades the old note out

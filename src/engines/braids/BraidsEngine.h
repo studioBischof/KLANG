@@ -74,9 +74,18 @@ public:
 
     void trigger(OscTrigger mode) override
     {
-        // Free-running notes (Gate) keep the oscillator running without a
-        // strike; explicit triggers and mod triggers fire the exciter.
-        if (mode != OscTrigger::Gate)
+        // Physical/percussive Braids shapes (PLUK … SNAR) need the exciter
+        // strike on every note-on. Free-running phase mode must not suppress
+        // it; otherwise DRUM, KICK, SNARE and their siblings only sound on the
+        // first voice/model switch and stay silent on later notes.
+        constexpr int firstStruckShape =
+            (int) braids::MACRO_OSC_SHAPE_PLUCKED;
+        constexpr int lastStruckShape =
+            (int) braids::MACRO_OSC_SHAPE_SNARE;
+        const bool struckShape =
+            shape >= firstStruckShape && shape <= lastStruckShape;
+
+        if (mode != OscTrigger::Gate || struckShape)
             osc.Strike();
     }
 
