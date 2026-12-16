@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMETERS preset="Harmonium.xml">
+<PARAMETERS preset="Braids/Harmonium.xml" monitorOn="1" monitorCurve1="0.0"
+            monitorScan1="75.0" monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="4.0"
+            monitorGlow2="0.0" monitorCurve3="6.0" monitorScan3="0.0" monitorGlow3="0.0"
+            uiLastBraidsModel="2" ladderOrder="2" lfoShapeOrder="2" envModeOrder="3"
+            oscTriggerOrder="2" filterTypeOrder="2" harmonicsOrder="2" timbreOrder="2"
+            bipolarDefaultsFixed="2" irMixOrder="2">
   <PARAM id="shape" value="2"/>
   <PARAM id="timbre" value="-1"/>
   <PARAM id="color" value="0.475"/>
@@ -32,7 +37,7 @@
   <PARAM id="lfoFade" value="1.71"/>
   <PARAM id="lfoFadeOut" value="1.96"/>
   <PARAM id="lfoAmount" value="0"/>
-  <PARAM id="voiceCount" value="18"/>
+  <PARAM id="voiceCount" value="24.0"/>
   <PARAM id="stealMode" value="1"/>
   <PARAM id="oscTrigger" value="0"/>
   <PARAM id="envMode" value="0"/>
@@ -58,7 +63,7 @@
   <PARAM id="lfoSync" value="1"/>
   <PARAM id="lfoDivision" value="9"/>
   <PARAM id="lfoDelay" value="0"/>
-  <PARAM id="unison" value="3"/>
+  <PARAM id="unison" value="3.0"/>
   <PARAM id="detune" value="0"/>
   <PARAM id="ampEnvMode" value="0"/>
   <PARAM id="mod5Source" value="0"/>
@@ -177,4 +182,25 @@
   <PARAM id="morph" value="0"/>
   <PARAM id="noiseLevel" value="0"/>
   <PARAM id="noiseTilt" value="0"/>
+  <PARAM id="oscFm" value="0.0"/>
+  <PARAM id="oscTriggerGate" value="0.0"/>
+  <PARAM id="plaitsDecay" value="0.5"/>
+  <PARAM id="plaitsLpgColour" value="1.0"/>
+  <PARAM id="plaitsLevel" value="1.0"/>
+  <PARAM id="plaitsFmAmount" value="0.0"/>
+  <PARAM id="plaitsTimbreAmount" value="0.0"/>
+  <PARAM id="plaitsMorphAmount" value="0.0"/>
+  <PARAM id="bendRange" value="2.0"/>
+  <PARAM id="xpanderSubtype" value="3.0"/>
+  <PARAM id="cascadeLpSubtype" value="0.0"/>
+  <PARAM id="cascadeSubtype" value="0.0"/>
+  <PARAM id="envAmpStrength" value="0.0"/>
+  <PARAM id="envFilterStrength" value="0.0"/>
+  <PARAM id="envAuxStrength" value="0.0"/>
+  <PARAM id="envAmpTrig" value="0.0"/>
+  <PARAM id="envFilterTrig" value="0.0"/>
+  <PARAM id="envAuxTrig" value="0.0"/>
+  <PARAM id="seqNotes" value="0.0"/>
+  <PARAM id="seqPitch" value="0.0"/>
+  <PARAM id="voiceAmp" value="1.0"/>
 </PARAMETERS>

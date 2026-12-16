@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMETERS preset="Fold Flute.xml">
+<PARAMETERS preset="Braids/Folderidoo.xml" monitorOn="1" monitorCurve0="0.0"
+            monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0" monitorScan1="75.0"
+            monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="4.0" monitorGlow2="0.0"
+            monitorCurve3="6.0" monitorScan3="0.0" monitorGlow3="0.0" uiLastBraidsModel="3"
+            ladderOrder="2" lfoShapeOrder="2" envModeOrder="3" oscTriggerOrder="2"
+            filterTypeOrder="2" harmonicsOrder="2" timbreOrder="2" bipolarDefaultsFixed="2"
+            irMixOrder="2">
   <PARAM id="shape" value="3"/>
-  <PARAM id="timbre" value="0"/>
+  <PARAM id="timbre" value="0.0"/>
   <PARAM id="color" value="0.385"/>
   <PARAM id="cutoff" value="506.98977661132813"/>
   <PARAM id="resonance" value="0"/>
@@ -175,6 +181,27 @@
   <PARAM id="ampVolume" value="0.64000004529953"/>
   <PARAM id="harmonics" value="0"/>
   <PARAM id="morph" value="0"/>
-  <PARAM id="noiseLevel" value="0.22600007057189939"/>
+  <PARAM id="noiseLevel" value="0.2260000109672546"/>
   <PARAM id="noiseTilt" value="0"/>
+  <PARAM id="oscFm" value="0.0"/>
+  <PARAM id="oscTriggerGate" value="0.0"/>
+  <PARAM id="plaitsDecay" value="0.5"/>
+  <PARAM id="plaitsLpgColour" value="1.0"/>
+  <PARAM id="plaitsLevel" value="1.0"/>
+  <PARAM id="plaitsFmAmount" value="0.0"/>
+  <PARAM id="plaitsTimbreAmount" value="0.0"/>
+  <PARAM id="plaitsMorphAmount" value="0.0"/>
+  <PARAM id="bendRange" value="2.0"/>
+  <PARAM id="xpanderSubtype" value="3.0"/>
+  <PARAM id="cascadeLpSubtype" value="0.0"/>
+  <PARAM id="cascadeSubtype" value="0.0"/>
+  <PARAM id="envAmpStrength" value="0.0"/>
+  <PARAM id="envFilterStrength" value="0.0"/>
+  <PARAM id="envAuxStrength" value="0.0"/>
+  <PARAM id="envAmpTrig" value="0.0"/>
+  <PARAM id="envFilterTrig" value="0.0"/>
+  <PARAM id="envAuxTrig" value="0.0"/>
+  <PARAM id="seqNotes" value="0.0"/>
+  <PARAM id="seqPitch" value="0.0"/>
+  <PARAM id="voiceAmp" value="1.0"/>
 </PARAMETERS>

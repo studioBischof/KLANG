@@ -3148,7 +3148,7 @@ public:
         openFolderButton.setTooltip("Show the current preset in the file browser");
         loadThemeButton.setTooltip("Load a theme XML file into the selected slot");
         saveThemeButton.setTooltip("Save the selected slot as a theme XML file");
-        resetStyleButton.setTooltip("Reset the theme colours to their defaults");
+        resetStyleButton.setTooltip("Reset the selected slot to its saved default");
 #if KLANG_VIDEO_THEME
         videoButton.setTooltip("Inverse palette with the looping video backdrop");
 #endif

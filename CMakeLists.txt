@@ -116,6 +116,24 @@ if (KLANG_PRESET_FILES)
     add_dependencies(KlangPresets KlangPresetZip)
 endif()
 
+file(GLOB KLANG_THEME_FILES CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/themes/*.xml")
+if (KLANG_THEME_FILES)
+    set(KLANG_THEME_ZIP "${CMAKE_CURRENT_BINARY_DIR}/KlangThemes.zip")
+    add_custom_command(
+        OUTPUT ${KLANG_THEME_ZIP}
+        COMMAND ${CMAKE_COMMAND} -E tar cf ${KLANG_THEME_ZIP} --format=zip .
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/themes"
+        DEPENDS ${KLANG_THEME_FILES}
+        VERBATIM)
+    add_custom_target(KlangThemeZip DEPENDS ${KLANG_THEME_ZIP})
+    juce_add_binary_data(KlangThemes
+        NAMESPACE KlangThemes
+        HEADER_NAME KlangThemesData.h
+        SOURCES ${KLANG_THEME_ZIP})
+    add_dependencies(KlangThemes KlangThemeZip)
+endif()
+
 # Ping-pong frame blob for the experimental "Video" GUI theme. The theme is
 # disabled by default; regenerate the blob with tools/pack-theme-video.ps1 and
 # configure with -DKLANG_VIDEO_THEME=ON to build it in.
@@ -180,6 +198,7 @@ target_compile_definitions(KLANG PRIVATE
 
 target_link_libraries(KLANG PRIVATE
     KlangPresets
+    KlangThemes
     plaits_dsp
     braids_dsp
     juce::juce_audio_utils
@@ -268,6 +287,7 @@ target_compile_definitions(KLANGRender PRIVATE
 
 target_link_libraries(KLANGRender PRIVATE
     KlangPresets
+    KlangThemes
     plaits_dsp
     braids_dsp
     juce::juce_audio_utils

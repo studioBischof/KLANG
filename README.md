@@ -44,6 +44,9 @@ them.
   folders; **Open Folder** in Settings reveals the current preset.
 - Themes: **Dark** (default), **Terminal**, **Atari**, **Inverse**;
   experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`.
+  Factory theme files (`themes/Dark_Orange.xml`, `themes/Dark_Standard.xml`)
+  are embedded and installed into `Documents/KLANG/Themes` when that folder is
+  empty; **Load Theme / Save Theme** exchange `KLANGTheme` XML files.
 
 ## Options
 
@@ -68,6 +71,7 @@ KLANG/
   shared/                 UI kit (theme, widgets, layout builders)
   vendor/                 JUCE, Mutable eurorack DSP, sst-*
   presets/                factory bank (Init + Braids/ + Plaits/)
+  themes/                 factory theme XML files
   tools/migrate-presets.ps1
   docs/
 ```
@@ -101,6 +105,9 @@ The VST3 build deploys to `../VST3/KLANG.vst3` after every build.
 - Factory bank: `presets/Init.xml` plus `presets/Braids/*.xml` and
   `presets/Plaits/*.xml`. The folder is embedded as a zip and installed once
   into `Documents/KLANG/Presets` when that folder is empty.
+- Factory themes: `themes/Dark_Orange.xml` and `themes/Dark_Standard.xml` are
+  embedded as a zip and installed once into `Documents/KLANG/Themes` when that
+  folder is empty.
 - Migrated from the legacy products with `tools/migrate-presets.ps1`:
   Plaits shape `+47`, Braids timbre `2x−1`, `noise` → `noiseLevel`/`noiseTilt`,
   mod destination indices remapped to the unified table.

@@ -4,8 +4,12 @@
 
 ### Theme / GUI
 
-- **Load / Save Theme:** The settings overlay has **Load Theme** and **Save Theme** buttons left of Reset Theme. Load Theme opens the OS file dialog in `Documents/KLANG/Themes` and loads a `KLANGTheme` XML file into the selected theme slot. Save Theme writes the selected slot (highlight colour, follow switch, text style, background colour, monitor curve/scan/glow) as `SlotName.xml` into the same folder.
+- **Load / Save Theme:** The settings overlay has **Load Theme** and **Save Theme** buttons left of Reset Theme. Load Theme opens the OS file dialog in `Documents/KLANG/Themes` and loads a `KLANGTheme` XML file into the selected theme slot; the loaded theme is also stored as that slot's reset default under `Documents/KLANG/ui/theme-defaults/`. Save Theme writes the selected slot (highlight colour, follow switch, text style, background colour, monitor curve/scan/glow) as `SlotName.xml` into the same folder. Reset Theme restores the slot's saved default (loaded theme, otherwise the built-in factory default).
 - **Highlight Color and Background Color per theme:** The TEXT + LINES + FILLS group starts with a HIGHLIGHT swatch/hex field and an RGB/hex picker that now also offers HUE / BRIGHTNESS / SATURATION sliders (preserving the last hue at black or grey). Both colour columns use the same order HUE / BRIGHTNESS / SATURATION (the previous TINT label is now HUE). The BACKGROUND section is edited solely through HUE / BRIGHTNESS / SATURATION (no colour picker), while the highlight colour picker has a per-theme **FOLLOW TEXT STYLING** switch under its saturation slider (default on) that makes the highlight colour follow the text tint/brightness styling when enabled, or keeps it exactly as picked when off. The KLANG title label now uses the theme's highlight colour, the settings overlay footer is shorter and the Close button sits level with the last credits line. All values are stored per theme in `gui-state.json`.
+
+### Factory Data
+
+- **Current factory presets and themes bundled:** The factory preset bank now matches the current presets (including `Braids/Folderidoo.xml`, `Braids/Saturatisfying.xml` and the updated `Braids/Harmonium.xml`). Two factory theme files (`themes/Dark_Orange.xml`, `themes/Dark_Standard.xml`) are embedded and installed once into `Documents/KLANG/Themes` when that folder is empty; existing user presets/themes are never overwritten.
 
 ### Preset Browser
 

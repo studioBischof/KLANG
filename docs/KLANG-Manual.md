@@ -47,7 +47,10 @@ preset:
   just because a preset was saved with a different theme.
 - **Load Theme / Save Theme** exchange one slot as a standalone
   `KLANGTheme` XML file in `Documents/KLANG/Themes`; that XML is independent
-  of the sound preset too.
+  of the sound preset too. A theme loaded into a slot is also remembered as
+  that slot's reset default in `Documents/KLANG/ui/theme-defaults/`, so
+  **Reset Theme** returns to the loaded theme; a slot without a loaded theme
+  resets to its built-in factory default.
 
 ### Settings Sections at a Glance
 
@@ -57,7 +60,7 @@ preset:
 | **TEXT + LINES + FILLS** | **HIGHLIGHT** colour picker (RGB/HEX/HSB) for captions, active controls, meters and the KLANG title, plus **HUE / BRIGHTNESS / SATURATION** for normal/dim text, outlines and control/panel fills. **FOLLOW TEXT STYLING** (in the Highlight picker) couples the highlight to that text styling. |
 | **BACKGROUND** | Direct HSB editing of the page background through **HUE / BRIGHTNESS / SATURATION** (no colour picker). |
 | **MONITOR (GPU)** | CRT look for the whole page: global **ON/OFF**, per-theme **CURVATURE**, **SCANLINES** and **GLOW**. |
-| **Load / Save / Reset Theme** | Load a theme XML into the selected slot, save the selected slot as `<SlotName>.xml` in `Documents/KLANG/Themes`, or restore the selected slot's factory defaults. |
+| **Load / Save / Reset Theme** | Load a theme XML into the selected slot (it becomes the slot's saved default), save the selected slot as `<SlotName>.xml` in `Documents/KLANG/Themes`, or restore the slot's saved default (loaded theme, else built-in factory default). |
 | **VALUE LABELS** | Switch value popups between **Hidden** and **While Dragging**. |
 | **PRESET FOLDER** | **Rescan Folder** refreshes the preset list; **Open Folder** reveals the current preset in `Documents/KLANG/Presets`. |
 | **Footer** | Version, project link, open-source credits and **Close** for the overlay. |
@@ -69,12 +72,16 @@ independent colour and monitor settings. **Load Theme / Save Theme / Reset
 Theme** below the sliders act on the currently selected slot:
 
 - **Load Theme** opens the OS file dialog in `Documents/KLANG/Themes` and
-  loads a `KLANGTheme` XML file into the selected slot.
+  loads a `KLANGTheme` XML file into the selected slot. The loaded theme also
+  becomes that slot's **saved default** (stored under
+  `Documents/KLANG/ui/theme-defaults/`).
 - **Save Theme** writes the selected slot as `<SlotName>.xml`
   (highlight colour, follow switch, text style, background colour, monitor
-  curve/scan/glow) into `Documents/KLANG/Themes`.
-- **Reset Theme** removes the per-theme overrides so the selected slot returns
-  to its factory defaults.
+  curve/scan/glow) into `Documents/KLANG/Themes`; it does not change the
+  slot's reset default.
+- **Reset Theme** restores the selected slot to its saved default: if a theme
+  XML was loaded into that slot, the loaded theme is restored; otherwise the
+  built-in factory default is restored.
 
 ### TEXT + LINES + FILLS
 

@@ -85,9 +85,20 @@ Dateien: `shared/UiTheme.h`, `shared/ui/PolyWidgets.h`, `src/PluginEditor.cpp`,
   speichert den ausgewählten Slot als `<SlotName>.xml` (`KLANGTheme`-XML mit
   Highlight-Farbe, Follow-Schalter, Text-Style, Background-Farbe und
   Monitor-Curve/Scan/Glow); Load Theme lädt eine solche XML-Datei in den
-  ausgewählten Slot und schreibt sie in `gui-state.json`.
-- **Reset Theme** entfernt auch `highlightColor*`, `highlightFollowTextStyle*`
-  und `backdropColor*`.
+  ausgewählten Slot, schreibt sie in `gui-state.json` und speichert sie
+  normalisiert als Slot-Default unter `Dokumente/KLANG/ui/theme-defaults/<slot>.xml`.
+- **Reset Theme** stellt den gespeicherten Slot-Default wieder her (geladenes
+  Theme-XML, falls vorhanden; sonst eingebaute Factory-Defaults).
+- **Factory-Settings:** `themes/Dark_Orange.xml` und `themes/Dark_Standard.xml`
+  werden als Zip (`KlangThemes`) eingebettet und beim ersten Start in
+  `Dokumente/KLANG/Themes` installiert, wenn der Ordner leer ist (vorhandene
+  Themes werden nicht überschrieben). Die Factory-Presets unter `presets/`
+  entsprechen dem aktuellen Preset-Bank-Stand (`Folderidoo`, `Saturatisfying`,
+  aktualisiertes `Harmonium`; `Fold Flute` entfernt) und werden ebenfalls nur
+  in einen leeren Preset-Ordner installiert.
+- **Reset Theme** ohne geladenen Slot-Default entfernt `highlightColor*`,
+  `highlightFollowTextStyle*` und `backdropColor*` (Fallback auf die
+  eingebauten Factory-Defaults).
 - Der Titel `KLANG` nutzt die Highlight-Farbe des Themes.
 - Der Settings-Overlay-Footer ist kompakter; der Close-Button sitzt rechts auf
   Unterkante der Credits-Zeilen.

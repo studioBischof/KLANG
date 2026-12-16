@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 
 #include "BinaryData.h"
+#include "KlangThemesData.h"
 
 #include "ui/ScopeComponent.h"
 #include "ui/UiColumnPlan.h"
@@ -1200,6 +1201,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     presetSaveAsButton.onClick = [this] { showSavePresetDialog(); };
 
     installFactoryPresets();
+    installFactoryThemes();
     refreshPresetList();
 
     // Source and destination choices carry "Section/Name" labels. The combo
@@ -1555,25 +1557,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         };
     settingsOverlay->onLoadTheme = [this] { showLoadThemeDialog(); };
     settingsOverlay->onSaveTheme = [this] { showSaveThemeDialog(); };
-    settingsOverlay->onResetStyle = [this]
-    {
-        // Drop the per-theme overrides so setTheme() falls back to the
-        // factory defaults the plugin ships with.
-        const auto suffix = juce::String(currentTheme);
-
-        for (const char* name : { "highlightColor",
-                                  "highlightFollowTextStyle",
-                                  "textBrightness", "textSaturation",
-                                  "textTint", "backdropColor",
-                                  "backdropBrightness", "backdropSaturation",
-                                  "backdropTint", "monitorCurve",
-                                  "monitorScan", "monitorGlow" })
-            processor.apvts.state.removeProperty(juce::String(name) + suffix,
-                                                 nullptr);
-
-        setTheme(currentTheme, false);
-        saveGuiState();
-    };
+    settingsOverlay->onResetStyle = [this] { resetThemeStyle(); };
     settingsOverlay->onNumbersModeSelected =
         [this](int mode) { setNumbersMode(mode, true); };
     settingsOverlay->onMonitorChanged =
@@ -2260,6 +2244,53 @@ void MacroSixEditor::installFactoryPresets()
 
         if (relative.startsWith("presets/"))
             relative = relative.substring(8);
+
+        if (relative.isEmpty() || relative.startsWith("/")
+            || relative.contains(".."))
+            continue;
+
+        auto target = dir.getChildFile(relative);
+        target.getParentDirectory().createDirectory();
+
+        if (auto input = std::unique_ptr<juce::InputStream>(
+                zip.createStreamForEntry(*entry)))
+        {
+            juce::FileOutputStream output(target);
+
+            if (output.openedOk())
+                output.writeFromInputStream(*input, -1);
+        }
+    }
+}
+
+void MacroSixEditor::installFactoryThemes()
+{
+    const auto dir = themeDirectory();
+
+    // Never overwrite an existing theme folder: only fill an empty folder.
+    if (! dir.findChildFiles(juce::File::findFiles, true, "*.xml").isEmpty())
+        return;
+
+    const char* data = KlangThemes::KlangThemes_zip;
+    const int size = KlangThemes::KlangThemes_zipSize;
+
+    if (data == nullptr || size <= 0)
+        return;
+
+    juce::MemoryInputStream stream(data, (size_t) size, false);
+    juce::ZipFile zip(&stream, false);
+
+    for (int i = 0; i < zip.getNumEntries(); ++i)
+    {
+        const auto* entry = zip.getEntry(i);
+
+        if (entry == nullptr || entry->filename.endsWithChar('/'))
+            continue;
+
+        auto relative = juce::String(entry->filename).replaceCharacter('\\', '/');
+
+        while (relative.startsWith("./"))
+            relative = relative.substring(2);
 
         if (relative.isEmpty() || relative.startsWith("/")
             || relative.contains(".."))
@@ -4143,7 +4174,13 @@ void MacroSixEditor::showSaveThemeDialog()
         });
 }
 
-void MacroSixEditor::saveThemeToFile(int themeIndex, const juce::File& file)
+juce::File MacroSixEditor::themeDefaultFile(int themeIndex) const
+{
+    return uiSectionFile("theme-defaults")
+        .getChildFile(juce::String(polytheme::clampTheme(themeIndex)) + ".xml");
+}
+
+std::unique_ptr<juce::XmlElement> MacroSixEditor::createThemeXml(int themeIndex)
 {
     const int index = polytheme::clampTheme(themeIndex);
     const auto suffix = juce::String(index);
@@ -4161,73 +4198,67 @@ void MacroSixEditor::saveThemeToFile(int themeIndex, const juce::File& file)
         return value.isVoid() ? fallback : value.toString();
     };
 
-    juce::XmlElement xml("KLANGTheme");
-    xml.setAttribute("version", 1);
-    xml.setAttribute("slot", themeSlotName(index));
-    xml.setAttribute(
+    auto xml = std::make_unique<juce::XmlElement>("KLANGTheme");
+    xml->setAttribute("version", 1);
+    xml->setAttribute("slot", themeSlotName(index));
+    xml->setAttribute(
         "highlightColor",
         readString("highlightColor",
                    polytheme::colourToHexString(
                        polytheme::themeDefaultHighlightColour(index))));
-    xml.setAttribute(
+    xml->setAttribute(
         "highlightFollowTextStyle",
         (bool) state.getProperty(juce::String("highlightFollowTextStyle") + suffix,
                                  defaults.highlightFollowTextStyle)
             ? 1
             : 0);
-    xml.setAttribute("textBrightness",
-                     readDouble("textBrightness", defaults.textBrightness));
-    xml.setAttribute("textSaturation",
-                     readDouble("textSaturation", defaults.textSaturation));
-    xml.setAttribute("textTint", readDouble("textTint", defaults.textTint));
-    xml.setAttribute(
+    xml->setAttribute("textBrightness",
+                      readDouble("textBrightness", defaults.textBrightness));
+    xml->setAttribute("textSaturation",
+                      readDouble("textSaturation", defaults.textSaturation));
+    xml->setAttribute("textTint", readDouble("textTint", defaults.textTint));
+    xml->setAttribute(
         "backdropColor",
-        polytheme::colourToHexString(
-            resolveBackdropColour(state, index)));
-    xml.setAttribute("monitorCurve",
-                     readDouble("monitorCurve", defaults.monitorCurve));
-    xml.setAttribute("monitorScan",
-                     readDouble("monitorScan", defaults.monitorScan));
-    xml.setAttribute("monitorGlow",
-                     readDouble("monitorGlow", defaults.monitorGlow));
+        polytheme::colourToHexString(resolveBackdropColour(state, index)));
+    xml->setAttribute("monitorCurve",
+                      readDouble("monitorCurve", defaults.monitorCurve));
+    xml->setAttribute("monitorScan",
+                      readDouble("monitorScan", defaults.monitorScan));
+    xml->setAttribute("monitorGlow",
+                      readDouble("monitorGlow", defaults.monitorGlow));
+    return xml;
+}
 
+void MacroSixEditor::saveThemeToFile(int themeIndex, const juce::File& file)
+{
+    const int index = polytheme::clampTheme(themeIndex);
+    auto xml = createThemeXml(index);
     file.getParentDirectory().createDirectory();
 
-    if (! xml.writeTo(file))
+    if (xml == nullptr || ! xml->writeTo(file))
         juce::AlertWindow::showMessageBoxAsync(
             juce::MessageBoxIconType::WarningIcon, "Save Theme",
             "Could not write\n" + file.getFullPathName(), "OK", this);
 }
 
-void MacroSixEditor::loadThemeFromFile(int themeIndex, const juce::File& file)
+void MacroSixEditor::applyThemeXml(int themeIndex, const juce::XmlElement& xml)
 {
     const int index = polytheme::clampTheme(themeIndex);
-    auto xml = juce::XmlDocument::parse(file);
-
-    if (xml == nullptr || ! xml->hasTagName("KLANGTheme"))
-    {
-        juce::AlertWindow::showMessageBoxAsync(
-            juce::MessageBoxIconType::WarningIcon, "Load Theme",
-            "Not a valid KLANG theme file:\n" + file.getFullPathName(), "OK",
-            this);
-        return;
-    }
-
     const auto suffix = juce::String(index);
     const auto defaults = polytheme::themeStyleDefaults(index);
     auto& state = processor.apvts.state;
 
     const auto readDouble = [&xml](const char* name, double fallback)
     {
-        return xml->hasAttribute(name) ? xml->getDoubleAttribute(name, fallback)
-                                       : fallback;
+        return xml.hasAttribute(name) ? xml.getDoubleAttribute(name, fallback)
+                                      : fallback;
     };
     const auto setDouble = [&state, &suffix](const char* name, double value)
     {
         state.setProperty(juce::String(name) + suffix, value, nullptr);
     };
 
-    const auto highlightText = xml->getStringAttribute(
+    const auto highlightText = xml.getStringAttribute(
         "highlightColor",
         polytheme::colourToHexString(
             polytheme::themeDefaultHighlightColour(index)));
@@ -4237,9 +4268,9 @@ void MacroSixEditor::loadThemeFromFile(int themeIndex, const juce::File& file)
                       polytheme::colourToHexString(highlight), nullptr);
     state.setProperty(
         "highlightFollowTextStyle" + suffix,
-        xml->hasAttribute("highlightFollowTextStyle")
-            ? xml->getBoolAttribute("highlightFollowTextStyle",
-                                    defaults.highlightFollowTextStyle)
+        xml.hasAttribute("highlightFollowTextStyle")
+            ? xml.getBoolAttribute("highlightFollowTextStyle",
+                                   defaults.highlightFollowTextStyle)
             : defaults.highlightFollowTextStyle,
         nullptr);
 
@@ -4252,7 +4283,7 @@ void MacroSixEditor::loadThemeFromFile(int themeIndex, const juce::File& file)
     const double tint = readDouble("textTint", defaults.textTint);
     setDouble("textTint", tint < 0.0 ? -1.0 : juce::jlimit(0.0, 360.0, tint));
 
-    const auto backdropText = xml->getStringAttribute(
+    const auto backdropText = xml.getStringAttribute(
         "backdropColor",
         polytheme::colourToHexString(
             polytheme::themeDefaultBackdropColour(index)));
@@ -4273,6 +4304,64 @@ void MacroSixEditor::loadThemeFromFile(int themeIndex, const juce::File& file)
     setDouble("monitorGlow",
               juce::jlimit(0.0, 100.0,
                            readDouble("monitorGlow", defaults.monitorGlow)));
+
+    setTheme(currentTheme, false);
+    saveGuiState();
+}
+
+void MacroSixEditor::loadThemeFromFile(int themeIndex, const juce::File& file)
+{
+    const int index = polytheme::clampTheme(themeIndex);
+    auto xml = juce::XmlDocument::parse(file);
+
+    if (xml == nullptr || ! xml->hasTagName("KLANGTheme"))
+    {
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::WarningIcon, "Load Theme",
+            "Not a valid KLANG theme file:\n" + file.getFullPathName(), "OK",
+            this);
+        return;
+    }
+
+    applyThemeXml(index, *xml);
+
+    // A loaded theme becomes the slot's reset default. Store the resolved
+    // values in the user UI folder so Reset Theme can restore them later.
+    auto defaultFile = themeDefaultFile(index);
+    defaultFile.getParentDirectory().createDirectory();
+
+    if (auto normalized = createThemeXml(index))
+        normalized->writeTo(defaultFile);
+}
+
+void MacroSixEditor::resetThemeStyle()
+{
+    const int index = currentTheme;
+    const auto defaultFile = themeDefaultFile(index);
+
+    if (defaultFile.existsAsFile())
+    {
+        if (auto xml = juce::XmlDocument::parse(defaultFile))
+        {
+            if (xml->hasTagName("KLANGTheme"))
+            {
+                applyThemeXml(index, *xml);
+                return;
+            }
+        }
+    }
+
+    // No loaded default for this slot: drop the per-theme overrides so
+    // setTheme() falls back to the built-in factory defaults.
+    const auto suffix = juce::String(index);
+
+    for (const char* name : { "highlightColor", "highlightFollowTextStyle",
+                              "textBrightness", "textSaturation", "textTint",
+                              "backdropColor", "backdropBrightness",
+                              "backdropSaturation", "backdropTint",
+                              "monitorCurve", "monitorScan", "monitorGlow" })
+        processor.apvts.state.removeProperty(juce::String(name) + suffix,
+                                             nullptr);
 
     setTheme(currentTheme, false);
     saveGuiState();

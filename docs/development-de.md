@@ -442,6 +442,12 @@ Jede Sektion des Interfaces wird aus einer JSON-Datei aufgebaut:
 %USERPROFILE%\Documents\polyPlaits\ui\*.json
 ```
 
+Factory-Daten: `presets/` (als `KlangPresets.zip` eingebettet, einmalig in
+einen leeren Ordner `Dokumente/KLANG/Presets` installiert) und `themes/`
+(`KlangThemes.zip` mit den Factory-Theme-XMLs, einmalig in einen leeren Ordner
+`Dokumente/KLANG/Themes` installiert). Beide Installer überschreiben keine
+vorhandenen Benutzerdateien.
+
 Eine Datei pro Sektion: `voices`, `filter`, `filterEnv`, `auxEnv`, `ampEnv`,
 `glide`, `lfo`, `lfo2`, `voiceHold`, `amp`, `macroOsc`, `modMatrix`,
 `filterMods`, `scope`. Dazu kommt

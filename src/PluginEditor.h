@@ -145,6 +145,10 @@ private:
     void loadGuiState();
     void saveGuiState();
     juce::File themeDirectory() const;
+    juce::File themeDefaultFile(int themeIndex) const;
+    std::unique_ptr<juce::XmlElement> createThemeXml(int themeIndex);
+    void applyThemeXml(int themeIndex, const juce::XmlElement& xml);
+    void resetThemeStyle();
     void showLoadThemeDialog();
     void showSaveThemeDialog();
     void loadThemeFromFile(int themeIndex, const juce::File& file);
@@ -412,6 +416,7 @@ private:
     juce::File voicesSectionFile() const;
     juce::File uiSectionFile(const juce::String& fileName) const;
     void installFactoryPresets();
+    void installFactoryThemes();
 
     int lastModel = -1;
 };
