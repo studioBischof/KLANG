@@ -4,6 +4,78 @@
 #include "PlaitsModelInfo.h"
 #include "PluginEditor.h"
 
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+static std::atomic<int> gClapLogCount{ 0 };
+
+static void clapDebugLog(const juce::String& line)
+{
+    static const bool enabled = std::getenv("KLANG_CLAP_DEBUG") != nullptr;
+
+    if (!enabled)
+        return;
+
+    if (gClapLogCount.fetch_add(1, std::memory_order_relaxed) >= 4000)
+        return;
+
+    const auto file = juce::File::getSpecialLocation(
+                          juce::File::tempDirectory)
+                          .getChildFile("klang-clap-mod.log");
+    file.appendText(line + "\n");
+}
+
+static bool clapDebugModChanged(uint32_t paramId, int32_t noteId, int16_t key,
+                                float amount)
+{
+    struct Entry
+    {
+        uint32_t paramId = 0;
+        int32_t noteId = 0;
+        int16_t key = 0;
+        float amount = 0.0f;
+    };
+    static std::array<Entry, 64> last{};
+    static int count = 0;
+
+    for (int i = 0; i < count; ++i)
+    {
+        auto& e = last[(size_t)i];
+        if (e.paramId == paramId && e.noteId == noteId)
+        {
+            if (e.amount == amount && e.key == key)
+                return false;
+            e.amount = amount;
+            e.key = key;
+            return true;
+        }
+    }
+
+    if (count < (int)last.size())
+    {
+        last[(size_t)count++] = Entry{ paramId, noteId, key, amount };
+        return true;
+    }
+
+    return true;
+}
+
+// Parameter subclass that advertises CLAP polyphonic modulation support.
+// The actual modulation events are intercepted by the processor's direct
+// event handler so note_id survives; the wrapper only needs to see the flags.
+class ClapPolyFloatParameter
+    : public polyparam::PolyFloatParameter,
+      public clap_juce_extensions::clap_juce_parameter_capabilities
+{
+public:
+    using polyparam::PolyFloatParameter::PolyFloatParameter;
+
+    bool supportsMonophonicModulation() override { return true; }
+    bool supportsPolyphonicModulation() override { return true; }
+};
+using KlangClapFloatParam = ClapPolyFloatParameter;
+#else
+using KlangClapFloatParam = polyparam::PolyFloatParameter;
+#endif
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -235,7 +307,7 @@ constexpr int kModSourceCount = 18;
 // Number of destination choices. The choice index is mapped to the stable
 // destination id via modDestChoiceIds(); ids never move, the visible order is
 // fixed and grouped by section.
-constexpr int kModDestCount = 64;
+constexpr int kModDestCount = 77;
 
 // Case-insensitive comparison that compares digit runs numerically, so
 // MOD2Am sorts before MOD10Am.
@@ -362,9 +434,9 @@ const std::vector<ModEntry>& sortedModDests()
             { "Osc/Trigger", 18 },
             { "Filter/Cutoff", 2 },
             { "Filter/Resonance", 15 },
-            { "Env/ENV Amp", 3 },
-            { "Env/ENV Filter", 4 },
-            { "Env/ENV AUX", 21 },
+            { "Env/Amp Strength", 3 },
+            { "Env/Filter Strength", 4 },
+            { "Env/Aux Strength", 21 },
             { "LFO/LFO1Rate", 22 },
             { "LFO/LFO2Rate", 23 },
             { "LFO/LFO1Shape", 24 },
@@ -416,7 +488,24 @@ const std::vector<ModEntry>& sortedModDests()
             { "Env/Aux Trig", 62 },
             // Pitch-bend range target. Appended at the end so old preset
             // choice indices stay valid.
-            { "Osc/Bend Range", 63 }
+            { "Osc/Bend Range", 63 },
+            // Plaits oscillator inputs. Appended after Bend Range so old
+            // preset choice indices stay valid.
+            { "Osc/Plaits Decay", 64 },
+            { "Osc/LPG Colour", 65 },
+            { "Osc/Level Accent", 66 },
+            { "Osc/FM Att", 67 },
+            { "Osc/Timbre Att", 68 },
+            { "Osc/Morph Att", 69 },
+            // Filter drive and LFO delay/fade destinations. Appended so old
+            // preset choice indices stay valid.
+            { "Filter/Drive", 70 },
+            { "LFO/LFO1Delay", 71 },
+            { "LFO/LFO1Fade", 72 },
+            { "LFO/LFO1FadeOut", 73 },
+            { "LFO/LFO2Delay", 74 },
+            { "LFO/LFO2Fade", 75 },
+            { "LFO/LFO2FadeOut", 76 }
         };
     }();
 
@@ -641,6 +730,48 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
     cacheParameterPointers();
     gainSmooth.setCurrentAndTargetValue(0.0f);
 
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    const auto clapHash = [](const char* id)
+    {
+        return (uint32_t)juce::String(id).hashCode();
+    };
+    clapTargetParamIds = {
+        clapHash("cutoff"), clapHash("resonance"), clapHash("drive"),
+        clapHash("filterAttack"), clapHash("filterDecay"),
+        clapHash("filterSustain"), clapHash("filterRelease"),
+        clapHash("ampAttack"), clapHash("ampDecay"),
+        clapHash("ampSustain"), clapHash("ampRelease"),
+        clapHash("harmonics"), clapHash("timbre"), clapHash("color"),
+        clapHash("morph"), clapHash("noiseLevel"), clapHash("noiseTilt"),
+        clapHash("tuning"), clapHash("fineTuning"), clapHash("detune"),
+        clapHash("voiceAmp"), clapHash("pan"),
+        clapHash("lfoRate"), clapHash("lfoDelay"), clapHash("lfoFade"),
+        clapHash("lfoFadeOut"), clapHash("lfo2Rate"), clapHash("lfo2Delay"),
+        clapHash("lfo2Fade"), clapHash("lfo2FadeOut"),
+        clapHash("bendRange"), clapHash("oscFm"),
+        clapHash("oscTriggerGate"), clapHash("envAmpStrength"),
+        clapHash("envFilterStrength"), clapHash("envAuxStrength"),
+        clapHash("envAmpTrig"), clapHash("envFilterTrig"),
+        clapHash("envAuxTrig"), clapHash("seqNotes"),
+        clapHash("seqPitch"), clapHash("plaitsDecay"),
+        clapHash("plaitsLpgColour"), clapHash("plaitsLevel"),
+        clapHash("plaitsFmAmount"), clapHash("plaitsTimbreAmount"),
+        clapHash("plaitsMorphAmount"), clapHash("auxAttack"),
+        clapHash("auxDecay"), clapHash("auxSustain"),
+        clapHash("auxRelease"), clapHash("lfoRound"),
+        clapHash("lfo2Round"), clapHash("seqRange"),
+        clapHash("glideTime")
+    };
+
+    for (size_t i = 0; i < clapTargetParamIds.size(); ++i)
+        clapTargetLookup[i] = { clapTargetParamIds[i], (uint8_t)i };
+
+    std::sort(clapTargetLookup.begin(), clapTargetLookup.end(),
+              [](const auto& a, const auto& b)
+              { return a.first < b.first; });
+    clapPendingLookup.fill(-1);
+#endif
+
     const auto initFile =
         juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
             .getChildFile("KLANG")
@@ -747,6 +878,22 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_obxd2Subtype = apvts.getRawParameterValue("obxd2Subtype");
     cachedParam.p_obxd4Subtype = apvts.getRawParameterValue("obxd4Subtype");
     cachedParam.p_oscTrigger = apvts.getRawParameterValue("oscTrigger");
+    cachedParam.p_oscFm = apvts.getRawParameterValue("oscFm");
+    cachedParam.p_oscTriggerGate = apvts.getRawParameterValue("oscTriggerGate");
+    cachedParam.p_envAmpStrength = apvts.getRawParameterValue("envAmpStrength");
+    cachedParam.p_envFilterStrength = apvts.getRawParameterValue("envFilterStrength");
+    cachedParam.p_envAuxStrength = apvts.getRawParameterValue("envAuxStrength");
+    cachedParam.p_envAmpTrig = apvts.getRawParameterValue("envAmpTrig");
+    cachedParam.p_envFilterTrig = apvts.getRawParameterValue("envFilterTrig");
+    cachedParam.p_envAuxTrig = apvts.getRawParameterValue("envAuxTrig");
+    cachedParam.p_seqNotes = apvts.getRawParameterValue("seqNotes");
+    cachedParam.p_seqPitch = apvts.getRawParameterValue("seqPitch");
+    cachedParam.p_plaitsDecay = apvts.getRawParameterValue("plaitsDecay");
+    cachedParam.p_plaitsLpgColour = apvts.getRawParameterValue("plaitsLpgColour");
+    cachedParam.p_plaitsLevel = apvts.getRawParameterValue("plaitsLevel");
+    cachedParam.p_plaitsFmAmount = apvts.getRawParameterValue("plaitsFmAmount");
+    cachedParam.p_plaitsTimbreAmount = apvts.getRawParameterValue("plaitsTimbreAmount");
+    cachedParam.p_plaitsMorphAmount = apvts.getRawParameterValue("plaitsMorphAmount");
     cachedParam.p_resonance = apvts.getRawParameterValue("resonance");
     cachedParam.p_scopeLfo = apvts.getRawParameterValue("scopeLfo");
     cachedParam.p_scopePost = apvts.getRawParameterValue("scopePost");
@@ -762,6 +909,8 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_unison = apvts.getRawParameterValue("unison");
     cachedParam.p_velocityToAmp = apvts.getRawParameterValue("velocityToAmp");
     cachedParam.p_velocityToCutoff = apvts.getRawParameterValue("velocityToCutoff");
+    cachedParam.p_voiceAmp = apvts.getRawParameterValue("voiceAmp");
+    cachedParam.p_pan = apvts.getRawParameterValue("pan");
     cachedParam.p_voiceCount = apvts.getRawParameterValue("voiceCount");
     cachedParam.p_xpanderSubtype = apvts.getRawParameterValue("xpanderSubtype");
     for (int i = 0; i < 5; ++i)
@@ -806,48 +955,79 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"shape", 1}, "Model", klangModelNames(), 0));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"harmonics", 1}, "Harmonics",
         juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"timbre", 1}, "Timbre",
         juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), -1.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"color", 1}, "Color",
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"morph", 1}, "Morph",
         juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"noiseLevel", 1}, "Noise Level",
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f, 2.0f), 0.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"noiseTilt", 1}, "Noise Tilt",
         juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"tuning", 1}, "Tuning",
         juce::NormalisableRange<float>(-2.0f, 2.0f, 1.0f / 12.0f), 0.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"fineTuning", 1}, "Fine Tuning",
         juce::NormalisableRange<float>(-100.0f, 100.0f, 1.0f), 0.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    // Oscillator modulation destinations that also behave as host parameters.
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"oscFm", 1}, "Osc FM",
+        juce::NormalisableRange<float>(-100.0f, 100.0f, 0.1f), 0.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"oscTriggerGate", 1}, "Osc Trigger",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"plaitsDecay", 1}, "Plaits Decay",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.5f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"plaitsLpgColour", 1}, "Plaits LPG Colour",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 1.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"plaitsLevel", 1}, "Plaits Level / Accent",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 1.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"plaitsFmAmount", 1}, "Plaits FM Att",
+        juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"plaitsTimbreAmount", 1}, "Plaits Timbre Att",
+        juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"plaitsMorphAmount", 1}, "Plaits Morph Att",
+        juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
+
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"bendRange", 1}, "Bend Range",
         juce::NormalisableRange<float>(0.0f, 12.0f, 1.0f), 2.0f));
 
     auto cutoffRange = juce::NormalisableRange<float>(20.0f, 20000.0f, 0.0f);
     cutoffRange.setSkewForCentre(1000.0f);
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    layout.add(std::make_unique<ClapPolyFloatParameter>(
+        juce::ParameterID{"cutoff", 1}, "Cutoff", cutoffRange, 70.1f));
+#else
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"cutoff", 1}, "Cutoff", cutoffRange, 70.1f));
+#endif
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"resonance", 1}, "Resonance",
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.425f));
 
@@ -855,7 +1035,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::ParameterID{"filterSubtype", 1}, "Saturation",
         juce::StringArray{"No", "Mild", "Moderate", "Heavy", "Extreme"}, 2));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"drive", 1}, "Drive",
         juce::NormalisableRange<float>(0.0f, 100.0f, 1.0f), 0.0f));
 
@@ -925,53 +1105,81 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::ParameterID{"velocityToAmp", 1}, "Velocity to Amp",
         juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 1.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"filterAttack", 1}, "Filter Attack",
         envTimeRange, 0.004f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"filterDecay", 1}, "Filter Decay",
         envTimeRange, 0.428f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"filterSustain", 1}, "Filter Sustain",
         juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 30.7f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"filterRelease", 1}, "Filter Release",
         envTimeRange, 0.204f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"ampAttack", 1}, "Amp Attack",
         envTimeRange, 0.180f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"ampDecay", 1}, "Amp Decay",
         envTimeRange, 0.076f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"ampSustain", 1}, "Amp Sustain",
         juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 26.8f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"ampRelease", 1}, "Amp Release",
         envTimeRange, 0.746f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"auxAttack", 1}, "Aux Attack",
         envTimeRange, 0.004f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"auxDecay", 1}, "Aux Decay",
         envTimeRange, 0.428f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"auxSustain", 1}, "Aux Sustain",
         juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 30.7f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"auxRelease", 1}, "Aux Release",
         envTimeRange, 0.204f));
+
+    // Envelope source strength and gate destinations as host parameters.
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"envAmpStrength", 1}, "Amp Strength",
+        juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"envFilterStrength", 1}, "Filter Strength",
+        juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"envAuxStrength", 1}, "Aux Strength",
+        juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"envAmpTrig", 1}, "Amp Env Trig",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"envFilterTrig", 1}, "Filter Env Trig",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"envAuxTrig", 1}, "Aux Env Trig",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
+
+    // Sequencer modulation destinations as host parameters.
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"seqNotes", 1}, "Seq Notes",
+        juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"seqPitch", 1}, "Seq Pitch",
+        juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
 
     // Per-stage envelope curves, like Surge's EG shape switches.
     // Index 0 = linear (default), 1 = curve up, 2 = curve down.
@@ -1002,7 +1210,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::ParameterID{"lfoCurve", 1}, "LFO Curve",
         juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"lfoRound", 1}, "LFO Shape Rounding",
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
 
@@ -1024,7 +1232,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     auto lfoRateRange = juce::NormalisableRange<float>(0.01f, 50.0f, 0.001f);
     lfoRateRange.setSkewForCentre(1.0f);
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"lfoRate", 1}, "LFO Rate", lfoRateRange, 0.42f));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
@@ -1040,15 +1248,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
                           "2/1", "1/1", "1/2", "1/4", "1/8", "1/16",
                           "1/32", "1/64", "1/128"}, 9));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"lfoDelay", 1}, "LFO Delay",
         juce::NormalisableRange<float>(0.0f, 7.5f, 0.01f), 0.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"lfoFade", 1}, "LFO Fade In",
         juce::NormalisableRange<float>(0.0f, 7.5f, 0.01f), 0.5f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"lfoFadeOut", 1}, "LFO Fade Out",
         juce::NormalisableRange<float>(0.0f, 7.5f, 0.01f), 0.0f));
 
@@ -1069,7 +1277,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::ParameterID{"lfo2Curve", 1}, "LFO2 Curve",
         juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"lfo2Round", 1}, "LFO2 Shape Rounding",
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
 
@@ -1079,7 +1287,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     auto lfo2RateRange = juce::NormalisableRange<float>(0.01f, 50.0f, 0.001f);
     lfo2RateRange.setSkewForCentre(1.0f);
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"lfo2Rate", 1}, "LFO2 Rate", lfo2RateRange, 0.42f));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
@@ -1095,15 +1303,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
                           "2/1", "1/1", "1/2", "1/4", "1/8", "1/16",
                           "1/32", "1/64", "1/128"}, 9));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"lfo2Delay", 1}, "LFO2 Delay",
         juce::NormalisableRange<float>(0.0f, 7.5f, 0.01f), 0.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"lfo2Fade", 1}, "LFO2 Fade In",
         juce::NormalisableRange<float>(0.0f, 7.5f, 0.01f), 0.5f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"lfo2FadeOut", 1}, "LFO2 Fade Out",
         juce::NormalisableRange<float>(0.0f, 7.5f, 0.01f), 0.0f));
 
@@ -1124,7 +1332,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::ParameterID{"unison", 1}, "Unison", 1, 8, 1));
 
     // Total detune spread across the unison stack, in cents.
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"detune", 1}, "Detune",
         juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 0.0f));
 
@@ -1190,6 +1398,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"ampVolume", 1}, "Amp Volume",
         juce::NormalisableRange<float>(0.0f, 2.0f, 0.001f), 1.0f));
+
+    // Per-voice VCA level (0..2, 1.0 neutral) and pan offset (-1..1).
+    // Available in VST3 as global parameters and in CLAP additionally as
+    // polyphonic per-voice targets (fed into the internal Amp/Pan matrix
+    // destinations).
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"voiceAmp", 1}, "Voice Amp",
+        juce::NormalisableRange<float>(0.0f, 2.0f, 0.001f), 1.0f));
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"pan", 1}, "Pan",
+        juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
 
     // Master FX switches.
     layout.add(std::make_unique<juce::AudioParameterBool>(
@@ -1340,7 +1559,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{"glideAlways", 1}, "Glide Always", false));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"glideTime", 1}, "Glide Time",
         juce::NormalisableRange<float>(0.0f, 2.0f, 0.001f), 0.1f));
 
@@ -1349,7 +1568,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::ParameterID{"seqRate", 1}, "Sequencer Rate",
         juce::NormalisableRange<float>(0.1f, 50.0f, 0.01f, 0.4f), 2.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"seqRange", 1}, "Sequencer Range",
         juce::NormalisableRange<float>(1.0f, 5.0f, 1.0f), 5.0f));
 
@@ -1459,6 +1678,15 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     latchHeld.fill(false);
     latchedNotes.fill(false);
     latchWasEnabled = false;
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    clapInputEventCount = 0;
+    clapEndedCount = 0;
+    clapPendingMods.fill(ClapPendingMod{});
+    clapPendingLookup.fill(-1);
+    clapPendingModNext = 0;
+    clapGlobalMods.fill(0.0f);
+    clearClapKeyNotes();
+#endif
     lastKillParameter = false;
     latchKillRequested.store(false, std::memory_order_relaxed);
     outputPeak.store(0.0f, std::memory_order_relaxed);
@@ -1531,6 +1759,25 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
         v.lfoAmpSmooth.setCurrentAndTargetValue(0.0f);
         v.lfo2AmpSmooth.reset(sampleRate, 0.005);
         v.lfo2AmpSmooth.setCurrentAndTargetValue(0.0f);
+        v.clapDriveSmooth.reset(sampleRate, 0.01);
+        v.clapDriveSmooth.setCurrentAndTargetValue(1.0f);
+        v.clapNoteId = -1;
+        v.clapPort = 0;
+        v.clapChannel = 0;
+        v.clapKey = -1;
+        v.clapMod.fill(0.0f);
+        v.clapModMask = 0;
+        v.pendingClapNoteId = -1;
+        v.pendingClapPort = 0;
+        v.pendingClapChannel = 0;
+        v.pendingClapKey = -1;
+        v.pendingClapMod.fill(0.0f);
+        v.pendingClapModMask = 0;
+        v.lastClapFilterEnv.fill(-1.0f);
+        v.lastClapAmpEnv.fill(-1.0f);
+        v.lastClapAuxEnv.fill(-1.0f);
+        v.clapDriveGain = 1.0f;
+        v.clapFilterMakeup = 1.0f;
         v.filterSmoothInitialized = false;
 
         v.env.setSampleRate(sampleRate);
@@ -1623,9 +1870,42 @@ void MacroSixAudioProcessor::resetParaphonicFilter()
     paraFilterReady = false;
 }
 
-void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
+void MacroSixAudioProcessor::startNote(int midiNote, float velocity,
+                                       int32_t clapNoteId, int16_t clapChannel,
+                                       int16_t clapPort)
 {
     noteOnCount.fetch_add(1, std::memory_order_relaxed);
+
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    std::array<float, Voice::kClapTargetCount> initialClapMods = clapGlobalMods;
+    if (clapNoteId >= 0)
+    {
+        std::array<float, Voice::kClapTargetCount> pendingMods{};
+        if (lookupPendingClapMod(clapNoteId, pendingMods))
+            initialClapMods = pendingMods;
+    }
+
+    const auto applyClapInitialToVoice =
+        [this](Voice& v,
+               const std::array<float, Voice::kClapTargetCount>& mods)
+    {
+        v.setClapMods(mods);
+        v.clapDriveSmooth.setCurrentAndTargetValue(
+            driveGainSmooth.getCurrentValue());
+
+        if (mods[(size_t)Voice::CT_LfoDelay] != 0.0f)
+            v.lfoDelayRemaining = juce::jlimit(
+                0.0f, 7.5f,
+                cachedParam.p_lfoDelay->load()
+                    + 7.5f * mods[(size_t)Voice::CT_LfoDelay]);
+
+        if (mods[(size_t)Voice::CT_Lfo2Delay] != 0.0f)
+            v.lfo2DelayRemaining = juce::jlimit(
+                0.0f, 7.5f,
+                cachedParam.p_lfo2Delay->load()
+                    + 7.5f * mods[(size_t)Voice::CT_Lfo2Delay]);
+    };
+#endif
 
     // Remember whether a note is already sounding before this note touches a
     // voice; a stolen voice counts as legato too (mono glide).
@@ -1774,6 +2054,17 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
                 v.pendingVelocity = velocity;
                 v.pendingUnisonPos = unisonPos;
                 v.pendingUnisonGain = stackGain;
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+                v.pendingClapNoteId = clapNoteId;
+                v.pendingClapPort = clapPort;
+                v.pendingClapChannel = clapChannel;
+                v.pendingClapKey = (int16_t)midiNote;
+                v.pendingClapMod = initialClapMods;
+                v.pendingClapModMask = 0;
+                for (int ti = 0; ti < Voice::kClapTargetCount; ++ti)
+                    if (initialClapMods[(size_t)ti] != 0.0f)
+                        v.pendingClapModMask |= Voice::clapBit(ti);
+#endif
                 continue;
             }
 
@@ -1785,6 +2076,16 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
             v.unisonGain = stackGain;
             v.note = midiNote;
             v.velocity = velocity;
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+            if (v.clapNoteId >= 0 && v.clapNoteId != clapNoteId)
+                queueClapNoteEnd(v, 0);
+
+            v.clapNoteId = clapNoteId;
+            v.clapPort = clapPort;
+            v.clapChannel = clapChannel;
+            v.clapKey = (int16_t)midiNote;
+            applyClapInitialToVoice(v, initialClapMods);
+#endif
             startGlide(v, midiNote, glideFromNote);
             v.velocitySmooth.setTargetValue(velocity);
             const int voiceIndex = (int) (&v - voices.data());
@@ -1855,6 +2156,16 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
             v.pink0 = v.pink1 = v.pink2 = 0.0f;
             v.noiseSign = 0;
             v.plaitsModTriggerPending = false;
+            v.lfoDelayModValue = 0.0f;
+            v.lfoFadeModValue = 0.0f;
+            v.lfoFadeOutModValue = 0.0f;
+            v.lfo2DelayModValue = 0.0f;
+            v.lfo2FadeModValue = 0.0f;
+            v.lfo2FadeOutModValue = 0.0f;
+            v.lastLfoDelayMod = 0.0f;
+            v.lastLfo2DelayMod = 0.0f;
+            v.clapDriveSmooth.setCurrentAndTargetValue(
+                driveGainSmooth.getCurrentValue());
 
             v.harmonicsValue = juce::jlimit(
                 0.0f, 1.0f,
@@ -1867,6 +2178,19 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
                 (cachedParam.p_morph->load() + 1.0f) * 0.5f);
             v.colorValue = juce::jlimit(
                 0.0f, 1.0f, cachedParam.p_color->load());
+            v.plaitsDecayValue = juce::jlimit(0.0f, 1.0f,
+                cachedParam.p_plaitsDecay->load());
+            v.plaitsLpgColourValue = juce::jlimit(0.0f, 1.0f,
+                cachedParam.p_plaitsLpgColour->load());
+            v.plaitsLevelValue = juce::jlimit(0.0f, 1.0f,
+                cachedParam.p_plaitsLevel->load());
+            v.plaitsFmAmountValue = juce::jlimit(-1.0f, 1.0f,
+                cachedParam.p_plaitsFmAmount->load());
+            v.plaitsTimbreAmountValue = juce::jlimit(-1.0f, 1.0f,
+                cachedParam.p_plaitsTimbreAmount->load());
+            v.plaitsMorphAmountValue = juce::jlimit(-1.0f, 1.0f,
+                cachedParam.p_plaitsMorphAmount->load());
+            v.plaitsFmSignalValue = 0.0f;
             v.plaitsNote = (float)midiNote;
             v.plaitsPitchOffset = 0.0f;
             v.plaitsGate = true;
@@ -1879,8 +2203,21 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity)
             continue;
         }
 
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+        if (v.clapNoteId >= 0 && v.clapNoteId != clapNoteId)
+            queueClapNoteEnd(v, 0);
+#endif
+
         startVoiceNow(v, midiNote, velocity, false, 0, unisonPos, glideFromNote,
                       stackGain);
+
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+        v.clapNoteId = clapNoteId;
+        v.clapPort = clapPort;
+        v.clapChannel = clapChannel;
+        v.clapKey = (int16_t)midiNote;
+        applyClapInitialToVoice(v, initialClapMods);
+#endif
     }
 }
 
@@ -2000,6 +2337,16 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
     v.pink0 = v.pink1 = v.pink2 = 0.0f;
         v.noiseSign = 0;
     v.plaitsModTriggerPending = false;
+    v.lfoDelayModValue = 0.0f;
+    v.lfoFadeModValue = 0.0f;
+    v.lfoFadeOutModValue = 0.0f;
+    v.lfo2DelayModValue = 0.0f;
+    v.lfo2FadeModValue = 0.0f;
+    v.lfo2FadeOutModValue = 0.0f;
+    v.lastLfoDelayMod = 0.0f;
+    v.lastLfo2DelayMod = 0.0f;
+    v.clapDriveSmooth.setCurrentAndTargetValue(
+        driveGainSmooth.getCurrentValue());
     v.velocitySmooth.setCurrentAndTargetValue(velocity);
     v.lfoAmpSmooth.setCurrentAndTargetValue(0.0f);
     v.lfo2AmpSmooth.setCurrentAndTargetValue(0.0f);
@@ -2021,6 +2368,19 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
         (cachedParam.p_morph->load() + 1.0f) * 0.5f);
     v.colorValue = juce::jlimit(
         0.0f, 1.0f, cachedParam.p_color->load());
+    v.plaitsDecayValue = juce::jlimit(0.0f, 1.0f,
+        cachedParam.p_plaitsDecay->load());
+    v.plaitsLpgColourValue = juce::jlimit(0.0f, 1.0f,
+        cachedParam.p_plaitsLpgColour->load());
+    v.plaitsLevelValue = juce::jlimit(0.0f, 1.0f,
+        cachedParam.p_plaitsLevel->load());
+    v.plaitsFmAmountValue = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_plaitsFmAmount->load());
+    v.plaitsTimbreAmountValue = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_plaitsTimbreAmount->load());
+    v.plaitsMorphAmountValue = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_plaitsMorphAmount->load());
+    v.plaitsFmSignalValue = 0.0f;
     v.plaitsNote = (float)midiNote;
     v.plaitsPitchOffset = 0.0f;
     v.plaitsGate = true;
@@ -2078,14 +2438,27 @@ void MacroSixAudioProcessor::stopNote(int midiNote)
     releaseVoicesForNote(midiNote);
 }
 
-void MacroSixAudioProcessor::releaseVoicesForNote(int midiNote)
+void MacroSixAudioProcessor::releaseVoicesForNote(int midiNote, int32_t clapNoteId)
 {
     for (auto& v : voices)
     {
-        if (v.stealing && v.pendingNote == midiNote)
-            v.pendingNote = -1;
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+        if (clapNoteId >= 0)
+        {
+            if (v.stealing && v.pendingClapNoteId == clapNoteId)
+                v.pendingNote = -1;
 
-        if (v.active && v.note == midiNote)
+            if (v.clapNoteId != clapNoteId)
+                continue;
+        }
+        else
+#endif
+        {
+            if (v.stealing && v.pendingNote == midiNote)
+                v.pendingNote = -1;
+        }
+
+        if (v.active && (clapNoteId >= 0 || v.note == midiNote))
         {
             v.env.noteOff();
             v.filterEnv.noteOff();
@@ -2129,6 +2502,13 @@ OscParameters MacroSixAudioProcessor::parametersFor(const Voice& v)
     parameters.harmonics = v.harmonicsValue;
     parameters.morph = v.morphValue;
     parameters.gate = v.plaitsGate;
+    parameters.fmSignal = v.plaitsFmSignalValue;
+    parameters.decay = v.plaitsDecayValue;
+    parameters.lpgColour = v.plaitsLpgColourValue;
+    parameters.level = v.plaitsLevelValue;
+    parameters.fmAmount = v.plaitsFmAmountValue;
+    parameters.timbreAmount = v.plaitsTimbreAmountValue;
+    parameters.morphAmount = v.plaitsMorphAmountValue;
     return parameters;
 }
 
@@ -2204,6 +2584,32 @@ void MacroSixAudioProcessor::renderEngineBlock(Voice& v)
 
 float MacroSixAudioProcessor::readResampled(Voice& v)
 {
+    // Fast paths for exact integer engine-to-host ratios. At 48 kHz the
+    // Braids engine runs at exactly 96 kHz (ratio 2), so frac stays 0 and
+    // every second ring sample is emitted. Skipping the neighbour load,
+    // interpolation and wrap loop saves a noticeable amount of per-sample
+    // work for polyphonic Braids patches.
+    if (v.ratio == 2.0)
+    {
+        const float out = v.ring[v.readIndex];
+        v.readIndex += 2;
+
+        if (v.readIndex >= kRingSize)
+            v.readIndex -= kRingSize;
+
+        return out;
+    }
+
+    if (v.ratio == 1.0)
+    {
+        const float out = v.ring[v.readIndex];
+
+        if (++v.readIndex >= kRingSize)
+            v.readIndex = 0;
+
+        return out;
+    }
+
     const float a = v.ring[v.readIndex];
     const float b = v.ring[(v.readIndex + 1) % kRingSize];
     const float out = a + (b - a) * (float)v.frac;
@@ -2248,7 +2654,50 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float morph =
         (cachedParam.p_morph->load() + 1.0f) * 0.5f;
 
+    const float voiceAmpBase = juce::jlimit(0.0f, 2.0f,
+        cachedParam.p_voiceAmp != nullptr ? cachedParam.p_voiceAmp->load() : 1.0f);
+    const float voiceAmpBaseNorm = voiceAmpBase * 0.5f;
+    const float panBase = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_pan != nullptr ? cachedParam.p_pan->load() : 0.0f);
+    const float oscFmBase = juce::jlimit(-100.0f, 100.0f,
+        cachedParam.p_oscFm != nullptr ? cachedParam.p_oscFm->load() : 0.0f) / 100.0f;
+    const float oscTriggerBase = juce::jlimit(0.0f, 1.0f,
+        cachedParam.p_oscTriggerGate != nullptr ? cachedParam.p_oscTriggerGate->load() : 0.0f);
+    const float envAmpStrengthBase = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_envAmpStrength != nullptr ? cachedParam.p_envAmpStrength->load() : 0.0f);
+    const float envFilterStrengthBase = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_envFilterStrength != nullptr ? cachedParam.p_envFilterStrength->load() : 0.0f);
+    const float envAuxStrengthBase = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_envAuxStrength != nullptr ? cachedParam.p_envAuxStrength->load() : 0.0f);
+    const float envAmpTrigBase = juce::jlimit(0.0f, 1.0f,
+        cachedParam.p_envAmpTrig != nullptr ? cachedParam.p_envAmpTrig->load() : 0.0f);
+    const float envFilterTrigBase = juce::jlimit(0.0f, 1.0f,
+        cachedParam.p_envFilterTrig != nullptr ? cachedParam.p_envFilterTrig->load() : 0.0f);
+    const float envAuxTrigBase = juce::jlimit(0.0f, 1.0f,
+        cachedParam.p_envAuxTrig != nullptr ? cachedParam.p_envAuxTrig->load() : 0.0f);
+    const float seqNotesBase = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_seqNotes != nullptr ? cachedParam.p_seqNotes->load() : 0.0f);
+    const float seqPitchBase = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_seqPitch != nullptr ? cachedParam.p_seqPitch->load() : 0.0f);
+    const float plaitsDecayBase = juce::jlimit(0.0f, 1.0f,
+        cachedParam.p_plaitsDecay != nullptr ? cachedParam.p_plaitsDecay->load() : 0.5f);
+    const float plaitsLpgColourBase = juce::jlimit(0.0f, 1.0f,
+        cachedParam.p_plaitsLpgColour != nullptr ? cachedParam.p_plaitsLpgColour->load() : 1.0f);
+    const float plaitsLevelBase = juce::jlimit(0.0f, 1.0f,
+        cachedParam.p_plaitsLevel != nullptr ? cachedParam.p_plaitsLevel->load() : 1.0f);
+    const float plaitsFmAmountBase = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_plaitsFmAmount != nullptr ? cachedParam.p_plaitsFmAmount->load() : 0.0f);
+    const float plaitsTimbreAmountBase = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_plaitsTimbreAmount != nullptr ? cachedParam.p_plaitsTimbreAmount->load() : 0.0f);
+    const float plaitsMorphAmountBase = juce::jlimit(-1.0f, 1.0f,
+        cachedParam.p_plaitsMorphAmount != nullptr ? cachedParam.p_plaitsMorphAmount->load() : 0.0f);
+
     const float cutoffHz = cachedParam.p_cutoff->load();
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    auto* clapCutoffParam = apvts.getParameter("cutoff");
+    const float clapCutoffBaseNorm =
+        clapCutoffParam != nullptr ? clapCutoffParam->convertTo0to1(cutoffHz) : 0.0f;
+#endif
     const float resonance = cachedParam.p_resonance->load();
     const float drive =
         juce::jlimit(0.0f, 100.0f, cachedParam.p_drive->load())
@@ -2439,6 +2888,29 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float xD = cachedParam.p_auxDecay->load();
     const float xS = cachedParam.p_auxSustain->load() / 100.0f;
     const float xR = cachedParam.p_auxRelease->load();
+
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    const auto clapFilterAttackRange =
+        apvts.getParameterRange("filterAttack");
+    const auto clapFilterDecayRange =
+        apvts.getParameterRange("filterDecay");
+    const auto clapFilterReleaseRange =
+        apvts.getParameterRange("filterRelease");
+    const auto clapAmpAttackRange =
+        apvts.getParameterRange("ampAttack");
+    const auto clapAmpDecayRange =
+        apvts.getParameterRange("ampDecay");
+    const auto clapAmpReleaseRange =
+        apvts.getParameterRange("ampRelease");
+    const auto clapAuxAttackRange =
+        apvts.getParameterRange("auxAttack");
+    const auto clapAuxDecayRange =
+        apvts.getParameterRange("auxDecay");
+    const auto clapAuxReleaseRange =
+        apvts.getParameterRange("auxRelease");
+    const auto clapTuningRange = apvts.getParameterRange("tuning");
+    const float clapTuningWidth = clapTuningRange.end - clapTuningRange.start;
+#endif
 
     // Map the visible choice (Linear / Curve Up / Curve Down) to Surge's
     // internal shape values (1 / 0 / 2).
@@ -2648,8 +3120,29 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     int modEnabledCount = 0;
 
     for (int m = 0; m < 10; ++m)
-        if (modEnabled[(size_t)m])
+        if (modEnabled[(size_t)m] && modSource[(size_t)m] != 0
+            && modDest[(size_t)m] != 0)
             modEnabledSlots[(size_t)modEnabledCount++] = m;
+
+    bool anyInternalEnvMod = false;
+    bool anyInternalEnvTrigMod = false;
+
+    for (int si = 0; si < modEnabledCount; ++si)
+    {
+        const int dest = modDest[(size_t)modEnabledSlots[(size_t)si]];
+
+        if (dest >= kEnvDestFirst && dest <= kEnvDestLast)
+        {
+            anyInternalEnvMod = true;
+
+            if ((dest - kEnvDestFirst) % 5 == 4)
+                anyInternalEnvTrigMod = true;
+        }
+    }
+
+    const bool restoreInternalEnvParams =
+        lastInternalEnvModActive && !anyInternalEnvMod;
+    lastInternalEnvModActive = anyInternalEnvMod;
 
     const bool seqSync = cachedParam.p_seqSync->load() > 0.5f;
     bool hostPlaying = true;
@@ -2918,6 +3411,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     latchWasEnabled = latchEnabled;
 
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    processClapInputEvents();
+#endif
+
     for (const auto metadata : midi)
     {
         const auto msg = metadata.getMessage();
@@ -3179,6 +3676,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float filterMakeup =
         filterMakeupFor (activeType, activeFilterSubtype, drive,
                          effectiveCutoffHz, resonance);
+    const float baseCutoffNoteNum =
+        12.0f * std::log2(effectiveCutoffHz / 440.0f);
 
     static const bool envSharingDisabled =
         std::getenv("KLANG_NO_ENV_SHARING") != nullptr;
@@ -3191,6 +3690,26 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
            float baseSustain, float baseRelease, float attackMod,
            float decayMod, float sustainMod, float releaseMod, auto& applied)
     {
+        // Fast path: without envelope modulation, avoid the log2/exp2 range
+        // conversions that otherwise run for every envelope of every voice
+        // on every 16-sample chunk.
+        if (attackMod == 0.0f && decayMod == 0.0f && sustainMod == 0.0f
+            && releaseMod == 0.0f)
+        {
+            if (applied.attack == baseAttack && applied.decay == baseDecay
+                && applied.sustain == baseSustain
+                && applied.release == baseRelease)
+                return;
+
+            envelope.setParameters({ baseAttack, baseDecay, baseSustain,
+                                     baseRelease });
+            applied.attack = baseAttack;
+            applied.decay = baseDecay;
+            applied.sustain = baseSustain;
+            applied.release = baseRelease;
+            return;
+        }
+
         const float attack =
             envTimeFromNorm(envTimeToNorm(baseAttack) + attackMod);
         const float decay =
@@ -3210,6 +3729,54 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             applied.release = release;
         }
     };
+
+    // Per-chunk scratch storage: allocated once per processBlock call and
+    // reused for every 16-sample chunk instead of being zero-initialized on
+    // the stack 32 times per block. Entries are rewritten for active voices
+    // before being read; the explicit reset fills stay at the start of each
+    // chunk where needed.
+    std::array<float, kMaxVoices> voiceNoiseLevel;
+    std::array<float, kMaxVoices> voiceNoiseLowGain;
+    std::array<float, kMaxVoices> voiceNoiseHighGain;
+    std::array<float, kMaxVoices> voiceNoiseNorm;
+    std::array<float, kMaxVoices> voicePanLeft;
+    std::array<float, kMaxVoices> voicePanRight;
+    std::array<float, kMaxVoices> voicePanUnisonPos;
+    std::array<CoeffMakerSnapshot, kMaxVoices> coeffGroups;
+    std::array<int, kMaxVoices> filterEnvLeader;
+    std::array<int, kMaxVoices> auxEnvLeader;
+    std::array<float, kMaxVoices> chunkFilterEnvValue;
+
+    struct MakeupCacheEntry
+    {
+        int filterKey = -1;
+        float drive = -1.0f;
+        float cutoffHz = -1.0f;
+        float resonance = -1.0f;
+        float value = 1.0f;
+    };
+    std::array<MakeupCacheEntry, 4> makeupCache;
+
+    struct FilterPack
+    {
+        int members[4];
+        int memberCount;
+        bool valid;
+        sst::filters::QuadFilterUnitState state;
+    };
+    std::array<FilterPack, kMaxVoices> filterPacks;
+    std::array<int, kMaxVoices> voicePackIndex;
+    std::array<int, kMaxVoices> ampEnvGroup;
+    std::array<bool, kMaxVoices> ampEnvPrecomputed;
+    std::array<std::array<float, filterChunk>, kMaxVoices> ampEnvValues;
+    std::array<std::array<bool, filterChunk>, kMaxVoices> ampEnvActive;
+    std::array<float, kMaxVoices> voiceEnv;
+    std::array<float, kMaxVoices> voiceScopePre;
+    std::array<float, kMaxVoices> voiceFilterInput;
+    std::array<float, kMaxVoices> voiceFilteredSample;
+    std::array<float, kMaxVoices> voiceDriveG;
+    std::array<bool, kMaxVoices> voiceReady;
+    std::array<bool, kMaxVoices> filteredByPack;
 
     for (int offset = 0; offset < numSamples; offset += filterChunk)
     {
@@ -3516,26 +4083,129 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (voices[vi].active)
                 chunkActive[chunkActiveCount++] = vi;
 
-        // Per-chunk voice values that would otherwise be recomputed for every
-        // sample (and are constant across the chunk).
-        std::array<float, kMaxVoices> voiceNoiseLevel{};
-        std::array<float, kMaxVoices> voiceNoiseLowGain{};
-        std::array<float, kMaxVoices> voiceNoiseHighGain{};
-        std::array<float, kMaxVoices> voiceNoiseNorm{};
-        std::array<float, kMaxVoices> voicePanLeft{};
-        std::array<float, kMaxVoices> voicePanRight{};
-        std::array<float, kMaxVoices> voicePanUnisonPos{};
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+        const auto clapEffectiveEnvTime =
+            [](float base, const juce::NormalisableRange<float>& range,
+               float delta)
+        {
+            if (delta == 0.0f)
+                return base;
+            const float norm = juce::jlimit(
+                0.0f, 1.0f, range.convertTo0to1(base) + delta);
+            return range.convertFrom0to1(norm);
+        };
+        constexpr uint64_t kClapFilterEnvMask =
+            Voice::clapBit(Voice::CT_FilterAttack)
+            | Voice::clapBit(Voice::CT_FilterDecay)
+            | Voice::clapBit(Voice::CT_FilterSustain)
+            | Voice::clapBit(Voice::CT_FilterRelease);
+        constexpr uint64_t kClapAmpEnvMask =
+            Voice::clapBit(Voice::CT_AmpAttack)
+            | Voice::clapBit(Voice::CT_AmpDecay)
+            | Voice::clapBit(Voice::CT_AmpSustain)
+            | Voice::clapBit(Voice::CT_AmpRelease);
+        constexpr uint64_t kClapAuxEnvMask =
+            Voice::clapBit(Voice::CT_AuxAttack)
+            | Voice::clapBit(Voice::CT_AuxDecay)
+            | Voice::clapBit(Voice::CT_AuxSustain)
+            | Voice::clapBit(Voice::CT_AuxRelease);
+        const std::array<float, 4> clapBaseFilterEnv{ fA, fD, fS, fR };
+        const std::array<float, 4> clapBaseAmpEnv{ aA, aD, aS, aR };
+        const std::array<float, 4> clapBaseAuxEnv{ xA, xD, xS, xR };
+
+        for (int ai = 0; ai < chunkActiveCount; ++ai)
+        {
+            const int vi = chunkActive[ai];
+            auto& v = voices[(size_t)vi];
+            const uint64_t clapMask = v.clapModMask;
+            const bool clapEnvActive =
+                (clapMask & (kClapFilterEnvMask | kClapAmpEnvMask
+                             | kClapAuxEnvMask)) != 0;
+
+            if (!clapEnvActive && !v.clapEnvModActive)
+                continue;
+
+            if ((clapMask & kClapFilterEnvMask) != 0
+                || v.lastClapFilterEnv != clapBaseFilterEnv)
+            {
+                const float vfA = clapEffectiveEnvTime(
+                    fA, clapFilterAttackRange,
+                    v.clapMod[(size_t)Voice::CT_FilterAttack]);
+                const float vfD = clapEffectiveEnvTime(
+                    fD, clapFilterDecayRange,
+                    v.clapMod[(size_t)Voice::CT_FilterDecay]);
+                const float vfS = juce::jlimit(
+                    0.0f, 1.0f,
+                    fS + v.clapMod[(size_t)Voice::CT_FilterSustain]);
+                const float vfR = clapEffectiveEnvTime(
+                    fR, clapFilterReleaseRange,
+                    v.clapMod[(size_t)Voice::CT_FilterRelease]);
+
+                const std::array<float, 4> nextFilterEnv{ vfA, vfD, vfS, vfR };
+                if (nextFilterEnv != v.lastClapFilterEnv)
+                {
+                    v.filterEnv.setParameters({ vfA, vfD, vfS, vfR });
+                    v.lastClapFilterEnv = nextFilterEnv;
+                }
+            }
+
+            if ((clapMask & kClapAmpEnvMask) != 0
+                || v.lastClapAmpEnv != clapBaseAmpEnv)
+            {
+                const float vaA = clapEffectiveEnvTime(
+                    aA, clapAmpAttackRange,
+                    v.clapMod[(size_t)Voice::CT_AmpAttack]);
+                const float vaD = clapEffectiveEnvTime(
+                    aD, clapAmpDecayRange,
+                    v.clapMod[(size_t)Voice::CT_AmpDecay]);
+                const float vaS = juce::jlimit(
+                    0.0f, 1.0f,
+                    aS + v.clapMod[(size_t)Voice::CT_AmpSustain]);
+                const float vaR = clapEffectiveEnvTime(
+                    aR, clapAmpReleaseRange,
+                    v.clapMod[(size_t)Voice::CT_AmpRelease]);
+
+                const std::array<float, 4> nextAmpEnv{ vaA, vaD, vaS, vaR };
+                if (nextAmpEnv != v.lastClapAmpEnv)
+                {
+                    v.env.setParameters({ vaA, vaD, vaS, vaR });
+                    v.lastClapAmpEnv = nextAmpEnv;
+                }
+            }
+
+            if ((clapMask & kClapAuxEnvMask) != 0
+                || v.lastClapAuxEnv != clapBaseAuxEnv)
+            {
+                const float vxA = clapEffectiveEnvTime(
+                    xA, clapAuxAttackRange,
+                    v.clapMod[(size_t)Voice::CT_AuxAttack]);
+                const float vxD = clapEffectiveEnvTime(
+                    xD, clapAuxDecayRange,
+                    v.clapMod[(size_t)Voice::CT_AuxDecay]);
+                const float vxS = juce::jlimit(
+                    0.0f, 1.0f,
+                    xS + v.clapMod[(size_t)Voice::CT_AuxSustain]);
+                const float vxR = clapEffectiveEnvTime(
+                    xR, clapAuxReleaseRange,
+                    v.clapMod[(size_t)Voice::CT_AuxRelease]);
+                const std::array<float, 4> nextAuxEnv{ vxA, vxD, vxS, vxR };
+                if (nextAuxEnv != v.lastClapAuxEnv)
+                {
+                    v.auxEnv.setParameters({ vxA, vxD, vxS, vxR });
+                    v.lastClapAuxEnv = nextAuxEnv;
+                }
+            }
+
+            v.clapEnvModActive = clapEnvActive;
+        }
+#endif
 
         // Unison voices share identical filter parameters and smoothing state,
         // so MakeCoeffs only needs to run once per unique state per chunk.
-        std::array<CoeffMakerSnapshot, kMaxVoices> coeffGroups;
         int coeffGroupCount = 0;
 
         // Share the per-chunk filter/aux envelope advance between voices that
         // start the chunk with an identical envelope state (unison lockstep).
-        std::array<int, kMaxVoices> filterEnvLeader{};
-        std::array<int, kMaxVoices> auxEnvLeader{};
-        std::array<float, kMaxVoices> chunkFilterEnvValue{};
         filterEnvLeader.fill(-1);
         auxEnvLeader.fill(-1);
 
@@ -3649,6 +4319,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             }
         }
 
+        int makeupCacheCount = 0;
+
         for (int ai = 0; ai < chunkActiveCount; ++ai)
         {
             const int vi = chunkActive[ai];
@@ -3668,6 +4340,44 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (!lfoMono)
             {
                 float lfo = 0.0f;
+                float voiceLfoFadeInc = v.lfoFadeInc;
+                float voiceLfoOutInc = lfoOutInc;
+
+                if (v.lfoFadeModValue != 0.0f
+                    || (v.clapModMask
+                        & Voice::clapBit(Voice::CT_LfoFade)) != 0)
+                {
+                    const float voiceLfoFadeSec = juce::jlimit(
+                        0.0f, 7.5f,
+                        lfoFade
+                            + 7.5f * v.lfoFadeModValue
+                            + 7.5f * v.clapMod[(size_t)Voice::CT_LfoFade]);
+                    voiceLfoFadeInc =
+                        voiceLfoFadeSec > 0.0001f
+                            ? 1.0f
+                                  / (voiceLfoFadeSec
+                                     * (float)currentSampleRate)
+                            : 1.0f;
+                }
+
+                if (v.lfoFadeOutModValue != 0.0f
+                    || (v.clapModMask
+                        & Voice::clapBit(Voice::CT_LfoFadeOut)) != 0)
+                {
+                    const float voiceLfoOutSec = juce::jlimit(
+                        0.0f, 7.5f,
+                        lfoFadeOut
+                            + 7.5f * v.lfoFadeOutModValue
+                            + 7.5f
+                                  * v.clapMod[(size_t)Voice::CT_LfoFadeOut]);
+                    voiceLfoOutInc =
+                        voiceLfoOutSec > 0.0001f
+                            ? 1.0f
+                                  / (voiceLfoOutSec
+                                     * (float)currentSampleRate)
+                            : 1.0f;
+                }
+
                 const float voiceLfoCurve = juce::jlimit(
                     -1.0f, 1.0f, lfoCurve + v.lfoRoundMod);
                 const float voiceLfoRounding = juce::jlimit(
@@ -3723,12 +4433,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         }
                     }
                     v.lfoFadeGain =
-                        std::min(1.0f, v.lfoFadeGain + v.lfoFadeInc * (float)n);
+                        std::min(1.0f, v.lfoFadeGain + voiceLfoFadeInc * (float)n);
 
                     if (v.lfoFadingOut)
                     {
                         v.lfoOutGain =
-                            std::max(0.0f, v.lfoOutGain - lfoOutInc * (float)n);
+                            std::max(0.0f, v.lfoOutGain - voiceLfoOutInc * (float)n);
 
                         if (v.lfoOutGain <= 0.0f)
                             v.lfoFadingOut = false;
@@ -3757,6 +4467,44 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (!lfo2Mono)
             {
                 float lfo2 = 0.0f;
+                float voiceLfo2FadeInc = v.lfo2FadeInc;
+                float voiceLfo2OutInc = lfo2OutInc;
+
+                if (v.lfo2FadeModValue != 0.0f
+                    || (v.clapModMask
+                        & Voice::clapBit(Voice::CT_Lfo2Fade)) != 0)
+                {
+                    const float voiceLfo2FadeSec = juce::jlimit(
+                        0.0f, 7.5f,
+                        lfo2Fade
+                            + 7.5f * v.lfo2FadeModValue
+                            + 7.5f * v.clapMod[(size_t)Voice::CT_Lfo2Fade]);
+                    voiceLfo2FadeInc =
+                        voiceLfo2FadeSec > 0.0001f
+                            ? 1.0f
+                                  / (voiceLfo2FadeSec
+                                     * (float)currentSampleRate)
+                            : 1.0f;
+                }
+
+                if (v.lfo2FadeOutModValue != 0.0f
+                    || (v.clapModMask
+                        & Voice::clapBit(Voice::CT_Lfo2FadeOut)) != 0)
+                {
+                    const float voiceLfo2OutSec = juce::jlimit(
+                        0.0f, 7.5f,
+                        lfo2FadeOut
+                            + 7.5f * v.lfo2FadeOutModValue
+                            + 7.5f
+                                  * v.clapMod[(size_t)Voice::CT_Lfo2FadeOut]);
+                    voiceLfo2OutInc =
+                        voiceLfo2OutSec > 0.0001f
+                            ? 1.0f
+                                  / (voiceLfo2OutSec
+                                     * (float)currentSampleRate)
+                            : 1.0f;
+                }
+
                 const float voiceLfo2Curve = juce::jlimit(
                     -1.0f, 1.0f, lfo2Curve + v.lfo2RoundMod);
                 const float voiceLfo2Rounding = juce::jlimit(
@@ -3812,12 +4560,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         }
                     }
                     v.lfo2FadeGain =
-                        std::min(1.0f, v.lfo2FadeGain + v.lfo2FadeInc * (float)n);
+                        std::min(1.0f, v.lfo2FadeGain + voiceLfo2FadeInc * (float)n);
 
                     if (v.lfo2FadingOut)
                     {
                         v.lfo2OutGain =
-                            std::max(0.0f, v.lfo2OutGain - lfo2OutInc * (float)n);
+                            std::max(0.0f, v.lfo2OutGain - voiceLfo2OutInc * (float)n);
 
                         if (v.lfo2OutGain <= 0.0f)
                             v.lfo2FadingOut = false;
@@ -3858,9 +4606,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             float cutoffMod = 0.0f;
             float resonanceMod = 0.0f;
             float panMod = 0.0f;
-            float pitchMod = 0.0f;
+            float pitchMod = seqPitchBase;
             float ampMod = 0.0f;
-            float triggerMod = 0.0f;
+            float triggerMod = oscTriggerBase;
             float noiseMod = 0.0f;
             float noiseTiltMod = 0.0f;
             float fineMod = 0.0f;
@@ -3868,22 +4616,36 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             float lfo2RateMod = 0.0f;
             float lfoRoundMod = 0.0f;
             float lfo2RoundMod = 0.0f;
-            float envAStrengthMod = 0.0f;
-            float envFStrengthMod = 0.0f;
-            float envXStrengthMod = 0.0f;
+            float envAStrengthMod = envAmpStrengthBase;
+            float envFStrengthMod = envFilterStrengthBase;
+            float envXStrengthMod = envAuxStrengthBase;
             float glideTimeMod = 0.0f;
             float seqRangeMod = 0.0f;
-            float notesMod = 0.0f;
+            float notesMod = seqNotesBase;
             float detuneMod = 0.0f;
             float coarseMod = 0.0f;
             float colorMod = 0.0f;
-            float fmMod = 0.0f;
+            float fmMod = oscFmBase;
             float bendRangeMod = 0.0f;
+            float driveMod = 0.0f;
+            float lfoDelayMod = 0.0f;
+            float lfoFadeMod = 0.0f;
+            float lfoFadeOutMod = 0.0f;
+            float lfo2DelayMod = 0.0f;
+            float lfo2FadeMod = 0.0f;
+            float lfo2FadeOutMod = 0.0f;
+            float plaitsDecayMod = 0.0f;
+            float plaitsLpgColourMod = 0.0f;
+            float plaitsLevelMod = 0.0f;
+            float plaitsFmAmountMod = 0.0f;
+            float plaitsTimbreAmountMod = 0.0f;
+            float plaitsMorphAmountMod = 0.0f;
             std::array<float, 3> envAttackMod{};
             std::array<float, 3> envDecayMod{};
             std::array<float, 3> envSustainMod{};
             std::array<float, 3> envReleaseMod{};
-            std::array<float, 3> envTrigMod{};
+            std::array<float, 3> envTrigMod{ envAmpTrigBase, envFilterTrigBase,
+                                             envAuxTrigBase };
 
             // Tape destinations are block-level; accumulate per voice and
             // hand the value of the most recent voice to the master chain.
@@ -3899,6 +4661,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             float flutterDepthModValue = 0.0f;
             float flutterRateModValue = 0.0f;
 
+            if (modEnabledCount > 0)
+            {
             std::array<float, 10> sourceValues{};
             std::array<bool, 10> seqNoteDests{};
 
@@ -4140,13 +4904,193 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 case 63:    // Bend Range (full normalised range = 0..12 st)
                     bendRangeMod += value;
                     break;
+                case 64:    // Plaits Decay
+                    plaitsDecayMod += value;
+                    break;
+                case 65:    // Plaits LPG Colour
+                    plaitsLpgColourMod += value;
+                    break;
+                case 66:    // Plaits Level / Accent
+                    plaitsLevelMod += value;
+                    break;
+                case 67:    // Plaits FM Attenuverter
+                    plaitsFmAmountMod += value;
+                    break;
+                case 68:    // Plaits Timbre Attenuverter
+                    plaitsTimbreAmountMod += value;
+                    break;
+                case 69:    // Plaits Morph Attenuverter
+                    plaitsMorphAmountMod += value;
+                    break;
+                case 70:    // Filter Drive
+                    driveMod += value;
+                    break;
+                case 71:    // LFO1 Delay
+                    lfoDelayMod += value;
+                    break;
+                case 72:    // LFO1 Fade In
+                    lfoFadeMod += value;
+                    break;
+                case 73:    // LFO1 Fade Out
+                    lfoFadeOutMod += value;
+                    break;
+                case 74:    // LFO2 Delay
+                    lfo2DelayMod += value;
+                    break;
+                case 75:    // LFO2 Fade In
+                    lfo2FadeMod += value;
+                    break;
+                case 76:    // LFO2 Fade Out
+                    lfo2FadeOutMod += value;
+                    break;
                 default:
                     break;
                 }
             }
+            }
+
+            // Host parameters for the Amp/Pan matrix destinations apply to
+            // VST3 globally and to CLAP as the base of the per-voice delta.
+            ampMod += 2.0f * (voiceAmpBaseNorm - 0.5f);
+            panMod += panBase;
+
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+            // External CLAP polyphonic modulation is injected into the same
+            // accumulators as the internal modulation matrix. Amounts are
+            // normalized parameter deltas converted to each target's units.
+            // Skip the whole block while no CLAP target is active on this voice.
+            if (v.clapModMask != 0)
+            {
+                const uint64_t cm = v.clapModMask;
+
+                if (cm & Voice::clapBit(Voice::CT_VoiceAmp))
+                    ampMod += 2.0f * v.clapMod[(size_t)Voice::CT_VoiceAmp];
+                if (cm & Voice::clapBit(Voice::CT_Pan))
+                    panMod += 2.0f * v.clapMod[(size_t)Voice::CT_Pan];
+                if (cm & Voice::clapBit(Voice::CT_Resonance))
+                    resonanceMod += v.clapMod[(size_t)Voice::CT_Resonance];
+                if (cm & Voice::clapBit(Voice::CT_Harmonics))
+                    harmonicsMod += v.clapMod[(size_t)Voice::CT_Harmonics];
+                if (cm & Voice::clapBit(Voice::CT_Timbre))
+                    timbreMod += v.clapMod[(size_t)Voice::CT_Timbre];
+                if (cm & Voice::clapBit(Voice::CT_Morph))
+                    morphMod += v.clapMod[(size_t)Voice::CT_Morph];
+                if (cm & Voice::clapBit(Voice::CT_Color))
+                    colorMod += v.clapMod[(size_t)Voice::CT_Color];
+                if (cm & Voice::clapBit(Voice::CT_NoiseLevel))
+                    noiseMod += v.clapMod[(size_t)Voice::CT_NoiseLevel];
+                if (cm & Voice::clapBit(Voice::CT_NoiseTilt))
+                    noiseTiltMod +=
+                        2.0f * v.clapMod[(size_t)Voice::CT_NoiseTilt];
+                if (cm & Voice::clapBit(Voice::CT_Detune))
+                    detuneMod +=
+                        100.0f * v.clapMod[(size_t)Voice::CT_Detune];
+                if (cm & Voice::clapBit(Voice::CT_FineTuning))
+                    fineMod += v.clapMod[(size_t)Voice::CT_FineTuning];
+                if (cm & Voice::clapBit(Voice::CT_LfoRate))
+                    lfoRateMod += v.clapMod[(size_t)Voice::CT_LfoRate];
+                if (cm & Voice::clapBit(Voice::CT_Lfo2Rate))
+                    lfo2RateMod += v.clapMod[(size_t)Voice::CT_Lfo2Rate];
+                if (cm & Voice::clapBit(Voice::CT_BendRange))
+                    bendRangeMod += v.clapMod[(size_t)Voice::CT_BendRange];
+                if (cm & Voice::clapBit(Voice::CT_OscFm))
+                    fmMod += 2.0f * v.clapMod[(size_t)Voice::CT_OscFm];
+                if (cm & Voice::clapBit(Voice::CT_OscTrigger))
+                    triggerMod += v.clapMod[(size_t)Voice::CT_OscTrigger];
+                if (cm & Voice::clapBit(Voice::CT_EnvAmpStrength))
+                    envAStrengthMod +=
+                        2.0f * v.clapMod[(size_t)Voice::CT_EnvAmpStrength];
+                if (cm & Voice::clapBit(Voice::CT_EnvFilterStrength))
+                    envFStrengthMod +=
+                        2.0f * v.clapMod[(size_t)Voice::CT_EnvFilterStrength];
+                if (cm & Voice::clapBit(Voice::CT_EnvAuxStrength))
+                    envXStrengthMod +=
+                        2.0f * v.clapMod[(size_t)Voice::CT_EnvAuxStrength];
+                if (cm & Voice::clapBit(Voice::CT_EnvAmpTrig))
+                    envTrigMod[0] += v.clapMod[(size_t)Voice::CT_EnvAmpTrig];
+                if (cm & Voice::clapBit(Voice::CT_EnvFilterTrig))
+                    envTrigMod[1] +=
+                        v.clapMod[(size_t)Voice::CT_EnvFilterTrig];
+                if (cm & Voice::clapBit(Voice::CT_EnvAuxTrig))
+                    envTrigMod[2] += v.clapMod[(size_t)Voice::CT_EnvAuxTrig];
+                if (cm & Voice::clapBit(Voice::CT_SeqNotes))
+                    notesMod += 2.0f * v.clapMod[(size_t)Voice::CT_SeqNotes];
+                if (cm & Voice::clapBit(Voice::CT_SeqPitch))
+                    pitchMod += 2.0f * v.clapMod[(size_t)Voice::CT_SeqPitch];
+                if (cm & Voice::clapBit(Voice::CT_PlaitsDecay))
+                    plaitsDecayMod +=
+                        v.clapMod[(size_t)Voice::CT_PlaitsDecay];
+                if (cm & Voice::clapBit(Voice::CT_PlaitsLpgColour))
+                    plaitsLpgColourMod +=
+                        v.clapMod[(size_t)Voice::CT_PlaitsLpgColour];
+                if (cm & Voice::clapBit(Voice::CT_PlaitsLevel))
+                    plaitsLevelMod +=
+                        v.clapMod[(size_t)Voice::CT_PlaitsLevel];
+                if (cm & Voice::clapBit(Voice::CT_PlaitsFmAmount))
+                    plaitsFmAmountMod +=
+                        2.0f * v.clapMod[(size_t)Voice::CT_PlaitsFmAmount];
+                if (cm & Voice::clapBit(Voice::CT_PlaitsTimbreAmount))
+                    plaitsTimbreAmountMod +=
+                        2.0f * v.clapMod[(size_t)Voice::CT_PlaitsTimbreAmount];
+                if (cm & Voice::clapBit(Voice::CT_PlaitsMorphAmount))
+                    plaitsMorphAmountMod +=
+                        2.0f * v.clapMod[(size_t)Voice::CT_PlaitsMorphAmount];
+                if (cm & Voice::clapBit(Voice::CT_LfoRound))
+                    lfoRoundMod += v.clapMod[(size_t)Voice::CT_LfoRound];
+                if (cm & Voice::clapBit(Voice::CT_Lfo2Round))
+                    lfo2RoundMod += v.clapMod[(size_t)Voice::CT_Lfo2Round];
+                if (cm & Voice::clapBit(Voice::CT_SeqRange))
+                    seqRangeMod += v.clapMod[(size_t)Voice::CT_SeqRange];
+                if (cm & Voice::clapBit(Voice::CT_GlideTime))
+                    glideTimeMod +=
+                        2.0f * v.clapMod[(size_t)Voice::CT_GlideTime];
+                if (cm & Voice::clapBit(Voice::CT_Drive))
+                    driveMod += v.clapMod[(size_t)Voice::CT_Drive];
+            }
+#endif
 
             v.lfoRoundMod = lfoRoundMod;
             v.lfo2RoundMod = lfo2RoundMod;
+            v.lfoDelayModValue = lfoDelayMod;
+            v.lfoFadeModValue = lfoFadeMod;
+            v.lfoFadeOutModValue = lfoFadeOutMod;
+            v.lfo2DelayModValue = lfo2DelayMod;
+            v.lfo2FadeModValue = lfo2FadeMod;
+            v.lfo2FadeOutModValue = lfo2FadeOutMod;
+
+            const float lfoDelayModDelta =
+                7.5f * (lfoDelayMod - v.lastLfoDelayMod);
+            if (lfoDelayModDelta != 0.0f)
+            {
+                v.lfoDelayRemaining = juce::jlimit(
+                    0.0f, 7.5f, v.lfoDelayRemaining + lfoDelayModDelta);
+                v.lastLfoDelayMod = lfoDelayMod;
+            }
+            const float lfo2DelayModDelta =
+                7.5f * (lfo2DelayMod - v.lastLfo2DelayMod);
+            if (lfo2DelayModDelta != 0.0f)
+            {
+                v.lfo2DelayRemaining = juce::jlimit(
+                    0.0f, 7.5f, v.lfo2DelayRemaining + lfo2DelayModDelta);
+                v.lastLfo2DelayMod = lfo2DelayMod;
+            }
+
+            // Apply internal matrix Drive and CLAP drive modulation only when
+            // a per-voice drive offset is active; otherwise the shared global
+            // drive gain path stays in use.
+            const bool perVoiceDrive = driveMod != 0.0f;
+            if (perVoiceDrive && !v.perVoiceDriveActive)
+                v.clapDriveSmooth.setCurrentAndTargetValue(
+                    driveGainSmooth.getCurrentValue());
+            v.perVoiceDriveActive = perVoiceDrive;
+            if (perVoiceDrive)
+            {
+                const float effectiveDrive01 =
+                    juce::jlimit(0.0f, 1.0f, drive + driveMod);
+                v.clapDriveGain =
+                    juce::Decibels::decibelsToGain(effectiveDrive01 * 18.0f);
+                v.clapDriveSmooth.setTargetValue(v.clapDriveGain);
+            }
 
             if (lfoMono && vi == scopeVoiceIndex)
                 globalLfoRoundMod = lfoRoundMod;
@@ -4159,19 +5103,36 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             v.envFStrength = juce::jlimit(0.0f, 2.0f, 1.0f + envFStrengthMod);
             v.envXStrength = juce::jlimit(0.0f, 2.0f, 1.0f + envXStrengthMod);
 
-            applyEnvelopeParams(v.env, aA, aD, aS, aR,
-                                envAttackMod[0], envDecayMod[0],
-                                envSustainMod[0], envReleaseMod[0],
-                                v.appliedAmpEnvParams);
-            applyEnvelopeParams(v.filterEnv, fA, fD, fS, fR,
-                                envAttackMod[1], envDecayMod[1],
-                                envSustainMod[1], envReleaseMod[1],
-                                v.appliedFilterEnvParams);
-            applyEnvelopeParams(v.auxEnv, xA, xD, xS, xR,
-                                envAttackMod[2], envDecayMod[2],
-                                envSustainMod[2], envReleaseMod[2],
-                                v.appliedAuxEnvParams);
+            if (anyInternalEnvMod || restoreInternalEnvParams)
+            {
+                applyEnvelopeParams(v.env, aA, aD, aS, aR,
+                                    envAttackMod[0], envDecayMod[0],
+                                    envSustainMod[0], envReleaseMod[0],
+                                    v.appliedAmpEnvParams);
+                applyEnvelopeParams(v.filterEnv, fA, fD, fS, fR,
+                                    envAttackMod[1], envDecayMod[1],
+                                    envSustainMod[1], envReleaseMod[1],
+                                    v.appliedFilterEnvParams);
+                applyEnvelopeParams(v.auxEnv, xA, xD, xS, xR,
+                                    envAttackMod[2], envDecayMod[2],
+                                    envSustainMod[2], envReleaseMod[2],
+                                    v.appliedAuxEnvParams);
+            }
 
+            const bool runEnvTriggers =
+                anyInternalEnvTrigMod
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+                || (v.clapModMask
+                    & (Voice::clapBit(Voice::CT_EnvAmpTrig)
+                       | Voice::clapBit(Voice::CT_EnvFilterTrig)
+                       | Voice::clapBit(Voice::CT_EnvAuxTrig))) != 0
+#endif
+                ;
+
+            if (!runEnvTriggers)
+                v.envTrigActive = { false, false, false };
+
+            if (runEnvTriggers)
             for (int envIndex = 0; envIndex < 3; ++envIndex)
             {
                 const bool gate = envTrigMod[(size_t)envIndex] > 0.5f;
@@ -4306,6 +5267,23 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 0.0f, 1.0f,
                 color + (v.family == OscFamily::Braids ? colorMod : 0.0f));
 
+            if (v.family == OscFamily::Plaits)
+            {
+                v.plaitsDecayValue = juce::jlimit(
+                    0.0f, 1.0f, plaitsDecayBase + plaitsDecayMod);
+                v.plaitsLpgColourValue = juce::jlimit(
+                    0.0f, 1.0f, plaitsLpgColourBase + plaitsLpgColourMod);
+                v.plaitsLevelValue = juce::jlimit(
+                    0.0f, 1.0f, plaitsLevelBase + plaitsLevelMod);
+                v.plaitsFmAmountValue = juce::jlimit(
+                    -1.0f, 1.0f, plaitsFmAmountBase + plaitsFmAmountMod);
+                v.plaitsTimbreAmountValue = juce::jlimit(
+                    -1.0f, 1.0f, plaitsTimbreAmountBase + plaitsTimbreAmountMod);
+                v.plaitsMorphAmountValue = juce::jlimit(
+                    -1.0f, 1.0f, plaitsMorphAmountBase + plaitsMorphAmountMod);
+                v.plaitsFmSignalValue = juce::jlimit(-1.0f, 1.0f, fmMod);
+            }
+
             if (v.glideNote != v.glideTarget)
             {
                 v.glideNote += v.glideStep * (float)n;
@@ -4315,6 +5293,15 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     v.glideNote = v.glideTarget;
             }
 
+            float voiceTuningOctaves = tuningOctaves;
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+            if (v.clapMod[(size_t)Voice::CT_Tuning] != 0.0f)
+                voiceTuningOctaves = juce::jlimit(
+                    clapTuningRange.start, clapTuningRange.end,
+                    tuningOctaves
+                        + clapTuningWidth
+                              * v.clapMod[(size_t)Voice::CT_Tuning]);
+#endif
             // Bend Range is a per-voice mod target; 100 % amount spans the
             // full 0..12 semitone parameter range.
             const float voiceBendRange = juce::jlimit(
@@ -4324,8 +5311,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             v.plaitsPitchOffset = pitchMod * 24.0f;
             v.plaitsNote = juce::jlimit(
                 -24.0f, 151.99f,
-                v.glideNote + v.plaitsPitchOffset + pitchBendSemitones
-                + tuningOctaves * 12.0f
+                v.glideNote + v.plaitsPitchOffset + voiceTuningOctaves * 12.0f
+                + pitchBendSemitones
                 + v.unisonPos
                       * juce::jlimit(0.0f, 100.0f, detuneCents + detuneMod)
                       * 0.005f
@@ -4368,7 +5355,91 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             const float resonanceValue =
                 juce::jlimit(0.0f, 1.0f, resonance + resonanceMod);
 
-            float targetNoteNum = 12.0f * std::log2(effectiveCutoffHz / 440.0f)
+            float voiceEffectiveCutoffHz = effectiveCutoffHz;
+            bool perVoiceCutoff = false;
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+            if (clapCutoffParam != nullptr
+                && v.clapMod[(size_t)Voice::CT_Cutoff] != 0.0f)
+            {
+                perVoiceCutoff = true;
+                const float modNorm = juce::jlimit(
+                    0.0f, 1.0f,
+                    clapCutoffBaseNorm
+                        + v.clapMod[(size_t)Voice::CT_Cutoff]);
+
+                if (filterType == 6 || filterType == 7)
+                    voiceEffectiveCutoffHz =
+                        20.0f + 1980.0f * std::pow(modNorm, 2.044f);
+                else
+                    voiceEffectiveCutoffHz =
+                        clapCutoffParam->convertFrom0to1(modNorm);
+            }
+
+#endif
+
+            const bool perVoiceMakeup =
+                perVoiceCutoff || v.perVoiceDriveActive;
+            v.perVoiceMakeupActive = perVoiceMakeup;
+            if (perVoiceMakeup)
+            {
+                const float filterDrive01 =
+                    juce::jlimit(0.0f, 1.0f, drive + driveMod);
+                const int filterKey =
+                    activeFilterType * 16 + activeFilterSubtype;
+
+                if (filterKey != v.makeupFilterKey
+                    || filterDrive01 != v.makeupDrive
+                    || voiceEffectiveCutoffHz != v.makeupCutoffHz
+                    || resonanceValue != v.makeupResonance)
+                {
+                    float makeupValue = 0.0f;
+                    bool cacheHit = false;
+
+                    for (int c = 0; c < makeupCacheCount; ++c)
+                    {
+                        const auto& entry = makeupCache[(size_t)c];
+
+                        if (entry.filterKey == filterKey
+                            && entry.drive == filterDrive01
+                            && entry.cutoffHz == voiceEffectiveCutoffHz
+                            && entry.resonance == resonanceValue)
+                        {
+                            makeupValue = entry.value;
+                            cacheHit = true;
+                            break;
+                        }
+                    }
+
+                    if (!cacheHit)
+                    {
+                        makeupValue = filterMakeupFor(
+                            activeType, activeFilterSubtype, filterDrive01,
+                            voiceEffectiveCutoffHz, resonanceValue);
+
+                        if (makeupCacheCount
+                            < (int)makeupCache.size())
+                            makeupCache[(size_t)makeupCacheCount++] = {
+                                filterKey, filterDrive01,
+                                voiceEffectiveCutoffHz, resonanceValue,
+                                makeupValue
+                            };
+                    }
+
+                    v.clapFilterMakeup = makeupValue;
+                    v.makeupFilterKey = filterKey;
+                    v.makeupDrive = filterDrive01;
+                    v.makeupCutoffHz = voiceEffectiveCutoffHz;
+                    v.makeupResonance = resonanceValue;
+                }
+            }
+
+            float cutoffNoteNum = baseCutoffNoteNum;
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+            if (perVoiceCutoff)
+                cutoffNoteNum =
+                    12.0f * std::log2(voiceEffectiveCutoffHz / 440.0f);
+#endif
+            float targetNoteNum = cutoffNoteNum
                                   + keytrack * (v.glideNote - 60.0f)
                                   + velocityToCutoff * v.velocity * 120.0f
                                   + filterEnvAmount * filterEnvValue * 120.0f
@@ -4432,17 +5503,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
         // Pack up to four lockstep voices into the four sst filter lanes when
         // they share identical coefficients. Otherwise the scalar path stays.
-        struct FilterPack
-        {
-            int members[4];
-            int memberCount;
-            bool valid;
-            sst::filters::QuadFilterUnitState state;
-        };
-
-        std::array<FilterPack, kMaxVoices> filterPacks;
         int filterPackCount = 0;
-        std::array<int, kMaxVoices> voicePackIndex{};
         voicePackIndex.fill(-1);
 
         static const bool filterPackDisabled =
@@ -4597,17 +5658,13 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         // group and replay the sample values in the per-sample phase. Voices
         // that steal mid-chunk fall back to live processing from the next
         // sample on.
-        std::array<int, kMaxVoices> ampEnvGroup{};
-        std::array<bool, kMaxVoices> ampEnvPrecomputed{};
-        std::array<std::array<float, filterChunk>, kMaxVoices> ampEnvValues;
-        std::array<std::array<bool, filterChunk>, kMaxVoices> ampEnvActive;
         ampEnvGroup.fill(-1);
         ampEnvPrecomputed.fill(false);
 
         if (!envSharingDisabled)
         {
-            std::array<int, kMaxVoices> groupLeader{};
-            std::array<int, kMaxVoices> groupSize{};
+            std::array<int, kMaxVoices> groupLeader;
+            std::array<int, kMaxVoices> groupSize;
             int groupCount = 0;
 
             for (int ai = 0; ai < chunkActiveCount; ++ai)
@@ -4671,12 +5728,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             }
         }
 
-        std::array<float, kMaxVoices> voiceEnv{};
-        std::array<float, kMaxVoices> voiceScopePre{};
-        std::array<float, kMaxVoices> voiceFilterInput{};
-        std::array<float, kMaxVoices> voiceFilteredSample{};
-        std::array<bool, kMaxVoices> voiceReady{};
-        std::array<bool, kMaxVoices> filteredByPack{};
+        const auto voiceMakeupFor = [&](int vi) -> float
+        {
+            const auto& mv = voices[(size_t)vi];
+            return mv.perVoiceMakeupActive ? mv.clapFilterMakeup
+                                           : filterMakeup;
+        };
 
         if (paraphonic)
         {
@@ -4759,6 +5816,34 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                     if (v.pendingNote >= 0)
                     {
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+                        if (v.clapNoteId >= 0
+                            && v.clapNoteId != v.pendingClapNoteId)
+                            queueClapNoteEnd(v, 0);
+
+                        v.clapNoteId = v.pendingClapNoteId;
+                        v.clapPort = v.pendingClapPort;
+                        v.clapChannel = v.pendingClapChannel;
+                        v.clapKey = v.pendingClapKey;
+                        v.setClapMods(v.pendingClapMod);
+                        v.pendingClapMod.fill(0.0f);
+                        v.pendingClapModMask = 0;
+                        v.clapDriveSmooth.setCurrentAndTargetValue(
+                            driveGainSmooth.getCurrentValue());
+                        if (v.clapMod[(size_t)Voice::CT_LfoDelay] != 0.0f)
+                            v.lfoDelayRemaining = juce::jlimit(
+                                0.0f, 7.5f,
+                                cachedParam.p_lfoDelay->load()
+                                    + 7.5f
+                                          * v.clapMod[(size_t)Voice::CT_LfoDelay]);
+                        if (v.clapMod[(size_t)Voice::CT_Lfo2Delay] != 0.0f)
+                            v.lfo2DelayRemaining = juce::jlimit(
+                                0.0f, 7.5f,
+                                cachedParam.p_lfo2Delay->load()
+                                    + 7.5f
+                                          * v.clapMod[(size_t)Voice::CT_Lfo2Delay]);
+                        v.pendingClapNoteId = -1;
+#endif
                         startVoiceNow(v, v.pendingNote, v.pendingVelocity, true,
                                       numSamples - (offset + i),
                                       v.pendingUnisonPos, -1,
@@ -4955,13 +6040,17 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                     if (filterPtr != nullptr)
                     {
+                        const float voiceDriveG =
+                            v.perVoiceDriveActive
+                                ? v.clapDriveSmooth.getNextValue()
+                                : driveG;
                         if (!v.filterNeedsCoeffs)
                         {
                             const auto runFilter =
-                                [&filterPtr, &v, driveG] (float x) -> float
+                                [&filterPtr, &v, voiceDriveG] (float x) -> float
                             {
                                 const __m128 y = filterPtr(
-                                    &v.filterState, _mm_set1_ps(x * driveG));
+                                    &v.filterState, _mm_set1_ps(x * voiceDriveG));
                                 alignas(16) float filtered[4];
                                 _mm_store_ps(filtered, y);
                                 return filtered[0];
@@ -4981,7 +6070,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                 filtered = runFilter(sample);
                             }
 
-                            sample = filtered * filterMakeup;
+                            sample = filtered * voiceMakeupFor(vi);
                         }
                         else
                         {
@@ -5067,6 +6156,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                 voiceEnv[(size_t)vi] = env;
                 voiceScopePre[(size_t)vi] = sample;
+                voiceDriveG[(size_t)vi] =
+                    v.perVoiceDriveActive
+                        ? v.clapDriveSmooth.getNextValue()
+                        : driveG;
 
                 if (testSine)
                     sample = testSignal;
@@ -5123,10 +6216,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         {
                             const int vi = pack.members[m];
                             float even = 0.0f, odd = 0.0f;
+                            const float voiceDrive =
+                                voiceDriveG[(size_t)vi];
                             voices[vi].filterOversampler.up(
                                 voiceFilterInput[(size_t)vi], even, odd);
-                            lanes[m] = odd * driveG;
-                            evenLanes[m] = even * driveG;
+                            lanes[m] = odd * voiceDrive;
+                            evenLanes[m] = even * voiceDrive;
                         }
 
                         // Same argument evaluation order as the scalar
@@ -5146,7 +6241,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                             auto& mv = voices[vi];
                             const float filtered = mv.filterOversampler.down(
                                 outA[m], outB[m]);
-                            float out = filtered * filterMakeup;
+                            float out = filtered * voiceMakeupFor(vi);
 
                             if (!std::isfinite(out))
                             {
@@ -5163,7 +6258,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     {
                         for (int m = 0; m < pack.memberCount; ++m)
                             lanes[m] = voiceFilterInput[(size_t)pack.members[m]]
-                                       * driveG;
+                                       * voiceDriveG[(size_t)pack.members[m]];
 
                         const __m128 y = filterPtr(
                             &pack.state, _mm_set_ps(lanes[3], lanes[2],
@@ -5174,7 +6269,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         {
                             const int vi = pack.members[m];
                             auto& mv = voices[vi];
-                            float out = outA[m] * filterMakeup;
+                            float out = outA[m] * voiceMakeupFor(vi);
 
                             if (!std::isfinite(out))
                             {
@@ -5202,11 +6297,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                     if (!v.filterNeedsCoeffs)
                     {
+                        const float voiceDrive = voiceDriveG[(size_t)vi];
                         const auto runFilter =
-                            [&filterPtr, &v, driveG] (float x) -> float
+                            [&filterPtr, &v, voiceDrive] (float x) -> float
                         {
                             const __m128 y =
-                                filterPtr(&v.filterState, _mm_set1_ps(x * driveG));
+                                filterPtr(&v.filterState, _mm_set1_ps(x * voiceDrive));
                             alignas(16) float filtered[4];
                             _mm_store_ps(filtered, y);
                             return filtered[0];
@@ -5226,7 +6322,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                             filtered = runFilter(sample);
                         }
 
-                        sample = filtered * filterMakeup;
+                        sample = filtered * voiceMakeupFor(vi);
                     }
                     else
                     {
@@ -5373,7 +6469,488 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     if (blockPeak > previousPeak)
         outputPeak.store(blockPeak, std::memory_order_relaxed);
+
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+    // Report CLAP NOTE_END once a voice has fully finished (including its
+    // release tail), so Bitwig can recycle per-note modulation voices.
+    for (auto& v : voices)
+    {
+        if (v.clapNoteId >= 0 && !v.active)
+        {
+            queueClapNoteEnd(v, (uint32_t)juce::jmax(0, numSamples - 1));
+            v.clapNoteId = -1;
+            v.clapKey = -1;
+            v.clapMod.fill(0.0f);
+            v.clapModMask = 0;
+            v.pendingClapMod.fill(0.0f);
+            v.pendingClapModMask = 0;
+        }
+    }
+#endif
 }
+
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+bool MacroSixAudioProcessor::supportsDirectEvent(uint16_t spaceId,
+                                                 uint16_t type)
+{
+    if (spaceId != CLAP_CORE_EVENT_SPACE_ID)
+        return false;
+
+    return type == CLAP_EVENT_NOTE_ON || type == CLAP_EVENT_NOTE_OFF
+           || type == CLAP_EVENT_NOTE_CHOKE || type == CLAP_EVENT_PARAM_MOD;
+}
+
+void MacroSixAudioProcessor::handleDirectEvent(const clap_event_header_t* event,
+                                               int sampleOffset)
+{
+    if (event == nullptr || event->space_id != CLAP_CORE_EVENT_SPACE_ID)
+        return;
+
+    if (clapInputEventCount >= kClapMaxInputEvents)
+        return;
+
+    ClapInputEvent e;
+    e.time = juce::jmax(0, (int)event->time - sampleOffset);
+
+    switch (event->type)
+    {
+    case CLAP_EVENT_NOTE_ON:
+    case CLAP_EVENT_NOTE_OFF:
+    case CLAP_EVENT_NOTE_CHOKE:
+    {
+        const auto* note = reinterpret_cast<const clap_event_note*>(event);
+        e.kind = event->type == CLAP_EVENT_NOTE_ON
+                     ? ClapInputEvent::Kind::NoteOn
+                     : (event->type == CLAP_EVENT_NOTE_OFF
+                            ? ClapInputEvent::Kind::NoteOff
+                            : ClapInputEvent::Kind::NoteChoke);
+        e.noteId = note->note_id;
+        e.port = note->port_index;
+        e.channel = note->channel;
+        e.key = note->key;
+        e.velocity = (float)note->velocity;
+        clapInputEvents[(size_t)clapInputEventCount++] = e;
+        break;
+    }
+    case CLAP_EVENT_PARAM_MOD:
+    {
+        const auto* mod = reinterpret_cast<const clap_event_param_mod*>(event);
+        e.kind = ClapInputEvent::Kind::ParamMod;
+        e.paramId = mod->param_id;
+        e.noteId = mod->note_id;
+        e.port = mod->port_index;
+        e.channel = mod->channel;
+        e.key = mod->key;
+        e.amount = mod->amount;
+        clapInputEvents[(size_t)clapInputEventCount++] = e;
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+void MacroSixAudioProcessor::processClapInputEvents()
+{
+    const int count = clapInputEventCount;
+    clapInputEventCount = 0;
+
+    for (int i = 0; i < count; ++i)
+    {
+        const auto e = clapInputEvents[(size_t)i];
+
+        if (e.kind == ClapInputEvent::Kind::NoteOn)
+        {
+            if (e.key < 0 || e.key >= 128)
+                continue;
+
+            keyHeld[(size_t)e.key] = true;
+            noteSustained[(size_t)e.key] = false;
+            seqRootNote = e.key;
+            pushClapKeyNote(e.key, e.noteId);
+            clapDebugLog("NOTE_ON key=" + juce::String(e.key)
+                         + " vel=" + juce::String(e.velocity, 3)
+                         + " noteId=" + juce::String(e.noteId)
+                         + " ch=" + juce::String(e.channel)
+                         + " port=" + juce::String(e.port));
+            startNote(e.key, e.velocity, e.noteId, e.channel, e.port);
+        }
+        else if (e.kind == ClapInputEvent::Kind::NoteOff
+                 || e.kind == ClapInputEvent::Kind::NoteChoke)
+        {
+            if (e.key < 0 || e.key >= 128)
+                continue;
+
+            int32_t releaseId = e.noteId;
+            if (releaseId >= 0)
+            {
+                popClapKeyNote(e.key, true, releaseId);
+            }
+            else
+            {
+                releaseId = popClapKeyNote(e.key);
+            }
+
+            keyHeld[(size_t)e.key] = clapKeyNoteCount[(size_t)e.key] > 0;
+            clapDebugLog((e.kind == ClapInputEvent::Kind::NoteOff ? "NOTE_OFF key="
+                                                                  : "NOTE_CHOKE key=")
+                         + juce::String(e.key)
+                         + " noteId=" + juce::String(e.noteId)
+                         + " resolved=" + juce::String(releaseId)
+                         + " ch=" + juce::String(e.channel));
+
+            if (releaseId >= 0)
+                releaseVoicesForNote(e.key, releaseId);
+            else
+                stopNote(e.key);
+        }
+        else if (e.kind == ClapInputEvent::Kind::ParamMod)
+        {
+            applyClapParamMod(e);
+        }
+    }
+}
+
+void MacroSixAudioProcessor::applyClapParamMod(const ClapInputEvent& e)
+{
+    const auto it = std::lower_bound(
+        clapTargetLookup.begin(), clapTargetLookup.end(), e.paramId,
+        [](const auto& entry, uint32_t id) { return entry.first < id; });
+
+    if (it == clapTargetLookup.end() || it->first != e.paramId)
+        return;
+
+    const int target = (int)it->second;
+
+    static constexpr const char* kTargetNames[Voice::kClapTargetCount] = {
+        "cutoff", "resonance", "drive",
+        "filterAttack", "filterDecay", "filterSustain", "filterRelease",
+        "ampAttack", "ampDecay", "ampSustain", "ampRelease",
+        "harmonics", "timbre", "color", "morph", "noiseLevel", "noiseTilt",
+        "tuning", "fineTuning", "detune", "voiceAmp", "pan",
+        "lfoRate", "lfoDelay", "lfoFade", "lfoFadeOut",
+        "lfo2Rate", "lfo2Delay", "lfo2Fade", "lfo2FadeOut",
+        "bendRange", "oscFm", "oscTriggerGate", "envAmpStrength",
+        "envFilterStrength", "envAuxStrength", "envAmpTrig",
+        "envFilterTrig", "envAuxTrig", "seqNotes", "seqPitch",
+        "plaitsDecay", "plaitsLpgColour", "plaitsLevel",
+        "plaitsFmAmount", "plaitsTimbreAmount", "plaitsMorphAmount",
+        "auxAttack", "auxDecay", "auxSustain", "auxRelease",
+        "lfoRound", "lfo2Round", "seqRange", "glideTime"
+    };
+
+    const float amount = (float)e.amount;
+    int matchedVoices = 0;
+
+    if (e.noteId >= 0)
+    {
+        updatePendingClapMod(e.noteId, target, amount);
+
+        for (auto& v : voices)
+        {
+            const bool matchesActive = v.clapNoteId == e.noteId;
+            const bool matchesPending = v.stealing
+                                        && v.pendingClapNoteId == e.noteId;
+
+            if (matchesActive)
+            {
+                ++matchedVoices;
+                v.setClapMod(target, amount);
+            }
+
+            if (matchesPending)
+                v.setPendingClapMod(target, amount);
+        }
+
+        if (clapDebugModChanged(e.paramId, e.noteId, e.key, amount))
+            clapDebugLog("PARAM_MOD "
+                         + juce::String(kTargetNames[target])
+                         + " noteId=" + juce::String(e.noteId)
+                         + " key=" + juce::String(e.key)
+                         + " ch=" + juce::String(e.channel)
+                         + " amount=" + juce::String(amount, 5)
+                         + " matched=" + juce::String(matchedVoices));
+        return;
+    }
+
+    // Monophonic / wildcard modulation: applies to matching voices and to
+    // voices started later. Bitwig already folds monophonic modulation into
+    // polyphonic amounts, so note-addressed events simply overwrite this.
+    clapGlobalMods[(size_t)target] = amount;
+
+    for (auto& v : voices)
+    {
+        const bool keyMatch =
+            e.key < 0 || (v.clapKey == e.key
+                          && (e.channel < 0 || v.clapChannel == e.channel));
+        const bool pendingKeyMatch =
+            e.key < 0
+            || (v.pendingClapKey == e.key
+                && (e.channel < 0 || v.pendingClapChannel == e.channel));
+
+        if (keyMatch)
+        {
+            v.setClapMod(target, amount);
+            ++matchedVoices;
+        }
+
+        if (v.stealing && pendingKeyMatch)
+            v.setPendingClapMod(target, amount);
+    }
+
+    if (clapDebugModChanged(e.paramId, e.noteId, e.key, amount))
+        clapDebugLog("PARAM_MOD "
+                     + juce::String(kTargetNames[target])
+                     + " noteId=" + juce::String(e.noteId)
+                     + " key=" + juce::String(e.key)
+                     + " ch=" + juce::String(e.channel)
+                     + " amount=" + juce::String(amount, 5)
+                     + " matched=" + juce::String(matchedVoices));
+}
+
+static inline uint32_t clapPendingHash(int32_t noteId) noexcept
+{
+    uint32_t x = (uint32_t)noteId;
+    x ^= x >> 16;
+    x *= 0x7feb352dU;
+    x ^= x >> 15;
+    return x & 127u;
+}
+
+int MacroSixAudioProcessor::findPendingClapSlot(int32_t noteId)
+{
+    if (noteId < 0)
+        return -1;
+
+    const uint32_t h = clapPendingHash(noteId);
+    const int cached = (int)clapPendingLookup[h];
+
+    if (cached >= 0 && cached < kClapPendingModSlots
+        && clapPendingMods[(size_t)cached].noteId == noteId)
+        return cached;
+
+    for (int i = 0; i < kClapPendingModSlots; ++i)
+    {
+        if (clapPendingMods[(size_t)i].noteId == noteId)
+        {
+            clapPendingLookup[h] = (int16_t)i;
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+int MacroSixAudioProcessor::createPendingClapSlot(int32_t noteId)
+{
+    const int idx = clapPendingModNext;
+    auto& evicted = clapPendingMods[(size_t)idx];
+
+    if (evicted.noteId >= 0)
+    {
+        const uint32_t eh = clapPendingHash(evicted.noteId);
+        if ((int)clapPendingLookup[eh] == idx)
+            clapPendingLookup[eh] = -1;
+    }
+
+    clapPendingModNext = (clapPendingModNext + 1) % kClapPendingModSlots;
+    evicted = ClapPendingMod{};
+    evicted.noteId = noteId;
+    clapPendingLookup[clapPendingHash(noteId)] = (int16_t)idx;
+    return idx;
+}
+
+bool MacroSixAudioProcessor::lookupPendingClapMod(
+    int32_t noteId,
+    std::array<float, Voice::kClapTargetCount>& mods)
+{
+    const int idx = findPendingClapSlot(noteId);
+
+    if (idx < 0)
+        return false;
+
+    mods = clapPendingMods[(size_t)idx].mods;
+    return true;
+}
+
+void MacroSixAudioProcessor::storePendingClapMod(
+    int32_t noteId,
+    const std::array<float, Voice::kClapTargetCount>& mods)
+{
+    if (noteId < 0)
+        return;
+
+    uint64_t modsMask = 0;
+
+    for (int i = 0; i < Voice::kClapTargetCount; ++i)
+        if (mods[(size_t)i] != 0.0f)
+            modsMask |= Voice::clapBit(i);
+
+    int idx = findPendingClapSlot(noteId);
+
+    if (idx < 0)
+        idx = createPendingClapSlot(noteId);
+
+    auto& slot = clapPendingMods[(size_t)idx];
+    slot.mods = mods;
+    slot.modsMask = modsMask;
+}
+
+void MacroSixAudioProcessor::updatePendingClapMod(int32_t noteId, int target,
+                                                  float amount)
+{
+    if (noteId < 0)
+        return;
+
+    int idx = findPendingClapSlot(noteId);
+
+    if (idx < 0)
+    {
+        idx = createPendingClapSlot(noteId);
+        auto& created = clapPendingMods[(size_t)idx];
+        created.mods = clapGlobalMods;
+        created.modsMask = 0;
+
+        for (int i = 0; i < Voice::kClapTargetCount; ++i)
+            if (clapGlobalMods[(size_t)i] != 0.0f)
+                created.modsMask |= Voice::clapBit(i);
+    }
+
+    clapPendingMods[(size_t)idx].setMod(target, amount);
+}
+
+void MacroSixAudioProcessor::pushClapKeyNote(int key, int32_t noteId)
+{
+    if (key < 0 || key >= 128)
+        return;
+
+    auto& count = clapKeyNoteCount[(size_t)key];
+    auto& head = clapKeyNoteHead[(size_t)key];
+    auto& ids = clapKeyNoteIds[(size_t)key];
+
+    if (count >= kClapKeyQueueLength)
+    {
+        head = (head + 1) % kClapKeyQueueLength;
+        --count;
+    }
+
+    ids[(size_t)((head + count) % kClapKeyQueueLength)] = noteId;
+    ++count;
+}
+
+int32_t MacroSixAudioProcessor::popClapKeyNote(int key, bool removeNoteId,
+                                               int32_t noteIdToRemove)
+{
+    if (key < 0 || key >= 128)
+        return -1;
+
+    auto& count = clapKeyNoteCount[(size_t)key];
+    auto& head = clapKeyNoteHead[(size_t)key];
+    auto& ids = clapKeyNoteIds[(size_t)key];
+
+    if (count <= 0)
+        return -1;
+
+    if (removeNoteId)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            const int idx = (head + i) % kClapKeyQueueLength;
+            if (ids[(size_t)idx] == noteIdToRemove)
+            {
+                for (int j = i; j + 1 < count; ++j)
+                {
+                    const int dst = (head + j) % kClapKeyQueueLength;
+                    const int src = (head + j + 1) % kClapKeyQueueLength;
+                    ids[(size_t)dst] = ids[(size_t)src];
+                }
+                --count;
+                return noteIdToRemove;
+            }
+        }
+        return noteIdToRemove;
+    }
+
+    const int32_t result = ids[(size_t)head];
+    head = (head + 1) % kClapKeyQueueLength;
+    --count;
+    return result;
+}
+
+void MacroSixAudioProcessor::clearClapKeyNotes()
+{
+    clapKeyNoteCount.fill(0);
+    clapKeyNoteHead.fill(0);
+}
+
+void MacroSixAudioProcessor::queueClapNoteEnd(const Voice& v, uint32_t time)
+{
+    if (v.clapNoteId < 0)
+        return;
+
+    const int key = v.clapKey >= 0 ? (int)v.clapKey : v.note;
+    if (key >= 0 && key < 128)
+        popClapKeyNote(key, true, v.clapNoteId);
+
+    for (int i = 0; i < clapEndedCount; ++i)
+        if (clapEndedNotes[(size_t)i].noteId == v.clapNoteId)
+            return;
+
+    if (clapEndedCount >= kClapMaxEndedNotes)
+        return;
+
+    ClapEndedNote ended;
+    ended.noteId = v.clapNoteId;
+    ended.port = v.clapPort;
+    ended.channel = v.clapChannel;
+    ended.key = v.clapKey >= 0 ? v.clapKey : (int16_t)v.note;
+    ended.time = time;
+    clapEndedNotes[(size_t)clapEndedCount++] = ended;
+}
+
+void MacroSixAudioProcessor::addOutboundEventsToQueue(
+    const clap_output_events* outEvents, const juce::MidiBuffer&,
+    int sampleOffset)
+{
+    if (outEvents == nullptr)
+        return;
+
+    for (int i = 0; i < clapEndedCount; ++i)
+    {
+        const auto& ended = clapEndedNotes[(size_t)i];
+        clap_event_note evt{};
+        evt.header.size = sizeof(clap_event_note);
+        evt.header.type = (uint16_t)CLAP_EVENT_NOTE_END;
+        evt.header.time = (uint32_t)juce::jmax(0, (int)ended.time + sampleOffset);
+        evt.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
+        evt.header.flags = 0;
+        evt.port_index = ended.port;
+        evt.channel = ended.channel;
+        evt.key = ended.key;
+        evt.note_id = ended.noteId;
+        evt.velocity = 0.0;
+        outEvents->try_push(outEvents,
+                            reinterpret_cast<const clap_event_header*>(&evt));
+    }
+
+    clapEndedCount = 0;
+}
+
+bool MacroSixAudioProcessor::voiceInfoGet(clap_voice_info* info)
+{
+    if (info == nullptr)
+        return false;
+
+    const int voiceCount =
+        cachedParam.p_voiceCount != nullptr
+            ? juce::jlimit(1, kMaxVoices, (int)cachedParam.p_voiceCount->load())
+            : 12;
+    info->voice_count = (uint32_t)voiceCount;
+    info->voice_capacity = (uint32_t)kMaxVoices;
+    info->flags = CLAP_VOICE_INFO_SUPPORTS_OVERLAPPING_NOTES;
+    return true;
+}
+#endif
 
 int MacroSixAudioProcessor::readScopeSamples(float* dest, int maxSamples) const
 {

@@ -473,6 +473,8 @@ int main(int argc, char** argv)
             // 0 = leave Init state, 1 = all 10 mod slots disabled,
             // 2 = all 10 enabled with amount 0 (loop cost without sound).
             int modMode;
+            // Optional tape saturation override; negative keeps the Init state.
+            float tapeSat = -1.0f;
         };
 
         const std::vector<BenchCase> cases = {
@@ -492,6 +494,8 @@ int main(int argc, char** argv)
               24, 8, 3, 0, modelcatalog::plaitsBase, false, 0 },
             { "24v unison8x3 Braids K35-OS FX",
               24, 8, 3, 0, 0, true, 0 },
+            { "24v unison8x3 Braids K35-OS FX tapeSat0",
+              24, 8, 3, 0, 0, true, 0, 0.0f },
         };
 
         const int totalBlocks =
@@ -521,6 +525,9 @@ int main(int argc, char** argv)
             setParam("masterFxEnabled", c.masterFx ? 1.0f : 0.0f);
             setParam("compEnabled", c.masterFx ? 1.0f : 0.0f);
             setParam("tapeEnabled", c.masterFx ? 1.0f : 0.0f);
+
+            if (c.tapeSat >= 0.0f)
+                setParam("tapeSaturation", c.tapeSat);
 
             if (c.modMode != 0)
             {

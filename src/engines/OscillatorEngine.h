@@ -13,6 +13,14 @@ struct OscParameters
     float harmonics = 0.5f;     // 0..1 (Plaits)
     float morph = 0.5f;         // 0..1 (Plaits)
     bool gate = false;
+    // Plaits-specific input shaping (see PlaitsEngine::renderBlock).
+    float fmSignal = 0.0f;          // -1..1 FM modulation signal
+    float decay = 0.5f;             // 0..1 internal decay time
+    float lpgColour = 1.0f;         // 0..1 LPG brightness (1 = transparent)
+    float level = 1.0f;             // 0..1 level/accent input
+    float fmAmount = 0.0f;          // -1..1 FM attenuverter
+    float timbreAmount = 0.0f;      // -1..1 timbre attenuverter
+    float morphAmount = 0.0f;       // -1..1 morph attenuverter
 };
 
 enum class OscTrigger

@@ -156,7 +156,7 @@ private:
     void showIrMenu();
     void closeBrowserPopups();
     void stepFilterType(int delta);
-    void loadPreset(const juce::File& file);
+    bool loadPreset(const juce::File& file);
     void applyPresetLoad(const juce::File& file, const juce::ValueTree& state,
                          int theme);
     void writePreset(const juce::File& file);

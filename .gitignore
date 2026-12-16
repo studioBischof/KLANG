@@ -4,6 +4,11 @@ out/
 .vs/
 CMakeUserPresets.json
 
+# CLAP prototype local build dirs and external dependency clone
+build-clap/
+build-vst/
+vendor/clap-juce-extensions/
+
 # IDE / OS
 *.user
 *.suo

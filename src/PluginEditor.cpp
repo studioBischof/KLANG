@@ -137,30 +137,223 @@ void removePerThemeStyleProperties(juce::ValueTree& state)
     for (int i = 0; i < 5; ++i)
     {
         const auto suffix = juce::String(i);
+        state.removeProperty("highlightColor" + suffix, nullptr);
         state.removeProperty("textBrightness" + suffix, nullptr);
         state.removeProperty("textTint" + suffix, nullptr);
         state.removeProperty("textSaturation" + suffix, nullptr);
+        state.removeProperty("backdropColor" + suffix, nullptr);
         state.removeProperty("backdropBrightness" + suffix, nullptr);
         state.removeProperty("backdropTint" + suffix, nullptr);
         state.removeProperty("backdropSaturation" + suffix, nullptr);
     }
 
     // Keys from before the settings were split per theme.
+    state.removeProperty("highlightColor", nullptr);
     state.removeProperty("textBrightness", nullptr);
     state.removeProperty("textTint", nullptr);
+    state.removeProperty("backdropColor", nullptr);
     state.removeProperty("backdropBrightness", nullptr);
     state.removeProperty("backdropTint", nullptr);
 }
 
+// Resolves the per-theme background colour. New files store the colour as an
+// RGB hex string; older files only carry the brightness/saturation/tint keys,
+// which are converted once with the previous HSB formula.
+juce::Colour resolveBackdropColour(const juce::ValueTree& state, int themeIndex)
+{
+    const auto suffix = juce::String(themeIndex);
+    const auto defaults = polytheme::themeStyleDefaults(themeIndex);
+    const auto fallback = polytheme::themeDefaultBackdropColour(themeIndex);
+    const auto get = [&state, &suffix](const char* name)
+    {
+        return state.getProperty(juce::String(name) + suffix);
+    };
+
+    const auto stored = get("backdropColor");
+
+    if (! stored.isVoid())
+        return polytheme::colourFromHexString(stored.toString(), fallback);
+
+    const auto legacyPercent = get("backdropBrightness");
+    const auto legacyTint = get("backdropTint");
+    const auto legacySaturation = get("backdropSaturation");
+
+    if (legacyPercent.isVoid() && legacyTint.isVoid()
+        && legacySaturation.isVoid())
+        return fallback;
+
+    double percent = defaults.backdropBrightness;
+    double tint = defaults.backdropTint;
+    double saturation = defaults.backdropSaturation;
+
+    if (! legacyPercent.isVoid())
+        percent = (double) legacyPercent;
+    if (! legacyTint.isVoid())
+        tint = (double) legacyTint;
+    if (! legacySaturation.isVoid())
+        saturation = (double) legacySaturation;
+
+    auto colour = polytheme::paletteFor(themeIndex).background;
+
+    if (tint >= 0.0)
+        colour = juce::Colour::fromHSV(
+            juce::jlimit(0.0f, 1.0f, (float) tint / 360.0f),
+            juce::jlimit(0.0f, 1.0f, (float) saturation / 100.0f),
+            colour.getBrightness(), colour.getAlpha());
+
+    const float targetValue = juce::jlimit(
+        0.0f, 1.0f,
+        (juce::jlimit(-100.0f, 100.0f, (float) percent) + 100.0f) / 200.0f);
+
+    return polytheme::setBackdropValue(colour, targetValue);
+}
+
 juce::String sanitizePresetFileName(const juce::String& raw)
 {
-    auto name = raw.trim();
+    // Characters allowed in manually entered preset/folder names. Names are
+    // kept XML-safe by JUCE's XML writer; '&' is explicitly supported and
+    // escaped as XML entity. All other special characters stay rejected by
+    // validatePresetNameInput() in the save/rename dialogs.
+    const auto isAllowed = [](juce::juce_wchar c)
+    {
+        return juce::CharacterFunctions::isLetterOrDigit(c)
+               || c == ' ' || c == '_' || c == '-' || c == '+'
+               || c == '&';
+    };
 
-    for (auto c : { '\\', '/', ':', '*', '?', '"', '<', '>', '|' })
-        name = name.replaceCharacter(c, '_');
+    juce::String name;
+    name.preallocateBytes(raw.getNumBytesAsUTF8());
 
-    name = name.trimCharactersAtStart(" .").substring(0, 96).trim();
+    for (int i = 0; i < raw.length(); ++i)
+        if (isAllowed(raw[i]))
+            name += raw.substring(i, i + 1);
+
+    name = name.trim().substring(0, 96).trim();
     return name.trimCharactersAtEnd(" .");
+}
+
+juce::String validatePresetNameInput(const juce::String& raw)
+{
+    const auto trimmed = raw.trim();
+
+    if (trimmed.isEmpty())
+        return "Name cannot be empty.";
+
+    if (trimmed.length() > 96)
+        return "Name is too long (maximum 96 characters).";
+
+    for (int i = 0; i < trimmed.length(); ++i)
+    {
+        const auto c = trimmed[i];
+
+        if (! (juce::CharacterFunctions::isLetterOrDigit(c)
+               || c == ' ' || c == '_' || c == '-' || c == '+'
+               || c == '&'))
+            return "Only letters, numbers, spaces, _ - + and & are allowed.";
+    }
+
+    return {};
+}
+
+// Preset files store the relative preset key in an XML attribute. JUCE's
+// XML writer escapes it correctly, but older preset files (for example
+// "High&Saw.xml") can contain a bare '&' that makes the document malformed.
+// Windows allows '&' (and other XML-safe punctuation) in file names, so parse
+// such legacy presets by escaping bare ampersands that are not already XML
+// character/entity references before retrying the parse.
+std::unique_ptr<juce::XmlElement> parsePresetXmlFile(const juce::File& file)
+{
+    if (! file.existsAsFile())
+        return {};
+
+    if (auto xml = juce::XmlDocument::parse(file))
+        return xml;
+
+    const auto text = file.loadFileAsString();
+
+    if (text.isEmpty())
+        return {};
+
+    juce::String repaired;
+    repaired.preallocateBytes(text.getNumBytesAsUTF8() + 64);
+
+    const auto isAsciiDigit = [](juce::juce_wchar c)
+    {
+        return c >= '0' && c <= '9';
+    };
+    const auto isAsciiHexDigit = [](juce::juce_wchar c)
+    {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+               || (c >= 'A' && c <= 'F');
+    };
+
+    const int len = text.length();
+
+    for (int i = 0; i < len; ++i)
+    {
+        if (text[i] != '&')
+        {
+            repaired += text.substring(i, i + 1);
+            continue;
+        }
+
+        int semi = -1;
+        const int limit = juce::jmin(len, i + 16);
+
+        for (int j = i + 1; j < limit; ++j)
+        {
+            const auto c = text[j];
+
+            if (c == ';')
+            {
+                semi = j;
+                break;
+            }
+
+            if (! (isAsciiDigit(c) || (c >= 'a' && c <= 'z')
+                   || (c >= 'A' && c <= 'Z') || c == '#'))
+                break;
+        }
+
+        bool validEntity = false;
+
+        if (semi > i + 1)
+        {
+            const auto body = text.substring(i + 1, semi);
+
+            if (body == "amp" || body == "lt" || body == "gt"
+                || body == "quot" || body == "apos")
+            {
+                validEntity = true;
+            }
+            else if (body.startsWith("#x") || body.startsWith("#X"))
+            {
+                validEntity = body.length() > 2;
+                for (int k = 2; k < body.length() && validEntity; ++k)
+                    if (! isAsciiHexDigit(body[k]))
+                        validEntity = false;
+            }
+            else if (body.startsWith("#"))
+            {
+                validEntity = body.length() > 1;
+                for (int k = 1; k < body.length() && validEntity; ++k)
+                    if (! isAsciiDigit(body[k]))
+                        validEntity = false;
+            }
+        }
+
+        if (validEntity)
+        {
+            repaired += text.substring(i, semi - i + 1);
+            i = semi;
+        }
+        else
+        {
+            repaired += "&amp;";
+        }
+    }
+
+    return juce::XmlDocument::parse(repaired);
 }
 }
 
@@ -218,7 +411,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     titleLabel.onClick = [this] { toggleTheme(); };
     content.addAndMakeVisible(titleLabel);
 
-    subtitleLabel.setText("Mutable Instrument OSC+Surge Filter",
+    subtitleLabel.setText("MI OSCs+Surge Filter+FX",
                           juce::dontSendNotification);
     subtitleLabel.setFont(juce::Font(klangfont::options(designtokens::typography::subtitle)));
     subtitleLabel.setColour(juce::Label::textColourId, dimText);
@@ -945,8 +1138,15 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         if (index < 0)
             index = delta > 0 ? -1 : 0;
 
-        index = (index + delta + count) % count;
-        loadPreset(presetFiles[(size_t)index]);
+        // Skip unreadable presets instead of leaving the current preset
+        // selected forever.
+        for (int attempt = 0; attempt < count; ++attempt)
+        {
+            index = (index + delta + count) % count;
+
+            if (loadPreset(presetFiles[(size_t)index]))
+                return;
+        }
     };
 
     prevPresetButton.onClick = [stepPreset] { stepPreset(-1); };
@@ -1301,18 +1501,31 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             setTheme(currentTheme, false);
             guiStateDirty = true;
         };
-    settingsOverlay->onBackdropStyleChanged =
-        [this](float brightnessPercent, float saturationPercent, float tintHue)
+    settingsOverlay->onHighlightColorChanged =
+        [this](int red, int green, int blue)
         {
-            const auto percent =
-                juce::jlimit(-100.0f, 100.0f, brightnessPercent);
+            const auto themeSuffix = juce::String(currentTheme);
+            const juce::Colour colour((juce::uint8) red, (juce::uint8) green,
+                                      (juce::uint8) blue);
+            processor.apvts.state.setProperty(
+                "highlightColor" + themeSuffix,
+                polytheme::colourToHexString(colour), nullptr);
+            setTheme(currentTheme, false);
+            guiStateDirty = true;
+        };
+    settingsOverlay->onBackdropColorChanged =
+        [this](juce::Colour colour)
+        {
             const auto themeSuffix = juce::String(currentTheme);
             processor.apvts.state.setProperty(
-                "backdropBrightness" + themeSuffix, percent, nullptr);
-            processor.apvts.state.setProperty(
-                "backdropSaturation" + themeSuffix, saturationPercent, nullptr);
-            processor.apvts.state.setProperty("backdropTint" + themeSuffix,
-                                              tintHue, nullptr);
+                "backdropColor" + themeSuffix,
+                polytheme::colourToHexString(colour), nullptr);
+            processor.apvts.state.removeProperty(
+                "backdropBrightness" + themeSuffix, nullptr);
+            processor.apvts.state.removeProperty(
+                "backdropSaturation" + themeSuffix, nullptr);
+            processor.apvts.state.removeProperty(
+                "backdropTint" + themeSuffix, nullptr);
             setTheme(currentTheme, false);
             guiStateDirty = true;
         };
@@ -1322,8 +1535,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         // factory defaults the plugin ships with.
         const auto suffix = juce::String(currentTheme);
 
-        for (const char* name : { "textBrightness", "textSaturation",
-                                  "textTint", "backdropBrightness",
+        for (const char* name : { "highlightColor", "textBrightness",
+                                  "textSaturation", "textTint",
+                                  "backdropColor", "backdropBrightness",
                                   "backdropSaturation", "backdropTint",
                                   "monitorCurve", "monitorScan",
                                   "monitorGlow" })
@@ -1646,18 +1860,22 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
         return juce::String(name) + juce::String(currentTheme);
     };
 
+    const auto highlightDefault =
+        polytheme::themeDefaultHighlightColour(currentTheme);
+    const auto highlightHex = processor.apvts.state
+                                  .getProperty(themeKey("highlightColor"),
+                                               polytheme::colourToHexString(
+                                                   highlightDefault))
+                                  .toString();
+    polytheme::highlightColor = polytheme::colourFromHexString(
+        highlightHex, highlightDefault);
+
     const double textPercent = (double) processor.apvts.state.getProperty(
         themeKey("textBrightness"), defaults.textBrightness);
     const double textTint = (double) processor.apvts.state.getProperty(
         themeKey("textTint"), defaults.textTint);
     const double textSat = (double) processor.apvts.state.getProperty(
         themeKey("textSaturation"), defaults.textSaturation);
-    const double backdropPercent = (double) processor.apvts.state.getProperty(
-        themeKey("backdropBrightness"), defaults.backdropBrightness);
-    const double backdropTint = (double) processor.apvts.state.getProperty(
-        themeKey("backdropTint"), defaults.backdropTint);
-    const double backdropSat = (double) processor.apvts.state.getProperty(
-        themeKey("backdropSaturation"), defaults.backdropSaturation);
 
     polytheme::textBrightness =
         juce::jlimit(0.4f, 1.6f, (float) textPercent / 100.0f);
@@ -1666,15 +1884,16 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
                        : juce::jlimit(0.0f, 360.0f, (float) textTint);
     polytheme::textSaturation =
         juce::jlimit(0.0f, 1.0f, (float) textSat / 100.0f);
-    polytheme::backdropBrightness =
-        (juce::jlimit(-100.0f, 100.0f, (float) backdropPercent) + 100.0f)
-        / 200.0f;
+
+    const auto backdropColour =
+        resolveBackdropColour(processor.apvts.state, currentTheme);
+    polytheme::backdropColor = backdropColour.withAlpha(1.0f);
+    polytheme::backdropBrightness = backdropColour.getBrightness();
+    polytheme::backdropSaturation = backdropColour.getSaturation();
     polytheme::backdropTintHue =
-        backdropTint < 0.0
-            ? -1.0f
-            : juce::jlimit(0.0f, 360.0f, (float) backdropTint);
-    polytheme::backdropSaturation =
-        juce::jlimit(0.0f, 1.0f, (float) backdropSat / 100.0f);
+        backdropColour.getSaturation() > 0.0001f
+            ? backdropColour.getHue() * 360.0f
+            : -1.0f;
 
     polytheme::applyPalette(currentTheme);
 
@@ -1717,14 +1936,13 @@ void MacroSixEditor::applyTheme()
         styleComponentForTheme(*settingsOverlay);
         settingsOverlay->setState(currentTheme, numbersMode);
         const auto defaults = polytheme::themeStyleDefaults(currentTheme);
+        settingsOverlay->setHighlightColor(polytheme::highlightColor);
         settingsOverlay->setTextStyle(polytheme::textBrightness * 100.0f,
                                       polytheme::textSaturation * 100.0f,
                                       polytheme::textTintHue);
-        settingsOverlay->setBackdropStyle(
-            200.0f * polytheme::backdropBrightness - 100.0f,
-            (float) defaults.backdropBrightness,
-            polytheme::backdropSaturation * 100.0f,
-            polytheme::backdropTintHue);
+        settingsOverlay->setBackdropColor(
+            polytheme::backdropColor,
+            polytheme::themeDefaultBackdropColour(currentTheme));
         settingsOverlay->setMonitorState(monitorOn, monitorCurve, monitorScan,
                                          monitorGlow);
         settingsOverlay->repaint();
@@ -2715,7 +2933,7 @@ void MacroSixEditor::savePresetToFile(const juce::File& file)
 
 void MacroSixEditor::loadPresetFromFile(const juce::File& file)
 {
-    auto xml = juce::XmlDocument::parse(file);
+    auto xml = parsePresetXmlFile(file);
 
     if (xml == nullptr)
         return;
@@ -2865,14 +3083,17 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
                                          monitorGlow);
 }
 
-void MacroSixEditor::loadPreset(const juce::File& file)
+bool MacroSixEditor::loadPreset(const juce::File& file)
 {
-    auto xml = juce::XmlDocument::parse(file);
+    auto xml = parsePresetXmlFile(file);
 
     if (xml == nullptr)
-        return;
+        return false;
 
     auto state = juce::ValueTree::fromXml(*xml);
+
+    if (! state.isValid())
+        return false;
 
     // The theme belongs to the plugin state, not to presets. Presets saved by
     // older versions may still contain it, so drop it before loading and keep
@@ -2900,6 +3121,8 @@ void MacroSixEditor::loadPreset(const juce::File& file)
             safeThis->applyPresetLoad(file, state, theme);
             safeThis->processor.endPresetFadeOut();
         });
+
+    return true;
 }
 
 void MacroSixEditor::writePreset(const juce::File& file)
@@ -2980,6 +3203,10 @@ void MacroSixEditor::showSavePresetDialog()
     if (presetDialog == nullptr)
     {
         presetDialog = std::make_unique<PresetNameDialog>();
+        presetDialog->validateName = [](const juce::String& value)
+        {
+            return validatePresetNameInput(value);
+        };
         addChildComponent(*presetDialog);
     }
 
@@ -3320,6 +3547,10 @@ void MacroSixEditor::showPresetDialog(const juce::String& title,
     if (presetDialog == nullptr)
     {
         presetDialog = std::make_unique<PresetNameDialog>();
+        presetDialog->validateName = [](const juce::String& value)
+        {
+            return validatePresetNameInput(value);
+        };
         addChildComponent(*presetDialog);
     }
 
@@ -3726,8 +3957,9 @@ void MacroSixEditor::loadGuiState()
 
         if (legacyVideoSlot && i == polytheme::themeInverse)
         {
-            for (const char* name : { "textBrightness", "textSaturation",
-                                      "textTint", "backdropBrightness",
+            for (const char* name : { "highlightColor", "textBrightness",
+                                      "textSaturation", "textTint",
+                                      "backdropColor", "backdropBrightness",
                                       "backdropSaturation", "backdropTint",
                                       "monitorCurve", "monitorScan",
                                       "monitorGlow" })
@@ -3736,9 +3968,11 @@ void MacroSixEditor::loadGuiState()
             continue;
         }
 
+        apply("highlightColor" + suffix);
         apply("textBrightness" + suffix);
         apply("textSaturation" + suffix);
         apply("textTint" + suffix);
+        apply("backdropColor" + suffix);
         apply("backdropBrightness" + suffix);
         apply("backdropSaturation" + suffix);
         apply("backdropTint" + suffix);
@@ -3760,12 +3994,23 @@ void MacroSixEditor::saveGuiState()
     {
         return (double) processor.apvts.state.getProperty(key, fallback);
     };
+    auto readString = [this](const juce::String& key,
+                             const juce::String& fallback)
+    {
+        const auto value = processor.apvts.state.getProperty(key);
+        return value.isVoid() ? fallback : value.toString();
+    };
 
     for (int i = 0; i < polytheme::themeCount(); ++i)
     {
         const auto suffix = juce::String(i);
         const auto defaults = polytheme::themeStyleDefaults(i);
 
+        root->setProperty(
+            "highlightColor" + suffix,
+            readString("highlightColor" + suffix,
+                       polytheme::colourToHexString(
+                           polytheme::themeDefaultHighlightColour(i))));
         root->setProperty("textBrightness" + suffix,
                           read("textBrightness" + suffix,
                                defaults.textBrightness));
@@ -3774,14 +4019,10 @@ void MacroSixEditor::saveGuiState()
                                defaults.textSaturation));
         root->setProperty("textTint" + suffix,
                           read("textTint" + suffix, defaults.textTint));
-        root->setProperty("backdropBrightness" + suffix,
-                          read("backdropBrightness" + suffix,
-                               defaults.backdropBrightness));
-        root->setProperty("backdropSaturation" + suffix,
-                          read("backdropSaturation" + suffix,
-                               defaults.backdropSaturation));
-        root->setProperty("backdropTint" + suffix,
-                          read("backdropTint" + suffix, defaults.backdropTint));
+        root->setProperty(
+            "backdropColor" + suffix,
+            polytheme::colourToHexString(
+                resolveBackdropColour(processor.apvts.state, i)));
 
         root->setProperty("monitorCurve" + suffix,
                           read("monitorCurve" + suffix,

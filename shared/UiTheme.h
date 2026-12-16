@@ -290,6 +290,13 @@ inline juce::Colour text { 0xffe8ecf2 };
 inline juce::Colour dimText { 0xff8a919e };
 inline juce::Colour accent { 0xff6fd6c0 };
 inline juce::Colour outline { 0xff3a3f4a };
+// Base highlight colour (captions, active controls, meters). Stored per theme;
+// the factory defaults reproduce each theme's previous effective accent. Tint
+// applies to text/lines/fills, not to this highlight colour.
+inline juce::Colour highlightColor { 0xff84ffe5 };
+// Final page background colour (per theme). The BACKGROUND sliders edit its
+// HSB components; tint is no longer separate because COLOR determines hue.
+inline juce::Colour backdropColor { 0xff1b1d22 };
 inline int activeTheme = 0;
 inline bool atariLook = false;
 // The optional experimental video theme uses the inverse palette but replaces
@@ -460,6 +467,84 @@ inline ThemeStyleDefaults themeStyleDefaults(int index)
     }
 }
 
+inline juce::Colour themeDefaultHighlightColour(int index)
+{
+    const int selected = clampTheme(index);
+    const auto defaults = themeStyleDefaults(selected);
+    const auto palette = paletteFor(selected);
+    auto colour = palette.accent;
+
+    if (defaults.textTint >= 0.0)
+    {
+        const float saturation = juce::jlimit(
+            0.0f, 1.0f, (float) defaults.textSaturation / 100.0f);
+        float value = colour.getBrightness();
+
+        if (saturation > 0.0f && value < 0.06f)
+            value = 0.45f;
+
+        colour = juce::Colour::fromHSV(
+            juce::jlimit(0.0f, 1.0f, (float) defaults.textTint / 360.0f),
+            saturation, value, colour.getAlpha());
+    }
+
+    return colour.withMultipliedBrightness(
+        juce::jlimit(0.4f, 1.6f, (float) defaults.textBrightness / 100.0f));
+}
+
+inline juce::Colour themeDefaultBackdropColour(int index)
+{
+    const int selected = clampTheme(index);
+    const auto defaults = themeStyleDefaults(selected);
+    auto colour = paletteFor(selected).background;
+
+    if (defaults.backdropTint >= 0.0)
+        colour = juce::Colour::fromHSV(
+            juce::jlimit(0.0f, 1.0f, (float) defaults.backdropTint / 360.0f),
+            juce::jlimit(0.0f, 1.0f, (float) defaults.backdropSaturation / 100.0f),
+            colour.getBrightness(), colour.getAlpha());
+
+    const float targetValue = juce::jlimit(
+        0.0f, 1.0f, ((float) defaults.backdropBrightness + 100.0f) / 200.0f);
+
+    return setBackdropValue(colour, targetValue);
+}
+
+inline juce::String colourToHexString(juce::Colour colour)
+{
+    const auto hexByte = [](juce::uint8 value)
+    {
+        return juce::String::toHexString((int) value).paddedLeft('0', 2);
+    };
+
+    return hexByte(colour.getRed()) + hexByte(colour.getGreen())
+           + hexByte(colour.getBlue());
+}
+
+inline juce::Colour colourFromHexString(const juce::String& raw,
+                                        juce::Colour fallback)
+{
+    auto text = raw.trim().removeCharacters("#").trim();
+
+    if (text.length() == 8)
+        text = text.substring(2);
+
+    if (text.length() != 6)
+        return fallback;
+
+    for (int i = 0; i < text.length(); ++i)
+    {
+        const auto c = text[i];
+
+        if (! ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+               || (c >= 'A' && c <= 'F')))
+            return fallback;
+    }
+
+    const auto rgb = (juce::uint32) text.getHexValue32();
+    return juce::Colour(0xff000000u | (rgb & 0x00ffffffu));
+}
+
 inline void applyPalette(int index)
 {
     const int selected = clampTheme(index);
@@ -469,17 +554,19 @@ inline void applyPalette(int index)
     const int styling = stylingThemeIndex(selected);
     const auto p = paletteFor(selected);
     const float baseValue = juce::jmax(0.001f, p.background.getBrightness());
-    const float targetValue = juce::jlimit(0.0f, 1.0f, backdropBrightness);
     backdropBaseValue = baseValue;
-    background = setBackdropValue(stylizeBackdropTint(p.background),
-                                  targetValue);
+    // The background colour field already contains the exact RGB value; the
+    // BRIGHTNESS and SATURATION sliders edit its HSB components directly.
+    background = backdropColor.withAlpha(1.0f);
     // Fills belong to the text/line styling: knobs, combos and buttons share
     // the font/line tint and brightness so they do not stay at a fixed grey.
     panel = stylizeTextColour(p.panel);
     control = stylizeTextColour(p.control);
     text = stylizeTextColour(p.text);
     dimText = stylizeTextColour(p.dimText);
-    accent = stylizeTextColour(p.accent);
+    // Tint and Brightness style text, lines and fills, but the chosen
+    // highlight colour stays exactly as picked.
+    accent = highlightColor;
     outline = stylizeTextColour(p.outline);
     menuSurface = stylizeStrokeColour(p.control);
     activeTheme = styling;
