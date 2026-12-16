@@ -2811,9 +2811,12 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
         const auto leaf = full.fromFirstOccurrenceOf("/", false, false);
 
         if (family == OscFamily::Braids)
-            return leaf == "Harmonics" || leaf == "Morph";
+            return leaf == "Harmonics" || leaf == "Morph"
+                   || leaf == "Plaits Decay" || leaf == "LPG Colour"
+                   || leaf == "Level Accent" || leaf == "FM Att"
+                   || leaf == "Timbre Att" || leaf == "Morph Att";
 
-        return leaf == "Coarse" || leaf == "Color" || leaf == "FM";
+        return leaf == "Coarse" || leaf == "Color";
     };
 
     polyui::BrowserFolderNode tree;

@@ -63,7 +63,10 @@ data is never overwritten.
 - **Unified, grouped mod-matrix:** 77 destinations with a per-family mask,
   including envelope ADSR/trigger targets (`Env/Amp Atk` …), `Filter/Drive`
   and the LFO timing targets; Braids-only targets are `Osc/Coarse`,
-  `Osc/Color`, `Osc/FM`, Plaits-only are `Osc/Harmonics`, `Osc/Morph`.
+  `Osc/Color`, Plaits-only are `Osc/Harmonics`, `Osc/Morph`, `Osc/Plaits
+  Decay`, `Osc/LPG Colour`, `Osc/Level Accent`, `Osc/FM Att`, `Osc/Timbre Att`
+  and `Osc/Morph Att`. `Osc/FM` is shared: direct pitch offset on Braids and
+  the frequency-modulation input on Plaits (scaled by `Plaits FM Att`).
   The source list also offers `Ctrl/+1` (constant +1, a manual offset via
   Amount for host-only parameters such as Plaits Level / Accent). Menus sort
   alphabetically and new entries are appended, so existing presets keep their

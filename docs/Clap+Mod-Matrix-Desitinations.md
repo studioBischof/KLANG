@@ -179,7 +179,7 @@ is the authoritative list of CLAP polyphonic parameters.
   (monophonic) automation parameters. In CLAP they can additionally be
   modulated polyphonically per note/voice.
 - Some destinations only affect one oscillator family:
-  - **Braids-only:** `Osc/Coarse`, `Osc/Color`, Braids-specific FM pitch offset.
+  - **Braids-only:** `Osc/Coarse`, `Osc/Color`.
   - **Plaits-only:** `Osc/Harmonics`, `Osc/Morph`, `Osc/Plaits Decay`,
     `Osc/LPG Colour`, `Osc/Level Accent`, `Osc/FM Att`, `Osc/Timbre Att`,
     `Osc/Morph Att`.

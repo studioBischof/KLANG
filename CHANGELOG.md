@@ -18,6 +18,10 @@
   `1`, fully open white noise). The three dark/bright noise presets were
   mapped to cutoffs approximating their old colour: `Plaits/Inverse Klopper`
   `0.65`, `Braids/Floating + Wind` `0.75`, `Braids/Random Hold 2` `1.0`.
+  Two new Plaits demo presets showcase the extended controls:
+  `Plaits/Plaits Mod Controls` (Modal; `Ctrl/+1` offsets for Level / Accent,
+  Plaits Decay, Timbre Att and Morph Att) and `Plaits/Plaits FM Controls`
+  (2-Op FM; `Ctrl/+1` sets `Plaits FM Att`, LFO1 drives `Osc/FM`).
 - **Plaits one-shot modulation timing:** per-chunk matrix/CLAP modulation is
   now applied before the engine block is rendered, so Plaits Snare, Bass Drum
   and Hi-Hat latch the modulated `Osc/Level Accent` (and related Plaits input
@@ -31,6 +35,10 @@
   current `Documents/KLANG/Themes` files: `Dark_Standard.xml`, `Dark&Cold.xml`,
   `Inverse_Standard.xml` and `Inverse_Yellow.xml` (replacing the old
   `Dark_Orange.xml` / `Inverse_Orange.xml` entries).
+- **Mod-matrix family filtering:** the destination popup hides Plaits-only
+  targets while Braids is selected, and keeps `Osc/FM` available for Plaits
+  (it feeds the `Plaits FM Att` frequency-modulation input; on Braids the same
+  destination is the direct continuous pitch offset).
 - **Docs:** Manual and modulation-matrix reference updated to the Noise Filter
   cutoff and destination name `Osc/Noise Filter`; both Noise controls remain
   CLAP polyphonic host parameters `noiseLevel` and `noiseTilt`. Modulation
