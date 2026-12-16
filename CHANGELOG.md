@@ -2,8 +2,31 @@
 
 ## Unreleased
 
+### Theme / GUI
+
+- **Highlight Color and Background Color per theme:** The TEXT + LINES + FILLS group now starts with a HIGHLIGHT swatch/hex field and RGB/hex picker; Tint and Brightness recolour text, lines and fills but leave the highlight colour unchanged. The BACKGROUND group offers COLOR / BRIGHTNESS / TINT / SATURATION: COLOR uses the same swatch/hex picker, BRIGHTNESS/SATURATION/TINT edit the same HSB colour directly (TINT acts as a quick hue slider), and the previous Dark theme defaults are kept as the base. All values are stored per theme in `gui-state.json`.
+
+### Preset Browser
+
+- **XML-safe preset names and strict Save As validation:** legacy preset files with `&` in their name (such as `Braids/High&Saw.xml`) load again, previous/next skips unreadable presets instead of getting stuck, and the factory `High&Saw.xml` stores an escaped `preset` attribute. Save As, Rename Preset and Rename Folder allow letters, numbers, spaces, `_`, `-`, `+` and `&`, and reject other special characters with an inline dialog error.
+
 ### Modulation / Performance
 
+- **Matrix destinations for Filter Drive and LFO timing:** Filter/Drive, LFO/LFO1Delay, LFO/LFO1Fade, LFO/LFO1FadeOut, LFO/LFO2Delay, LFO/LFO2Fade, LFO/LFO2FadeOut are now internal modulation-matrix destinations and documented in the CLAP/mod-matrix reference.
+- **Performance:** Envelope modulation fast path skips log/exp range conversion when no envelope destination is modulated; per-voice drive/makeup paths are bypassed when unused. Larger heuristics: tape hysteresis and its 2× oversampling are skipped bit-exactly while saturation is bypassed, the 32K resampling ring lives on the heap outside the per-voice state, and exact 1:1/2:1 engine-to-host ratios use a resampler fast path.
+- **Modulation-matrix destination reference:** `docs/Clap+Mod-Matrix-Desitinations.md`
+  documents every destination in English (What / Effect / Use / Details) and is
+  staged with release artefacts and the shared VST3 folder. Internal jump
+  links use pure Markdown heading anchors (Obsidian-compatible).
+- **KLANG Manual:** `docs/KLANG-Manual.md` combines the oscillator-mode reference for all Braids and Plaits modes, the CLAP polyphonic-parameter
+  reference, all modulation-matrix destinations, detailed filter-class
+  characters and the Master FX chain guide (IR, M/S compressor, tape) with
+  practical settings to try; it is staged with release artefacts and the
+  shared VST3 folder. Internal jump links use pure Markdown heading anchors
+  (Obsidian-compatible).
+- **Project status and R4 plan:** `docs/current-status.md` documents the
+  current project state, branches and builds; `docs/r4-klangneutral-plan.md`
+  contains the implementation plan for the sound-neutral R4 optimization.
 - **Pitch Bend / Bend Range**: MIDI pitch-wheel messages from the
   host/controller now shift KLANG's pitch (smoothed). New parameter `Bend
   Range` (0–12 semitones, default 2) controls the direct pitch range; it sits

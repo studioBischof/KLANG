@@ -1,0 +1,162 @@
+# KLANG – aktueller Projektstand (16.12.2026)
+
+Dieses Dokument fasst den Gesamtstand der heutigen Arbeiten zusammen: Hauptbaum
+`KLANG`, CLAP-Worktree `KLANG-clap`, Doku, UI-Themes, Preset-Handling und
+Performance-Optimierungen. Basis-Commit vor diesem Stand: `0219057`.
+
+## 1. Bäume und Commits
+
+- **Hauptbaum:** `C:\Users\bjoern\Documents\OpenCode\KLANG` (Branch `main`)
+  - Enthält die produktiven VST3-/Standalone-Quellen, das Manual, die
+    Preset-/Theme-UI-Änderungen und die Planungsdokumente.
+  - Keine CLAP-Prototyp-Experimente im Hauptbaum.
+- **CLAP-Worktree:** `C:\Users\bjoern\Documents\OpenCode\KLANG-clap`
+  - Branch `clap-prototype` (von `0219057` abgezweigt).
+  - Enthält den CLAP-Prototyp mit polyphoner Modulation sowie die neuen
+    Performance-Optimierungen in `PluginProcessor`, `MasterFx` und
+    `RenderTest`.
+  - Teilt die Theme-/Preset-UI-Änderungen mit dem Hauptbaum.
+- **Nicht versioniert (extern/lokal):**
+  - `vendor/clap-juce-extensions/` (separater Git-Clone der
+    free-audio/clap-juce-extensions, lokal im Worktree; dort ist
+    `src/wrapper/clap-juce-wrapper.cpp` angepasst).
+  - Build-Ordner `build-clap/`, `build-vst/` (und `build/` im Hauptbaum).
+  - Patch-/Testnotizen unter `..\polyMutable\klang-clap-src\`, u. a.
+    `clap-prototype.patch`.
+
+## 2. Dokumentation
+
+- `docs/KLANG-Manual.md` – vollständiges kombiniertes Manual:
+  - OSC-Modes: Index aller 47 Braids- und 16 Plaits-Modes mit Sprunglinks und
+    je einem Eintrag **What / Effect / Use / Details**.
+  - CLAP-Parameterreferenz, Filterklassen mit Klangcharakter, Master-FX-Kette
+    (IR, M/S-Compressor, Tape inkl. Einstellungen) und alle 77
+    Modulationsmatrix-Ziele.
+  - Interne Sprunglinks sind reine Markdown-Überschriften-Anker (Obsidian-
+    kompatibel, prozentkodiert); keine HTML-`<a id>`-Anker mehr.
+- `docs/Clap+Mod-Matrix-Desitinations.md` – englische Referenz aller 77
+  Matrixziele (What / Effect / Use / Details) mit Sprungindex.
+- `docs/r4-klangneutral-plan.md` – detaillierter Arbeitsplan für „R4
+  klangneutral“ (Ausgangslage, Messwerte, Code-Stellen, Hebel P1–P5,
+  Test- und Abnahmekriterien) für eine neue Session.
+- Release-Staging in `CMakeLists.txt`: `KLANG-Manual.md` und
+  `Clap+Mod-Matrix-Desitinations.md` werden neben das VST3-Artefakt und in
+  den gemeinsamen `VST3`-Ordner kopiert; `VST3\KLANG-Manual.md` ist aktuell.
+
+## 3. Theme- und Settings-UI
+
+Dateien: `shared/UiTheme.h`, `shared/ui/PolyWidgets.h`, `src/PluginEditor.cpp`,
+`src/PluginEditor.h`.
+
+- **Per-Theme Highlight Color:**
+  - Erste Zeile unter **TEXT + LINES + FILLS** (Label `HIGHLIGHT`, Swatch +
+    Hex-Anzeige, Popup mit R/G/B-Reglern `0–255` und Hex-Feld `#RRGGBB`).
+  - **Tint, Saturation und Brightness beeinflussen die Highlight-Farbe nicht
+    mehr** – sie wirken nur auf die übrigen Flächen, Texte und Linien.
+  - Wachstums-/Reset-Defaults pro Theme: Dark `#84FFE5`, Terminal `#00FFD5`,
+    Atari `#000000`, Inverse `#FDFDFD` (entsprechen den bisherigen effektiven
+    Akzentfarben).
+- **Background:**
+  - Reihenfolge jetzt **COLOR / BRIGHTNESS / TINT / SATURATION**.
+  - `COLOR` nutzt denselben Farbwähler (Swatch/Hex + RGB/Hex-Popup) und
+    speichert die Background-Farbe pro Theme als `backdropColor0…3`.
+  - `BRIGHTNESS` und `SATURATION` bearbeiten direkt die HSB-Komponenten der
+    Background-Farbe; `TINT` bleibt als Schnellregler für den Farbton und ist
+    mit COLOR/Hex synchronisiert.
+  - Bisherige Theme-Standardhintergründe bleiben erhalten (Dark `#1B1D22`);
+    alte `backdropBrightness`/`backdropSaturation`/`backdropTint`-Werte werden
+    beim Laden automatisch in eine Farbe migriert.
+- **Reset Theme** entfernt auch `highlightColor*` und `backdropColor*`.
+- Presets speichern keine Theme-/GUI-Style-Properties (`removePerThemeStyleProperties`).
+- GUI-Settings-Schema in `PolyWidgets.h` auf Version 15 erhöht (Texte
+  `HIGHLIGHT`, `HIGHLIGHT COLOR`, `R/G/B`, `HEX`, `COLOR`).
+
+## 4. Preset-Browser und XML-Dateinamen
+
+- `presets/Braids/High&Saw.xml`: `preset`-Attribut korrekt als
+  `High&amp;Saw.xml` escaped; alle 32 Preset-XMLs sind valide.
+- `parsePresetXmlFile()` in `src/PluginEditor.cpp`: lädt auch alte, fehlerhafte
+  Preset-Dateien mit nacktem `&` im XML (bare Ampersands werden beim Parsen
+  reparaturweise escaped); JUCE schreibt neue Presets regulär XML-escaped.
+- `loadPreset()` liefert `bool`; Prev/Next überspringt nicht lesbare Presets
+  statt hängen zu bleiben.
+- Save-As-/Rename-Dialoge:
+  - Erlaubt: Buchstaben (inkl. Umlaute), Zahlen, Leerzeichen, `_`, `-`, `+`,
+    `&`.
+  - Andere Sonderzeichen werden mit Inline-Fehler im Dialog abgelehnt
+    (`PresetNameDialog::validateName` in `shared/ui/PresetDialog.h`);
+    `sanitizePresetFileName` nutzt dieselbe Whitelist.
+
+## 5. CLAP-Prototyp und Modulationsmatrix (Worktree)
+
+- Alle 77 internen Matrixziele mit stabilen IDs `0–76`; neue IDs `64–69` für
+  Plaits-Parameter, `70` = `Filter/Drive`, `71–76` = LFO1/2 Delay/Fade/
+  FadeOut.
+- Alle Matrixziele als Host-Parameter; in CLAP zusätzlich **55 polyphone
+  Targets** (`PER_NOTE_ID`, `PER_KEY`, `PER_CHANNEL`, `PER_PORT`), VST3 bleibt
+  global.
+- Interne/Zusätzliche Ziele: Voice Amp/Pan, Bend Range, Osc FM/Trigger,
+  Env-Strength/Trig, Seq Notes/Pitch, Plaits-Makros, `Filter/Drive`,
+  LFO-Delay/Fade/FadeOut; Voice-Amp/Pan jetzt auch in VST3.
+- Dokumentation: `docs/Clap+Mod-Matrix-Desitinations.md` und Manual-Abschnitt
+  „CLAP Polyphonic Host Parameters“.
+- Build-Option `KLANG_CLAP_PROTOTYPE` (Default `OFF`); CLAP-ID
+  `com.studiobischof.klang`.
+
+## 6. Performance-Stand
+
+Low-Risk-Punkte 1–5 (bereits umgesetzt, bit-exakt):
+
+- Envelope-Modulations-Fastpath (ADSR-Parameter-/Trigger-Aufrufe werden
+  blockweise übersprungen, wenn kein internes Env-Ziel aktiv ist).
+- Scratch-Arrays pro `processBlock` wiederverwendet, Zero-Initialisierungen
+  reduziert.
+- CLAP-Mod-Injektion nur bei gesetzten `clapModMask`-Bits; Envelope-Schleife
+  via `clapEnvModActive`; Pending-Lookup per Hash-Direktcache.
+- `baseCutoffNoteNum` pro Block gecacht, `log2` nur bei Per-Voice-Cutoff;
+  Makeup-Cache pro Voice/Chunk; Filterpack-/Coeff-Sharing optimiert.
+
+Größere Hebel (getestet):
+
+| Hebel | Status | Bemerkung |
+|---|---|---|
+| R1 Tape-Hysterese + 2× OS bei Saturation 0 überspringen | behalten | bit-exakt; 24v-FX sat0 ca. 2,1 ms → 1,68 ms min (~−21 %) |
+| R2 32K-Ringpuffer aus `Voice` auf Heap | behalten | bit-exakt; ca. 1–2 % |
+| R6 Resampler-Fastpath 1:1 / 2:1 | behalten | bit-exakt; ca. 1–2 % |
+| R3 Compressor linear statt dB-Roundtrip | verworfen | nur ~0,4 %, 1 LSB Abweichung |
+| R4 `filterChunk` 16 → 32 | verworfen | 10–13 % schneller, aber deutlich klangverändernd → zurück auf 16 |
+| R5 Braids 96 kHz → 48 kHz | nicht umgesetzt | zu invasiv (Pitch/Aliasing) |
+
+Benchmark-Fall `24v unison8x3 Braids K35-OS FX tapeSat0` ist in
+`src/RenderTest.cpp` ergänzt. Aktueller Stand: 24v noFX ca. 1,42 ms min, 24v FX
+ca. 2,08 ms min (Budget bei 48 kHz/512 Samples: 10,67 ms). Referenz-WAVs sind
+bit-exakt zu den Ausgangs-Hashes; Details, Messwerte und der nächste Ansatz
+stehen in `docs/r4-klangneutral-plan.md`.
+
+## 7. Builds, Tests und Deploy-Stände
+
+- Hauptbaum `KLANG_VST3` und `KLANGRender`: gebaut (Release). Shared VST3:
+  `..\VST3\KLANG.vst3`; Manual-Kopie `..\VST3\KLANG-Manual.md`.
+- Worktree `KLANG_CLAP`: gebaut (Release) und nach
+  `..\CLAP\KLANG.clap` sowie `%LOCALAPPDATA%\Programs\Common\CLAP\KLANG.clap`
+  kopiert (jeweils SHA-gleich mit dem Build-Artefakt).
+- Theme-Snapshots mit `KLANGRender --theme-snapshot` geprüft (Highlight-/
+  Background-Picker, Dark-Default, Settings-Overlay).
+- Alle 32 Preset-XMLs in beiden Bäumen valide; Factory-Zip enthält
+  `presets/Braids/High&Saw.xml` mit escaped `&amp;`.
+- `KLANGRender --bench 3 512` für Performance-Vergleiche genutzt (Maschine
+  bei `mean` unruhig; min/median und CPU-Cycles vergleichen).
+
+## 8. Offen / Nächste Schritte
+
+1. **R4 klangneutral:** Plan in `docs/r4-klangneutral-plan.md` umsetzen
+   (zuerst P1: Filterkoeffizienten über 16er-Chunk-Grenzen cachen, bit-exakt
+   testen).
+2. **CLAP-Prototyp später in `main` zusammenführen:** Die UI-/Preset-Fixes
+   sind in beiden Bäumen inhaltsgleich; der Worktree-Branch enthält zusätzlich
+   CLAP- und DSP-Performance-Änderungen. Merge/Rebase erst nach Freigabe.
+3. **Vendor-Anpassung dokumentieren:** Der lokale Patch in
+   `vendor/clap-juce-extensions` (`src/wrapper/clap-juce-wrapper.cpp`) ist
+   nicht Teil des KLANG-Repos und muss beim Setup erhalten bleiben.
+4. Keine Commits/Pushes ohne Freigabe (dieser Stand wurde mit ausdrücklicher
+   Freigabe des Nutzers committet).

@@ -291,6 +291,9 @@ public:
     }
 
     std::function<void(const juce::String& name, const juce::String& folderKey)> onAccept;
+    // Returns an empty string when the entered name is valid, otherwise the
+    // error text shown in the dialog (the dialog stays open).
+    std::function<juce::String(const juce::String& name)> validateName;
     std::function<void()> onCancel;
 
     void paint(juce::Graphics& g) override
@@ -410,6 +413,21 @@ private:
 
         if (hasName && value.isEmpty())
             return;
+
+        if (hasName && validateName != nullptr)
+        {
+            const auto error = validateName(value);
+
+            if (error.isNotEmpty())
+            {
+                message.setText(error, juce::dontSendNotification);
+                hasMessage = true;
+                message.setVisible(true);
+                resized();
+                repaint();
+                return;
+            }
+        }
 
         if (onAccept != nullptr)
             onAccept(value, hasFolder ? selectedFolderKey : juce::String());

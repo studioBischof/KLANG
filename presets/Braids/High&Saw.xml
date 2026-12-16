@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMETERS preset="High&Saw.xml">
+<PARAMETERS preset="High&amp;Saw.xml">
   <PARAM id="ampAttack" value="0.179999977350235"/>
   <PARAM id="ampDecay" value="1.0255622863769529"/>
   <PARAM id="ampRelease" value="2.360672235488892"/>

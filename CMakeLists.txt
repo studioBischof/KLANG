@@ -200,6 +200,23 @@ add_custom_command(TARGET KLANG_VST3 POST_BUILD
     COMMENT "Deploying KLANG.vst3 -> ${POLY_DEPLOY_VST3_DIR}"
     VERBATIM)
 
+# Ship the manual and the modulation-matrix reference with release artefacts.
+add_custom_command(TARGET KLANG_VST3 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/docs/Clap+Mod-Matrix-Desitinations.md"
+            "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/Clap+Mod-Matrix-Desitinations.md"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/docs/Clap+Mod-Matrix-Desitinations.md"
+            "${POLY_DEPLOY_VST3_DIR}/Clap+Mod-Matrix-Desitinations.md"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/docs/KLANG-Manual.md"
+            "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/KLANG-Manual.md"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/docs/KLANG-Manual.md"
+            "${POLY_DEPLOY_VST3_DIR}/KLANG-Manual.md"
+    COMMENT "Staging Clap+Mod-Matrix-Desitinations.md and KLANG-Manual.md with release artefacts"
+    VERBATIM)
+
 # Offline render harness: plays a note through the processor and writes a WAV.
 juce_add_console_app(KLANGRender
     PRODUCT_NAME "KLANGRender"

@@ -1,0 +1,1381 @@
+# KLANG — Modulation Matrix Destinations
+
+This document explains every destination available in the KLANG modulation
+matrix. Each entry follows the same structure:
+
+- **What** — what the destination changes.
+- **Effect** — how the sound reacts and which oscillator/filter section is affected.
+- **Use** — musical applications and why the destination is useful.
+- **Details** — optional notes about knob ranges, units, engine differences and
+  per-voice behaviour.
+
+## Modulation Matrix Destination Index
+
+Jump directly to any destination explanation:
+
+**Oscillator Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Osc/Coarse](#Osc%2FCoarse) | [Osc/Fine](#Osc%2FFine) | [Osc/Timbre](#Osc%2FTimbre) |
+| [Osc/Color](#Osc%2FColor) | [Osc/FM](#Osc%2FFM) | [Osc/Harmonics](#Osc%2FHarmonics) |
+| [Osc/Morph](#Osc%2FMorph) | [Osc/Noise](#Osc%2FNoise) | [Osc/Noise Tilt](#Osc%2FNoise%20Tilt) |
+| [Osc/Detune](#Osc%2FDetune) | [Osc/Trigger](#Osc%2FTrigger) | [Osc/Bend Range](#Osc%2FBend%20Range) |
+| [Osc/Plaits Decay](#Osc%2FPlaits%20Decay) | [Osc/LPG Colour](#Osc%2FLPG%20Colour) | [Osc/Level Accent](#Osc%2FLevel%20Accent) |
+| [Osc/FM Att](#Osc%2FFM%20Att) | [Osc/Timbre Att](#Osc%2FTimbre%20Att) | [Osc/Morph Att](#Osc%2FMorph%20Att) |
+
+**Filter Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Filter/Cutoff](#Filter%2FCutoff) | [Filter/Resonance](#Filter%2FResonance) | [Filter/Drive](#Filter%2FDrive) |
+
+**Envelope Source Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Env/Amp Strength](#Env%2FAmp%20Strength) | [Env/Filter Strength](#Env%2FFilter%20Strength) | [Env/Aux Strength](#Env%2FAux%20Strength) |
+
+**LFO Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [LFO/LFO1Rate](#LFO%2FLFO1Rate) | [LFO/LFO2Rate](#LFO%2FLFO2Rate) | [LFO/LFO1Shape](#LFO%2FLFO1Shape) |
+| [LFO/LFO2Shape](#LFO%2FLFO2Shape) | [LFO/LFO1Delay](#LFO%2FLFO1Delay) | [LFO/LFO1Fade](#LFO%2FLFO1Fade) |
+| [LFO/LFO1FadeOut](#LFO%2FLFO1FadeOut) | [LFO/LFO2Delay](#LFO%2FLFO2Delay) | [LFO/LFO2Fade](#LFO%2FLFO2Fade) |
+| [LFO/LFO2FadeOut](#LFO%2FLFO2FadeOut) |  |  |
+
+**Sequencer Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Seq/Notes](#Seq%2FNotes) | [Seq/Pitch](#Seq%2FPitch) | [Seq/Range](#Seq%2FRange) |
+| [Seq/Time](#Seq%2FTime) |  |  |
+
+**Amp Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Amp/Volume](#Amp%2FVolume) | [Amp/Pan](#Amp%2FPan) |  |
+
+**Matrix Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Matrix/MOD1Am](#Matrix%2FMOD1Am) | [Matrix/MOD2Am](#Matrix%2FMOD2Am) | [Matrix/MOD3Am](#Matrix%2FMOD3Am) |
+| [Matrix/MOD4Am](#Matrix%2FMOD4Am) | [Matrix/MOD5Am](#Matrix%2FMOD5Am) | [Matrix/MOD6Am](#Matrix%2FMOD6Am) |
+| [Matrix/MOD7Am](#Matrix%2FMOD7Am) | [Matrix/MOD8Am](#Matrix%2FMOD8Am) | [Matrix/MOD9Am](#Matrix%2FMOD9Am) |
+| [Matrix/MOD10Am](#Matrix%2FMOD10Am) |  |  |
+
+**Tape / Master FX Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Tape/Drive](#Tape%2FDrive) | [Tape/Sat](#Tape%2FSat) | [Tape/Bias](#Tape%2FBias) |
+| [Tape/In](#Tape%2FIn) | [Tape/Out](#Tape%2FOut) | [Tape/Wow Depth](#Tape%2FWow%20Depth) |
+| [Tape/Wow Rate](#Tape%2FWow%20Rate) | [Tape/Wow Var](#Tape%2FWow%20Var) | [Tape/Wow Drift](#Tape%2FWow%20Drift) |
+| [Tape/Flut Depth](#Tape%2FFlut%20Depth) | [Tape/Flut Rate](#Tape%2FFlut%20Rate) |  |
+
+**Envelope ADSR and Trigger Destinations**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [Env/Amp Atk](#Env%2FAmp%20Atk) | [Env/Amp Dec](#Env%2FAmp%20Dec) | [Env/Amp Sus](#Env%2FAmp%20Sus) |
+| [Env/Amp Rel](#Env%2FAmp%20Rel) | [Env/Amp Trig](#Env%2FAmp%20Trig) | [Env/Filter Atk](#Env%2FFilter%20Atk) |
+| [Env/Filter Dec](#Env%2FFilter%20Dec) | [Env/Filter Sus](#Env%2FFilter%20Sus) | [Env/Filter Rel](#Env%2FFilter%20Rel) |
+| [Env/Filter Trig](#Env%2FFilter%20Trig) | [Env/Aux Atk](#Env%2FAux%20Atk) | [Env/Aux Dec](#Env%2FAux%20Dec) |
+| [Env/Aux Sus](#Env%2FAux%20Sus) | [Env/Aux Rel](#Env%2FAux%20Rel) | [Env/Aux Trig](#Env%2FAux%20Trig) |
+
+**None**
+
+| Destination | Destination | Destination |
+|---|---|---|
+| [None](#None) |  |  |
+
+## CLAP Polyphonic Host Parameters
+
+All parameters below are exposed in the CLAP build with
+`CLAP_PARAM_IS_MODULATABLE` plus `PER_NOTE_ID`, `PER_KEY`, `PER_CHANNEL` and
+`PER_PORT` capability. In Bitwig they therefore appear as **per-voice /
+polyphonically modulatable** parameters and can receive note-addressed
+`CLAP_EVENT_PARAM_MOD` modulation. The same parameters are also available in
+VST3 as regular host parameters, but VST3 host modulation is global
+(monophonic); the per-voice/polyphonic path is CLAP-specific.
+
+| Section | Parameter ID | Host / UI Name |
+|---|---|---|
+| Filter | `cutoff` | [Cutoff](#Filter%2FCutoff) |
+| Filter | `resonance` | [Resonance](#Filter%2FResonance) |
+| Filter | `drive` | [Drive](#Filter%2FDrive) |
+| Filter | `filterAttack` | [Filter Attack](#Env%2FFilter%20Atk) |
+| Filter | `filterDecay` | [Filter Decay](#Env%2FFilter%20Dec) |
+| Filter | `filterSustain` | [Filter Sustain](#Env%2FFilter%20Sus) |
+| Filter | `filterRelease` | [Filter Release](#Env%2FFilter%20Rel) |
+| Amp / Pan | `voiceAmp` | [Voice Amp](#Amp%2FVolume) |
+| Amp / Pan | `pan` | [Pan](#Amp%2FPan) |
+| Oscillator | `harmonics` | [Harmonics](#Osc%2FHarmonics) |
+| Oscillator | `timbre` | [Timbre](#Osc%2FTimbre) |
+| Oscillator | `color` | [Color](#Osc%2FColor) |
+| Oscillator | `morph` | [Morph](#Osc%2FMorph) |
+| Oscillator | `noiseLevel` | [Noise Level](#Osc%2FNoise) |
+| Oscillator | `noiseTilt` | [Noise Tilt](#Osc%2FNoise%20Tilt) |
+| Oscillator | `tuning` | [Tuning](#Osc%2FCoarse) |
+| Oscillator | `fineTuning` | [Fine Tuning](#Osc%2FFine) |
+| Oscillator | `detune` | [Detune](#Osc%2FDetune) |
+| Oscillator | `bendRange` | [Bend Range](#Osc%2FBend%20Range) |
+| Oscillator | `oscFm` | [Osc FM](#Osc%2FFM) |
+| Oscillator | `oscTriggerGate` | [Osc Trigger](#Osc%2FTrigger) |
+| Oscillator | `plaitsDecay` | [Plaits Decay](#Osc%2FPlaits%20Decay) |
+| Oscillator | `plaitsLpgColour` | [Plaits LPG Colour](#Osc%2FLPG%20Colour) |
+| Oscillator | `plaitsLevel` | [Plaits Level / Accent](#Osc%2FLevel%20Accent) |
+| Oscillator | `plaitsFmAmount` | [Plaits FM Att](#Osc%2FFM%20Att) |
+| Oscillator | `plaitsTimbreAmount` | [Plaits Timbre Att](#Osc%2FTimbre%20Att) |
+| Oscillator | `plaitsMorphAmount` | [Plaits Morph Att](#Osc%2FMorph%20Att) |
+| Envelope | `ampAttack` | [Amp Attack](#Env%2FAmp%20Atk) |
+| Envelope | `ampDecay` | [Amp Decay](#Env%2FAmp%20Dec) |
+| Envelope | `ampSustain` | [Amp Sustain](#Env%2FAmp%20Sus) |
+| Envelope | `ampRelease` | [Amp Release](#Env%2FAmp%20Rel) |
+| Envelope | `auxAttack` | [Aux Attack](#Env%2FAux%20Atk) |
+| Envelope | `auxDecay` | [Aux Decay](#Env%2FAux%20Dec) |
+| Envelope | `auxSustain` | [Aux Sustain](#Env%2FAux%20Sus) |
+| Envelope | `auxRelease` | [Aux Release](#Env%2FAux%20Rel) |
+| Envelope | `envAmpStrength` | [Amp Strength](#Env%2FAmp%20Strength) |
+| Envelope | `envFilterStrength` | [Filter Strength](#Env%2FFilter%20Strength) |
+| Envelope | `envAuxStrength` | [Aux Strength](#Env%2FAux%20Strength) |
+| Envelope | `envAmpTrig` | [Amp Env Trig](#Env%2FAmp%20Trig) |
+| Envelope | `envFilterTrig` | [Filter Env Trig](#Env%2FFilter%20Trig) |
+| Envelope | `envAuxTrig` | [Aux Env Trig](#Env%2FAux%20Trig) |
+| LFO 1 | `lfoRate` | [LFO Rate](#LFO%2FLFO1Rate) |
+| LFO 1 | `lfoDelay` | [LFO Delay](#LFO%2FLFO1Delay) |
+| LFO 1 | `lfoFade` | [LFO Fade In](#LFO%2FLFO1Fade) |
+| LFO 1 | `lfoFadeOut` | [LFO Fade Out](#LFO%2FLFO1FadeOut) |
+| LFO 1 | `lfoRound` | [LFO Shape Rounding](#LFO%2FLFO1Shape) |
+| LFO 2 | `lfo2Rate` | [LFO2 Rate](#LFO%2FLFO2Rate) |
+| LFO 2 | `lfo2Delay` | [LFO2 Delay](#LFO%2FLFO2Delay) |
+| LFO 2 | `lfo2Fade` | [LFO2 Fade In](#LFO%2FLFO2Fade) |
+| LFO 2 | `lfo2FadeOut` | [LFO2 Fade Out](#LFO%2FLFO2FadeOut) |
+| LFO 2 | `lfo2Round` | [LFO2 Shape Rounding](#LFO%2FLFO2Shape) |
+| Sequencer | `seqRange` | [Sequencer Range](#Seq%2FRange) |
+| Sequencer | `glideTime` | [Glide Time](#Seq%2FTime) |
+| Sequencer | `seqNotes` | [Seq Notes](#Seq%2FNotes) |
+| Sequencer | `seqPitch` | [Seq Pitch](#Seq%2FPitch) |
+
+**Not polyphonic / not a CLAP per-voice target:** every parameter that is not
+listed in the table above stays a global host parameter. This includes all
+master/FX parameters (Tape, IR, compressor, Master Volume, Amp Volume, Pan
+Spread), matrix slot configuration (`Mod N Enabled` / `Source` / `Dest` /
+`Amount`), envelope mode and curve choices, filter type/subtype choices,
+oscillator model (`shape`), LFO sync/division/mode choices, sequencer step
+configuration, sync/free switches and preset/utility switches. The table above
+is the authoritative list of CLAP polyphonic parameters.
+
+## Conventions
+
+- Matrix sources usually produce a bipolar signal in the range `-1 … +1`.
+  The slot amount (`Mod 1 Amount` … `Mod 10 Amount`) scales that signal from
+  `-100 %` to `+100 %`; the resulting value is added to the destination's base
+  parameter value.
+- Many destinations exist as host parameters as well. In VST3 they are global
+  (monophonic) automation parameters. In CLAP they can additionally be
+  modulated polyphonically per note/voice.
+- Some destinations only affect one oscillator family:
+  - **Braids-only:** `Osc/Coarse`, `Osc/Color`, Braids-specific FM pitch offset.
+  - **Plaits-only:** `Osc/Harmonics`, `Osc/Morph`, `Osc/Plaits Decay`,
+    `Osc/LPG Colour`, `Osc/Level Accent`, `Osc/FM Att`, `Osc/Timbre Att`,
+    `Osc/Morph Att`.
+  - Destinations shared by both families are marked as such.
+- Unless noted otherwise, destination values are clamped to their valid range
+  after modulation, just like the corresponding panel controls.
+
+---
+
+## Oscillator Destinations
+
+---
+
+### Osc/Coarse
+
+> **What:** Shifts the coarse pitch of the Braids oscillator in quantised semitone steps.
+>
+> **Effect:** Adds a discrete pitch offset to the active Braids model before the
+> oscillator renders. It is not a continuous detune; it is intended for octave,
+> fifth, chord and interval jumps.
+>
+> **Use:** Sequence-like pitch patterns, octave jumps from an envelope or LFO,
+> random interval glitches, or speed-up/slow-down effects on Braids models.
+>
+> **Details:** Braids only. At a full `±100 %` matrix amount the range spans up
+> to `±48` semitones, quantised with `round()` in the engine's pitch units.
+
+---
+
+### Osc/Fine
+
+> **What:** Adds continuous fine pitch modulation in semitones.
+>
+> **Effect:** Smoothly bends the oscillator pitch up or down. Unlike
+> `Osc/Coarse`, the change is continuous and well suited to vibrato and pitch
+> envelopes.
+>
+> **Use:** Vibrato from an LFO, pitch envelopes from an envelope source,
+> aftertouch bend, detuned unison-like movement, or slow pitch drift.
+>
+> **Details:** Shared by Braids and Plaits. At `±100 %` the offset spans
+> approximately `±2` semitones.
+
+---
+
+### Osc/Timbre
+
+> **What:** Modulates the oscillator's timbre macro control.
+>
+> **Effect:** Moves the timbre parameter in normalized `0 … 1` space. On Braids
+> this changes the harmonic/waveform character of the selected model; on Plaits
+> it morphs the timbre axis of the selected engine.
+>
+> **Use:** Envelope-controlled brightness, LFO-driven timbral movement, velocity
+> or keytracked timbre, and evolving textures that stay musical because the
+> result is clamped to the valid range.
+>
+> **Details:** Shared by Braids and Plaits. The base `Timbre` parameter is
+> bipolar (`-1 … +1`) on the host and is converted to normalized `0 … 1`
+> internally before modulation is added.
+
+---
+
+### Osc/Color
+
+> **What:** Modulates the Braids color macro control.
+>
+> **Effect:** Changes the second timbre axis of Braids models, often affecting
+> waveform symmetry, harmonic balance or noise/edge character depending on the
+> model. The destination has no audible effect on Plaits.
+>
+> **Use:** Dynamic wave shaping on Braids, expressive sweeps with an envelope or
+> LFO, and contrasting timbres between soft and hard notes.
+>
+> **Details:** Braids only. Value range is normalized `0 … 1`.
+
+---
+
+### Osc/FM
+
+> **What:** Provides a frequency-modulation signal to the oscillator.
+>
+> **Effect:** On Braids it acts as a continuous pitch/FM offset (up to
+> `±60` semitones at full amount), producing vibrato, pitch sweeps, FM-like
+> sidebands and aggressive pitch modulation. On Plaits the signal is fed into
+> the engine's frequency-modulation input and is scaled by `Plaits FM Att`; the
+> result depends on the selected Plaits engine and can range from subtle vibrato
+> to bell-like or metallic FM colour.
+>
+> **Use:** Audio-rate or LFO-driven FM textures, pitch envelopes, Doppler-like
+> drops, metallic percussion and engine-specific FM character.
+>
+> **Details:** Shared by both families, but the response differs: Braids uses
+> the direct pitch-offset path; Plaits uses its `frequency` modulation input and
+> requires a non-zero `Plaits FM Att` attenuverter to scale the depth. The host
+> parameter `Osc FM` is bipolar (`-100 … +100`) and can be modulated in VST3 or
+> per voice in CLAP.
+
+---
+
+### Osc/Harmonics
+
+> **What:** Modulates the Plaits harmonics control.
+>
+> **Effect:** Moves the harmonics axis of the active Plaits engine. Depending on
+> the model this changes spectral richness, harmonic distribution or the
+> behaviour of the engine's internal parameters.
+>
+> **Use:** Envelope or LFO sweeps of a Plaits model's harmonic content, velocity
+> dependent brightness, and slowly evolving drone textures.
+>
+> **Details:** Plaits only. The host `Harmonics` parameter is bipolar and is
+> converted to normalized `0 … 1` before modulation.
+
+---
+
+### Osc/Morph
+
+> **What:** Modulates the Plaits morph control.
+>
+> **Effect:** Moves the morph axis of the active Plaits engine, changing the
+> model's waveform, body, vowel or noise character depending on the selected
+> engine.
+>
+> **Use:** Animated morphing pads, envelope-driven timbre transitions, LFO
+> movement in place of a fixed morph value, and expressive per-note variation.
+>
+> **Details:** Plaits only. Value range is normalized `0 … 1`.
+
+---
+
+### Osc/Noise
+
+> **What:** Modulates the noise mix level.
+>
+> **Effect:** Adds or removes noise from the oscillator mix. The noise level
+> control is normalized `0 … 1`; modulation can push it from silent to full
+> noise mix.
+>
+> **Use:** Breath-like attacks, percussive noise bursts synced to an envelope,
+> wind textures with an LFO, and dynamic noisy layers.
+>
+> **Details:** Shared by both families. The noise source is mixed after the
+> oscillator path and before the filter; the destination modulates the level
+> control, not the noise colour.
+
+---
+
+### Osc/Noise Tilt
+
+> **What:** Modulates the noise tilt/colour control.
+>
+> **Effect:** Shifts the noise spectrum between darker low-frequency content and
+> brighter high-frequency content around the 1 kHz centre, up to roughly
+> `±12 dB` tilt. With zero modulation the noise is spectrally balanced.
+>
+> **Use:** Moving a noise layer from rumble to hiss, matching noise colour to
+> note dynamics, and creating evolving wind/percussion textures.
+>
+> **Details:** Shared by both families. Range is bipolar `-1 … +1`; the matrix
+> adds a bipolar modulation value to that normalized range.
+
+---
+
+### Osc/Detune
+
+> **What:** Modulates the unison detune spread in cents.
+>
+> **Effect:** Changes how far apart the stacked unison voices are tuned. Higher
+> values produce a wider, beating, chorus-like stack; lower values collapse the
+> stack into a tighter sound.
+>
+> **Use:** Envelope- or LFO-controlled widening, subtle pitch drift on pads,
+> and per-note changes in unison character.
+>
+> **Details:** Shared by both families. The host `Detune` range is `0 … 100`
+> cents; a full matrix amount spans `±100` cents. Effective detune is still
+> controlled by the `Unison` voice count.
+
+---
+
+### Osc/Trigger
+
+> **What:** Triggers a modulation-driven oscillator retrigger when the
+> destination crosses its threshold.
+>
+> **Effect:** Uses a gate/threshold check on the accumulated destination value.
+> A rising edge fires the oscillator's modulation retrigger path: Braids strikes
+> the exciter and Plaits retriggers its internal trigger/gate handling. This is
+> edge-triggered, not a continuous pitch or timbre change.
+>
+> **Use:** Rhythmic retriggers from a sequencer or LFO, resets on note events
+> through modulation routing, and creative "second strike" effects from
+> envelopes or gates.
+>
+> **Details:** Shared by both families. The trigger threshold is `0.5`; a short
+> lockout prevents repeated triggers on the same edge. The host parameter is
+> `Osc Trigger` (`0 … 1`).
+
+---
+
+### Osc/Bend Range
+
+> **What:** Modulates the per-voice pitch-bend range.
+>
+> **Effect:** Changes how many semitones the pitch wheel travels for each
+> voice. The range is `0 … 12` semitones; a full matrix amount spans the full
+> 12-semitone range. Routing a source here lets a modulation source control how
+> far pitch bend can move that note.
+>
+> **Use:** Per-note expressive bend depth, automating bend sensitivity from an
+> envelope, and performance-oriented modulation setups.
+>
+> **Details:** Shared by both families. The host parameter `Bend Range` defaults
+> to `2` semitones and is also available as a CLAP polyphonic target.
+
+---
+
+### Osc/Plaits Decay
+
+> **What:** Modulates Plaits' internal decay time (`patch.decay`).
+>
+> **Effect:** Changes the decay of Plaits' internal engine envelopes and
+> exciter/resonator tails, such as string ringing, modal decay, drum tails and
+> other model-specific decay behaviour. It is independent of KLANG's amp and
+> filter ADSR envelopes.
+>
+> **Use:** Velocity- or key-dependent pluck length, short percussive clicks
+> versus long ringing tails, and evolving physical-model textures.
+>
+> **Details:** Plaits only. Normalized range `0 … 1`; the base host parameter
+> `Plaits Decay` defaults to `0.5`. Higher values produce longer internal decay.
+
+---
+
+### Osc/LPG Colour
+
+> **What:** Modulates the colour/brightness of Plaits' built-in low-pass gate
+> (`lpg_colour`).
+>
+> **Effect:** Controls how bright or dark the internal LPG response is. Lower
+> values produce a softer, darker, more filtered response; higher values pass
+> more high-frequency content and sound brighter. At `1.0` the LPG is
+> transparent.
+>
+> **Use:** Modulating the vintage/vactrol-like attack and decay brightness of
+> plucked, modal and percussion Plaits models; envelope-driven brightness
+> without relying solely on the main filter.
+>
+> **Details:** Plaits only. Range `0 … 1`; host parameter `Plaits LPG Colour`
+> defaults to `1.0` (transparent).
+
+---
+
+### Osc/Level Accent
+
+> **What:** Modulates Plaits' internal level/accent input (`modulations.level`).
+>
+> **Effect:** Changes how strongly Plaits' exciter and internal LPG are driven.
+> On models that use the patched level path, this acts as an accent control:
+> softer hits are darker and quieter, harder hits are brighter and more intense.
+> It is not just a final output volume control.
+>
+> **Use:** Velocity/accent dynamics on percussive and plucked models, expressive
+> per-note articulation, and dynamic variation between gentle and aggressive
+> strikes.
+>
+> **Details:** Plaits only. Range `0 … 1`; host parameter `Plaits Level / Accent`
+> defaults to `1.0`. The level input is only patched on percussive/string/modal
+> models where Plaits uses its internal gate path.
+
+---
+
+### Osc/FM Att
+
+> **What:** Bipolar attenuverter for Plaits' frequency-modulation amount
+> (`patch.frequency_modulation_amount`).
+>
+> **Effect:** Scales the FM modulation input of Plaits. `0` disables FM
+> modulation, positive values pass it at full/normal polarity, and negative
+> values invert it. It also participates in Plaits' engine-specific internal
+> modulation behaviour described by that patch parameter.
+>
+> **Use:** Dialling in subtle or extreme FM depth, inverting an envelope-driven
+> FM sweep per voice, and keeping FM modulation musical instead of always
+> running at full depth.
+>
+> **Details:** Plaits only. Range `-1 … +1`; host parameter `Plaits FM Att`
+> defaults to `0`. Works together with the `Osc/FM` source signal.
+
+---
+
+### Osc/Timbre Att
+
+> **What:** Bipolar attenuverter for Plaits' timbre-modulation amount
+> (`patch.timbre_modulation_amount`).
+>
+> **Effect:** Scales the timbre modulation input and engine-specific internal
+> timbre modulation amount of Plaits. Positive values apply it normally,
+> negative values invert it, and `0` leaves it neutral.
+>
+> **Use:** Controlling how strongly timbre modulation reacts, inverting
+> timbre envelopes, and using engine-specific modulation scaling (for example
+> envelope-shape related behaviour in certain Plaits engines).
+>
+> **Details:** Plaits only. Range `-1 … +1`; host parameter `Plaits Timbre Att`
+> defaults to `0`.
+
+---
+
+### Osc/Morph Att
+
+> **What:** Bipolar attenuverter for Plaits' morph-modulation amount
+> (`patch.morph_modulation_amount`).
+>
+> **Effect:** Scales the morph modulation input of Plaits. Positive values apply
+> it normally, negative values invert the movement, and `0` disables it.
+>
+> **Use:** Fine control of morph depth, opposite-direction morph sweeps on
+> different voices, and expressive modulation that stays within a useful range.
+>
+> **Details:** Plaits only. Range `-1 … +1`; host parameter `Plaits Morph Att`
+> defaults to `0`.
+
+---
+
+## Filter Destinations
+
+---
+
+### Filter/Cutoff
+
+> **What:** Modulates the filter cutoff frequency.
+>
+> **Effect:** Moves the cutoff across the filter's logarithmic frequency range.
+> Positive modulation opens the filter toward brighter settings, negative
+> modulation closes it toward darker settings. All filter types share this
+> destination.
+>
+> **Use:** Classic envelope filter sweeps, LFO wah effects, velocity/keytracked
+> brightness, per-note filter movement and dynamic tone shaping.
+>
+> **Details:** Shared by all filter types. Matrix modulation is applied in the
+> filter's semitone/octave pitch domain before coefficients are calculated; the
+> host `Cutoff` parameter covers `20 Hz … 20 kHz` with a log-style response.
+
+---
+
+### Filter/Resonance
+
+> **What:** Modulates the filter resonance.
+>
+> **Effect:** Changes the amount of feedback/emphasis around the cutoff. Higher
+> values emphasize the cutoff region; lower values make the filter more
+> neutral. The final value is clamped to `0 … 1`.
+>
+> **Use:** Envelope- or LFO-driven resonance peaks, acid-like filter movement,
+> and percussive emphasis that changes per note.
+>
+> **Details:** Shared by all filter types. Normalized range `0 … 1`; some filter
+> models map resonance differently internally, so the perceived character
+> depends on the selected filter type.
+
+---
+
+### Filter/Drive
+
+> **What:** Modulates the filter drive amount (`Drive`, `0 … 100 %`).
+>
+> **Effect:** Adjusts the pre-gain into the filter path and the associated
+> compensation/makeup. Higher drive pushes the filter input harder and changes
+> its saturation/edge character; lower drive keeps the signal cleaner. In CLAP
+> the drive gain is smoothed per voice, and the filter makeup is recalculated
+> for the effective per-voice cutoff and drive.
+>
+> **Use:** Host/DAW automation of filter drive, per-note drive changes in CLAP,
+> dynamic intensity from envelopes or velocity, and making the filter response
+> more or less aggressive over time.
+>
+> **Details:** Matrix destination `Filter/Drive`; host parameter `Drive`
+> (`0 … 100 %`); CLAP polyphonic target `drive`. Per-voice in poly mode; the
+> paraphonic filter path uses the global host drive.
+
+
+---
+
+## Envelope Source Destinations
+
+These destinations modulate the strength of the three envelope modulation
+sources (Amp, Filter, Aux) when they are used as matrix sources.
+---
+
+### Env/Amp Strength
+
+> **What:** Scales the amplitude of the Amp envelope modulation source.
+>
+> **Effect:** Changes how much the Amp envelope signal contributes when it is
+> selected as a matrix source. The effective source level is multiplied by
+> `1 + modulation` and clamped to `0 … 2`, so positive values increase the
+> modulation depth and negative values reduce it.
+>
+> **Use:** Dynamic modulation depths that depend on another source (for example
+> an LFO or aftertouch controlling how strongly the amp envelope modulates
+> timbre), or making an envelope source drop out in certain notes.
+>
+> **Details:** Host parameter `Amp Strength` is bipolar `-1 … +1` (an offset
+> around the neutral `0`); matrix and CLAP values are added to that offset.
+
+---
+
+### Env/Filter Strength
+
+> **What:** Scales the amplitude of the Filter envelope modulation source.
+>
+> **Effect:** Controls how strongly the Filter envelope contributes when it is
+> used as a matrix source. The source level is multiplied by `1 + modulation`
+> and clamped to `0 … 2`.
+>
+> **Use:** Modulating filter-envelope depth itself, e.g. reducing how much the
+> filter envelope modulates timbre on quiet notes or expanding it on sustained
+> notes.
+>
+> **Details:** Host parameter `Filter Strength`, bipolar `-1 … +1`.
+
+---
+
+### Env/Aux Strength
+
+> **What:** Scales the amplitude of the Aux envelope modulation source.
+>
+> **Effect:** Controls how strongly the Aux envelope contributes when it is
+> used as a matrix source. The source level is multiplied by `1 + modulation`
+> and clamped to `0 … 2`.
+>
+> **Use:** Independent dynamic control of the third envelope's modulation
+> intensity; useful for layered modulation where Aux should become more or less
+> important over time.
+>
+> **Details:** Host parameter `Aux Strength`, bipolar `-1 … +1`.
+
+---
+
+## LFO Destinations
+
+---
+
+### LFO/LFO1Rate
+
+> **What:** Modulates the LFO 1 rate.
+>
+> **Effect:** Moves the LFO 1 rate in its normalized parameter range. In free
+> mode this changes the cycle frequency continuously; in synced mode it shifts
+> the effective rate/division timing according to the LFO implementation.
+>
+> **Use:** Accelerating or slowing modulation, envelope-controlled vibrato/filter
+> movement, and rate modulation from a second LFO.
+>
+> **Details:** Host parameter `LFO Rate` spans `0.01 … 50 Hz` with a skewed
+> response centred near `1 Hz`. In mono mode the LFO rate is global; in poly mode
+> it follows the voice.
+
+---
+
+### LFO/LFO2Rate
+
+> **What:** Modulates the LFO 2 rate.
+>
+> **Effect:** Same as `LFO/LFO1Rate`, but for the second LFO.
+>
+> **Use:** Speeding up or slowing LFO 2 independently of LFO 1 for layered
+> modulation.
+>
+> **Details:** Host parameter `LFO2 Rate`; range matches LFO 1.
+
+---
+
+### LFO/LFO1Shape
+
+> **What:** Modulates LFO 1 shape rounding.
+>
+> **Effect:** Adjusts the rounding/edge softness of the selected LFO 1 waveform
+> where applicable (for example making pulse/triangle edges rounder or sharper).
+> It alters the shape characteristic rather than the rate or depth.
+>
+> **Use:** Evolving waveform character, soft versus hard-edged modulation, and
+> adding movement to otherwise static shapes.
+>
+> **Details:** Host parameter `LFO Shape Rounding` (`0 … 1`). The exact audible
+> effect depends on the selected LFO shape.
+
+---
+
+### LFO/LFO2Shape
+
+> **What:** Modulates LFO 2 shape rounding.
+>
+> **Effect:** Same shape-rounding behavior as `LFO/LFO1Shape`, applied to LFO 2.
+>
+> **Use:** Independent waveform character changes for the second LFO.
+>
+> **Details:** Host parameter `LFO2 Shape Rounding` (`0 … 1`).
+
+---
+
+### LFO/LFO1Delay
+
+> **What:** Sets the delay time before LFO 1 starts for a voice (`0 … 7.5 s`).
+>
+> **Effect:** After note-on, LFO 1 stays at its initial phase with zero fade
+> gain for the delay time. In polyphonic mode the delay runs per voice; in
+> mono-LFO mode it is shared globally.
+>
+> **Use:** Delaying vibrato or filter movement until after the attack, creating
+> staggered modulation across notes, and keeping the beginning of a note static
+> before modulation enters.
+>
+> **Details:** Matrix destination `LFO/LFO1Delay`; CLAP polyphonic target
+> `lfoDelay`; host parameter `LFO Delay` (`0 … 7.5 s`). Per-voice delay is
+> applied at note-on; matrix modulation shifts the remaining delay.
+
+---
+
+### LFO/LFO1Fade
+
+> **What:** Sets the fade-in time of LFO 1 (`0 … 7.5 s`).
+>
+> **Effect:** After the optional delay, the LFO 1 output fades in linearly from
+> zero to full depth over this time. In polyphonic mode the fade is calculated
+> per voice; in mono mode it is global.
+>
+> **Use:** Soft modulation entries that grow over a note, gradual vibrato or
+> filter opening, and per-note fade times controlled by velocity or CLAP
+> modulation.
+>
+> **Details:** Matrix destination `LFO/LFO1Fade`; CLAP polyphonic target
+> `lfoFade`; host parameter `LFO Fade In` (`0 … 7.5 s`).
+
+---
+
+### LFO/LFO1FadeOut
+
+> **What:** Sets the fade-out time of LFO 1 (`0 … 7.5 s`).
+>
+> **Effect:** Controls how quickly the LFO 1 output fades back toward zero when
+> the voice/release fade-out is triggered. In polyphonic mode it is evaluated
+> per voice; in mono mode it is global.
+>
+> **Use:** Smoothing the end of modulation, thinning out LFO movement as a note
+> decays, and avoiding abrupt modulation changes on release.
+>
+> **Details:** Matrix destination `LFO/LFO1FadeOut`; CLAP polyphonic target
+> `lfoFadeOut`; host parameter `LFO Fade Out` (`0 … 7.5 s`).
+
+---
+
+### LFO/LFO2Delay
+
+> **What:** Sets the delay time before LFO 2 starts for a voice (`0 … 7.5 s`).
+>
+> **Effect:** After note-on, LFO 2 waits for the delay time before its
+> fade-in/output begins. Polyphonic per voice; global in mono-LFO mode.
+>
+> **Use:** Offsetting the second LFO against LFO 1, delayed secondary movement,
+> and per-note stagger.
+>
+> **Details:** Matrix destination `LFO/LFO2Delay`; CLAP polyphonic target
+> `lfo2Delay`; host parameter `LFO2 Delay` (`0 … 7.5 s`). Per-voice delay is
+> applied at note-on; matrix modulation shifts the remaining delay.
+
+---
+
+### LFO/LFO2Fade
+
+> **What:** Sets the fade-in time of LFO 2 (`0 … 7.5 s`).
+>
+> **Effect:** Controls how gradually LFO 2 reaches full output after its
+> delay/departure. Polyphonic per voice; global in mono mode.
+>
+> **Use:** Slowly emerging second-layer modulation, e.g. delayed timbre or pan
+> movement.
+>
+> **Details:** Matrix destination `LFO/LFO2Fade`; CLAP polyphonic target
+> `lfo2Fade`; host parameter `LFO2 Fade In` (`0 … 7.5 s`).
+
+---
+
+### LFO/LFO2FadeOut
+
+> **What:** Sets the fade-out time of LFO 2 (`0 … 7.5 s`).
+>
+> **Effect:** Controls how quickly LFO 2 fades toward zero when its fade-out
+> path is triggered. Polyphonic per voice; global in mono mode.
+>
+> **Use:** Smoothly reducing secondary modulation over a note/release, avoiding
+> abrupt LFO cutoffs.
+>
+> **Details:** Matrix destination `LFO/LFO2FadeOut`; CLAP polyphonic target
+> `lfo2FadeOut`; host parameter `LFO2 Fade Out` (`0 … 7.5 s`).
+
+
+---
+
+## Sequencer Destinations
+
+---
+
+### Seq/Notes
+
+> **What:** Modulates the sequencer's note output offset.
+>
+> **Effect:** Adds a quantised note offset to the sequencer's effective note
+> values. The offset is quantised in semitone-like steps (up to 24 nominal
+> semitones at full amount) and is intended to transpose or shift sequenced
+> notes.
+>
+> **Use:** Sequence-like arpeggios, transposition over time, and running the
+> sequencer through changes in register from another modulation source.
+>
+> **Details:** Host parameter `Seq Notes` is bipolar `-1 … +1`. The sequencer
+> step values themselves remain unchanged; this destination offsets the note
+> selection.
+
+---
+
+### Seq/Pitch
+
+> **What:** Modulates the sequencer pitch offset.
+>
+> **Effect:** Adds a pitch offset in the sequencer's pitch path, producing
+> continuous semitone-based pitch movement up to roughly `±24` semitones at full
+> amount. Unlike `Seq/Notes`, this is the pitch-oriented offset path used by
+> pitch-sensitive sequences.
+>
+> **Use:** Pitch slides, sequence transposition, vibrato-like movement on
+> sequenced notes, and expressive bends.
+>
+> **Details:** Host parameter `Seq Pitch` is bipolar `-1 … +1`.
+
+---
+
+### Seq/Range
+
+> **What:** Modulates the sequencer range (number of active steps).
+>
+> **Effect:** Changes the effective sequence length/range used by the step
+> counter. The base range is `1 … 5` steps; the modulation value is applied as an
+> offset that can shorten or extend the sequence within the valid limits.
+>
+> **Use:** Poly-rhythmic pattern changes, sequencer run-length modulation from an
+> LFO or envelope, and evolving loop lengths.
+>
+> **Details:** Host parameter `Sequencer Range` spans `1 … 5`. Sequence timing
+> and note selection are global to the processor.
+
+---
+
+### Seq/Time
+
+> **What:** Modulates the glide/sequencer timing scale.
+>
+> **Effect:** Scales the portamento/sequencer time factor. Positive values
+> lengthen the effective time, negative values shorten it, and the final scale is
+> clamped to `0 … 2` times the base time.
+>
+> **Use:** Envelope- or LFO-controlled glide speed, faster portamento on short
+> notes and slower transitions on long ones, and rhythmic timing variation.
+>
+> **Details:** Host parameter `Glide Time` spans `0 … 2` seconds. The modulation
+> destination acts on the time scale rather than directly replacing the base
+> seconds value.
+
+---
+
+## Amp Destinations
+
+---
+
+### Amp/Volume
+
+> **What:** Modulates the per-voice amplitude level.
+>
+> **Effect:** Changes the gain of the voice's amp path. It is applied as a
+> per-voice gain multiplier before the final output, so it can create
+> note-dependent loudness swells, accents or attenuation without changing the
+> master volume.
+>
+> **Use:** Velocity-shaped accents, envelope-controlled swells, per-voice
+> ducking, and turning individual voices down in layered patches.
+>
+> **Details:** Host parameter `Voice Amp` has range `0 … 2` with `1.0` neutral.
+> In VST3 it is a global automation parameter; in CLAP it is additionally a
+> polyphonic per-voice target. The base value is mapped into the matrix
+> accumulator so host modulation and matrix modulation combine cleanly.
+
+---
+
+### Amp/Pan
+
+> **What:** Modulates the per-voice stereo pan position.
+>
+> **Effect:** Moves the voice left or right in the stereo field. `0` is centre,
+> negative values move left and positive values move right; combined with
+> `Pan Spread` and unison positioning it offsets the voice's pan.
+>
+> **Use:** Auto-panning, note-dependent stereo placement, animated width, and
+> per-voice panning from random or keytracked sources.
+>
+> **Details:** Host parameter `Pan` spans `-1 … +1` with `0` centre. In VST3 it
+> is global; in CLAP it can be applied per voice for true polyphonic pan
+> movement.
+
+---
+
+## Matrix Destinations
+
+---
+
+### Matrix/MOD1Am
+
+> **What:** Modulates the amount of modulation slot 1.
+>
+> **Effect:** Adds an offset to the effective amount of slot 1, allowing one
+> modulation slot to control how strongly another slot modulates its destination.
+>
+> **Use:** Hierarchical modulation (for example an envelope controlling the depth
+> of an LFO routing), complex evolving patches, and performance macros built
+> from matrix slots.
+>
+> **Details:** Corresponds to the host parameter `Mod 1 Amount` (`-100 … +100 %`).
+> Modulation is clamped to the valid amount range.
+
+---
+
+### Matrix/MOD2Am
+
+> **What:** Modulates the amount of modulation slot 2.
+>
+> **Effect:** Changes the effective amount of slot 2.
+>
+> **Use:** Cross-modulating slot depth, dynamic scaling of a second routing.
+>
+> **Details:** Host parameter `Mod 2 Amount`.
+
+---
+
+### Matrix/MOD3Am
+
+> **What:** Modulates the amount of modulation slot 3.
+>
+> **Effect:** Changes the effective amount of slot 3.
+>
+> **Use:** Dynamic depth control and complex cross-modulation.
+>
+> **Details:** Host parameter `Mod 3 Amount`.
+
+---
+
+### Matrix/MOD4Am
+
+> **What:** Modulates the amount of modulation slot 4.
+>
+> **Effect:** Changes the effective amount of slot 4.
+>
+> **Use:** Dynamic depth control and complex cross-modulation.
+>
+> **Details:** Host parameter `Mod 4 Amount`.
+
+---
+
+### Matrix/MOD5Am
+
+> **What:** Modulates the amount of modulation slot 5.
+>
+> **Effect:** Changes the effective amount of slot 5.
+>
+> **Use:** Dynamic depth control and complex cross-modulation.
+>
+> **Details:** Host parameter `Mod 5 Amount`.
+
+---
+
+### Matrix/MOD6Am
+
+> **What:** Modulates the amount of modulation slot 6.
+>
+> **Effect:** Changes the effective amount of slot 6.
+>
+> **Use:** Dynamic depth control and complex cross-modulation.
+>
+> **Details:** Host parameter `Mod 6 Amount`.
+
+---
+
+### Matrix/MOD7Am
+
+> **What:** Modulates the amount of modulation slot 7.
+>
+> **Effect:** Changes the effective amount of slot 7.
+>
+> **Use:** Dynamic depth control and complex cross-modulation.
+>
+> **Details:** Host parameter `Mod 7 Amount`.
+
+---
+
+### Matrix/MOD8Am
+
+> **What:** Modulates the amount of modulation slot 8.
+>
+> **Effect:** Changes the effective amount of slot 8.
+>
+> **Use:** Dynamic depth control and complex cross-modulation.
+>
+> **Details:** Host parameter `Mod 8 Amount`.
+
+---
+
+### Matrix/MOD9Am
+
+> **What:** Modulates the amount of modulation slot 9.
+>
+> **Effect:** Changes the effective amount of slot 9.
+>
+> **Use:** Dynamic depth control and complex cross-modulation.
+>
+> **Details:** Host parameter `Mod 9 Amount`.
+
+---
+
+### Matrix/MOD10Am
+
+> **What:** Modulates the amount of modulation slot 10.
+>
+> **Effect:** Changes the effective amount of slot 10.
+>
+> **Use:** Dynamic depth control and complex cross-modulation.
+>
+> **Details:** Host parameter `Mod 10 Amount`.
+
+---
+
+## Tape / Master FX Destinations
+
+These destinations affect the master tape stage. They are block-level/global
+effects rather than per-voice DSP, so their modulation is aggregated from the
+voice processing pass and applied to the master FX chain.
+---
+
+### Tape/Drive
+
+> **What:** Modulates tape drive.
+>
+> **Effect:** Changes the input drive into the tape saturation stage, increasing
+> compression and harmonic coloration as it rises.
+>
+> **Use:** Envelope- or LFO-driven tape crunch, dynamic saturation that intensifies
+> on sustained notes, and fading from clean to driven textures.
+>
+> **Details:** Host parameter `Tape Drive`. Tape stage must be enabled in Master FX.
+
+---
+
+### Tape/Sat
+
+> **What:** Modulates tape saturation amount.
+>
+> **Effect:** Changes the saturation/compression characteristic of the tape
+> model.
+>
+> **Use:** Dynamic harmonic density and animated tape warmth.
+>
+> **Details:** Host parameter `Tape Saturation`.
+
+---
+
+### Tape/Bias
+
+> **What:** Modulates tape bias.
+>
+> **Effect:** Shifts the bias point of the tape stage, changing the balance of
+> even/odd harmonics and the character of saturation.
+>
+> **Use:** Evolving coloration and subtle lo-fi movement.
+>
+> **Details:** Host parameter `Tape Bias`.
+
+---
+
+### Tape/In
+
+> **What:** Modulates tape input gain.
+>
+> **Effect:** Drives the tape stage harder or softer before processing.
+>
+> **Use:** Swells into saturation, dynamics-dependent tape character.
+>
+> **Details:** Host parameter `Tape Input Gain`.
+
+---
+
+### Tape/Out
+
+> **What:** Modulates tape output gain.
+>
+> **Effect:** Changes the level after the tape stage.
+>
+> **Use:** Compensating or animating the output level of driven tape passages.
+>
+> **Details:** Host parameter `Tape Output Gain`.
+
+---
+
+### Tape/Wow Depth
+
+> **What:** Modulates the depth of the tape wow pitch modulation.
+>
+> **Effect:** Changes how strongly the slow wow LFO bends pitch.
+>
+> **Use:** Increasing pitch instability over time, dynamic tape flutter, and
+> expression-like wobble.
+>
+> **Details:** Host parameter `Wow Depth`.
+
+---
+
+### Tape/Wow Rate
+
+> **What:** Modulates the wow rate.
+>
+> **Effect:** Speeds up or slows down the tape wow LFO.
+>
+> **Use:** Evolving wow speed and performance-controlled tape drift.
+>
+> **Details:** Host parameter `Wow Rate`.
+
+---
+
+### Tape/Wow Var
+
+> **What:** Modulates wow variance/randomness.
+>
+> **Effect:** Changes the amount of irregular variation in the wow movement.
+>
+> **Use:** Unstable tape-like pitch drift and organic movement.
+>
+> **Details:** Host parameter `Wow Variance`.
+
+---
+
+### Tape/Wow Drift
+
+> **What:** Modulates wow drift.
+>
+> **Effect:** Changes the slow drift component of the tape pitch movement.
+>
+> **Use:** Slow, evolving detuning and tape-start/stop-like character.
+>
+> **Details:** Host parameter `Wow Drift`.
+
+---
+
+### Tape/Flut Depth
+
+> **What:** Modulates tape flutter depth.
+>
+> **Effect:** Changes the intensity of the fast flutter pitch modulation.
+>
+> **Use:** Adding or removing fast shimmer/vibrato-like tape instability.
+>
+> **Details:** Host parameter `Flutter Depth`.
+
+---
+
+### Tape/Flut Rate
+
+> **What:** Modulates tape flutter rate.
+>
+> **Effect:** Changes the speed of the fast flutter LFO.
+>
+> **Use:** Evolving flutter character and rhythmic tape modulation.
+>
+> **Details:** Host parameter `Flutter Rate`.
+
+---
+
+## Envelope ADSR and Trigger Destinations
+
+Each of the three envelopes (Amp, Filter, Aux) exposes its attack, decay,
+sustain, release and trigger as separate matrix destinations. Attack, decay and
+release are time-modulated destinations; sustain is a level offset; trigger is
+a rising-edge gate.
+---
+
+### Env/Amp Atk
+
+> **What:** Modulates the Amp envelope attack time.
+>
+> **Effect:** Changes how quickly the Amp envelope rises. Positive contributions
+> typically lengthen the effective attack in the envelope's normalized time
+> range; negative contributions shorten it.
+>
+> **Use:** Slower or faster note onsets depending on velocity, modulation
+> sources or performance; percussive vs pad-like attacks per note.
+>
+> **Details:** Host parameter `Amp Attack` uses a logarithmic time range
+> (`~3.9 ms … 32 s`). Width family: Amp envelope.
+
+---
+
+### Env/Amp Dec
+
+> **What:** Modulates the Amp envelope decay time.
+>
+> **Effect:** Changes how quickly the Amp envelope falls from its peak to the
+> sustain level.
+>
+> **Use:** Dynamic pluck length, evolving amplitude gestures and per-note decay
+> variation.
+>
+> **Details:** Host parameter `Amp Decay`, same logarithmic time range.
+
+---
+
+### Env/Amp Sus
+
+> **What:** Modulates the Amp envelope sustain level.
+>
+> **Effect:** Raises or lowers the held level of the Amp envelope.
+>
+> **Use:** Expression via sustain amount, letting modulators change the held
+> loudness of a note.
+>
+> **Details:** Host parameter `Amp Sustain` (`0 … 100 %` normalized to `0 … 1`).
+
+---
+
+### Env/Amp Rel
+
+> **What:** Modulates the Amp envelope release time.
+>
+> **Effect:** Changes how long the Amp envelope takes to fade after note-off.
+>
+> **Use:** Longer or shorter release tails depending on modulation; per-note
+> ambience control.
+>
+> **Details:** Host parameter `Amp Release`, logarithmic time range.
+
+---
+
+### Env/Amp Trig
+
+> **What:** Gate/trigger input for the Amp envelope.
+>
+> **Effect:** When the accumulated value crosses the `0.5` threshold on a rising
+> edge, the Amp envelope retriggers (guarded by a short lockout and note-held
+> logic so it does not restart on an already released note).
+>
+> **Use:** Rhythmic amplitude retriggers from LFOs/sequencers, gated envelope
+> patterns and creative modulation-driven transients.
+>
+> **Details:** Host parameter `Amp Env Trig` (`0 … 1`). Edge-triggered.
+
+---
+
+### Env/Filter Atk
+
+> **What:** Modulates the Filter envelope attack time.
+>
+> **Effect:** Changes how quickly the Filter envelope opens over time; pair with
+> `Filter/Cutoff` or other destinations for classic filter movement.
+>
+> **Use:** Slower or faster filter swells, dynamic modulation shapes.
+>
+> **Details:** Host parameter `Filter Attack`, logarithmic time range.
+
+---
+
+### Env/Filter Dec
+
+> **What:** Modulates the Filter envelope decay time.
+>
+> **Effect:** Changes how quickly the Filter envelope falls toward sustain.
+>
+> **Use:** Pluck filter decays and evolving filter gestures.
+>
+> **Details:** Host parameter `Filter Decay`, logarithmic time range.
+
+---
+
+### Env/Filter Sus
+
+> **What:** Modulates the Filter envelope sustain level.
+>
+> **Effect:** Raises or lowers the held filter-envelope level.
+>
+> **Use:** Dynamic held brightness affecting whatever destinations use the
+> Filter envelope source.
+>
+> **Details:** Host parameter `Filter Sustain` (`0 … 100 %` normalized).
+
+---
+
+### Env/Filter Rel
+
+> **What:** Modulates the Filter envelope release time.
+>
+> **Effect:** Changes the filter-envelope fade time after note-off.
+>
+> **Use:** Long filter tails, dynamic release movement.
+>
+> **Details:** Host parameter `Filter Release`, logarithmic time range.
+
+---
+
+### Env/Filter Trig
+
+> **What:** Gate/trigger input for the Filter envelope.
+>
+> **Effect:** Rising-edge retrigger of the Filter envelope when the accumulated
+> value crosses `0.5`.
+>
+> **Use:** Rhythmic filter retriggers and modulation-driven filter movement.
+>
+> **Details:** Host parameter `Filter Env Trig` (`0 … 1`). Edge-triggered.
+
+---
+
+### Env/Aux Atk
+
+> **What:** Modulates the Aux envelope attack time.
+>
+> **Effect:** Changes how quickly the Aux envelope rises.
+>
+> **Use:** Slower/faster movement for whatever the Aux envelope modulates.
+>
+> **Details:** Host parameter `Aux Attack`, logarithmic time range.
+
+---
+
+### Env/Aux Dec
+
+> **What:** Modulates the Aux envelope decay time.
+>
+> **Effect:** Changes how quickly the Aux envelope falls toward sustain.
+>
+> **Use:** Dynamic decay shapes for auxiliary modulation.
+>
+> **Details:** Host parameter `Aux Decay`, logarithmic time range.
+
+---
+
+### Env/Aux Sus
+
+> **What:** Modulates the Aux envelope sustain level.
+>
+> **Effect:** Raises or lowers the held Aux-envelope level.
+>
+> **Use:** Dynamic modulation amount while held notes sustain.
+>
+> **Details:** Host parameter `Aux Sustain` (`0 … 100 %` normalized).
+
+---
+
+### Env/Aux Rel
+
+> **What:** Modulates the Aux envelope release time.
+>
+> **Effect:** Changes the Aux-envelope release after note-off.
+>
+> **Use:** Long release movement on auxiliary modulation targets.
+>
+> **Details:** Host parameter `Aux Release`, logarithmic time range.
+
+---
+
+### Env/Aux Trig
+
+> **What:** Gate/trigger input for the Aux envelope.
+>
+> **Effect:** Rising-edge retrigger of the Aux envelope when the accumulated
+> value crosses `0.5`.
+>
+> **Use:** Rhythmic retriggers of auxiliary modulation.
+>
+> **Details:** Host parameter `Aux Env Trig` (`0 … 1`). Edge-triggered.
+
+---
+
+### None
+
+> **What:** Disables the matrix slot destination.
+>
+> **Effect:** No destination is modulated. The slot's source and amount are
+> ignored.
+>
+> **Use:** Leaving unused matrix slots inactive or clearing a slot without
+> changing its source/amount settings.
+>
+> **Details:** Choice index `0`; always the first entry.

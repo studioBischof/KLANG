@@ -115,7 +115,12 @@ The VST3 build deploys to `../VST3/KLANG.vst3` after every build.
 - `docs/video-theme.md` — experimental video theme
 - `docs/font-option.md` — optional custom UI font
 - `docs/design-system.md` — layout and spacing rules
-- `docs/ui/crt-monitor.md` — CRT monitor effect (GPU postprocess, CPU fallback)
+- `docs/ui/crt-monitor.md` - CRT monitor effect (GPU postprocess, CPU fallback)
+- `docs/Clap+Mod-Matrix-Desitinations.md` - English reference for all modulation-matrix destinations
+- `docs/KLANG-Manual.md` - combined manual: all Braids/Plaits oscillator modes, CLAP polyphonic parameters, filter classes, master FX chain and modulation-matrix destinations
+- `docs/current-status.md` - current project state (CLAP worktree, UI themes, preset XML, performance, builds)
+- `docs/r4-klangneutral-plan.md` - implementation plan for sound-neutral R4 optimization
+- Release builds stage both `KLANG-Manual.md` and `Clap+Mod-Matrix-Desitinations.md` next to the VST3 artefact and in the shared `VST3` folder.
 
 ## Credits
 
