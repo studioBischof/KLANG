@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KLANG VERSION 1.4.0 LANGUAGES C CXX)
+project(KLANG VERSION 1.5.0 LANGUAGES C CXX)
 
 # Experimental looping video background ("Video" theme). Off by default:
 # see docs/video-theme.md. Enabling it requires the packed frame blob from
@@ -21,9 +21,10 @@ option(KLANG_CRT_GPU "Enable the GPU CRT postprocess path" ON)
 # default because the resulting binary then requires an AVX2-capable CPU.
 option(KLANG_AVX2 "Build Release with /arch:AVX2 on MSVC x64" OFF)
 
-# Experimental CLAP prototype with per-voice polyphonic modulation.
-# Off by default; the existing VST3/Standalone build is unchanged.
-option(KLANG_CLAP_PROTOTYPE "Build the CLAP prototype (polyphonic modulation)" OFF)
+# CLAP build with per-voice polyphonic modulation. Off by default; the
+# release CLAP artefact is built with this ON in a separate build directory.
+# The default VST3/Standalone build is unchanged.
+option(KLANG_CLAP_PROTOTYPE "Build the CLAP (polyphonic modulation)" OFF)
 
 # Shared UI code. KLANG ships one plain copy under shared/; the sibling
 # polyMutable/shared folder is only a development fallback.

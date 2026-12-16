@@ -1,19 +1,31 @@
 # KLANG
 
 **Dual macro oscillator instrument** — Braids and Plaits DSP in one plugin,
-with Surge filter models and a master FX chain with early reflections IR, M/S compressor and tape saturation...
+with Surge filter models and a master FX chain with early reflections IR, M/S
+compressor and tape saturation. Ships as **VST3** and as **CLAP** with
+per-voice polyphonic modulation.
 
 
 KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
 live behind one oscillator interface; the MACRO OSC section switches between
 them.
 
-- **Status:** 1.4.0
+- **Status:** 1.5.0
 - **VST3 code:** `Klng` — CID `ABCDEF019182FAEB426A726E4B6C6E67`
 - **Bundle ID:** `com.studiobischof.klang`
 - **Data folder:** `Documents/KLANG` (presets, UI layouts, GUI state)
 
 ![KLANG editor](docs/screenshot-dark.png)
+
+## Download
+
+Latest release: **KLANG 1.5.0** — [`KLANG-1.5.0-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
+contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
+the manual. Unzip the VST3 into your VST3 folder
+(e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
+folder (e.g. `%LOCALAPPDATA%\Programs\Common\CLAP`). Factory presets and
+themes are installed into `Documents/KLANG` on first start; existing user
+data is never overwritten.
 
 ## Features
 
@@ -30,12 +42,27 @@ them.
 - **Polyphony & unison:** up to 24 voices with round-robin allocation and
   current/retrigger voice stealing; unison stacks up to the voice count with
   spread, detune and equal-power panning; glide/legato and voice hold/latch.
+  MIDI pitch bend with a dedicated **BEND RANGE** knob (0–12 semitones,
+  default 2).
+- **CLAP with polyphonic modulation:** the CLAP build exposes all 77
+  modulation-matrix destinations as host parameters — 55 of them per-voice
+  (`PER_NOTE_ID`, `PER_KEY`, `PER_CHANNEL`, `PER_PORT`), so modulators from
+  the host can modulate individual voices. The VST3 build keeps the same
+  matrix global. See `docs/KLANG-Manual.md`, section "CLAP Polyphonic Host
+  Parameters".
+- **Performance:** sound-neutral (bit-exact) R4 optimizations — shared LFO
+  evaluation across lockstep voices, envelope-modulation fast path, tape
+  and resampler fast paths; around 10–20 % less CPU in 24-voice unison
+  benchmarks (48 kHz/512 samples). Details: `docs/r4-klangneutral-plan.md`.
 - Envelopes, Surge filters, LFOs, 10-slot mod matrix and step sequencer from
   the shared core. 16 filter types, including OB-Xd Xpander and the 24 dB
   Cytomic Cascade; K35 runs with 2× filter oversampling.
-- **Unified, grouped mod-matrix** destinations with a per-family mask; Braids-only
-  targets are `Osc/Coarse`, `Osc/Color`, `Osc/FM`, Plaits-only are
-  `Osc/Harmonics`, `Osc/Morph`.
+- **Unified, grouped mod-matrix:** 77 destinations with a per-family mask,
+  including envelope ADSR/trigger targets (`Env/Amp Atk` …), `Filter/Drive`
+  and the LFO timing targets; Braids-only targets are `Osc/Coarse`,
+  `Osc/Color`, `Osc/FM`, Plaits-only are `Osc/Harmonics`, `Osc/Morph`.
+  Menus sort alphabetically and new entries are appended, so existing
+  presets keep their routings.
 - Custom two-column preset browser: folders + root presets on the left, the
   active folder's presets on the right, current preset marked and scrolled to.
 - Preset and folder context menu (right-click): **Rename**, **Show in
@@ -43,10 +70,13 @@ them.
   **Save As** selects the target folder above the name and can create new
   folders; **Open Folder** in Settings reveals the current preset.
 - Themes: **Dark** (default), **Terminal**, **Atari**, **Inverse**;
-  experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`.
-  Factory theme files (`themes/Dark_Orange.xml`, `themes/Dark_Standard.xml`)
-  are embedded and installed into `Documents/KLANG/Themes` when that folder is
-  empty; **Load Theme / Save Theme** exchange `KLANGTheme` XML files.
+  experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`. Per-theme
+  highlight/background colours via an HSB picker (including a
+  **FOLLOW TEXT STYLING** switch); **Load Theme / Save Theme** exchange
+  `KLANGTheme` XML files and **Reset Theme** restores the loaded theme.
+  Five factory themes (`Dark_Orange`, `Dark_Standard`, `Dark&Cold`,
+  `Inverse_Orange`, `Inverse_Standard`) are embedded and installed into
+  `Documents/KLANG/Themes` when that folder is empty.
 
 ## Options
 
@@ -54,6 +84,9 @@ them.
 |---|---|---|
 | `KLANG_VIDEO_THEME` | `OFF` | Experimental video background theme (optional fifth theme). See `docs/video-theme.md`. |
 | `KLANG_CUSTOM_FONT` | `OFF` | Use JetBrains Mono for all UI text. See `docs/font-option.md`. |
+| `KLANG_CRT_GPU` | `ON` | GPU CRT monitor post-process; OFF falls back to the CPU effect. |
+| `KLANG_AVX2` | `OFF` | Build Release with `/arch:AVX2` (requires an AVX2-capable CPU). |
+| `KLANG_CLAP_PROTOTYPE` | `OFF` | Build the CLAP artefact with per-voice polyphonic modulation (the release CLAP is built with this ON). Requires a `vendor/clap-juce-extensions` clone, see Build. |
 
 Both options are compile-time switches. With `OFF` the build is unchanged.
 
@@ -87,6 +120,16 @@ cmake --build build --config Release --target KLANGRender
 ```
 
 The VST3 build deploys to `../VST3/KLANG.vst3` after every build.
+
+For the CLAP artefact, clone
+[clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions)
+into `vendor/` (git-ignored), then configure a separate build directory
+with `-DKLANG_CLAP_PROTOTYPE=ON` and build the `KLANG_CLAP` target:
+
+```powershell
+cmake -S . -B build-clap -G "Visual Studio 18 2026" -A x64 -DKLANG_CLAP_PROTOTYPE=ON
+cmake --build build-clap --config Release --target KLANG_CLAP
+```
 `KLANGRender` is the offline render harness and the snapshot tool
 (`--theme-snapshot out.png <themeIndex>`).
 
@@ -105,9 +148,10 @@ The VST3 build deploys to `../VST3/KLANG.vst3` after every build.
 - Factory bank: `presets/Init.xml` plus `presets/Braids/*.xml` and
   `presets/Plaits/*.xml`. The folder is embedded as a zip and installed once
   into `Documents/KLANG/Presets` when that folder is empty.
-- Factory themes: `themes/Dark_Orange.xml` and `themes/Dark_Standard.xml` are
-  embedded as a zip and installed once into `Documents/KLANG/Themes` when that
-  folder is empty.
+- Factory themes: the five `themes/*.xml` files (`Dark_Orange`,
+  `Dark_Standard`, `Dark&Cold`, `Inverse_Orange`, `Inverse_Standard`) are
+  embedded as a zip and installed once into `Documents/KLANG/Themes` when
+  that folder is empty.
 - Migrated from the legacy products with `tools/migrate-presets.ps1`:
   Plaits shape `+47`, Braids timbre `2x−1`, `noise` → `noiseLevel`/`noiseTilt`,
   mod destination indices remapped to the unified table.

@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 - 2026-12-16
+
+### CLAP
+
+- **KLANG ships as CLAP:** alongside the VST3, the 1.5 release includes a
+  CLAP build with per-voice polyphonic modulation. All 77 modulation-matrix
+  destinations are exposed as CLAP host parameters; 55 of them are per-note
+  targets (`PER_NOTE_ID`, `PER_KEY`, `PER_CHANNEL`, `PER_PORT`), so host
+  modulators can address individual voices. CLAP ID `com.studiobischof.klang`.
+  The VST3 build keeps the same matrix global. The CLAP artefact is built
+  with `KLANG_CLAP_PROTOTYPE=ON` (needs a `vendor/clap-juce-extensions`
+  clone; the default VST3/Standalone build is unchanged).
 
 ### Theme / GUI
 
@@ -9,7 +20,7 @@
 
 ### Factory Data
 
-- **Current factory presets and themes bundled:** The factory preset bank now matches the current presets (including `Braids/Folderidoo.xml`, `Braids/Saturatisfying.xml` and the updated `Braids/Harmonium.xml`). Two factory theme files (`themes/Dark_Orange.xml`, `themes/Dark_Standard.xml`) are embedded and installed once into `Documents/KLANG/Themes` when that folder is empty; existing user presets/themes are never overwritten.
+- **Current factory presets and themes bundled:** The factory preset bank now matches the current presets (including `Braids/Folderidoo.xml`, `Braids/Saturatisfying.xml` and the updated `Braids/Harmonium.xml`). Five factory theme files (`themes/Dark_Orange.xml`, `themes/Dark_Standard.xml`, `themes/Dark&Cold.xml`, `themes/Inverse_Orange.xml`, `themes/Inverse_Standard.xml`, synced from `Documents/KLANG/Themes`) are embedded and installed once into `Documents/KLANG/Themes` when that folder is empty; existing user presets/themes are never overwritten.
 
 ### Preset Browser
 
@@ -18,7 +29,7 @@
 ### Modulation / Performance
 
 - **Matrix destinations for Filter Drive and LFO timing:** Filter/Drive, LFO/LFO1Delay, LFO/LFO1Fade, LFO/LFO1FadeOut, LFO/LFO2Delay, LFO/LFO2Fade, LFO/LFO2FadeOut are now internal modulation-matrix destinations and documented in the CLAP/mod-matrix reference.
-- **Performance:** Envelope modulation fast path skips log/exp range conversion when no envelope destination is modulated; per-voice drive/makeup paths are bypassed when unused. Larger heuristics: tape hysteresis and its 2× oversampling are skipped bit-exactly while saturation is bypassed, the 32K resampling ring lives on the heap outside the per-voice state, and exact 1:1/2:1 engine-to-host ratios use a resampler fast path. The R4 bit-exact optimizations from `clap-prototype` (`bc9a70c`) are merged into `main`; the CLAP prototype stays behind `KLANG_CLAP_PROTOTYPE` (default OFF).
+- **Performance:** Envelope modulation fast path skips log/exp range conversion when no envelope destination is modulated; per-voice drive/makeup paths are bypassed when unused. Larger heuristics: tape hysteresis and its 2× oversampling are skipped bit-exactly while saturation is bypassed, the 32K resampling ring lives on the heap outside the per-voice state, and exact 1:1/2:1 engine-to-host ratios use a resampler fast path. The R4 bit-exact optimizations from `clap-prototype` (`bc9a70c`) are merged into `main`; see the CLAP section above for the polyphonic-modulation release build.
 - **Sound-neutral performance pass 2 (`24fb319`):** Lockstep unison voices now share their per-chunk LFO evaluation (identical non-random LFO state copies phase/fade/divider results; unused LFOs and dividers still advance state exactly, including random draws). MSVC link-time code generation (/GL + /LTCG) was measured ~10–12 % slower for the large process block/sample loops and is disabled for the Release targets (`KLANG`, `KLANGRender`, `plaits_dsp`, `braids_dsp`). Combined with the filtering optimizations this brings 24v unison8x3 Braids K35-OS noFX from ~1.31 ms to ~1.12 ms min (FX ~1.99 → 1.79 ms, tapeSat0 ~1.55 → 1.36 ms, Diode ~1.09 → 0.87 ms, Plaits ~1.60 → 1.43 ms, 6v ~0.39 → 0.32 ms); all 13 reference renders remain bit-exact. P2 (persistent filter-pack cache) was evaluated and rejected (neutral ±0–1 %).
 - **Modulation-matrix destination reference:** `docs/Clap+Mod-Matrix-Desitinations.md`
   documents every destination in English (What / Effect / Use / Details) and is
