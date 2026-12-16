@@ -1815,6 +1815,108 @@ int main(int argc, char** argv)
         return valueShown ? 1 : 0;
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--timer-test")
+    {
+        // Measures the pacing a juce::Timer at startTimerHz(60) actually
+        // delivers on the message thread (the scope's repaint clock) and
+        // simulates how those paint instants land on ideal vsync grids.
+        // A paint that slips past its slot leaves the previous frame on
+        // screen for an extra slot - the periodic micro-stutter pattern.
+        const int seconds = argc > 2 ? juce::jmax(1, std::atoi(argv[2])) : 10;
+
+        struct Probe final : juce::Timer
+        {
+            void timerCallback() override
+            {
+                times.push_back(juce::Time::getMillisecondCounterHiRes());
+            }
+
+            std::vector<double> times;
+        };
+
+        Probe probe;
+        probe.startTimerHz(60);
+
+        struct Stopper final : juce::Timer
+        {
+            void timerCallback() override
+            {
+                stopTimer();
+                juce::MessageManager::getInstance()->stopDispatchLoop();
+            }
+        };
+
+        Stopper stopper;
+        stopper.startTimer(seconds * 1000);
+        juce::MessageManager::getInstance()->runDispatchLoop();
+        probe.stopTimer();
+
+        if (probe.times.size() < 3)
+        {
+            std::cout << "timer-test: only " << probe.times.size() << " ticks\n";
+            return 1;
+        }
+
+        double minInterval = 1.0e9, maxInterval = 0.0, sum = 0.0;
+        int over18 = 0, over20 = 0, over24 = 0, over32 = 0;
+
+        for (size_t i = 1; i < probe.times.size(); ++i)
+        {
+            const double dt = probe.times[i] - probe.times[i - 1];
+            minInterval = juce::jmin(minInterval, dt);
+            maxInterval = juce::jmax(maxInterval, dt);
+            sum += dt;
+            over18 += dt > 18.0;
+            over20 += dt > 20.0;
+            over24 += dt > 24.0;
+            over32 += dt > 32.0;
+        }
+
+        const double mean = sum / (double)(probe.times.size() - 1);
+        const double span = probe.times.back() - probe.times.front();
+        std::cout << "timer-test: ticks=" << probe.times.size()
+                  << " mean=" << mean << "ms (" << (1000.0 / mean) << " Hz)"
+                  << " min=" << minInterval << " max=" << maxInterval
+                  << " spanRate=" << ((double)(probe.times.size() - 1) / span * 1000.0)
+                  << " Hz >18ms=" << over18 << " >20ms=" << over20
+                  << " >24ms=" << over24 << " >32ms=" << over32 << "\n";
+
+        for (const double refresh : { 60.0, 120.0, 144.0 })
+        {
+            const double slot = 1000.0 / refresh;
+            const double t0 = probe.times.front();
+
+            // Slot index at which each paint first becomes visible.
+            std::vector<long long> visible;
+            visible.reserve(probe.times.size());
+
+            for (const double t : probe.times)
+                visible.push_back((long long) ((t - t0 + slot - 1.0e-6) / slot));
+
+            long long frames1 = 0, frames2 = 0, frames3plus = 0, neverShown = 0;
+
+            for (size_t i = 1; i < visible.size(); ++i)
+            {
+                const long long shown = visible[i] - visible[i - 1];
+
+                if (shown <= 0)
+                    ++neverShown;
+                else if (shown == 1)
+                    ++frames1;
+                else if (shown == 2)
+                    ++frames2;
+                else
+                    ++frames3plus;
+            }
+
+            std::cout << "  vsync " << refresh << " Hz: 1-slot=" << frames1
+                      << " 2-slot=" << frames2 << " 3+slot=" << frames3plus
+                      << " neverShown=" << neverShown << "\n";
+        }
+
+        return 0;
+    }
+
     if (argc > 1 && juce::String(argv[1]) == "--check-scope-switch")
     {
         auto setParam = [&](const char* id, float value)

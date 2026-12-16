@@ -110,11 +110,14 @@ class ScopeComponentT : public juce::Component, private juce::Timer
 {
 public:
     explicit ScopeComponentT(ProcessorType& p)
-        : processor(p), pathSwitch(p)
+        : pathSwitch(p), processor(p),
+          vblankAttachment(this, [this] { handleVBlank(); })
     {
         setInterceptsMouseClicks(true, true);
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
         addAndMakeVisible(pathSwitch);
+        // Fallback repaint clock for peers without vblank events; see
+        // handleVBlank()/timerCallback() below.
         startTimerHz(60);
     }
 
@@ -436,14 +439,56 @@ private:
         welcomeDone = true;
     }
 
-    void timerCallback() override
+    // Repaint pacing: driving the scope from a free-running 60 Hz timer
+    // drifts against the display's vsync (the timer period is an integer
+    // number of milliseconds and the message-thread delivery jitters), so
+    // a paint periodically slips past its vsync slot and the previous
+    // frame stays up for an extra slot - a visible micro-stutter roughly
+    // once a second. The VBlankAttachment therefore drives repaints in
+    // display phase whenever the peer delivers vblank events; the timer
+    // remains as a fallback for peers that never fire one (headless
+    // snapshots, hosts without vblank support) and takes over again if
+    // vblank events stop arriving.
+    void repaintScope()
     {
         pathSwitch.repaint();
         repaint();
     }
 
+    void handleVBlank()
+    {
+        vblankSeen = true;
+        const double now = juce::Time::getMillisecondCounterHiRes();
+        lastVBlankMs = now;
+
+        // Cap at ~120 fps: on higher-refresh displays a repaint per
+        // vblank would multiply paint cost for no visible gain, and
+        // skipping whole vblanks keeps frame durations at even multiples
+        // of the refresh period.
+        if (now - lastScopeRepaintMs < 7.5)
+            return;
+
+        lastScopeRepaintMs = now;
+        repaintScope();
+    }
+
+    void timerCallback() override
+    {
+        const double now = juce::Time::getMillisecondCounterHiRes();
+
+        if (vblankSeen && now - lastVBlankMs < 100.0)
+            return; // The vblank callback is driving the repaint already.
+
+        lastScopeRepaintMs = now;
+        repaintScope();
+    }
+
     ScopePathSwitchT<ProcessorType> pathSwitch;
     ProcessorType& processor;
+    juce::VBlankAttachment vblankAttachment;
+    bool vblankSeen = false;
+    double lastVBlankMs = 0.0;
+    double lastScopeRepaintMs = 0.0;
     bool framed = false;
     bool hasSound = false;
     bool welcomeDone = false;

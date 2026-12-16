@@ -3285,12 +3285,32 @@ public:
 
     void setBackdropColor(juce::Colour colour, juce::Colour defaultColour)
     {
-        backdropColor = colour.withAlpha(1.0f);
+        colour = colour.withAlpha(1.0f);
 
-        if (backdropColor.getSaturation() > 0.0001f)
+        // Ignore the echo of a colour the BACKGROUND sliders have just
+        // produced themselves (the editor stores it as hex and hands the
+        // same bytes straight back on every theme reapply). Writing the
+        // slider positions back from that colour would re-derive HSB from
+        // its 8-bit channels, which is lossy: at a dark value of e.g.
+        // 15/255 the channel spread is only a few LSBs, so the recomputed
+        // hue jumps by tens of degrees and the HUE slider visibly moved
+        // while SATURATION was being dragged. The member starts out
+        // transparent black (like the highlight picker's colour) so the
+        // first genuine update after construction is never mistaken for
+        // an echo. A genuinely different colour - theme load/switch,
+        // reset - still syncs all three sliders below. While a backdrop
+        // slider is being dragged, isBackdropSliderActive() additionally
+        // keeps any incoming colour from moving the sliders at all.
+        const bool echoOfSliderColour = colour == backdropColor;
+        backdropColor = colour;
+
+        if (! echoOfSliderColour
+            && backdropColor.getSaturation() > 0.0001f
+            && ! isBackdropSliderActive())
             backdropHue = backdropColor.getHue();
 
-        updateBackdropSlidersFromColour();
+        if (! echoOfSliderColour)
+            updateBackdropSlidersFromColour();
 
         const auto defaultBrightness =
             200.0 * (double) defaultColour.getBrightness() - 100.0;
@@ -3514,12 +3534,9 @@ public:
                 highlightButton.setBounds(row);
                 column.removeFromTop(6);
             }
-            else
-            {
-                // Keep the HUE row aligned with the text column although the
-                // background no longer has a colour swatch row.
-                column.removeFromTop(32);
-            }
+            // Without the highlight row (BACKGROUND) the HUE row follows
+            // the caption gap directly, lining up with the MONITOR
+            // column's first slider row instead of the text column's.
 
             auto row = column.removeFromTop(26);
             hueLabel.setBounds(row.removeFromLeft(80));
@@ -3672,24 +3689,38 @@ private:
             highlightPicker.setVisible(false);
     }
 
+    bool isBackdropSliderActive() const
+    {
+        return activeValueSlider == &backdropBrightnessSlider
+            || activeValueSlider == &backdropTintSlider
+            || activeValueSlider == &backdropSaturationSlider;
+    }
+
     void updateBackdropSlidersFromColour()
     {
-        if (activeValueSlider != &backdropBrightnessSlider)
-            backdropBrightnessSlider.setValue(
-                200.0 * (double) backdropColor.getBrightness() - 100.0,
-                juce::dontSendNotification);
+        // Same rule as in setBackdropColor(): never write slider positions
+        // back while a BACKGROUND slider is being dragged. The colour then
+        // came from those very sliders (through the editor's hex
+        // round-trip), and re-deriving HSB from its 8-bit channels is
+        // lossy, so it would move the two sliders the user is not touching
+        // - most visibly HUE on dark backgrounds, where a 1-LSB channel
+        // difference already shifts the hue by tens of degrees. External
+        // changes (theme load/switch) still update all three sliders
+        // because no backdrop slider is active then.
+        if (isBackdropSliderActive())
+            return;
 
-        if (activeValueSlider != &backdropTintSlider)
-        {
-            backdropTintSlider.setValue((double) backdropHue * 360.0,
-                                        juce::dontSendNotification);
-            backdropTintSlider.updateText();
-        }
+        backdropBrightnessSlider.setValue(
+            200.0 * (double) backdropColor.getBrightness() - 100.0,
+            juce::dontSendNotification);
 
-        if (activeValueSlider != &backdropSaturationSlider)
-            backdropSaturationSlider.setValue(
-                100.0 * (double) backdropColor.getSaturation(),
-                juce::dontSendNotification);
+        backdropTintSlider.setValue((double) backdropHue * 360.0,
+                                    juce::dontSendNotification);
+        backdropTintSlider.updateText();
+
+        backdropSaturationSlider.setValue(
+            100.0 * (double) backdropColor.getSaturation(),
+            juce::dontSendNotification);
     }
 
     void notifyTextStyle()
@@ -3873,7 +3904,9 @@ private:
     MacroSixSlider backdropBrightnessSlider;
     MacroSixSlider backdropTintSlider;
     MacroSixSlider backdropSaturationSlider;
-    juce::Colour backdropColor { polytheme::backdropColor };
+    // Transparent black until the first setBackdropColor() syncs the
+    // sliders; see the echo guard there.
+    juce::Colour backdropColor { 0x00000000 };
     float backdropHue = 0.0f;
     MacroSixSlider curveSlider;
     MacroSixSlider scanSlider;
