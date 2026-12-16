@@ -37,6 +37,14 @@ endif()
 # legacy products. Overridable with -DPOLY_IR_DIR=...
 set(POLY_IR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../polyMutable/IRs" CACHE PATH
     "Folder containing the default impulse response")
+if (NOT EXISTS "${POLY_IR_DIR}")
+    # Fork/port friendly: the factory IR lives outside this repository, so a
+    # fresh clone builds fine but starts with an empty Master FX IR slot.
+    message(STATUS
+        "KLANG: default IR folder '${POLY_IR_DIR}' not found. Master FX IR "
+        "convolution starts without the factory IR; pass -DPOLY_IR_DIR=<folder> "
+        "to point at a folder containing the default IR.")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -80,6 +88,21 @@ target_compile_definitions(plaits_dsp PUBLIC TEST)
 if (MSVC)
     target_compile_options(plaits_dsp PRIVATE /W0 /bigobj)
 endif()
+
+# Ports (macOS / Linux): the DSP currently requires an x86_64/SSE2 target.
+# sst-basic-blocks maps SIMD_M128 to __m128 when SIMDE_UNAVAILABLE is defined,
+# and src/PluginProcessor.cpp uses raw SSE intrinsics in the packed 4-voice
+# filter path. On ARM (Apple Silicon, Linux aarch64) this fails with a wall of
+# template errors, so stop early with a readable hint. See docs/ports.md.
+if (NOT (MSVC OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64|X86|x86|i[3-6]86)$"))
+    message(FATAL_ERROR
+        "KLANG currently builds only for x86_64 (SSE2). "
+        "For an ARM64 port see docs/ports.md: vendor SIMDe (or port the SSE "
+        "packed-filter path in src/PluginProcessor.cpp), remove "
+        "SIMDE_UNAVAILABLE, and replace <immintrin.h>. "
+        "On Apple Silicon an x86_64 build via Rosetta is the quick path.")
+endif()
+set(KLANG_SIMDE_UNAVAILABLE 1)
 
 # Braids DSP, compiled at its native 96 kHz / 24-sample block size.
 add_library(braids_dsp STATIC
@@ -194,7 +217,7 @@ target_compile_definitions(KLANG PRIVATE
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_REPORT_APP_USAGE=0
-    SIMDE_UNAVAILABLE=1
+    SIMDE_UNAVAILABLE=${KLANG_SIMDE_UNAVAILABLE}
 )
 
 target_link_libraries(KLANG PRIVATE
@@ -227,15 +250,19 @@ endif()
 # Deploy the built VST3 bundle to the shared Bitwig scan folder after every build.
 # The helper script renames a locked bundle aside (Windows keeps a loaded DLL
 # usable via its renamed path), so a build still deploys while the DAW is open.
-set(POLY_DEPLOY_VST3_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../VST3")
-add_custom_command(TARGET KLANG_VST3 POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${POLY_DEPLOY_VST3_DIR}"
-    COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
-            "${CMAKE_CURRENT_SOURCE_DIR}/cmake/deploy-vst3.ps1"
-            "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/VST3/KLANG.vst3"
-            "${POLY_DEPLOY_VST3_DIR}/KLANG.vst3"
-    COMMENT "Deploying KLANG.vst3 -> ${POLY_DEPLOY_VST3_DIR}"
-    VERBATIM)
+# Windows-only: ports (macOS / Linux) skip the PowerShell deploy step so a fork
+# builds without touching ../VST3. See docs/ports.md.
+if (WIN32)
+    set(POLY_DEPLOY_VST3_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../VST3")
+    add_custom_command(TARGET KLANG_VST3 POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${POLY_DEPLOY_VST3_DIR}"
+        COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
+                "${CMAKE_CURRENT_SOURCE_DIR}/cmake/deploy-vst3.ps1"
+                "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/VST3/KLANG.vst3"
+                "${POLY_DEPLOY_VST3_DIR}/KLANG.vst3"
+        COMMENT "Deploying KLANG.vst3 -> ${POLY_DEPLOY_VST3_DIR}"
+        VERBATIM)
+endif()
 
 # Ship the manual and the modulation-matrix reference with release artefacts.
 add_custom_command(TARGET KLANG_VST3 POST_BUILD
@@ -243,16 +270,22 @@ add_custom_command(TARGET KLANG_VST3 POST_BUILD
             "${CMAKE_CURRENT_SOURCE_DIR}/docs/Clap+Mod-Matrix-Desitinations.md"
             "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/Clap+Mod-Matrix-Desitinations.md"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_CURRENT_SOURCE_DIR}/docs/Clap+Mod-Matrix-Desitinations.md"
-            "${POLY_DEPLOY_VST3_DIR}/Clap+Mod-Matrix-Desitinations.md"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/docs/KLANG-Manual.md"
             "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/KLANG-Manual.md"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_CURRENT_SOURCE_DIR}/docs/KLANG-Manual.md"
-            "${POLY_DEPLOY_VST3_DIR}/KLANG-Manual.md"
     COMMENT "Staging Clap+Mod-Matrix-Desitinations.md and KLANG-Manual.md with release artefacts"
     VERBATIM)
+
+if (WIN32)
+    add_custom_command(TARGET KLANG_VST3 POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/docs/Clap+Mod-Matrix-Desitinations.md"
+                "${POLY_DEPLOY_VST3_DIR}/Clap+Mod-Matrix-Desitinations.md"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/docs/KLANG-Manual.md"
+                "${POLY_DEPLOY_VST3_DIR}/KLANG-Manual.md"
+        COMMENT "Staging manual and modulation-matrix reference to ${POLY_DEPLOY_VST3_DIR}"
+        VERBATIM)
+endif()
 
 # Offline render harness: plays a note through the processor and writes a WAV.
 juce_add_console_app(KLANGRender
@@ -283,7 +316,7 @@ target_compile_definitions(KLANGRender PRIVATE
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_REPORT_APP_USAGE=0
-    SIMDE_UNAVAILABLE=1
+    SIMDE_UNAVAILABLE=${KLANG_SIMDE_UNAVAILABLE}
 )
 
 target_link_libraries(KLANGRender PRIVATE
