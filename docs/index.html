@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KLANG — Dual macro oscillator synthesizer</title>
+<meta name="description" content="KLANG is a dual macro oscillator instrument combining Braids and Plaits DSP with Surge filter models and a master FX chain. VST3 and CLAP for Windows x64.">
+<meta property="og:title" content="KLANG — Dual macro oscillator synthesizer">
+<meta property="og:description" content="63 oscillator models, 16 filter types, master FX chain with convolution IR, M/S compressor and tape stage. VST3 + CLAP.">
+<meta property="og:image" content="https://raw.githubusercontent.com/studioBischof/KLANG/main/docs/screenshot-dark.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%2305100f'/%3E%3Cpath d='M12 32h6l4-14 6 28 6-22 4 14 4-8h10' fill='none' stroke='%231be6c5' stroke-width='4' stroke-linecap='square' stroke-linejoin='miter'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #04100e;
+    --bg-raised: #071b18;
+    --panel: #092420;
+    --line: #14483f;
+    --line-soft: #0e332d;
+    --accent: #1be6c5;
+    --accent-dim: #13a890;
+    --text: #d9f5ee;
+    --muted: #7fb5aa;
+    --mono: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1100px 560px at 50% -8%, rgba(27, 230, 197, 0.12), transparent 65%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 16px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .wrap {
+    width: min(1120px, 100% - 40px);
+    margin: 0 auto;
+  }
+
+  /* ---------- Header ---------- */
+  .site-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 22px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .brand {
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    font-size: 1.05rem;
+    color: var(--accent);
+  }
+
+  .site-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 22px;
+    font-size: 0.82rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .site-nav a { color: var(--muted); }
+  .site-nav a:hover { color: var(--accent); text-decoration: none; }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    padding: 84px 0 56px;
+    text-align: center;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin: 0 0 26px;
+    font-size: 0.76rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .eyebrow span {
+    border: 1px solid var(--line);
+    background: rgba(9, 36, 32, 0.7);
+    padding: 5px 11px;
+    border-radius: 3px;
+  }
+
+  .eyebrow span strong { color: var(--accent); font-weight: 600; }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(3.2rem, 11vw, 6.4rem);
+    line-height: 0.95;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+    text-shadow: 0 0 38px rgba(27, 230, 197, 0.28);
+  }
+
+  .tagline {
+    margin: 20px auto 0;
+    font-size: clamp(1.05rem, 2.4vw, 1.35rem);
+    color: var(--text);
+    letter-spacing: 0.04em;
+  }
+
+  .lead {
+    margin: 16px auto 0;
+    max-width: 640px;
+    color: var(--muted);
+    font-size: 0.96rem;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    margin-top: 36px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 13px 22px;
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #03100e;
+  }
+
+  .btn-primary:hover {
+    background: #5af2da;
+    border-color: #5af2da;
+    text-decoration: none;
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary {
+    color: var(--accent);
+    background: transparent;
+  }
+
+  .btn-secondary:hover {
+    background: rgba(27, 230, 197, 0.1);
+    text-decoration: none;
+  }
+
+  .hero-note {
+    margin-top: 16px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  /* ---------- Screenshot ---------- */
+  .shot {
+    margin: 0;
+    padding: 14px;
+    background:
+      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+      var(--bg-raised);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 0 0 1px rgba(27, 230, 197, 0.08), 0 28px 80px rgba(0, 0, 0, 0.55), 0 0 70px rgba(27, 230, 197, 0.09);
+  }
+
+  .shot img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 3px;
+  }
+
+  .shot figcaption {
+    padding: 12px 4px 2px;
+    font-size: 0.76rem;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* ---------- Sections ---------- */
+  section { padding: 72px 0 0; }
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  h2::before { content: "// "; color: var(--accent-dim); }
+
+  .section-intro {
+    margin: 0 0 30px;
+    max-width: 620px;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  .features {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .card {
+    position: relative;
+    padding: 22px 22px 20px;
+    background: linear-gradient(180deg, rgba(9, 36, 32, 0.86), rgba(6, 24, 21, 0.86));
+    border: 1px solid var(--line-soft);
+    border-top: 2px solid var(--line);
+    border-radius: 5px;
+  }
+
+  .card:hover { border-top-color: var(--accent); }
+
+  .card .num {
+    display: block;
+    margin-bottom: 12px;
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    color: var(--accent-dim);
+  }
+
+  .card h3 {
+    margin: 0 0 8px;
+    font-size: 0.98rem;
+    letter-spacing: 0.03em;
+    color: var(--text);
+  }
+
+  .card p {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+
+  /* ---------- Install ---------- */
+  .install {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  .steps li {
+    position: relative;
+    padding: 0 0 22px 46px;
+    counter-increment: step;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  .steps li:last-child { padding-bottom: 0; }
+
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: var(--panel);
+    color: var(--accent);
+    font-size: 0.78rem;
+  }
+
+  .steps li strong { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px; }
+  .steps li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: 14px;
+    top: 34px;
+    bottom: 4px;
+    width: 1px;
+    background: var(--line-soft);
+  }
+
+  code, .path {
+    font-family: inherit;
+    font-size: 0.82em;
+    background: rgba(27, 230, 197, 0.08);
+    border: 1px solid var(--line-soft);
+    border-radius: 3px;
+    padding: 1px 5px;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  .specs {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+    border: 1px solid var(--line-soft);
+    background: rgba(7, 27, 24, 0.7);
+  }
+
+  .specs th, .specs td {
+    padding: 10px 13px;
+    text-align: left;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .specs tr:last-child th, .specs tr:last-child td { border-bottom: 0; }
+  .specs th { color: var(--muted); font-weight: 400; width: 42%; }
+  .specs td { color: var(--text); }
+
+  /* ---------- Links / Footer ---------- */
+  .doc-links {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .doc-link {
+    display: block;
+    padding: 16px 18px;
+    border: 1px solid var(--line-soft);
+    border-radius: 4px;
+    background: rgba(7, 27, 24, 0.6);
+    color: var(--text);
+    font-size: 0.86rem;
+  }
+
+  .doc-link span { display: block; margin-top: 3px; color: var(--muted); font-size: 0.76rem; }
+  .doc-link:hover { border-color: var(--accent-dim); text-decoration: none; }
+
+  .site-footer {
+    margin-top: 80px;
+    padding: 30px 0 44px;
+    border-top: 1px solid var(--line-soft);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 14px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .site-footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
+  .site-footer a { color: var(--muted); }
+  .site-footer a:hover { color: var(--accent); }
+
+  @media (max-width: 900px) {
+    .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .install { grid-template-columns: 1fr; }
+    .doc-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 560px) {
+    .hero { padding: 56px 0 40px; }
+    .features { grid-template-columns: 1fr; }
+    .doc-links { grid-template-columns: 1fr; }
+    .site-header { align-items: flex-start; flex-direction: column; }
+    .site-nav { gap: 14px; }
+    .shot { padding: 8px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="wrap site-header">
+  <a class="brand" href="#top">KLANG</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="#features">Features</a>
+    <a href="#download">Download</a>
+    <a href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">Manual</a>
+    <a href="https://github.com/studioBischof/KLANG">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero wrap">
+    <p class="eyebrow">
+      <span><strong>v1.5.1</strong></span>
+      <span>Windows x64</span>
+      <span>VST3 + CLAP</span>
+    </p>
+    <h1>KLANG</h1>
+    <p class="tagline">Dual macro oscillator synthesizer</p>
+    <p class="lead">
+      Braids and Plaits DSP in one instrument, with Surge filter models and a
+      master FX chain — convolution IR, M/S compressor and tape saturation.
+      The CLAP build adds per-voice polyphonic modulation.
+    </p>
+    <div class="actions">
+      <a class="btn btn-primary" href="https://github.com/studioBischof/KLANG/releases/download/v1.5.1/KLANG-1.5.1-win64.zip">Download v1.5.1</a>
+      <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">Read the manual</a>
+      <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG">View source</a>
+    </div>
+    <p class="hero-note">Free and open source · AGPL-3.0 · Presets and themes included</p>
+  </section>
+
+  <figure class="shot wrap">
+    <img src="screenshot-dark.png" width="1220" height="696" alt="KLANG synthesizer interface in the default dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
+    <figcaption>KLANG 1.5 editor — Dark theme</figcaption>
+  </figure>
+
+  <section class="wrap" id="features">
+    <h2>Features</h2>
+    <p class="section-intro">Everything in one panel: oscillators, filters, modulation and master effects, with a two-column preset browser and themeable CRT monitor.</p>
+    <div class="features">
+      <article class="card">
+        <span class="num">01 / OSCILLATORS</span>
+        <h3>63 macro oscillator models</h3>
+        <p>47 Braids and 16 Plaits models grouped by family. Switch live between the Braids and Plaits engines, with timbre, harmonics, morph and color controls.</p>
+      </article>
+      <article class="card">
+        <span class="num">02 / FILTERS</span>
+        <h3>16 filter models</h3>
+        <p>Surge filter models including OB-Xd Xpander and the 24 dB Cytomic Cascade. The K35 runs with 2× filter oversampling and drive is available as a mod destination.</p>
+      </article>
+      <article class="card">
+        <span class="num">03 / MASTER FX</span>
+        <h3>Convolution IR, compressor &amp; tape</h3>
+        <p>Early-reflections convolution IR with pre-delay and low cut, a mid/side compressor with separate M/S controls, and a tape stage with saturation, bias and wow/flutter.</p>
+      </article>
+      <article class="card">
+        <span class="num">04 / VOICES</span>
+        <h3>Up to 24 voices with unison</h3>
+        <p>Round-robin voice allocation, unison spread, detune and equal-power panning, glide/legato, voice hold and latch, plus MIDI pitch bend with adjustable bend range.</p>
+      </article>
+      <article class="card">
+        <span class="num">05 / MODULATION</span>
+        <h3>77 mod-matrix destinations</h3>
+        <p>Envelopes, LFOs and a step sequencer feed a unified grouped mod matrix. In CLAP, 55 destinations are per-voice polyphonic targets driven by host modulators.</p>
+      </article>
+      <article class="card">
+        <span class="num">06 / THEMES</span>
+        <h3>Themes &amp; CRT monitor</h3>
+        <p>Dark, Terminal, Atari and Inverse themes with HSB colour picking, XML theme exchange, five bundled factory themes, and a GPU CRT monitor effect with CPU fallback.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap" id="download">
+    <h2>Download &amp; install</h2>
+    <p class="section-intro">KLANG 1.5.1 ships the VST3 bundle, the CLAP bundle and the manual in one Windows x64 archive.</p>
+    <div class="install">
+      <ol class="steps">
+        <li>
+          <strong>Download the archive</strong>
+          Grab <a href="https://github.com/studioBischof/KLANG/releases/download/v1.5.1/KLANG-1.5.1-win64.zip">KLANG-1.5.1-win64.zip</a> from the latest release.
+        </li>
+        <li>
+          <strong>Install the plugin bundles</strong>
+          Unzip <code>KLANG.vst3</code> into your VST3 folder (e.g. <span class="path">C:\Program Files\Common Files\VST3</span>) and <code>KLANG.clap</code> into your CLAP folder (e.g. <span class="path">%LOCALAPPDATA%\Programs\Common\CLAP</span>).
+        </li>
+        <li>
+          <strong>Rescan in your DAW</strong>
+          On first start, factory presets and themes are installed into <code>Documents/KLANG</code>. Existing user data is never overwritten. The manual is included in the download and available online as <a href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">KLANG-Manual.md</a>.
+        </li>
+      </ol>
+      <table class="specs" aria-label="Release details">
+        <tbody>
+          <tr><th>Version</th><td>1.5.1</td></tr>
+          <tr><th>Formats</th><td>VST3, CLAP</td></tr>
+          <tr><th>Platform</th><td>Windows x64</td></tr>
+          <tr><th>Presets</th><td>Factory bank included</td></tr>
+          <tr><th>License</th><td><a href="https://github.com/studioBischof/KLANG/blob/main/LICENSE">AGPL-3.0</a></td></tr>
+          <tr><th>Download size</th><td>5.9 MB</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="wrap" id="docs">
+    <h2>Documentation</h2>
+    <p class="section-intro">Manual, mod-matrix reference, changelog and source are all in the repository.</p>
+    <div class="doc-links">
+      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">KLANG Manual<span>All oscillator models, filters, FX chain and panel reference</span></a>
+      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/docs/Clap%2BMod-Matrix-Desitinations.md">Mod-Matrix Reference<span>All 77 modulation destinations and CLAP polyphonic parameters</span></a>
+      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.5.1</span></a>
+      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/README.md">README<span>Build instructions, architecture and feature overview</span></a>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap site-footer">
+  <span>KLANG — by studioBischof · Released under AGPL-3.0</span>
+  <nav aria-label="Footer links">
+    <a href="https://github.com/studioBischof/KLANG">Repository</a>
+    <a href="https://github.com/studioBischof/KLANG/releases">Releases</a>
+    <a href="https://github.com/studioBischof/KLANG/blob/main/NOTICE.md">Credits</a>
+    <a href="https://github.com/studioBischof/KLANG/blob/main/LICENSE">License</a>
+  </nav>
+</footer>
+
+</body>
+</html>
