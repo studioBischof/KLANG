@@ -407,11 +407,15 @@ public:
         placeKnob(compRatioSide, 7, 160);
         placeKnob(compMakeupSide, 8, 160);
 
-        // Row C: IR dropdown with < > step buttons + attack/release.
+        // Row C: IR dropdown with < > step buttons + attack/release. The
+        // row starts at the Pre Delay circle's left edge (pad + 26) and
+        // ends at the Mix circle's right edge (pad + 250), mirroring the
+        // knob row above, with a full 28 px for each step button instead
+        // of the space left over next to a 170 px dropdown.
         irLabel.setBounds(pad + 26, pad + 235, 24, 14);
-        irBox.setBounds(pad + 46, pad + 229, 170, 26);
-        irPrevButton.setBounds(pad + 220, pad + 229, 21, 26);
-        irNextButton.setBounds(pad + 243, pad + 229, 21, 26);
+        irBox.setBounds(pad + 46, pad + 229, 140, 26);
+        irPrevButton.setBounds(pad + 190, pad + 229, 28, 26);
+        irNextButton.setBounds(pad + 222, pad + 229, 28, 26);
         placeKnob(compAttackMid, 3, 222);
         placeKnob(compReleaseMid, 4, 222);
         placeKnob(compAttackSide, 6, 222);

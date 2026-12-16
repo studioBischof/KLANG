@@ -2171,6 +2171,32 @@ int main(int argc, char** argv)
         return 0;
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--snapshot-masterfx")
+    {
+        // The editor opens the master FX overlay when the state carries
+        // masterFxOpen, so preset it just like a restored session would.
+        processor->apvts.state.setProperty("masterFxOpen", true, nullptr);
+
+        auto editor = std::unique_ptr<juce::AudioProcessorEditor>(processor->createEditor());
+        editor->setSize(1220, 696);
+        editor->resized();
+        editor->setVisible(true);
+
+        const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
+        const auto outName = argc > 2 ? juce::String(argv[2]) : juce::String("masterfx.png");
+        const auto file = juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        file.deleteFile();
+
+        if (auto out = file.createOutputStream())
+        {
+            juce::PNGImageFormat png;
+            png.writeImageToStream(image, *out);
+        }
+
+        std::cout << "Wrote " << file.getFullPathName() << "\n";
+        return 0;
+    }
+
     if (argc > 1 && juce::String(argv[1]) == "--snapshot")
     {
         const int snapWidth = argc > 2 ? std::atoi(argv[2]) : 980;
