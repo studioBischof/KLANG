@@ -192,7 +192,10 @@ The **<** / **>** buttons step through the presets in browser order (a root
 `Init.xml` first, then folders and files alphabetically). They wrap around at
 both ends and are disabled when there are fewer than two presets. The
 **Undo** / **Redo** buttons next to the preset controls undo and redo
-parameter edits.
+parameter edits and preset switches. Loading a preset is one undoable step:
+**Undo** returns to the previous preset including its tweaked parameters,
+description and tutorial link, and **Redo** switches forward again. Loading a
+DAW project state still starts a fresh history.
 
 Clicking directly on the **KLANG** title or subtitle switches the theme;
 double-clicking the empty title-bar space to the right of the text toggles

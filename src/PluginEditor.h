@@ -198,6 +198,8 @@ private:
     bool loadPreset(const juce::File& file);
     void applyPresetLoad(const juce::File& file, const juce::ValueTree& state,
                          int theme);
+    void syncAfterHistoryChange();
+    void requestHistoryStep(bool redo);
     void writePreset(const juce::File& file);
     void writePreset(const juce::File& file, const juce::String& description,
                      bool detachTutorial = false);
@@ -258,6 +260,7 @@ private:
     juce::int64 lastLoadedPresetMtime = 0;
     juce::int64 lastLoadedPresetSize = -1;
     int presetLoadGeneration = 0;
+    bool historyStepPending = false;
     MacroSixChoice* modelChoice = nullptr;
     MacroSixPushButton lfoFreeButton{ "Free" };
     MacroSixPushButton lfoModeButton{ "Mono LFO" };

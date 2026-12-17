@@ -191,7 +191,7 @@ MSVC 2026. **Version 1.0.5**.
 - [x] Preset-System in der Titelzeile: Datei-Dropdown + Save/Save As;
       Rescan und Open Folder liegen im Settings-Overlay unter FOLDER
       (neues Preset mit Namensabfrage, Überschreiben mit Nachfrage)
-- [x] Undo/Redo-Pfeile links in der Titelzeile für Parameteränderungen
+- [x] Undo/Redo-Pfeile links in der Titelzeile für Parameteränderungen und Preset-Wechsel
 - [x] Scope: klanggetriggert, Umschalter PRE/POST/LFO;
       Klick irgendwo ins Scope schaltet weiter, unter LFO wird der aktive
       LFO1/LFO2-Tab angezeigt und als Kurve gezeichnet; Trigger mit hoher
@@ -369,8 +369,11 @@ CLAP oder KLANGRender. Sie werden im User-Ordner `Documents/KLANG/` gepflegt.
   `git restore --source=<commit> -- presets/ themes/ docs/Compressor-Tutorial.md docs/tutorials`.
 - **Rebuild nötig** bleibt für Code, DSP, UI-Layout und neue
   Parameter-/State-Schemata.
-- **Undo/Redo** (Pfeile links) machen Parameteränderungen rückgängig bzw.
-  wieder rückgängig; ein Preset-Laden setzt die Undo-Historie zurück.
+- **Undo/Redo** (Pfeile links) machen Parameteränderungen und Preset-Wechsel
+  rückgängig bzw. wieder rückgängig. Ein Preset-Wechsel ist ein eigener
+  Undo-Schritt mit vollem Zustands-Snapshot (Parameter, Preset-Key,
+  Description, Tutorial-Verweis); Parameteränderungen davor bleiben in der
+  Historie erhalten. Host-/Projektstate laden setzt die Historie zurück.
 - **Save** öffnet bei ausgewähltem Preset den Dialog mit PRESET-Key und
   DESCRIPTION; bei Tutorial-Presets ist Save deaktiviert (Tutorials bleiben
   unverändert). Ohne ausgewähltes Preset erscheint der Save-As-Dialog.

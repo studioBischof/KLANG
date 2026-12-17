@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- **Undo across preset switches:** loading a preset is now one undoable
+  transaction with a full state snapshot (parameters, preset selection,
+  description and tutorial reference). Accidentally switching presets can be
+  undone to the previous state, including parameter tweaks made before the
+  switch; Redo returns to the newer preset. Parameter undo history is kept
+  across preset changes, global theme/UI settings stay untouched, and tutorial
+  windows follow the restored tutorial link. Host/project state loads still
+  clear the history.
+
 ## 1.5.5 - 2026-12-17
 
 ### Features

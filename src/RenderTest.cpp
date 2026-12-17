@@ -2186,6 +2186,119 @@ int main(int argc, char** argv)
         return 0;
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--check-preset-undo")
+    {
+        auto editor =
+            std::unique_ptr<juce::AudioProcessorEditor>(processor->createEditor());
+        auto* macro = dynamic_cast<MacroSixEditor*>(editor.get());
+        auto* um = processor->apvts.undoManager;
+
+        if (macro == nullptr || um == nullptr)
+        {
+            std::cout << "no editor/undo manager\n";
+            return 1;
+        }
+
+        auto findPreset = [](const char* relative)
+        {
+            auto file = juce::File::getCurrentWorkingDirectory()
+                            .getChildFile(relative);
+
+            if (!file.existsAsFile())
+                file = juce::File(relative);
+
+            return file;
+        };
+
+        auto presetA = findPreset("presets/Tutorial/1 MasterFX Lab Mono.xml");
+        auto presetB = findPreset("presets/Tutorial/2 MasterFX Lab Stereo.xml");
+
+        if (!presetA.existsAsFile() || !presetB.existsAsFile())
+        {
+            std::cerr << "preset undo test presets not found\n";
+            return 1;
+        }
+
+        auto cutoff = [&processor]
+        {
+            return processor->apvts.getRawParameterValue("cutoff")->load();
+        };
+
+        macro->loadPresetFromFile(presetA);
+        const float cutoffA = cutoff();
+
+        um->beginNewTransaction();
+
+        if (auto* p = processor->apvts.getParameter("cutoff"))
+            p->setValueNotifyingHost(p->convertTo0to1(cutoffA + 800.0f));
+
+        // Flush the pending parameter value through the normal APVTS path so
+        // the tweak becomes its own undo transaction.
+        processor->apvts.copyState();
+
+        const float tweaked = cutoff();
+        const auto beforePreset =
+            processor->apvts.state.getProperty("preset", "").toString();
+        const auto beforeDescription =
+            processor->apvts.state.getProperty("description", "").toString();
+        const auto beforeTutorial =
+            processor->apvts.state.getProperty("tutorial", "").toString();
+
+        macro->loadPresetFromFile(presetB);
+        const float cutoffB = cutoff();
+        const auto afterPreset =
+            processor->apvts.state.getProperty("preset", "").toString();
+        const auto afterDescription =
+            processor->apvts.state.getProperty("description", "").toString();
+        const auto afterTutorial =
+            processor->apvts.state.getProperty("tutorial", "").toString();
+
+        const bool presetChanged =
+            std::abs(cutoffB - tweaked) > 1.0f
+            && afterPreset != beforePreset;
+
+        um->undo();
+        const bool undoPresetOk =
+            std::abs(cutoff() - tweaked) < 0.01f
+            && processor->apvts.state.getProperty("preset", "").toString()
+                   == beforePreset
+            && processor->apvts.state.getProperty("description", "").toString()
+                   == beforeDescription
+            && processor->apvts.state.getProperty("tutorial", "").toString()
+                   == beforeTutorial;
+
+        um->undo();
+        const bool undoParameterOk =
+            std::abs(cutoff() - cutoffA) < 0.01f
+            && processor->apvts.state.getProperty("preset", "").toString()
+                   == beforePreset;
+
+        um->redo();
+        const bool redoParameterOk = std::abs(cutoff() - tweaked) < 0.01f;
+
+        um->redo();
+        const bool redoPresetOk =
+            std::abs(cutoff() - cutoffB) < 0.01f
+            && processor->apvts.state.getProperty("preset", "").toString()
+                   == afterPreset
+            && processor->apvts.state.getProperty("description", "").toString()
+                   == afterDescription
+            && processor->apvts.state.getProperty("tutorial", "").toString()
+                   == afterTutorial;
+
+        std::cout << "presetChanged=" << (presetChanged ? "yes" : "no")
+                  << " undoPreset=" << (undoPresetOk ? "yes" : "no")
+                  << " undoParameter=" << (undoParameterOk ? "yes" : "no")
+                  << " redoParameter=" << (redoParameterOk ? "yes" : "no")
+                  << " redoPreset=" << (redoPresetOk ? "yes" : "no")
+                  << "\n";
+
+        return presetChanged && undoPresetOk && undoParameterOk
+                       && redoParameterOk && redoPresetOk
+                   ? 0
+                   : 1;
+    }
+
     if (argc > 1 && juce::String(argv[1]) == "--check-preset-title")
     {
         const juce::String presetName = argc > 2 ? argv[2] : "Rings.xml";

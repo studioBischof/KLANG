@@ -1246,23 +1246,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     prevPresetButton.onClick = [stepPreset] { stepPreset(-1); };
     nextPresetButton.onClick = [stepPreset] { stepPreset(1); };
 
-    undoButton.onClick = [this]
-    {
-        if (auto* um = processor.apvts.undoManager)
-        {
-            um->undo();
-            updateHistoryButtons();
-        }
-    };
-
-    redoButton.onClick = [this]
-    {
-        if (auto* um = processor.apvts.undoManager)
-        {
-            um->redo();
-            updateHistoryButtons();
-        }
-    };
+    undoButton.onClick = [this] { requestHistoryStep(false); };
+    redoButton.onClick = [this] { requestHistoryStep(true); };
 
     updateHistoryButtons();
 
@@ -3490,6 +3475,9 @@ void MacroSixEditor::syncPresetSelection()
         if (storedPreset.isEmpty())
             updatePresetSaveButtonState();
 
+        currentPresetDescription =
+            processor.apvts.state.getProperty("description", "").toString().trim();
+        rememberLoadedPresetFile(selectedPresetFile());
         syncTutorialOverlayFromState();
     }
 }
@@ -3866,15 +3854,23 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
         (bool) processor.apvts.state.getProperty("settingsOpen", false);
     const bool masterFxOpen =
         (bool) processor.apvts.state.getProperty("masterFxOpen", false);
-    processor.loadState(state);
+    const auto presetName = presetKey(file);
+
+    // A user preset switch is one undoable transaction: the snapshot keeps the
+    // previous sound and preset metadata so Undo can return to it, and earlier
+    // parameter history stays alive because the state is updated in place.
+    processor.loadPresetState(
+        state, presetName,
+        "Load Preset " + file.getFileNameWithoutExtension());
+
     currentPresetDescription =
         processor.apvts.state.getProperty("description", "").toString().trim();
     syncModMatrixSlots();
     processor.apvts.state.setProperty("settingsOpen", settingsOpen, nullptr);
     processor.apvts.state.setProperty("masterFxOpen", masterFxOpen, nullptr);
 
-    // Loading a preset replaces the whole value tree; restore the global GUI
-    // style (theme, value mode, per-theme colours) afterwards.
+    // Restore the global GUI style (theme, value mode, per-theme colours)
+    // after the preset switch.
     loadGuiState();
 
     const int guiTheme =
@@ -3886,8 +3882,6 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
     processor.apvts.state.setProperty("numbersMode", guiNumbers, nullptr);
     processor.clearDefaultPresetLoaded();
 
-    const auto presetName = presetKey(file);
-    processor.apvts.state.setProperty("preset", presetName, nullptr);
     selectPresetByName(presetName);
     lastPresetProperty = presetName;
     rememberLoadedPresetFile(file);
@@ -3901,6 +3895,110 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
                                          monitorGlow);
 
     syncTutorialOverlayFromState();
+    updateHistoryButtons();
+}
+
+void MacroSixEditor::requestHistoryStep(bool redo)
+{
+    auto* um = processor.apvts.undoManager;
+
+    if (um == nullptr)
+        return;
+
+    if (redo ? ! um->canRedo() : ! um->canUndo())
+        return;
+
+    const auto description =
+        redo ? um->getRedoDescription() : um->getUndoDescription();
+    const bool isPresetStep = description.startsWithIgnoreCase("Load Preset");
+
+    if (! isPresetStep)
+    {
+        const bool ok = redo ? um->redo() : um->undo();
+
+        if (ok)
+            syncAfterHistoryChange();
+
+        updateHistoryButtons();
+        return;
+    }
+
+    if (historyStepPending)
+        return;
+
+    // Preset switches use the same short fade as loading a preset so undoing
+    // to a previous preset does not click.
+    historyStepPending = true;
+    const int generation = ++presetLoadGeneration;
+    processor.beginPresetFadeOut();
+
+    juce::Component::SafePointer<MacroSixEditor> safeThis(this);
+    juce::Timer::callAfterDelay(
+        40, [safeThis, redo, generation]
+        {
+            if (safeThis == nullptr)
+                return;
+
+            if (generation != safeThis->presetLoadGeneration)
+                return;
+
+            if (auto* um = safeThis->processor.apvts.undoManager)
+            {
+                const bool ok = redo ? um->redo() : um->undo();
+
+                if (ok)
+                    safeThis->syncAfterHistoryChange();
+
+                safeThis->updateHistoryButtons();
+            }
+
+            safeThis->historyStepPending = false;
+            safeThis->processor.endPresetFadeOut();
+        });
+}
+
+void MacroSixEditor::syncAfterHistoryChange()
+{
+    if (auto* overlay = tutorialImageViewer.get())
+        overlay->setVisible(false);
+
+    currentPresetDescription =
+        processor.apvts.state.getProperty("description", "").toString().trim();
+    syncModMatrixSlots();
+
+    const int savedTheme =
+        (int) processor.apvts.state.getProperty("theme", currentTheme);
+    if (savedTheme != currentTheme)
+        setTheme(savedTheme, false);
+
+    const int savedNumbers =
+        (int) processor.apvts.state.getProperty("numbersMode", numbersMode);
+    if (savedNumbers != numbersMode)
+        setNumbersMode(savedNumbers, false);
+
+    syncPresetSelection();
+    updatePresetSaveButtonState();
+
+    // Follow the restored tutorial link; only reset the tutorial window when
+    // the tutorial actually changes (parameter undo must not reset it).
+    if (tutorialOverlay != nullptr)
+    {
+        const auto tutorialId =
+            processor.apvts.state.getProperty("tutorial", "").toString().trim();
+
+        if (tutorialId.isNotEmpty())
+        {
+            if (! tutorialOverlay->isVisible()
+                || tutorialOverlay->currentTutorialId() != tutorialId)
+                syncTutorialOverlayFromState();
+        }
+        else if (tutorialOverlay->isVisible())
+        {
+            syncTutorialOverlayFromState();
+        }
+    }
+
+    updateHistoryButtons();
 }
 
 bool MacroSixEditor::loadPreset(const juce::File& file)

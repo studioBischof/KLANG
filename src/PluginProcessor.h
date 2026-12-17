@@ -368,7 +368,27 @@ public:
 
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
+
+    // Prepares an incoming state by filling in parameters that are missing in
+    // older presets/states with their defaults.
+    juce::ValueTree prepareState(const juce::ValueTree& state);
+
+    // Host state / startup / Init loading: replaces the tree and clears the
+    // undo history (a host project load starts a fresh history).
     void loadState(const juce::ValueTree& state);
+
+    // User preset switch: applies the prepared state as one undoable action
+    // and updates the existing parameter ValueTree in place so the undo
+    // history survives the preset change and earlier parameter actions stay
+    // valid. Preset metadata (preset/description/tutorial) is part of the
+    // snapshot.
+    void loadPresetState(const juce::ValueTree& state,
+                         const juce::String& presetName,
+                         const juce::String& actionName);
+
+    // Applies a full state snapshot without clearing the undo history. Global
+    // editor/theme properties stay at their current values.
+    void applyStatePreservingUndoHistory(const juce::ValueTree& state);
 
     bool shouldSelectDefaultPreset() const noexcept
     {

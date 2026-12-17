@@ -7536,10 +7536,10 @@ void MacroSixAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
         copyXmlToBinary(*xml, destData);
 }
 
-void MacroSixAudioProcessor::loadState(const juce::ValueTree& state)
+juce::ValueTree MacroSixAudioProcessor::prepareState(const juce::ValueTree& state)
 {
     if (!state.isValid() || !state.hasType(apvts.state.getType()))
-        return;
+        return {};
 
     // Presets and host states from older versions may not contain parameters
     // that were added later. Fill those in with their defaults so loading an old
@@ -7564,7 +7564,212 @@ void MacroSixAudioProcessor::loadState(const juce::ValueTree& state)
         }
     }
 
+    return merged;
+}
+
+void MacroSixAudioProcessor::loadState(const juce::ValueTree& state)
+{
+    auto merged = prepareState(state);
+
+    if (!merged.isValid())
+        return;
+
     apvts.replaceState(merged);
+}
+
+namespace
+{
+bool isGlobalUiStateProperty(const juce::Identifier& name)
+{
+    const auto text = name.toString();
+
+    if (text == "theme" || text == "numbersMode" || text == "monitorOn"
+        || text == "settingsOpen" || text == "masterFxOpen")
+        return true;
+
+    static const char* const bases[] = {
+        "monitorCurve", "monitorScan", "monitorGlow",
+        "highlightColor", "highlightFollowTextStyle",
+        "textBrightness", "textSaturation", "textTint",
+        "backdropColor", "backdropBrightness", "backdropSaturation",
+        "backdropTint"
+    };
+
+    for (auto* base : bases)
+    {
+        const juce::String stem(base);
+
+        if (text == stem)
+            return true;
+
+        for (int i = 0; i < 5; ++i)
+            if (text == stem + juce::String(i))
+                return true;
+    }
+
+    return false;
+}
+
+class PresetStateUndoAction final : public juce::UndoableAction
+{
+public:
+    PresetStateUndoAction(MacroSixAudioProcessor& processorIn,
+                          juce::ValueTree before,
+                          juce::ValueTree after)
+        : processor(processorIn),
+          beforeState(std::move(before)),
+          afterState(std::move(after))
+    {
+    }
+
+    bool perform() override
+    {
+        processor.applyStatePreservingUndoHistory(afterState);
+        return true;
+    }
+
+    bool undo() override
+    {
+        processor.applyStatePreservingUndoHistory(beforeState);
+        return true;
+    }
+
+    int getSizeInUnits() override
+    {
+        return 1 + juce::jmax(0, beforeState.getNumChildren()
+                                    + afterState.getNumChildren());
+    }
+
+private:
+    MacroSixAudioProcessor& processor;
+    juce::ValueTree beforeState;
+    juce::ValueTree afterState;
+};
+} // namespace
+
+void MacroSixAudioProcessor::applyStatePreservingUndoHistory(
+    const juce::ValueTree& state)
+{
+    if (!state.isValid() || !state.hasType(apvts.state.getType()))
+        return;
+
+    auto target = state.createCopy();
+    auto& current = apvts.state;
+
+    // Global editor style and overlay-open flags are not part of the preset
+    // sound: keep the currently active values, exactly like a normal preset
+    // load does.
+    for (int i = 0; i < current.getNumProperties(); ++i)
+    {
+        const auto name = current.getPropertyName(i);
+
+        if (isGlobalUiStateProperty(name))
+            target.setProperty(name, current.getProperty(name), nullptr);
+    }
+
+    // Remove root properties that are absent in the target state.
+    juce::Array<juce::Identifier> removeNames;
+
+    for (int i = 0; i < current.getNumProperties(); ++i)
+    {
+        const auto name = current.getPropertyName(i);
+
+        if (!target.hasProperty(name))
+            removeNames.add(name);
+    }
+
+    for (const auto& name : removeNames)
+        current.removeProperty(name, nullptr);
+
+    for (int i = 0; i < target.getNumProperties(); ++i)
+    {
+        const auto name = target.getPropertyName(i);
+        current.setProperty(name, target.getProperty(name), nullptr);
+    }
+
+    // Update the existing PARAM child trees in place. Existing parameter undo
+    // actions hold references to these nodes; replacing the whole tree would
+    // leave them disconnected from apvts.state.
+    auto findTargetParam = [&target](const juce::String& id)
+    {
+        for (int i = 0; i < target.getNumChildren(); ++i)
+        {
+            auto child = target.getChild(i);
+
+            if (child.hasType("PARAM")
+                && child.getProperty("id").toString() == id)
+                return child;
+        }
+
+        return juce::ValueTree();
+    };
+
+    for (int i = current.getNumChildren() - 1; i >= 0; --i)
+    {
+        auto child = current.getChild(i);
+
+        if (!child.hasType("PARAM"))
+            continue;
+
+        const auto targetChild =
+            findTargetParam(child.getProperty("id").toString());
+
+        if (!targetChild.isValid())
+        {
+            current.removeChild(i, nullptr);
+            continue;
+        }
+
+        if (targetChild.hasProperty("value"))
+            child.setProperty("value", targetChild.getProperty("value"), nullptr);
+    }
+
+    for (int i = 0; i < target.getNumChildren(); ++i)
+    {
+        auto targetChild = target.getChild(i);
+
+        if (!targetChild.hasType("PARAM"))
+            continue;
+
+        const auto id = targetChild.getProperty("id").toString();
+        bool found = false;
+
+        for (int j = 0; j < current.getNumChildren(); ++j)
+        {
+            auto child = current.getChild(j);
+
+            if (child.hasType("PARAM")
+                && child.getProperty("id").toString() == id)
+            {
+                found = true;
+                break;
+            }
+        }
+
+        if (!found)
+            current.appendChild(targetChild.createCopy(), nullptr);
+    }
+}
+
+void MacroSixAudioProcessor::loadPresetState(const juce::ValueTree& state,
+                                             const juce::String& presetName,
+                                             const juce::String& actionName)
+{
+    auto prepared = prepareState(state);
+
+    if (!prepared.isValid())
+        return;
+
+    prepared.setProperty("preset", presetName, nullptr);
+
+    auto beforeState = apvts.copyState();
+    undoManager.beginNewTransaction(actionName);
+
+    if (!undoManager.perform(
+            new PresetStateUndoAction(*this, beforeState, prepared)))
+        applyStatePreservingUndoHistory(prepared);
+
+    clearDefaultPresetLoaded();
 }
 
 void MacroSixAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
