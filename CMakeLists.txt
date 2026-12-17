@@ -110,6 +110,17 @@ if (MSVC)
     target_compile_options(braids_dsp PRIVATE /W0 /bigobj)
 endif()
 
+# Offline level measurement for the oscillator models (Braids vs. Plaits).
+add_executable(OscLevelCheck tools/osc_level_check.cpp)
+target_include_directories(OscLevelCheck PRIVATE
+    src
+    vendor/eurorack
+)
+target_link_libraries(OscLevelCheck PRIVATE
+    plaits_dsp
+    braids_dsp
+)
+
 file(GLOB_RECURSE KLANG_PRESET_FILES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/presets/*.xml")
 if (KLANG_PRESET_FILES)

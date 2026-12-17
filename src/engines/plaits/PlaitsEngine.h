@@ -26,6 +26,7 @@ public:
         model = 0;
         parameters = {};
         retriggerBlocks = 0;
+        modelGainCurrent = modelGainTarget = gainForModel(model);
     }
 
     void setModel(int familyModel) override
@@ -33,6 +34,7 @@ public:
         model = familyModel < 0 ? 0
                                 : (familyModel >= modelCount() ? modelCount() - 1
                                                                : familyModel);
+        modelGainTarget = gainForModel(model);
     }
 
     void setParameters(const OscParameters& next) override { parameters = next; }
@@ -108,9 +110,55 @@ public:
             raw[i] = frames[i].out;
 
         convertInt16BlockToFloat(raw, out);
+
+        // Per-model trim: lift models whose base level sits below the Braids
+        // family. Ramp across the block so a model switch cannot step.
+        const float gainStart = modelGainCurrent;
+        if (gainStart == modelGainTarget)
+        {
+            for (int i = 0; i < kBlock; ++i)
+                out[i] *= gainStart;
+        }
+        else
+        {
+            const float step = (modelGainTarget - gainStart) / (float) kBlock;
+
+            for (int i = 0; i < kBlock; ++i)
+                out[i] *= gainStart + step * (float) (i + 1);
+
+            modelGainCurrent = modelGainTarget;
+        }
     }
 
 private:
+    // Model order matches modelcatalog::plaitsCount / plaitsModelInfo():
+    // Classic VA, Waveshaping, 2-Op FM, Formant, Harmonic, Wavetable, Chords,
+    // Speech, Swarm, Noise, Particle, String, Modal, Bass Drum, Snare, Hi-Hat.
+    //
+    // Measured with tools/osc_level_check.cpp. The Braids family sits around
+    // -7 dBFS RMS; these trims lift the Plaits models towards a common base
+    // level so the filter/amp drive does not have to compensate. Values are
+    // capped so the measured peaks stay at or below full scale.
+    static constexpr float kModelGainDb[modelcatalog::plaitsCount] = {
+        // Classic VA / Waveshaping / 2-Op FM
+        0.5f, 0.4f, 0.0f,
+        // Formant / Harmonic / Wavetable / Chords / Speech
+        3.1f, 1.9f, 4.8f, 2.0f, 3.9f,
+        // Swarm / Noise / Particle
+        0.0f, 0.0f, 0.6f,
+        // String / Modal / Bass Drum / Snare / Hi-Hat
+        6.0f, 1.0f, 5.2f, 0.0f, 3.0f
+    };
+
+    static float gainForModel(int index) noexcept
+    {
+        const int clamped = index < 0 ? 0
+                                      : (index >= modelcatalog::plaitsCount
+                                             ? modelcatalog::plaitsCount - 1
+                                             : index);
+        return std::pow(10.0f, kModelGainDb[clamped] * 0.05f);
+    }
+
     static float clamp01(float value) noexcept
     {
         return value < 0.0f ? 0.0f : (value > 1.0f ? 1.0f : value);
@@ -128,5 +176,7 @@ private:
 
     int model = 0;
     int retriggerBlocks = 0;
+    float modelGainCurrent = 1.0f;
+    float modelGainTarget = 1.0f;
     OscParameters parameters;
 };
