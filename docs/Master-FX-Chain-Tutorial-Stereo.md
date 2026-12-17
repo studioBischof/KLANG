@@ -1,12 +1,11 @@
 # Master FX Chain - Stereo Master
 
-You have loaded the **1 MasterFX Lab Stereo** preset. This is **Part 2 -
+You have loaded the **2 MasterFX Lab Stereo** preset. This is **Part 2 -
 Stereo Master** of the tutorial series. Part 1 (`1 MasterFX Lab`) started
-from a dry **mono** source and switched the chain on stage by stage; this
-preset starts from a synth that is **already stereo** and loads with the
-**complete effect chain switched on** (ER, COMP and TAPE). You first hear the
-finished Stereo Master sound, then switch stages off and back on to find out
-where the wide room comes from.
+from a dry **mono** source; this preset starts from a synth that is **already
+stereo** and loads with **ER, COMP and TAPE all switched off**, so you build
+the chain up one stage at a time. Only at the end of the tutorial is the
+effect chain complete.
 
 The oscillator runs **Plaits 06 Chords** with **Unison 3**, **Detune 0** and
 **Pan Spread 0.36** (21 voices). The sequencer plays a five-step phrase and
@@ -23,7 +22,7 @@ all effects off, the phrase already moves slightly left and right.
 The chain is the same fixed order as in Part 1:
 
 **Stereo synth (Chords + Pan Spread) -> Early Reflections (room) ->
-M/S Compressor (centre + side shaping) -> Tape (flutter + saturation) ->
+M/S Compressor (centre + side shaping) -> Tape (distortion + saturation) ->
 Master Volume**
 
 The point of this example is how the stages work **together** on an
@@ -38,38 +37,26 @@ unlock a large, clearly audible stereo room.
 2. Click **FX:** in the title bar to open the **MASTER FX CHAIN** overlay.
    In the overlay, **ER**, **COMP** and **TAPE** can each be clicked on or
    off. Leave the master switch on.
-3. At load, **ER**, **COMP** and **TAPE** are all on - the effect chain is
-   complete. Leave them on for Step 1; the following steps switch stages
-   off and on to compare.
+3. When the preset loads, **ER**, **COMP** and **TAPE** are all off. If any
+   of them is on, click it once to switch it off before starting.
 4. In the compressor section, **Mid Solo** and **Side Solo** (under the two
    Makeup knobs) let you listen to only the Mid (centre) or Side (stereo
    difference) path. Click the active Solo button again to return to
    Mid + Side.
 
-## Step 1 - Complete chain: the finished Stereo Master sound
+## Step 1 - Dry stereo synth
 
-With **ER**, **COMP** and **TAPE** all on, listen to the phrase.
+With ER, COMP and TAPE all off, listen to the phrase.
 
-This is the finished sound of the preset: the notes sit wide and deep in a
-clear room, the centre stays present and punchy, and the top has a slight
-flutter shimmer and saturation. It sounds full and polished while still
-feeling direct. Keep this overall picture in mind as you remove stages in the
-next steps - every step starts from, or returns to, this complete chain.
+The sound is already spread in the room: the sequencer moves through
+different voices and **Pan Spread** places them at different left/right
+positions, so some notes sit more left and others more right. Because every
+note is still centred enough to stay solid, the sound is direct and present
+rather than washed out. In Mid/Side terms, the synth already produces both a
+**Mid** component and a **Side** component (`L - R`) on its own - unlike the
+mono source in Part 1, where the Side signal was zero.
 
-## Step 2 - Dry stereo synth: what the oscillator alone provides
-
-Click **ER**, **COMP** and **TAPE** all off (leave the master switch on) and
-listen again.
-
-The dry sound is already spread: the sequencer moves through different voices
-and **Pan Spread** places them at different left/right positions, so some
-notes sit more left and others more right. Because every note is still
-centred enough to stay solid, the sound is direct and present rather than
-washed out. In Mid/Side terms, the synth already produces both a **Mid**
-component and a **Side** component (`L - R`) on its own - unlike the mono
-source in Part 1, where the Side signal was zero.
-
-## Step 3 - Early Reflections alone: subtle on a full stereo source
+## Step 2 - Early Reflections alone: subtle on a full stereo source
 
 Click **ER** on (leave COMP and TAPE off).
 
@@ -80,7 +67,7 @@ already stereo and already fairly full, so adding ER alone is **subtle**: you
 hear a little more depth and room around the notes, but not a big jump in
 width. The direct synth still dominates.
 
-## Step 4 - Compressor alone: also subtle
+## Step 3 - Compressor alone: also subtle
 
 Click **ER** off and **COMP** on (TAPE stays off).
 
@@ -97,7 +84,7 @@ synth denser and shapes its side content, but there are no new early
 reflections for it to bring forward, so compared with the dry sound the
 change stays modest.
 
-## Step 5 - Early Reflections + Compressor: the combination opens the room
+## Step 4 - Early Reflections + Compressor: the combination opens the room
 
 Now click **ER** back on as well (ER **and** COMP on, TAPE off). This is the
 key moment of the tutorial.
@@ -120,24 +107,21 @@ COMP off, the Side signal is modest. Turn COMP on as well and the Side
 signal grows clearly into a full room - then switch **Side Solo** off to
 return to Mid + Side.
 
-## Step 6 - Add Tape again: flutter and saturation
+## Step 5 - Add Tape: distortion and saturation, the chain is now complete
 
-Click **TAPE** back on (ER and COMP stay on). The effect chain is complete
-again.
+Click **TAPE** on (ER and COMP stay on). With **ER + COMP + TAPE** all on,
+the effect chain is complete for the first time.
 
-The tape stage adds a little **flutter** movement and **saturation** to the
-already wide, compressed sound:
+The tape stage adds a little **distortion** and **saturation** from the
+plugin's tape processing to the already wide, compressed sound. The sound
+becomes denser and more finished, with a subtle movement in the tail. Switch
+TAPE off and on a few times to hear what it adds on top of ER + COMP.
 
-- **Drive** `0.5`, **Saturation** `0.5`, **Bias** `0.68`, output `+2 dB`,
-  speed `30 IPS`.
-- **Wow** is off; **Flutter Depth** `1.0` with **Flutter Rate** `0.14`
-  (free-running) adds a slight shimmer/movement to the tail and the room.
+The individual Tape controls (drive, saturation, bias, speed, wow/flutter)
+and how they shape this distortion are covered in **Part 5 - Tape** of the
+tutorial series.
 
-Switch TAPE off and on a few times: the sound becomes a little denser and
-more finished, and the flutter gives the wide room a subtle motion. This is
-the complete sound you heard in Step 1.
-
-## Step 7 - Compare the whole chain
+## Step 6 - Compare the whole chain
 
 Listen through the phrase and toggle the stages one at a time:
 
@@ -147,13 +131,12 @@ Listen through the phrase and toggle the stages one at a time:
 - **ER + COMP:** the big difference - the compressor lifts the Early
   Reflections' side signal into an audible, wide room while the sound stays
   direct.
-- **ER + COMP + TAPE (loaded state):** the full Stereo Master sound - wide
-  room, dense centre, flutter and saturation.
+- **ER + COMP + TAPE:** the complete Stereo Master sound - wide room, dense
+  centre, distortion and saturation.
 
 So Early Reflections and the M/S compressor are not just a mono-to-stereo
 trick: on a full stereo sound, their combination can shape the room and
-still keep the result direct. Reload the preset to return to the complete
-chain.
+still keep the result direct. Reload the preset to return to all stages off.
 
 ## What comes next
 

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMETERS preset="Tutorial/1 MasterFX Lab Stereo.xml" tutorial="Master-FX-Chain-Tutorial-Stereo.md"
-            modMatrixOrder="14" levelPercentOrder="2" ladderOrder="2" lfoShapeOrder="2"
-            lfoDivisionOrder="2" envModeOrder="3" oscTriggerOrder="2" filterTypeOrder="2"
-            harmonicsOrder="2" timbreOrder="2" bipolarDefaultsFixed="2" irMixOrder="2"
-            monitorOn="1" monitorCurve0="0.0" monitorScan0="20.0" monitorGlow0="15.0"
-            monitorCurve1="0.0" monitorScan1="30.0" monitorGlow1="25.0" monitorCurve2="0.0"
-            monitorScan2="4.0" monitorGlow2="0.0" monitorCurve3="0.0" monitorScan3="12.0"
-            monitorGlow3="18.0" uiLastBraidsModel="1" description="Part 2 - Stereo Master: Master FX Chain on an already-stereo synth sound (Plaits Chords, Unison 3, Pan Spread 0.36). Starts with ER, Compressor and Tape all off; add them one by one: ER alone is subtle, COMP alone is subtle, ER + COMP together let the Side compressor lift the room signal dramatically, and Tape adds flutter and saturation to complete the chain."
+<PARAMETERS preset="Tutorial/2 MasterFX Lab Stereo.xml" tutorial="Master-FX-Chain-Tutorial-Stereo.md" modMatrixOrder="14" levelPercentOrder="2"
+            ladderOrder="2" lfoShapeOrder="2" lfoDivisionOrder="2" envModeOrder="3"
+            oscTriggerOrder="2" filterTypeOrder="2" harmonicsOrder="2" timbreOrder="2"
+            bipolarDefaultsFixed="2" irMixOrder="2" monitorOn="1" monitorCurve0="0.0"
+            monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0" monitorScan1="30.0"
+            monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="4.0" monitorGlow2="0.0"
+            monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0" uiLastBraidsModel="1"
+            description="Part 2 - Stereo Master: Master FX Chain on an already-stereo synth sound (Plaits Chords, Unison 3, Pan Spread 0.36). Starts with ER, Compressor and Tape all off; add them one by one: ER alone is subtle, COMP alone is subtle, ER + COMP together let the Side compressor lift the room signal dramatically, and Tape adds distortion and saturation to complete the chain."
             uiLastPlaitsModel="53">
   <PARAM id="shape" value="53.0"/>
   <PARAM id="tuning" value="0.0"/>
@@ -188,15 +188,15 @@
   <PARAM id="pan" value="0.0"/>
   <PARAM id="irPreDelay" value="15.0"/>
   <PARAM id="irLowCut" value="52.99999618530273"/>
-  <PARAM id="tapeDrive" value="0.5"/>
-  <PARAM id="tapeSaturation" value="0.5"/>
-  <PARAM id="tapeBias" value="0.6800000071525574"/>
+  <PARAM id="tapeDrive" value="0.6899999976158142"/>
+  <PARAM id="tapeSaturation" value="0.8899999856948853"/>
+  <PARAM id="tapeBias" value="0.8700000047683716"/>
   <PARAM id="tapeInGain" value="0.0"/>
-  <PARAM id="tapeOutGain" value="2.0"/>
+  <PARAM id="tapeOutGain" value="-3.5"/>
   <PARAM id="wowDepth" value="0.0"/>
   <PARAM id="wowRate" value="1.0"/>
   <PARAM id="flutterDepth" value="1.0"/>
-  <PARAM id="flutterRate" value="0.1400000005960464"/>
+  <PARAM id="flutterRate" value="0.08999999612569809"/>
   <PARAM id="wowSync" value="1.0"/>
   <PARAM id="wowDivision" value="9.0"/>
   <PARAM id="wowVariance" value="0.125"/>

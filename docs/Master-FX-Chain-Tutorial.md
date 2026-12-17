@@ -111,7 +111,7 @@ chain does as a whole; the next parts go deeper into one stage each:
 
 - **Part 1 - Mono Master (this tutorial):** the chain on a dry mono source.
 - **Part 2 - Stereo Master:** the chain on an already-stereo synth source
-  (`1 MasterFX Lab Stereo`).
+  (`2 MasterFX Lab Stereo`).
 - **Part 3 - Early Reflections:** IR models, Mix, Pre-Delay, Low Cut.
 - **Part 4 - Compressor:** Mid/Side threshold, ratio, attack, release,
   makeup and Mid/Side Solo monitoring.

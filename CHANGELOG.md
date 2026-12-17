@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.5 - 2026-12-17
 
 ### Features
 
@@ -8,7 +8,7 @@
   hysteresis loss from clean to maximum and defaults to `0`: `0` is the
   narrowest loop (clean/linear), `0.5` is unchanged from before, and `1` is
   the widest loop with the most tape coloration. Presets with non-default bias
-  (`Braids/Rings Wow`, `Tutorial/1 MasterFX Lab Stereo`) and the stereo
+  (`Braids/Rings Wow`, `Tutorial/2 MasterFX Lab Stereo`) and the stereo
   tutorial were migrated (`0.4→0.6`, `0.32→0.68`) so their sound stays the
   same.
 - **Sequencer note-input root control:** while `Seq/SEQ T` drives
@@ -26,12 +26,12 @@
   modulation, OSC model) use 16 pt text; OSC model titles are 18 pt bold
   above their 16 pt description lines (48 px two-line rows).
 - **Tutorial series part 2 - Stereo Master:** the updated
-  `Tutorial/1 MasterFX Lab Stereo` preset and
+  `Tutorial/2 MasterFX Lab Stereo` preset and
   `Master-FX-Chain-Tutorial-Stereo.md` show an already-stereo Plaits Chords
   sound (Unison `3`, Detune `0`, Pan Spread `0.36`) through the Master FX
   Chain: the preset loads with ER, COMP and TAPE off and the chain becomes
   complete stage by stage - ER alone is subtle, COMP alone is subtle,
-  ER + COMP together lift the room side dramatically, and Tape adds flutter
+  ER + COMP together lift the room side dramatically, and Tape adds distortion
   and saturation. The tutorial series is now structured in five steps:
   1 Mono Master, 2 Stereo Master, 3 Early Reflections, 4 Compressor, 5 Tape.
 - **Read-only tutorial presets:** tutorial presets can no longer be saved

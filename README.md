@@ -10,7 +10,7 @@ KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
 live behind one oscillator interface; the MACRO OSC section switches between
 them.
 
-- **Status:** 1.5.4
+- **Status:** 1.5.5
 - **VST3 code:** `Klng` — CID `ABCDEF019182FAEB426A726E4B6C6E67`
 - **Bundle ID:** `com.studiobischof.klang`
 - **Data folder:** `Documents/KLANG` (presets, themes, tutorials, tooltips, UI layouts, GUI state)
@@ -19,7 +19,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.5.4** — [`KLANG-1.5.4-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
+Latest release: **KLANG 1.5.5** — [`KLANG-1.5.5-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -50,7 +50,7 @@ data is never overwritten.
   click-to-enlarge images, clickable table of contents). The numbered
   **Tutorial** preset folder starts with `1 MasterFX Lab` (Part 1 - Mono
   Master, Master FX Chain overview on a dry mono source) and
-  `1 MasterFX Lab Stereo` (Part 2 - Stereo Master, an already-stereo Chords
+  `2 MasterFX Lab Stereo` (Part 2 - Stereo Master, an already-stereo Chords
   sound where Early Reflections and the compressor together open a wide
   room); Parts 3-5 cover Early Reflections, Compressor and Tape in detail.
   Tutorial presets are read-only (Save is disabled; Save As to a new preset

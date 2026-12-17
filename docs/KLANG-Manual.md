@@ -204,7 +204,7 @@ A preset can carry a Markdown tutorial reference in its XML root
 (`tutorial="Master-FX-Chain-Tutorial.md"`). The **Tutorial** preset folder
 holds the numbered tutorial series; part 1 is `1 MasterFX Lab` (**Mono
 Master** - overview of the Master FX Chain on a dry mono source,
-`Master-FX-Chain-Tutorial.md`) and part 2 is `1 MasterFX Lab Stereo`
+`Master-FX-Chain-Tutorial.md`) and part 2 is `2 MasterFX Lab Stereo`
 (**Stereo Master** - the chain on an already-stereo Plaits Chords sound with
 Pan Spread, `Master-FX-Chain-Tutorial-Stereo.md`). Parts 3-5 cover Early
 Reflections, Compressor and Tape individually. Tutorial presets are
@@ -2092,7 +2092,7 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > and follow the step-by-step
 > [Master FX Chain Tutorial](Master-FX-Chain-Tutorial.md) to hear how the
 > Early Reflections, the M/S compressor and Tape shape a mono source. Then
-> load `Tutorial/1 MasterFX Lab Stereo` for the
+> load `Tutorial/2 MasterFX Lab Stereo` for the
 > [Stereo Master tutorial](Master-FX-Chain-Tutorial-Stereo.md): ER alone and
 > COMP alone are subtle on an already-stereo sound, but together they open a
 > large room. Dedicated Early Reflections, Compressor and Tape walkthroughs
