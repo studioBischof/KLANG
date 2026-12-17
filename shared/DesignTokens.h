@@ -101,7 +101,7 @@ inline constexpr int cellH = 54;
 namespace presetPopup
 {
 inline constexpr int rowH = 26;
-inline constexpr int twoLineRowH = 36;  // name + description at popupRow size
+inline constexpr int twoLineRowH = 48;  // 18 pt name + 16 pt description
 inline constexpr int headerH = 26;
 inline constexpr int margin = 8;
 inline constexpr int gap = 3;
@@ -141,7 +141,7 @@ inline constexpr float heightRatio   = 0.85f;  // dynamic text height factor
 inline constexpr float overlayTitle  = 15.0f;  // master FX / settings title
 inline constexpr float dialogTitle   = 19.0f;  // modal dialog title
 inline constexpr float dialogBody    = 15.0f;  // modal dialog text
-inline constexpr float popupRow      = 13.0f;  // preset browser row
+inline constexpr float popupRow      = 16.0f;  // dropdown / preset browser row
 inline constexpr float popupHeader   = 10.0f;  // preset browser column header
 }
 

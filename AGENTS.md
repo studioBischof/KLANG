@@ -42,8 +42,8 @@ Mehrfacheinträge.
   - Presets: `Documents/KLANG/Presets` (z. B.
     `Documents/KLANG/Presets/Tutorial/1 MasterFX Lab.xml`)
   - Tutorials: `Documents/KLANG/Tutorials` (z. B.
-    `Master-FX-Chain-Tutorial.md`, `Compressor-Tutorial.md`,
-    `compressor-transfer.svg`)
+    `Master-FX-Chain-Tutorial.md`, `Master-FX-Chain-Tutorial-Stereo.md`,
+    `Compressor-Tutorial.md`, `compressor-transfer.svg`)
   - Themes: `Documents/KLANG/Themes`; UI-State: `Documents/KLANG/ui`
   - Tooltip-Texte: `Documents/KLANG/Tooltips.json` (Schlüssel = Control-/
     Parameter-ID, z. B. `cutoff`, `shape`, `save`; `_`-Schlüssel ignoriert;

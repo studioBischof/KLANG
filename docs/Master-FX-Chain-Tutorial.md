@@ -1,9 +1,9 @@
-# Master FX Chain - Overview
+# Master FX Chain - Mono Master
 
-You have loaded the **1 MasterFX Lab** preset. This first tutorial is an
-overview of KLANG's **Master FX Chain**. The preset starts with all three
-effects switched off, so you begin with a dry **mono** sound and bring the
-chain in one stage at a time:
+You have loaded the **1 MasterFX Lab** preset. This first tutorial (**Part 1
+- Mono Master**) is an overview of KLANG's **Master FX Chain**. The preset
+starts with all three effects switched off, so you begin with a dry **mono**
+sound and bring the chain in one stage at a time:
 
 **Mono oscillator -> Early Reflections (stereo) -> M/S Compressor (punch) ->
 Tape (saturation) -> Master Volume**
@@ -106,10 +106,13 @@ all stages to off and start the tutorial again.
 
 ## What comes next
 
-This overview only shows **what** each stage does. The next tutorials go
-deeper into one stage each:
+The tutorial series has five steps. This overview and Part 2 show what the
+chain does as a whole; the next parts go deeper into one stage each:
 
-- **Part 2 - Early Reflections:** IR models, Mix, Pre-Delay, Low Cut.
-- **Part 3 - Compressor:** Mid and Side threshold, ratio, attack, release
-  and makeup.
-- **Part 4 - Tape:** drive, saturation, bias, speed and wow/flutter.
+- **Part 1 - Mono Master (this tutorial):** the chain on a dry mono source.
+- **Part 2 - Stereo Master:** the chain on an already-stereo synth source
+  (`1 MasterFX Lab Stereo`).
+- **Part 3 - Early Reflections:** IR models, Mix, Pre-Delay, Low Cut.
+- **Part 4 - Compressor:** Mid/Side threshold, ratio, attack, release,
+  makeup and Mid/Side Solo monitoring.
+- **Part 5 - Tape:** drive, saturation, bias, speed, wow and flutter.

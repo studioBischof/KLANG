@@ -334,7 +334,8 @@ CLAP oder KLANGRender. Sie werden im User-Ordner `Documents/KLANG/` gepflegt.
 - **Live-Dateien im User-Ordner** unter `Documents/KLANG/`:
   - `Presets/` (inkl. `Presets/Tutorial/1 MasterFX Lab.xml`)
   - `Tutorials/` (z. B. `Master-FX-Chain-Tutorial.md`,
-    `Compressor-Tutorial.md` + `compressor-transfer.svg`)
+    `Master-FX-Chain-Tutorial-Stereo.md`, `Compressor-Tutorial.md` +
+    `compressor-transfer.svg`)
   - `Themes/` und `ui/`
 - **Anwenden:** Settings → **USER FOLDER** → **Rescan Folder**.
   `Rescan Folder` aktualisiert die Preset-Liste, lädt Tooltip-Texte und
@@ -370,9 +371,12 @@ CLAP oder KLANGRender. Sie werden im User-Ordner `Documents/KLANG/` gepflegt.
   Parameter-/State-Schemata.
 - **Undo/Redo** (Pfeile links) machen Parameteränderungen rückgängig bzw.
   wieder rückgängig; ein Preset-Laden setzt die Undo-Historie zurück.
-- **Save** schreibt bei ausgewähltem Preset nach Nachfrage darüber,
-  sonst erscheint ein Dialog für einen neuen Namen.
-- **Save As** legt immer ein neues Preset an (Namensdialog, Enter speichert).
+- **Save** öffnet bei ausgewähltem Preset den Dialog mit PRESET-Key und
+  DESCRIPTION; bei Tutorial-Presets ist Save deaktiviert (Tutorials bleiben
+  unverändert). Ohne ausgewähltes Preset erscheint der Save-As-Dialog.
+- **Save As** legt immer ein neues Preset an (Namensdialog, Enter speichert);
+  ein Tutorial-Preset als Ziel wird abgelehnt, und das Speichern eines
+  Tutorial-Presets unter neuem Namen/Ordner entfernt den Tutorial-Verweis.
 - Dateinamen werden bereinigt; vorhandene Namen erfordern eine
   Überschreib-Bestätigung.
 

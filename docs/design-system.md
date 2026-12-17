@@ -283,7 +283,7 @@ bleiben Datenliterale und müssen zu den Tokens passen.
 | Overlay-Titel | `overlayTitle` | 15 bold | Master-FX, Settings |
 | Dialog-Titel | `dialogTitle` | 19 bold | modaler Dialog |
 | Dialog-Text | `dialogBody` | 15 | Dialognachricht, Namensfeld |
-| Popup-Zeile | `popupRow` | 13 | alle Dropdown-Menüs (Preset, Filter, OSC-Modell, Choice, IR, Mod) |
+| Popup-Zeile | `popupRow` | 16 | alle Dropdown-Menüs (Preset, Filter, OSC-Modell, Choice, IR, Mod) |
 | Popup-Header | `popupHeader` | 10 bold | Preset-Browser-Spalten |
 
 ### 7.2 Platzierungsregeln
@@ -694,14 +694,12 @@ abgedunkelt.
 
 - **Keine Listen-Überschrift** in Dropdowns: Die Combo darüber benennt den
   Kontext. `showHeader` ist standardmäßig aus.
-- **Zeilen:** Alle Menüs nutzen dieselbe Schriftgröße wie die übrigen
-  Dropdowns (`popupRow`, 13 pt); es gibt keine größere OSC-Modell-Ausnahme
-  mehr. Einzeilige Menüs sind `26 px` hoch. Einträge mit Beschreibung (OSC-
-  Modell) zeigen darunter eine **einzeilige** Beschreibung in derselben
-  Schriftgröße wie der Titel, nur nicht fett und etwas abgedunkelt; die
-  zweizeilige Modellzeile ist dafür `36 px` (`presetPopup::twoLineRowH`)
-  hoch. Zu lange Beschreibungen werden mit Ellipse abgeschnitten (kein
-  Umbruch, keine zweite Zeile).
+- **Zeilen:** Alle Dropdowns nutzen `popupRow` (16 pt). Einzeilige Menüs
+  sind `26 px` hoch. Einträge mit Beschreibung (OSC-Modell) zeigen darunter
+  eine **einzeilige** Beschreibung in 16 pt (nicht fett, etwas abgedunkelt);
+  die OSC-Titel darüber sind 18 pt bold. Die zweizeilige Modellzeile ist
+  dafür `48 px` (`presetPopup::twoLineRowH`) hoch. Zu lange Beschreibungen
+  werden mit Ellipse abgeschnitten (kein Umbruch, keine zweite Zeile).
 - **Auswahl:** Nur Zeilen-Wash (`rowHover`) plus Haken als Markierung. Kein
   linker Accent-Balken, keine untere Trennlinie an der ausgewählten Zeile.
 - **OSC-Haken:** Sitzt in der ersten (Namens-)Zeile, nicht über die

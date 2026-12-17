@@ -165,6 +165,7 @@ juce_add_binary_data(KlangIRs
 set(KLANG_TUTORIAL_FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/docs/Compressor-Tutorial.md"
     "${CMAKE_CURRENT_SOURCE_DIR}/docs/Master-FX-Chain-Tutorial.md"
+    "${CMAKE_CURRENT_SOURCE_DIR}/docs/Master-FX-Chain-Tutorial-Stereo.md"
     "${CMAKE_CURRENT_SOURCE_DIR}/docs/tutorials/compressor-transfer.svg")
 juce_add_binary_data(KlangTutorials
     NAMESPACE KlangTutorials

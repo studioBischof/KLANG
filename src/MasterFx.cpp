@@ -297,6 +297,11 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     compMakeupSideSmooth.reset(sampleRate, 0.02);
     compMakeupSideSmooth.setCurrentAndTargetValue(juce::jlimit(
         -12.0f, 24.0f, readParam(apvts, "compMakeupSide", 0.0f)));
+    compSoloMidSmooth.reset(sampleRate, 0.02);
+    compSoloSideSmooth.reset(sampleRate, 0.02);
+    const int initialSolo = compSoloMode.load(std::memory_order_relaxed);
+    compSoloMidSmooth.setCurrentAndTargetValue(initialSolo == 1 ? 1.0f : 0.0f);
+    compSoloSideSmooth.setCurrentAndTargetValue(initialSolo == 2 ? 1.0f : 0.0f);
 
     compEnableSmooth.reset(sampleRate, 0.02);
     const bool compActive = readBool(apvts, "compEnabled", true)
@@ -425,6 +430,9 @@ void MasterFxChain::reset()
         -12.0f, 24.0f, readParam(apvts, "compMakeupMid", 1.1f)));
     compMakeupSideSmooth.setCurrentAndTargetValue(juce::jlimit(
         -12.0f, 24.0f, readParam(apvts, "compMakeupSide", 0.0f)));
+    const int resetSolo = compSoloMode.load(std::memory_order_relaxed);
+    compSoloMidSmooth.setCurrentAndTargetValue(resetSolo == 1 ? 1.0f : 0.0f);
+    compSoloSideSmooth.setCurrentAndTargetValue(resetSolo == 2 ? 1.0f : 0.0f);
     compEnableSmooth.reset(currentSampleRate, 0.02);
     compEnableSmooth.setCurrentAndTargetValue(
         readBool(apvts, "compEnabled", true)
@@ -888,11 +896,17 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     compMakeupMidSmooth.setTargetValue(makeupMidDb);
     compMakeupSideSmooth.setTargetValue(makeupSideDb);
 
+    const int soloMode = compSoloMode.load(std::memory_order_relaxed);
+    compSoloMidSmooth.setTargetValue(soloMode == 1 ? 1.0f : 0.0f);
+    compSoloSideSmooth.setTargetValue(soloMode == 2 ? 1.0f : 0.0f);
+
     if (!enabled && compEnableSmooth.getCurrentValue() < 1.0e-4f)
     {
         compEnableSmooth.skip(numSamples);
         compMakeupMidSmooth.skip(numSamples);
         compMakeupSideSmooth.skip(numSamples);
+        compSoloMidSmooth.skip(numSamples);
+        compSoloSideSmooth.skip(numSamples);
         return;
     }
 
@@ -914,6 +928,12 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
         ? 1.0f
         : juce::Decibels::decibelsToGain(
               compMakeupSideSmooth.getNextValue());
+    const bool soloMidMoving = compSoloMidSmooth.isSmoothing();
+    const bool soloSideMoving = compSoloSideSmooth.isSmoothing();
+    const float soloMidSettled =
+        soloMidMoving ? 0.0f : compSoloMidSmooth.getNextValue();
+    const float soloSideSettled =
+        soloSideMoving ? 0.0f : compSoloSideSmooth.getNextValue();
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -943,8 +963,35 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
         const float sideOut = side + (sideP - side) * e;
 
         // BYOD's merger halved here; the splitter itself used no /2.
-        const float outL = (midOut + sideOut) * 0.5f;
-        const float outR = (midOut - sideOut) * 0.5f;
+        const float fullL = (midOut + sideOut) * 0.5f;
+        const float fullR = (midOut - sideOut) * 0.5f;
+
+        const float soloMid = soloMidMoving
+            ? compSoloMidSmooth.getNextValue()
+            : soloMidSettled;
+        const float soloSide = soloSideMoving
+            ? compSoloSideSmooth.getNextValue()
+            : soloSideSettled;
+
+        float outL = fullL;
+        float outR = fullR;
+
+        if (soloMid > 0.0f || soloSide > 0.0f)
+        {
+            // Mid solo: centre only, mono on both channels.
+            // Side solo: difference only, inverted on the right so the
+            // isolated Side component stays a true Side signal.
+            const float midOnlyL = midOut * 0.5f;
+            const float sideOnlyL = sideOut * 0.5f;
+            const float sideOnlyR = -sideOnlyL;
+            const float fullGain =
+                juce::jlimit(0.0f, 1.0f, 1.0f - soloMid - soloSide);
+
+            outL = fullL * fullGain + midOnlyL * soloMid
+                   + sideOnlyL * soloSide;
+            outR = fullR * fullGain + midOnlyL * soloMid
+                   + sideOnlyR * soloSide;
+        }
 
         left[i] = std::isfinite(outL) ? outL : 0.0f;
 
@@ -1062,7 +1109,9 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     tapeSatSmooth.skip(numSamples);
     tapeBiasSmooth.skip(numSamples);
 
-    const double width = 1.0 - bias;
+    // Bias knob: 0 = narrowest loop (clean/linear), 1 = widest hysteresis
+    // loop (most tape coloration/loss).
+    const double width = bias;
 
     for (auto& hyst : tapeHyst)
         hyst.cook(drive, sat, width);

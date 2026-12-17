@@ -662,19 +662,53 @@ int main(int argc, char** argv)
         std::cout << "reopen bounds=" << resetBounds.toString()
                   << " resetOk=" << (resetOk ? "yes" : "no") << "\n";
 
-        // Loading a non-tutorial preset hides the window again.
+        // Tutorial presets are read-only: ordinary Save is disabled while a
+        // tutorial preset is selected, and returns after loading a regular
+        // preset.
+        juce::TextButton* saveButton = nullptr;
+        std::function<void(juce::Component&)> findSaveButton =
+            [&saveButton, &findSaveButton](juce::Component& c)
+        {
+            if (auto* button = dynamic_cast<juce::TextButton*>(&c))
+                if (button->getButtonText().equalsIgnoreCase("Save"))
+                {
+                    saveButton = button;
+                    return;
+                }
+
+            for (auto* child : c.getChildren())
+                if (child != nullptr)
+                    findSaveButton(*child);
+        };
+        findSaveButton(*editor);
+
+        const bool saveDisabledOk = saveButton != nullptr
+                                    && ! saveButton->isEnabled();
+
+        // Loading a non-tutorial preset hides the window again and enables
+        // Save.
         auto otherPreset = juce::File::getCurrentWorkingDirectory()
                                .getChildFile("presets/Braids/Rings.xml");
         bool hideOk = true;
+        bool saveEnabledOk = false;
 
         if (otherPreset.existsAsFile())
         {
             editor->loadPresetFromFile(otherPreset);
             hideOk = ! overlay->isVisible();
+            saveEnabledOk = saveButton != nullptr
+                            && saveButton->isEnabled();
         }
 
-        std::cout << "non-tutorial hides=" << (hideOk ? "yes" : "no") << "\n";
-        return geometryOk && dockOk && undockOk && resetOk && hideOk ? 0 : 1;
+        std::cout << "non-tutorial hides=" << (hideOk ? "yes" : "no")
+                  << " tutorialSaveDisabled="
+                  << (saveDisabledOk ? "yes" : "no")
+                  << " saveEnabledAfter="
+                  << (saveEnabledOk ? "yes" : "no") << "\n";
+        return geometryOk && dockOk && undockOk && resetOk && hideOk
+                       && saveDisabledOk && saveEnabledOk
+                   ? 0
+                   : 1;
     }
 
     // Development helper: dump or verify the section geometry. Usage:

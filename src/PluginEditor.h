@@ -201,6 +201,7 @@ private:
     void writePreset(const juce::File& file);
     void writePreset(const juce::File& file, const juce::String& description,
                      bool detachTutorial = false);
+    void updatePresetSaveButtonState();
     void showSavePresetDialog(bool saveAs);
     juce::String readPresetDescription(const juce::File& file) const;
     void showPresetContextMenu(int presetId, juce::Point<int> screenPosition);

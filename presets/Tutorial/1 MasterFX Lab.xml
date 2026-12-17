@@ -7,7 +7,7 @@
             monitorOn="1" monitorCurve0="0.0" monitorScan0="20.0" monitorGlow0="15.0"
             monitorCurve1="0.0" monitorScan1="30.0" monitorGlow1="25.0" monitorCurve2="0.0"
             monitorScan2="4.0" monitorGlow2="0.0" monitorCurve3="0.0" monitorScan3="12.0"
-            monitorGlow3="18.0" uiLastBraidsModel="1" description="Part 1 of the tutorial series: Master FX Chain overview. Starts dry and mono; switch on Early Reflections, Compressor and Tape one by one and hear what each stage adds.">
+            monitorGlow3="18.0" uiLastBraidsModel="1" description="Part 1 - Mono Master: Master FX Chain overview on a dry mono source. Starts with ER, Compressor and Tape off; switch them on one by one and hear how ER creates stereo, the M/S compressor adds punch and Tape adds saturation.">
   <PARAM id="shape" value="1"/>
   <PARAM id="tuning" value="-1.1666667"/>
   <PARAM id="timbre" value="-0.2999999523162842"/>

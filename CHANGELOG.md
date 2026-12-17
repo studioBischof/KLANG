@@ -4,10 +4,35 @@
 
 ### Features
 
-- **Save As detaches tutorials:** saving a tutorial preset under a new name
-  or folder writes a normal preset without the `tutorial` reference and closes
-  the tutorial window, so tweaked tutorial settings can be kept as a regular
-  preset.
+- **Sequencer note-input root control:** while `Seq/SEQ T` drives
+  `Seq/Notes` or `Seq/Pitch` and the sequencer is running (synced transport
+  playing or unsynced free-running), incoming MIDI/piano notes no longer
+  trigger voices directly; they only update the sequence root pitch. MIDI
+  note-off for those root-only keys is ignored; notes held from before the
+  mode still release normally. Controllers (bend, mod wheel, sustain,
+  aftertouch) and direct notes while the synced transport is stopped behave
+  as before.
+- **Compressor Solo buttons:** the Master FX Chain compressor now has
+  **Mid Solo** and **Side Solo** buttons under the Mid/Side Makeup knobs for
+  isolated channel monitoring (click again to return to Mid + Side).
+- **Larger dropdown text:** all dropdown lists (preset, filter, choice, IR,
+  modulation, OSC model) use 16 pt text; OSC model titles are 18 pt bold
+  above their 16 pt description lines (48 px two-line rows).
+- **Tutorial series part 2 - Stereo Master:** the updated
+  `Tutorial/1 MasterFX Lab Stereo` preset and
+  `Master-FX-Chain-Tutorial-Stereo.md` show an already-stereo Plaits Chords
+  sound (Unison `3`, Detune `0`, Pan Spread `0.36`) through the Master FX
+  Chain: the preset loads with ER, COMP and TAPE off and the chain becomes
+  complete stage by stage - ER alone is subtle, COMP alone is subtle,
+  ER + COMP together lift the room side dramatically, and Tape adds flutter
+  and saturation. The tutorial series is now structured in five steps:
+  1 Mono Master, 2 Stereo Master, 3 Early Reflections, 4 Compressor, 5 Tape.
+- **Read-only tutorial presets:** tutorial presets can no longer be saved
+  onto themselves. Ordinary **Save** is disabled while a tutorial preset is
+  selected, **Save As** rejects targets that are existing tutorial presets,
+  and `writePreset` guards tutorial files. Saving a copy under another
+  name/folder still writes a normal preset without the `tutorial` reference
+  (and closes the tutorial window).
 - **Save dialog layout aligned with Save As:** the ordinary Save dialog now
   uses the same fielded layout (`PRESET` key box, `DESCRIPTION` field, equal
   spacing and central button row) as Save As; validation errors use a compact

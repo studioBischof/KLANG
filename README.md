@@ -48,8 +48,13 @@ data is never overwritten.
 - **Interactive tutorials:** tutorial presets open a floating, draggable and
   dockable Markdown window beside the synth (theme-aware SVG diagrams,
   click-to-enlarge images, clickable table of contents). The numbered
-  **Tutorial** preset folder starts with `1 MasterFX Lab` (Master FX Chain
-  overview); Markdown tutorials and images live in
+  **Tutorial** preset folder starts with `1 MasterFX Lab` (Part 1 - Mono
+  Master, Master FX Chain overview on a dry mono source) and
+  `1 MasterFX Lab Stereo` (Part 2 - Stereo Master, an already-stereo Chords
+  sound where Early Reflections and the compressor together open a wide
+  room); Parts 3-5 cover Early Reflections, Compressor and Tape in detail.
+  Tutorial presets are read-only (Save is disabled; Save As to a new preset
+  detaches the tutorial link). Markdown tutorials and images live in
   `Documents/KLANG/Tutorials` and can be edited and reloaded with **Rescan
   Folder** without rebuilding. Full guide: `docs/KLANG-Manual.md`.
 - **Polyphony & unison:** up to 24 voices with round-robin allocation and

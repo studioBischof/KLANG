@@ -2243,6 +2243,7 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     seqNote = -1;
     seqNoteActive = false;
     seqNoteModeActive = false;
+    seqMidiRootOnly = false;
     seqPendingNoteValid = false;
     seqPendingNote = 60;
     lastTransportPlaying = false;
@@ -3776,6 +3777,13 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     lastTransportPlaying = hostPlaying;
     const bool sequencerRunning = !seqSync || hostPlaying;
 
+    // While SEQ T plays notes (routed to Seq/Notes or Seq/Pitch) and the
+    // sequencer is running, piano/MIDI note input is captured as the new root
+    // pitch of the sequence: it must not also trigger oscillator voices.
+    // In sync mode this is active while the transport plays; unsynced the
+    // sequencer runs continuously.
+    seqMidiRootOnly = seqNoteMode && sequencerRunning;
+
     if (transportStarted)
     {
         seqPhase = 0.0f;
@@ -4024,6 +4032,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         {
             const int note = msg.getNoteNumber();
 
+            if (seqMidiRootOnly)
+            {
+                if (note >= 0 && note < 128)
+                    seqRootNote = note;
+
+                continue;
+            }
+
             if (latchEnabled && note >= 0 && note < 128)
             {
                 bool anyHeld = false;
@@ -4066,6 +4082,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         else if (msg.isNoteOff())
         {
             const int note = msg.getNoteNumber();
+
+            if (seqMidiRootOnly)
+            {
+                // Root-only keys never started a voice; just release a note
+                // that was still sounding from before the sequencer mode began.
+                if (note >= 0 && note < 128
+                    && keyHeld[(size_t)note])
+                {
+                    keyHeld[(size_t)note] = false;
+                    stopNote(note);
+                }
+
+                continue;
+            }
 
             if (latchEnabled && note >= 0 && note < 128)
                 latchHeld[(size_t)note] = false;
@@ -7009,6 +7039,12 @@ void MacroSixAudioProcessor::processClapInputEvents()
             if (e.key < 0 || e.key >= 128)
                 continue;
 
+            if (seqMidiRootOnly)
+            {
+                seqRootNote = e.key;
+                continue;
+            }
+
             keyHeld[(size_t)e.key] = true;
             noteSustained[(size_t)e.key] = false;
             seqRootNote = e.key;
@@ -7057,6 +7093,9 @@ void MacroSixAudioProcessor::processClapInputEvents()
                  || e.kind == ClapInputEvent::Kind::NoteChoke)
         {
             if (e.key < 0 || e.key >= 128)
+                continue;
+
+            if (seqMidiRootOnly && clapKeyNoteCount[(size_t)e.key] == 0)
                 continue;
 
             int32_t releaseId = e.noteId;

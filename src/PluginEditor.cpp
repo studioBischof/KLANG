@@ -372,6 +372,18 @@ std::unique_ptr<juce::XmlElement> parsePresetXmlFile(const juce::File& file)
 
     return juce::XmlDocument::parse(repaired);
 }
+
+// Tutorial presets are read-only reference content: they carry a tutorial
+// reference in their XML root and must never be overwritten by Save/Save As.
+bool isTutorialPresetFile(const juce::File& file)
+{
+    if (! file.existsAsFile())
+        return false;
+
+    auto xml = parsePresetXmlFile(file);
+    return xml != nullptr
+           && xml->getStringAttribute("tutorial").trim().isNotEmpty();
+}
 }
 
 
@@ -1727,7 +1739,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     masterFxOverlay = std::make_unique<MasterFxOverlay>(
         processor.apvts,
-        [this] { return processor.peekOutputPeak(); });
+        [this] { return processor.peekOutputPeak(); },
+        [this] { return processor.getCompressorSoloMode(); },
+        [this](int mode) { processor.setCompressorSoloMode(mode); });
     masterFxOverlay->onClose = [this]
     {
         processor.apvts.state.setProperty("masterFxOpen", false, nullptr);
@@ -3125,12 +3139,12 @@ void MacroSixEditor::showModelMenu()
         modelBrowser->leftHeaderTitle = "MODELS";
         modelBrowser->emptyEntryText = "No models";
         modelBrowser->emptyFolderText = "Empty folder";
-        // Fonts match every other dropdown menu (name and description both
-        // popupRow; the description is only not-bold/dimmer). The rows are
-        // taller than the single-line menus because they carry two lines
-        // at that same size.
+        // Model names are the slightly larger OSC titles (18 pt bold); the
+        // description line below them is 16 pt like every other dropdown
+        // text. Rows are taller because they carry those two lines.
         modelBrowser->setRowHeightOverride(
             designtokens::presetPopup::twoLineRowH);
+        modelBrowser->setRowFontSizes(18.0f, 16.0f);
         modelBrowser->setMinimumPanelWidth(420);
         modelBrowser->onEntryChosen = [this](int id)
         {
@@ -3473,6 +3487,9 @@ void MacroSixEditor::syncPresetSelection()
         else
             selectPresetByName(storedPreset);
 
+        if (storedPreset.isEmpty())
+            updatePresetSaveButtonState();
+
         syncTutorialOverlayFromState();
     }
 }
@@ -3730,6 +3747,7 @@ bool MacroSixEditor::selectPresetByName(const juce::String& fileName)
         if (presetKey(presetFiles[i]).equalsIgnoreCase(fileName))
         {
             presetBox.setSelectedId((int)i + 1, juce::dontSendNotification);
+            updatePresetSaveButtonState();
             return true;
         }
 
@@ -3737,10 +3755,12 @@ bool MacroSixEditor::selectPresetByName(const juce::String& fileName)
         if (presetFiles[i].getFileName().equalsIgnoreCase(fileName))
         {
             presetBox.setSelectedId((int)i + 1, juce::dontSendNotification);
+            updatePresetSaveButtonState();
             return true;
         }
 
     presetBox.setSelectedId(0, juce::dontSendNotification);
+    updatePresetSaveButtonState();
     return false;
 }
 
@@ -3826,6 +3846,17 @@ void MacroSixEditor::refreshPresetList()
     const bool canStep = presetFiles.size() > 1;
     prevPresetButton.setEnabled(canStep);
     nextPresetButton.setEnabled(canStep);
+    updatePresetSaveButtonState();
+}
+
+void MacroSixEditor::updatePresetSaveButtonState()
+{
+    // Tutorial presets are read-only: ordinary Save is disabled while one is
+    // selected. Save As stays available and writes a normal preset without
+    // the tutorial link.
+    const bool tutorial = isTutorialPresetFile(selectedPresetFile());
+    presetSaveButton.setEnabled(! tutorial);
+    presetSaveButton.setAlpha(tutorial ? 0.4f : 1.0f);
 }
 
 void MacroSixEditor::applyPresetLoad(const juce::File& file,
@@ -3937,6 +3968,19 @@ void MacroSixEditor::writePreset(const juce::File& file,
                                  const juce::String& description,
                                  bool detachTutorial)
 {
+    // Safety net: tutorial preset files must stay untouched. Save is disabled
+    // for them and Save As rejects tutorial targets in its dialog; this guard
+    // also protects any other code path that tries to write over one.
+    if (isTutorialPresetFile(file))
+    {
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::WarningIcon, "Preset",
+            "Tutorial presets are read-only.\n"
+            "Use Save As to store your changes in a new preset.",
+            "OK", this);
+        return;
+    }
+
     auto state = processor.apvts.copyState();
     const auto cleanDescription = description.trim();
 
@@ -4012,12 +4056,22 @@ void MacroSixEditor::writePreset(const juce::File& file,
             presetBox.setSelectedId((int)i + 1, juce::dontSendNotification);
             break;
         }
+
+    updatePresetSaveButtonState();
 }
 
 void MacroSixEditor::showSavePresetDialog(bool saveAs)
 {
     const auto selected = selectedPresetFile();
     const bool hasSelected = selected.existsAsFile();
+    const bool selectedTutorial = isTutorialPresetFile(selected);
+
+    // Tutorial presets cannot be saved onto themselves. Ordinary Save is
+    // unreachable for them (the Save button is disabled); keep this guard for
+    // any direct call. Save As remains available and saves a normal copy.
+    if (! saveAs && selectedTutorial)
+        return;
+
     const bool saveAsMode = saveAs || ! hasSelected;
     const auto initial = saveAsMode
                              ? (hasSelected
@@ -4041,6 +4095,11 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs)
     if (! folderFound)
         initialFolder.clear();
 
+    // A Save As copy of a tutorial starts in the bank root instead of the
+    // Tutorial folder, so freestanding copies do not mix with the series.
+    if (hasSelected && selectedTutorial)
+        initialFolder.clear();
+
     const auto initialDescription =
         hasSelected ? readPresetDescription(selected)
                     : currentPresetDescription;
@@ -4048,12 +4107,26 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs)
     if (presetDialog == nullptr)
     {
         presetDialog = std::make_unique<PresetNameDialog>();
-        presetDialog->validateName = [](const juce::String& value)
-        {
-            return validatePresetNameInput(value);
-        };
         addChildComponent(*presetDialog);
     }
+
+    presetDialog->validateName =
+        [this](const juce::String& value, const juce::String& folderKey)
+    {
+        const auto basic = validatePresetNameInput(value);
+
+        if (basic.isNotEmpty())
+            return basic;
+
+        const auto name = sanitizePresetFileName(value);
+        const auto target =
+            presetFolderFor(folderKey).getChildFile(name + ".xml");
+
+        if (isTutorialPresetFile(target))
+            return juce::String("Tutorial presets cannot be overwritten.");
+
+        return juce::String();
+    };
 
     presetDialog->setBounds(overlayAreaBounds());
 
@@ -4419,12 +4492,14 @@ void MacroSixEditor::showPresetDialog(const juce::String& title,
     if (presetDialog == nullptr)
     {
         presetDialog = std::make_unique<PresetNameDialog>();
-        presetDialog->validateName = [](const juce::String& value)
-        {
-            return validatePresetNameInput(value);
-        };
         addChildComponent(*presetDialog);
     }
+
+    presetDialog->validateName =
+        [](const juce::String& value, const juce::String&)
+    {
+        return validatePresetNameInput(value);
+    };
 
     // Give the dialog its final size first: configure() lays the name field out,
     // and at zero width the text editor scrolls the name out of view.

@@ -5,6 +5,7 @@
 #include <juce_dsp/juce_dsp.h>
 
 #include <array>
+#include <atomic>
 #include <cmath>
 
 // Master effect chain that sits between the voice mix and the final master
@@ -23,6 +24,19 @@ public:
 
     void prepare(double sampleRate, int samplesPerBlock);
     void reset();
+
+    // Temporary monitoring mode for the M/S compressor: 0 = full Mid+Side,
+    // 1 = Mid solo (centre only), 2 = Side solo. Runtime-only; not stored in
+    // presets or host state.
+    void setCompressorSoloMode(int mode) noexcept
+    {
+        compSoloMode.store(juce::jlimit(0, 2, mode),
+                           std::memory_order_relaxed);
+    }
+    int getCompressorSoloMode() const noexcept
+    {
+        return compSoloMode.load(std::memory_order_relaxed);
+    }
 
     // Host transport tempo, used by the synced wow/flutter rates. Values
     // outside the musical range are clamped.
@@ -63,7 +77,7 @@ private:
         void prepare(double sampleRate);
         void reset();
 
-        // width is the tape bias width (1 - tapeBias).
+        // width is the hysteresis loop width (tapeBias: 0 = clean, 1 = max).
         void cook(double drive, double sat, double width);
 
         // Advances the model by one sample and returns M for the field H.
@@ -178,6 +192,9 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> irMixSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compMakeupMidSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compMakeupSideSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compSoloMidSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compSoloSideSmooth;
+    std::atomic<int> compSoloMode { 0 };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compEnableSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tapeDriveSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tapeSatSmooth;

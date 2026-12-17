@@ -25,6 +25,44 @@ public:
     }
 };
 
+// Compact square Solo button used under the compressor makeup knobs.
+class CompSoloButton : public juce::Button
+{
+public:
+    explicit CompSoloButton(const juce::String& text) : juce::Button(text)
+    {
+        setClickingTogglesState(false);
+        interaction::declare(*this, interaction::Cursor::Hand,
+                             interaction::Hover::None);
+    }
+
+    void paintButton(juce::Graphics& g, bool highlighted, bool down) override
+    {
+        juce::ignoreUnused(highlighted);
+
+        const auto r = getLocalBounds();
+        const bool on = getToggleState();
+
+        g.setColour(on ? polytheme::accent : polytheme::control);
+        g.fillRect(r);
+
+        if (down)
+        {
+            g.setColour(polytheme::roles::pressedWash());
+            g.fillRect(r);
+        }
+
+        g.setColour(on ? polytheme::background : polytheme::text);
+        g.setFont(juce::Font(klangfont::options(
+            designtokens::typography::heading, juce::Font::bold)));
+        g.drawFittedText(getButtonText(), r.reduced(2, 0),
+                         juce::Justification::centred, 1, 0.75f);
+
+        g.setColour(polytheme::outline);
+        g.drawRect(r, 1);
+    }
+};
+
 // Overlay panel for the master FX chain (IR, compressor, tape). Mirrors the
 // look of GuiSettingsOverlay: dimmed backdrop, framed panel, captioned rows.
 // The knobs bind themselves to the APVTS; a parameter that is not registered
@@ -36,9 +74,14 @@ class MasterFxOverlay : public juce::Component, private juce::Timer
 {
 public:
     MasterFxOverlay(juce::AudioProcessorValueTreeState& state,
-                    std::function<float()> peakSource)
+                    std::function<float()> peakSource,
+                    std::function<int()> soloSource = {},
+                    std::function<void(int)> soloSink = {})
         : meter(std::move(peakSource))
     {
+        compSoloSource = std::move(soloSource);
+        onCompSoloChanged = std::move(soloSink);
+
         addAndMakeVisible(panel);
         panel.setDarkenedFloor(true);
         panel.addAndMakeVisible(meter);
@@ -206,6 +249,22 @@ public:
         compMakeupMid = addKnob(state, "compMakeupMid", "Mid Makeup");
         compMakeupSide = addKnob(state, "compMakeupSide", "Side Makeup");
 
+        // Solo monitoring under the two makeup knobs: solo Mid or Side for
+        // quick level/character checks, then click again to return to full
+        // Mid+Side monitoring. Runtime-only (not stored in presets).
+        auto setupSoloButton = [this](CompSoloButton& button,
+                                      const juce::String& tip)
+        {
+            button.setTooltip(tip);
+            panel.addAndMakeVisible(button);
+        };
+        setupSoloButton(compSoloMid,
+                        "Solo the Mid channel (click again for Mid + Side)");
+        setupSoloButton(compSoloSide,
+                        "Solo the Side channel (click again for Mid + Side)");
+        compSoloMid.onClick = [this] { toggleCompSolo(1); };
+        compSoloSide.onClick = [this] { toggleCompSolo(2); };
+
         tapeDrive = addKnob(state, "tapeDrive", "Drive");
         tapeSaturation = addKnob(state, "tapeSaturation", "Saturation");
         tapeBias = addKnob(state, "tapeBias", "Bias");
@@ -268,6 +327,8 @@ public:
         // visibility is correct even when a preset loads with sync already on.
         lastWowSync = wowSyncToggle.getToggleState();
         lastFlutterSync = flutterSyncToggle.getToggleState();
+        lastCompSoloMode = compSoloSource ? compSoloSource() : 0;
+        updateCompSoloButtons();
         startTimerHz(30);
         updateSyncVisibility();
     }
@@ -427,6 +488,8 @@ public:
         placeKnob(compReleaseMid, 4, 222);
         placeKnob(compAttackSide, 6, 222);
         placeKnob(compReleaseSide, 7, 222);
+        compSoloMid.setBounds(cell(5, 222).reduced(8, 13));
+        compSoloSide.setBounds(cell(8, 222).reduced(8, 13));
 
         // Row D: tape. No group separation inside the tape section: Drive sits
         // directly on the 92 px grid after Saturation (276 instead of col3's
@@ -555,6 +618,36 @@ private:
             lastMasterFxOn = masterFxOn;
             chainDim.setVisible(!masterFxOn);
         }
+
+        const int soloMode = compSoloSource ? compSoloSource()
+                                            : lastCompSoloMode;
+
+        if (soloMode != lastCompSoloMode)
+        {
+            lastCompSoloMode = soloMode;
+            updateCompSoloButtons();
+        }
+    }
+
+    void toggleCompSolo(int mode)
+    {
+        const int current = compSoloSource ? compSoloSource()
+                                           : lastCompSoloMode;
+        const int next = current == mode ? 0 : mode;
+        lastCompSoloMode = next;
+
+        if (onCompSoloChanged != nullptr)
+            onCompSoloChanged(next);
+
+        updateCompSoloButtons();
+    }
+
+    void updateCompSoloButtons()
+    {
+        compSoloMid.setToggleState(lastCompSoloMode == 1,
+                                   juce::dontSendNotification);
+        compSoloSide.setToggleState(lastCompSoloMode == 2,
+                                    juce::dontSendNotification);
     }
 
     void updateSyncVisibility()
@@ -694,6 +787,8 @@ private:
     MacroSixPushButton irToggle{ "ER" };
     MacroSixPushButton compToggle{ "COMP" };
     MacroSixPushButton tapeToggle{ "TAPE" };
+    CompSoloButton compSoloMid{ "MID SOLO" };
+    CompSoloButton compSoloSide{ "SIDE SOLO" };
     ModSlotSwitch chainMasterSwitch;
     MacroSixPushButton wowSyncToggle{ "SYNC" };
     MacroSixPushButton flutterSyncToggle{ "SYNC" };
@@ -739,6 +834,9 @@ private:
     bool lastWowSync = false;
     bool lastFlutterSync = false;
     bool lastMasterFxOn = true;
+    int lastCompSoloMode = 0;
+    std::function<int()> compSoloSource;
+    std::function<void(int)> onCompSoloChanged;
     juce::Rectangle<int> visiblePanelBounds;
 
     FlashTextButton closeButton;

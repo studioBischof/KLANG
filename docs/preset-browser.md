@@ -133,14 +133,12 @@ Breite der linken Spalte zu verändern.
 
 - Das OSC-Modellmenü nutzt denselben Browser, zeigt aber nur die Modelle der
   aktiven Familie (Braids oder Plaits) mit Name + einzeiligem, bei Bedarf
-  abgeschnittenem Beschreibungstext. Die Schriftgröße ist dieselbe wie in
-  den übrigen Dropdown-Menüs (`popupRow`/13 pt für Titel und Beschreibung;
-  die Beschreibung ist nur nicht fett und etwas abgedunkelt, keine kleinere
-  11-pt-Zeile; keine größere Modellmenü-Ausnahme mehr). Weil die
-  Modellzeilen zwei Zeilen in dieser Größe tragen, sind sie 36 px hoch
-  (`presetPopup::twoLineRowH`) statt der 26 px der einzeiligen Menüs, max.
-  doppelte Breite der Dropdown-Zeile inkl. Step-Buttons. Der Haken sitzt in
-  der Namenszeile.
+  abgeschnittenem Beschreibungstext. Alle Dropdown-Texte sind 16 pt
+  (`popupRow`); die Modellnamen als OSC-Titel darüber sind 18 pt bold, die
+  Beschreibung 16 pt regular und etwas abgedunkelt. Weil die Modellzeilen
+  zwei Zeilen tragen, sind sie 48 px hoch (`presetPopup::twoLineRowH`)
+  statt der 26 px der einzeiligen Menüs, max. doppelte Breite der
+  Dropdown-Zeile inkl. Step-Buttons. Der Haken sitzt in der Namenszeile.
 - Filter-Subtypes und die übrigen Choice-Dropdowns der Hauptseite laufen als
   einspaltige Root-Liste im selben Overlay; Breite = max. aus Dropdownbreite
   und benötigter Labelbreite (keine festen Mindestbreiten).
@@ -166,6 +164,11 @@ Atari und Video folgen automatisch.
   relativem Pfad abgefragt.
 - **Open Folder** im Settings-Overlay (Abschnitt **USER FOLDER**) öffnet den
   User-Ordner `Documents/KLANG` mit Presets, Tutorials, Themes und ui.
+- **Tutorial-Presets sind schreibgeschützt:** Presets mit `tutorial="..."` im
+  XML-Root sind Referenzinhalt. Bei ausgewähltem Tutorial-Preset ist **Save**
+  deaktiviert; **Save As** lehnt ein Ziel ab, das bereits ein Tutorial-Preset
+  ist. Speichern unter anderem Namen/Ordner erzeugt ein normales Preset ohne
+  Tutorial-Verweis und schließt das Tutorial-Fenster.
 
 ## Erweiterungen
 

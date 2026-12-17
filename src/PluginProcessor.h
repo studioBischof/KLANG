@@ -430,6 +430,16 @@ public:
     // overlay); the main meter keeps using consumeOutputPeak().
     float peekOutputPeak() const { return outputPeak.load(std::memory_order_relaxed); }
 
+    // Runtime-only compressor solo monitoring (0 = full, 1 = Mid, 2 = Side).
+    void setCompressorSoloMode(int mode)
+    {
+        masterFx.setCompressorSoloMode(mode);
+    }
+    int getCompressorSoloMode() const
+    {
+        return masterFx.getCompressorSoloMode();
+    }
+
     juce::UndoManager undoManager;
     juce::AudioProcessorValueTreeState apvts;
 
@@ -1247,6 +1257,9 @@ private:
     int seqNote = -1;
     bool seqNoteActive = false;
     bool seqNoteModeActive = false;
+    // True while SEQ T is routed to Notes/Pitch and the sequencer is running:
+    // incoming MIDI notes only set the sequence root instead of starting voices.
+    bool seqMidiRootOnly = false;
     bool seqPendingNoteValid = false;
     int seqPendingNote = 60;
     bool lastTransportPlaying = false;

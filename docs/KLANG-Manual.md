@@ -202,8 +202,16 @@ the fullscreen/maximized editor size.
 
 A preset can carry a Markdown tutorial reference in its XML root
 (`tutorial="Master-FX-Chain-Tutorial.md"`). The **Tutorial** preset folder
-holds the numbered tutorial series; part 1 is `1 MasterFX Lab` (overview of
-the Master FX Chain, `Master-FX-Chain-Tutorial.md`). Loading such a preset
+holds the numbered tutorial series; part 1 is `1 MasterFX Lab` (**Mono
+Master** - overview of the Master FX Chain on a dry mono source,
+`Master-FX-Chain-Tutorial.md`) and part 2 is `1 MasterFX Lab Stereo`
+(**Stereo Master** - the chain on an already-stereo Plaits Chords sound with
+Pan Spread, `Master-FX-Chain-Tutorial-Stereo.md`). Parts 3-5 cover Early
+Reflections, Compressor and Tape individually. Tutorial presets are
+read-only reference content: ordinary **Save** is disabled while a tutorial
+is loaded, and **Save As** refuses to overwrite an existing tutorial preset.
+Saving a copy under another name/folder writes a normal preset without the
+tutorial reference and closes the tutorial window. Loading such a preset
 opens the
 tutorial in a floating window over the editor, initially docked near the right
 edge with a small margin at the top, right and bottom so the window reads as
@@ -1818,6 +1826,14 @@ octaves at `100 %` amount). Each step advance starts the next note, so keep
 the amp release short for clear steps. Stopping the transport while synced,
 or removing the routing, releases the playing note.
 
+While the sequencer is running in this note mode (synced while the transport
+plays, or always when unsynced), incoming MIDI/piano notes **do not trigger
+oscillator voices directly**: they only update the sequence root note, so
+playing the keyboard transposes the running sequence. In sync mode, stopped
+transport leaves the keyboard playing normally again. The pitch-bend wheel,
+mod wheel, aftertouch, sustain and all other controllers keep working as
+usual.
+
 `Seq/Range` adds to the Range knob, and `Seq/Time` scales the glide time (see
 the destination entries).
 
@@ -2055,6 +2071,12 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > Each channel has threshold, ratio, attack, release and makeup controls;
 > both share the `COMP` stage switch.
 >
+> **Solo monitoring:** **Mid Solo** and **Side Solo** below the two Makeup
+> knobs monitor only the Mid (centre, both channels) or Side (difference,
+> anti-phase L/R) channel of the compressor, so one half can be adjusted in
+> isolation. Click the active Solo button again to return to the full
+> Mid + Side view; solo is runtime monitoring and is not stored in presets.
+>
 > **Effect:** The mid compressor shapes the centre: body, punch and sustain.
 > The side compressor shapes stereo width and ambience. Because the detector
 > uses the already-compressed signal, the response is program-dependent:
@@ -2069,8 +2091,12 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > **Beginner walkthrough:** Load the factory preset `Tutorial/1 MasterFX Lab`
 > and follow the step-by-step
 > [Master FX Chain Tutorial](Master-FX-Chain-Tutorial.md) to hear how the
-> Early Reflections, the M/S compressor and Tape shape a mono source; a
-> dedicated compressor walkthrough follows later in the tutorial series.
+> Early Reflections, the M/S compressor and Tape shape a mono source. Then
+> load `Tutorial/1 MasterFX Lab Stereo` for the
+> [Stereo Master tutorial](Master-FX-Chain-Tutorial-Stereo.md): ER alone and
+> COMP alone are subtle on an already-stereo sound, but together they open a
+> large room. Dedicated Early Reflections, Compressor and Tape walkthroughs
+> follow in Parts 3-5 of the tutorial series.
 >
 > **Use:** Glue and density on the bus, controlling peaks before tape,
 > shaping stereo width: more mid compression / less side compression opens the
@@ -2099,11 +2125,12 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 >
 > **Effect:** `Tape Drive` and `Tape Saturation` are not the same control:
 > Drive pushes the signal harder into the hysteresis curve, while Saturation
-> sets the loop width and how soft/lossy the magnetic medium behaves. At
-> `Saturation = 0` the hysteresis and DC blocker are bypassed, but loss/wow/
-> flutter/output gain still apply. `Bias` shifts the operating point
-> (`0.5` neutral; lower values add asymmetry/grit, higher values stay cleaner
-> but duller). `Tape Input Gain` feeds the stage; `Tape Output Gain` (default
+> sets the saturation magnetisation and how soft/lossy the magnetic medium
+> compresses. At `Saturation = 0` the hysteresis and DC blocker are bypassed,
+> but loss/wow/flutter/output gain still apply. `Bias` sets the hysteresis
+> loop width: `0` is clean/minimal hysteresis, `0.5` is a moderate tape
+> character, and `1` is the widest loop with the most hysteresis coloration
+> (quality loss). `Tape Input Gain` feeds the stage; `Tape Output Gain` (default
 > `+15 dB`) compensates the hysteresis model's level loss and is part of the
 > sound design. `Tape Speed` (`Off`, `30 IPS`, `15 IPS`) switches the loss
 > filter/head-bump and brightness shelf: `Off` bypasses speed colouration,
@@ -2997,11 +3024,15 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > **Use:** Sequence-like arpeggios, transposition over time, and running the
 > sequencer through changes in register from another modulation source.
 >
-> **Details:** Host parameter `Seq Notes` is bipolar `-1 … +1`. The sequencer
+> **Details:** Host parameter `Seq Notes` is bipolar `-1 . +1`. The sequencer
 > step values themselves remain unchanged; this destination offsets the note
 > selection. Exception: with source `Seq/SEQ T`, this destination plays
-> transposed notes instead of offsetting continuously — see
-> [Sequencer](#Sequencer).
+> transposed notes instead of offsetting continuously; while that sequence
+> runs, incoming MIDI notes only change its root note and do not start
+> voices directly - see [Sequencer](#Sequencer). Other modulation sources
+> (LFO, envelopes, random, mod wheel, aftertouch, velocity, pitch bend,
+> `Ctrl/+1`) can still drive `Seq/Notes` as a quantised pitch offset and
+> `Seq/Pitch` as a continuous pitch offset.
 
 ---
 
@@ -3261,10 +3292,11 @@ voice processing pass and applied to the master FX chain.
 
 ### Tape/Bias
 
-> **What:** Modulates tape bias.
+> **What:** Modulates tape bias (hysteresis loop width).
 >
-> **Effect:** Shifts the bias point of the tape stage, changing the balance of
-> even/odd harmonics and the character of saturation.
+> **Effect:** Changes the hysteresis loop width of the tape stage: lower values
+> give a cleaner, more linear response; higher values widen the loop and add
+> more hysteresis coloration/tape loss.
 >
 > **Use:** Evolving coloration and subtle lo-fi movement.
 >
