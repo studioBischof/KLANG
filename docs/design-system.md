@@ -801,6 +801,15 @@ abgedunkelt.
 - **Box wie Popup (§14.4):** Füllung `background`, 1-px-`outline` rundum,
   Schatten nur unterhalb (2·s), Schrift `popupRow`. Overlays verschieben
   kein Layout.
+- **Breite folgt dem Text, Maß ist die Sektionsspalte (§14.2-Prinzip):**
+  Die Box schrumpft auf die gemessene Textlänge (einzeilige Messung inkl.
+  Padding) — minimaler Text, minimale Box. Gedeckelt wird sie von der
+  Breite der **Sektionsspalte**, in der das Dropdown steht (nicht von der
+  Dropdown-Breite selbst: Mod-Matrix-Dropdowns sind schmaler als ihre
+  Sektion), und absolut von `explanationCardW`. Längere Texte umbrechen an
+  der Kappe, statt als Einzeiler über das Fenster zu ragen (und beim
+  Modus-B-Seitenwechsel die Seite flippen zu lassen). Die Höhe folgt der
+  Zeilenzahl.
 - **Textquelle Modus B:** `BrowserEntry::description`; ein gesetzter
   `BrowserPopup::onEntryExplanation`-Provider überschreibt sie. Leerer Text
   = keine Karte. Die konkreten Wortlaute pflegt eine eigene Text-Session —

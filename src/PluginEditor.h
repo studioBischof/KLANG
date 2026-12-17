@@ -139,7 +139,9 @@ private:
     void applyNumbersMode();
     void setExplanationsEnabled(bool enabled, bool saveToState);
     void registerExplanationAnchor(juce::Component* anchor,
-                                   const juce::String& text);
+                                   const juce::String& text,
+                                   std::function<int()> maxWidthProvider = {});
+    int explanationSectionWidthFor(juce::Component* component);
 
     juce::File presetDirectory() const;
     juce::File presetFolderFor(const juce::String& folderKey) const;

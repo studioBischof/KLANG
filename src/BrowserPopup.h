@@ -269,6 +269,10 @@ public:
     // Empty text shows no card. Gated by the GUI option (default on).
     bool explanationTipsEnabled = true;
     std::function<juce::String(const BrowserEntry&)> onEntryExplanation;
+    // Design-space width of the section column this menu was opened from;
+    // caps the card width (0 = absolute explanationCardW cap only). The
+    // card itself shrink-wraps its text below that cap.
+    int explanationSectionWidth = 0;
 
     void setExplanationTipsEnabled(bool enabled)
     {
@@ -1406,9 +1410,18 @@ private:
         explanationCard.setFontScale(uiScale);
         explanationCard.setText(text);
 
-        const int width = juce::jmin(
+        // Width follows the text, capped at the section column the menu
+        // was opened from (the combos inside it are often far narrower
+        // than their section) and at the absolute explanationCardW cap.
+        const int sectionCap = explanationSectionWidth > 0
+                                   ? scaled(explanationSectionWidth)
+                                   : scaled(designtokens::presetPopup::explanationCardW);
+        const int maxWidth = juce::jmin(
             scaled(designtokens::presetPopup::explanationCardW),
-            juce::jmax(scaled(80), getWidth() - scaled(16)));
+            juce::jmin(sectionCap,
+                       juce::jmax(scaled(60), getWidth() - scaled(16))));
+        const int width = ExplanationTip::widthForTextCapped(
+            text, explanationCard.tipFont(), uiScale, maxWidth);
         const int height = ExplanationTip::heightForText(
             text, width, explanationCard.tipFont(), uiScale);
         const int gap = scaled(designtokens::presetPopup::explanationGap);

@@ -62,6 +62,28 @@ public:
     int paddingX() const { return juce::jmax(4, juce::roundToInt(10.0f * fontScale)); }
     int paddingY() const { return juce::jmax(3, juce::roundToInt(6.0f * fontScale)); }
 
+    // Width that fits the text on one line (padding included, plus a 2 px
+    // rounding guard so the layout below does not wrap at the exact fit).
+    static int widthForText(const juce::String& tipText, const juce::Font& font,
+                            float scale)
+    {
+        const int padX = juce::jmax(4, juce::roundToInt(10.0f * scale));
+        const int textWidth = juce::roundToInt(
+            juce::GlyphArrangement::getStringWidth(font, tipText));
+
+        return textWidth + 2 * padX + 2;
+    }
+
+    // Tip width follows the measured text length, capped (design-system
+    // §14.2 measure-and-cap principle): short texts shrink to one line,
+    // longer texts wrap at the cap instead of sprawling across the editor.
+    static int widthForTextCapped(const juce::String& tipText,
+                                  const juce::Font& font, float scale,
+                                  int maxWidth)
+    {
+        return juce::jmin(maxWidth, widthForText(tipText, font, scale));
+    }
+
     // Wrapped-text height for a fixed outer width (padding included), so
     // callers can measure before placing the tip.
     static int heightForText(const juce::String& tipText, int width,
@@ -196,13 +218,18 @@ public:
     HoverExplanationTipController(const HoverExplanationTipController&) = delete;
     HoverExplanationTipController& operator=(const HoverExplanationTipController&) = delete;
 
+    // maxWidthProvider returns the design-space width cap for this anchor
+    // (the width of the section column it sits in); 0/empty keeps the
+    // absolute explanationCardW cap.
     void addAnchor(juce::Component* anchor,
-                   std::function<juce::String()> textProvider)
+                   std::function<juce::String()> textProvider,
+                   std::function<int()> maxWidthProvider = {})
     {
         if (anchor == nullptr)
             return;
 
-        entries.push_back({ anchor, std::move(textProvider) });
+        entries.push_back({ anchor, std::move(textProvider),
+                            std::move(maxWidthProvider) });
         anchor->addMouseListener(this, true);
     }
 
@@ -268,6 +295,7 @@ private:
     {
         juce::Component::SafePointer<juce::Component> anchor;
         std::function<juce::String()> provider;
+        std::function<int()> maxWidthProvider;
     };
 
     juce::Component* findAnchor(juce::Component* component) const
@@ -281,13 +309,21 @@ private:
         return nullptr;
     }
 
-    juce::String textFor(juce::Component* anchor) const
+    const Entry* findEntry(juce::Component* anchor) const
     {
         for (const auto& entry : entries)
-            if (entry.anchor == anchor && entry.provider != nullptr)
-                return entry.provider();
+            if (entry.anchor == anchor)
+                return &entry;
 
-        return {};
+        return nullptr;
+    }
+
+    juce::String textFor(juce::Component* anchor) const
+    {
+        const auto* entry = findEntry(anchor);
+        return entry != nullptr && entry->provider != nullptr
+                   ? entry->provider()
+                   : juce::String();
     }
 
     void timerCallback() override
@@ -305,13 +341,33 @@ private:
         tip.setFontScale(fontScale);
         tip.setText(text);
 
-        const int width = juce::jmin(
-            designtokens::presetPopup::explanationCardW,
-            juce::jmax(80, parent.getWidth() - 12));
-        const int height = ExplanationTip::heightForText(
-            text, width, tip.tipFont(), fontScale);
         const auto anchorRect = parent.getLocalArea(
             currentAnchor, currentAnchor->getLocalBounds());
+
+        // Width cap: the section column the anchor sits in (the dropdowns
+        // inside a section can be far narrower than their section), never
+        // wider than the absolute card cap or the parent itself.
+        int maxWidth = juce::roundToInt(
+            designtokens::presetPopup::explanationCardW * fontScale);
+
+        if (const auto* entry = findEntry(currentAnchor);
+            entry != nullptr && entry->maxWidthProvider != nullptr)
+        {
+            const int sectionWidth =
+                juce::roundToInt(entry->maxWidthProvider() * fontScale);
+
+            if (sectionWidth > 0)
+                maxWidth = juce::jmin(maxWidth, sectionWidth);
+        }
+
+        maxWidth = juce::jmin(maxWidth,
+                              juce::jmax(juce::roundToInt(60.0f * fontScale),
+                                         parent.getWidth() - 12));
+
+        const int width = ExplanationTip::widthForTextCapped(
+            text, tip.tipFont(), fontScale, maxWidth);
+        const int height = ExplanationTip::heightForText(
+            text, width, tip.tipFont(), fontScale);
         const int gap = juce::jmax(
             1, juce::roundToInt(designtokens::presetPopup::explanationHoverGap * fontScale));
 

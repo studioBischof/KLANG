@@ -988,7 +988,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     presetBox.setLookAndFeel(&squareLookAndFeel());
     presetBox.setTextWhenNothingSelected("Presets");
     presetBox.setTooltip("Load preset");
-    registerExplanationAnchor(&presetBox, presetBox.getTooltip());
+    registerExplanationAnchor(&presetBox, presetBox.getTooltip(),
+                              [this]
+                              {
+                                  return presetSaveAsButton.getRight()
+                                           - presetBox.getX();
+                              });
     presetBox.onShowPopup = [this] { showPresetMenu(); };
     presetBox.onChange = [this]
     {
@@ -1271,7 +1276,13 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         }
 
         combo.setTooltip(tooltip);
-        registerExplanationAnchor(&combo, tooltip);
+        registerExplanationAnchor(&combo, tooltip,
+                                  [this]
+                                  {
+                                      return modMatrixSection != nullptr
+                                                 ? modMatrixSection->getFrameBounds().getWidth()
+                                                 : 0;
+                                  });
         setComboTextFont(combo, 10.0f);
         content.addAndMakeVisible(combo);
     };
@@ -1714,19 +1725,22 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     // MacroSixChoice whose combo carries a tooltip text (captured here;
     // the native tooltip is cleared by the helper). Combos without a text
     // register nothing until the wording session fills them.
-    auto registerChoiceExplanation = [this](juce::Component* control)
+    auto registerChoiceExplanation =
+        [this](juce::Component* control, std::function<int()> sectionWidth)
     {
         if (auto* choice = dynamic_cast<MacroSixChoice*>(control))
         {
             auto& comboRef = choice->comboBox();
 
             if (auto* combo = dynamic_cast<juce::ComboBox*>(&comboRef))
-                registerExplanationAnchor(choice, combo->getTooltip());
+                registerExplanationAnchor(choice, combo->getTooltip(),
+                                          std::move(sectionWidth));
         }
     };
 
     for (auto& control : controls)
-        registerChoiceExplanation(control.get());
+        registerChoiceExplanation(control.get(),
+                                  [] { return designtokens::columnWidth; });
 
     for (auto* section : { voicesSection.get(), filterSection.get(),
                            filterEnvSection.get(), auxEnvSection.get(),
@@ -1735,9 +1749,20 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                            lfoSection.get(), lfo2Section.get(),
                            macroOscSection.get(), modMatrixSection.get(),
                            scopeSection.get(), filterModsSection.get() })
-        if (section != nullptr)
-            for (auto& control : section->getControls())
-                registerChoiceExplanation(control.get());
+    {
+        if (section == nullptr)
+            continue;
+
+        auto* sectionPtr = section;
+
+        for (auto& control : section->getControls())
+            registerChoiceExplanation(control.get(),
+                                      [sectionPtr]
+                                      {
+                                          const int w = sectionPtr->getFrameBounds().getWidth();
+                                          return w > 0 ? w : designtokens::columnWidth;
+                                      });
+    }
 
     resized();
     setTheme((int)processor.apvts.state.getProperty("theme", 0), false);
@@ -2310,12 +2335,14 @@ void MacroSixEditor::setExplanationsEnabled(bool enabled, bool saveToState)
 // same text a second time at the mouse position. Empty text registers
 // nothing (wordings are filled by a later session).
 void MacroSixEditor::registerExplanationAnchor(juce::Component* anchor,
-                                               const juce::String& text)
+                                               const juce::String& text,
+                                               std::function<int()> maxWidthProvider)
 {
     if (anchor == nullptr || hoverExplanationTips == nullptr || text.isEmpty())
         return;
 
-    hoverExplanationTips->addAnchor(anchor, [text] { return text; });
+    hoverExplanationTips->addAnchor(anchor, [text] { return text; },
+                                    std::move(maxWidthProvider));
 
     juce::ComboBox* combo = dynamic_cast<juce::ComboBox*>(anchor);
 
@@ -2325,6 +2352,40 @@ void MacroSixEditor::registerExplanationAnchor(juce::Component* anchor,
 
     if (combo != nullptr)
         combo->setTooltip(juce::String());
+}
+
+// Width of the section column containing the component (0 when it sits in
+// none of the JSON sections, e.g. the header preset group). Used as the
+// explanation-tip width cap: the tip shrink-wraps its text but never grows
+// wider than the section it belongs to.
+int MacroSixEditor::explanationSectionWidthFor(juce::Component* component)
+{
+    if (component == nullptr)
+        return 0;
+
+    const auto centre = content.getLocalArea(component,
+                                             component->getLocalBounds())
+                            .getCentre();
+    int widest = 0;
+
+    for (auto* section : { voicesSection.get(), filterSection.get(),
+                           filterEnvSection.get(), auxEnvSection.get(),
+                           ampEnvSection.get(), glideSection.get(),
+                           voiceHoldSection.get(), ampSection.get(),
+                           lfoSection.get(), lfo2Section.get(),
+                           macroOscSection.get(), modMatrixSection.get(),
+                           scopeSection.get(), filterModsSection.get() })
+    {
+        if (section == nullptr)
+            continue;
+
+        const auto frame = section->getFrameBounds();
+
+        if (frame.getWidth() > 0 && frame.contains(centre))
+            widest = juce::jmax(widest, frame.getWidth());
+    }
+
+    return widest;
 }
 
 void MacroSixEditor::applyNumbersMode()
@@ -2693,6 +2754,13 @@ void MacroSixEditor::showPresetMenu()
     presetBrowser->setBounds(getLocalBounds());
     // Rebuild the tree on every open so presets saved while the editor is
     // running appear without a rescan.
+    presetBrowser->explanationSectionWidth =
+        explanationSectionWidthFor(&presetBox);
+
+    if (presetBrowser->explanationSectionWidth <= 0)
+        presetBrowser->explanationSectionWidth =
+            presetSaveAsButton.getRight() - presetBox.getX();
+
     presetBrowser->open(buildPresetTree(presetFiles, presetDirectory()),
                         presetBox.getSelectedId() - 1,
                         getLocalArea(&presetBox, presetBox.getLocalBounds()));
@@ -2845,6 +2913,8 @@ void MacroSixEditor::showFilterMenu()
     anchor = anchor.getUnion(getLocalArea(
         &filterTypeChoice->nextStepButton(),
         filterTypeChoice->nextStepButton().getLocalBounds()));
+    filterBrowser->explanationSectionWidth =
+        explanationSectionWidthFor(&combo);
     filterBrowser->open(polyui::buildFilterTree(choice->choices), selected,
                         anchor);
     filterBrowser->toFront(true);
@@ -2900,6 +2970,8 @@ void MacroSixEditor::showModelMenu()
         &prevModelButton, prevModelButton.getLocalBounds()));
     anchor = anchor.getUnion(getLocalArea(
         &nextModelButton, nextModelButton.getLocalBounds()));
+    modelBrowser->explanationSectionWidth =
+        explanationSectionWidthFor(&combo);
     modelBrowser->open(buildModelTree(family), selected, anchor);
     modelBrowser->toFront(true);
 }
@@ -2965,6 +3037,8 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
         0, choice->choices.size() - 1,
         (int) processor.apvts.getRawParameterValue(box.parameterId)->load());
 
+    choiceBrowser->explanationSectionWidth =
+        explanationSectionWidthFor(&box);
     choiceBrowser->open(tree, selected,
                         getLocalArea(&box, box.getLocalBounds()));
     choiceBrowser->toFront(true);
@@ -3102,6 +3176,8 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
     modBrowserParamId = parameterId;
     modBrowserCombo = &box;
     modBrowser->setBounds(getLocalBounds());
+    modBrowser->explanationSectionWidth =
+        explanationSectionWidthFor(&box);
     modBrowser->open(std::move(tree), selectedIndex,
                      getLocalArea(&box, box.getLocalBounds()));
     modBrowser->toFront(true);
