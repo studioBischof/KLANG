@@ -68,6 +68,9 @@ data is never overwritten.
   the host can modulate individual voices. The VST3 build keeps the same
   matrix global. See `docs/KLANG-Manual.md`, section "CLAP Polyphonic Host
   Parameters".
+- **Undo/Redo across preset switches:** loading a preset is one undoable
+  step with a full state snapshot (parameters, preset selection, description
+  and tutorial link); parameter undo history is kept across preset changes.
 - **Performance:** sound-neutral (bit-exact) R4 optimizations — shared LFO
   evaluation across lockstep voices, envelope-modulation fast path, tape
   and resampler fast paths; around 10–20 % less CPU in 24-voice unison

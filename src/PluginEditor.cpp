@@ -2587,11 +2587,29 @@ void MacroSixEditor::applyNumbersMode()
                 if (auto* knob = dynamic_cast<MacroSixKnob*>(control.get()))
                     knob->setValuesEnabled(showValues);
 
+    // Oscillator macros, Noise and its filter are created directly on the
+    // content (not through a UiSectionBuilder), so cover them explicitly.
+    for (auto& knob : macroKnobs)
+        if (knob != nullptr)
+            knob->setValuesEnabled(showValues);
+
+    if (noiseKnob != nullptr)
+        noiseKnob->setValuesEnabled(showValues);
+
+    if (noiseTiltKnob != nullptr)
+        noiseTiltKnob->setValuesEnabled(showValues);
+
     if (lfoDivisionKnob != nullptr)
         lfoDivisionKnob->setValuesEnabled(showValues);
 
     if (lfo2DivisionKnob != nullptr)
         lfo2DivisionKnob->setValuesEnabled(showValues);
+
+    if (seqRangeKnob != nullptr)
+        seqRangeKnob->setValuesEnabled(showValues);
+
+    if (seqRateKnob != nullptr)
+        seqRateKnob->setValuesEnabled(showValues);
 
     if (seqDivisionKnob != nullptr)
         seqDivisionKnob->setValuesEnabled(showValues);

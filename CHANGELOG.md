@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.5 - 2026-12-17
 
 ### Features
 
@@ -12,11 +12,6 @@
   across preset changes, global theme/UI settings stay untouched, and tutorial
   windows follow the restored tutorial link. Host/project state loads still
   clear the history.
-
-## 1.5.5 - 2026-12-17
-
-### Features
-
 - **Tape Bias direction reversed and more useful:** `Tape Bias` now controls
   hysteresis loss from clean to maximum and defaults to `0`: `0` is the
   narrowest loop (clean/linear), `0.5` is unchanged from before, and `1` is
@@ -59,6 +54,13 @@
   uses the same fielded layout (`PRESET` key box, `DESCRIPTION` field, equal
   spacing and central button row) as Save As; validation errors use a compact
   centered line.
+
+### Fixes
+
+- **Hidden value labels:** with VALUE LABELS set to Hidden, the oscillator
+  macro controls (Harmonics, Timbre, Color, Morph), the Noise slider and the
+  Noise filter knob, plus the Sequencer Range and Rate knobs, now hide their
+  value readouts while dragging.
 
 ## 1.5.4 - 2026-12-17
 
