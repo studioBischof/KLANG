@@ -49,7 +49,7 @@ the left and right, and the dry mono note gains a clear stereo width and a
 little room. The direct note stays in the centre (Mid), while the
 left/right differences of the reflections create the **Side** signal.
 
-In this preset ER uses **Studio B** with **Mix 15.5 %**. Even this modest mix
+In this preset ER uses **Studio B** with **Mix 8.0 %**. Even this modest mix
 is easy to hear because the source is so short and dry. Switch ER off and on
 a few times to compare the narrow mono note with the wide reflected one.
 

@@ -3034,7 +3034,7 @@ public:
         scanSlider.setValueSuffix("%");
         scanSlider.onValueChange = [this] { notifyMonitor(); };
 
-        setupTextSlider(glowSlider, 0.0, 100.0, 0.0);
+        setupTextSlider(glowSlider, 0.0, 50.0, 0.0);
         glowSlider.setValueSuffix("%");
         glowSlider.onValueChange = [this] { notifyMonitor(); };
 
@@ -3257,7 +3257,7 @@ public:
     // adjustments were folded into the colour.
     std::function<void(juce::Colour)> onBackdropColorChanged;
     // CRT monitor look: enabled flag plus curvature, scanline and glow depth
-    // in percent (0..100). Per theme like the colour controls.
+    // in percent (0..15 / 0..100 / 0..50). Per theme like the colour controls.
     std::function<void(bool, float, float, float)> onMonitorChanged;
 
     void setHighlightColor(juce::Colour colour)

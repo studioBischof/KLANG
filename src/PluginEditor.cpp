@@ -2239,8 +2239,10 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
             "monitorCurve" + suffix, defaults.monitorCurve));
     monitorScan = (float) (double) processor.apvts.state.getProperty(
         "monitorScan" + suffix, defaults.monitorScan);
-    monitorGlow = (float) (double) processor.apvts.state.getProperty(
-        "monitorGlow" + suffix, defaults.monitorGlow);
+    monitorGlow = juce::jlimit(
+        0.0f, 50.0f,
+        (float) (double) processor.apvts.state.getProperty(
+            "monitorGlow" + suffix, defaults.monitorGlow));
 
     // Exactly one path may be active: the GPU post-process, the CPU image
     // effect, or nothing at all.
@@ -5103,8 +5105,9 @@ void MacroSixEditor::saveGuiState()
                           read("monitorScan" + suffix,
                                defaults.monitorScan));
         root->setProperty("monitorGlow" + suffix,
-                          read("monitorGlow" + suffix,
-                               defaults.monitorGlow));
+                          juce::jlimit(0.0, 50.0,
+                                       read("monitorGlow" + suffix,
+                                            defaults.monitorGlow)));
     }
 
     auto file = guiStateFile();
@@ -5215,7 +5218,9 @@ std::unique_ptr<juce::XmlElement> MacroSixEditor::createThemeXml(int themeIndex)
     xml->setAttribute("monitorScan",
                       readDouble("monitorScan", defaults.monitorScan));
     xml->setAttribute("monitorGlow",
-                      readDouble("monitorGlow", defaults.monitorGlow));
+                      juce::jlimit(0.0, 50.0,
+                                   readDouble("monitorGlow",
+                                              defaults.monitorGlow)));
     return xml;
 }
 
@@ -5292,7 +5297,7 @@ void MacroSixEditor::applyThemeXml(int themeIndex, const juce::XmlElement& xml)
               juce::jlimit(0.0, 100.0,
                            readDouble("monitorScan", defaults.monitorScan)));
     setDouble("monitorGlow",
-              juce::jlimit(0.0, 100.0,
+              juce::jlimit(0.0, 50.0,
                            readDouble("monitorGlow", defaults.monitorGlow)));
 
     setTheme(currentTheme, false);

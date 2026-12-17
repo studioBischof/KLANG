@@ -441,7 +441,7 @@ struct ThemeStyleDefaults
     double backdropTint = -1.0;         // hue degrees or < 0 for Off
     double monitorCurve = 0.0;          // percent, 0..15
     double monitorScan = 25.0;          // percent, 0..100
-    double monitorGlow = 0.0;           // percent, 0..100
+    double monitorGlow = 0.0;           // percent, 0..50
     bool highlightFollowTextStyle = true;
 };
 

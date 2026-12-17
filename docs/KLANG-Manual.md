@@ -153,7 +153,7 @@ clip).
 The optional CRT look applies to the whole editor page, overlays included.
 The **On** button switches it on or off globally across themes (its state is
 shown by the toggle styling; the label always reads **On**). **CURVATURE**
-(`0-15%`), **SCANLINES** (`0-100%`) and **GLOW** (`0-100%`) are stored per
+(`0-15%`), **SCANLINES** (`0-100%`) and **GLOW** (`0-50%`) are stored per
 theme and are greyed out while the monitor is off.
 
 ### Other Overlay Options

@@ -18,7 +18,7 @@ Preset-Overlays.
 | Schalter (`On`) | Schaltet den Effekt; Zustand über Toggle-Stil, Label fest `On`. Gilt **global für alle Themes**. |
 | `CURVATURE` | Wölbung, **0–15 %**. 0 = keine Verzerrung, keine Vignette, keine runden Ecken. |
 | `SCANLINES` | Tiefe der horizontalen Scanlines (0–100 %). |
-| `GLOW` | Bloom um helle Pixel (0–100 %). |
+| `GLOW` | Bloom um helle Pixel (0–50 %). |
 
 **Startwerte pro Theme:** Dark `0 / 20 / 15`, Terminal `0 / 30 / 25`,
 Atari `0 / 4 / 0`, Inverse `0 / 12 / 18` (jeweils `CURVATURE / SCANLINES /

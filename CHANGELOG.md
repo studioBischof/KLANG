@@ -54,9 +54,15 @@
   uses the same fielded layout (`PRESET` key box, `DESCRIPTION` field, equal
   spacing and central button row) as Save As; validation errors use a compact
   centered line.
+- **Mono Master tutorial refresh:** the `Tutorial/1 MasterFX Lab Mono` base
+  preset now uses IR Mix `8 %` (was `15.5 %`), matching the updated tutorial
+  text.
 
 ### Fixes
 
+- **CRT Glow range:** the Settings **GLOW** slider now spans `0-50%`;
+  values above 50% are clamped on load so the monitor effect no longer reaches
+  the distorting range.
 - **Hidden value labels:** with VALUE LABELS set to Hidden, the oscillator
   macro controls (Harmonics, Timbre, Color, Morph), the Noise slider and the
   Noise filter knob, plus the Sequencer Range and Rate knobs, now hide their

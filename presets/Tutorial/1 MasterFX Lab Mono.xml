@@ -47,7 +47,7 @@
   <PARAM id="compEnabled" value="0.0"/>
   <PARAM id="irEnabled" value="0.0"/>
   <PARAM id="tapeEnabled" value="0.0"/>
-  <PARAM id="irMix" value="15.5"/>
+  <PARAM id="irMix" value="8.0"/>
   <PARAM id="irModel" value="3.0"/>
   <PARAM id="compThrMid" value="-20.59999847412109"/>
   <PARAM id="compRatioMid" value="2.300000190734863"/>
