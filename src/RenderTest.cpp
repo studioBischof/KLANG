@@ -1853,6 +1853,115 @@ int main(int argc, char** argv)
         return 0;
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--check-free-lfo")
+    {
+        auto setParam = [](MacroSixAudioProcessor& p, const char* id, float value)
+        {
+            if (auto* param = p.apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+
+        auto makeProcessor = [&](float lfoFree, float modAmount, float lfoShape)
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            setParam(*p, "shape", 0.0f);
+            setParam(*p, "timbre", 0.0f);
+            setParam(*p, "color", 0.0f);
+            setParam(*p, "cutoff", 12000.0f);
+            setParam(*p, "resonance", 0.0f);
+            setParam(*p, "filterEnvAmount", 0.0f);
+            setParam(*p, "velocityToCutoff", 0.0f);
+            setParam(*p, "velocityToAmp", 0.0f);
+            setParam(*p, "keytrack", 0.0f);
+            setParam(*p, "ampAttack", 0.001f);
+            setParam(*p, "ampDecay", 0.1f);
+            setParam(*p, "ampSustain", 100.0f);
+            setParam(*p, "ampRelease", 0.05f);
+            setParam(*p, "masterFxEnabled", 0.0f);
+            setParam(*p, "voiceCount", 8.0f);
+            setParam(*p, "unison", 1.0f);
+            setParam(*p, "spread", 0.0f);
+            setParam(*p, "oscTrigger", 1.0f);
+            setParam(*p, "lfoShape", lfoShape);
+            setParam(*p, "lfoRate", 1.0f);
+            setParam(*p, "lfoSync", 0.0f);
+            setParam(*p, "lfoFree", lfoFree);
+            setParam(*p, "lfoMode", 0.0f);
+            setParam(*p, "lfoDelay", 0.0f);
+            setParam(*p, "lfoFade", 0.0f);
+            setParam(*p, "lfoFadeOut", 0.0f);
+            setParam(*p, "mod1Source", 5.0f); // LFO/LFO1
+            setParam(*p, "mod1Dest", 26.0f);  // Amp/Pan
+            setParam(*p, "mod1Amount", modAmount);
+            setParam(*p, "mod1Enabled", 1.0f);
+            p->setPlayConfigDetails(0, 2, 48000.0, 256);
+            p->prepareToPlay(48000.0, 256);
+            return p;
+        };
+
+        // A free-running poly LFO must keep its phase across notes. A pulse
+        // LFO holds its pan value inside a half cycle, so two notes on
+        // different voices with the same free phase have identical pan and
+        // their stereo output stays perfectly correlated inside that window.
+        auto panCorrelation = [](MacroSixAudioProcessor& p)
+        {
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            double sumLR = 0.0;
+            double sumLL = 0.0;
+            double sumRR = 0.0;
+
+            for (int block = 0; block < 105; ++block)
+            {
+                midi.clear();
+
+                if (block == 0)
+                    midi.addEvent(
+                        juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100), 0);
+
+                if (block == 10)
+                    midi.addEvent(
+                        juce::MidiMessage::noteOn(1, 67, (juce::uint8) 100), 0);
+
+                buffer.clear();
+                p.processBlock(buffer, midi);
+
+                if (block < 94 || block >= 100)
+                    continue;
+
+                const float* left = buffer.getReadPointer(0);
+                const float* right = buffer.getReadPointer(1);
+
+                for (int i = 0; i < 256; ++i)
+                {
+                    sumLR += (double) left[i] * right[i];
+                    sumLL += (double) left[i] * left[i];
+                    sumRR += (double) right[i] * right[i];
+                }
+            }
+
+            if (sumLL <= 0.0 || sumRR <= 0.0)
+                return 0.0;
+
+            return sumLR / std::sqrt(sumLL * sumRR);
+        };
+
+        auto baselineProcessor = makeProcessor(1.0f, 0.0f, 0.0f);
+        auto freeProcessor = makeProcessor(1.0f, 60.0f, 3.0f);
+        auto triggeredProcessor = makeProcessor(0.0f, 60.0f, 3.0f);
+        const double baselineCorrelation = panCorrelation(*baselineProcessor);
+        const double freeCorrelation = panCorrelation(*freeProcessor);
+        const double triggeredCorrelation = panCorrelation(*triggeredProcessor);
+        const bool ok = baselineCorrelation > 0.999
+                        && freeCorrelation > 0.999
+                        && triggeredCorrelation < 0.99;
+        std::cout << "baselinePanCorrelation=" << baselineCorrelation
+                  << " freePolyPanCorrelation=" << freeCorrelation
+                  << " triggeredPolyPanCorrelation=" << triggeredCorrelation
+                  << " result=" << (ok ? "ok" : "bad") << "\n";
+        return ok ? 0 : 1;
+    }
+
     if (argc > 1 && juce::String(argv[1]) == "--check-modmatrix")
     {
         auto set = [&](MacroSixAudioProcessor& p, const char* id, float value)

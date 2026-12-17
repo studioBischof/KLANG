@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.5.6 - 2026-12-18
+
+### Features
+
+- **Compressor Mid/Side Link:** a new **Link** button between the MID and
+  SIDE columns of the Master FX Chain compressor couples the two control
+  pairs (threshold, ratio, attack, release, makeup) for local editing.
+  Dragging either knob moves its partner by the same delta while preserving
+  the current offset; range limits stop both knobs together so the offset
+  stays intact up to the edge. Link is UI-only: enabling it changes no
+  parameter values, host automation and preset loads stay per-parameter, and
+  the state is runtime-only (not stored in presets). The Master FX overlay
+  grew from 920 to 984 px to place the button centred between the halves.
+- **Consistent Master FX button style:** all Master FX overlay buttons now
+  signal their active state with an underline instead of an inverted fill
+  (Mid Solo / Side Solo no longer fill with accent), and button labels use
+  sentence case (`Er`, `Comp`, `Tape`, `Link`, `Mid Solo`, `Side Solo`,
+  `Sync`, `Off`).
+- **Preset browser folder order:** the preset browser now lists the folder
+  tree first and the root-level presets below it - `Init` first, then the
+  remaining root presets alphabetically.
+- **Plaits model level calibration:** quiet Plaits models are lifted toward
+  the Braids base level with a smoothed per-model output trim (Classic VA,
+  Waveshaping, Formant, Harmonic, Wavetable, Chords, Speech, Particle,
+  String, Modal, Bass Drum and Hi-Hat; peaks stay at or below full scale).
+  Quiet models no longer need filter/amp drive compensation; the new
+  `tools/osc_level_check.cpp` tool measures RMS/peak levels for all Braids
+  and Plaits models.
+
+### Fixes
+
+- **Free-running poly LFO phase continuity:** free-running poly LFO phase
+  offsets are now tied to the unison stack position instead of the absolute
+  voice index, so repeated notes keep the shared free-running clock phase
+  instead of jumping on every note-on, while unison members remain spread
+  around the cycle. Added the `--check-free-lfo` regression check.
+- **Fine drag speed:** Shift/right-button fine drag on sliders is now capped
+  relative to the normal per-pixel travel, so fine mode stays finer than a
+  normal drag and wide or small-range controls no longer jump or feel stuck.
+
+### Documentation
+
+- Added German reference notes for the M/S compressor
+  (`docs/M-S-Kompressor-Sinn.md`), the Early Reflections controls
+  (`docs/Sinn-der-Early-Reflections-Regler.md`) and Tape rules
+  (`docs/Faustregeln-Tape.md`); updated the manual for Compressor Link and
+  the preset-browser folder order.
+
 ## 1.5.5 - 2026-12-17
 
 ### Features

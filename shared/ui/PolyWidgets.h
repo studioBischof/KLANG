@@ -410,6 +410,7 @@ public:
         attachment =
             std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
                 state, paramID, slider);
+        lastSliderValue = slider.getValue();
 
         // COARSE/FINE are small rotary knobs whose value sits in a 36 px
         // centre readout. Units do not fit there, so the editor shows the
@@ -459,10 +460,20 @@ public:
         };
         slider.onValueChange = [this]
         {
+            const double newValue = slider.getValue();
+            const double previousValue = lastSliderValue;
+            lastSliderValue = newValue;
+
             updateCentreValue();
 
             if (dragging)
                 updateLabelText();
+
+            // Only local gestures feed UI-only links; host automation and
+            // preset loads update the control without moving its partner.
+            if (slider.isUserChangeActive() && onUserValueChange != nullptr
+                && previousValue != newValue)
+                onUserValueChange(previousValue, newValue);
         };
 
         // Voices and Unison keep their current value visible inside the knob.
@@ -542,6 +553,11 @@ public:
     // when the drag ends.
     std::function<void(const juce::String&)> onDragText;
 
+    // Called with (previousValue, newValue) after a local user gesture (drag,
+    // wheel or double-click) changed the value. Host automation and preset
+    // loads do not invoke it, so UI-only links can stay local.
+    std::function<void(double, double)> onUserValueChange;
+
     // Aligns the knob circle inside its component (labels keep the full width).
     enum class RotaryAlign { Centre, Left, Right };
 
@@ -609,6 +625,12 @@ public:
     {
         slider.getProperties().set("polyKnobHighlight", shouldHighlight);
         slider.repaint();
+    }
+
+    // Slower fine drag with Shift / right mouse button (1.0 = normal speed).
+    void setFineDragFactor(double factor)
+    {
+        slider.setFineDragFactor(factor);
     }
 
     // Shows the current value permanently inside a rotary knob.
@@ -796,6 +818,7 @@ private:
     bool centreValueVisible = false;
     bool centreValueDimmed = false;
     bool centreValueWhenNonZero = false;
+    double lastSliderValue = 0.0;
     RotaryAlign rotaryAlign = RotaryAlign::Centre;
     juce::Justification captionJustification = juce::Justification::centred;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;

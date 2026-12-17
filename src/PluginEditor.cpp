@@ -2922,6 +2922,7 @@ void MacroSixEditor::showPresetMenu()
         presetBrowser->emptyEntryText = "No presets";
         presetBrowser->emptyFolderText = "Empty folder";
         presetBrowser->openFirstFolderIfUnselected = false;
+        presetBrowser->foldersBeforeRootEntries = true;
         presetBrowser->onEntryChosen = [this](int id)
         {
             if (! juce::isPositiveAndBelow(id, (int) presetFiles.size()))

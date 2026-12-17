@@ -90,11 +90,12 @@ inline constexpr int curveVerticalTrim = 14;
 // ---- Overlays: own grids, shared vocabulary -------------------------------
 namespace masterFx
 {
-inline constexpr int panelW = 920;
+inline constexpr int panelW = 984;
 inline constexpr int panelH = 590;
 inline constexpr int pad = 24;
 inline constexpr int colW = 92;
 inline constexpr int groupGap = 20;
+inline constexpr int midSideGap = 84;  // room for the centred LINK control
 inline constexpr int cellH = 54;
 }
 

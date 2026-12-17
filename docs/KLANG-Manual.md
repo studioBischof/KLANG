@@ -2092,6 +2092,13 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > isolation. Click the active Solo button again to return to the full
 > Mid + Side view; solo is runtime monitoring and is not stored in presets.
 >
+> **Link:** the **Link** button between the MID and SIDE columns couples the
+> two control pairs (threshold, ratio, attack, release and makeup) for local
+> editing: dragging either knob moves its partner by the same delta while
+> keeping the current offset. Enabling Link changes no parameter values; host
+> automation stays per-parameter, and Link is runtime-only (not stored in
+> presets).
+>
 > **Effect:** The mid compressor shapes the centre: body, punch and sustain.
 > The side compressor shapes stereo width and ambience. Because the detector
 > uses the already-compressed signal, the response is program-dependent:

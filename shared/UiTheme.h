@@ -29,6 +29,12 @@ public:
     std::function<void(bool)> onRightMouse;
 
     void setDisplayDecimals(int d) { decimals = d; }
+    // Scales the Shift/right-button fine-drag speed (1.0 = normal speed;
+    // default 0.25 = four times slower).
+    void setFineDragFactor(double factor)
+    {
+        fineDragFactor = factor > 0.0 ? factor : 1.0;
+    }
     void setDisplayScale(double s) { displayScale = s; }
     void setDisplayOffset(double o) { displayOffset = o; }
     void setNormalisedDisplay(bool shouldUse) { normalisedDisplay = shouldUse; }
@@ -42,6 +48,11 @@ public:
     double getCentreValue() const noexcept { return centreValue; }
     void setThumbWidth(float width) { thumbWidth = width; }
     float getThumbWidth() const noexcept { return thumbWidth; }
+
+    // True while a value change was triggered by a local mouse gesture
+    // (drag, wheel or double-click), so controls can implement UI-only links
+    // that ignore host automation and preset loads.
+    bool isUserChangeActive() const noexcept { return userChangeActive; }
     void setValueLabels(juce::StringArray labels)
     {
         valueLabels = std::move(labels);
@@ -124,6 +135,7 @@ public:
 
     void mouseDown(const juce::MouseEvent& e) override
     {
+        userChangeActive = true;
         rightButtonActive = e.mods.isPopupMenu();
 
         if (rightButtonActive && onRightMouse != nullptr)
@@ -163,11 +175,22 @@ public:
             const double pixelDelta = isHorizontal()
                                           ? (double)(e.getPosition().x - dragMouse.x)
                                           : (double)(dragMouse.y - e.getPosition().y);
+            const double extent = (double) dragExtent();
+            const double normalStepPerPixel =
+                (1.0 / extent) * (isRotary() ? 0.5 : 1.0);
 
             if (normalisedDisplay)
             {
+                double fineProportionStep = 0.001 * fineDragFactor;
+
+                // Shift/right-button must always be finer than a normal drag,
+                // also on very wide sliders.
+                fineProportionStep = juce::jmin(
+                    fineProportionStep, normalStepPerPixel * fineDragFactor);
+
                 double proportion =
-                    valueToProportionOfLength(dragValue) + pixelDelta * 0.001;
+                    valueToProportionOfLength(dragValue)
+                    + pixelDelta * fineProportionStep;
                 proportion = juce::jlimit(0.0, 1.0, proportion);
 
                 setValue(proportionOfLengthToValue(proportion),
@@ -181,12 +204,17 @@ public:
                     / juce::jmax(0.0001, displayScale);
                 const double interval = getInterval();
 
-                // Never go below a tenth of the control's interval per pixel:
-                // the slider snaps to that interval, so a smaller fine step
-                // would be swallowed and the knob would appear stuck.
-                const double fineStep = juce::jmax(
+                // Start from a tenth of the control's interval per pixel, but
+                // never let a small-range/high-display-precision control make
+                // fine drag faster than a normal drag: fine mode is capped at
+                // fineDragFactor of the normal per-pixel travel.
+                double fineStep = juce::jmax(
                     juce::jmax(rangeSpan / 10000.0, displayStep),
-                    interval > 0.0 ? interval * 0.1 : 0.0);
+                    interval > 0.0 ? interval * 0.1 : 0.0)
+                    * fineDragFactor;
+                fineStep = juce::jmin(
+                    fineStep,
+                    normalStepPerPixel * rangeSpan * fineDragFactor);
 
                 setValue(juce::jlimit(getMinimum(), getMaximum(),
                                       dragValue + pixelDelta * fineStep),
@@ -224,6 +252,17 @@ public:
             if (onRightMouse != nullptr)
                 onRightMouse(false);
         }
+
+        userChangeActive = false;
+    }
+
+    void mouseWheelMove(const juce::MouseEvent& e,
+                        const juce::MouseWheelDetails& wheel) override
+    {
+        const bool wasUserChangeActive = userChangeActive;
+        userChangeActive = true;
+        juce::Slider::mouseWheelMove(e, wheel);
+        userChangeActive = wasUserChangeActive;
     }
 
 private:
@@ -249,6 +288,7 @@ private:
         return juce::jmax(1, extent);
     }
 
+    double fineDragFactor = 0.25;
     int decimals = 2;
     int percentDecimals = 0;
     double displayScale = 1.0;
@@ -264,6 +304,7 @@ private:
     bool dragActive = false;
     bool fineDrag = false;
     bool rightButtonActive = false;
+    bool userChangeActive = false;
     double dragValue = 0.0;
     juce::Point<int> dragMouse;
 };

@@ -98,14 +98,21 @@ constexpr const char* kModEnabledIds[10] = {
     "mod1Enabled", "mod2Enabled", "mod3Enabled", "mod4Enabled", "mod5Enabled",
     "mod6Enabled", "mod7Enabled", "mod8Enabled", "mod9Enabled", "mod10Enabled" };
 
-// Free-running poly LFOs give every voice a different phase offset so the
-// voices never modulate in lockstep. The golden-ratio step spreads any voice
-// count evenly across the cycle; LFO2 uses a shifted sequence.
-double freeLfoVoiceOffset(int voiceIndex, int lfoIndex)
+// Free-running poly LFOs spread the unison members of one note evenly around
+// the shared free-running clock. Slot 0 (a single voice, or the main voice of
+// a stack) follows the clock exactly; the other stack members are offset so
+// they never modulate in lockstep. The offset is tied to the stack position,
+// not to the absolute voice index: a repeated note usually lands on different
+// voice slots, and an index-based offset would make the free LFO jump on
+// every note-on instead of continuing its free run.
+double freeLfoStackOffset(int slot, int stackCount, int lfoIndex)
 {
-    constexpr double golden = 0.6180339887498949;
-    const double shift = lfoIndex == 0 ? 0.0 : 0.37;
-    const double phase = (double) (voiceIndex + 1) * golden + shift;
+    if (stackCount <= 1 || slot <= 0)
+        return 0.0;
+
+    const double phase =
+        (double) (lfoIndex == 0 ? slot : stackCount - slot)
+        / (double) stackCount;
     return phase - std::floor(phase);
 }
 
@@ -2296,6 +2303,10 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
         v.lfoDiv4.phase = 0.0;
         v.lfo2Div2.phase = 0.0;
         v.lfo2Div4.phase = 0.0;
+        v.lfoFreeOffset = 0.0;
+        v.lfo2FreeOffset = 0.0;
+        v.pendingLfoFreeOffset = 0.0;
+        v.pendingLfo2FreeOffset = 0.0;
 
         v.velocitySmooth.reset(sampleRate, 0.005);
         v.velocitySmooth.setCurrentAndTargetValue(0.0f);
@@ -2583,6 +2594,10 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity,
             selectedCount > 1
                 ? ((float)slot / (float)(selectedCount - 1)) * 2.0f - 1.0f
                 : 0.0f;
+        const double lfoFreeOffset =
+            freeLfoStackOffset(slot, selectedCount, 0);
+        const double lfo2FreeOffset =
+            freeLfoStackOffset(slot, selectedCount, 1);
 
         if (v.active && v.env.isActive())
         {
@@ -2601,6 +2616,8 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity,
                 v.pendingVelocity = velocity;
                 v.pendingUnisonPos = unisonPos;
                 v.pendingUnisonGain = stackGain;
+                v.pendingLfoFreeOffset = lfoFreeOffset;
+                v.pendingLfo2FreeOffset = lfo2FreeOffset;
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
                 v.pendingClapNoteId = clapNoteId;
                 v.pendingClapPort = clapPort;
@@ -2635,14 +2652,15 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity,
 #endif
             startGlide(v, midiNote, glideFromNote);
             v.velocitySmooth.setTargetValue(velocity);
-            const int voiceIndex = (int) (&v - voices.data());
             const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f;
             const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f;
+            v.lfoFreeOffset = lfoFreeOffset;
+            v.lfo2FreeOffset = lfo2FreeOffset;
 
             if (freeLfo)
             {
                 const double phase =
-                    globalLfoPhase + freeLfoVoiceOffset(voiceIndex, 0);
+                    globalLfoPhase + lfoFreeOffset;
                 v.lfoPhase = phase - std::floor(phase);
                 v.lfoFadeGain = 1.0f;
                 v.lfoDelayRemaining = 0.0f;
@@ -2662,7 +2680,7 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity,
             if (freeLfo2)
             {
                 const double phase =
-                    globalLfo2Phase + freeLfoVoiceOffset(voiceIndex, 1);
+                    globalLfo2Phase + lfo2FreeOffset;
                 v.lfo2Phase = phase - std::floor(phase);
                 v.lfo2FadeGain = 1.0f;
                 v.lfo2DelayRemaining = 0.0f;
@@ -2756,7 +2774,7 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity,
 #endif
 
         startVoiceNow(v, midiNote, velocity, false, 0, unisonPos, glideFromNote,
-                      stackGain);
+                      stackGain, lfoFreeOffset, lfo2FreeOffset);
 
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
         v.clapNoteId = clapNoteId;
@@ -2796,7 +2814,9 @@ void MacroSixAudioProcessor::startGlide(Voice& v, int midiNote, int fromNote)
 
 void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocity, bool fadeIn,
                                            int fillSamples, float unisonPos,
-                                           int glideFromNote, float unisonGain)
+                                           int glideFromNote, float unisonGain,
+                                           double lfoFreeOffset,
+                                           double lfo2FreeOffset)
 {
     v.active = true;
     v.note = midiNote;
@@ -2815,13 +2835,14 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
     v.readIndex = 0;
     v.frac = 0.0;
 
-    const int voiceIndex = (int) (&v - voices.data());
     const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f;
     const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f;
+    v.lfoFreeOffset = lfoFreeOffset;
+    v.lfo2FreeOffset = lfo2FreeOffset;
 
     if (freeLfo)
     {
-        const double phase = globalLfoPhase + freeLfoVoiceOffset(voiceIndex, 0);
+        const double phase = globalLfoPhase + lfoFreeOffset;
         v.lfoPhase = phase - std::floor(phase);
         v.lfoFadeGain = 1.0f;
         v.lfoDelayRemaining = 0.0f;
@@ -2843,7 +2864,7 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
 
     if (freeLfo2)
     {
-        const double phase = globalLfo2Phase + freeLfoVoiceOffset(voiceIndex, 1);
+        const double phase = globalLfo2Phase + lfo2FreeOffset;
         v.lfo2Phase = phase - std::floor(phase);
         v.lfo2FadeGain = 1.0f;
         v.lfo2DelayRemaining = 0.0f;
@@ -3545,7 +3566,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         for (int vi = 0; vi < kMaxVoices; ++vi)
         {
             auto& voice = voices[(size_t) vi];
-            const double offset = direction * freeLfoVoiceOffset(vi, 0);
+            const double offset = direction * voice.lfoFreeOffset;
             voice.lfoPhase += offset;
             voice.lfoPhase -= std::floor(voice.lfoPhase);
             voice.lfoDiv2.phase += offset;
@@ -3585,7 +3606,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         for (int vi = 0; vi < kMaxVoices; ++vi)
         {
             auto& voice = voices[(size_t) vi];
-            const double offset = direction * freeLfoVoiceOffset(vi, 1);
+            const double offset = direction * voice.lfo2FreeOffset;
             voice.lfo2Phase += offset;
             voice.lfo2Phase -= std::floor(voice.lfo2Phase);
             voice.lfo2Div2.phase += offset;
@@ -6292,7 +6313,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         startVoiceNow(v, v.pendingNote, v.pendingVelocity, true,
                                       numSamples - (offset + i),
                                       v.pendingUnisonPos, -1,
-                                      v.pendingUnisonGain);
+                                      v.pendingUnisonGain,
+                                      v.pendingLfoFreeOffset,
+                                      v.pendingLfo2FreeOffset);
                         ampEnvPrecomputed[(size_t)vi] = false;
                     }
                     else

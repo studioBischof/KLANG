@@ -292,6 +292,9 @@ public:
     juce::String emptyFolderText { "Empty folder" };
     juce::String noFolderText { "Empty folder" };
     bool openFirstFolderIfUnselected { true };
+    // Preset browser: show the folder tree above the root-level presets so
+    // folders come first, followed by Init and the remaining root presets.
+    bool foldersBeforeRootEntries { false };
 
     void setRowHeightOverride(int height) { rowHeightOverride = height; }
     void setMinimumPanelWidth(int width) { minPanelWidthOverride = width; }
@@ -845,15 +848,30 @@ private:
     {
         leftRows.clear();
 
-        // Root entries first (Init), then the whole folder tree, indented.
-        for (const auto& entry : root.entries)
+        const auto appendRootEntries = [this]
         {
-            Row row;
-            row.entry = &entry;
-            leftRows.push_back(row);
-        }
+            for (const auto& entry : root.entries)
+            {
+                Row row;
+                row.entry = &entry;
+                leftRows.push_back(row);
+            }
+        };
 
-        appendFolderRows(root, 0);
+        if (foldersBeforeRootEntries)
+        {
+            // Presets: folders first (indented tree), then the root presets
+            // starting with Init.
+            appendFolderRows(root, 0);
+            appendRootEntries();
+        }
+        else
+        {
+            // Other menus keep root entries first (Init), then the folder
+            // tree.
+            appendRootEntries();
+            appendFolderRows(root, 0);
+        }
     }
 
     void appendFolderRows(const BrowserFolderNode& node, int depth)

@@ -16,9 +16,10 @@ Umsetzung im Preset-Browser.
 
 ## Aufbau
 
-- **Linke Spalte (Hauptliste):** die komplette Ordnerstruktur (`Braids`,
-  `Plaits`, bei Bedarf verschachtelt eingerückt) sowie Presets direkt im
-  Bank-Root (`Init`). Keine Presets aus Unterordnern. Ihre Breite `W` ist die
+- **Linke Spalte (Hauptliste):** zuerst die komplette Ordnerstruktur (`Braids`,
+  `Plaits`, bei Bedarf verschachtelt eingerückt), danach die Presets direkt im
+  Bank-Root: zuerst `Init`, dann die restlichen Root-Presets alphabetisch.
+  Keine Presets aus Unterordnern. Ihre Breite `W` ist die
   Referenzbreite für alle weiteren Spalten.
 - **Rechte Spalte (Untermenü):** Inhalt des links ausgewählten Ordners — erst
   dessen Presets, danach ggf. Unterordner als Zeilen. Sie öffnet als eigene

@@ -524,6 +524,14 @@ private:
         // 1/sqrt(unison) so a stack keeps roughly the level of one voice.
         float unisonGain = 1.0f;
         float pendingUnisonGain = 1.0f;
+        // Phase offset of this voice relative to the shared free-running LFO
+        // clock (0 for the main voice, spread for the other unison members).
+        // Stored per note so switching Free on/off while notes are held can
+        // shift the phases cleanly.
+        double lfoFreeOffset = 0.0;
+        double lfo2FreeOffset = 0.0;
+        double pendingLfoFreeOffset = 0.0;
+        double pendingLfo2FreeOffset = 0.0;
         bool filterNeedsCoeffs = false;
         // Mirrors coeffMaker's private FirstRun flag so coefficient sharing can
         // verify that two voices start from an identical maker state.
@@ -1092,7 +1100,9 @@ private:
     void releaseSustainedNotes();
     void startVoiceNow(Voice& v, int midiNote, float velocity, bool fadeIn = false,
                        int fillSamples = 0, float unisonPos = 0.0f,
-                       int glideFromNote = -1, float unisonGain = 1.0f);
+                       int glideFromNote = -1, float unisonGain = 1.0f,
+                       double lfoFreeOffset = 0.0,
+                       double lfo2FreeOffset = 0.0);
     void renderEngineBlock(Voice& v);
     void configureVoiceEngine(Voice& v, OscTrigger triggerMode);
     void switchVoiceFamily(Voice& v, int fillSamples);

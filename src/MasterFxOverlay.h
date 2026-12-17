@@ -2,6 +2,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <array>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -43,23 +45,33 @@ public:
         const auto r = getLocalBounds();
         const bool on = getToggleState();
 
-        g.setColour(on ? polytheme::accent : polytheme::control);
-        g.fillRect(r);
-
         if (down)
         {
             g.setColour(polytheme::roles::pressedWash());
             g.fillRect(r);
         }
 
-        g.setColour(on ? polytheme::background : polytheme::text);
-        g.setFont(juce::Font(klangfont::options(
-            designtokens::typography::heading, juce::Font::bold)));
-        g.drawFittedText(getButtonText(), r.reduced(2, 0),
-                         juce::Justification::centred, 1, 0.75f);
-
         g.setColour(polytheme::outline);
         g.drawRect(r, 1);
+
+        const auto font = juce::Font(klangfont::options(
+            juce::jmin(designtokens::typography::buttonMax,
+                       (float)getHeight() * designtokens::typography::heightRatio)));
+
+        g.setFont(font);
+        g.setColour(on ? polytheme::text : polytheme::dimText);
+        g.drawFittedText(getButtonText(), r.reduced(2, 0),
+                         juce::Justification::centred, 1, 0.7f);
+
+        if (on)
+        {
+            const float width =
+                juce::GlyphArrangement::getStringWidth(font, getButtonText());
+            g.setColour(polytheme::accent);
+            g.fillRect(juce::Rectangle<float>(
+                (float)r.getCentreX() - width * 0.5f,
+                (float)r.getBottom() - 5.0f, width, 2.0f));
+        }
     }
 };
 
@@ -134,6 +146,8 @@ public:
         irToggle.setCalmText(true);
         compToggle.setCalmText(true);
         tapeToggle.setCalmText(true);
+        wowSyncToggle.setCalmText(true);
+        flutterSyncToggle.setCalmText(true);
 
         irToggle.setDrawsBox(false);
         compToggle.setDrawsBox(false);
@@ -264,6 +278,24 @@ public:
                         "Solo the Side channel (click again for Mid + Side)");
         compSoloMid.onClick = [this] { toggleCompSolo(1); };
         compSoloSide.onClick = [this] { toggleCompSolo(2); };
+
+        // UI-only Link between the Mid and Side control pairs. Dragging either
+        // knob moves its partner by the same delta while preserving the
+        // current offset; enabling it never changes a parameter value, and
+        // host automation stays per-parameter. Runtime-only (not stored in
+        // presets), like the Solo monitoring buttons.
+        compLinkButton.setTooltip(
+            "Link Mid and Side controls (dragging one knob moves its pair)");
+        compLinkButton.setCalmText(true);
+        compLinkButton.setDrawsBox(true);
+        compLinkButton.setClickingTogglesState(true);
+        panel.addAndMakeVisible(compLinkButton);
+        compLinkButton.onClick = [this]
+        {
+            compLinkEnabled = compLinkButton.getToggleState();
+            panel.repaint();
+        };
+        setupCompLink(state);
 
         tapeDrive = addKnob(state, "tapeDrive", "Drive");
         tapeSaturation = addKnob(state, "tapeSaturation", "Saturation");
@@ -413,10 +445,13 @@ public:
                                juce::roundToInt((float)virtWidth * scale),
                                juce::roundToInt((float)virtHeight * scale) };
 
-        // Body-local column grid: 9 columns in 3 groups, 20 px group gaps.
+        // Body-local column grid: 9 columns in 3 groups. The MID/SIDE gap is
+        // wider to hold the centred LINK control; ER/COMP keep the normal gap.
         auto colX = [](int index)
         {
-            return index * 92 + (index >= 3 ? 20 : 0) + (index >= 6 ? 20 : 0);
+            return index * designtokens::masterFx::colW
+                   + (index >= 3 ? designtokens::masterFx::groupGap : 0)
+                   + (index >= 6 ? designtokens::masterFx::midSideGap : 0);
         };
 
         auto cell = [colX, pad](int column, int rowY)
@@ -452,11 +487,18 @@ public:
 
         // Row B: ER / comp mid / comp side, inside the two upper frames.
         frameEr.setBounds(pad, pad + 114, 276, 174);
-        frameComp.setBounds(pad + 296, pad + 114, 572, 174);
+        frameComp.setBounds(pad + 296, pad + 114, 636, 174);
         frameTape.setBounds(pad, pad + 312, 572, 188);
 
+        // LINK sits centred between the MID and SIDE groups, on the upper
+        // (Makeup) row: 56 x 24 in the 84 px gap, keeping 14 px to each side.
+        constexpr int compLinkWidth = 56;
+        constexpr int compLinkHeight = 24;
+        compLinkButton.setBounds(pad + 586, pad + 175,
+                                 compLinkWidth, compLinkHeight);
+
         compMidCaption.setBounds(pad + 306, pad + 138, 276, 14);
-        compSideCaption.setBounds(pad + 602, pad + 138, 276, 14);
+        compSideCaption.setBounds(pad + 666, pad + 138, 276, 14);
 
         placeKnob(irPreDelay, 0, 160);
         placeKnob(irLowCut, 1, 160);
@@ -529,7 +571,7 @@ public:
         if (flutterDivision != nullptr)
             flutterDivision->setBounds(pad + 460, pad + 434, 92, 54);
 
-        closeButton.setBounds(pad + 772, pad + 514, 100, 28);
+        closeButton.setBounds(pad + 836, pad + 514, 100, 28);
     }
 
     void mouseDown(const juce::MouseEvent& e) override
@@ -558,7 +600,7 @@ private:
         // framed sections read as raised panels.
         g.setColour(background);
         g.fillRect(pad, pad + 114, 276, 174);
-        g.fillRect(pad + 296, pad + 114, 572, 174);
+        g.fillRect(pad + 296, pad + 114, 636, 174);
         g.fillRect(pad, pad + 312, 572, 188);
 
         // Chain direction chevrons between ER/COMP and COMP/TAPE, centred in
@@ -684,6 +726,7 @@ private:
         auto setupSegment = [this](MacroSixPushButton& button, int displayIndex)
         {
             button.setDrawsBox(false);
+            button.setCalmText(true);
             button.setClickingTogglesState(false);
             panel.addAndMakeVisible(button);
 
@@ -726,6 +769,132 @@ private:
             state.undoManager);
 
         tapeSpeedAttachment->sendInitialUpdate();
+    }
+
+    void setupCompLink(juce::AudioProcessorValueTreeState& state)
+    {
+        struct Entry
+        {
+            MacroSixKnob* mid;
+            MacroSixKnob* side;
+            const char* midId;
+            const char* sideId;
+        };
+
+        const std::array<Entry, 5> entries { {
+            { compThrMid, compThrSide, "compThrMid", "compThrSide" },
+            { compRatioMid, compRatioSide, "compRatioMid", "compRatioSide" },
+            { compAttackMid, compAttackSide, "compAttackMid", "compAttackSide" },
+            { compReleaseMid, compReleaseSide, "compReleaseMid", "compReleaseSide" },
+            { compMakeupMid, compMakeupSide, "compMakeupMid", "compMakeupSide" }
+        } };
+
+        for (size_t i = 0; i < entries.size(); ++i)
+        {
+            const auto& entry = entries[i];
+            auto& pair = compLinkPairs[i];
+            pair.midKnob = entry.mid;
+            pair.sideKnob = entry.side;
+            pair.midParam = dynamic_cast<juce::RangedAudioParameter*>(
+                state.getParameter(entry.midId));
+            pair.sideParam = dynamic_cast<juce::RangedAudioParameter*>(
+                state.getParameter(entry.sideId));
+            pair.midValue = state.getRawParameterValue(entry.midId);
+            pair.sideValue = state.getRawParameterValue(entry.sideId);
+
+            if (pair.midKnob == nullptr || pair.sideKnob == nullptr
+                || pair.midParam == nullptr || pair.sideParam == nullptr
+                || pair.midValue == nullptr || pair.sideValue == nullptr)
+                continue;
+
+            const int index = (int)i;
+            pair.midKnob->onUserValueChange =
+                [this, index](double previousValue, double newValue)
+                {
+                    handleCompLinkChange(index, true, previousValue, newValue);
+                };
+            pair.sideKnob->onUserValueChange =
+                [this, index](double previousValue, double newValue)
+                {
+                    handleCompLinkChange(index, false, previousValue, newValue);
+                };
+        }
+    }
+
+    static void setLinkedParamValue(juce::RangedAudioParameter* param,
+                                    const juce::NormalisableRange<float>& range,
+                                    double value)
+    {
+        if (param == nullptr)
+            return;
+
+        const float clamped =
+            juce::jlimit(range.start, range.end, (float)value);
+        const float snapped = range.snapToLegalValue(clamped);
+        const float normalised = param->convertTo0to1(snapped);
+
+        if (std::abs(param->getValue() - normalised) > 1.0e-7f)
+            param->setValueNotifyingHost(normalised);
+    }
+
+    void handleCompLinkChange(int pairIndex, bool midIsSource,
+                              double previousSourceValue,
+                              double newSourceValue)
+    {
+        if (! compLinkEnabled || applyingCompLink)
+            return;
+
+        if (! juce::isPositiveAndBelow(pairIndex,
+                                       (int)compLinkPairs.size()))
+            return;
+
+        auto& pair = compLinkPairs[(size_t)pairIndex];
+        auto* sourceParam = midIsSource ? pair.midParam : pair.sideParam;
+        auto* targetParam = midIsSource ? pair.sideParam : pair.midParam;
+        auto* targetRaw = midIsSource ? pair.sideValue : pair.midValue;
+
+        if (sourceParam == nullptr || targetParam == nullptr
+            || targetRaw == nullptr)
+            return;
+
+        double delta = newSourceValue - previousSourceValue;
+
+        if (delta == 0.0)
+            return;
+
+        const auto sourceRange = sourceParam->getNormalisableRange();
+        const auto targetRange = targetParam->getNormalisableRange();
+        const double sourceStart = (double)sourceRange.start;
+        const double sourceEnd = (double)sourceRange.end;
+        const double targetStart = (double)targetRange.start;
+        const double targetEnd = (double)targetRange.end;
+        const double targetCurrent = (double)targetRaw->load();
+
+        // Move the partner by the same delta and keep the current offset.
+        // Limit the delta so neither knob leaves its range.
+        if (delta > 0.0)
+        {
+            delta = juce::jmin(delta, targetEnd - targetCurrent);
+            delta = juce::jmin(delta, sourceEnd - previousSourceValue);
+        }
+        else
+        {
+            delta = juce::jmax(delta, targetStart - targetCurrent);
+            delta = juce::jmax(delta, sourceStart - previousSourceValue);
+        }
+
+        const double sourceTarget = previousSourceValue + delta;
+        const double targetTarget = targetCurrent + delta;
+
+        const juce::ScopedValueSetter<bool> guard(applyingCompLink, true);
+
+        // If the partner reached its limit first, pull the source back too so
+        // the offset stays intact up to the edge.
+        if (std::abs(sourceTarget - newSourceValue) > 1.0e-6)
+            setLinkedParamValue(sourceParam, sourceRange, sourceTarget);
+
+        if (std::abs(targetTarget - targetCurrent) > 1.0e-6)
+            setLinkedParamValue(targetParam, targetRange, targetTarget);
     }
 
     MacroSixKnob* addKnob(juce::AudioProcessorValueTreeState& state,
@@ -784,16 +953,17 @@ private:
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>>
         toggleAttachments;
 
-    MacroSixPushButton irToggle{ "ER" };
-    MacroSixPushButton compToggle{ "COMP" };
-    MacroSixPushButton tapeToggle{ "TAPE" };
-    CompSoloButton compSoloMid{ "MID SOLO" };
-    CompSoloButton compSoloSide{ "SIDE SOLO" };
+    MacroSixPushButton irToggle{ "Er" };
+    MacroSixPushButton compToggle{ "Comp" };
+    MacroSixPushButton tapeToggle{ "Tape" };
+    MacroSixPushButton compLinkButton{ "Link" };
+    CompSoloButton compSoloMid{ "Mid Solo" };
+    CompSoloButton compSoloSide{ "Side Solo" };
     ModSlotSwitch chainMasterSwitch;
-    MacroSixPushButton wowSyncToggle{ "SYNC" };
-    MacroSixPushButton flutterSyncToggle{ "SYNC" };
+    MacroSixPushButton wowSyncToggle{ "Sync" };
+    MacroSixPushButton flutterSyncToggle{ "Sync" };
 
-    MacroSixPushButton ipsOffButton{ "OFF" };
+    MacroSixPushButton ipsOffButton{ "Off" };
     MacroSixPushButton ipsFifteenButton{ "15" };
     MacroSixPushButton ipsThirtyButton{ "30" };
     std::unique_ptr<juce::ParameterAttachment> tapeSpeedAttachment;
@@ -830,6 +1000,19 @@ private:
     MacroSixKnob* flutterDepth = nullptr;
     MacroSixKnob* flutterRate = nullptr;
     MacroSixKnob* flutterDivision = nullptr;
+
+    struct CompLinkPair
+    {
+        MacroSixKnob* midKnob = nullptr;
+        MacroSixKnob* sideKnob = nullptr;
+        juce::RangedAudioParameter* midParam = nullptr;
+        juce::RangedAudioParameter* sideParam = nullptr;
+        std::atomic<float>* midValue = nullptr;
+        std::atomic<float>* sideValue = nullptr;
+    };
+    std::array<CompLinkPair, 5> compLinkPairs{};
+    bool compLinkEnabled = false;
+    bool applyingCompLink = false;
 
     bool lastWowSync = false;
     bool lastFlutterSync = false;
