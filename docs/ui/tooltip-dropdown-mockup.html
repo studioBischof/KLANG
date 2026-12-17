@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KLANG — Mockup: Erklär-Tooltips an Dropdowns</title>
+<style>
+  :root{ /* Terminal-Theme (Slot 1): Backdrop #121410, Mint #00ffd5 */
+    --bg:#121410;
+    --stage:#151515;
+    --panel:#2a2a2a;
+    --surface:#3a3a3a;
+    --surface-hover:#454545;
+    --line:#bcbcbc;
+    --line-soft:#4a4a4a;
+    --text:#f7f7f7;
+    --muted:#a8a8a8;
+    --faint:#7d7d7d;
+    --accent:#00ffd5;
+    --accent-dim:rgba(0,255,213,.16);
+    --accent-line:#00ffd5;
+    --card:#151515;
+    --radius:0;
+    --font:"JetBrains Mono","Cascadia Mono",Consolas,monospace;
+    --mono:"JetBrains Mono","Cascadia Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:13px/1.5 var(--font);
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font:inherit}
+  ::selection{background:var(--accent-dim)}
+
+  .page{max-width:980px; margin:0 auto; padding:22px 20px 30px}
+
+  /* ---------- Kopf + Schalter ---------- */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:18px;
+    padding-bottom:16px; border-bottom:1px solid var(--line-soft);
+  }
+  .brand{display:flex; align-items:center; gap:12px; min-width:0}
+  .logo{
+    width:34px; height:34px; flex:0 0 auto; display:grid; place-items:center;
+    border:1px solid var(--accent-line); color:var(--accent);
+    font:700 16px var(--mono); background:#151515;
+  }
+  h1{margin:0; font-size:17px; font-weight:650; letter-spacing:.02em}
+  .brand p{margin:1px 0 0; color:var(--muted); font-size:12px}
+
+  .toggle-wrap{
+    display:flex; align-items:center; gap:10px; cursor:pointer; user-select:none;
+    border:1px solid var(--line); background:var(--panel); padding:8px 12px; border-radius:var(--radius);
+    font-size:12px; white-space:nowrap;
+  }
+  .toggle-wrap:hover{border-color:var(--accent-line)}
+  .toggle-wrap input{
+    appearance:none; -webkit-appearance:none; margin:0; width:38px; height:18px; flex:0 0 auto;
+    border:1px solid var(--line); background:var(--surface); border-radius:var(--radius);
+    position:relative; cursor:pointer; outline:none;
+  }
+  .toggle-wrap input::after{
+    content:""; position:absolute; top:2px; left:2px; width:12px; height:12px;
+    background:var(--muted); transition:left .15s, background .15s;
+  }
+  .toggle-wrap input:checked{background:#0b3d34; border-color:var(--accent-line)}
+  .toggle-wrap input:checked::after{left:22px; background:var(--accent)}
+  .toggle-wrap input:focus-visible{outline:1px solid var(--accent); outline-offset:2px}
+  .toggle-state{font:700 10px var(--mono); color:var(--accent); letter-spacing:.08em}
+  .toggle-wrap.is-off .toggle-state{color:var(--muted)}
+
+  /* ---------- Legende ---------- */
+  .legend{
+    margin-top:16px; border:1px solid var(--line-soft); background:var(--panel);
+    border-radius:var(--radius); padding:12px 14px;
+    display:grid; grid-template-columns:1fr 1fr; gap:8px 22px;
+  }
+  .legend-item{display:flex; gap:10px; align-items:flex-start; font-size:12px; color:var(--text)}
+  .mode-tag{
+    flex:0 0 auto; width:20px; height:20px; display:grid; place-items:center; margin-top:1px;
+    border:1px solid var(--accent-line); color:var(--accent); font:700 11px var(--mono); background:#151515;
+  }
+  .legend-hint{
+    grid-column:1 / -1; margin:2px 0 0; padding-top:8px; border-top:1px solid var(--line-soft);
+    color:var(--muted); font-size:12px;
+  }
+  .legend-hint b{color:var(--accent); font-weight:650}
+
+  /* ---------- Szenen ---------- */
+  main{margin-top:26px; display:grid; gap:30px}
+  .scene-head{display:flex; align-items:center; gap:10px; margin-bottom:10px}
+  .scene-no{
+    width:22px; height:22px; display:grid; place-items:center; flex:0 0 auto;
+    background:var(--accent-dim); border:1px solid var(--accent-line); color:var(--accent);
+    font:700 11px var(--mono);
+  }
+  h2{margin:0; font-size:14px; font-weight:650; letter-spacing:.01em}
+  .scene-tag{margin-left:auto; color:var(--faint); font-size:11px; letter-spacing:.06em; text-transform:uppercase}
+  .try{margin:9px 2px 0; color:var(--muted); font-size:12px}
+  .try b{color:var(--text); font-weight:600}
+  .try .accent{color:var(--accent)}
+  kbd{
+    font:11px var(--mono); background:var(--surface); border:1px solid var(--line);
+    border-bottom-width:2px; border-radius:0; padding:0 4px; color:var(--text);
+  }
+
+  /* Bühne = simulierte Plugin-Fläche. Overlays absolut darin, Layout rutscht nie. */
+  .stage{
+    position:relative; overflow:hidden; background:var(--stage);
+    border:1px solid var(--line); border-radius:var(--radius);
+  }
+  .stage::before{ /* dezente CRT-Scanlines über der Plugin-Fläche (3px-Takt) */
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(to bottom,
+      rgba(247,247,247,.028) 0, rgba(247,247,247,.028) 1px,
+      transparent 1px, transparent 3px);
+  }
+
+  /* ---------- Dropdown-Bausteine ---------- */
+  .dd{position:relative}
+  .dd-btn{
+    width:100%; height:28px; display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:0 8px 0 10px; background:var(--surface); color:var(--text);
+    border:1px solid var(--line); border-radius:var(--radius); cursor:pointer;
+    font-size:12px; text-align:left; white-space:nowrap;
+  }
+  .dd-btn:hover{background:var(--surface-hover); border-color:#d8d8d8}
+  .dd-btn:focus-visible{outline:1px solid var(--accent); outline-offset:1px}
+  .dd.is-open .dd-btn{border-color:var(--accent); color:#fff}
+  .dd-label{overflow:hidden; text-overflow:ellipsis}
+  .dd-arrow{color:var(--muted); font-size:14px; line-height:1; flex:0 0 auto}
+  .dd.is-open .dd-arrow{color:var(--accent)}
+
+  .dd-list{
+    position:absolute; z-index:50; display:none; margin:0; padding:3px; list-style:none;
+    background:#1e1e1e; border:1px solid var(--line); border-radius:0;
+    box-shadow:4px 4px 0 rgba(0,0,0,.55);
+  }
+  .dd-list.show{display:block}
+  .measuring{visibility:hidden !important}
+  .dd-item{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:4px 8px; font-size:12px; line-height:1.35; color:var(--text);
+    cursor:pointer; white-space:nowrap;
+  }
+  .dd-item .check{color:var(--accent); font-size:11px; visibility:hidden}
+  .dd-item.is-selected .check{visibility:visible}
+  .dd-item.hl{background:var(--accent-dim); box-shadow:inset 2px 0 0 var(--accent); color:#fff}
+  .dd-group{
+    padding:7px 8px 3px; margin-top:4px; border-top:1px solid var(--line-soft);
+    color:var(--faint); font-size:10px; font-weight:700; letter-spacing:.1em;
+  }
+  .dd-group:first-child{border-top:none; margin-top:0; padding-top:4px}
+
+  /* ---------- Modus A: Hover-Tooltip (geschlossen) ---------- */
+  .hover-tip{
+    position:absolute; z-index:60; display:none; width:252px; max-width:calc(100% - 12px);
+    background:#151515; border:1px solid var(--accent); border-radius:0;
+    padding:8px 10px 9px; box-shadow:4px 4px 0 rgba(0,0,0,.55); pointer-events:none;
+  }
+  .hover-tip.show{display:block}
+  .tip-text{font-size:12px; line-height:1.5; color:var(--text)}
+
+  /* ---------- Modus B: Erklärungskarte (geöffnet, Zeile markiert) ---------- */
+  .side-card{ /* nur der Beschreibungssatz, kein Titel/Meta/Fußzeile */
+    position:absolute; z-index:55; display:none; width:240px; max-width:calc(100% - 12px);
+    background:var(--card); border:1px solid var(--line); border-left:3px solid var(--accent);
+    border-radius:0; padding:9px 11px 10px;
+    box-shadow:4px 4px 0 rgba(0,0,0,.6); pointer-events:none;
+  }
+  .side-card.show{display:block}
+  .side-card.flip-left{border-left:1px solid var(--line); border-right:3px solid var(--accent)}
+  .card-text{font-size:12px; line-height:1.5; color:var(--text)}
+
+  /* ---------- Szene 1: Preset-Header ---------- */
+  .stage-preset{min-height:332px; padding:14px 16px}
+  .plugin-header{display:flex; align-items:center; gap:7px; position:relative; z-index:2}
+  .field-label{font-size:10px; font-weight:700; letter-spacing:.1em; color:var(--muted); margin-right:2px}
+  .nav-btn{
+    width:28px; height:28px; flex:0 0 auto; display:grid; place-items:center;
+    background:var(--surface); border:1px solid var(--line); border-radius:var(--radius);
+    color:var(--text); font-size:15px; line-height:1; cursor:pointer;
+  }
+  .nav-btn:hover{border-color:var(--accent-line); color:var(--accent)}
+  .nav-btn:focus-visible{outline:1px solid var(--accent); outline-offset:1px}
+  #mountPreset{width:182px; flex:0 0 auto}
+  .fx-label{
+    margin-left:14px; font-size:10px; font-weight:700; letter-spacing:.1em; color:var(--muted);
+    border:1px solid var(--line-soft); padding:5px 8px; background:#151515;
+  }
+  .fx-label em{font-style:normal; color:var(--faint); font-weight:400; letter-spacing:.04em}
+  .deco-pill{
+    margin-left:auto; font:10px var(--mono); color:var(--faint);
+    border:1px dashed var(--line-soft); padding:5px 8px;
+  }
+  .deco-area{position:relative; z-index:1; margin-top:26px; display:grid; gap:8px; max-width:520px}
+  .deco-line{height:10px; background:#2a2a2a; border:1px solid #3a3a3a}
+  .deco-line.short{width:62%}
+  .deco-note{color:var(--faint); font-size:11px; margin-top:4px}
+
+  /* ---------- Szene 2: Mod-Matrix ---------- */
+  .stage-mod{min-height:528px; display:flex; gap:16px; padding:16px}
+  .mod-side{flex:1 1 auto; min-width:120px; display:flex; flex-direction:column; justify-content:flex-end; position:relative; z-index:1}
+  .mod-side .scope{border:1px solid var(--line-soft); background:#151515; padding:8px 10px 5px}
+  .mod-side .scope-label{font-size:9px; letter-spacing:.1em; color:var(--faint)}
+  .mod-side p{color:var(--faint); font-size:11px; margin:8px 2px 0}
+  .mod-panel{
+    flex:0 0 auto; width:560px; max-width:100%; align-self:flex-start; position:relative; z-index:2;
+    background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:12px;
+  }
+  .mod-title{
+    display:flex; align-items:center; gap:8px; font-size:11px; font-weight:700; letter-spacing:.12em;
+    color:var(--text); padding-bottom:9px; border-bottom:1px solid var(--line-soft); margin-bottom:9px;
+  }
+  .mod-title .dot{width:7px; height:7px; background:var(--accent)}
+  .mod-title .deko{margin-left:auto; font-size:9px; font-weight:400; letter-spacing:.06em; color:var(--faint)}
+  .mod-grid{display:grid; grid-template-columns:150px 1fr 66px; gap:12px; align-items:center}
+  .mod-grid + .mod-grid{margin-top:12px}
+  .mod-head span{font-size:9px; font-weight:700; letter-spacing:.12em; color:var(--faint); padding:0 2px}
+  .mod-row-line{grid-column:1 / -1; height:1px; background:var(--line-soft)}
+  .knob-wrap{display:flex; flex-direction:column; align-items:center; gap:2px}
+  .knob{
+    width:32px; height:32px; border-radius:0; position:relative;
+    background:linear-gradient(135deg, #454545, #2a2a2a 70%);
+    border:1px solid var(--line);
+  }
+  .knob::after{ /* Zeiger-Strich, Drehung per --rot */
+    content:""; position:absolute; left:50%; top:3px; width:2px; height:9px; margin-left:-1px;
+    background:var(--accent); transform-origin:1px 13px; transform:rotate(var(--rot, 40deg));
+  }
+  .knob-val{font:10px var(--mono); color:var(--muted)}
+
+  /* ---------- Szene 3: Randfälle ---------- */
+  .stage-edge{min-height:348px; display:flex; flex-direction:column; padding:14px 16px}
+  .edge-window-label{
+    align-self:flex-start; font-size:9px; font-weight:700; letter-spacing:.12em; color:var(--faint);
+    border:1px dashed var(--line-soft); padding:3px 7px; margin-bottom:14px; position:relative; z-index:1;
+  }
+  .edge-row{display:flex; align-items:center; gap:12px; position:relative; z-index:2}
+  .edge-row .mount{width:196px; flex:0 0 auto}
+  .edge-desc{font-size:11px; color:var(--muted)}
+  .edge-desc b{color:var(--text); font-weight:600}
+  .edge-mid{flex:1 1 auto; display:grid; gap:8px; align-content:center; max-width:430px; position:relative; z-index:1; padding:18px 0}
+  .edge-bottom{margin-top:auto}
+
+  footer{
+    margin-top:28px; padding-top:14px; border-top:1px solid var(--line-soft);
+    color:var(--faint); font-size:11px; line-height:1.6;
+  }
+  footer b{color:var(--muted); font-weight:600}
+
+  @media (max-width:760px){
+    .legend{grid-template-columns:1fr}
+    .topbar{flex-wrap:wrap}
+    .stage-mod{flex-direction:column}
+    .mod-side{order:2}
+    .mod-panel{width:100%}
+    .deco-pill{display:none}
+  }
+  @media (max-width:480px){
+    .mod-grid{grid-template-columns:1fr 1fr 58px; gap:8px}
+    .edge-row{flex-wrap:wrap}
+    .fx-label{margin-left:4px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">K</div>
+      <div>
+        <h1>Erklär-Tooltips an Dropdowns</h1>
+        <p>Interaktives Mockup für den KLANG-Synth — zwei Erklär-Modi, inkl. Flip an den Rändern</p>
+      </div>
+    </div>
+    <label class="toggle-wrap" id="toggleWrap">
+      <span>Erklär-Tooltips</span>
+      <input type="checkbox" id="tooltipsToggle" checked aria-label="Erklär-Tooltips ein- oder ausschalten">
+      <span class="toggle-state" id="toggleState">AN</span>
+    </label>
+  </header>
+
+  <div class="legend" aria-label="Legende zu den beiden Modi">
+    <div class="legend-item">
+      <span class="mode-tag">A</span>
+      <span><b>Hover auf geschlossenem Dropdown</b> → Tooltip unterhalb<br>(oder oberhalb am Fensterrand)</span>
+    </div>
+    <div class="legend-item">
+      <span class="mode-tag">B</span>
+      <span><b>Eintrag in geöffneter Liste markiert</b> → nur der Beschreibungssatz rechts daneben, auf Zeilenhöhe, kein Titel<br>(am rechten Rand: Karte klappt nach links)</span>
+    </div>
+    <p class="legend-hint">↳ <b>Klick übernimmt den Wert und schließt alles.</b> Overlay-Karten schweben absolut über der Plugin-Fläche — es wird nichts verschoben. Schalter oben aus = gar keine Erklärungen.</p>
+  </div>
+
+  <main>
+
+    <!-- ================= Szene 1 ================= -->
+    <section aria-labelledby="h-scene1">
+      <div class="scene-head">
+        <span class="scene-no">1</span>
+        <h2 id="h-scene1">Preset-Dropdown (Plugin-Header)</h2>
+        <span class="scene-tag">wie im echten Header</span>
+      </div>
+      <div class="stage stage-preset" id="stagePreset">
+        <div class="plugin-header">
+          <span class="field-label" id="presetLabel">PRESET</span>
+          <button class="nav-btn" id="presetPrev" type="button" aria-label="Vorheriges Preset" title="Vorheriges Preset">‹</button>
+          <div id="mountPreset"></div>
+          <button class="nav-btn" id="presetNext" type="button" aria-label="Nächstes Preset" title="Nächstes Preset">›</button>
+          <span class="fx-label">MASTER-FX <em>(Deko)</em></span>
+          <span class="deco-pill">KLANG · Editor-Ausschnitt</span>
+        </div>
+        <div class="deco-area" aria-hidden="true">
+          <div class="deco-line short"></div>
+          <div class="deco-line"></div>
+          <div class="deco-line short"></div>
+          <p class="deco-note">Darunter liegt die restliche Plugin-Fläche — die Liste schwebt darüber, ohne sie zu verschieben.</p>
+        </div>
+      </div>
+      <p class="try"><b>Probier:</b> kurz <span class="accent">über „Feenstaub ⌄“ stehen bleiben</span> (ca. ½ Sekunde) → Tooltip (A). Dann klicken und <b>mit der Maus über Zeilen fahren</b> oder <kbd>↑</kbd><kbd>↓</kbd> + <kbd>Enter</kbd> → Karte rechts (B). <kbd>‹</kbd> <kbd>›</kbd> blättern durch die Presets.</p>
+    </section>
+
+    <!-- ================= Szene 2 ================= -->
+    <section aria-labelledby="h-scene2">
+      <div class="scene-head">
+        <span class="scene-no">2</span>
+        <h2 id="h-scene2">Mod-Matrix — Quelle &amp; Ziel erklären sich selbst</h2>
+        <span class="scene-tag">SOURCE / DEST / AMOUNT</span>
+      </div>
+      <div class="stage stage-mod" id="stageMod">
+        <div class="mod-side" aria-hidden="true">
+          <div class="scope">
+            <svg width="100%" height="52" viewBox="0 0 260 52" preserveAspectRatio="none" aria-hidden="true">
+              <polyline points="0,30 26,22 52,34 78,14 104,38 130,20 156,32 182,16 208,36 234,24 260,28"
+                fill="none" stroke="#00ffd5" stroke-opacity=".45" stroke-width="1.5"/>
+            </svg>
+            <div class="scope-label">SCOPE (DEKO)</div>
+          </div>
+          <p>Die Matrix sitzt am rechten Rand der Fläche — SOURCE-Karten zeigen nach rechts, DEST-Karten müssen nach links flippen.</p>
+        </div>
+        <div class="mod-panel">
+          <div class="mod-title"><span class="dot"></span>MOD MATRIX<span class="deko">AMOUNT-Knöpfe: Deko</span></div>
+          <div class="mod-grid mod-head" aria-hidden="true"><span>SOURCE</span><span>DEST</span><span>AMOUNT</span></div>
+          <div class="mod-grid">
+            <div id="mountSource1"></div>
+            <div id="mountDest1"></div>
+            <div class="knob-wrap"><div class="knob" style="--rot:55deg" aria-hidden="true"></div><span class="knob-val">62%</span></div>
+          </div>
+          <div class="mod-grid"><div class="mod-row-line"></div></div>
+          <div class="mod-grid">
+            <div id="mountSource2"></div>
+            <div id="mountDest2"></div>
+            <div class="knob-wrap"><div class="knob" style="--rot:-35deg" aria-hidden="true"></div><span class="knob-val">35%</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="try"><b>Probier:</b> links <b>SOURCE</b> öffnen → Karte erscheint <span class="accent">rechts daneben</span>. Rechts <b>DEST</b> öffnen → Karte <span class="accent">flippt nach links</span>, weil rechts nur der Amount-Knopf Platz wäre. Zeilenwechsel per Maus oder <kbd>↑</kbd><kbd>↓</kbd> — der Text folgt live, gewählt ist noch nichts.</p>
+    </section>
+
+    <!-- ================= Szene 3 ================= -->
+    <section aria-labelledby="h-scene3">
+      <div class="scene-head">
+        <span class="scene-no">3</span>
+        <h2 id="h-scene3">Randfälle — oberer und unterer Fensterrand</h2>
+        <span class="scene-tag">Flip + Clamp</span>
+      </div>
+      <div class="stage stage-edge" id="stageEdge">
+        <span class="edge-window-label">PLUGIN-FENSTER (Ausschnitt)</span>
+        <div class="edge-row">
+          <div class="mount" id="mountEdgeTop"></div>
+          <span class="edge-desc"><b>Oben:</b> Tooltip darunter, Liste öffnet nach unten.</span>
+        </div>
+        <div class="edge-mid" aria-hidden="true">
+          <div class="deco-line"></div>
+          <div class="deco-line short"></div>
+          <div class="deco-line"></div>
+        </div>
+        <div class="edge-row edge-bottom">
+          <div class="mount" id="mountEdgeBottom"></div>
+          <span class="edge-desc"><b>Untere Kante:</b> Hover-Tooltip erscheint <span class="accent">oben</span>, die Liste öffnet nach oben, die Karte wird im Fenster geclampt.</span>
+        </div>
+      </div>
+      <p class="try"><b>Probier:</b> unten über das Dropdown fahren → Tooltip <span class="accent">oberhalb</span> statt darunter. Öffnen und Zeilen markieren → Karte bleibt <b>innerhalb des Fensterrahmens</b>, auch wenn die Zeile weit oben/unten liegt.</p>
+    </section>
+
+  </main>
+
+  <footer>
+    <b>Fußnote:</b> Mockup, keine Plugin-Logik. Die Preset-Beschreibungen in Szene 1 sind Beispiele — aktuell gibt es noch kein Beschreibungs-Feld in den
+    Preset-XMLs; echte Texte müssten künftig in den Preset-Metadaten stehen. Später in JUCE: die Karte als eigenes Overlay ans markierte Popup-Item ankern,
+    Hover-Tooltip-Fenster mit Flip bei Randkollision.
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Mockup-Logik (nur Demo): eigene Dropdowns mit
+   A) Hover-Tooltip am geschlossenen Dropdown (500 ms, Flip oben/unten)
+   B) Erklärungskarte zur markierten Zeile (rechts, Flip nach links)
+   Alle Overlays absolut in der Szenen-Fläche (.stage) positioniert.
+===================================================================== */
+
+/* ---------- Daten (Beschreibungen = Beispieltexte, 1 Satz je Eintrag) ---------- */
+
+var PRESET_GROUPS = [
+  { group:"BRAIDS", items:[
+    { label:"Sphere",     desc:"Runder, weit geöffneter Pad-Klang mit langsamem Filterverlauf." },
+    { label:"Saw Pad",    desc:"Breiter Sägezahn-Pad mit weicher Attack und viel Wärme in den Mitten." },
+    { label:"Feierabend", desc:"Ruhiger, dunkler Pad zum Ausklingen — leise im Vordergrund, breit im Raum." },
+    { label:"LFO_Plucks", desc:"Pulsierende Pluck-Töne, deren Helligkeit vom LFO langsam auf- und zuatmet." }
+  ]},
+  { group:"PLAITS", items:[
+    { label:"Feenstaub",  desc:"Zartes, glitzerndes Klangbild mit feinen Obertönen und ruhigem Nachschwingen." },
+    { label:"Winterlike", desc:"Kalter, klarer Klang mit spröder Attack und langem, hellem Ausklang." },
+    { label:"Unwetter",   desc:"Dunkles Brauen mit rauen Kanten — Sturm im Filter, kurz vor dem Losbrechen." }
+  ]}
+];
+
+var SOURCE_GROUPS = [
+  { group:"Quelle", items:[
+    { label:"None",       desc:"Keine Modulation — diese Zeile tut nichts, bis eine Quelle gewählt ist." },
+    { label:"AT",         desc:"Aftertouch der Tastatur: Drückt man stärker, wächst die Modulation." },
+    { label:"ENV Amp",    desc:"Die Amplitude-Hüllkurve moduliert nur, während eine Note klingt und abklingt." },
+    { label:"ENV Filter", desc:"Die Filter-Hüllkurve gibt bei jedem Anschlag einen kurzen Helligkeits-Schub." },
+    { label:"LFO1",       desc:"Freilaufender Oszillator für schwingende Bewegungen statt fester Reaktionen." },
+    { label:"MODW",       desc:"Das Modulationsrad (MIDI CC 1) — die Hand des Spielers steuert die Stärke live." },
+    { label:"RAND+-",     desc:"Ein Zufallswert bei jeder neuen Note, bipolar zwischen − und +." },
+    { label:"SEQ",        desc:"Sequenz-Schritte laufen im Takt durch — gut für springende, wiederkehrende Muster." },
+    { label:"SEQ T",      desc:"Sequenz mit Trigger pro Schritt: Jeder Schritt feuert die Modulation neu aus." },
+    { label:"VEL",        desc:"Anschlagstärke der Note: lauter gespielt heißt stärker moduliert." },
+    { label:"LFO2",       desc:"Ein zweiter, freier LFO für eine unabhängige zweite Bewegung im Klang." },
+    { label:"BendW",      desc:"Das Pitchbend-Rad, bipolar: Die Mitte ist neutral, beide Richtungen modulieren." },
+    { label:"+1",         desc:"Konstanter Offset +1 — immer voll da, ohne Quelle und ohne Bewegung." }
+  ]}
+];
+
+var DEST_GROUPS = [
+  { group:"OSC", items:[
+    { label:"Osc/Timbre",  desc:"Moduliert die Klangfarbe des Oszillators — oft der schnellste Weg zu mehr Charakter." },
+    { label:"Osc/FM",      desc:"Frequenzmodulation des Oszillators: von leicht metallisch bis glockig-aggressiv." },
+    { label:"Osc/Coarse",  desc:"Grobe Tonhöhen-Verschiebung in Halbtönen — für dramatische Sprünge und Verstimmungen." }
+  ]},
+  { group:"FILTER", items:[
+    { label:"Filter/Cutoff",    desc:"Moduliert die Grenzfrequenz des Filters — der hellste Effekt in fast jedem Patch." },
+    { label:"Filter/Resonance", desc:"Betont die Resonanz am Filter-Rand: pfeifend, spitz oder singend." }
+  ]},
+  { group:"AMP", items:[
+    { label:"Amp/Pan", desc:"Verschiebt die Note im Stereofeld — Bewegung von links nach rechts oder umgekehrt." }
+  ]},
+  { group:"LFO / ENV", items:[
+    { label:"LFO/LFO1Rate", desc:"Verändert die Geschwindigkeit von LFO 1: langsam wird schleichend, schnell wird nervös." },
+    { label:"Env/Amp Atk",  desc:"Formt, wie schnell die Amplitude-Hüllkurve anschwillt — vom harten Knall bis zum weichen Anschwellen." }
+  ]}
+];
+
+function flatten(groups){
+  var out = [];
+  groups.forEach(function(g){
+    g.items.forEach(function(it){ out.push({ label:it.label, desc:it.desc, group:g.group }); });
+  });
+  return out;
+}
+function pickItems(all, labels){ /* Auswahl aus flacher Liste, Reihenfolge wie angegeben */
+  return labels.map(function(l){
+    for (var i=0;i<all.length;i++) if (all[i].label === l) return all[i];
+    return null;
+  }).filter(Boolean);
+}
+var ALL_SOURCES = flatten(SOURCE_GROUPS);
+var ALL_DESTS   = flatten(DEST_GROUPS);
+var ALL_PRESETS = flatten(PRESET_GROUPS);
+
+/* ---------- Zustand ---------- */
+var tooltipsEnabled = true;
+var openState = null;      /* aktuell geöffnetes Dropdown */
+var uidCounter = 0;
+var allStates = [];
+
+function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+
+/* Position eines Elements relativ zur Szenen-Fläche (linke/rechte/obere Kante) */
+function relRect(el, stage){
+  var r = el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  return { left:r.left - s.left, top:r.top - s.top, right:r.right - s.left,
+           bottom:r.bottom - s.top, width:r.width, height:r.height };
+}
+
+/* ---------- Overlay-Elemente je Szene (Tooltip + Karte) anlegen ---------- */
+function stageOverlays(stage){
+  var tip = stage.querySelector(".hover-tip");
+  if (!tip){
+    tip = document.createElement("div");
+    tip.className = "hover-tip"; tip.setAttribute("role","tooltip");
+    tip.innerHTML = '<div class="tip-text"></div>';
+    stage.appendChild(tip);
+  }
+  var card = stage.querySelector(".side-card");
+  if (!card){
+    card = document.createElement("div");
+    card.className = "side-card";
+    card.innerHTML = '<div class="card-text"></div>';
+    stage.appendChild(card);
+  }
+  return { tip:tip, card:card };
+}
+
+/* ---------- Dropdown erzeugen ---------- */
+function createDropdown(mountId, cfg){
+  var mount = document.getElementById(mountId);
+  var stage = mount.closest(".stage");
+
+  var wrap = document.createElement("div");
+  wrap.className = "dd";
+  var btn = document.createElement("button");
+  btn.type = "button"; btn.className = "dd-btn";
+  btn.setAttribute("aria-haspopup","listbox"); btn.setAttribute("aria-expanded","false");
+  btn.setAttribute("aria-label", cfg.listLabel);
+  btn.innerHTML = '<span class="dd-label"></span><span class="dd-arrow">⌄</span>';
+
+  var list = document.createElement("ul");
+  list.className = "dd-list"; list.setAttribute("role","listbox");
+  list.setAttribute("aria-label", cfg.listLabel);
+  list.id = "dd-list-" + (++uidCounter);
+  btn.setAttribute("aria-controls", list.id);
+  stage.appendChild(list); /* Liste lebt in der Stage -> absolute Position zum Fenster */
+
+  var state = {
+    cfg:cfg, mount:mount, wrap:wrap, btn:btn, label:btn.querySelector(".dd-label"),
+    list:list, stage:stage, overlays:stageOverlays(stage),
+    items:[], selectable:[], selected:-1, highlighted:-1, isOpen:false, hoverTimer:null
+  };
+
+  /* Einträge bauen (Gruppen-Überschriften sind nicht auswählbar) */
+  var lastGroup = null;
+  cfg.items.forEach(function(it){
+    if (cfg.grouped && it.group !== lastGroup){
+      lastGroup = it.group;
+      var g = document.createElement("li");
+      g.className = "dd-group"; g.setAttribute("role","presentation");
+      g.textContent = it.group;
+      list.appendChild(g);
+    }
+    var li = document.createElement("li");
+    li.className = "dd-item"; li.setAttribute("role","option");
+    li.id = list.id + "-opt-" + state.items.length;
+    li.innerHTML = '<span></span><span class="check" aria-hidden="true">✓</span>';
+    li.firstChild.textContent = it.label;
+    li.setAttribute("aria-selected","false");
+    list.appendChild(li);
+    var rec = { data:it, el:li, index:state.items.length };
+    state.items.push(rec);
+    state.selectable.push(rec);
+    li.addEventListener("mouseenter", function(){ highlight(state, rec.index, false); });
+    li.addEventListener("click", function(ev){ ev.stopPropagation(); selectItem(state, rec.index, true); });
+  });
+
+  state.selected = indexOfLabel(state, cfg.initial);
+  if (state.selected < 0) state.selected = 0;
+  state.highlighted = state.selected;
+  refreshButton(state); refreshSelectionMarks(state);
+
+  wrap.appendChild(btn);
+  mount.appendChild(wrap);
+  allStates.push(state);
+
+  /* Öffnen/Schließen per Klick auf den Button */
+  btn.addEventListener("click", function(){
+    if (state.isOpen) closeDropdown(state, false);
+    else openDropdown(state);
+  });
+
+  /* Hover (Modus A): erst nach 500 ms zeigen, kein Sofort-Blitzen */
+  function scheduleTip(){
+    cancelTip(state);
+    if (!tooltipsEnabled || state.isOpen) return;
+    state.hoverTimer = setTimeout(function(){
+      state.hoverTimer = null;
+      showHoverTip(state);
+    }, 500);
+  }
+  btn.addEventListener("mouseenter", scheduleTip);
+  btn.addEventListener("focus", scheduleTip);
+  btn.addEventListener("mouseleave", function(){ cancelTip(state); hideHoverTip(state); });
+  btn.addEventListener("blur", function(){ cancelTip(state); if (!state.isOpen) hideHoverTip(state); });
+
+  /* Tastatur: ↑/↓ markiert, Enter übernimmt, Esc schließt */
+  wrap.addEventListener("keydown", function(ev){
+    var k = ev.key;
+    if (!state.isOpen){
+      if (k === "ArrowDown" || k === "ArrowUp"){ ev.preventDefault(); openDropdown(state); }
+      return; /* Enter/Leertaste laufen nativ über den Button-Klick */
+    }
+    if (k === "ArrowDown"){ ev.preventDefault(); stepHighlight(state, 1); }
+    else if (k === "ArrowUp"){ ev.preventDefault(); stepHighlight(state, -1); }
+    else if (k === "Home"){ ev.preventDefault(); highlight(state, state.selectable[0].index, false); }
+    else if (k === "End"){ ev.preventDefault(); var s = state.selectable; highlight(state, s[s.length-1].index, false); }
+    else if (k === "Enter"){ ev.preventDefault(); if (state.highlighted >= 0) selectItem(state, state.highlighted, true); }
+    else if (k === "Escape"){ ev.preventDefault(); closeDropdown(state, true); }
+    else if (k === "Tab"){ closeDropdown(state, false); }
+  });
+
+  return state;
+}
+
+function indexOfLabel(state, label){
+  for (var i=0;i<state.items.length;i++) if (state.items[i].data.label === label) return i;
+  return -1;
+}
+function currentItem(state){ return state.items[state.selected] ? state.items[state.selected].data : null; }
+function refreshButton(state){
+  var it = currentItem(state);
+  state.label.textContent = it ? it.label : "";
+}
+function refreshSelectionMarks(state){
+  state.items.forEach(function(rec){
+    var sel = rec.index === state.selected;
+    rec.el.classList.toggle("is-selected", sel);
+    rec.el.setAttribute("aria-selected", sel ? "true" : "false");
+  });
+}
+
+/* ---------- Modus A: Hover-Tooltip mit Flip unten/oben ---------- */
+function cancelTip(state){
+  if (state.hoverTimer){ clearTimeout(state.hoverTimer); state.hoverTimer = null; }
+}
+function hideHoverTip(state){
+  cancelTip(state);
+  if (state) state.overlays.tip.classList.remove("show");
+}
+function showHoverTip(state){
+  if (!tooltipsEnabled || state.isOpen) return;
+  var tip = state.overlays.tip, stage = state.stage;
+  var it = currentItem(state);
+  if (!it) return;
+  /* Tooltip = nur der Beschreibungssatz, kein Titel, kein „Aktuell:“ */
+  tip.querySelector(".tip-text").textContent =
+    state.cfg.hoverText || "Öffnet die Liste; die Karte erklärt die markierte Zeile.";
+
+  /* kurz einblenden (unsichtbar), um die Höhe zu messen, dann positionieren */
+  tip.classList.add("show","measuring");
+  var tipH = tip.offsetHeight, tipW = tip.offsetWidth;
+  var b = relRect(state.btn, stage);
+  var s = stage.getBoundingClientRect();
+
+  var top = b.bottom + 8, above = false;               /* Wunsch: unterhalb */
+  if (top + tipH > s.height - 6){ top = b.top - tipH - 8; above = true; } /* Flip: oberhalb */
+  top = clamp(top, 6, Math.max(6, s.height - tipH - 6));
+  var left = clamp(b.left, 6, Math.max(6, s.width - tipW - 6));
+
+  tip.style.left = left + "px";
+  tip.style.top = top + "px";
+  tip.classList.remove("measuring");
+}
+
+/* ---------- Öffnen / Schließen ---------- */
+function openDropdown(state){
+  if (openState && openState !== state) closeDropdown(openState, false);
+  openState = state;
+  state.isOpen = true;
+  hideHoverTip(state);
+  state.wrap.classList.add("is-open");
+  state.btn.setAttribute("aria-expanded","true");
+
+  positionList(state);
+  /* Markierung startet auf dem aktuellen Wert */
+  applyHighlight(state, state.selected);
+  updateSideCard(state);
+  state.btn.focus({ preventScroll:true });
+}
+function closeDropdown(state, restoreFocus){
+  if (!state.isOpen) return;
+  state.isOpen = false;
+  if (openState === state) openState = null;
+  cancelTip(state);
+  state.wrap.classList.remove("is-open");
+  state.btn.setAttribute("aria-expanded","false");
+  state.btn.removeAttribute("aria-activedescendant");
+  state.list.classList.remove("show");
+  state.overlays.card.classList.remove("show");
+  if (restoreFocus) state.btn.focus({ preventScroll:true });
+}
+function selectItem(state, index, focusBack){
+  state.selected = index;
+  state.highlighted = index;
+  refreshButton(state);
+  refreshSelectionMarks(state);
+  closeDropdown(state, focusBack);
+}
+
+/* Liste unterhalb des Buttons; wenn unten kein Platz ist, oberhalb */
+function positionList(state){
+  var list = state.list, stage = state.stage;
+  list.classList.add("show","measuring");
+  list.style.width = (state.cfg.listWidth || state.btn.offsetWidth) + "px";
+  var listH = list.offsetHeight, listW = list.offsetWidth;
+  var b = relRect(state.btn, stage);
+  var s = stage.getBoundingClientRect();
+
+  var left = clamp(b.left, 6, Math.max(6, s.width - listW - 6));
+  var top = b.bottom + 4;                                   /* Wunsch: unterhalb */
+  if (top + listH > s.height - 6) top = b.top - listH - 4;  /* Flip: oberhalb (Szene 3 unten) */
+  top = clamp(top, 6, Math.max(6, s.height - listH - 6));
+
+  list.style.left = left + "px";
+  list.style.top = top + "px";
+  list.classList.remove("measuring");
+}
+
+/* ---------- Markierung + Modus B: Karte zur markierten Zeile ---------- */
+function highlight(state, index, focusBtn){
+  if (!state.isOpen) return;
+  applyHighlight(state, index);
+  updateSideCard(state);
+  if (focusBtn) state.btn.focus({ preventScroll:true });
+}
+function stepHighlight(state, dir){
+  var sel = state.selectable, pos = -1;
+  for (var i=0;i<sel.length;i++) if (sel[i].index === state.highlighted) pos = i;
+  if (pos < 0) pos = 0;
+  var next = sel[(pos + dir + sel.length) % sel.length];
+  highlight(state, next.index, false);
+}
+function applyHighlight(state, index){
+  state.highlighted = index;
+  state.items.forEach(function(rec){
+    rec.el.classList.toggle("hl", rec.index === index);
+  });
+  var rec = state.items[index];
+  if (rec) state.btn.setAttribute("aria-activedescendant", rec.el.id);
+}
+
+function updateSideCard(state){
+  var card = state.overlays.card, stage = state.stage;
+  var rec = state.items[state.highlighted];
+  if (!tooltipsEnabled || !rec){ card.classList.remove("show"); return; }
+  var it = rec.data;
+
+  /* Karte = ausschließlich der Beschreibungssatz zur markierten Zeile */
+  card.querySelector(".card-text").textContent = it.desc;
+
+  card.classList.add("show","measuring");
+  var cardW = card.offsetWidth, cardH = card.offsetHeight;
+  var lr = relRect(state.list, stage);
+  var rr = relRect(rec.el, stage);
+  var s = stage.getBoundingClientRect();
+
+  /* Wunsch: rechts neben der Liste. Rechts kein Platz -> links flippen. */
+  var left = lr.right + 2; /* direkt anliegend: nur 2px, damit Konturen getrennt bleiben */
+  var flipped = false;
+  if (left + cardW > s.width - 6){ left = lr.left - cardW - 2; flipped = true; }
+  left = clamp(left, 6, Math.max(6, s.width - cardW - 6));
+
+  /* Vertikal an der markierten Zeile ausrichten, im Fenster geclampt */
+  var top = clamp(rr.top, 6, Math.max(6, s.height - cardH - 6));
+
+  card.classList.toggle("flip-left", flipped);
+  card.style.left = left + "px";
+  card.style.top = top + "px";
+  card.classList.remove("measuring");
+}
+
+/* ---------- Globale Schließer & Schalter ---------- */
+document.addEventListener("click", function(ev){
+  if (!openState) return;
+  /* Klick in Button/Liste dieser Szene zählt nicht als Außenklick */
+  if (openState.wrap.contains(ev.target) || openState.list.contains(ev.target)) return;
+  closeDropdown(openState, false);
+});
+document.addEventListener("keydown", function(ev){
+  if (ev.key === "Escape" && openState) closeDropdown(openState, true);
+});
+window.addEventListener("resize", function(){
+  allStates.forEach(function(st){ if (!st.isOpen) st.overlays.tip.classList.remove("show"); });
+  if (openState){ positionList(openState); updateSideCard(openState); }
+});
+
+var toggle = document.getElementById("tooltipsToggle");
+var toggleState = document.getElementById("toggleState");
+var toggleWrap = document.getElementById("toggleWrap");
+toggle.addEventListener("change", function(){
+  tooltipsEnabled = toggle.checked;
+  toggleState.textContent = tooltipsEnabled ? "AN" : "AUS";
+  toggleWrap.classList.toggle("is-off", !tooltipsEnabled);
+  allStates.forEach(function(st){
+    cancelTip(st);
+    st.overlays.tip.classList.remove("show");
+    if (!tooltipsEnabled) st.overlays.card.classList.remove("show");
+  });
+  if (tooltipsEnabled && openState) updateSideCard(openState);
+});
+
+/* ---------- Verdrahtung der Szenen ---------- */
+var presetState = createDropdown("mountPreset", {
+  items: ALL_PRESETS, grouped:true, initial:"Feenstaub", listWidth:214,
+  hoverText:"Öffnet die Preset-Liste — die Karte rechts erklärt das markierte Preset.",
+  listLabel:"Preset wählen"
+});
+
+function modCfg(type, initial){ /* type: "source" | "dest" */
+  var isSource = type === "source";
+  return {
+    items: isSource ? ALL_SOURCES : ALL_DESTS,
+    grouped: !isSource, initial: initial,
+    hoverText: isSource
+      ? "Signalquelle dieser Mod-Zeile; die Karte erklärt die markierte Quelle."
+      : "Ziel dieser Mod-Zeile; die Karte erklärt das markierte Ziel.",
+    listLabel: isSource ? "Modulationsquelle wählen" : "Modulationsziel wählen"
+  };
+}
+createDropdown("mountSource1", modCfg("source", "LFO1"));
+createDropdown("mountDest1",   modCfg("dest",   "Filter/Cutoff"));
+createDropdown("mountSource2", modCfg("source", "AT"));
+createDropdown("mountDest2",   modCfg("dest",   "Osc/FM"));
+
+function edgeCfg(initial, labels){
+  return {
+    items: pickItems(ALL_SOURCES, labels), grouped:false, initial: initial,
+    hoverText:"Signalquelle dieser Mod-Zeile; die Karte erklärt die markierte Quelle.",
+    listLabel:"Modulationsquelle wählen"
+  };
+}
+createDropdown("mountEdgeTop",    edgeCfg("LFO2",  ["LFO1","LFO2","SEQ","VEL"]));
+createDropdown("mountEdgeBottom", edgeCfg("SEQ T", ["ENV Filter","LFO1","SEQ T","BendW"]));
+
+/* ‹ › neben dem Preset-Button: blättert durch die flache Preset-Liste */
+function stepPreset(dir){
+  var sel = presetState.selectable, pos = 0;
+  for (var i=0;i<sel.length;i++) if (sel[i].index === presetState.selected) pos = i;
+  var next = sel[(pos + dir + sel.length) % sel.length];
+  presetState.selected = next.index;
+  refreshButton(presetState);
+  refreshSelectionMarks(presetState);
+}
+document.getElementById("presetPrev").addEventListener("click", function(){ stepPreset(-1); });
+document.getElementById("presetNext").addEventListener("click", function(){ stepPreset(1); });
+</script>
+</body>
+</html>

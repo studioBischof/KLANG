@@ -781,6 +781,36 @@ abgedunkelt.
   Das Zielmenü öffnet unterhalb des Dropdowns, gekappt auf den verfügbaren
   Platz mit Scrollbar.
 
+### 14.6 Erklär-Tooltips (optional, abschaltbar)
+
+- **Nur Beschreibung, kein Titel:** Die Erklärbox zeigt ausschließlich den
+  Beschreibungssatz zum Element. Der Name steht bereits in der Liste bzw. im
+  geschlossenen Dropdown — er wird nicht wiederholt. **Kein Dreieck**
+  (Sprechblasen-Spitze) an Liste oder Dropdown.
+- **Modus A — Hover auf geschlossenem Dropdown:** Nach
+  `explanationHoverDelayMs` (500 ms) erscheint die Box **unterhalb** des
+  Dropdowns (`explanationHoverGap`); am unteren Fensterrand **oberhalb**
+  (Flip). Textquelle ist der Combo-Tooltip des Ankers; die Registrierung
+  (`MacroSixEditor::registerExplanationAnchor`) übernimmt den Text und löscht
+  den nativen JUCE-Tooltip, damit er nicht doppelt erscheint.
+- **Modus B — geöffnete Liste:** Zur markierten (Tastatur) oder gehoverten
+  Zeile erscheint die Karte **direkt daneben** (`explanationGap` = 2 px
+  Naht, damit die beiden 1-px-Konturen getrennt bleiben), auf **Zeilenhöhe**
+  ausgerichtet, vertikal im Fenster geclampt. Am rechten Rand klappt sie
+  nach **links** neben das Panel. Klick/Enter übernimmt und schließt alles.
+- **Box wie Popup (§14.4):** Füllung `background`, 1-px-`outline` rundum,
+  Schatten nur unterhalb (2·s), Schrift `popupRow`. Overlays verschieben
+  kein Layout.
+- **Textquelle Modus B:** `BrowserEntry::description`; ein gesetzter
+  `BrowserPopup::onEntryExplanation`-Provider überschreibt sie. Leerer Text
+  = keine Karte. Die konkreten Wortlaute pflegt eine eigene Text-Session —
+  die Mechanik (Anzeige, Flip, Clamp) ist davon unabhängig fertig.
+- **Schalter:** GUI OPTIONS → `TOOLTIP EXPLANATIONS` (On/Off), persistiert als
+  `explanationsOn` in der `gui-state.json` (Default an), wirkt auf beide Modi.
+- **Komponente (Design-Library):** `shared/ui/ExplanationTooltip.h`
+  (`ExplanationTip`, `HoverExplanationTipController`, Platzierungshelfer);
+  Zahlen in `DesignTokens.h` (`presetPopup::explanation*`).
+
 ---
 
 ## 15. Änderungsregeln für dieses Dokument

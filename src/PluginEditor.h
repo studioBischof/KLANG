@@ -6,6 +6,7 @@
 #include "PluginProcessor.h"
 
 #include "UiTheme.h"
+#include "ui/ExplanationTooltip.h"
 #include "ui/PolyWidgets.h"
 #include "ui/PresetDialog.h"
 #include "ui/UiSectionBuilder.h"
@@ -136,6 +137,9 @@ private:
 #endif
     void setNumbersMode(int mode, bool saveToState);
     void applyNumbersMode();
+    void setExplanationsEnabled(bool enabled, bool saveToState);
+    void registerExplanationAnchor(juce::Component* anchor,
+                                   const juce::String& text);
 
     juce::File presetDirectory() const;
     juce::File presetFolderFor(const juce::String& folderKey) const;
@@ -213,6 +217,7 @@ private:
     LogoLabel subtitleLabel;
     int currentTheme = 0;
     int numbersMode = 1;
+    bool explanationsEnabled = true;
     bool monitorOn = true;
     bool monitorGpu = true; // internal: false after GL fallback
     double gpuStartedAt = 0.0;
@@ -333,6 +338,8 @@ private:
     std::unique_ptr<BrowserPopup> choiceBrowser;
     std::unique_ptr<BrowserPopup> modBrowser;
     std::unique_ptr<BrowserPopup> irBrowser;
+    // Mode-A hover tips for closed combos (content coords, scale 1).
+    std::unique_ptr<polyui::HoverExplanationTipController> hoverExplanationTips;
     juce::String choiceParamId;
     juce::String modBrowserParamId;
     juce::Component::SafePointer<PresetComboBox> modBrowserCombo;

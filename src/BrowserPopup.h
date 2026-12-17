@@ -10,6 +10,7 @@
 #include "UiTheme.h"
 #include "DesignTokens.h"
 #include "UiFont.h"
+#include "ui/ExplanationTooltip.h"
 #include "ui/UiInteraction.h"
 
 // Theme-aware replacement for the native juce::PopupMenu preset dropdown.
@@ -224,12 +225,14 @@ public:
     }
 };
 
-class BrowserPopup : public juce::Component
+class BrowserPopup : public juce::Component, private juce::Timer
 {
 public:
     BrowserPopup()
     {
         setWantsKeyboardFocus(true);
+        addAndMakeVisible(explanationCard);
+        explanationCard.setVisible(false);
 
         for (auto* viewport : { &leftViewport, &rightViewport })
         {
@@ -259,6 +262,23 @@ public:
     std::function<void(int, juce::Point<int>)> onEntryContextMenu;
     std::function<void(const juce::String&, juce::Point<int>)> onFolderContextMenu;
     std::function<void()> onClosed;
+
+    // Mode-B explanation card (§14.6): description-only card beside the
+    // highlighted/hovered entry. Text source is the entry's description,
+    // unless onEntryExplanation is set and returns a text for the entry.
+    // Empty text shows no card. Gated by the GUI option (default on).
+    bool explanationTipsEnabled = true;
+    std::function<juce::String(const BrowserEntry&)> onEntryExplanation;
+
+    void setExplanationTipsEnabled(bool enabled)
+    {
+        explanationTipsEnabled = enabled;
+
+        if (! enabled)
+            hideExplanationCard();
+        else
+            updateExplanationCard();
+    }
 
     // Dropdown lists do not repeat a heading for the list: the combo above
     // already names the context. Keep the option for overlays that need it.
@@ -366,6 +386,10 @@ public:
             scrollRowIntoView(1, rightHighlight, true);
 
         grabKeyboardFocus();
+        updateExplanationCard();
+        // Scrollbar drags move rows without passing through the highlight
+        // setters; poll while open so the card stays on its row.
+        startTimerHz(30);
     }
 
     void close()
@@ -373,6 +397,8 @@ public:
         if (! isVisible())
             return;
 
+        stopTimer();
+        hideExplanationCard();
         setVisible(false);
         leftHover = -1;
         rightHover = -1;
@@ -403,10 +429,12 @@ public:
         {
             closeOnPointerLeave = true;
             ++contextLeaveGeneration;
+            hideExplanationCard();
             return;
         }
 
         scheduleContextCloseCheck();
+        updateExplanationCard();
     }
 
     // The popup reads polytheme colours while painting, so the editor only
@@ -415,7 +443,9 @@ public:
     {
         leftList.repaint();
         rightList.repaint();
+        explanationCard.repaint();
         repaint();
+        updateExplanationCard();
     }
 
     void paint(juce::Graphics& g) override
@@ -1100,6 +1130,7 @@ private:
 
         leftList.repaint();
         rightList.repaint();
+        updateExplanationCard();
     }
 
     void setHoverRow(int column, int rowIndex)
@@ -1124,12 +1155,14 @@ private:
                     submenuHoverActive = true;
                     ++hoverCollapseGeneration;
                     selectFolder(row.folder, column == 1);
+                    updateExplanationCard();
                     return;
                 }
             }
         }
 
         scheduleHoverCollapse();
+        updateExplanationCard();
     }
 
     void scheduleContextCloseCheck()
@@ -1273,6 +1306,122 @@ private:
         const int maxY =
             juce::jmax(0, listFor(column).getHeight() - viewHeight);
         viewport.setViewPosition(0, juce::jlimit(0, maxY, position));
+    }
+
+    // --- Explanation card (mode B, §14.6) ----------------------------------
+
+    void timerCallback() override { updateExplanationCard(); }
+
+    void hideExplanationCard()
+    {
+        explanationCard.setVisible(false);
+    }
+
+    // Description-only card for the hovered (mouse) or highlighted
+    // (keyboard) entry, directly beside the column that holds its row,
+    // aligned to the row and flipped/clamped at the window edges.
+    void updateExplanationCard()
+    {
+        if (! explanationTipsEnabled || ! isVisible() || panelRect.isEmpty()
+            || contextMenuActive)
+        {
+            hideExplanationCard();
+            return;
+        }
+
+        auto entryRow = [this](int col, int index) -> const BrowserEntry*
+        {
+            if (col != 0 && col != 1)
+                return nullptr;
+
+            const auto& rows = rowsFor(col);
+
+            if (juce::isPositiveAndBelow(index, (int) rows.size()))
+            {
+                const auto& row = rows[(size_t) index];
+                return row.isFolder ? nullptr : row.entry;
+            }
+
+            return nullptr;
+        };
+
+        int column = -1;
+        int rowIndex = -1;
+
+        if (entryRow(0, leftHover) != nullptr)
+        {
+            column = 0;
+            rowIndex = leftHover;
+        }
+        else if (entryRow(1, rightHover) != nullptr)
+        {
+            column = 1;
+            rowIndex = rightHover;
+        }
+        else if (entryRow(activeColumn, highlightFor(activeColumn)) != nullptr)
+        {
+            column = activeColumn;
+            rowIndex = highlightFor(column);
+        }
+
+        const BrowserEntry* entry = column >= 0 ? entryRow(column, rowIndex)
+                                                : nullptr;
+
+        if (entry == nullptr)
+        {
+            hideExplanationCard();
+            return;
+        }
+
+        const juce::String text = onEntryExplanation != nullptr
+                                      ? onEntryExplanation(*entry)
+                                      : entry->description;
+
+        if (text.isEmpty())
+        {
+            hideExplanationCard();
+            return;
+        }
+
+        auto& viewport = viewportFor(column);
+        const int rowTop = viewport.getY() - viewport.getViewPositionY()
+                             + rowIndex * rowHeight;
+
+        if (rowTop + rowHeight <= viewport.getY()
+            || rowTop >= viewport.getBottom())
+        {
+            hideExplanationCard();
+            return;
+        }
+
+        const auto panel = (column == 1 && ! subRect.isEmpty()) ? subRect
+                                                                 : mainRect;
+
+        if (panel.isEmpty())
+        {
+            hideExplanationCard();
+            return;
+        }
+
+        explanationCard.setFontScale(uiScale);
+        explanationCard.setText(text);
+
+        const int width = juce::jmin(
+            scaled(designtokens::presetPopup::explanationCardW),
+            juce::jmax(scaled(80), getWidth() - scaled(16)));
+        const int height = ExplanationTip::heightForText(
+            text, width, explanationCard.tipFont(), uiScale);
+        const int gap = scaled(designtokens::presetPopup::explanationGap);
+        const auto bounds = getLocalBounds().reduced(
+            scaled(designtokens::presetPopup::margin));
+        const auto placement = placeExplanationCardBeside(
+            panel, rowTop, width, height, bounds, gap);
+
+        if (placement.rect != explanationCard.getBounds())
+            explanationCard.setBounds(placement.rect);
+
+        explanationCard.setVisible(true);
+        explanationCard.toFront(false);
     }
 
     // --- Layout ------------------------------------------------------------
@@ -1460,6 +1609,7 @@ private:
             updateListSize(0);
         }
 
+        updateExplanationCard();
         repaint();
     }
 
@@ -1663,6 +1813,7 @@ private:
     juce::Viewport rightViewport;
     ColumnList leftList { *this, 0 };
     ColumnList rightList { *this, 1 };
+    ExplanationTip explanationCard;
     PresetPopupScrollLookAndFeel scrollLookAndFeel;
 };
 

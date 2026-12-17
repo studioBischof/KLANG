@@ -2026,6 +2026,7 @@ struct GuiSettingsTexts
     juce::String theme       { "THEME" };
     juce::String valueLabels { "VALUE LABELS" };
     juce::String hint        { "Values still appear while holding shift or the right mouse button." };
+    juce::String explanations { "TOOLTIP EXPLANATIONS" };
     juce::String atari       { "Atari" };
     juce::String inverse     { "Inverse" };
     juce::String terminal    { "Terminal" };
@@ -2063,7 +2064,7 @@ struct GuiSettingsTexts
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 17;
+inline constexpr int guiSettingsSchemaVersion = 18;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -2073,6 +2074,7 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("theme", t.theme);
     root->setProperty("valueLabels", t.valueLabels);
     root->setProperty("hint", t.hint);
+    root->setProperty("explanations", t.explanations);
     root->setProperty("atari", t.atari);
     root->setProperty("inverse", t.inverse);
     root->setProperty("terminal", t.terminal);
@@ -2147,6 +2149,7 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("theme", texts.theme);
         take("valueLabels", texts.valueLabels);
         take("hint", texts.hint);
+        take("explanations", texts.explanations);
         take("atari", texts.atari);
         take("inverse", texts.inverse);
         take("terminal", texts.terminal);
@@ -2853,6 +2856,7 @@ public:
             drawTitleRule(backdropCaption, backdropBrightnessSlider.getRight());
             drawTitleRule(monitorCaption, monitorToggle.getX() - 8);
             drawTitleRule(numbersCaption, fullEnd);
+            drawTitleRule(explanationsCaption, fullEnd);
             drawTitleRule(folderCaption, fullEnd);
         };
 
@@ -2870,6 +2874,10 @@ public:
         numbersCaption.setText(texts.valueLabels, juce::dontSendNotification);
         styleCaptionLabel(numbersCaption);
         panel.addAndMakeVisible(numbersCaption);
+
+        explanationsCaption.setText(texts.explanations, juce::dontSendNotification);
+        styleCaptionLabel(explanationsCaption);
+        panel.addAndMakeVisible(explanationsCaption);
 
         folderCaption.setText(texts.folder, juce::dontSendNotification);
         styleCaptionLabel(folderCaption);
@@ -3110,6 +3118,8 @@ public:
 #endif
         setup(hideButton, texts.hidden);
         setup(dragButton, texts.dragging);
+        setup(explanationsOnButton, texts.monitorOn);
+        setup(explanationsOffButton, texts.monitorOff);
         setup(rescanButton, texts.rescan);
         setup(openFolderButton, texts.openFolder);
         setup(loadThemeButton, texts.loadTheme);
@@ -3233,11 +3243,15 @@ public:
 #endif
         hideButton.onClick = [this] { if (onNumbersModeSelected) onNumbersModeSelected(0); };
         dragButton.onClick = [this] { if (onNumbersModeSelected) onNumbersModeSelected(1); };
+        explanationsOnButton.onClick = [this] { if (onExplanationsChanged) onExplanationsChanged(true); };
+        explanationsOffButton.onClick = [this] { if (onExplanationsChanged) onExplanationsChanged(false); };
         closeButton.onClick = [this] { if (onClose) onClose(); };
     }
 
     std::function<void(int)> onThemeSelected;
     std::function<void(int)> onNumbersModeSelected;
+    // Description-only explanation tips on dropdowns (§14.6), on/off.
+    std::function<void(bool)> onExplanationsChanged;
     std::function<void()> onClose;
     std::function<void()> onRescan;
     std::function<void()> onOpenFolder;
@@ -3329,6 +3343,13 @@ public:
             true, (double) defaultColour.getHue() * 360.0);
         backdropSaturationSlider.setDoubleClickReturnValue(
             true, defaultSaturation);
+    }
+
+    void setExplanationsState(bool enabled)
+    {
+        explanationsOnButton.setToggleState(enabled, juce::dontSendNotification);
+        explanationsOffButton.setToggleState(! enabled, juce::dontSendNotification);
+        repaint();
     }
 
     void setMonitorState(bool enabled, float curvePercent,
@@ -3455,7 +3476,7 @@ public:
                              : 0)
                 : 0;
         const float virtHeight =
-            creditsVisible ? (float)(558 + creditsHeight) : 550.0f;
+            creditsVisible ? (float)(620 + creditsHeight) : 612.0f;
 
         // Same scale factor as the main page (1220 x 696), so the overlay
         // grows and shrinks exactly with the editor content.
@@ -3627,6 +3648,16 @@ public:
 
         body.removeFromTop(10);
         hintLabel.setBounds(body.removeFromTop(18));
+
+        body.removeFromTop(10);
+        explanationsCaption.setBounds(body.removeFromTop(14));
+        body.removeFromTop(8);
+
+        auto explanationsRow = body.removeFromTop(30);
+        const int explanationsWidth = (explanationsRow.getWidth() - gap) / 2;
+        explanationsOnButton.setBounds(explanationsRow.removeFromLeft(explanationsWidth));
+        explanationsRow.removeFromLeft(gap);
+        explanationsOffButton.setBounds(explanationsRow);
 
         body.removeFromTop(10);
         folderCaption.setBounds(body.removeFromTop(14));
@@ -3889,6 +3920,7 @@ private:
     juce::Label backdropTintCaption;
     juce::Label backdropSaturationCaption;
     juce::Label numbersCaption;
+    juce::Label explanationsCaption;
     juce::Label folderCaption;
     juce::Label monitorCaption;
     juce::Label curveCaption;
@@ -3905,6 +3937,8 @@ private:
 #endif
     GuiSettingsButton hideButton;
     GuiSettingsButton dragButton;
+    GuiSettingsButton explanationsOnButton;
+    GuiSettingsButton explanationsOffButton;
     MacroSixSlider brightnessSlider;
     MacroSixSlider tintSlider;
     MacroSixSlider textSaturationSlider;

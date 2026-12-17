@@ -1,0 +1,332 @@
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <functional>
+#include <vector>
+
+#include "../DesignTokens.h"
+#include "../UiFont.h"
+#include "../UiTheme.h"
+
+// Explanation tips for dropdowns (design-system §14.6, binding for all
+// polyui::BrowserPopup menus and the combos that open them):
+//
+// - The tip/card shows ONLY the description text. No title line (the item
+//   name is already visible in the list / closed combo) and no speech-bubble
+//   triangle pointing at the row — the square retro look has no triangles.
+// - Mode A (hover over the closed dropdown): a tip below the combo after
+//   explanationHoverDelayMs, flipping above it when there is no room below.
+// - Mode B (open list, row highlighted/hovered): a card directly beside the
+//   panel (explanationGap seam), aligned to the row, flipping to the left
+//   side when the panel touches the right window edge, clamped vertically.
+// - Both are optional: HoverExplanationTipController::setEnabled and
+//   BrowserPopup::setExplanationTipsEnabled gate every tip. Empty text
+//   never shows anything, so callers can register anchors/texts
+//   unconditionally and fill the wording later.
+//
+// The box itself paints exactly like a popup panel (§14.4): flat page fill,
+// 1 px outline, hard shadow strip below the box only, popupRow font.
+namespace polyui
+{
+using namespace polytheme;
+
+class ExplanationTip : public juce::Component
+{
+public:
+    ExplanationTip()
+    {
+        setInterceptsMouseClicks(false, false);
+    }
+
+    void setText(const juce::String& newText)
+    {
+        if (text != newText)
+        {
+            text = newText;
+            repaint();
+        }
+    }
+
+    const juce::String& getText() const noexcept { return text; }
+
+    void setFontScale(float scale) { fontScale = juce::jmax(0.5f, scale); }
+    float getFontScale() const noexcept { return fontScale; }
+
+    juce::Font tipFont() const
+    {
+        return juce::Font(klangfont::options(
+            designtokens::typography::popupRow * fontScale));
+    }
+
+    int paddingX() const { return juce::jmax(4, juce::roundToInt(10.0f * fontScale)); }
+    int paddingY() const { return juce::jmax(3, juce::roundToInt(6.0f * fontScale)); }
+
+    // Wrapped-text height for a fixed outer width (padding included), so
+    // callers can measure before placing the tip.
+    static int heightForText(const juce::String& tipText, int width,
+                             const juce::Font& font, float scale)
+    {
+        const int padX = juce::jmax(4, juce::roundToInt(10.0f * scale));
+        const int padY = juce::jmax(3, juce::roundToInt(6.0f * scale));
+
+        juce::AttributedString attributed;
+        attributed.append(tipText, font);
+
+        juce::TextLayout layout;
+        layout.createLayout(attributed,
+                            (float) juce::jmax(20, width - 2 * padX), 100000.0f);
+
+        return juce::roundToInt(layout.getHeight()) + 2 * padY;
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto box = getLocalBounds();
+
+        if (box.isEmpty() || text.isEmpty())
+            return;
+
+        // Shadow strip below the box, like the popup panels (§14.4).
+        g.setColour(roles::shadow());
+        g.fillRect(box.translated(0, juce::jmax(1, juce::roundToInt(2.0f * fontScale))));
+
+        g.setColour(background);
+        g.fillRect(box);
+        g.setColour(outline);
+        g.drawRect(box, 1);
+
+        g.setFont(tipFont());
+        g.setColour(roles::textPrimary());
+        g.drawText(text, box.reduced(paddingX(), paddingY()),
+                   juce::Justification::topLeft, true);
+    }
+
+private:
+    juce::String text;
+    float fontScale = 1.0f;
+};
+
+struct ExplanationPlacement
+{
+    juce::Rectangle<int> rect;
+    bool flipped = false;
+};
+
+// Mode B: beside the panel, top aligned to the marked row. Prefers the
+// right side (gap px from the panel edge); flips left when the card would
+// leave the bounds on the right. Vertically clamped into the bounds.
+inline ExplanationPlacement placeExplanationCardBeside(
+    const juce::Rectangle<int>& panel, int rowTop, int width, int height,
+    const juce::Rectangle<int>& bounds, int gap)
+{
+    ExplanationPlacement placement;
+    int x = panel.getRight() + gap;
+
+    if (x + width > bounds.getRight())
+    {
+        x = panel.getX() - gap - width;
+        placement.flipped = true;
+    }
+
+    x = juce::jlimit(bounds.getX(),
+                     juce::jmax(bounds.getX(), bounds.getRight() - width), x);
+    const int y = juce::jlimit(bounds.getY(),
+                               juce::jmax(bounds.getY(), bounds.getBottom() - height),
+                               rowTop);
+
+    placement.rect = { x, y, width, height };
+    return placement;
+}
+
+// Mode A: below the anchor, flipping above it when there is no room below.
+inline juce::Rectangle<int> placeExplanationTipBelowOrAbove(
+    const juce::Rectangle<int>& anchor, int width, int height,
+    const juce::Rectangle<int>& bounds, int gap, bool* flippedAbove = nullptr)
+{
+    int y = anchor.getBottom() + gap;
+    bool above = false;
+
+    if (y + height > bounds.getBottom())
+    {
+        y = anchor.getY() - gap - height;
+        above = true;
+    }
+
+    y = juce::jlimit(bounds.getY(),
+                     juce::jmax(bounds.getY(), bounds.getBottom() - height), y);
+    const int x = juce::jlimit(bounds.getX(),
+                               juce::jmax(bounds.getX(), bounds.getRight() - width),
+                               anchor.getX());
+
+    if (flippedAbove != nullptr)
+        *flippedAbove = above;
+
+    return { x, y, width, height };
+}
+
+// Mode A driver: watches registered anchors (closed combos) and shows an
+// ExplanationTip below/above the hovered anchor after the hover delay.
+// Register with addAnchor(). The provider is queried when the tip opens,
+// so texts can be filled in later without rewiring.
+//
+// Registered anchors should have their native JUCE tooltip cleared by the
+// caller (see MacroSixEditor::registerExplanationAnchor), otherwise the
+// native tooltip window would show the same text a second time.
+class HoverExplanationTipController : private juce::Timer,
+                                      public juce::MouseListener
+{
+public:
+    explicit HoverExplanationTipController(juce::Component& parentComponent)
+        : parent(parentComponent)
+    {
+        parent.addAndMakeVisible(tip);
+        tip.setVisible(false);
+    }
+
+    ~HoverExplanationTipController() override
+    {
+        stopTimer();
+
+        for (auto& entry : entries)
+            if (entry.anchor != nullptr)
+                entry.anchor->removeMouseListener(this);
+    }
+
+    HoverExplanationTipController(const HoverExplanationTipController&) = delete;
+    HoverExplanationTipController& operator=(const HoverExplanationTipController&) = delete;
+
+    void addAnchor(juce::Component* anchor,
+                   std::function<juce::String()> textProvider)
+    {
+        if (anchor == nullptr)
+            return;
+
+        entries.push_back({ anchor, std::move(textProvider) });
+        anchor->addMouseListener(this, true);
+    }
+
+    void addAnchor(juce::Component* anchor, const juce::String& text)
+    {
+        addAnchor(anchor, [text] { return text; });
+    }
+
+    void setEnabled(bool shouldEnable)
+    {
+        enabled = shouldEnable;
+
+        if (! enabled)
+            hideTip();
+    }
+
+    bool isEnabled() const noexcept { return enabled; }
+
+    void setFontScale(float scale) { fontScale = juce::jmax(0.5f, scale); }
+
+    void hideTip()
+    {
+        stopTimer();
+        currentAnchor = nullptr;
+        tip.setVisible(false);
+    }
+
+    void mouseEnter(const juce::MouseEvent& e) override
+    {
+        if (! enabled)
+            return;
+
+        if (auto* anchor = findAnchor(e.eventComponent))
+        {
+            currentAnchor = anchor;
+            startTimer(designtokens::presetPopup::explanationHoverDelayMs);
+        }
+    }
+
+    void mouseExit(const juce::MouseEvent& e) override
+    {
+        if (currentAnchor != nullptr
+            && ! currentAnchor->getScreenBounds().contains(e.getScreenPosition()))
+            hideTip();
+    }
+
+    void mouseMove(const juce::MouseEvent& e) override
+    {
+        if (currentAnchor != nullptr
+            && ! currentAnchor->getScreenBounds().contains(e.getScreenPosition()))
+            hideTip();
+    }
+
+    void mouseDown(const juce::MouseEvent&) override
+    {
+        // Opening the dropdown (or any click) dismisses the hover tip; the
+        // open list takes over with the mode-B explanation card.
+        hideTip();
+    }
+
+private:
+    struct Entry
+    {
+        juce::Component::SafePointer<juce::Component> anchor;
+        std::function<juce::String()> provider;
+    };
+
+    juce::Component* findAnchor(juce::Component* component) const
+    {
+        for (auto* c = component; c != nullptr && c != &parent;
+             c = c->getParentComponent())
+            for (const auto& entry : entries)
+                if (entry.anchor == c)
+                    return c;
+
+        return nullptr;
+    }
+
+    juce::String textFor(juce::Component* anchor) const
+    {
+        for (const auto& entry : entries)
+            if (entry.anchor == anchor && entry.provider != nullptr)
+                return entry.provider();
+
+        return {};
+    }
+
+    void timerCallback() override
+    {
+        stopTimer();
+
+        if (! enabled || currentAnchor == nullptr)
+            return;
+
+        const juce::String text = textFor(currentAnchor);
+
+        if (text.isEmpty())
+            return;
+
+        tip.setFontScale(fontScale);
+        tip.setText(text);
+
+        const int width = juce::jmin(
+            designtokens::presetPopup::explanationCardW,
+            juce::jmax(80, parent.getWidth() - 12));
+        const int height = ExplanationTip::heightForText(
+            text, width, tip.tipFont(), fontScale);
+        const auto anchorRect = parent.getLocalArea(
+            currentAnchor, currentAnchor->getLocalBounds());
+        const int gap = juce::jmax(
+            1, juce::roundToInt(designtokens::presetPopup::explanationHoverGap * fontScale));
+
+        tip.setBounds(placeExplanationTipBelowOrAbove(
+            anchorRect, width, height, parent.getLocalBounds(), gap));
+        tip.setVisible(true);
+        tip.toFront(false);
+    }
+
+    juce::Component& parent;
+    ExplanationTip tip;
+    std::vector<Entry> entries;
+    juce::Component::SafePointer<juce::Component> currentAnchor;
+    bool enabled = true;
+    float fontScale = 1.0f;
+};
+
+} // namespace polyui

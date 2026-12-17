@@ -107,6 +107,15 @@ inline constexpr int margin = 8;
 inline constexpr int gap = 3;
 inline constexpr int panelW = 460;
 inline constexpr int panelMaxH = 470;
+
+// Explanation tips (design-system §14.6): description only, no title and no
+// speech-bubble triangle. The side card sits directly beside the panel
+// (2 px seam so the two 1 px outlines stay separate); the hover tip sits
+// below the closed dropdown and flips above it at the window edge.
+inline constexpr int explanationCardW = 240;
+inline constexpr int explanationGap = 2;
+inline constexpr int explanationHoverGap = 3;
+inline constexpr int explanationHoverDelayMs = 500;
 }
 
 // ---- Typography -----------------------------------------------------------

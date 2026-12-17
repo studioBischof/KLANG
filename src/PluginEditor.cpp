@@ -403,6 +403,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     numbersMode = juce::jlimit(
         0, 1, (int)processor.apvts.state.getProperty("numbersMode", 1));
+    explanationsEnabled =
+        (bool) processor.apvts.state.getProperty("explanationsOn", true);
 
 #if KLANG_VIDEO_THEME
     // Added before the content so it stays at the back of the z-order.
@@ -413,6 +415,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     addAndMakeVisible(content);
     content.setBounds(0, 0, designtokens::editorWidth, designtokens::editorHeight);
+
+    hoverExplanationTips =
+        std::make_unique<polyui::HoverExplanationTipController>(content);
+    hoverExplanationTips->setEnabled(explanationsEnabled);
 
     // Section frames sit behind the controls and define the TOS-style grid.
 
@@ -982,6 +988,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     presetBox.setLookAndFeel(&squareLookAndFeel());
     presetBox.setTextWhenNothingSelected("Presets");
     presetBox.setTooltip("Load preset");
+    registerExplanationAnchor(&presetBox, presetBox.getTooltip());
     presetBox.onShowPopup = [this] { showPresetMenu(); };
     presetBox.onChange = [this]
     {
@@ -1264,6 +1271,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         }
 
         combo.setTooltip(tooltip);
+        registerExplanationAnchor(&combo, tooltip);
         setComboTextFont(combo, 10.0f);
         content.addAndMakeVisible(combo);
     };
@@ -1563,6 +1571,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     settingsOverlay->onResetStyle = [this] { resetThemeStyle(); };
     settingsOverlay->onNumbersModeSelected =
         [this](int mode) { setNumbersMode(mode, true); };
+    settingsOverlay->onExplanationsChanged =
+        [this](bool on) { setExplanationsEnabled(on, true); };
     settingsOverlay->onMonitorChanged =
         [this](bool on, float curve, float scan, float glow)
         {
@@ -1625,6 +1635,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     settingsOverlay->setState(currentTheme, numbersMode);
     settingsOverlay->setMonitorState(monitorOn, monitorCurve,
                                      monitorScan, monitorGlow);
+    settingsOverlay->setExplanationsState(explanationsEnabled);
 
     auto versionText = juce::String(POLY_VERSION_STRING);
 
@@ -1698,6 +1709,36 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     startTimer(150);
     syncModMatrixSlots();
+
+    // Hover explanations for the JSON-built choice combos: register every
+    // MacroSixChoice whose combo carries a tooltip text (captured here;
+    // the native tooltip is cleared by the helper). Combos without a text
+    // register nothing until the wording session fills them.
+    auto registerChoiceExplanation = [this](juce::Component* control)
+    {
+        if (auto* choice = dynamic_cast<MacroSixChoice*>(control))
+        {
+            auto& comboRef = choice->comboBox();
+
+            if (auto* combo = dynamic_cast<juce::ComboBox*>(&comboRef))
+                registerExplanationAnchor(choice, combo->getTooltip());
+        }
+    };
+
+    for (auto& control : controls)
+        registerChoiceExplanation(control.get());
+
+    for (auto* section : { voicesSection.get(), filterSection.get(),
+                           filterEnvSection.get(), auxEnvSection.get(),
+                           ampEnvSection.get(), glideSection.get(),
+                           voiceHoldSection.get(), ampSection.get(),
+                           lfoSection.get(), lfo2Section.get(),
+                           macroOscSection.get(), modMatrixSection.get(),
+                           scopeSection.get(), filterModsSection.get() })
+        if (section != nullptr)
+            for (auto& control : section->getControls())
+                registerChoiceExplanation(control.get());
+
     resized();
     setTheme((int)processor.apvts.state.getProperty("theme", 0), false);
     applyMonitorSettings(false);
@@ -2022,6 +2063,7 @@ void MacroSixEditor::applyTheme()
             polytheme::themeDefaultBackdropColour(currentTheme));
         settingsOverlay->setMonitorState(monitorOn, monitorCurve, monitorScan,
                                          monitorGlow);
+        settingsOverlay->setExplanationsState(explanationsEnabled);
         settingsOverlay->repaint();
     }
 
@@ -2238,6 +2280,51 @@ void MacroSixEditor::setNumbersMode(int mode, bool saveToState)
 
     if (saveToState)
         saveGuiState();
+}
+
+void MacroSixEditor::setExplanationsEnabled(bool enabled, bool saveToState)
+{
+    explanationsEnabled = enabled;
+
+    if (saveToState)
+        processor.apvts.state.setProperty("explanationsOn", enabled, nullptr);
+
+    if (hoverExplanationTips != nullptr)
+        hoverExplanationTips->setEnabled(enabled);
+
+    for (auto* browser : { presetBrowser.get(), filterBrowser.get(),
+                           modelBrowser.get(), choiceBrowser.get(),
+                           modBrowser.get(), irBrowser.get() })
+        if (browser != nullptr)
+            browser->setExplanationTipsEnabled(enabled);
+
+    if (settingsOverlay != nullptr)
+        settingsOverlay->setExplanationsState(enabled);
+
+    if (saveToState)
+        saveGuiState();
+}
+
+// Mode A (§14.6): the captured text becomes the hover explanation of the
+// closed combo; the native JUCE tooltip is cleared so it cannot show the
+// same text a second time at the mouse position. Empty text registers
+// nothing (wordings are filled by a later session).
+void MacroSixEditor::registerExplanationAnchor(juce::Component* anchor,
+                                               const juce::String& text)
+{
+    if (anchor == nullptr || hoverExplanationTips == nullptr || text.isEmpty())
+        return;
+
+    hoverExplanationTips->addAnchor(anchor, [text] { return text; });
+
+    juce::ComboBox* combo = dynamic_cast<juce::ComboBox*>(anchor);
+
+    if (combo == nullptr)
+        if (auto* choice = dynamic_cast<MacroSixChoice*>(anchor))
+            combo = dynamic_cast<juce::ComboBox*>(&choice->comboBox());
+
+    if (combo != nullptr)
+        combo->setTooltip(juce::String());
 }
 
 void MacroSixEditor::applyNumbersMode()
@@ -2569,6 +2656,7 @@ void MacroSixEditor::showPresetMenu()
     if (presetBrowser == nullptr)
     {
         presetBrowser = std::make_unique<BrowserPopup>();
+        presetBrowser->setExplanationTipsEnabled(explanationsEnabled);
         presetBrowser->leftHeaderTitle = "PRESETS";
         presetBrowser->emptyEntryText = "No presets";
         presetBrowser->emptyFolderText = "Empty folder";
@@ -2726,6 +2814,7 @@ void MacroSixEditor::showFilterMenu()
     if (filterBrowser == nullptr)
     {
         filterBrowser = std::make_unique<BrowserPopup>();
+        filterBrowser->setExplanationTipsEnabled(explanationsEnabled);
         filterBrowser->leftHeaderTitle = "FILTERS";
         filterBrowser->emptyEntryText = "No filters";
         filterBrowser->emptyFolderText = "Empty folder";
@@ -2774,6 +2863,7 @@ void MacroSixEditor::showModelMenu()
     if (modelBrowser == nullptr)
     {
         modelBrowser = std::make_unique<BrowserPopup>();
+        modelBrowser->setExplanationTipsEnabled(explanationsEnabled);
         modelBrowser->leftHeaderTitle = "MODELS";
         modelBrowser->emptyEntryText = "No models";
         modelBrowser->emptyFolderText = "Empty folder";
@@ -2845,6 +2935,7 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
     if (choiceBrowser == nullptr)
     {
         choiceBrowser = std::make_unique<BrowserPopup>();
+        choiceBrowser->setExplanationTipsEnabled(explanationsEnabled);
         choiceBrowser->emptyEntryText = "No options";
         choiceBrowser->emptyFolderText = "Empty folder";
         choiceBrowser->openFirstFolderIfUnselected = false;
@@ -2991,6 +3082,7 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
     if (modBrowser == nullptr)
     {
         modBrowser = std::make_unique<BrowserPopup>();
+        modBrowser->setExplanationTipsEnabled(explanationsEnabled);
         modBrowser->emptyEntryText = "No options";
         modBrowser->emptyFolderText = "Empty folder";
         modBrowser->noFolderText = "Select a group";
@@ -3028,6 +3120,7 @@ void MacroSixEditor::showIrMenu()
     if (irBrowser == nullptr)
     {
         irBrowser = std::make_unique<BrowserPopup>();
+        irBrowser->setExplanationTipsEnabled(explanationsEnabled);
         irBrowser->emptyEntryText = "No IRs";
         irBrowser->emptyFolderText = "Empty folder";
         irBrowser->noFolderText = "Select a folder";
@@ -3107,6 +3200,11 @@ void MacroSixEditor::syncPresetSelection()
 
         if (guiNumbers != numbersMode)
             setNumbersMode(guiNumbers, false);
+
+        setExplanationsEnabled(
+            (bool) processor.apvts.state.getProperty("explanationsOn",
+                                                     explanationsEnabled),
+            false);
     }
 
     if (hostJustRestored || storedPreset != lastPresetProperty)
@@ -4227,6 +4325,7 @@ void MacroSixEditor::loadGuiState()
     apply("theme");
     apply("numbersMode");
     apply("monitorOn");
+    apply("explanationsOn");
 
     for (int i = 0; i < polytheme::themeCount(); ++i)
     {
@@ -4268,6 +4367,7 @@ void MacroSixEditor::saveGuiState()
     root->setProperty("theme", currentTheme);
     root->setProperty("numbersMode", numbersMode);
     root->setProperty("monitorOn", monitorOn);
+    root->setProperty("explanationsOn", explanationsEnabled);
 
     auto read = [this](const juce::String& key, double fallback)
     {
