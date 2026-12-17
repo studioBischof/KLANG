@@ -663,11 +663,16 @@ private:
             size * uiScale, bold ? juce::Font::bold : juce::Font::plain));
     }
 
+    // The description line below a row title uses the same font size as the
+    // title itself, just not bold (and dimmer, see descriptionColour()).
+    // Only an explicit override may make it smaller.
     juce::Font descriptionFont() const
     {
         const float size = descriptionFontSizeOverride > 0.0f
                                ? descriptionFontSizeOverride
-                               : designtokens::typography::description;
+                               : (rowFontSizeOverride > 0.0f
+                                      ? rowFontSizeOverride
+                                      : designtokens::typography::popupRow);
         return juce::Font(klangfont::options(
             size * uiScale, juce::Font::plain));
     }
@@ -1542,8 +1547,10 @@ private:
 
                 if (row.entry->description.isNotEmpty())
                 {
+                    // Name and description have the same font size, so they
+                    // share the two-line row equally.
                     auto nameArea = textArea.removeFromTop(
-                        juce::roundToInt((float) bounds.getHeight() * 0.55f));
+                        juce::roundToInt((float) bounds.getHeight() * 0.5f));
 
                     g.setFont(rowFont(isCurrentEntry));
                     g.setColour(isCurrentEntry ? accent : text);
@@ -1570,7 +1577,7 @@ private:
                     // first (name) line instead of stretching it over both.
                     const int tickHeight =
                         row.entry->description.isNotEmpty()
-                            ? juce::roundToInt((float) bounds.getHeight() * 0.55f)
+                            ? juce::roundToInt((float) bounds.getHeight() * 0.5f)
                             : bounds.getHeight();
                     const auto tickArea = juce::Rectangle<int>(
                         bounds.getRight() - scaled(24), bounds.getY(),

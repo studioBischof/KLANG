@@ -22,6 +22,18 @@
   `Documents/KLANG/Presets`. The compressor tutorial preset, step-by-step
   guide and image are included in the repo.
 
+### UI
+
+- **OSC model dropdown matches the other dropdowns:** the opened OSC model
+  menu no longer uses larger text than the preset, filter and choice menus.
+  Model rows now use the shared `popupRow` size (13 pt) instead of the
+  previous 16 pt / 44 px exception; the `popupItem` token is removed. The
+  description line below each model name uses the same size as the title —
+  only not bold and slightly dimmed, not a smaller 11 pt line — so the
+  two-line model rows are 36 px high (`presetPopup::twoLineRowH`) instead of
+  the 26 px of the single-line menus. The panel keeps its 420 px minimum
+  width so model descriptions stay readable.
+
 ## 1.5.2 - 2026-12-17
 
 ### Sound

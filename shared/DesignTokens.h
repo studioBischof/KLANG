@@ -101,6 +101,7 @@ inline constexpr int cellH = 54;
 namespace presetPopup
 {
 inline constexpr int rowH = 26;
+inline constexpr int twoLineRowH = 36;  // name + description at popupRow size
 inline constexpr int headerH = 26;
 inline constexpr int margin = 8;
 inline constexpr int gap = 3;
@@ -131,7 +132,6 @@ inline constexpr float dialogTitle   = 19.0f;  // modal dialog title
 inline constexpr float dialogBody    = 15.0f;  // modal dialog text
 inline constexpr float popupRow      = 13.0f;  // preset browser row
 inline constexpr float popupHeader   = 10.0f;  // preset browser column header
-inline constexpr float popupItem     = 16.0f;  // model menu item
 }
 
 // Fixed text slots: text never changes the layout. The model description

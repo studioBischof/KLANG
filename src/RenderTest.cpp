@@ -377,6 +377,69 @@ int main(int argc, char** argv)
         return 0;
     }
 
+    // Development helper: render the editor with the OSC model menu open.
+    // Usage: KLANGRender --model-menu-snapshot out.png [themeIndex] [shapeIndex]
+    if (argc > 1 && juce::String(argv[1]) == "--model-menu-snapshot")
+    {
+        const juce::String outName = argc > 2 ? argv[2] : "model_menu_snapshot.png";
+        const int theme = argc > 3 ? std::atoi(argv[3]) : 0;
+        const int shape = argc > 4 ? std::atoi(argv[4]) : 0;
+        const juce::String wantedParamId = argc > 5 ? argv[5] : "shape";
+
+        auto processor = std::make_unique<MacroSixAudioProcessor>();
+        processor->apvts.state.setProperty("theme", theme, nullptr);
+
+        if (auto* param = processor->apvts.getParameter("shape"))
+            param->setValueNotifyingHost(param->convertTo0to1((float) shape));
+
+        auto editor = std::make_unique<MacroSixEditor>(*processor);
+        editor->setSize(1220, 696);
+        editor->setVisible(true);
+
+        ModelComboBox* modelBox = nullptr;
+        std::function<void(juce::Component&)> findModelBox =
+            [&findModelBox, &modelBox, &wantedParamId](juce::Component& c)
+        {
+            if (modelBox != nullptr)
+                return;
+
+            if (auto* box = dynamic_cast<ModelComboBox*>(&c))
+                if (box->parameterId == wantedParamId)
+                {
+                    modelBox = box;
+                    return;
+                }
+
+            for (auto* child : c.getChildren())
+                findModelBox(*child);
+        };
+        findModelBox(*editor);
+
+        if (modelBox == nullptr)
+        {
+            std::cout << "model combo not found\n";
+            return 1;
+        }
+
+        modelBox->showPopup();
+
+        const auto image =
+            editor->createComponentSnapshot(editor->getLocalBounds());
+        const auto outFile =
+            juce::File::isAbsolutePath(outName)
+                ? juce::File(outName)
+                : juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+
+        outFile.deleteFile();
+        juce::FileOutputStream stream(outFile);
+
+        if (stream.openedOk())
+            juce::PNGImageFormat().writeImageToStream(image, stream);
+
+        std::cout << "model menu snapshot -> " << outFile.getFullPathName() << "\n";
+        return 0;
+    }
+
     // Development helper: load the compressor tutorial preset and render the
     // editor with the floating tutorial window. Usage:
     //   KLANGRender --tutorial-snapshot out.png [preset.xml]

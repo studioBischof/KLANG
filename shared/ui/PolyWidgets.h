@@ -4588,7 +4588,7 @@ public:
         const int pad = juce::roundToInt(12.0f * uiScale);
         const int namePixels = juce::roundToInt(nameWidth * uiScale);
         const juce::Font font(
-            klangfont::options(designtokens::typography::popupItem * uiScale));
+            klangfont::options(designtokens::typography::popupRow * uiScale));
         const int descPixels = juce::roundToInt(
             juce::GlyphArrangement::getStringWidth(font, info.description));
 
@@ -4628,13 +4628,13 @@ public:
 
         g.setColour(text);
         g.setFont(juce::Font(klangfont::options(
-            designtokens::typography::popupItem * uiScale, juce::Font::bold)));
+            designtokens::typography::popupRow * uiScale, juce::Font::bold)));
         g.drawText(info.name, pad + nameOffset, 0, namePixels, getHeight(),
                    juce::Justification::centredLeft);
 
         g.setColour(dimText);
         g.setFont(juce::Font(klangfont::options(
-            designtokens::typography::popupItem * uiScale)));
+            designtokens::typography::popupRow * uiScale)));
         g.drawFittedText(info.description, pad + nameOffset + namePixels, 0,
                          getWidth() - pad * 2 - namePixels - nameOffset, getHeight(),
                          juce::Justification::centredLeft, 1, 0.9f);

@@ -78,7 +78,7 @@ model:   gemeinsame Oberkante 96, gemeinsame Unterkante 678, Gap 16.
 | Prüfung | Ergebnis |
 |---|---|
 | `masterFx::*` / `presetPopup::*` Tokens | eingeführt und verwendet |
-| Overlay-Typografie | `overlayTitle`, `dialogTitle`, `popupRow`, `popupHeader`, `popupItem` |
+| Overlay-Typografie | `overlayTitle`, `dialogTitle`, `popupRow`, `popupHeader` |
 | Popup-Farben | `scrollThumb`, `rowHover`, `rowSelected` |
 | Settings-Skala | 676 → 696; Panel sitzt vollständig im Bild |
 | Haupt-Snapshot | byte-identisch zu T5 (`D81599B7…`) |

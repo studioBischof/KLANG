@@ -133,9 +133,14 @@ Breite der linken Spalte zu verändern.
 
 - Das OSC-Modellmenü nutzt denselben Browser, zeigt aber nur die Modelle der
   aktiven Familie (Braids oder Plaits) mit Name + einzeiligem, bei Bedarf
-  abgeschnittenem Beschreibungstext (16 pt, Zeilenhöhe 44 px, max. doppelte
-  Breite der Dropdown-Zeile inkl. Step-Buttons). Der Haken sitzt in der
-  Namenszeile.
+  abgeschnittenem Beschreibungstext. Die Schriftgröße ist dieselbe wie in
+  den übrigen Dropdown-Menüs (`popupRow`/13 pt für Titel und Beschreibung;
+  die Beschreibung ist nur nicht fett und etwas abgedunkelt, keine kleinere
+  11-pt-Zeile; keine größere Modellmenü-Ausnahme mehr). Weil die
+  Modellzeilen zwei Zeilen in dieser Größe tragen, sind sie 36 px hoch
+  (`presetPopup::twoLineRowH`) statt der 26 px der einzeiligen Menüs, max.
+  doppelte Breite der Dropdown-Zeile inkl. Step-Buttons. Der Haken sitzt in
+  der Namenszeile.
 - Filter-Subtypes und die übrigen Choice-Dropdowns der Hauptseite laufen als
   einspaltige Root-Liste im selben Overlay; Breite = max. aus Dropdownbreite
   und benötigter Labelbreite (keine festen Mindestbreiten).

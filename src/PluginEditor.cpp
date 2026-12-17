@@ -2777,10 +2777,13 @@ void MacroSixEditor::showModelMenu()
         modelBrowser->leftHeaderTitle = "MODELS";
         modelBrowser->emptyEntryText = "No models";
         modelBrowser->emptyFolderText = "Empty folder";
-        modelBrowser->setRowHeightOverride(44);
+        // Fonts match every other dropdown menu (name and description both
+        // popupRow; the description is only not-bold/dimmer). The rows are
+        // taller than the single-line menus because they carry two lines
+        // at that same size.
+        modelBrowser->setRowHeightOverride(
+            designtokens::presetPopup::twoLineRowH);
         modelBrowser->setMinimumPanelWidth(420);
-        modelBrowser->setRowFontSizes(designtokens::typography::popupItem,
-                                      designtokens::typography::popupItem);
         modelBrowser->onEntryChosen = [this](int id)
         {
             if (auto* parameter = processor.apvts.getParameter("shape"))
