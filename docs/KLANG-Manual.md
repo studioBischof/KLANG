@@ -321,10 +321,10 @@ including settings to try.
 | ------------------------------- | -------------------------------------------- | ---------------------------------------------- |
 | [CSAW](#Braids%2000%20CSAW)     | [`/\-_`](#Braids%2001%20Variable%20Waveform) | [`//-_`](#Braids%2002%20Dephased%20Saw-Square) |
 | [FOLD](#Braids%2003%20FOLD)     | [uuuu](#Braids%2004%20uuuu)                  | [SUB-](#Braids%2005%20SUB-)                    |
-| [SUB/](#Braids%2006%20SUB%2F)   | [SYN-](#Braids%2007%20SYN-)                  | [SYN/](#Braids%2008%20SYN%2F)                  |
-| [//x3](#Braids%2009%20%2F%2Fx3) | [`-_x3`](#Braids%2010%20-_x3)                | [`/\x3`](#Braids%2011%20Three%20Triangle)      |
-| [SIx3](#Braids%2012%20SIx3)     | [RING](#Braids%2013%20RING)                  | [////](#Braids%2014%20%2F%2F%2F%2F)            |
-| [//uu](#Braids%2015%20%2F%2Fuu) | [`TOY*`](#Braids%2016%20TOY)                 | [ZLPF](#Braids%2017%20ZLPF)                    |
+| [SUB/](#Braids%2006%20SUB/)   | [SYN-](#Braids%2007%20SYN-)                  | [SYN/](#Braids%2008%20SYN/)                  |
+| [//x3](#Braids%2009%20//x3) | [`-_x3`](#Braids%2010%20-_x3)                | [`/\x3`](#Braids%2011%20Three%20Triangle)      |
+| [SIx3](#Braids%2012%20SIx3)     | [RING](#Braids%2013%20RING)                  | [////](#Braids%2014%20////)            |
+| [//uu](#Braids%2015%20//uu) | [`TOY*`](#Braids%2016%20TOY)                 | [ZLPF](#Braids%2017%20ZLPF)                    |
 | [ZPKF](#Braids%2018%20ZPKF)     | [ZBPF](#Braids%2019%20ZBPF)                  | [ZHPF](#Braids%2020%20ZHPF)                    |
 | [VOSM](#Braids%2021%20VOSM)     | [VOWL](#Braids%2022%20VOWL)                  | [VFOF](#Braids%2023%20VFOF)                    |
 | [HARM](#Braids%2024%20HARM)     | [FM](#Braids%2025%20FM)                      | [FBFM](#Braids%2026%20FBFM)                    |
@@ -2230,74 +2230,74 @@ Jump directly to any destination explanation:
 
 | Destination | Destination | Destination |
 |---|---|---|
-| [Osc/Coarse](#Osc%2FCoarse) | [Osc/Fine](#Osc%2FFine) | [Osc/Timbre](#Osc%2FTimbre) |
-| [Osc/Color](#Osc%2FColor) | [Osc/FM](#Osc%2FFM) | [Osc/Harmonics](#Osc%2FHarmonics) |
-| [Osc/Morph](#Osc%2FMorph) | [Osc/Noise](#Osc%2FNoise) | [Osc/Noise Filter](#Osc%2FNoise%20Filter) |
-| [Osc/Detune](#Osc%2FDetune) | [Osc/Trigger](#Osc%2FTrigger) | [Osc/Bend Range](#Osc%2FBend%20Range) |
-| [Osc/Plaits Decay](#Osc%2FPlaits%20Decay) | [Osc/LPG Colour](#Osc%2FLPG%20Colour) | [Osc/Level Accent](#Osc%2FLevel%20Accent) |
-| [Osc/FM Att](#Osc%2FFM%20Att) | [Osc/Timbre Att](#Osc%2FTimbre%20Att) | [Osc/Morph Att](#Osc%2FMorph%20Att) |
+| [Osc/Coarse](#Osc/Coarse) | [Osc/Fine](#Osc/Fine) | [Osc/Timbre](#Osc/Timbre) |
+| [Osc/Color](#Osc/Color) | [Osc/FM](#Osc/FM) | [Osc/Harmonics](#Osc/Harmonics) |
+| [Osc/Morph](#Osc/Morph) | [Osc/Noise](#Osc/Noise) | [Osc/Noise Filter](#Osc/Noise%20Filter) |
+| [Osc/Detune](#Osc/Detune) | [Osc/Trigger](#Osc/Trigger) | [Osc/Bend Range](#Osc/Bend%20Range) |
+| [Osc/Plaits Decay](#Osc/Plaits%20Decay) | [Osc/LPG Colour](#Osc/LPG%20Colour) | [Osc/Level Accent](#Osc/Level%20Accent) |
+| [Osc/FM Att](#Osc/FM%20Att) | [Osc/Timbre Att](#Osc/Timbre%20Att) | [Osc/Morph Att](#Osc/Morph%20Att) |
 
 **Filter Destinations**
 
 | Destination | Destination | Destination |
 |---|---|---|
-| [Filter/Cutoff](#Filter%2FCutoff) | [Filter/Resonance](#Filter%2FResonance) | [Filter/Drive](#Filter%2FDrive) |
+| [Filter/Cutoff](#Filter/Cutoff) | [Filter/Resonance](#Filter/Resonance) | [Filter/Drive](#Filter/Drive) |
 
 **Envelope Source Destinations**
 
 | Destination | Destination | Destination |
 |---|---|---|
-| [Env/Amp Strength](#Env%2FAmp%20Strength) | [Env/Filter Strength](#Env%2FFilter%20Strength) | [Env/Aux Strength](#Env%2FAux%20Strength) |
+| [Env/Amp Strength](#Env/Amp%20Strength) | [Env/Filter Strength](#Env/Filter%20Strength) | [Env/Aux Strength](#Env/Aux%20Strength) |
 
 **LFO Destinations**
 
 | Destination | Destination | Destination |
 |---|---|---|
-| [LFO/LFO1Rate](#LFO%2FLFO1Rate) | [LFO/LFO2Rate](#LFO%2FLFO2Rate) | [LFO/LFO1Shape](#LFO%2FLFO1Shape) |
-| [LFO/LFO2Shape](#LFO%2FLFO2Shape) | [LFO/LFO1Delay](#LFO%2FLFO1Delay) | [LFO/LFO1Fade](#LFO%2FLFO1Fade) |
-| [LFO/LFO1FadeOut](#LFO%2FLFO1FadeOut) | [LFO/LFO2Delay](#LFO%2FLFO2Delay) | [LFO/LFO2Fade](#LFO%2FLFO2Fade) |
-| [LFO/LFO2FadeOut](#LFO%2FLFO2FadeOut) |  |  |
+| [LFO/LFO1Rate](#LFO/LFO1Rate) | [LFO/LFO2Rate](#LFO/LFO2Rate) | [LFO/LFO1Shape](#LFO/LFO1Shape) |
+| [LFO/LFO2Shape](#LFO/LFO2Shape) | [LFO/LFO1Delay](#LFO/LFO1Delay) | [LFO/LFO1Fade](#LFO/LFO1Fade) |
+| [LFO/LFO1FadeOut](#LFO/LFO1FadeOut) | [LFO/LFO2Delay](#LFO/LFO2Delay) | [LFO/LFO2Fade](#LFO/LFO2Fade) |
+| [LFO/LFO2FadeOut](#LFO/LFO2FadeOut) |  |  |
 
 **Sequencer Destinations**
 
 | Destination | Destination | Destination |
 |---|---|---|
-| [Seq/Notes](#Seq%2FNotes) | [Seq/Pitch](#Seq%2FPitch) | [Seq/Range](#Seq%2FRange) |
-| [Seq/Time](#Seq%2FTime) |  |  |
+| [Seq/Notes](#Seq/Notes) | [Seq/Pitch](#Seq/Pitch) | [Seq/Range](#Seq/Range) |
+| [Seq/Time](#Seq/Time) |  |  |
 
 **Amp Destinations**
 
 | Destination | Destination | Destination |
 |---|---|---|
-| [Amp/Volume](#Amp%2FVolume) | [Amp/Pan](#Amp%2FPan) |  |
+| [Amp/Volume](#Amp/Volume) | [Amp/Pan](#Amp/Pan) |  |
 
 **Matrix Destinations**
 
 | Destination | Destination | Destination |
 |---|---|---|
-| [Matrix/MOD1Am](#Matrix%2FMOD1Am) | [Matrix/MOD2Am](#Matrix%2FMOD2Am) | [Matrix/MOD3Am](#Matrix%2FMOD3Am) |
-| [Matrix/MOD4Am](#Matrix%2FMOD4Am) | [Matrix/MOD5Am](#Matrix%2FMOD5Am) | [Matrix/MOD6Am](#Matrix%2FMOD6Am) |
-| [Matrix/MOD7Am](#Matrix%2FMOD7Am) | [Matrix/MOD8Am](#Matrix%2FMOD8Am) | [Matrix/MOD9Am](#Matrix%2FMOD9Am) |
-| [Matrix/MOD10Am](#Matrix%2FMOD10Am) |  |  |
+| [Matrix/MOD1Am](#Matrix/MOD1Am) | [Matrix/MOD2Am](#Matrix/MOD2Am) | [Matrix/MOD3Am](#Matrix/MOD3Am) |
+| [Matrix/MOD4Am](#Matrix/MOD4Am) | [Matrix/MOD5Am](#Matrix/MOD5Am) | [Matrix/MOD6Am](#Matrix/MOD6Am) |
+| [Matrix/MOD7Am](#Matrix/MOD7Am) | [Matrix/MOD8Am](#Matrix/MOD8Am) | [Matrix/MOD9Am](#Matrix/MOD9Am) |
+| [Matrix/MOD10Am](#Matrix/MOD10Am) |  |  |
 
 **Tape / Master FX Destinations**
 
 | Destination | Destination | Destination |
 |---|---|---|
-| [Tape/Drive](#Tape%2FDrive) | [Tape/Sat](#Tape%2FSat) | [Tape/Bias](#Tape%2FBias) |
-| [Tape/In](#Tape%2FIn) | [Tape/Out](#Tape%2FOut) | [Tape/Wow Depth](#Tape%2FWow%20Depth) |
-| [Tape/Wow Rate](#Tape%2FWow%20Rate) | [Tape/Wow Var](#Tape%2FWow%20Var) | [Tape/Wow Drift](#Tape%2FWow%20Drift) |
-| [Tape/Flut Depth](#Tape%2FFlut%20Depth) | [Tape/Flut Rate](#Tape%2FFlut%20Rate) |  |
+| [Tape/Drive](#Tape/Drive) | [Tape/Sat](#Tape/Sat) | [Tape/Bias](#Tape/Bias) |
+| [Tape/In](#Tape/In) | [Tape/Out](#Tape/Out) | [Tape/Wow Depth](#Tape/Wow%20Depth) |
+| [Tape/Wow Rate](#Tape/Wow%20Rate) | [Tape/Wow Var](#Tape/Wow%20Var) | [Tape/Wow Drift](#Tape/Wow%20Drift) |
+| [Tape/Flut Depth](#Tape/Flut%20Depth) | [Tape/Flut Rate](#Tape/Flut%20Rate) |  |
 
 **Envelope ADSR and Trigger Destinations**
 
 | Destination | Destination | Destination |
 |---|---|---|
-| [Env/Amp Atk](#Env%2FAmp%20Atk) | [Env/Amp Dec](#Env%2FAmp%20Dec) | [Env/Amp Sus](#Env%2FAmp%20Sus) |
-| [Env/Amp Rel](#Env%2FAmp%20Rel) | [Env/Amp Trig](#Env%2FAmp%20Trig) | [Env/Filter Atk](#Env%2FFilter%20Atk) |
-| [Env/Filter Dec](#Env%2FFilter%20Dec) | [Env/Filter Sus](#Env%2FFilter%20Sus) | [Env/Filter Rel](#Env%2FFilter%20Rel) |
-| [Env/Filter Trig](#Env%2FFilter%20Trig) | [Env/Aux Atk](#Env%2FAux%20Atk) | [Env/Aux Dec](#Env%2FAux%20Dec) |
-| [Env/Aux Sus](#Env%2FAux%20Sus) | [Env/Aux Rel](#Env%2FAux%20Rel) | [Env/Aux Trig](#Env%2FAux%20Trig) |
+| [Env/Amp Atk](#Env/Amp%20Atk) | [Env/Amp Dec](#Env/Amp%20Dec) | [Env/Amp Sus](#Env/Amp%20Sus) |
+| [Env/Amp Rel](#Env/Amp%20Rel) | [Env/Amp Trig](#Env/Amp%20Trig) | [Env/Filter Atk](#Env/Filter%20Atk) |
+| [Env/Filter Dec](#Env/Filter%20Dec) | [Env/Filter Sus](#Env/Filter%20Sus) | [Env/Filter Rel](#Env/Filter%20Rel) |
+| [Env/Filter Trig](#Env/Filter%20Trig) | [Env/Aux Atk](#Env/Aux%20Atk) | [Env/Aux Dec](#Env/Aux%20Dec) |
+| [Env/Aux Sus](#Env/Aux%20Sus) | [Env/Aux Rel](#Env/Aux%20Rel) | [Env/Aux Trig](#Env/Aux%20Trig) |
 
 ## CLAP Polyphonic Host Parameters
 
@@ -2311,61 +2311,61 @@ VST3 as regular host parameters, but VST3 host modulation is global
 
 | Section | Parameter ID | Host / UI Name |
 |---|---|---|
-| Filter | `cutoff` | [Cutoff](#Filter%2FCutoff) |
-| Filter | `resonance` | [Resonance](#Filter%2FResonance) |
-| Filter | `drive` | [Drive](#Filter%2FDrive) |
-| Filter | `filterAttack` | [Filter Attack](#Env%2FFilter%20Atk) |
-| Filter | `filterDecay` | [Filter Decay](#Env%2FFilter%20Dec) |
-| Filter | `filterSustain` | [Filter Sustain](#Env%2FFilter%20Sus) |
-| Filter | `filterRelease` | [Filter Release](#Env%2FFilter%20Rel) |
-| Amp / Pan | `voiceAmp` | [Voice Amp](#Amp%2FVolume) |
-| Amp / Pan | `pan` | [Pan](#Amp%2FPan) |
-| Oscillator | `harmonics` | [Harmonics](#Osc%2FHarmonics) |
-| Oscillator | `timbre` | [Timbre](#Osc%2FTimbre) |
-| Oscillator | `color` | [Color](#Osc%2FColor) |
-| Oscillator | `morph` | [Morph](#Osc%2FMorph) |
-| Oscillator | `noiseLevel` | [Noise Level](#Osc%2FNoise) |
-| Oscillator | `noiseTilt` | [Noise Filter](#Osc%2FNoise%20Filter) |
-| Oscillator | `tuning` | [Tuning](#Osc%2FCoarse) |
-| Oscillator | `fineTuning` | [Fine Tuning](#Osc%2FFine) |
-| Oscillator | `detune` | [Detune](#Osc%2FDetune) |
-| Oscillator | `bendRange` | [Bend Range](#Osc%2FBend%20Range) |
-| Oscillator | `oscFm` | [Osc FM](#Osc%2FFM) |
-| Oscillator | `oscTriggerGate` | [Osc Trigger](#Osc%2FTrigger) |
-| Oscillator | `plaitsDecay` | [Plaits Decay](#Osc%2FPlaits%20Decay) |
-| Oscillator | `plaitsLpgColour` | [Plaits LPG Colour](#Osc%2FLPG%20Colour) |
-| Oscillator | `plaitsLevel` | [Plaits Level / Accent](#Osc%2FLevel%20Accent) |
-| Oscillator | `plaitsFmAmount` | [Plaits FM Att](#Osc%2FFM%20Att) |
-| Oscillator | `plaitsTimbreAmount` | [Plaits Timbre Att](#Osc%2FTimbre%20Att) |
-| Oscillator | `plaitsMorphAmount` | [Plaits Morph Att](#Osc%2FMorph%20Att) |
-| Envelope | `ampAttack` | [Amp Attack](#Env%2FAmp%20Atk) |
-| Envelope | `ampDecay` | [Amp Decay](#Env%2FAmp%20Dec) |
-| Envelope | `ampSustain` | [Amp Sustain](#Env%2FAmp%20Sus) |
-| Envelope | `ampRelease` | [Amp Release](#Env%2FAmp%20Rel) |
-| Envelope | `auxAttack` | [Aux Attack](#Env%2FAux%20Atk) |
-| Envelope | `auxDecay` | [Aux Decay](#Env%2FAux%20Dec) |
-| Envelope | `auxSustain` | [Aux Sustain](#Env%2FAux%20Sus) |
-| Envelope | `auxRelease` | [Aux Release](#Env%2FAux%20Rel) |
-| Envelope | `envAmpStrength` | [Amp Strength](#Env%2FAmp%20Strength) |
-| Envelope | `envFilterStrength` | [Filter Strength](#Env%2FFilter%20Strength) |
-| Envelope | `envAuxStrength` | [Aux Strength](#Env%2FAux%20Strength) |
-| Envelope | `envAmpTrig` | [Amp Env Trig](#Env%2FAmp%20Trig) |
-| Envelope | `envFilterTrig` | [Filter Env Trig](#Env%2FFilter%20Trig) |
-| Envelope | `envAuxTrig` | [Aux Env Trig](#Env%2FAux%20Trig) |
-| LFO 1 | `lfoRate` | [LFO Rate](#LFO%2FLFO1Rate) |
-| LFO 1 | `lfoDelay` | [LFO Delay](#LFO%2FLFO1Delay) |
-| LFO 1 | `lfoFade` | [LFO Fade In](#LFO%2FLFO1Fade) |
-| LFO 1 | `lfoFadeOut` | [LFO Fade Out](#LFO%2FLFO1FadeOut) |
-| LFO 1 | `lfoRound` | [LFO Shape Rounding](#LFO%2FLFO1Shape) |
-| LFO 2 | `lfo2Rate` | [LFO2 Rate](#LFO%2FLFO2Rate) |
-| LFO 2 | `lfo2Delay` | [LFO2 Delay](#LFO%2FLFO2Delay) |
-| LFO 2 | `lfo2Fade` | [LFO2 Fade In](#LFO%2FLFO2Fade) |
-| LFO 2 | `lfo2FadeOut` | [LFO2 Fade Out](#LFO%2FLFO2FadeOut) |
-| LFO 2 | `lfo2Round` | [LFO2 Shape Rounding](#LFO%2FLFO2Shape) |
-| Sequencer | `seqRange` | [Sequencer Range](#Seq%2FRange) |
-| Sequencer | `glideTime` | [Glide Time](#Seq%2FTime) |
-| Sequencer | `seqNotes` | [Seq Notes](#Seq%2FNotes) |
-| Sequencer | `seqPitch` | [Seq Pitch](#Seq%2FPitch) |
+| Filter | `cutoff` | [Cutoff](#Filter/Cutoff) |
+| Filter | `resonance` | [Resonance](#Filter/Resonance) |
+| Filter | `drive` | [Drive](#Filter/Drive) |
+| Filter | `filterAttack` | [Filter Attack](#Env/Filter%20Atk) |
+| Filter | `filterDecay` | [Filter Decay](#Env/Filter%20Dec) |
+| Filter | `filterSustain` | [Filter Sustain](#Env/Filter%20Sus) |
+| Filter | `filterRelease` | [Filter Release](#Env/Filter%20Rel) |
+| Amp / Pan | `voiceAmp` | [Voice Amp](#Amp/Volume) |
+| Amp / Pan | `pan` | [Pan](#Amp/Pan) |
+| Oscillator | `harmonics` | [Harmonics](#Osc/Harmonics) |
+| Oscillator | `timbre` | [Timbre](#Osc/Timbre) |
+| Oscillator | `color` | [Color](#Osc/Color) |
+| Oscillator | `morph` | [Morph](#Osc/Morph) |
+| Oscillator | `noiseLevel` | [Noise Level](#Osc/Noise) |
+| Oscillator | `noiseTilt` | [Noise Filter](#Osc/Noise%20Filter) |
+| Oscillator | `tuning` | [Tuning](#Osc/Coarse) |
+| Oscillator | `fineTuning` | [Fine Tuning](#Osc/Fine) |
+| Oscillator | `detune` | [Detune](#Osc/Detune) |
+| Oscillator | `bendRange` | [Bend Range](#Osc/Bend%20Range) |
+| Oscillator | `oscFm` | [Osc FM](#Osc/FM) |
+| Oscillator | `oscTriggerGate` | [Osc Trigger](#Osc/Trigger) |
+| Oscillator | `plaitsDecay` | [Plaits Decay](#Osc/Plaits%20Decay) |
+| Oscillator | `plaitsLpgColour` | [Plaits LPG Colour](#Osc/LPG%20Colour) |
+| Oscillator | `plaitsLevel` | [Plaits Level / Accent](#Osc/Level%20Accent) |
+| Oscillator | `plaitsFmAmount` | [Plaits FM Att](#Osc/FM%20Att) |
+| Oscillator | `plaitsTimbreAmount` | [Plaits Timbre Att](#Osc/Timbre%20Att) |
+| Oscillator | `plaitsMorphAmount` | [Plaits Morph Att](#Osc/Morph%20Att) |
+| Envelope | `ampAttack` | [Amp Attack](#Env/Amp%20Atk) |
+| Envelope | `ampDecay` | [Amp Decay](#Env/Amp%20Dec) |
+| Envelope | `ampSustain` | [Amp Sustain](#Env/Amp%20Sus) |
+| Envelope | `ampRelease` | [Amp Release](#Env/Amp%20Rel) |
+| Envelope | `auxAttack` | [Aux Attack](#Env/Aux%20Atk) |
+| Envelope | `auxDecay` | [Aux Decay](#Env/Aux%20Dec) |
+| Envelope | `auxSustain` | [Aux Sustain](#Env/Aux%20Sus) |
+| Envelope | `auxRelease` | [Aux Release](#Env/Aux%20Rel) |
+| Envelope | `envAmpStrength` | [Amp Strength](#Env/Amp%20Strength) |
+| Envelope | `envFilterStrength` | [Filter Strength](#Env/Filter%20Strength) |
+| Envelope | `envAuxStrength` | [Aux Strength](#Env/Aux%20Strength) |
+| Envelope | `envAmpTrig` | [Amp Env Trig](#Env/Amp%20Trig) |
+| Envelope | `envFilterTrig` | [Filter Env Trig](#Env/Filter%20Trig) |
+| Envelope | `envAuxTrig` | [Aux Env Trig](#Env/Aux%20Trig) |
+| LFO 1 | `lfoRate` | [LFO Rate](#LFO/LFO1Rate) |
+| LFO 1 | `lfoDelay` | [LFO Delay](#LFO/LFO1Delay) |
+| LFO 1 | `lfoFade` | [LFO Fade In](#LFO/LFO1Fade) |
+| LFO 1 | `lfoFadeOut` | [LFO Fade Out](#LFO/LFO1FadeOut) |
+| LFO 1 | `lfoRound` | [LFO Shape Rounding](#LFO/LFO1Shape) |
+| LFO 2 | `lfo2Rate` | [LFO2 Rate](#LFO/LFO2Rate) |
+| LFO 2 | `lfo2Delay` | [LFO2 Delay](#LFO/LFO2Delay) |
+| LFO 2 | `lfo2Fade` | [LFO2 Fade In](#LFO/LFO2Fade) |
+| LFO 2 | `lfo2FadeOut` | [LFO2 Fade Out](#LFO/LFO2FadeOut) |
+| LFO 2 | `lfo2Round` | [LFO2 Shape Rounding](#LFO/LFO2Shape) |
+| Sequencer | `seqRange` | [Sequencer Range](#Seq/Range) |
+| Sequencer | `glideTime` | [Glide Time](#Seq/Time) |
+| Sequencer | `seqNotes` | [Seq Notes](#Seq/Notes) |
+| Sequencer | `seqPitch` | [Seq Pitch](#Seq/Pitch) |
 
 **Not polyphonic / not a CLAP per-voice target:** every parameter that is not
 listed in the table above stays a global host parameter. This includes all
@@ -3619,3 +3619,163 @@ a rising-edge gate.
 > changing its source/amount settings.
 >
 > **Details:** Choice index `0`; always the first entry.
+<!-- GitHub-compatible anchors: GitHub slugifies heading IDs, while Obsidian
+     resolves links by heading text. These lowercase anchors make the
+     same internal links work in both viewers. -->
+<a id="theme and appearance"></a>
+<a id="presets and the preset browser"></a>
+<a id="oscillator modes"></a>
+<a id="oscillator tuning bend range and noise"></a>
+<a id="filter"></a>
+<a id="filter mods"></a>
+<a id="envelopes"></a>
+<a id="sequencer"></a>
+<a id="lfos"></a>
+<a id="voices glide and voice hold"></a>
+<a id="amp section"></a>
+<a id="master fx chain"></a>
+<a id="scope"></a>
+<a id="modulation sources"></a>
+<a id="modulation matrix destination index"></a>
+<a id="clap polyphonic host parameters"></a>
+<a id="braids 00 csaw"></a>
+<a id="braids 01 variable waveform"></a>
+<a id="braids 02 dephased saw-square"></a>
+<a id="braids 03 fold"></a>
+<a id="braids 04 uuuu"></a>
+<a id="braids 05 sub-"></a>
+<a id="braids 06 sub/"></a>
+<a id="braids 07 syn-"></a>
+<a id="braids 08 syn/"></a>
+<a id="braids 09 //x3"></a>
+<a id="braids 10 -_x3"></a>
+<a id="braids 11 three triangle"></a>
+<a id="braids 12 six3"></a>
+<a id="braids 13 ring"></a>
+<a id="braids 14 ////"></a>
+<a id="braids 15 //uu"></a>
+<a id="braids 16 toy"></a>
+<a id="braids 17 zlpf"></a>
+<a id="braids 18 zpkf"></a>
+<a id="braids 19 zbpf"></a>
+<a id="braids 20 zhpf"></a>
+<a id="braids 21 vosm"></a>
+<a id="braids 22 vowl"></a>
+<a id="braids 23 vfof"></a>
+<a id="braids 24 harm"></a>
+<a id="braids 25 fm"></a>
+<a id="braids 26 fbfm"></a>
+<a id="braids 27 wtfm"></a>
+<a id="braids 28 pluk"></a>
+<a id="braids 29 bowd"></a>
+<a id="braids 30 blow"></a>
+<a id="braids 31 flut"></a>
+<a id="braids 32 bell"></a>
+<a id="braids 33 drum"></a>
+<a id="braids 34 kick"></a>
+<a id="braids 35 cymb"></a>
+<a id="braids 36 snar"></a>
+<a id="braids 37 wtbl"></a>
+<a id="braids 38 wmap"></a>
+<a id="braids 39 wlin"></a>
+<a id="braids 40 wtx4"></a>
+<a id="braids 41 nois"></a>
+<a id="braids 42 twnq"></a>
+<a id="braids 43 clkn"></a>
+<a id="braids 44 clou"></a>
+<a id="braids 45 prtc"></a>
+<a id="braids 46 qpsk"></a>
+<a id="plaits 00 classic va"></a>
+<a id="plaits 01 waveshaping"></a>
+<a id="plaits 02 2-op fm"></a>
+<a id="plaits 03 formant"></a>
+<a id="plaits 04 harmonic"></a>
+<a id="plaits 05 wavetable"></a>
+<a id="plaits 06 chords"></a>
+<a id="plaits 07 speech"></a>
+<a id="plaits 08 swarm"></a>
+<a id="plaits 09 noise"></a>
+<a id="plaits 10 particle"></a>
+<a id="plaits 11 string"></a>
+<a id="plaits 12 modal"></a>
+<a id="plaits 13 bass drum"></a>
+<a id="plaits 14 snare"></a>
+<a id="plaits 15 hi-hat"></a>
+<a id="amp volume (pre-stage)"></a>
+<a id="early reflections ir"></a>
+<a id="osc/coarse"></a>
+<a id="osc/fine"></a>
+<a id="osc/timbre"></a>
+<a id="osc/color"></a>
+<a id="osc/fm"></a>
+<a id="osc/harmonics"></a>
+<a id="osc/morph"></a>
+<a id="osc/noise"></a>
+<a id="osc/noise filter"></a>
+<a id="osc/detune"></a>
+<a id="osc/trigger"></a>
+<a id="osc/bend range"></a>
+<a id="osc/plaits decay"></a>
+<a id="osc/lpg colour"></a>
+<a id="osc/level accent"></a>
+<a id="osc/fm att"></a>
+<a id="osc/timbre att"></a>
+<a id="osc/morph att"></a>
+<a id="filter/cutoff"></a>
+<a id="filter/resonance"></a>
+<a id="filter/drive"></a>
+<a id="env/amp strength"></a>
+<a id="env/filter strength"></a>
+<a id="env/aux strength"></a>
+<a id="lfo/lfo1rate"></a>
+<a id="lfo/lfo2rate"></a>
+<a id="lfo/lfo1shape"></a>
+<a id="lfo/lfo2shape"></a>
+<a id="lfo/lfo1delay"></a>
+<a id="lfo/lfo1fade"></a>
+<a id="lfo/lfo1fadeout"></a>
+<a id="lfo/lfo2delay"></a>
+<a id="lfo/lfo2fade"></a>
+<a id="lfo/lfo2fadeout"></a>
+<a id="seq/notes"></a>
+<a id="seq/pitch"></a>
+<a id="seq/range"></a>
+<a id="seq/time"></a>
+<a id="amp/volume"></a>
+<a id="amp/pan"></a>
+<a id="matrix/mod1am"></a>
+<a id="matrix/mod2am"></a>
+<a id="matrix/mod3am"></a>
+<a id="matrix/mod4am"></a>
+<a id="matrix/mod5am"></a>
+<a id="matrix/mod6am"></a>
+<a id="matrix/mod7am"></a>
+<a id="matrix/mod8am"></a>
+<a id="matrix/mod9am"></a>
+<a id="matrix/mod10am"></a>
+<a id="tape/drive"></a>
+<a id="tape/sat"></a>
+<a id="tape/bias"></a>
+<a id="tape/in"></a>
+<a id="tape/out"></a>
+<a id="tape/wow depth"></a>
+<a id="tape/wow rate"></a>
+<a id="tape/wow var"></a>
+<a id="tape/wow drift"></a>
+<a id="tape/flut depth"></a>
+<a id="tape/flut rate"></a>
+<a id="env/amp atk"></a>
+<a id="env/amp dec"></a>
+<a id="env/amp sus"></a>
+<a id="env/amp rel"></a>
+<a id="env/amp trig"></a>
+<a id="env/filter atk"></a>
+<a id="env/filter dec"></a>
+<a id="env/filter sus"></a>
+<a id="env/filter rel"></a>
+<a id="env/filter trig"></a>
+<a id="env/aux atk"></a>
+<a id="env/aux dec"></a>
+<a id="env/aux sus"></a>
+<a id="env/aux rel"></a>
+<a id="env/aux trig"></a>
