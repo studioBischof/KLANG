@@ -765,6 +765,224 @@ int main(int argc, char** argv)
         return 0;
     }
 
+    //   KLANGRender --lfo-check <preset.xml> <blockSize> <seconds> <out.wav> [note]
+    //
+    // Loads a preset, holds one note for <seconds> (released 0.5 s before
+    // the end) and renders a WAV at the given host block size. Used to
+    // A/B the CLAP wrapper's 64-sample sub-block calling pattern against
+    // regular blocks: an LFO-driven preset (Feierabend Poly) must show a
+    // pulsing RMS envelope in both.
+    if (argc > 1 && juce::String(argv[1]) == "--lfo-check")
+    {
+        const juce::String presetName = argc > 2 ? argv[2] : "Feierabend Poly.xml";
+        const int checkBlockSize = argc > 3 ? juce::jmax(1, std::atoi(argv[3])) : 512;
+        const double checkSeconds = argc > 4 ? juce::jmax(0.5, std::atof(argv[4])) : 6.0;
+        const juce::String outName = argc > 5 ? argv[5] : "lfo_check.wav";
+        const int checkNote = argc > 6 ? std::atoi(argv[6]) : 60;
+
+        auto presetFile = juce::File::getCurrentWorkingDirectory().getChildFile(presetName);
+
+        if (!presetFile.existsAsFile())
+            presetFile = juce::File(presetName);
+
+        auto xml = juce::XmlDocument::parse(presetFile);
+
+        if (xml == nullptr)
+        {
+            std::cerr << "Could not read preset " << presetFile.getFullPathName() << "\n";
+            return 1;
+        }
+
+        processor->loadState(juce::ValueTree::fromXml(*xml));
+        processor->setPlayConfigDetails(0, 2, sampleRate, checkBlockSize);
+        processor->prepareToPlay(sampleRate, checkBlockSize);
+
+        juce::AudioBuffer<float> buffer(2, checkBlockSize);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, checkNote, (juce::uint8) 100), 0);
+
+        const auto outFile = juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        outFile.deleteFile();
+        juce::WavAudioFormat wavFormat;
+        std::unique_ptr<juce::FileOutputStream> stream(outFile.createOutputStream());
+
+        if (stream == nullptr)
+        {
+            std::cerr << "Could not create output file\n";
+            return 1;
+        }
+
+        std::unique_ptr<juce::AudioFormatWriter> writer(
+            wavFormat.createWriterFor(stream.get(), sampleRate, 2, 24, {}, 0));
+
+        if (writer != nullptr)
+            stream.release();
+
+        const int totalBlocks = (int) (sampleRate * checkSeconds / checkBlockSize);
+        const int releaseBlock = (int) (sampleRate * (checkSeconds - 0.5) / checkBlockSize);
+
+        for (int block = 0; block < totalBlocks; ++block)
+        {
+            if (block == releaseBlock)
+                midi.addEvent(juce::MidiMessage::noteOff(1, checkNote), 0);
+
+            buffer.clear();
+            processor->processBlock(buffer, midi);
+            midi.clear();
+
+            if (writer != nullptr)
+                writer->writeFromAudioSampleBuffer(buffer, 0, checkBlockSize);
+        }
+
+        writer.reset();
+        std::cout << "Wrote " << outFile.getFullPathName() << "\n";
+        return 0;
+    }
+
+    //   KLANGRender --lfo-check-clap <preset.xml> <blockSize> <seconds> <out.wav> [note]
+    //
+    // Same as --lfo-check, but the note is fed through the CLAP direct
+    // event path (handleDirectEvent with a note_id, empty MidiBuffer) the
+    // way the CLAP wrapper delivers it in a host. Only meaningful in a
+    // KLANG_CLAP_PROTOTYPE build (build-clap/).
+    if (argc > 1 && juce::String(argv[1]) == "--lfo-check-clap")
+    {
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+        const juce::String presetName = argc > 2 ? argv[2] : "Feierabend Poly.xml";
+        const int checkBlockSize = argc > 3 ? juce::jmax(1, std::atoi(argv[3])) : 64;
+        const double checkSeconds = argc > 4 ? juce::jmax(0.5, std::atof(argv[4])) : 6.0;
+        const juce::String outName = argc > 5 ? argv[5] : "lfo_check_clap.wav";
+        const int checkNote = argc > 6 ? std::atoi(argv[6]) : 60;
+
+        auto presetFile = juce::File::getCurrentWorkingDirectory().getChildFile(presetName);
+
+        if (!presetFile.existsAsFile())
+            presetFile = juce::File(presetName);
+
+        auto xml = juce::XmlDocument::parse(presetFile);
+
+        if (xml == nullptr)
+        {
+            std::cerr << "Could not read preset " << presetFile.getFullPathName() << "\n";
+            return 1;
+        }
+
+        processor->loadState(juce::ValueTree::fromXml(*xml));
+        processor->setPlayConfigDetails(0, 2, sampleRate, checkBlockSize);
+        processor->prepareToPlay(sampleRate, 512);
+
+        auto sendNoteEvent = [&processor](uint16_t type, int note, double velocity)
+        {
+            clap_event_note_t event{};
+            event.header.type = type;
+            event.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
+            event.header.time = 0;
+            event.header.flags = 0;
+            event.note_id = 7;
+            event.port_index = 0;
+            event.channel = 0;
+            event.key = (uint16_t) note;
+            event.velocity = velocity;
+            processor->handleDirectEvent(&event.header, 0);
+        };
+
+        // Optional arg 7 == "absmods": before the note-on, send one
+        // PARAM_MOD per CLAP target with amount = the parameter's current
+        // normalised value (absolute semantics), simulating a host that
+        // initialises per-note modulation state with absolute values.
+        const bool absoluteMods = argc > 7 && juce::String(argv[7]) == "absmods";
+        // Optional arg 7 == "tap": release the note after 0.4 s instead of
+        // holding it, to expose latch/sustain handling differences (a
+        // latched preset must keep sounding - and pulsing - afterwards).
+        const bool tapMode = argc > 7 && juce::String(argv[7]) == "tap";
+
+        if (absoluteMods)
+        {
+            static const char* kTargetIds[] = {
+                "cutoff", "resonance", "drive",
+                "filterAttack", "filterDecay", "filterSustain", "filterRelease",
+                "ampAttack", "ampDecay", "ampSustain", "ampRelease",
+                "harmonics", "timbre", "color", "morph", "noiseLevel", "noiseTilt",
+                "tuning", "fineTuning", "detune", "voiceAmp", "pan",
+                "lfoRate", "lfoDelay", "lfoFade", "lfoFadeOut",
+                "lfo2Rate", "lfo2Delay", "lfo2Fade", "lfo2FadeOut",
+                "bendRange", "oscFm", "oscTriggerGate", "envAmpStrength",
+                "envFilterStrength", "envAuxStrength", "envAmpTrig",
+                "envFilterTrig", "envAuxTrig", "seqNotes", "seqPitch",
+                "plaitsDecay", "plaitsLpgColour", "plaitsLevel",
+                "plaitsFmAmount", "plaitsTimbreAmount", "plaitsMorphAmount",
+                "auxAttack", "auxDecay", "auxSustain", "auxRelease",
+                "lfoRound", "lfo2Round", "seqRange", "glideTime"
+            };
+
+            for (const auto* id : kTargetIds)
+            {
+                auto* param = processor->apvts.getParameter(id);
+
+                if (param == nullptr)
+                    continue;
+
+                clap_event_param_mod_t modEvent{};
+                modEvent.header.type = CLAP_EVENT_PARAM_MOD;
+                modEvent.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
+                modEvent.header.time = 0;
+                modEvent.header.flags = 0;
+                modEvent.param_id = (uint32_t) juce::String(id).hashCode();
+                modEvent.note_id = 7;
+                modEvent.port_index = 0;
+                modEvent.channel = 0;
+                modEvent.key = (uint16_t) checkNote;
+                modEvent.amount = param->getValue();
+                processor->handleDirectEvent(&modEvent.header, 0);
+            }
+        }
+
+        sendNoteEvent(CLAP_EVENT_NOTE_ON, checkNote, 100.0 / 127.0);
+
+        juce::AudioBuffer<float> buffer(2, checkBlockSize);
+        juce::MidiBuffer midi;
+
+        const auto outFile = juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        outFile.deleteFile();
+        juce::WavAudioFormat wavFormat;
+        std::unique_ptr<juce::FileOutputStream> stream(outFile.createOutputStream());
+
+        if (stream == nullptr)
+        {
+            std::cerr << "Could not create output file\n";
+            return 1;
+        }
+
+        std::unique_ptr<juce::AudioFormatWriter> writer(
+            wavFormat.createWriterFor(stream.get(), sampleRate, 2, 24, {}, 0));
+
+        if (writer != nullptr)
+            stream.release();
+
+        const int totalBlocks = (int) (sampleRate * checkSeconds / checkBlockSize);
+        const int releaseBlock = (int) (sampleRate * (tapMode ? 0.4 : (checkSeconds - 0.5)) / checkBlockSize);
+
+        for (int block = 0; block < totalBlocks; ++block)
+        {
+            if (block == releaseBlock)
+                sendNoteEvent(CLAP_EVENT_NOTE_OFF, checkNote, 0.0);
+
+            buffer.clear();
+            processor->processBlock(buffer, midi);
+
+            if (writer != nullptr)
+                writer->writeFromAudioSampleBuffer(buffer, 0, checkBlockSize);
+        }
+
+        writer.reset();
+        std::cout << "Wrote " << outFile.getFullPathName() << "\n";
+        return 0;
+#else
+        std::cerr << "--lfo-check-clap requires a KLANG_CLAP_PROTOTYPE build (build-clap/)\n";
+        return 1;
+#endif
+    }
+
     //   KLANGRender --idle-render [out.wav] [preset.xml]
     //
     // Idle-bypass reference render: a chord plays for 0.5 s, is released,

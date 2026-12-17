@@ -340,6 +340,16 @@ if (KLANG_VIDEO_THEME)
     target_link_libraries(KLANGRender PRIVATE PlaitsThemeFrames)
 endif()
 
+# In a CLAP-prototype build the harness compiles the same processor code
+# path as the plugin (KLANG_CLAP_PROTOTYPE), so offline renders reproduce
+# CLAP-only behaviour instead of the VST3 path.
+if (KLANG_CLAP_PROTOTYPE)
+    target_compile_definitions(KLANGRender PRIVATE KLANG_CLAP_PROTOTYPE=1)
+    if (TARGET clap_juce_extensions)
+        target_link_libraries(KLANGRender PRIVATE clap_juce_extensions)
+    endif()
+endif()
+
 # Link-time code generation (/GL + /LTCG) was tested and measured slower for
 # the large processBlock/filter loops in this project (~10 % on the 24-voice
 # benchmark with MSVC 19.52), especially together with the LFO sharing pass.

@@ -7012,6 +7012,39 @@ void MacroSixAudioProcessor::processClapInputEvents()
             keyHeld[(size_t)e.key] = true;
             noteSustained[(size_t)e.key] = false;
             seqRootNote = e.key;
+
+            // Latch handling mirrors the MIDI path in processBlock: a new
+            // chord replaces the latched one only after every previously
+            // latched key was released, and the note stays latched (and
+            // sounding) after its key is released.
+            if (cachedParam.p_latch->load() > 0.5f)
+            {
+                bool anyHeld = false;
+
+                for (bool held : latchHeld)
+                    if (held)
+                    {
+                        anyHeld = true;
+                        break;
+                    }
+
+                if (! anyHeld)
+                {
+                    for (int n = 0; n < 128; ++n)
+                    {
+                        if (latchedNotes[(size_t)n])
+                        {
+                            releaseVoicesForNote(n);
+                            keyHeld[(size_t)n] = false;
+                            latchedNotes[(size_t)n] = false;
+                        }
+                    }
+                }
+
+                latchHeld[(size_t)e.key] = true;
+                latchedNotes[(size_t)e.key] = true;
+            }
+
             pushClapKeyNote(e.key, e.noteId);
             clapDebugLog("NOTE_ON key=" + juce::String(e.key)
                          + " vel=" + juce::String(e.velocity, 3)
@@ -7044,10 +7077,30 @@ void MacroSixAudioProcessor::processClapInputEvents()
                          + " resolved=" + juce::String(releaseId)
                          + " ch=" + juce::String(e.channel));
 
-            if (releaseId >= 0)
+            // Mirror the MIDI path's note-off rules: latched notes keep
+            // sounding after the key is released, and with the sustain
+            // pedal down the release is deferred until the pedal lifts.
+            // A choke always releases immediately. Without this, latched
+            // presets (Feierabend: latch on) die at key release in CLAP
+            // while the same preset drones and pulses in VST3.
+            const bool isChoke = e.kind == ClapInputEvent::Kind::NoteChoke;
+
+            if (! isChoke && cachedParam.p_latch->load() > 0.5f)
+            {
+                latchHeld[(size_t)e.key] = false;
+            }
+            else if (! isChoke && sustainPedal)
+            {
+                noteSustained[(size_t)e.key] = true;
+            }
+            else if (releaseId >= 0)
+            {
                 releaseVoicesForNote(e.key, releaseId);
+            }
             else
+            {
                 stopNote(e.key);
+            }
         }
         else if (e.kind == ClapInputEvent::Kind::ParamMod)
         {
