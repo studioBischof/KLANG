@@ -48,7 +48,7 @@ data is never overwritten.
 - **Interactive tutorials:** tutorial presets open a floating, draggable and
   dockable Markdown window beside the synth (theme-aware SVG diagrams,
   click-to-enlarge images, clickable table of contents). The numbered
-  **Tutorial** preset folder starts with `1 MasterFX Lab` (Part 1 - Mono
+  **Tutorial** preset folder starts with `1 MasterFX Lab Mono` (Part 1 - Mono
   Master, Master FX Chain overview on a dry mono source) and
   `2 MasterFX Lab Stereo` (Part 2 - Stereo Master, an already-stereo Chords
   sound where Early Reflections and the compressor together open a wide

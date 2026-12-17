@@ -332,7 +332,7 @@ Themes oder UI-Styling** sind reine **Content-Änderungen** und brauchen
 CLAP oder KLANGRender. Sie werden im User-Ordner `Documents/KLANG/` gepflegt.
 
 - **Live-Dateien im User-Ordner** unter `Documents/KLANG/`:
-  - `Presets/` (inkl. `Presets/Tutorial/1 MasterFX Lab.xml`)
+  - `Presets/` (inkl. `Presets/Tutorial/1 MasterFX Lab Mono.xml`)
   - `Tutorials/` (z. B. `Master-FX-Chain-Tutorial.md`,
     `Master-FX-Chain-Tutorial-Stereo.md`, `Compressor-Tutorial.md` +
     `compressor-transfer.svg`)

@@ -1,6 +1,6 @@
 # Master FX Chain - Mono Master
 
-You have loaded the **1 MasterFX Lab** preset. This first tutorial (**Part 1
+You have loaded the **1 MasterFX Lab Mono** preset. This first tutorial (**Part 1
 - Mono Master**) is an overview of KLANG's **Master FX Chain**. The preset
 starts with all three effects switched off, so you begin with a dry **mono**
 sound and bring the chain in one stage at a time:

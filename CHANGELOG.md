@@ -33,7 +33,9 @@
   complete stage by stage - ER alone is subtle, COMP alone is subtle,
   ER + COMP together lift the room side dramatically, and Tape adds distortion
   and saturation. The tutorial series is now structured in five steps:
-  1 Mono Master, 2 Stereo Master, 3 Early Reflections, 4 Compressor, 5 Tape.
+  1 Mono Master (`Tutorial/1 MasterFX Lab Mono`), 2 Stereo Master
+  (`Tutorial/2 MasterFX Lab Stereo`), 3 Early Reflections, 4 Compressor,
+  5 Tape.
 - **Read-only tutorial presets:** tutorial presets can no longer be saved
   onto themselves. Ordinary **Save** is disabled while a tutorial preset is
   selected, **Save As** rejects targets that are existing tutorial presets,

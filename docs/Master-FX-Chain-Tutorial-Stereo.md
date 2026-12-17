@@ -1,7 +1,7 @@
 # Master FX Chain - Stereo Master
 
 You have loaded the **2 MasterFX Lab Stereo** preset. This is **Part 2 -
-Stereo Master** of the tutorial series. Part 1 (`1 MasterFX Lab`) started
+Stereo Master** of the tutorial series. Part 1 (`1 MasterFX Lab Mono`) started
 from a dry **mono** source; this preset starts from a synth that is **already
 stereo** and loads with **ER, COMP and TAPE all switched off**, so you build
 the chain up one stage at a time. Only at the end of the tutorial is the

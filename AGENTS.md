@@ -40,7 +40,7 @@ Mehrfacheinträge.
   `KLANG_CLAP` noch `KLANGRender` neu bauen. Die Änderungen werden direkt im
   User-Ordner `Documents/KLANG/` gepflegt:
   - Presets: `Documents/KLANG/Presets` (z. B.
-    `Documents/KLANG/Presets/Tutorial/1 MasterFX Lab.xml`)
+    `Documents/KLANG/Presets/Tutorial/1 MasterFX Lab Mono.xml`)
   - Tutorials: `Documents/KLANG/Tutorials` (z. B.
     `Master-FX-Chain-Tutorial.md`, `Master-FX-Chain-Tutorial-Stereo.md`,
     `Compressor-Tutorial.md`, `compressor-transfer.svg`)

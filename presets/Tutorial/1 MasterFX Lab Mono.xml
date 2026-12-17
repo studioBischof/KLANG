@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMETERS preset="Tutorial/1 MasterFX Lab.xml" tutorial="Master-FX-Chain-Tutorial.md"
+<PARAMETERS preset="Tutorial/1 MasterFX Lab Mono.xml" tutorial="Master-FX-Chain-Tutorial.md"
             modMatrixOrder="14" levelPercentOrder="2" ladderOrder="2" lfoShapeOrder="2"
             lfoDivisionOrder="2" envModeOrder="3" oscTriggerOrder="2" filterTypeOrder="2"
             harmonicsOrder="2" timbreOrder="2" bipolarDefaultsFixed="2" irMixOrder="2"

@@ -202,7 +202,7 @@ the fullscreen/maximized editor size.
 
 A preset can carry a Markdown tutorial reference in its XML root
 (`tutorial="Master-FX-Chain-Tutorial.md"`). The **Tutorial** preset folder
-holds the numbered tutorial series; part 1 is `1 MasterFX Lab` (**Mono
+holds the numbered tutorial series; part 1 is `1 MasterFX Lab Mono` (**Mono
 Master** - overview of the Master FX Chain on a dry mono source,
 `Master-FX-Chain-Tutorial.md`) and part 2 is `2 MasterFX Lab Stereo`
 (**Stereo Master** - the chain on an already-stereo Plaits Chords sound with
@@ -2088,7 +2088,7 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > release `601 ms`, makeup `+1.1 dB`. Side: threshold `-20.3 dB`, ratio
 > `3.0`, attack `15.8 ms`, release `805 ms`, makeup `0 dB`.
 >
-> **Beginner walkthrough:** Load the factory preset `Tutorial/1 MasterFX Lab`
+> **Beginner walkthrough:** Load the factory preset `Tutorial/1 MasterFX Lab Mono`
 > and follow the step-by-step
 > [Master FX Chain Tutorial](Master-FX-Chain-Tutorial.md) to hear how the
 > Early Reflections, the M/S compressor and Tape shape a mono source. Then

@@ -4,7 +4,7 @@
             harmonicsOrder="2" timbreOrder="2" envModeOrder="3" modMatrixOrder="14"
             levelPercentOrder="2" lfoDivisionOrder="2" filterTypeOrder="2"
             envPanel="0" irMixOrder="2" bipolarDefaultsFixed="2" monitorOn="1"
-            monitorCurve0="3.0" monitorScan0="50.0" monitorGlow0="35.0" monitorCurve1="0.0"
+            monitorCurve0="0.0" monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0"
             monitorScan1="30.0" monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="4.0"
             monitorGlow2="0.0" monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0"
             uiLastBraidsModel="0">
@@ -207,4 +207,5 @@
   <PARAM id="seqNotes" value="0.0"/>
   <PARAM id="seqPitch" value="0.0"/>
   <PARAM id="voiceAmp" value="1.0"/>
+  <PARAM id="irModel" value="3.0"/>
 </PARAMETERS>
