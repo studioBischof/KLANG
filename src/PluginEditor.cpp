@@ -3934,7 +3934,8 @@ void MacroSixEditor::writePreset(const juce::File& file)
 }
 
 void MacroSixEditor::writePreset(const juce::File& file,
-                                 const juce::String& description)
+                                 const juce::String& description,
+                                 bool detachTutorial)
 {
     auto state = processor.apvts.copyState();
     const auto cleanDescription = description.trim();
@@ -3943,6 +3944,12 @@ void MacroSixEditor::writePreset(const juce::File& file,
         state.setProperty("description", cleanDescription, nullptr);
     else
         state.removeProperty("description", nullptr);
+
+    // Save As from a tutorial preset creates a normal preset: the new file
+    // must not keep the tutorial reference, otherwise it would reopen the
+    // tutorial on every load.
+    if (detachTutorial)
+        state.removeProperty("tutorial", nullptr);
 
     state.setProperty("ladderOrder", 2, nullptr);
     state.setProperty("lfoShapeOrder", 2, nullptr);
@@ -3986,6 +3993,12 @@ void MacroSixEditor::writePreset(const juce::File& file,
                                           nullptr);
     else
         processor.apvts.state.removeProperty("description", nullptr);
+
+    if (detachTutorial)
+    {
+        processor.apvts.state.removeProperty("tutorial", nullptr);
+        syncTutorialOverlayFromState();
+    }
 
     currentPresetDescription = cleanDescription;
     lastPresetProperty = presetName;
@@ -4057,8 +4070,8 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs)
         if (display.endsWithIgnoreCase(".xml"))
             display = display.dropLastCharacters(4);
 
-        presetDialog->configure("Save Preset:", display, {}, "Save",
-                                nullptr, {}, true, initialDescription);
+        presetDialog->configure("Save Preset:", {}, {}, "Save",
+                                nullptr, {}, true, initialDescription, display);
     }
 
     presetDialog->onCancel = [this]
@@ -4089,7 +4102,7 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs)
 
         const auto file =
             presetFolderFor(folderKey).getChildFile(name + ".xml");
-        writePreset(file, description);
+        writePreset(file, description, true);
     };
 
     presetDialog->setVisible(true);

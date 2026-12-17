@@ -271,7 +271,9 @@ reload it without rebuilding.
   (prefilled with the current preset's description, if any). **New...** adds a
   subfolder below the selected folder; the folder is created when the preset
   is saved. The name starts as `<current name> Copy` (or `Preset`). `Enter`
-  accepts, `Esc` cancels.
+  accepts, `Esc` cancels. Saving a tutorial preset under a new name detaches
+  the tutorial: the new preset is a normal preset without a tutorial link and
+  the tutorial window closes when the copy is saved.
 - Names may be up to 96 characters long and use letters, numbers, spaces and
   `_`, `-`, `+` or `&`. Invalid names show an inline error and the dialog
   stays open.

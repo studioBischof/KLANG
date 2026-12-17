@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- **Save As detaches tutorials:** saving a tutorial preset under a new name
+  or folder writes a normal preset without the `tutorial` reference and closes
+  the tutorial window, so tweaked tutorial settings can be kept as a regular
+  preset.
+- **Save dialog layout aligned with Save As:** the ordinary Save dialog now
+  uses the same fielded layout (`PRESET` key box, `DESCRIPTION` field, equal
+  spacing and central button row) as Save As; validation errors use a compact
+  centered line.
+
 ## 1.5.4 - 2026-12-17
 
 ### Features

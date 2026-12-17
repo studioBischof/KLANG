@@ -199,7 +199,8 @@ private:
     void applyPresetLoad(const juce::File& file, const juce::ValueTree& state,
                          int theme);
     void writePreset(const juce::File& file);
-    void writePreset(const juce::File& file, const juce::String& description);
+    void writePreset(const juce::File& file, const juce::String& description,
+                     bool detachTutorial = false);
     void showSavePresetDialog(bool saveAs);
     juce::String readPresetDescription(const juce::File& file) const;
     void showPresetContextMenu(int presetId, juce::Point<int> screenPosition);

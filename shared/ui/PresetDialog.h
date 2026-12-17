@@ -120,7 +120,8 @@ public:
             designtokens::typography::dialogBody)));
         addAndMakeVisible(message);
 
-        for (auto* label : { &folderLabel, &nameLabel, &descriptionLabel })
+        for (auto* label : { &folderLabel, &nameLabel, &presetLabel,
+                              &descriptionLabel })
         {
             label->setJustificationType(juce::Justification::centredLeft);
             label->setFont(juce::Font(klangfont::options(
@@ -130,7 +131,13 @@ public:
 
         folderLabel.setText("FOLDER", juce::dontSendNotification);
         nameLabel.setText("NAME", juce::dontSendNotification);
+        presetLabel.setText("PRESET", juce::dontSendNotification);
         descriptionLabel.setText("DESCRIPTION", juce::dontSendNotification);
+
+        presetKeyLabel.setJustificationType(juce::Justification::centredLeft);
+        presetKeyLabel.setMinimumHorizontalScale(0.78f);
+        presetKeyLabel.setBorderSize(juce::BorderSize<int>(0, 8, 0, 8));
+        addChildComponent(presetKeyLabel);
 
         folderBox.onClick = [this] { showFolderMenu(); };
         addChildComponent(folderBox);
@@ -195,7 +202,8 @@ public:
                    const std::vector<PresetFolderOption>* folderOptions = nullptr,
                    const juce::String& initialFolderKey = {},
                    bool showDescription = false,
-                   const juce::String& initialDescription = {})
+                   const juce::String& initialDescription = {},
+                   const juce::String& presetKeyText = {})
     {
         title.setText(titleText, juce::dontSendNotification);
         message.setText(messageText, juce::dontSendNotification);
@@ -206,6 +214,7 @@ public:
         hasMessage = messageText.isNotEmpty();
         hasFolder = folderOptions != nullptr && ! folderOptions->empty();
         hasDescription = showDescription;
+        showPresetKey = ! hasFolder && ! hasName && presetKeyText.isNotEmpty();
         creatingFolder = false;
 
         folderOptionsList = hasFolder ? *folderOptions : std::vector<PresetFolderOption>{};
@@ -244,6 +253,10 @@ public:
         descriptionEditor.setVisible(hasDescription);
         descriptionEditor.setText(initialDescription, false);
 
+        presetLabel.setVisible(showPresetKey);
+        presetKeyLabel.setVisible(showPresetKey);
+        presetKeyLabel.setText(presetKeyText, juce::dontSendNotification);
+
         applyTheme();
         resized();
         repaint();
@@ -255,7 +268,13 @@ public:
         message.setColour(juce::Label::textColourId, dimText);
         folderLabel.setColour(juce::Label::textColourId, accent);
         nameLabel.setColour(juce::Label::textColourId, accent);
+        presetLabel.setColour(juce::Label::textColourId, accent);
         descriptionLabel.setColour(juce::Label::textColourId, accent);
+        presetKeyLabel.setFont(juce::Font(klangfont::options(
+            designtokens::typography::dialogBody)));
+        presetKeyLabel.setColour(juce::Label::backgroundColourId, control);
+        presetKeyLabel.setColour(juce::Label::textColourId, text);
+        presetKeyLabel.setColour(juce::Label::outlineColourId, outline);
         folderBox.applyTheme(text);
 
         nameEditor.setColour(juce::TextEditor::backgroundColourId, control);
@@ -358,7 +377,24 @@ public:
         if (hasMessage)
         {
             panel.removeFromTop(12);
-            message.setBounds(panel.removeFromTop(hasName ? 22 : 40));
+
+            if (hasDescription)
+            {
+                message.setBounds(panel.removeFromTop(22));
+                panel.removeFromTop(10);
+            }
+            else
+            {
+                message.setBounds(panel.removeFromTop(hasName ? 22 : 40));
+            }
+        }
+
+        if (showPresetKey)
+        {
+            panel.removeFromTop(hasMessage ? 10 : 14);
+            presetLabel.setBounds(panel.removeFromTop(14));
+            panel.removeFromTop(4);
+            presetKeyLabel.setBounds(panel.removeFromTop(30));
         }
 
         if (hasFolder)
@@ -636,7 +672,17 @@ private:
         int height = 26;
 
         if (hasMessage)
-            height += 12 + (hasName ? 22 : 40);
+        {
+            if (hasDescription)
+                height += 12 + 22 + 10;
+            else
+                height += 12 + (hasName ? 22 : 40);
+        }
+
+        if (showPresetKey)
+        {
+            height += (hasMessage ? 10 : 14) + 14 + 4 + 30;
+        }
 
         if (hasFolder)
         {
@@ -674,7 +720,9 @@ private:
     juce::Label message;
     juce::Label folderLabel;
     juce::Label nameLabel;
+    juce::Label presetLabel;
     juce::Label descriptionLabel;
+    juce::Label presetKeyLabel;
     PresetFolderBox folderBox;
     juce::TextEditor newFolderEditor;
     juce::TextEditor nameEditor;
@@ -690,6 +738,7 @@ private:
     bool hasMessage = true;
     bool hasFolder = false;
     bool hasDescription = false;
+    bool showPresetKey = false;
     bool creatingFolder = false;
 };
 
