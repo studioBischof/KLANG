@@ -13,7 +13,7 @@ them.
 - **Status:** 1.5.4
 - **VST3 code:** `Klng` — CID `ABCDEF019182FAEB426A726E4B6C6E67`
 - **Bundle ID:** `com.studiobischof.klang`
-- **Data folder:** `Documents/KLANG` (presets, UI layouts, GUI state)
+- **Data folder:** `Documents/KLANG` (presets, themes, tutorials, tooltips, UI layouts, GUI state)
 
 ![KLANG editor](docs/screenshot-dark.png)
 
@@ -45,6 +45,13 @@ data is never overwritten.
   in/out gain, wow/flutter with
   sync, IPS 15/30). Dedicated overlay, per-stage toggles in the title bar and
   a master bypass.
+- **Interactive tutorials:** tutorial presets open a floating, draggable and
+  dockable Markdown window beside the synth (theme-aware SVG diagrams,
+  click-to-enlarge images, clickable table of contents). The numbered
+  **Tutorial** preset folder starts with `1 MasterFX Lab` (Master FX Chain
+  overview); Markdown tutorials and images live in
+  `Documents/KLANG/Tutorials` and can be edited and reloaded with **Rescan
+  Folder** without rebuilding. Full guide: `docs/KLANG-Manual.md`.
 - **Polyphony & unison:** up to 24 voices with round-robin allocation and
   current/retrigger voice stealing; unison stacks up to the voice count with
   spread, detune and equal-power panning; glide/legato and voice hold/latch.
