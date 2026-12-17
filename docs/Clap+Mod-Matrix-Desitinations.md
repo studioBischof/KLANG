@@ -1068,10 +1068,11 @@ voice processing pass and applied to the master FX chain.
 
 ### Tape/Bias
 
-> **What:** Modulates tape bias.
+> **What:** Modulates tape bias (hysteresis loop width).
 >
-> **Effect:** Shifts the bias point of the tape stage, changing the balance of
-> even/odd harmonics and the character of saturation.
+> **Effect:** Changes the hysteresis loop width of the tape stage: lower values
+> give a cleaner, more linear response; higher values widen the loop and add
+> more hysteresis coloration/tape loss.
 >
 > **Use:** Evolving coloration and subtle lo-fi movement.
 >
