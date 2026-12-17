@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMETERS preset="Braids/Feierabend Poly.xml" monitorOn="1" monitorCurve0="0.0"
-            monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0" monitorScan1="30.0"
-            monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="4.0" monitorGlow2="0.0"
+<PARAMETERS preset="Braids/Feierabend Poly.xml" monitorOn="1" monitorCurve0="3.0"
+            monitorScan0="50.0" monitorGlow0="35.0" monitorCurve1="0.0" monitorScan1="30.0"
+            monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="5.0" monitorGlow2="0.0"
             monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0" uiLastBraidsModel="38"
             modMatrixOrder="14" levelPercentOrder="2" ladderOrder="2" lfoShapeOrder="2"
             lfoDivisionOrder="2" envModeOrder="3" oscTriggerOrder="2" filterTypeOrder="2"
@@ -55,7 +55,7 @@
   <PARAM id="mod4Source" value="0"/>
   <PARAM id="mod4Dest" value="0"/>
   <PARAM id="mod4Amount" value="0"/>
-  <PARAM id="gain" value="-13.39999771118164"/>
+  <PARAM id="gain" value="-17.79999923706055"/>
   <PARAM id="spread" value="0"/>
   <PARAM id="latch" value="1"/>
   <PARAM id="tuning" value="0"/>
@@ -204,4 +204,5 @@
   <PARAM id="seqNotes" value="0.0"/>
   <PARAM id="seqPitch" value="0.0"/>
   <PARAM id="voiceAmp" value="1.0"/>
+  <PARAM id="irModel" value="3.0"/>
 </PARAMETERS>

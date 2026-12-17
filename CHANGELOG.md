@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.3 - 2026-12-17
 
 ### Features
 
@@ -35,6 +35,19 @@
 
 ### UI
 
+- **Optional explanation tooltips for dropdowns:** hovering a closed dropdown
+  shows a description-only tip after a short delay; highlighting an entry in an
+  open preset/filter/model/choice/modulation/IR browser shows a description
+  card beside the panel. Both are gated in Settings → **TOOLTIP EXPLANATIONS**
+  (default on, saved as `explanationsOn` in `Documents/KLANG/ui/gui-state.json`)
+  and sizes adapt to the text and the owning section column.
+- **Floating tutorial window:** docked fullscreen keeps the widened tutorial
+  section scaled and visible; **Dock**/**Undock** widens or restores the plugin
+  window around the tutorial section.
+- **Factory content synced:** the factory preset bank and theme bank now mirror
+  the current `Documents/KLANG` content, including the updated
+  `Braids/Feierabend Poly`, `Init`, `Tutorial/Compressor Lab` and the
+  `Dark_Orange`, `Dark_Yellow` and `Terminal_Orange+Cyan` themes.
 - **OSC model dropdown matches the other dropdowns:** the opened OSC model
   menu no longer uses larger text than the preset, filter and choice menus.
   Model rows now use the shared `popupRow` size (13 pt) instead of the
