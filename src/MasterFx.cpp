@@ -21,17 +21,19 @@ IrBinaryResource irResourceFor(int presetIndex)
     switch (presetIndex)
     {
         case 0:
-            return { KlangIRs::medium_tiled_wav,
-                     KlangIRs::medium_tiled_wavSize };
+            return { KlangIRs::small_tiled_wav,
+                     KlangIRs::small_tiled_wavSize };
         case 1:
             return { KlangIRs::small_wooden_wav,
                      KlangIRs::small_wooden_wavSize };
         case 2:
             return { KlangIRs::studio_a_wav, KlangIRs::studio_a_wavSize };
         case 3:
-        default:
             return { KlangIRs::studio_b_close_wav,
                      KlangIRs::studio_b_close_wavSize };
+        case 4:
+        default:
+            return { KlangIRs::studio_c_wav, KlangIRs::studio_c_wavSize };
     }
 }
 

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KLANG VERSION 1.5.3 LANGUAGES C CXX)
+project(KLANG VERSION 1.5.4 LANGUAGES C CXX)
 
 # Experimental looping video background ("Video" theme). Off by default:
 # see docs/video-theme.md. Enabling it requires the packed frame blob from
@@ -149,10 +149,11 @@ endif()
 # trimmed to the 565 ms IR window, tail-faded to zero and normalised to unit
 # energy per channel, then embedded in the plugin binary.
 set(KLANG_IR_FILES
-    "${CMAKE_CURRENT_SOURCE_DIR}/resources/irs/medium_tiled.wav"
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/irs/small_tiled.wav"
     "${CMAKE_CURRENT_SOURCE_DIR}/resources/irs/small_wooden.wav"
     "${CMAKE_CURRENT_SOURCE_DIR}/resources/irs/studio_a.wav"
-    "${CMAKE_CURRENT_SOURCE_DIR}/resources/irs/studio_b_close.wav")
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/irs/studio_b_close.wav"
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/irs/studio_c.wav")
 juce_add_binary_data(KlangIRs
     NAMESPACE KlangIRs
     HEADER_NAME KlangIRsData.h
@@ -163,6 +164,7 @@ juce_add_binary_data(KlangIRs
 # Documents/KLANG/Tutorials can override/add tutorials at runtime.
 set(KLANG_TUTORIAL_FILES
     "${CMAKE_CURRENT_SOURCE_DIR}/docs/Compressor-Tutorial.md"
+    "${CMAKE_CURRENT_SOURCE_DIR}/docs/Master-FX-Chain-Tutorial.md"
     "${CMAKE_CURRENT_SOURCE_DIR}/docs/tutorials/compressor-transfer.svg")
 juce_add_binary_data(KlangTutorials
     NAMESPACE KlangTutorials

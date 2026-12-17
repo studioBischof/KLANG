@@ -40,16 +40,23 @@ Mehrfacheinträge.
   `KLANG_CLAP` noch `KLANGRender` neu bauen. Die Änderungen werden direkt im
   User-Ordner `Documents/KLANG/` gepflegt:
   - Presets: `Documents/KLANG/Presets` (z. B.
-    `Documents/KLANG/Presets/Tutorial/Compressor Lab.xml`)
+    `Documents/KLANG/Presets/Tutorial/1 MasterFX Lab.xml`)
   - Tutorials: `Documents/KLANG/Tutorials` (z. B.
-    `Compressor-Tutorial.md`, `compressor-transfer.svg`)
+    `Master-FX-Chain-Tutorial.md`, `Compressor-Tutorial.md`,
+    `compressor-transfer.svg`)
   - Themes: `Documents/KLANG/Themes`; UI-State: `Documents/KLANG/ui`
-- **Anwenden im Plugin:** Settings → **PRESET FOLDER** → **Rescan Folder**.
-  Rescan aktualisiert die Preset-Liste, lädt das aktuell gewählte Preset neu,
-  wenn sich seine XML-Datei auf der Platte geändert hat, und lädt ein
-  sichtbares Tutorial-Fenster aus `Documents/KLANG/Tutorials` neu (inkl.
-  Bilder). Alternativ das Preset im Browser erneut anklicken oder das
-  Plugin-Fenster/die Plugin-Instanz schließen und neu öffnen.
+  - Tooltip-Texte: `Documents/KLANG/Tooltips.json` (Schlüssel = Control-/
+    Parameter-ID, z. B. `cutoff`, `shape`, `save`; `_`-Schlüssel ignoriert;
+    Vorlage wird beim ersten Start erzeugt; Preset-Beschreibungen stehen als
+    `description="..."` im Preset-XML)
+- **Anwenden im Plugin:** Settings → **USER FOLDER** → **Rescan Folder**.
+  Rescan aktualisiert die Preset-Liste, lädt Tooltip-Texte, GUI-/Theme-State
+  und das aktuell gewählte Preset neu, wenn sich seine XML-Datei auf der
+  Platte geändert hat, und lädt ein sichtbares Tutorial-Fenster aus
+  `Documents/KLANG/Tutorials` neu (inkl. Bilder). **Open Folder** öffnet den
+  User-Ordner `Documents/KLANG/` (Presets, Tutorials, Themes, ui). Alternativ
+  das Preset im Browser erneut anklicken oder das Plugin-Fenster/die
+  Plugin-Instanz schließen und neu öffnen.
 - Tutorials aus `Documents/KLANG/Tutorials` haben Vorrang vor den
   eingebetteten Fallback-Kopien; neue Tutorials/Bilder dort werden ohne Build
   erkannt. `Rescan` überschreibt keine User-Dateien.

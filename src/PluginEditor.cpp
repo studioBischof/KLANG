@@ -400,11 +400,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     // GUI style is global to the user, not part of the DAW project: load the
     // last global values before anything reads the theme or value mode.
     loadGuiState();
+    loadControlTooltips();
+    currentPresetDescription =
+        processor.apvts.state.getProperty("description", "").toString().trim();
 
     numbersMode = juce::jlimit(
         0, 1, (int)processor.apvts.state.getProperty("numbersMode", 1));
-    explanationsEnabled =
-        (bool) processor.apvts.state.getProperty("explanationsOn", true);
 
 #if KLANG_VIDEO_THEME
     // Added before the content so it stays at the back of the z-order.
@@ -418,7 +419,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     hoverExplanationTips =
         std::make_unique<polyui::HoverExplanationTipController>(content);
-    hoverExplanationTips->setEnabled(explanationsEnabled);
 
     // Section frames sit behind the controls and define the TOS-style grid.
 
@@ -432,6 +432,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     polyui::interaction::declare(titleLabel, polyui::interaction::Cursor::Hand,
                                  polyui::interaction::Hover::None);
     titleLabel.setTooltip("Click to change theme");
+    registerTooltipKey(titleLabel, "theme");
     titleLabel.onClick = [this] { toggleTheme(); };
     content.addAndMakeVisible(titleLabel);
 
@@ -444,6 +445,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     polyui::interaction::declare(subtitleLabel, polyui::interaction::Cursor::Hand,
                                  polyui::interaction::Hover::None);
     subtitleLabel.setTooltip("Click to change theme");
+    registerTooltipKey(subtitleLabel, "theme");
     subtitleLabel.onClick = [this] { toggleTheme(); };
     content.addAndMakeVisible(subtitleLabel);
 
@@ -452,6 +454,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                        int textBoxWidth = 0)
     {
         auto c = std::make_unique<MacroSixKnob>(processor.apvts, id, name, style);
+        registerTooltipKey(*c, id);
         if (textBoxWidth > 0)
             c->setTextBoxWidth(textBoxWidth);
         content.addAndMakeVisible(*c);
@@ -462,6 +465,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auto addChoice = [&](int column, const juce::String& id, const juce::String& name)
     {
         auto c = std::make_unique<MacroSixChoice>(processor.apvts, id, name);
+        registerTooltipKey(*c, id);
         content.addAndMakeVisible(*c);
         columns[(size_t)column].push_back(c.get());
         controls.push_back(std::move(c));
@@ -470,6 +474,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auto addToggle = [&](int column, const juce::String& id, const juce::String& name)
     {
         auto c = std::make_unique<MacroSixToggle>(processor.apvts, id, name);
+        registerTooltipKey(*c, id);
         content.addAndMakeVisible(*c);
         columns[(size_t)column].push_back(c.get());
         controls.push_back(std::move(c));
@@ -574,6 +579,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     auto subtypeChoice = std::make_unique<FilterSubtypeChoice>(processor.apvts);
     filterSubtypeControl = subtypeChoice.get();
+    registerTooltipKey(*filterSubtypeControl, "filterSubtype");
     content.addAndMakeVisible(*subtypeChoice);
     controls.push_back(std::move(subtypeChoice));
 
@@ -620,6 +626,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         seqFaders[(size_t)i] = std::make_unique<MacroSixKnob>(
             processor.apvts, "seqStep" + juce::String(i + 1), "",
             MacroSixKnobStyle::Vertical);
+        registerTooltipKey(*seqFaders[(size_t)i],
+                           "seqStep" + juce::String(i + 1));
         seqFaders[(size_t)i]->setLabelVisible(false);
         seqFaders[(size_t)i]->onDragText = [this](const juce::String& valueText)
         {
@@ -666,6 +674,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         processor.apvts, "seqRate", "Rate", MacroSixKnobStyle::Rotary);
     seqDivisionKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "seqDivision", "Rate", MacroSixKnobStyle::Rotary);
+    registerTooltipKey(*seqRangeKnob, "seqRange");
+    registerTooltipKey(*seqRateKnob, "seqRate");
+    registerTooltipKey(*seqDivisionKnob, "seqDivision");
     seqDivisionKnob->setValueLabels(juce::StringArray{
         "128/1", "64/1", "32/1", "16/1", "8/1", "4/1", "2/1", "1/1",
         "1/2", "1/4", "1/8", "1/16", "1/32", "1/64", "1/128"});
@@ -675,6 +686,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     content.addAndMakeVisible(*seqDivisionKnob);
 
     seqSyncButton.setTooltip("Start and stop the sequencer with the host transport");
+    registerTooltipKey(seqSyncButton, "seqSync");
+    registerTooltipKey(*seqStrip, "seqSteps");
+    registerTooltipKey(*seqLight, "seqSteps");
     seqSyncButton.setClickingTogglesState(true);
     content.addAndMakeVisible(seqSyncButton);
     seqSyncAttachment =
@@ -762,6 +776,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         {
             macroKnobs[(size_t) i] = std::make_unique<MacroSixKnob>(
                 processor.apvts, ids[i], "", MacroSixKnobStyle::Horizontal);
+            registerTooltipKey(*macroKnobs[(size_t) i], ids[i]);
             macroKnobs[(size_t) i]->setLabelVisible(false);
             macroKnobs[(size_t) i]->setFullWidthTrack(true);
             content.addAndMakeVisible(*macroKnobs[(size_t) i]);
@@ -788,11 +803,13 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     noiseKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "noiseLevel", "NOISE",
         MacroSixKnobStyle::Horizontal);
+    registerTooltipKey(*noiseKnob, "noiseLevel");
     noiseKnob->setFullWidthTrack(true);
     content.addAndMakeVisible(*noiseKnob);
 
     noiseTiltKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "noiseTilt", "", MacroSixKnobStyle::Rotary);
+    registerTooltipKey(*noiseTiltKnob, "noiseTilt");
     noiseTiltKnob->setLabelVisible(false);
     noiseTiltKnob->onDragText = [this](const juce::String& valueText)
     {
@@ -827,14 +844,17 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     tuningKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "tuning", "Coarse", MacroSixKnobStyle::Rotary);
+    registerTooltipKey(*tuningKnob, "tuning");
     content.addAndMakeVisible(*tuningKnob);
 
     fineTuningKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "fineTuning", "Fine", MacroSixKnobStyle::Rotary);
+    registerTooltipKey(*fineTuningKnob, "fineTuning");
     content.addAndMakeVisible(*fineTuningKnob);
 
     bendRangeKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "bendRange", "Bend Range", MacroSixKnobStyle::Rotary);
+    registerTooltipKey(*bendRangeKnob, "bendRange");
     content.addAndMakeVisible(*bendRangeKnob);
 
 
@@ -874,9 +894,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     // Glide: two buttons and a time knob live inside the VOICES section.
     glideTimeKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "glideTime", "Time", MacroSixKnobStyle::Rotary);
+    registerTooltipKey(*glideTimeKnob, "glideTime");
     glideButton.setTooltip("Enable glide");
+    registerTooltipKey(glideButton, "glide");
     glideButton.setClickingTogglesState(true);
     glideAlwaysButton.setTooltip("Glide on every note, not only when notes overlap");
+    registerTooltipKey(glideAlwaysButton, "glideAlways");
     glideAlwaysButton.setClickingTogglesState(true);
     content.addAndMakeVisible(glideButton);
     content.addAndMakeVisible(glideAlwaysButton);
@@ -898,6 +921,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             content.addAndMakeVisible(button);
         };
 
+        registerTooltipKey(lfoFreeButton, "lfoFree");
+        registerTooltipKey(lfoModeButton, "lfoMode");
+        registerTooltipKey(lfoSyncButton, "lfoSync");
+        registerTooltipKey(lfo2FreeButton, "lfo2Free");
+        registerTooltipKey(lfo2ModeButton, "lfo2Mode");
+        registerTooltipKey(lfo2SyncButton, "lfo2Sync");
         stylePushButton(lfoFreeButton);
         stylePushButton(lfoModeButton);
         stylePushButton(lfoSyncButton);
@@ -968,6 +997,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     auto masterControl =
         std::make_unique<MacroSixKnob>(processor.apvts, "gain", "Master");
+    registerTooltipKey(*masterControl, "gain");
     masterControl->setLabelVisible(false);
     // The dB value appears centred underneath, like the other controls.
     masterControl->setValueBelow(true);
@@ -988,12 +1018,19 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     presetBox.setLookAndFeel(&squareLookAndFeel());
     presetBox.setTextWhenNothingSelected("Presets");
     presetBox.setTooltip("Load preset");
-    registerExplanationAnchor(&presetBox, presetBox.getTooltip(),
-                              [this]
-                              {
-                                  return presetSaveAsButton.getRight()
-                                           - presetBox.getX();
-                              });
+    registerDynamicExplanationAnchor(
+        &presetBox,
+        [this]
+        {
+            return currentPresetDescription.isNotEmpty()
+                       ? currentPresetDescription
+                       : juce::String("Load preset");
+        },
+        [this]
+        {
+            return presetSaveAsButton.getRight() - presetBox.getX();
+        },
+        "preset");
     presetBox.onShowPopup = [this] { showPresetMenu(); };
     presetBox.onChange = [this]
     {
@@ -1015,17 +1052,25 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     };
 
     setupPresetButton(presetSaveButton, "Save preset");
+    registerTooltipKey(presetSaveButton, "save");
     setupPresetButton(presetSaveAsButton, "Save preset under a new name");
+    registerTooltipKey(presetSaveAsButton, "saveAs");
     setupPresetButton(undoButton, "Undo");
+    registerTooltipKey(undoButton, "undo");
     setupPresetButton(redoButton, "Redo");
+    registerTooltipKey(redoButton, "redo");
     setupPresetButton(prevPresetButton, "Previous preset");
+    registerTooltipKey(prevPresetButton, "prevPreset");
     setupPresetButton(nextPresetButton, "Next preset");
+    registerTooltipKey(nextPresetButton, "nextPreset");
 
     latchButton.setTooltip("Latch held notes");
+    registerTooltipKey(latchButton, "latch");
     content.addAndMakeVisible(latchButton);
     latchButton.setClickingTogglesState(true);
 
     killButton.setTooltip("Clear latched notes");
+    registerTooltipKey(killButton, "kill");
     content.addAndMakeVisible(killButton);
     latchAttachment =
         std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
@@ -1037,6 +1082,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     };
 
     setupPresetButton(settingsButton, "GUI options");
+    registerTooltipKey(settingsButton, "settings");
     settingsButton.onClick = [this]
     {
         if (settingsOverlay != nullptr)
@@ -1061,10 +1107,15 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     };
 
     setupFxButton(masterFxSwitch, "Enable or bypass the whole master FX chain");
+    registerTooltipKey(masterFxSwitch, "masterFxSwitch");
     setupFxButton(erButton, "Toggle the early reflections");
+    registerTooltipKey(erButton, "erEnabled");
     setupFxButton(compButton, "Toggle the master compressor");
+    registerTooltipKey(compButton, "compEnabled");
     setupFxButton(tapeButton, "Toggle the tape stage");
+    registerTooltipKey(tapeButton, "tapeEnabled");
     setupFxButton(fxTitleButton, "Open the master FX overlay");
+    registerTooltipKey(fxTitleButton, "fxTitle");
 
     masterFxSwitch.setCompactBar(true);
 
@@ -1121,6 +1172,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     // parameter as the overlay control; the attachments keep both in sync.
     erMixKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "irMix", "Mix", MacroSixKnobStyle::Rotary);
+    registerTooltipKey(*erMixKnob, "irMix");
     erMixKnob->setLabelVisible(false);
     erMixKnob->setValueBelow(true);
     content.addAndMakeVisible(*erMixKnob);
@@ -1205,14 +1257,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     presetSaveButton.onClick = [this]
     {
         const auto file = selectedPresetFile();
-
-        if (file.existsAsFile())
-            writePreset(file);
-        else
-            showSavePresetDialog();
+        showSavePresetDialog(! file.existsAsFile());
     };
 
-    presetSaveAsButton.onClick = [this] { showSavePresetDialog(); };
+    presetSaveAsButton.onClick = [this] { showSavePresetDialog(true); };
 
     installFactoryPresets();
     installFactoryThemes();
@@ -1282,7 +1330,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                                       return modMatrixSection != nullptr
                                                  ? modMatrixSection->getFrameBounds().getWidth()
                                                  : 0;
-                                  });
+                                  },
+                                  parameterId);
         setComboTextFont(combo, 10.0f);
         content.addAndMakeVisible(combo);
     };
@@ -1316,6 +1365,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         amt.setShowZeroCentre(true);
         amt.setDoubleClickReturnValue(true, 0.0);
         amt.setTooltip("Mod amount");
+        registerTooltipKey(amt, prefix + "Amount");
         content.addAndMakeVisible(amt);
 
         auto& valueLabel = modAmountValue[(size_t)i];
@@ -1371,6 +1421,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
         auto& slotSwitch = modSlotSwitch[(size_t)i];
         slotSwitch.setTooltip("Enable / bypass this modulation slot");
+        registerTooltipKey(slotSwitch, prefix + "Enabled");
         content.addAndMakeVisible(slotSwitch);
 
         if (auto* enabledParam = dynamic_cast<juce::AudioParameterBool*>(
@@ -1402,6 +1453,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     }
 
     modAddButton.setTooltip("Add modulation slot");
+    registerTooltipKey(modAddButton, "modAdd");
     modAddButton.onClick = [this]
     {
         if (modVisibleSlots >= kModSlotCount)
@@ -1582,8 +1634,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     settingsOverlay->onResetStyle = [this] { resetThemeStyle(); };
     settingsOverlay->onNumbersModeSelected =
         [this](int mode) { setNumbersMode(mode, true); };
-    settingsOverlay->onExplanationsChanged =
-        [this](bool on) { setExplanationsEnabled(on, true); };
     settingsOverlay->onMonitorChanged =
         [this](bool on, float curve, float scan, float glow)
         {
@@ -1606,9 +1656,31 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     };
     settingsOverlay->onRescan = [this]
     {
-        // Hot reload for live data: Rescan Folder also picks up edited
-        // preset XMLs and tutorial text/images from Documents/KLANG without
-        // rebuilding the plugin.
+        // Rescan everything in the user folder: presets, tooltip texts,
+        // tutorial text/images and UI/theme style from Documents/KLANG,
+        // without rebuilding the plugin.
+        loadControlTooltips();
+        loadGuiState();
+        const int guiTheme =
+            (int) processor.apvts.state.getProperty("theme", currentTheme);
+        setTheme(guiTheme, false);
+        const int guiNumbers = (int) processor.apvts.state.getProperty(
+            "numbersMode", numbersMode);
+
+        if (guiNumbers != numbersMode)
+            setNumbersMode(guiNumbers, false);
+
+        applyMonitorSettings(false);
+
+        if (settingsOverlay != nullptr)
+        {
+            settingsOverlay->setState(currentTheme, numbersMode);
+            settingsOverlay->setMonitorState(monitorOn, monitorCurve,
+                                             monitorScan, monitorGlow);
+            settingsOverlay->repaint();
+        }
+
+        content.repaint();
         refreshPresetList();
 
         if (tutorialImageViewer != nullptr)
@@ -1627,17 +1699,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     };
     settingsOverlay->onOpenFolder = [this]
     {
-        // Reveal the current preset in the file browser; fall back to opening
-        // the presets folder itself when no preset file is selected.
-        const auto selected = selectedPresetFile();
-
-        if (selected.existsAsFile())
-        {
-            selected.revealToUser();
-            return;
-        }
-
-        auto dir = presetDirectory();
+        // Open the KLANG user folder root (Presets, Tutorials, Themes, ui).
+        auto dir = presetDirectory().getParentDirectory();
         dir.createDirectory();
         dir.startAsProcess();
     };
@@ -1646,7 +1709,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     settingsOverlay->setState(currentTheme, numbersMode);
     settingsOverlay->setMonitorState(monitorOn, monitorCurve,
                                      monitorScan, monitorGlow);
-    settingsOverlay->setExplanationsState(explanationsEnabled);
 
     auto versionText = juce::String(POLY_VERSION_STRING);
 
@@ -1726,48 +1788,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     startTimer(150);
     syncModMatrixSlots();
 
-    // Hover explanations for the JSON-built choice combos: register every
-    // MacroSixChoice whose combo carries a tooltip text (captured here;
-    // the native tooltip is cleared by the helper). Combos without a text
-    // register nothing until the wording session fills them.
-    auto registerChoiceExplanation =
-        [this](juce::Component* control, std::function<int()> sectionWidth)
-    {
-        if (auto* choice = dynamic_cast<MacroSixChoice*>(control))
-        {
-            auto& comboRef = choice->comboBox();
-
-            if (auto* combo = dynamic_cast<juce::ComboBox*>(&comboRef))
-                registerExplanationAnchor(choice, combo->getTooltip(),
-                                          std::move(sectionWidth));
-        }
-    };
-
-    for (auto& control : controls)
-        registerChoiceExplanation(control.get(),
-                                  [] { return designtokens::columnWidth; });
-
-    for (auto* section : { voicesSection.get(), filterSection.get(),
-                           filterEnvSection.get(), auxEnvSection.get(),
-                           ampEnvSection.get(), glideSection.get(),
-                           voiceHoldSection.get(), ampSection.get(),
-                           lfoSection.get(), lfo2Section.get(),
-                           macroOscSection.get(), modMatrixSection.get(),
-                           scopeSection.get(), filterModsSection.get() })
-    {
-        if (section == nullptr)
-            continue;
-
-        auto* sectionPtr = section;
-
-        for (auto& control : section->getControls())
-            registerChoiceExplanation(control.get(),
-                                      [sectionPtr]
-                                      {
-                                          const int w = sectionPtr->getFrameBounds().getWidth();
-                                          return w > 0 ? w : designtokens::columnWidth;
-                                      });
-    }
+    // Register hover explanations for every control that carries a tooltip
+    // key (parameter controls from the JSON sections and the direct editor
+    // controls). Texts come from Documents/KLANG/Tooltips.json.
+    registerControlTooltipAnchors();
 
     resized();
     setTheme((int)processor.apvts.state.getProperty("theme", 0), false);
@@ -2093,7 +2117,6 @@ void MacroSixEditor::applyTheme()
             polytheme::themeDefaultBackdropColour(currentTheme));
         settingsOverlay->setMonitorState(monitorOn, monitorCurve, monitorScan,
                                          monitorGlow);
-        settingsOverlay->setExplanationsState(explanationsEnabled);
         settingsOverlay->repaint();
     }
 
@@ -2312,42 +2335,119 @@ void MacroSixEditor::setNumbersMode(int mode, bool saveToState)
         saveGuiState();
 }
 
-void MacroSixEditor::setExplanationsEnabled(bool enabled, bool saveToState)
+juce::File MacroSixEditor::controlTooltipsFile() const
 {
-    explanationsEnabled = enabled;
-
-    if (saveToState)
-        processor.apvts.state.setProperty("explanationsOn", enabled, nullptr);
-
-    if (hoverExplanationTips != nullptr)
-        hoverExplanationTips->setEnabled(enabled);
-
-    for (auto* browser : { presetBrowser.get(), filterBrowser.get(),
-                           modelBrowser.get(), choiceBrowser.get(),
-                           modBrowser.get(), irBrowser.get() })
-        if (browser != nullptr)
-            browser->setExplanationTipsEnabled(enabled);
-
-    if (settingsOverlay != nullptr)
-        settingsOverlay->setExplanationsState(enabled);
-
-    if (saveToState)
-        saveGuiState();
+    auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                   .getChildFile("KLANG");
+    dir.createDirectory();
+    return dir.getChildFile("Tooltips.json");
 }
 
-// Mode A (§14.6): the captured text becomes the hover explanation of the
-// closed combo; the native JUCE tooltip is cleared so it cannot show the
-// same text a second time at the mouse position. Empty text registers
-// nothing (wordings are filled by a later session).
-void MacroSixEditor::registerExplanationAnchor(juce::Component* anchor,
-                                               const juce::String& text,
-                                               std::function<int()> maxWidthProvider)
+void MacroSixEditor::installControlTooltipsTemplate()
 {
-    if (anchor == nullptr || hoverExplanationTips == nullptr || text.isEmpty())
+    const auto file = controlTooltipsFile();
+
+    if (file.existsAsFile())
         return;
 
-    hoverExplanationTips->addAnchor(anchor, [text] { return text; },
-                                    std::move(maxWidthProvider));
+    auto* object = new juce::DynamicObject();
+    object->setProperty(
+        "_readme",
+        "KLANG control tooltips. Add text to any control/parameter ID below. "
+        "Keys starting with _ are ignored. Press Rescan Folder in Settings to "
+        "reload this file without rebuilding the plugin.");
+
+    for (auto* parameter : processor.getParameters())
+        if (auto* withId =
+                dynamic_cast<juce::AudioProcessorParameterWithID*>(parameter))
+            if (withId->paramID.isNotEmpty())
+                object->setProperty(withId->paramID, juce::String());
+
+    static const char* manualKeys[] = {
+        "preset", "save", "saveAs", "undo", "redo", "prevPreset",
+        "nextPreset", "settings", "latch", "kill", "masterFxSwitch",
+        "erEnabled", "compEnabled", "tapeEnabled", "fxTitle", "glide",
+        "glideAlways", "seqSync", "seqSteps", "modAdd", "theme",
+        "filterSubtype", "lfoFree", "lfoMode", "lfoSync", "lfo2Free",
+        "lfo2Mode", "lfo2Sync", "seqRange", "seqRate", "seqDivision"
+    };
+
+    for (auto* key : manualKeys)
+        if (! object->hasProperty(key))
+            object->setProperty(key, juce::String());
+
+    file.replaceWithText(juce::JSON::toString(juce::var(object), false));
+}
+
+void MacroSixEditor::loadControlTooltips()
+{
+    installControlTooltipsTemplate();
+    controlTooltips.clear();
+
+    const auto file = controlTooltipsFile();
+    const auto parsed = juce::JSON::parse(file.loadFileAsString());
+
+    if (auto* object = parsed.getDynamicObject())
+        for (const auto& property : object->getProperties())
+        {
+            const auto key = property.name.toString().trim();
+
+            if (key.isEmpty() || key.startsWithChar('_'))
+                continue;
+
+            const auto value = property.value.toString().trim();
+
+            if (value.isNotEmpty())
+                controlTooltips[key] = value;
+        }
+}
+
+juce::String MacroSixEditor::controlTooltipText(const juce::String& key) const
+{
+    const auto found = controlTooltips.find(key);
+    return found != controlTooltips.end() ? found->second : juce::String();
+}
+
+void MacroSixEditor::registerTooltipKey(juce::Component& component,
+                                        const juce::String& key)
+{
+    if (key.isNotEmpty())
+        component.getProperties().set("tooltipKey", key);
+}
+
+// Shows the text for a control from Documents/KLANG/Tooltips.json (or the
+// optional fallback text) as a themed hover explanation. Native JUCE combo
+// tooltips are cleared so the text never appears twice.
+void MacroSixEditor::registerExplanationAnchor(juce::Component* anchor,
+                                               const juce::String& text,
+                                               std::function<int()> maxWidthProvider,
+                                               const juce::String& tooltipKey)
+{
+    if (anchor == nullptr || hoverExplanationTips == nullptr)
+        return;
+
+    if (text.isEmpty() && tooltipKey.isEmpty())
+        return;
+
+    if (explanationAnchorComponents.count(anchor) != 0)
+        return;
+
+    explanationAnchorComponents.insert(anchor);
+    hoverExplanationTips->addAnchor(
+        anchor,
+        [this, text, tooltipKey]
+        {
+            if (tooltipKey.isNotEmpty())
+            {
+                const auto fromFile = controlTooltipText(tooltipKey);
+
+                if (fromFile.isNotEmpty())
+                    return fromFile;
+            }
+
+            return text;
+        },
+        std::move(maxWidthProvider));
 
     juce::ComboBox* combo = dynamic_cast<juce::ComboBox*>(anchor);
 
@@ -2357,6 +2457,83 @@ void MacroSixEditor::registerExplanationAnchor(juce::Component* anchor,
 
     if (combo != nullptr)
         combo->setTooltip(juce::String());
+
+    if (auto* client = dynamic_cast<juce::SettableTooltipClient*>(anchor))
+        client->setTooltip(juce::String());
+}
+
+void MacroSixEditor::registerDynamicExplanationAnchor(
+    juce::Component* anchor, std::function<juce::String()> textProvider,
+    std::function<int()> maxWidthProvider, const juce::String& tooltipKey)
+{
+    if (anchor == nullptr || hoverExplanationTips == nullptr
+        || explanationAnchorComponents.count(anchor) != 0)
+        return;
+
+    explanationAnchorComponents.insert(anchor);
+    hoverExplanationTips->addAnchor(
+        anchor,
+        [this, textProvider, tooltipKey]
+        {
+            if (tooltipKey.isNotEmpty())
+            {
+                const auto fromFile = controlTooltipText(tooltipKey);
+
+                if (fromFile.isNotEmpty())
+                    return fromFile;
+            }
+
+            return textProvider != nullptr ? textProvider() : juce::String();
+        },
+        std::move(maxWidthProvider));
+
+    juce::ComboBox* combo = dynamic_cast<juce::ComboBox*>(anchor);
+
+    if (combo == nullptr)
+        if (auto* choice = dynamic_cast<MacroSixChoice*>(anchor))
+            combo = dynamic_cast<juce::ComboBox*>(&choice->comboBox());
+
+    if (combo != nullptr)
+        combo->setTooltip(juce::String());
+
+    if (auto* client = dynamic_cast<juce::SettableTooltipClient*>(anchor))
+        client->setTooltip(juce::String());
+}
+
+void MacroSixEditor::registerControlTooltipAnchors()
+{
+    if (hoverExplanationTips == nullptr)
+        return;
+
+    std::function<void(juce::Component&)> walk = [&](juce::Component& component)
+    {
+        const auto key =
+            component.getProperties()["tooltipKey"].toString().trim();
+
+        if (key.isNotEmpty())
+        {
+            juce::String fallback;
+
+            if (auto* combo = dynamic_cast<juce::ComboBox*>(&component))
+                fallback = combo->getTooltip();
+
+            auto* anchor = &component;
+            registerExplanationAnchor(
+                anchor, fallback,
+                [this, anchor]
+                {
+                    const int width = explanationSectionWidthFor(anchor);
+                    return width > 0 ? width : designtokens::columnWidth;
+                },
+                key);
+        }
+
+        for (auto* child : component.getChildren())
+            if (child != nullptr)
+                walk(*child);
+    };
+
+    walk(content);
 }
 
 // Width of the section column containing the component (0 when it sits in
@@ -2722,7 +2899,6 @@ void MacroSixEditor::showPresetMenu()
     if (presetBrowser == nullptr)
     {
         presetBrowser = std::make_unique<BrowserPopup>();
-        presetBrowser->setExplanationTipsEnabled(explanationsEnabled);
         presetBrowser->leftHeaderTitle = "PRESETS";
         presetBrowser->emptyEntryText = "No presets";
         presetBrowser->emptyFolderText = "Empty folder";
@@ -2749,6 +2925,15 @@ void MacroSixEditor::showPresetMenu()
                                                     juce::Point<int> position)
         {
             showPresetFolderContextMenu(folderKey, position);
+        };
+        presetBrowser->onEntryExplanation =
+            [this](const BrowserEntry& entry)
+        {
+            if (juce::isPositiveAndBelow(entry.id,
+                                         (int) presetDescriptions.size()))
+                return presetDescriptions[(size_t) entry.id];
+
+            return juce::String();
         };
         // The base combo never entered its own popup; still clear its flag in
         // case a future JUCE version sets it in showPopup().
@@ -2887,7 +3072,6 @@ void MacroSixEditor::showFilterMenu()
     if (filterBrowser == nullptr)
     {
         filterBrowser = std::make_unique<BrowserPopup>();
-        filterBrowser->setExplanationTipsEnabled(explanationsEnabled);
         filterBrowser->leftHeaderTitle = "FILTERS";
         filterBrowser->emptyEntryText = "No filters";
         filterBrowser->emptyFolderText = "Empty folder";
@@ -2938,7 +3122,6 @@ void MacroSixEditor::showModelMenu()
     if (modelBrowser == nullptr)
     {
         modelBrowser = std::make_unique<BrowserPopup>();
-        modelBrowser->setExplanationTipsEnabled(explanationsEnabled);
         modelBrowser->leftHeaderTitle = "MODELS";
         modelBrowser->emptyEntryText = "No models";
         modelBrowser->emptyFolderText = "Empty folder";
@@ -3012,7 +3195,6 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
     if (choiceBrowser == nullptr)
     {
         choiceBrowser = std::make_unique<BrowserPopup>();
-        choiceBrowser->setExplanationTipsEnabled(explanationsEnabled);
         choiceBrowser->emptyEntryText = "No options";
         choiceBrowser->emptyFolderText = "Empty folder";
         choiceBrowser->openFirstFolderIfUnselected = false;
@@ -3161,7 +3343,6 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
     if (modBrowser == nullptr)
     {
         modBrowser = std::make_unique<BrowserPopup>();
-        modBrowser->setExplanationTipsEnabled(explanationsEnabled);
         modBrowser->emptyEntryText = "No options";
         modBrowser->emptyFolderText = "Empty folder";
         modBrowser->noFolderText = "Select a group";
@@ -3201,7 +3382,6 @@ void MacroSixEditor::showIrMenu()
     if (irBrowser == nullptr)
     {
         irBrowser = std::make_unique<BrowserPopup>();
-        irBrowser->setExplanationTipsEnabled(explanationsEnabled);
         irBrowser->emptyEntryText = "No IRs";
         irBrowser->emptyFolderText = "Empty folder";
         irBrowser->noFolderText = "Select a folder";
@@ -3282,10 +3462,6 @@ void MacroSixEditor::syncPresetSelection()
         if (guiNumbers != numbersMode)
             setNumbersMode(guiNumbers, false);
 
-        setExplanationsEnabled(
-            (bool) processor.apvts.state.getProperty("explanationsOn",
-                                                     explanationsEnabled),
-            false);
     }
 
     if (hostJustRestored || storedPreset != lastPresetProperty)
@@ -3399,6 +3575,8 @@ void MacroSixEditor::setTutorialDocked(bool shouldDock)
 
     if (shouldDock)
     {
+        tutorialPreDockWidth = getWidth();
+        tutorialPreDockHeight = getHeight();
         tutorialDocked = true;
         tutorialOverlay->setAttachedToEditor(true);
 
@@ -3410,7 +3588,59 @@ void MacroSixEditor::setTutorialDocked(bool shouldDock)
         const float scale = contentScale();
         const int extra = juce::jmax(
             280, juce::roundToInt((float) tutorialDockBaseWidth * scale));
-        setSize(getWidth() + extra, getHeight());
+        int targetWidth = getWidth() + extra;
+        int targetHeight = getHeight();
+
+        // Keep the widened editor inside the display's usable area: if the
+        // new docked width would extend past the right/bottom edge, scale the
+        // whole editor down proportionally so both the synth content and the
+        // tutorial section stay visible. Do not rely on isOnDesktop(): hosted
+        // plugin editors can live inside a DAW-owned window while still
+        // reporting valid screen bounds.
+        const auto currentScreen = getScreenBounds();
+
+        if (currentScreen.getWidth() > 0 && currentScreen.getHeight() > 0)
+        {
+            auto& displays = juce::Desktop::getInstance().getDisplays();
+            auto* display =
+                displays.getDisplayForPoint(currentScreen.getCentre());
+
+            if (display == nullptr)
+                display = displays.getDisplayForRect(currentScreen);
+
+            if (display == nullptr)
+                display = displays.getPrimaryDisplay();
+
+            if (display != nullptr)
+            {
+                // Leave room for host window frames/shadows around the editor.
+                const auto area = display->userArea.reduced(16);
+                const int availableWidth =
+                    area.getRight()
+                    - juce::jmax(currentScreen.getX(), area.getX());
+                const int availableHeight =
+                    area.getBottom()
+                    - juce::jmax(currentScreen.getY(), area.getY());
+
+                if (availableWidth > 0 && availableHeight > 0)
+                {
+                    const float fit = juce::jmin(
+                        1.0f,
+                        (float) availableWidth / (float) targetWidth,
+                        (float) availableHeight / (float) targetHeight);
+
+                    if (fit < 0.999f)
+                    {
+                        targetWidth = juce::jmax(
+                            1, (int) std::floor((float) targetWidth * fit));
+                        targetHeight = juce::jmax(
+                            1, (int) std::floor((float) targetHeight * fit));
+                    }
+                }
+            }
+        }
+
+        setSize(targetWidth, targetHeight);
         updateTutorialDockBounds();
         tutorialOverlay->toFront(true);
         return;
@@ -3423,10 +3653,20 @@ void MacroSixEditor::setTutorialDocked(bool shouldDock)
         constrainer->setFixedAspectRatio((double) designtokens::editorWidth
                                          / (double) designtokens::editorHeight);
 
-    const float scale = contentScale();
-    const int newWidth = juce::jmax(
-        900, juce::roundToInt((float) designtokens::editorWidth * scale));
-    setSize(newWidth, getHeight());
+    if (tutorialPreDockWidth > 0 && tutorialPreDockHeight > 0)
+    {
+        setSize(tutorialPreDockWidth, tutorialPreDockHeight);
+    }
+    else
+    {
+        const float scale = contentScale();
+        const int newWidth = juce::jmax(
+            900, juce::roundToInt((float) designtokens::editorWidth * scale));
+        setSize(newWidth, getHeight());
+    }
+
+    tutorialPreDockWidth = 0;
+    tutorialPreDockHeight = 0;
 
     if (tutorialOverlay->isVisible())
         tutorialOverlay->dockToRight(getLocalBounds());
@@ -3508,6 +3748,7 @@ void MacroSixEditor::refreshPresetList()
 {
     const auto previous = selectedPresetFile();
     presetFiles.clear();
+    presetDescriptions.clear();
 
     collectPresetFiles(presetDirectory());
 
@@ -3529,6 +3770,11 @@ void MacroSixEditor::refreshPresetList()
             }
         }
     }
+
+    presetDescriptions.reserve(presetFiles.size());
+
+    for (const auto& preset : presetFiles)
+        presetDescriptions.push_back(readPresetDescription(preset));
 
     presetBox.clear(juce::dontSendNotification);
 
@@ -3590,6 +3836,8 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
     const bool masterFxOpen =
         (bool) processor.apvts.state.getProperty("masterFxOpen", false);
     processor.loadState(state);
+    currentPresetDescription =
+        processor.apvts.state.getProperty("description", "").toString().trim();
     syncModMatrixSlots();
     processor.apvts.state.setProperty("settingsOpen", settingsOpen, nullptr);
     processor.apvts.state.setProperty("masterFxOpen", masterFxOpen, nullptr);
@@ -3666,9 +3914,36 @@ bool MacroSixEditor::loadPreset(const juce::File& file)
     return true;
 }
 
+juce::String MacroSixEditor::readPresetDescription(
+    const juce::File& file) const
+{
+    if (! file.existsAsFile())
+        return {};
+
+    auto xml = parsePresetXmlFile(file);
+
+    if (xml == nullptr)
+        return {};
+
+    return xml->getStringAttribute("description").trim();
+}
+
 void MacroSixEditor::writePreset(const juce::File& file)
 {
+    writePreset(file, currentPresetDescription);
+}
+
+void MacroSixEditor::writePreset(const juce::File& file,
+                                 const juce::String& description)
+{
     auto state = processor.apvts.copyState();
+    const auto cleanDescription = description.trim();
+
+    if (cleanDescription.isNotEmpty())
+        state.setProperty("description", cleanDescription, nullptr);
+    else
+        state.removeProperty("description", nullptr);
+
     state.setProperty("ladderOrder", 2, nullptr);
     state.setProperty("lfoShapeOrder", 2, nullptr);
     state.setProperty("envModeOrder", 3, nullptr);
@@ -3705,6 +3980,14 @@ void MacroSixEditor::writePreset(const juce::File& file)
 
     const auto presetName = presetKey(file);
     processor.apvts.state.setProperty("preset", presetName, nullptr);
+
+    if (cleanDescription.isNotEmpty())
+        processor.apvts.state.setProperty("description", cleanDescription,
+                                          nullptr);
+    else
+        processor.apvts.state.removeProperty("description", nullptr);
+
+    currentPresetDescription = cleanDescription;
     lastPresetProperty = presetName;
     rememberLoadedPresetFile(file);
 
@@ -3718,17 +4001,20 @@ void MacroSixEditor::writePreset(const juce::File& file)
         }
 }
 
-void MacroSixEditor::showSavePresetDialog()
+void MacroSixEditor::showSavePresetDialog(bool saveAs)
 {
     const auto selected = selectedPresetFile();
-    const auto initial = selected.existsAsFile()
-                             ? selected.getFileNameWithoutExtension() + " Copy"
-                             : juce::String("Preset");
-    const auto folders = collectPresetFolderOptions();
-    auto initialFolder = selected.existsAsFile()
-                             ? presetFolderKeyFor(selected)
+    const bool hasSelected = selected.existsAsFile();
+    const bool saveAsMode = saveAs || ! hasSelected;
+    const auto initial = saveAsMode
+                             ? (hasSelected
+                                    ? selected.getFileNameWithoutExtension()
+                                          + " Copy"
+                                    : juce::String("Preset"))
                              : juce::String();
-
+    const auto folders = collectPresetFolderOptions();
+    auto initialFolder = hasSelected ? presetFolderKeyFor(selected)
+                                     : juce::String();
     bool folderFound = false;
 
     for (const auto& option : folders)
@@ -3742,6 +4028,10 @@ void MacroSixEditor::showSavePresetDialog()
     if (! folderFound)
         initialFolder.clear();
 
+    const auto initialDescription =
+        hasSelected ? readPresetDescription(selected)
+                    : currentPresetDescription;
+
     if (presetDialog == nullptr)
     {
         presetDialog = std::make_unique<PresetNameDialog>();
@@ -3753,26 +4043,53 @@ void MacroSixEditor::showSavePresetDialog()
     }
 
     presetDialog->setBounds(overlayAreaBounds());
-    presetDialog->configure("Save Preset as:", {}, initial, "Save",
-                            &folders, initialFolder);
+
+    if (saveAsMode)
+    {
+        presetDialog->configure("Save Preset as:", {}, initial, "Save",
+                                &folders, initialFolder, true,
+                                initialDescription);
+    }
+    else
+    {
+        auto display = presetKey(selected);
+
+        if (display.endsWithIgnoreCase(".xml"))
+            display = display.dropLastCharacters(4);
+
+        presetDialog->configure("Save Preset:", display, {}, "Save",
+                                nullptr, {}, true, initialDescription);
+    }
+
     presetDialog->onCancel = [this]
     {
         if (presetDialog != nullptr)
             presetDialog->setVisible(false);
     };
-    presetDialog->onAccept = [this](const juce::String& raw,
-                                    const juce::String& folderKey)
+    presetDialog->onAccept = [this, saveAsMode, selected](
+                                 const juce::String& raw,
+                                 const juce::String& folderKey,
+                                 const juce::String& description)
     {
         if (presetDialog != nullptr)
             presetDialog->setVisible(false);
+
+        if (! saveAsMode)
+        {
+            if (selected.existsAsFile())
+                writePreset(selected, description);
+
+            return;
+        }
 
         const auto name = sanitizePresetFileName(raw);
 
         if (name.isEmpty())
             return;
 
-        const auto file = presetFolderFor(folderKey).getChildFile(name + ".xml");
-        writePreset(file);
+        const auto file =
+            presetFolderFor(folderKey).getChildFile(name + ".xml");
+        writePreset(file, description);
     };
 
     presetDialog->setVisible(true);
@@ -4106,6 +4423,7 @@ void MacroSixEditor::showPresetDialog(const juce::String& title,
             presetDialog->setVisible(false);
     };
     presetDialog->onAccept = [this, onAccept](const juce::String& value,
+                                               const juce::String&,
                                                const juce::String&)
     {
         if (presetDialog != nullptr)
@@ -4493,7 +4811,6 @@ void MacroSixEditor::loadGuiState()
     apply("theme");
     apply("numbersMode");
     apply("monitorOn");
-    apply("explanationsOn");
 
     for (int i = 0; i < polytheme::themeCount(); ++i)
     {
@@ -4535,7 +4852,6 @@ void MacroSixEditor::saveGuiState()
     root->setProperty("theme", currentTheme);
     root->setProperty("numbersMode", numbersMode);
     root->setProperty("monitorOn", monitorOn);
-    root->setProperty("explanationsOn", explanationsEnabled);
 
     auto read = [this](const juce::String& key, double fallback)
     {
@@ -5308,9 +5624,17 @@ void MacroSixEditor::resized()
 
     // Header controls share one row, vertically centred in the 64 px title
     // bar: 18 px above and 18 px below a 28 px control.
-    // 4 px of clear space between the title glyphs and the subtitle.
-    titleLabel.setBounds(18, 11, 220, 30);
-    subtitleLabel.setBounds(20, 40, 225, 14);
+    // 4 px of clear space between the title glyphs and the subtitle. The
+    // clickable theme labels stay tight around their text so a click or
+    // double click to the right reaches the empty title bar instead.
+    const int titleWidth = juce::jmax(
+        1, juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+               titleLabel.getFont(), titleLabel.getText())) + 4);
+    const int subtitleWidth = juce::jmax(
+        1, juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+               subtitleLabel.getFont(), subtitleLabel.getText())) + 4);
+    titleLabel.setBounds(18, 11, titleWidth, 30);
+    subtitleLabel.setBounds(20, 40, subtitleWidth, 14);
 
     // No caption: the slider sits at the same height as the header buttons.
     masterTitle.setVisible(false);

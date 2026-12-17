@@ -75,7 +75,7 @@ preset:
 | **MONITOR (GPU)** | CRT look for the whole page: global switch (always labelled **On**), per-theme **CURVATURE**, **SCANLINES** and **GLOW**. |
 | **Load / Save / Reset Theme** | Load a theme XML into the selected slot (it becomes the slot's saved default), save the selected slot as `<SlotName>.xml` in `Documents/KLANG/Themes`, or restore the slot's saved default (loaded theme, else built-in factory default). |
 | **VALUE LABELS** | Switch value popups between **Hidden** and **While Dragging**. |
-| **PRESET FOLDER** | **Rescan Folder** refreshes the preset list; **Open Folder** reveals the current preset in `Documents/KLANG/Presets`. |
+| **USER FOLDER** | **Rescan Folder** refreshes presets, tooltip texts, tutorials and UI/theme style from `Documents/KLANG`; **Open Folder** opens the user folder `Documents/KLANG` (Presets, Tutorials, Themes, ui). |
 | **Footer** | Version, project link, open-source credits and **Close** for the overlay. |
 
 ### Theme Slots
@@ -147,13 +147,14 @@ theme and are greyed out while the monitor is off.
 ### Other Overlay Options
 
 **VALUE LABELS** switches between **Hidden** and **While Dragging** value
-popups for the knobs and sliders. **PRESET FOLDER** provides **Rescan Folder**
-and **Open Folder** for the bank in `Documents/KLANG/Presets`; Rescan Folder
-also reloads the currently selected preset if its XML file changed and
+popups for the knobs and sliders. **USER FOLDER** provides **Rescan Folder**
+and **Open Folder** for the user folder `Documents/KLANG` (which holds
+`Presets`, `Tutorials`, `Themes` and `ui`). Rescan Folder reloads
+`Documents/KLANG/Tooltips.json`, the UI/theme state from `ui/`, refreshes the
+preset list, reloads the currently selected preset if its XML file changed and
 refreshes a visible tutorial from `Documents/KLANG/Tutorials` (text and
-images), so live-data edits do not need a plugin rebuild. Open Folder
-reveals the currently selected preset in the file manager (or opens the
-`Presets` folder itself when no preset is selected).
+images), so live-data edits do not need a plugin rebuild. Open Folder opens
+the `Documents/KLANG` folder itself in the file manager.
 
 ### Dropdowns and Hover Feedback
 
@@ -193,10 +194,17 @@ both ends and are disabled when there are fewer than two presets. The
 **Undo** / **Redo** buttons next to the preset controls undo and redo
 parameter edits.
 
+Clicking directly on the **KLANG** title or subtitle switches the theme;
+double-clicking the empty title-bar space to the right of the text toggles
+the fullscreen/maximized editor size.
+
 ### Tutorial presets and the floating tutorial window
 
 A preset can carry a Markdown tutorial reference in its XML root
-(`tutorial="Compressor-Tutorial.md"`). Loading such a preset opens the
+(`tutorial="Master-FX-Chain-Tutorial.md"`). The **Tutorial** preset folder
+holds the numbered tutorial series; part 1 is `1 MasterFX Lab` (overview of
+the Master FX Chain, `Master-FX-Chain-Tutorial.md`). Loading such a preset
+opens the
 tutorial in a floating window over the editor, initially docked near the right
 edge with a small margin at the top, right and bottom so the window reads as
 movable/resizable. The window is separate from the modal overlays
@@ -206,9 +214,10 @@ directions) to resize it. Double-click the title bar to minimize the window to
 its title bar; double-click again restores the previous height. The **Dock**
 button next to **X** docks the tutorial beside the synth: the plugin window
 widens to the right by a tutorial section and the overlay fills that section
-as a fixed panel (no dragging/resizing while docked); the button becomes
-**Undock** and restores the original plugin window width and floating
-tutorial. The **X** button hides it; loading another preset also closes it.
+as a fixed panel (no dragging/resizing while docked). If the widened window
+would extend past the display's usable area, the whole editor scales down
+proportionally so it stays on screen. The button becomes **Undock** and
+restores the original plugin window size and floating tutorial. The **X** button hides it; loading another preset also closes it.
 Loading the tutorial
 preset again always opens the window fresh: docked right, full height,
 expanded and scrolled to the top (the window does not carry its previous
@@ -225,7 +234,10 @@ files keep a valid neutral grey default palette for previews and external
 viewers, and the tutorial maps their sentinel greys to the active theme roles
 so they recolour when the theme changes, while bitmap images stay neutral
 grey. Click an image to open an
-enlarged view over the editor; click again or press `Esc` to close it. Factory
+enlarged view over the editor; the image caption appears below the graphic in
+an opaque themed panel (15 pt dialog text, up to 3 lines), and the close hint
+sits in its own opaque 13 pt strip at the bottom; a click or `Esc` closes the
+view. Factory
 tutorials are embedded
 in the plugin and copied to `Documents/KLANG/Tutorials` when missing;
 existing files there take priority, so editing Markdown text or images in
@@ -233,11 +245,30 @@ existing files there take priority, so editing Markdown text or images in
 plugin) updates the window without rebuilding the plugin. Relative image
 paths are resolved next to the document.
 
+### Preset descriptions and tooltip texts
+
+A preset can carry a description in its XML root (`description="..."`).
+Hovering a preset in the browser (or the closed preset dropdown) shows it as
+a tooltip card. Tooltip explanations are always on. To edit it, open **Save**
+(for the current preset) or **Save As**; both dialogs include a
+**DESCRIPTION** field prefilled with the current text so it can be kept or
+changed before saving.
+
+Per-control tooltips come from `Documents/KLANG/Tooltips.json`. It is created
+as a template on first start and maps control/parameter IDs (for example
+`cutoff`, `shape`, `timbre`, `masterFxSwitch`, `save`) to text; keys starting
+with `_` are ignored. Only non-empty entries show a tooltip. Edit the file and
+press **Rescan Folder** (Settings → **USER FOLDER**) or reopen the plugin to
+reload it without rebuilding.
+
 ### Saving presets
 
-- **Save** overwrites the currently selected preset file without asking. If
-  no preset is selected, it opens **Save As** instead.
-- **Save As** asks for a **FOLDER** and a **NAME**. **New...** adds a
+- **Save** opens the save dialog for the currently selected preset with a
+  **DESCRIPTION** field prefilled with its current description; leave it as is
+  or edit it before confirming. If no preset is selected, it opens **Save As**
+  instead.
+- **Save As** asks for a **FOLDER**, a **NAME** and a **DESCRIPTION**
+  (prefilled with the current preset's description, if any). **New...** adds a
   subfolder below the selected folder; the folder is created when the preset
   is saved. The name starts as `<current name> Copy` (or `Preset`). `Enter`
   accepts, `Esc` cancels.
@@ -1941,9 +1972,10 @@ processed. A stage that is switched off is skipped entirely (the IR stage is
 also skipped while its Mix is `0`), no matter what its knobs say. All
 parameters remain stored with the preset and automatable while bypassed.
 
-The IR selector in the overlay offers four embedded early-reflection IRs:
-**Medium Tiled**, **Small Wooden**, **Studio A** and **Studio B** (default) —
-use the **<** / **>** buttons next to the dropdown to step through them
+The IR selector in the overlay offers five embedded room/early-reflection IRs
+(alphabetically): **Small Tiled**, **Small Wooden**, **Studio A**,
+**Studio B** (default) and **Studio C** - use the **<** / **>** buttons next
+to the dropdown to step through them
 quickly; see [Early Reflections IR](#Early%20Reflections%20IR) for their
 character and use. The selection is stored with the preset and host state and
 exposed as the global host parameter `IR Model`. For the tape Wow/Flutter,
@@ -1968,21 +2000,22 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 
 ### Early Reflections IR
 
-> **What:** Stereo convolution with one of four embedded studio
-> early-reflections impulse responses. Each capture is trimmed to the first
-> `565 ms`, faded to zero at the end and normalised to unit energy per channel,
-> so switching IRs keeps the dry/wet balance consistent. Changing the IR
-> crossfades smoothly; the selection is saved with the preset and host state
-> and available as the global host parameter `IR Model`.
+> **What:** Stereo convolution with one of five embedded early-reflection +
+> room impulse responses (Bricasti M7 room presets). Each capture is trimmed
+> to the first `565 ms`, faded to zero at the end and normalised to unit energy
+> per channel, so switching IRs keeps the dry/wet balance consistent. Changing
+> the IR crossfades smoothly; the selection is saved with the preset and host
+> state and available as the global host parameter `IR Model`.
 >
 > **Characters and uses:**
 >
 > | IR | Character | Use |
 > |---|---|---|
-> | **Studio B** (default) | Dry, neutral and tight; close-room with little colour | Standard/all-round: subtle glue and space for any sound, tight basses and drums |
-> | **Studio A** | Open, natural and airier than Studio B | Pads and leads that need more room and a wider image |
-> | **Small Wooden** | Woody, tight, slightly nasal/boxy | Vintage/lo-fi synth sounds, plucks and percussive clicks |
-> | **Medium Tiled** | Brighter, reflective early reflections | Snare and claps, noise layers, rhythmic stabs and short arps |
+> | **Small Tiled** | Short, tight and bright; reflective small tiled room | Snare, claps, plucks, rhythmic stabs and short arps |
+> | **Small Wooden** | Woody, warm and compact | Vintage/lo-fi synth sounds, plucks and percussive clicks |
+> | **Studio A** | Open, balanced medium room with a natural room tail | Pads and leads that need more room and a wider image |
+> | **Studio B** (default) | Dry, neutral and tight; close-room with a little space | Standard/all-round: subtle glue and space for any sound, tight basses and drums |
+> | **Studio C** | Shorter, darker and softer; intimate room | Tight drums, vocals and focused sounds that should not get bright |
 >
 > **Effect:** Adds depth, room reflection and stereo width without the long
 > tail of a reverb. `IR Mix` is an equal-power dry/wet crossfade capped at
@@ -2000,10 +2033,12 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 >   Cut `80–120 Hz`.
 > - **Studio A (pads/leads):** Mix `15–25 %`, Pre-Delay `20–35 ms`, Low Cut
 >   `100–200 Hz`.
-> - **Small Wooden (vintage/lo-fi, plucks):** Mix `15–25 %`, Pre-Delay
->   `10–25 ms`, Low Cut `120–300 Hz`.
-> - **Medium Tiled (snare, noise, stabs):** Mix `12–22 %`, Pre-Delay
->   `15–30 ms`, Low Cut `120–250 Hz`.
+> - **Small Wooden (vintage/lo-fi, plucks):** Mix `15-25 %`, Pre-Delay
+>   `10-25 ms`, Low Cut `120-300 Hz`.
+> - **Small Tiled (snare, noise, stabs):** Mix `12-22 %`, Pre-Delay
+>   `15-30 ms`, Low Cut `120-250 Hz`.
+> - **Studio C (tight, dark):** Mix `12-25 %`, Pre-Delay `10-25 ms`, Low Cut
+>   `80-200 Hz`.
 > - **Bass-friendly room:** keep Low Cut `30–60 Hz` and Mix below `15 %` so
 >   sub-bass stays dry and solid.
 > - **Lo-fi/thin wash:** Low Cut `250–600 Hz` and Mix `25–40 %`.
@@ -2029,12 +2064,11 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > release `601 ms`, makeup `+1.1 dB`. Side: threshold `-20.3 dB`, ratio
 > `3.0`, attack `15.8 ms`, release `805 ms`, makeup `0 dB`.
 >
-> **Beginner walkthrough:** Load the factory preset
-> `Tutorial/Compressor Lab` and follow the step-by-step
-> [Compressor Tutorial](Compressor-Tutorial.md): first the MID controls
-> (threshold, ratio, attack, release, makeup) to set the centre, then the
-> SIDE controls (with Side Ratio `1` as the neutral starting point) to hear
-> how mid/side processing shapes and widens the stereo image in the FX chain.
+> **Beginner walkthrough:** Load the factory preset `Tutorial/1 MasterFX Lab`
+> and follow the step-by-step
+> [Master FX Chain Tutorial](Master-FX-Chain-Tutorial.md) to hear how the
+> Early Reflections, the M/S compressor and Tape shape a mono source; a
+> dedicated compressor walkthrough follows later in the tutorial series.
 >
 > **Use:** Glue and density on the bus, controlling peaks before tape,
 > shaping stereo width: more mid compression / less side compression opens the
@@ -2108,7 +2142,7 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 | Dry and honest | Master FX off, or all stages on with IR Mix `0`, Tape Saturation `0`, Comp ratio `1` |
 | Glue + depth without obvious effect | Amp `1.0`, Studio B, IR `8 %`, pre-delay `18 ms`, low cut `80 Hz`, comp defaults, tape defaults |
 | Wide and open | Studio A, Mid threshold `-18`, Side threshold `-24`, Side makeup `+1 dB`, IR `20 %` |
-| Snare/clap or rhythmic stabs | Medium Tiled, IR `15–22 %`, pre-delay `15–25 ms`, low cut `150 Hz` |
+| Snare/clap or rhythmic stabs | Small Tiled, IR `15-22 %`, pre-delay `15-25 ms`, low cut `150 Hz` |
 | Vintage/lo-fi plucks | Small Wooden, IR `15–25 %`, pre-delay `10–20 ms`, low cut `200 Hz` |
 | Old tape / lo-fi | Speed `15 IPS`, Saturation `0.65`, Bias `0.62`, Wow `0.2`, Flutter `0.2`, Variance `0.3` |
 | Drifting ambient | Studio A, Wow `0.25`, Variance `0.4`, Drift `0.3`, Wow sync on, IR `30 %`, slow comp attack |

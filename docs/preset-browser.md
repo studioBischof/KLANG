@@ -164,9 +164,8 @@ Atari und Video folgen automatisch.
 - **New...** blendet eine kleine Zeile zum Anlegen eines neuen Unterordners
   ein; der Ordner wird beim Speichern angelegt. Namenskonflikte werden mit
   relativem Pfad abgefragt.
-- **Open Folder** im Settings-Overlay öffnet den Explorer direkt beim aktuellen
-  Preset (Datei markiert) und fällt auf den Preset-Bank-Root zurück, wenn kein
-  Preset ausgewählt ist.
+- **Open Folder** im Settings-Overlay (Abschnitt **USER FOLDER**) öffnet den
+  User-Ordner `Documents/KLANG` mit Presets, Tutorials, Themes und ui.
 
 ## Erweiterungen
 

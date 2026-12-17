@@ -93,6 +93,8 @@ public:
         const int padY = juce::jmax(3, juce::roundToInt(6.0f * scale));
 
         juce::AttributedString attributed;
+        attributed.setWordWrap(juce::AttributedString::byWord);
+        attributed.setJustification(juce::Justification::topLeft);
         attributed.append(tipText, font);
 
         juce::TextLayout layout;
@@ -118,10 +120,18 @@ public:
         g.setColour(outline);
         g.drawRect(box, 1);
 
-        g.setFont(tipFont());
-        g.setColour(roles::textPrimary());
-        g.drawText(text, box.reduced(paddingX(), paddingY()),
-                   juce::Justification::topLeft, true);
+        const auto textArea = box.reduced(paddingX(), paddingY());
+        const auto font = tipFont();
+        juce::AttributedString attributed;
+        attributed.setWordWrap(juce::AttributedString::byWord);
+        attributed.setJustification(juce::Justification::topLeft);
+        attributed.append(text, font, roles::textPrimary());
+
+        juce::TextLayout layout;
+        layout.createLayout(attributed,
+                            (float) juce::jmax(20, textArea.getWidth()),
+                            (float) juce::jmax(1, textArea.getHeight()));
+        layout.draw(g, textArea.toFloat());
     }
 
 private:

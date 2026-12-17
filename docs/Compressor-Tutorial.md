@@ -1,35 +1,43 @@
 # Compressor Lab Tutorial
 
 You have loaded the **Compressor Lab** preset and this window is your guide.
-Everything is set up: the sound source is running, only the compressor is
-active, and the knobs start in a neutral position. Work through the steps in
-order and listen after each move.
+Everything is set up: the sound source is running, the **Early Reflections
+(ER)** stage and the compressor are active, and the compressor knobs start in
+a neutral position. Work through the steps in order and listen after each
+move.
 
-This preset is stereo: two slightly detuned oscillator voices are spread left
-and right. That gives us a **Mid** (centre) and a **Side** (stereo difference)
-component to work with.
+This preset starts as a **mono** sound: a single sawtooth oscillator sits in
+the centre. The **Early Reflections** stage turns it into stereo: it adds
+short reflections that arrive differently on the left and right. That gives
+us a **Mid** (centre) and a clearly audible **Side** (stereo difference)
+component to work with - the stereo width comes from the FX chain itself,
+not from a detuned stereo oscillator.
+
+The chain is **Mono oscillator -> Early Reflections (wide stereo) -> M/S
+Compressor -> Tape -> Master**. That is the idea behind this FX chain: create
+a stereo image from a mono source with the early reflections, then use the
+compressor's mid/side section to keep the centre under control and push the
+stereo width further.
 
 The tutorial has two halves. First you set up the **MID** half of the
 compressor - the centre of the sound. Then you use the **SIDE** half to shape
 and widen the stereo image, which is the main point of this exercise.
 
-The floating window can be dragged by its title bar, resized from any edge or
-corner, minimized with a double-click on the title bar, and closed with **X**.
-Click **Dock** in the title bar to attach the tutorial beside the synth: the
-plugin window widens to the right by a tutorial section and the button turns
-into **Undock** to detach it again. Click an image in this tutorial to enlarge
-it; click again or press Esc to close the enlarged view. Reopening the preset
-brings the window back to the right edge, expanded and scrolled to the top.
+Two gestures make the precise settings easier: hold **Shift** while dragging a
+knob or slider for fine adjustment. The same works with the **right mouse
+button**: press and hold it (or drag with it) to see the current value and
+fine-tune the control as well.
 
 ## Before the first step
 
 1. Start playback in your DAW (press **Play** on the transport). The
    preset's internal sequencer plays a repeated phrase of four equal short
    notes, each with a loud attack and a quieter sustain. You do not need to
-   press a key. (In the standalone version the phrase starts as soon as the
-   preset is loaded.)
+   press a key.
 2. Click **FX:** in the title bar to open the **MASTER FX CHAIN** overlay.
-   Only **COMP** is active; ER and Tape are off.
+   **ER** (Studio A, Mix `50 %`) and **COMP** are active; **Tape** is off.
+   ER is what creates the stereo side signal from the mono oscillator, so
+   leave it on for the whole tutorial.
 3. Keep the listening level comfortable and watch the level meter at the top
    right. Clicking the word **COMP** switches the compressor on and off at any
    time - that is your A/B reference.
@@ -93,11 +101,11 @@ is normal for this feedback compressor, not a problem with your ears.
 
 When done, set **Mid Thresh** back to `-20 dB` and **Mid Ratio** to `4`.
 
-![Compressor transfer curve: 1:1 below the threshold, folded by the ratio above the threshold](compressor-transfer.svg)
+The diagram below shows what you just heard: below the threshold the signal
+stays on the straight 1:1 line; above it the curve bends down according to
+the ratio.
 
-The diagram shows what you just heard: below the threshold the signal stays
-on the straight 1:1 line; above it the curve bends down according to the
-ratio.
+![Compressor transfer curve: 1:1 below the threshold, folded by the ratio above the threshold](compressor-transfer.svg)
 
 ### Step 4 - How fast does it react? Attack
 
@@ -180,9 +188,11 @@ compressor to shape the stereo image through the FX chain.
 >
 > The **MID** controls shape the centre; the **SIDE** controls shape the
 > stereo difference only. The side half only works if there is already some
-> stereo information to work on - in this preset that comes from the detuned
-> unison pair spread left and right. A mono signal has no side component at
-> all (`L - R = 0`).
+> stereo information to work on. In this preset that stereo information comes
+> from the **Early Reflections** stage: the direct mono signal stays in the
+> centre (Mid), while the reflections differ left/right and form the Side
+> component. A dry mono signal alone has no side component at all
+> (`L - R = 0`) - switch ER off in the FX overlay to hear the width collapse.
 
 With **Side Ratio** at `1` the side compressor does nothing: threshold,
 attack and release have no effect, and with **Side Makeup** at `0 dB` the
@@ -199,8 +209,8 @@ Listen to the stereo width, not the loudness of the centre:
 
 - **`0 dB`:** the natural, neutral width of the preset.
 - **`+3 dB`:** slightly more air around the sound.
-- **`+6 dB`:** clearly wider and more open - the detuned pair spreads out
-  further to the left and right.
+- **`+6 dB`:** clearly wider and more open - the early-reflection stereo
+  spread opens up further to the left and right.
 - **`+12 dB`:** extremely wide, almost hollow or phasey at the sides. Useful
   as an effect, too much for a natural sound.
 
@@ -215,20 +225,23 @@ Set **Side Makeup** back to `0 dB` for the next step.
 ### Step 8 - Shape the side: Side Threshold and Side Ratio
 
 Turn **Side Ratio** from `1` to `4`. Nothing changes yet until the side
-signal crosses **Side Thresh**. The side signal peaks around `-20 dB`, so
-with **Side Thresh** at `0 dB` the side compressor still has nothing to do.
+signal crosses **Side Thresh**. The side signal peaks around `-13 dB` in this
+preset, so with **Side Thresh** at `0 dB` the side compressor still has
+nothing to do.
 
 Slowly drag **Side Thresh** down while listening to the width:
 
-`0 dB → -12 dB → -20 dB → -24 dB → -30 dB`
+`0 dB → -8 dB → -14 dB → -20 dB → -24 dB`
 
 What you are hearing:
 
-- `0` to `-20 dB`: still untouched, the width stays natural.
-- `-24 dB`: the loudest side peaks are turned down. The stereo image narrows
-  slightly and the outer edges of the sound feel more controlled.
-- `-30 dB`: the side is compressed clearly; the left/right difference shrinks
-  audibly and the sound moves towards the centre.
+- `0` to `-8 dB`: still untouched, the width stays huge and wide.
+- `-14 dB`: the loudest side peaks start being turned down; the stereo image
+  narrows slightly and the outer edges feel more controlled.
+- `-20 dB`: the side is compressed clearly; the left/right difference shrinks
+  and the sound becomes noticeably more centred.
+- `-24 dB`: strongly controlled width - the sides are still present but sit
+  clearly inside the centre.
 
 > The **SIDE** half works just like the MID half - threshold, ratio, attack
 > and release shape the dynamics of the **side** signal instead of the
@@ -287,10 +300,11 @@ again.
 ## If something is not working
 
 - **No sound:** the internal sequencer follows the host transport. Press
-  **Play** on the transport; in the standalone version it runs directly.
-- **Side controls do not change the width:** check that **Side Makeup** is
-  not at `0 dB`, and that for **Side Thresh**, **Side Attack** and **Side
-  Release** to have an effect **Side Ratio** must be above `1`.
+  **Play** on the transport.
+- **Side controls do not change the width:** check that **ER** is on (it
+  supplies the side signal from the mono source) and that **Side Makeup** is
+  not at `0 dB`; for **Side Thresh**, **Side Attack** and **Side Release**
+  to have an effect **Side Ratio** must be above `1`.
 - **Values are mixed up:** reload `Tutorial/Compressor Lab` from the
   **Tutorial** folder.
 - **Tutorial window hidden:** reopen the preset, or switch to another preset

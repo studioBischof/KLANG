@@ -34,7 +34,9 @@ using namespace polyui;
 #include <array>
 #include <cmath>
 #include <functional>
+#include <map>
 #include <memory>
+#include <set>
 #include <vector>
 
 // Chevron between the master FX chain stages. Painted rather than set as a
@@ -142,11 +144,22 @@ private:
 #endif
     void setNumbersMode(int mode, bool saveToState);
     void applyNumbersMode();
-    void setExplanationsEnabled(bool enabled, bool saveToState);
     void registerExplanationAnchor(juce::Component* anchor,
                                    const juce::String& text,
-                                   std::function<int()> maxWidthProvider = {});
+                                   std::function<int()> maxWidthProvider = {},
+                                   const juce::String& tooltipKey = {});
+    void registerDynamicExplanationAnchor(
+        juce::Component* anchor, std::function<juce::String()> textProvider,
+        std::function<int()> maxWidthProvider = {},
+        const juce::String& tooltipKey = {});
+    void registerControlTooltipAnchors();
+    void registerTooltipKey(juce::Component& component,
+                            const juce::String& key);
     int explanationSectionWidthFor(juce::Component* component);
+    juce::File controlTooltipsFile() const;
+    void loadControlTooltips();
+    void installControlTooltipsTemplate();
+    juce::String controlTooltipText(const juce::String& key) const;
 
     juce::File presetDirectory() const;
     juce::File presetFolderFor(const juce::String& folderKey) const;
@@ -186,7 +199,9 @@ private:
     void applyPresetLoad(const juce::File& file, const juce::ValueTree& state,
                          int theme);
     void writePreset(const juce::File& file);
-    void showSavePresetDialog();
+    void writePreset(const juce::File& file, const juce::String& description);
+    void showSavePresetDialog(bool saveAs);
+    juce::String readPresetDescription(const juce::File& file) const;
     void showPresetContextMenu(int presetId, juce::Point<int> screenPosition);
     void showRenamePresetDialog(const juce::File& file);
     void renamePresetFile(const juce::File& file, const juce::File& target);
@@ -224,7 +239,6 @@ private:
     LogoLabel subtitleLabel;
     int currentTheme = 0;
     int numbersMode = 1;
-    bool explanationsEnabled = true;
     bool monitorOn = true;
     bool monitorGpu = true; // internal: false after GL fallback
     double gpuStartedAt = 0.0;
@@ -234,6 +248,10 @@ private:
     bool guiStateDirty = false;
     bool hostStateSeen = false;
     juce::String lastPresetProperty;
+    juce::String currentPresetDescription;
+    std::vector<juce::String> presetDescriptions;
+    std::map<juce::String, juce::String> controlTooltips;
+    std::set<juce::Component*> explanationAnchorComponents;
     juce::String lastLoadedPresetPath;
     juce::int64 lastLoadedPresetMtime = 0;
     juce::int64 lastLoadedPresetSize = -1;
@@ -358,6 +376,8 @@ private:
     std::unique_ptr<TutorialOverlay> tutorialOverlay;
     std::unique_ptr<TutorialImageViewer> tutorialImageViewer;
     bool tutorialDocked = false;
+    int tutorialPreDockWidth = 0;
+    int tutorialPreDockHeight = 0;
     static constexpr int tutorialDockBaseWidth = 390;
     std::unique_ptr<juce::Component> scope;
     std::unique_ptr<juce::Component> levelMeter;

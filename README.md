@@ -10,7 +10,7 @@ KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
 live behind one oscillator interface; the MACRO OSC section switches between
 them.
 
-- **Status:** 1.5.3
+- **Status:** 1.5.4
 - **VST3 code:** `Klng` — CID `ABCDEF019182FAEB426A726E4B6C6E67`
 - **Bundle ID:** `com.studiobischof.klang`
 - **Data folder:** `Documents/KLANG` (presets, UI layouts, GUI state)
@@ -19,7 +19,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.5.3** — [`KLANG-1.5.3-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
+Latest release: **KLANG 1.5.4** — [`KLANG-1.5.4-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -37,9 +37,10 @@ data is never overwritten.
   12 dB/oct). Both are modulation-matrix destinations (`Osc/Noise`,
   `Osc/Noise Filter`) and CLAP polyphonic host parameters (`noiseLevel`,
   `noiseTilt`).
-- **Master FX chain:** convolution IR with four selectable early-reflection
-  presets (Medium Tiled, Small Wooden, Studio A, Studio B; pre-delay, low cut,
-  mix), mid/side compressor (separate mid/side threshold, ratio,
+- **Master FX chain:** convolution IR with five selectable early-reflection /
+  room presets (Small Tiled, Small Wooden, Studio A, Studio B, Studio C;
+  pre-delay, low cut, mix), mid/side compressor (separate mid/side threshold,
+  ratio,
   attack, release and makeup), and a tape stage (drive, saturation, bias,
   in/out gain, wow/flutter with
   sync, IPS 15/30). Dedicated overlay, per-stage toggles in the title bar and
@@ -78,7 +79,7 @@ data is never overwritten.
 - Preset and folder context menu (right-click): **Rename**, **Show in
   Explorer** and **Delete** (with confirmation, into the system trash).
   **Save As** selects the target folder above the name and can create new
-  folders; **Open Folder** in Settings reveals the current preset.
+  folders; **Open Folder** in Settings opens the user folder `Documents/KLANG`.
 - Themes: **Dark** (default), **Terminal**, **Atari**, **Inverse**;
   experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`. Per-theme
   highlight/background colours via an HSB picker (including a

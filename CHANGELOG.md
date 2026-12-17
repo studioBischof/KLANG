@@ -1,12 +1,63 @@
 # Changelog
 
+## 1.5.4 - 2026-12-17
+
+### Features
+
+- **Early Reflections IR bank refreshed:** five embedded IRs, sorted
+  alphabetically in the dropdown: **Small Tiled**, **Small Wooden**,
+  **Studio A**, **Studio B** (default) and **Studio C**. Studio A,
+  Small Wooden, Small Tiled and Studio C are new 96 kHz / 24-bit early
+  reflection + room captures trimmed/normalised like Studio B; Medium Tiled
+  was removed. Existing Small Wooden/Studio A/Studio B `irModel` indices stay
+  compatible.
+- **Tutorial series part 1 - Master FX Chain overview:** new preset
+  `Tutorial/1 MasterFX Lab` and `Master-FX-Chain-Tutorial.md` explain the
+  Master FX Chain on a short mono source with all effects initially off:
+  bring in Early Reflections for stereo width, the M/S compressor for centre
+  punch and controlled sides, and Tape for saturation one stage at a time.
+- **Tooltip explanations are always on:** the **TOOLTIP EXPLANATIONS** on/off
+  row has been removed from Settings; existing `explanationsOn=false` values
+  are ignored. The Settings panel shrinks to its content again.
+- **USER FOLDER section:** the old **PRESET FOLDER** section is now
+  **USER FOLDER**; **Open Folder** opens `Documents/KLANG` itself, and
+  **Rescan Folder** rescans all user-folder content (presets, tooltip texts,
+  tutorials, UI/theme state).
+- **Preset descriptions:** presets can store a description in their XML root
+  (`description="..."`); hovering a preset in the browser or the closed
+  preset dropdown shows it as a tooltip. **Save** and **Save As** dialogs now
+  include a prefilled DESCRIPTION field so the text can be kept or edited;
+  Save opens the dialog for the selected preset instead of overwriting
+  silently.
+- **Per-control tooltips from `Documents/KLANG/Tooltips.json`:** a template
+  mapping control/parameter IDs to texts is created on first start; non-empty
+  entries show as hover tips for the corresponding controls (knobs, sliders,
+  dropdowns, switches, buttons). **Rescan Folder** reloads the file without a
+  rebuild.
+- **Tutorial image lightbox:** the caption sits directly below the enlarged
+  image as an opaque themed panel with a 3 px accent seam and 15 pt dialog
+  text (max 3 lines, 2 on short windows); the close hint is an opaque 13 pt
+  body-text plate at the bottom. The figure is centred as image + caption and
+  uses theme roles for every fill/text colour so it stays readable in all
+  themes.
+- **Fullscreen respects the current monitor:** title-bar double click
+  resolves the display containing the editor on every toggle, uses its live
+  usable area (resolution/monitor switches included) and clamps the restored
+  size to the current display as well.
+- **Docking stays on screen:** when the widened docked tutorial window would
+  extend past the display's usable area, the editor scales down
+  proportionally; undocking restores the pre-dock window size.
+- **Title-bar hit areas:** switching the theme only triggers when clicking
+  directly on the KLANG title/subtitle text; the empty title bar to the right
+  double-clicks to maximize/fullscreen the plugin window.
+
 ## 1.5.3 - 2026-12-17
 
 ### Features
 
 - **Tutorial presets with floating Markdown window:** presets can reference a
-  Markdown tutorial via `tutorial="..."`; loading `Tutorial/Compressor Lab`
-  opens the English compressor tutorial in a draggable, resizable floating
+  Markdown tutorial via `tutorial="..."`; loading `Tutorial/1 MasterFX Lab`
+  opens the English Master FX Chain tutorial in a draggable, resizable floating
   window docked to the right edge by default (resize from every edge and
   corner, double-click the title bar to minimize to the title bar and again to
   restore, `X` hides it, the **Dock** button next to `X` widens the plugin
@@ -27,11 +78,12 @@
   installs), so editing Markdown text or images there and pressing
   **Rescan Folder** or reopening the plugin picks them up without a rebuild;
   Rescan also reloads a changed selected preset XML from
-  `Documents/KLANG/Presets`. The compressor tutorial preset (detuned unison
-  pair for real stereo side content), step-by-step guide and image are
-  included in the repo; the guide covers the MID controls first (with the
-  SIDE controls neutral at Ratio `1`) and then explains how the SIDE
-  controls shape and widen the stereo image via makeup and side compression.
+  `Documents/KLANG/Presets`. The Master FX Chain tutorial preset
+  `Tutorial/1 MasterFX Lab` (short mono source with Early Reflections,
+  compressor and tape brought in stage by stage), step-by-step guide and
+  diagram are included in the repo; the guide covers the Master FX Chain
+  overview first, with detailed Early Reflections, Compressor and Tape parts
+  following in the tutorial series.
 
 ### UI
 
@@ -46,7 +98,7 @@
   window around the tutorial section.
 - **Factory content synced:** the factory preset bank and theme bank now mirror
   the current `Documents/KLANG` content, including the updated
-  `Braids/Feierabend Poly`, `Init`, `Tutorial/Compressor Lab` and the
+  `Braids/Feierabend Poly`, `Init`, `Tutorial/1 MasterFX Lab` and the
   `Dark_Orange`, `Dark_Yellow` and `Terminal_Orange+Cyan` themes.
 - **OSC model dropdown matches the other dropdowns:** the opened OSC model
   menu no longer uses larger text than the preset, filter and choice menus.

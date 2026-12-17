@@ -319,9 +319,10 @@ Presets liegen als XML-Dateien in:
   erneuten Öffnen des Plugins wieder im Dropdown angezeigt.
 - Das Theme wird **nicht** in Preset-XMLs gespeichert, sondern nur im
   Plugin- bzw. DAW-State; Preset-Wechsel lassen das Theme unverändert.
-- **Rescan** (Settings-Overlay, Abschnitt FOLDER) liest den Preset-Ordner neu
-  ein (z. B. nach externem Kopieren); **Open Folder** öffnet ihn im
-  Datei-Browser des Systems.
+- **Rescan** (Settings-Overlay, Abschnitt USER FOLDER) liest den User-Ordner
+  `Documents/KLANG` neu ein (Presets, Tooltip-Texte, GUI-/Theme-State,
+  Tutorials); **Open Folder** öffnet den User-Ordner im Datei-Browser des
+  Systems.
 
 ## Live-Daten und Hot Reload (ohne Rebuild)
 
@@ -331,15 +332,18 @@ Themes oder UI-Styling** sind reine **Content-Änderungen** und brauchen
 CLAP oder KLANGRender. Sie werden im User-Ordner `Documents/KLANG/` gepflegt.
 
 - **Live-Dateien im User-Ordner** unter `Documents/KLANG/`:
-  - `Presets/` (inkl. `Presets/Tutorial/Compressor Lab.xml`)
-  - `Tutorials/` (z. B. `Compressor-Tutorial.md` + `compressor-transfer.svg`)
+  - `Presets/` (inkl. `Presets/Tutorial/1 MasterFX Lab.xml`)
+  - `Tutorials/` (z. B. `Master-FX-Chain-Tutorial.md`,
+    `Compressor-Tutorial.md` + `compressor-transfer.svg`)
   - `Themes/` und `ui/`
-- **Anwenden:** Settings → **PRESET FOLDER** → **Rescan Folder**.
-  `Rescan Folder` aktualisiert die Preset-Liste, lädt das aktuell gewählte
-  Preset neu, falls sich seine Datei geändert hat (Vergleich über Pfad,
-  Änderungszeit und Größe), und lädt ein sichtbares Tutorial-Fenster aus
-  `Documents/KLANG/Tutorials` neu. Alternativ das Preset im Browser erneut
-  anklicken oder das Plugin-Fenster/die Instanz schließen und neu öffnen.
+- **Anwenden:** Settings → **USER FOLDER** → **Rescan Folder**.
+  `Rescan Folder` aktualisiert die Preset-Liste, lädt Tooltip-Texte und
+  GUI-/Theme-State aus `ui/`, lädt das aktuell gewählte Preset neu, falls sich
+  seine Datei geändert hat (Vergleich über Pfad, Änderungszeit und Größe), und
+  lädt ein sichtbares Tutorial-Fenster aus `Documents/KLANG/Tutorials` neu.
+  **Open Folder** öffnet `Documents/KLANG` (User-Ordner mit Presets,
+  Tutorials, Themes und ui). Alternativ das Preset im Browser erneut anklicken
+  oder das Plugin-Fenster/die Instanz schließen und neu öffnen.
 - **Tutorial-Vorrang:** `Documents/KLANG/Tutorials/<name>` wird vor der
   eingebetteten Kopie geladen; Bilder werden relativ zum Dokument bzw. im
   Tutorial-Ordner gesucht. Fehlende Dateien werden beim ersten Start aus den
@@ -351,7 +355,7 @@ CLAP oder KLANGRender. Sie werden im User-Ordner `Documents/KLANG/` gepflegt.
   einem Code-/UI-/Release-Build zuerst synchronisieren:
   - `Documents/KLANG/Presets` → `presets/`
   - `Documents/KLANG/Themes` → `themes/`
-  - `Documents/KLANG/Tutorials` → `docs/Compressor-Tutorial.md` /
+  - `Documents/KLANG/Tutorials` → `docs/*-Tutorial.md` /
     `docs/tutorials/*` (eingebettete Tutorial-Ressourcen)
   Die Repo-Dateien werden also aus dem User-Ordner übernommen, nicht
   umgekehrt; erst danach bauen, damit das Binary die aktuellen Factory-Inhalte
@@ -450,8 +454,8 @@ CLAP oder KLANGRender. Sie werden im User-Ordner `Documents/KLANG/` gepflegt.
   LFO1Rate/LFO2Rate regeln die LFO-Rate über den vollen Parameterbereich
   (0,01–50 Hz bei 0…100 %); die Auswahllisten erscheinen als nach Sektion
   gruppierte, alphabetisch sortierte Untermenüs
-- Master FX: AMP Volume (0-2, Default 1), IR Model (Medium Tiled / Small
-  Wooden / Studio A / Studio B, Default Studio B), IR Mix (0-50 %,
+- Master FX: AMP Volume (0-2, Default 1), IR Model (Small Tiled / Small
+  Wooden / Studio A / Studio B / Studio C, Default Studio B), IR Mix (0-50 %,
   Default 10 %), IR Pre-Delay (0-50 ms, Default 15 ms), IR Low Cut (20-1000
   Hz, Default 53 Hz); Compressor Mid/Side mit Threshold (-30…0 dB), Ratio (1-10),
   Attack (1-100 ms), Release (10-1000 ms) und Makeup (-12…+24 dB);

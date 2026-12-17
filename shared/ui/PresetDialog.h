@@ -120,7 +120,7 @@ public:
             designtokens::typography::dialogBody)));
         addAndMakeVisible(message);
 
-        for (auto* label : { &folderLabel, &nameLabel })
+        for (auto* label : { &folderLabel, &nameLabel, &descriptionLabel })
         {
             label->setJustificationType(juce::Justification::centredLeft);
             label->setFont(juce::Font(klangfont::options(
@@ -130,6 +130,7 @@ public:
 
         folderLabel.setText("FOLDER", juce::dontSendNotification);
         nameLabel.setText("NAME", juce::dontSendNotification);
+        descriptionLabel.setText("DESCRIPTION", juce::dontSendNotification);
 
         folderBox.onClick = [this] { showFolderMenu(); };
         addChildComponent(folderBox);
@@ -153,6 +154,16 @@ public:
         newFolderEditor.onReturnKey = [this] { createFolder(); };
         newFolderEditor.onEscapeKey = [this] { cancelNewFolder(); };
         addChildComponent(newFolderEditor);
+
+        descriptionEditor.setMultiLine(true, true);
+        descriptionEditor.setReturnKeyStartsNewLine(true);
+        descriptionEditor.setFont(juce::Font(klangfont::options(
+            designtokens::typography::dialogBody)));
+        descriptionEditor.setIndents(8, 6);
+        descriptionEditor.setTextToShowWhenEmpty(
+            "Optional description shown in the preset tooltip", dimText);
+        descriptionEditor.onEscapeKey = [this] { cancel(); };
+        addChildComponent(descriptionEditor);
 
         for (auto* button : { &acceptButton, &cancelButton, &newFolderButton,
                               &createFolderButton, &cancelNewFolderButton })
@@ -182,7 +193,9 @@ public:
     void configure(const juce::String& titleText, const juce::String& messageText,
                    const juce::String& initialName, const juce::String& acceptText,
                    const std::vector<PresetFolderOption>* folderOptions = nullptr,
-                   const juce::String& initialFolderKey = {})
+                   const juce::String& initialFolderKey = {},
+                   bool showDescription = false,
+                   const juce::String& initialDescription = {})
     {
         title.setText(titleText, juce::dontSendNotification);
         message.setText(messageText, juce::dontSendNotification);
@@ -192,6 +205,7 @@ public:
         hasName = initialName.isNotEmpty();
         hasMessage = messageText.isNotEmpty();
         hasFolder = folderOptions != nullptr && ! folderOptions->empty();
+        hasDescription = showDescription;
         creatingFolder = false;
 
         folderOptionsList = hasFolder ? *folderOptions : std::vector<PresetFolderOption>{};
@@ -226,6 +240,10 @@ public:
         createFolderButton.setVisible(false);
         cancelNewFolderButton.setVisible(false);
 
+        descriptionLabel.setVisible(hasDescription);
+        descriptionEditor.setVisible(hasDescription);
+        descriptionEditor.setText(initialDescription, false);
+
         applyTheme();
         resized();
         repaint();
@@ -237,6 +255,7 @@ public:
         message.setColour(juce::Label::textColourId, dimText);
         folderLabel.setColour(juce::Label::textColourId, accent);
         nameLabel.setColour(juce::Label::textColourId, accent);
+        descriptionLabel.setColour(juce::Label::textColourId, accent);
         folderBox.applyTheme(text);
 
         nameEditor.setColour(juce::TextEditor::backgroundColourId, control);
@@ -257,6 +276,21 @@ public:
         newFolderEditor.setColour(juce::TextEditor::highlightedTextColourId, text);
         newFolderEditor.setColour(juce::CaretComponent::caretColourId, accent);
         newFolderEditor.setTextToShowWhenEmpty("Folder name", dimText);
+
+        descriptionEditor.setColour(juce::TextEditor::backgroundColourId,
+                                    control);
+        descriptionEditor.applyColourToAllText(text, true);
+        descriptionEditor.setColour(juce::TextEditor::outlineColourId, outline);
+        descriptionEditor.setColour(juce::TextEditor::focusedOutlineColourId,
+                                    accent);
+        descriptionEditor.setColour(juce::TextEditor::highlightColourId,
+                                    polytheme::roles::editorSelection());
+        descriptionEditor.setColour(juce::TextEditor::highlightedTextColourId,
+                                    text);
+        descriptionEditor.setColour(juce::CaretComponent::caretColourId,
+                                    accent);
+        descriptionEditor.setTextToShowWhenEmpty(
+            "Optional description shown in the preset tooltip", dimText);
 
         for (auto* button : { &acceptButton, &cancelButton, &newFolderButton,
                               &createFolderButton, &cancelNewFolderButton })
@@ -284,13 +318,20 @@ public:
             nameEditor.grabKeyboardFocus();
             nameEditor.moveCaretToEnd(true);
         }
+        else if (hasDescription)
+        {
+            descriptionEditor.grabKeyboardFocus();
+            descriptionEditor.moveCaretToEnd(true);
+        }
         else
         {
             acceptButton.grabKeyboardFocus();
         }
     }
 
-    std::function<void(const juce::String& name, const juce::String& folderKey)> onAccept;
+    std::function<void(const juce::String& name,
+                       const juce::String& folderKey,
+                       const juce::String& description)> onAccept;
     // Returns an empty string when the entered name is valid, otherwise the
     // error text shown in the dialog (the dialog stays open).
     std::function<juce::String(const juce::String& name)> validateName;
@@ -370,6 +411,14 @@ public:
             }
         }
 
+        if (hasDescription)
+        {
+            panel.removeFromTop(12);
+            descriptionLabel.setBounds(panel.removeFromTop(14));
+            panel.removeFromTop(4);
+            descriptionEditor.setBounds(panel.removeFromTop(76));
+        }
+
         auto buttonRow = panel.removeFromBottom(30);
         constexpr int gap = 12;
         const int buttonWidth = juce::jmin(120, (buttonRow.getWidth() - gap) / 2);
@@ -430,7 +479,9 @@ private:
         }
 
         if (onAccept != nullptr)
-            onAccept(value, hasFolder ? selectedFolderKey : juce::String());
+            onAccept(value, hasFolder ? selectedFolderKey : juce::String(),
+                     hasDescription ? descriptionEditor.getText().trim()
+                                    : juce::String());
     }
 
     void cancel()
@@ -603,6 +654,9 @@ private:
                 height += (hasMessage ? 10 : 18) + 30;
         }
 
+        if (hasDescription)
+            height += 12 + 14 + 4 + 76;
+
         return height;
     }
 
@@ -611,7 +665,8 @@ private:
         const int panelHeight = 24 + contentHeight() + 24 + 30 + 24;
 
         return getLocalBounds().withSizeKeepingCentre(
-            juce::jlimit(320, hasFolder ? 520 : 460, getWidth() - 60),
+            juce::jlimit(320, (hasFolder || hasDescription) ? 520 : 460,
+                         getWidth() - 60),
             panelHeight);
     }
 
@@ -619,9 +674,11 @@ private:
     juce::Label message;
     juce::Label folderLabel;
     juce::Label nameLabel;
+    juce::Label descriptionLabel;
     PresetFolderBox folderBox;
     juce::TextEditor newFolderEditor;
     juce::TextEditor nameEditor;
+    juce::TextEditor descriptionEditor;
     FlashTextButton acceptButton;
     FlashTextButton cancelButton;
     FlashTextButton newFolderButton;
@@ -632,6 +689,7 @@ private:
     bool hasName = true;
     bool hasMessage = true;
     bool hasFolder = false;
+    bool hasDescription = false;
     bool creatingFolder = false;
 };
 

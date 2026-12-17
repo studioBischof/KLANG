@@ -381,6 +381,10 @@ private:
                        const juce::String& parameterId)
         {
             auto* raw = component.get();
+
+            if (parameterId.isNotEmpty())
+                raw->getProperties().set("tooltipKey", parameterId);
+
             parent.addAndMakeVisible(*raw);
 
             if (parameterId.isNotEmpty())

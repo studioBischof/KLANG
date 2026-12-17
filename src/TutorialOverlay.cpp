@@ -12,6 +12,10 @@ using namespace polytheme;
 
 namespace
 {
+// Closed dropdowns use the LookAndFeel combo font (16 pt at 28 px height).
+// Tutorial text never goes below that size.
+constexpr float tutorialBodySize = 16.0f;
+
 // --- Embedded / external tutorial resources -------------------------------
 
 bool findEmbeddedResource(const juce::String& requested, const char*& data,
@@ -252,7 +256,7 @@ void appendInlineRuns(juce::AttributedString& out, const juce::String& s,
             {
                 flush();
                 out.append(s.substring(i + 1, end),
-                           inlineFont(size - 0.5f, false, false, true),
+                           inlineFont(size, false, false, true),
                            polytheme::accent);
                 i = end + 1;
                 continue;
@@ -1597,9 +1601,8 @@ private:
             {
                 case Block::Kind::Heading:
                 {
-                    const float size = block.level <= 2 ? 15.0f
-                                       : block.level == 3 ? 13.0f
-                                                          : 12.0f;
+                    const float size = block.level <= 2 ? tutorialBodySize + 2.0f
+                                                          : tutorialBodySize;
                     const auto colour = block.level <= 3 ? accent : text;
                     const auto attributed = makeInlineAttributed(
                         block.text, size, colour, true, false, 1.5f);
@@ -1611,8 +1614,9 @@ private:
 
                 case Block::Kind::Paragraph:
                 {
+                    // Match the closed dropdown text size (16 pt), never smaller.
                     const auto attributed = makeInlineAttributed(
-                        block.text, 12.5f, text, false, false, 2.0f);
+                        block.text, tutorialBodySize, text, false, false, 2.0f);
                     block.layout = makeLayout(attributed, avail);
                     block.height = block.layout->getHeight();
                     after = 8.0f;
@@ -1623,13 +1627,13 @@ private:
                 {
                     const float baseX =
                         left + (float) block.level * 14.0f;
-                    const float markerWidth = 22.0f;
+                    const float markerWidth = 26.0f;
                     const auto markerText =
                         block.ordered
                             ? juce::String(block.orderNumber) + "."
                             : juce::String::charToString((juce::juce_wchar) 0x2022);
                     const auto markerAttributed = makeInlineAttributed(
-                        markerText, 12.5f, accent, true, false, 1.0f);
+                        markerText, tutorialBodySize, accent, true, false, 1.0f);
                     block.markerLayout =
                         makeLayout(markerAttributed, markerWidth - 3.0f);
                     block.markerX = baseX;
@@ -1638,7 +1642,7 @@ private:
                         juce::jmax(30.0f, (float) contentWidth - block.textX);
 
                     const auto attributed = makeInlineAttributed(
-                        block.text, 12.5f, text, false, false, 2.0f);
+                        block.text, tutorialBodySize, text, false, false, 2.0f);
                     block.layout = makeLayout(attributed, block.textWidth);
                     block.height = juce::jmax(block.layout->getHeight(),
                                               block.markerLayout->getHeight());
@@ -1654,7 +1658,8 @@ private:
                     attributed.setJustification(juce::Justification::topLeft);
                     attributed.setLineSpacing(1.5f);
                     attributed.append(block.raw,
-                                      inlineFont(11.0f, false, false, true),
+                                      inlineFont(tutorialBodySize, false, false,
+                                                 true),
                                       text);
                     block.layout = makeLayout(attributed, width);
                     block.textX = left + 8.0f;
@@ -1679,43 +1684,103 @@ private:
                         break;
                     }
 
-                    std::vector<float> weights((size_t) cols, 1.0f);
+                    // Measure columns from the actual cell text instead of
+                    // character counts: every column must be at least wide
+                    // enough for its longest single word (so inline-code
+                    // tokens such as "(Threshold)" are never clipped), and
+                    // the remaining width is shared by how much extra room
+                    // each column would like.
+                    constexpr float cellPadding = 10.0f;
+                    constexpr float cellSafety = 4.0f;
+                    constexpr float tableTextSize = tutorialBodySize;
+                    const auto bodyFont =
+                        inlineFont(tableTextSize, false, false, false);
+                    const auto boldFont =
+                        inlineFont(tableTextSize, true, false, false);
+                    const auto monoFont =
+                        inlineFont(tableTextSize, false, false, true);
+                    std::vector<float> minWidths((size_t) cols, 44.0f);
+                    std::vector<float> desiredWidths((size_t) cols, 44.0f);
 
-                    for (const auto& row : block.table)
-                        for (int c = 0; c < (int) row.size(); ++c)
-                            weights[(size_t) c] =
-                                juce::jmax(weights[(size_t) c],
-                                           (float) plainTextOfMarkdown(
-                                               row[(size_t) c])
-                                               .length());
+                    for (int r = 0; r < rows; ++r)
+                    {
+                        const auto& row = block.table[(size_t) r];
 
-                    float totalWeight = 0.0f;
+                        for (int c = 0; c < cols; ++c)
+                        {
+                            const juce::String cell =
+                                c < (int) row.size() ? row[(size_t) c]
+                                                     : juce::String();
+                            const auto plain = plainTextOfMarkdown(cell).trim();
+                            const bool bold = r == 0 || c == 0;
+                            const auto& font = bold ? boldFont : bodyFont;
+                            const float spaceWidth =
+                                juce::GlyphArrangement::getStringWidth(font, " ");
+                            juce::StringArray tokens;
+                            tokens.addTokens(plain, " \t\r\n", "");
+                            float maxToken = 0.0f;
+                            float fullWidth = 0.0f;
 
-                    for (float weight : weights)
-                        totalWeight += weight;
+                            for (const auto& token : tokens)
+                            {
+                                const float tokenWidth = juce::jmax(
+                                    juce::GlyphArrangement::getStringWidth(
+                                        font, token),
+                                    juce::GlyphArrangement::getStringWidth(
+                                        monoFont, token));
+                                maxToken = juce::jmax(maxToken, tokenWidth);
+                                fullWidth += tokenWidth + spaceWidth;
+                            }
 
-                    if (totalWeight <= 0.0f)
-                        totalWeight = 1.0f;
+                            const float withPadding =
+                                cellPadding + cellSafety;
+                            minWidths[(size_t) c] =
+                                juce::jmax(minWidths[(size_t) c],
+                                           maxToken + withPadding);
+                            desiredWidths[(size_t) c] =
+                                juce::jmax(desiredWidths[(size_t) c],
+                                           fullWidth + withPadding);
+                        }
+                    }
 
                     const float usable =
                         juce::jmax(30.0f, avail - (float) (cols - 1));
                     block.colWidths.resize((size_t) cols);
-                    float widthSum = 0.0f;
+
+                    float minSum = 0.0f;
+                    float extraSum = 0.0f;
 
                     for (int c = 0; c < cols; ++c)
                     {
-                        block.colWidths[(size_t) c] =
-                            juce::jmax(54.0f, usable * weights[(size_t) c]
-                                                  / totalWeight);
-                        widthSum += block.colWidths[(size_t) c];
+                        minSum += minWidths[(size_t) c];
+                        extraSum += juce::jmax(
+                            0.0f, desiredWidths[(size_t) c]
+                                      - minWidths[(size_t) c]);
                     }
 
-                    if (widthSum > usable)
+                    if (minSum >= usable)
                     {
-                        const float scale = usable / widthSum;
+                        const float scale = usable / juce::jmax(1.0f, minSum);
 
-                        for (float& columnWidth : block.colWidths)
-                            columnWidth *= scale;
+                        for (int c = 0; c < cols; ++c)
+                            block.colWidths[(size_t) c] =
+                                minWidths[(size_t) c] * scale;
+                    }
+                    else
+                    {
+                        const float remaining = usable - minSum;
+
+                        for (int c = 0; c < cols; ++c)
+                        {
+                            const float extra = juce::jmax(
+                                0.0f, desiredWidths[(size_t) c]
+                                          - minWidths[(size_t) c]);
+                            block.colWidths[(size_t) c] =
+                                minWidths[(size_t) c]
+                                + (extraSum > 0.001f
+                                       ? remaining * extra / extraSum
+                                       : remaining / (float) cols);
+                        }
                     }
 
                     block.cellLayouts.resize((size_t) rows);
@@ -1734,9 +1799,15 @@ private:
                                 c < (int) row.size() ? row[(size_t) c]
                                                      : juce::String();
                             const bool header = r == 0;
-                            const auto attributed = makeInlineAttributed(
-                                cell, 11.5f, header ? accent : text, header,
-                                false, 1.5f);
+                            auto attributed = makeInlineAttributed(
+                                cell, tutorialBodySize,
+                                header ? accent : text, header, false, 1.5f);
+
+                            if (block.colWidths[(size_t) c]
+                                < minWidths[(size_t) c] - 0.5f)
+                                attributed.setWordWrap(
+                                    juce::AttributedString::byChar);
+
                             auto layout = makeLayout(
                                 attributed,
                                 juce::jmax(10.0f,
@@ -1788,7 +1859,7 @@ private:
                     else
                     {
                         const auto attributed = makeInlineAttributed(
-                            "[Bild: " + block.imageAlt + "]", 11.0f,
+                            "[Bild: " + block.imageAlt + "]", tutorialBodySize,
                             dimText, false, true, 1.5f);
                         block.layout = makeLayout(attributed, avail);
                         block.height = block.layout->getHeight();
@@ -1807,7 +1878,7 @@ private:
                         juce::jmax(40.0f, boxWidth - 2.0f * pad);
 
                     const auto titleAttributed = makeInlineAttributed(
-                        "Contents", 10.5f, accent, true, false, 1.0f);
+                        "Contents", tutorialBodySize, accent, true, false, 1.0f);
                     block.layout =
                         makeLayout(titleAttributed, block.textWidth);
                     block.tocTitleY = juce::roundToInt(y + pad);
@@ -1831,8 +1902,8 @@ private:
                         const float entryWidth = block.textWidth;
                         const bool topLevel = entry.level <= 2;
                         const auto attributed = makeInlineAttributed(
-                            entry.text, topLevel ? 12.5f : 12.0f, text,
-                            topLevel, false, 1.5f);
+                            entry.text, tutorialBodySize, text, topLevel,
+                            false, 1.5f);
                         auto entryLayout =
                             makeLayout(attributed, entryWidth);
                         const float entryHeight =
@@ -2021,8 +2092,8 @@ juce::String TutorialOverlay::documentTitle() const
 
 void TutorialOverlay::applyTheme()
 {
-    titleLabel.setFont(juce::Font(klangfont::options(
-        designtokens::typography::overlayTitle - 1.0f, juce::Font::bold)));
+    titleLabel.setFont(juce::Font(
+        klangfont::options(tutorialBodySize, juce::Font::bold)));
     titleLabel.setColour(juce::Label::textColourId, text);
 
     closeButton.setColour(juce::TextButton::buttonColourId, control);
@@ -2619,51 +2690,153 @@ void TutorialImageViewer::paint(juce::Graphics& g)
 {
     g.fillAll(roles::scrim());
 
-    auto bounds = getLocalBounds();
-    auto hintArea = bounds.removeFromBottom(30);
-    auto titleArea =
-        description.isNotEmpty() ? bounds.removeFromTop(40) : juce::Rectangle<int>();
-    auto imageArea = bounds.reduced(40, 8);
+    const auto bounds = getLocalBounds();
+    const auto captionFont =
+        juce::Font(klangfont::options(tutorialBodySize));
+    const auto hintFont =
+        juce::Font(klangfont::options(tutorialBodySize));
+    const float maxCaptionHeight = bounds.getHeight() < 520 ? 44.0f : 66.0f;
 
-    if (image != nullptr && image->isValid() && imageArea.getWidth() > 0
-        && imageArea.getHeight() > 0)
+    auto makeCaptionLayout = [this, &captionFont](float width)
+    {
+        juce::AttributedString attributed;
+        attributed.setWordWrap(juce::AttributedString::byWord);
+        attributed.setJustification(juce::Justification::centred);
+        attributed.setLineSpacing(2.0f);
+        attributed.append(description, captionFont, roles::textPrimary());
+
+        auto layout = std::make_unique<juce::TextLayout>();
+        layout->createLayout(attributed, juce::jmax(10.0f, width));
+        return layout;
+    };
+
+    auto captionTextHeight = [&](float figureWidth)
+    {
+        if (description.isEmpty() || figureWidth <= 0.0f)
+            return 0.0f;
+
+        auto layout = makeCaptionLayout(figureWidth - 24.0f);
+        return juce::jmin(layout->getHeight(), maxCaptionHeight);
+    };
+
+    auto captionPlateHeight = [&](float figureWidth)
+    {
+        const float textHeight = captionTextHeight(figureWidth);
+        return textHeight > 0.0f ? 3.0f + 10.0f + textHeight + 10.0f : 0.0f;
+    };
+
+    // Hint plate sits fixed at the bottom; the figure area keeps a 12 px gap
+    // above it and 12 px to the window top. Left/right margins are 40 px.
+    const juce::String hintText = "Click / Esc to close";
+    const int hintHeight = 38;
+    const int hintBottomMargin = 12;
+    const int figureHintGap = 12;
+    const int sideMargin = 40;
+    const int topMargin = 12;
+    const float hintTextWidth = juce::GlyphArrangement::getStringWidth(
+        hintFont, hintText);
+    const int hintWidth = juce::jlimit(
+        80, juce::jmax(80, bounds.getWidth() - 2 * sideMargin),
+        juce::roundToInt(hintTextWidth) + 32 + 2);
+    const auto hintPlate = juce::Rectangle<int>(
+        bounds.getCentreX() - hintWidth / 2,
+        bounds.getBottom() - hintBottomMargin - hintHeight, hintWidth,
+        hintHeight);
+
+    const float availableX = (float) sideMargin;
+    const float availableW =
+        (float) juce::jmax(10, bounds.getWidth() - 2 * sideMargin);
+    const float availableTop = (float) topMargin;
+    const float availableBottom =
+        (float) (bounds.getHeight() - hintBottomMargin - hintHeight
+                 - figureHintGap);
+    const float availableH =
+        juce::jmax(10.0f, availableBottom - availableTop);
+
+    if (image != nullptr && image->isValid() && availableW > 0.0f
+        && availableH > 0.0f)
     {
         const float imageWidth = (float) juce::jmax(1, image->width());
         const float imageHeight = (float) juce::jmax(1, image->height());
-        const float scale =
-            juce::jmin((float) imageArea.getWidth() / imageWidth,
-                       (float) imageArea.getHeight() / imageHeight);
-        const float width = imageWidth * scale;
-        const float height = imageHeight * scale;
-        const auto target = juce::Rectangle<float>(
-            (float) imageArea.getX()
-                + ((float) imageArea.getWidth() - width) * 0.5f,
-            (float) imageArea.getY()
-                + ((float) imageArea.getHeight() - height) * 0.5f,
-            width, height);
+        float captionHeight = captionPlateHeight(availableW);
+        float targetWidth = 0.0f;
+        float targetHeight = 0.0f;
 
-        g.setImageResamplingQuality(
-            juce::Graphics::highResamplingQuality);
-        image->draw(g, target);
-        g.setColour(outline);
-        g.drawRect(target, 1.0f);
+        // Two-pass fit: the caption height depends on the displayed image
+        // width, and the caption plate is part of the figure height.
+        for (int pass = 0; pass < 3; ++pass)
+        {
+            const float imageAvailH =
+                juce::jmax(10.0f, availableH - captionHeight);
+            const float scale =
+                juce::jmin(availableW / imageWidth, imageAvailH / imageHeight);
+            targetWidth = imageWidth * scale;
+            targetHeight = imageHeight * scale;
+            const float nextCaptionHeight = captionPlateHeight(targetWidth);
+
+            if (std::abs(nextCaptionHeight - captionHeight) < 0.5f)
+            {
+                captionHeight = nextCaptionHeight;
+                break;
+            }
+
+            captionHeight = nextCaptionHeight;
+        }
+
+        const float figureHeight = targetHeight + captionHeight;
+        const float figureTop =
+            availableTop + juce::jmax(0.0f, (availableH - figureHeight) * 0.5f);
+        const float imageX = availableX + (availableW - targetWidth) * 0.5f;
+        const auto imageRect = juce::Rectangle<float>(
+            imageX, figureTop, targetWidth, targetHeight);
+        const auto captionRect = juce::Rectangle<float>(
+            imageX, imageRect.getBottom(), targetWidth, captionHeight);
+        const auto figureRect = imageRect.getUnion(captionRect);
+
+        // Hard retro shadow behind the whole figure.
+        g.setColour(roles::shadow());
+        g.fillRect(figureRect.translated(5.0f, 5.0f));
+
+        // Opaque panel backing catches transparent image edges and keeps
+        // the caption readable against the dimmed editor.
+        g.setColour(roles::panelFill());
+        g.fillRect(figureRect);
+
+        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+        image->draw(g, imageRect);
+
+        if (captionHeight > 0.0f)
+        {
+            // 3 px accent strip along the seam between image and caption.
+            g.setColour(roles::accentInk());
+            g.fillRect(captionRect.getX() + 1.0f, captionRect.getY(),
+                       juce::jmax(0.0f, captionRect.getWidth() - 2.0f),
+                       3.0f);
+
+            auto layout = makeCaptionLayout(captionRect.getWidth() - 24.0f);
+            const float textHeight = captionTextHeight(captionRect.getWidth());
+            const juce::Rectangle<float> textArea(
+                captionRect.getX() + 12.0f, captionRect.getY() + 13.0f,
+                juce::jmax(10.0f, captionRect.getWidth() - 24.0f),
+                textHeight);
+            juce::Graphics::ScopedSaveState clipState(g);
+            g.reduceClipRegion(textArea.getSmallestIntegerContainer());
+            layout->draw(g, textArea);
+        }
+
+        g.setColour(roles::stroke());
+        g.drawRect(figureRect, 1.0f);
     }
 
-    if (description.isNotEmpty())
-    {
-        g.setColour(juce::Colours::white);
-        g.setFont(juce::Font(
-            klangfont::options(designtokens::typography::body,
-                               juce::Font::bold)));
-        g.drawFittedText(description, titleArea.reduced(48, 4),
-                         juce::Justification::centred, 2);
-    }
-
-    g.setColour(juce::Colours::white.withAlpha(0.72f));
-    g.setFont(juce::Font(
-        klangfont::options(designtokens::typography::description)));
-    g.drawFittedText("Click anywhere or press Esc to close", hintArea,
-                     juce::Justification::centred, 1);
+    // Hint plate: opaque control fill, muted body text, always readable.
+    g.setColour(roles::controlFill());
+    g.fillRect(hintPlate);
+    g.setColour(roles::stroke());
+    g.drawRect(hintPlate, 1);
+    g.setColour(roles::textMuted());
+    g.setFont(hintFont);
+    g.drawFittedText(hintText, hintPlate.reduced(16, 0),
+                     juce::Justification::centred, 1, 0.85f);
 }
 
 void TutorialImageViewer::mouseUp(const juce::MouseEvent& e)

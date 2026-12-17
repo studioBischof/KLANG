@@ -814,8 +814,8 @@ abgedunkelt.
   `BrowserPopup::onEntryExplanation`-Provider überschreibt sie. Leerer Text
   = keine Karte. Die konkreten Wortlaute pflegt eine eigene Text-Session —
   die Mechanik (Anzeige, Flip, Clamp) ist davon unabhängig fertig.
-- **Schalter:** GUI OPTIONS → `TOOLTIP EXPLANATIONS` (On/Off), persistiert als
-  `explanationsOn` in der `gui-state.json` (Default an), wirkt auf beide Modi.
+- **Immer aktiv:** Erklär-Tooltips sind fest eingeschaltet und haben keinen
+  Schalter mehr in GUI OPTIONS; alte `explanationsOn`-Werte werden ignoriert.
 - **Komponente (Design-Library):** `shared/ui/ExplanationTooltip.h`
   (`ExplanationTip`, `HoverExplanationTipController`, Platzierungshelfer);
   Zahlen in `DesignTokens.h` (`presetPopup::explanation*`).

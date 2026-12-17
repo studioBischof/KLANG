@@ -15,10 +15,10 @@ schon vorbereitet ist und welche Baustellen bekannt sind.
 - **Manuelles/Referenz-Doku wird weiter in den Artefakt-Ordner kopiert**
   (`KLANG_artefacts/<Config>/KLANG-Manual.md`,
   `Clap+Mod-Matrix-Desitinations.md`).
-- **Factory-IRs eingebettet:** Die vier Early-Reflection-IRs liegen unter
+- **Factory-IRs eingebettet:** Die fünf Early-Reflection-/Raum-IRs liegen unter
   `resources/irs/*.wav` und werden als BinaryData (`KlangIRs`) in die
   Binärdateien eingebettet. Es gibt keinen externen `POLY_IR_DIR`- oder
-  `POLY_DEFAULT_IR_DIR`-Schalter mehr; ein frischer Klon baut mit allen vier
+  `POLY_DEFAULT_IR_DIR`-Schalter mehr; ein frischer Klon baut mit allen fünf
   IR-Presets.
 - **Plattformneutrale Teile:** JUCE (inkl. VST3/Standalone, Dateidialoge,
   OpenGL-Context), Plaits/Braids/stmlib, sst-filters; Presets, Themes und

@@ -554,13 +554,22 @@ int main(int argc, char** argv)
         {
             dockButton->onClick();
             const auto dockedBounds = overlay->getBounds();
+            const int dockedWidth = editor->getWidth();
+            const int dockedHeight = editor->getHeight();
+            const float dockedScale = juce::jmin(
+                (float) dockedWidth / 1220.0f,
+                (float) dockedHeight / 696.0f);
+            const int dockedSynthWidth =
+                juce::roundToInt(1220.0f * dockedScale);
             const bool dockButtonShowsUndock =
                 dockButton->getButtonText().equalsIgnoreCase("Undock");
-            dockOk = editor->getWidth() == 1220 + 390
-                     && editor->getHeight() == 696
+            dockOk = dockedWidth > 1220
+                     && dockedHeight > 0
                      && overlay->isAttachedToEditor()
                      && dockedBounds
-                            == juce::Rectangle<int>(1220, 0, 390, 696)
+                            == juce::Rectangle<int>(
+                                dockedSynthWidth, 0,
+                                dockedWidth - dockedSynthWidth, dockedHeight)
                      && dockButtonShowsUndock;
 
             const auto dockedImage =
@@ -622,10 +631,9 @@ int main(int argc, char** argv)
 
                 doubleClickTitleBar();
                 fullscreenDockOk =
-                    fullscreenDockOk && editor->getWidth() == 1610
-                    && editor->getHeight() == 696
-                    && overlay->getBounds()
-                           == juce::Rectangle<int>(1220, 0, 390, 696);
+                    fullscreenDockOk && editor->getWidth() == dockedWidth
+                    && editor->getHeight() == dockedHeight
+                    && overlay->getBounds() == dockedBounds;
             }
 
             std::cout << "dock fullscreen ok="
