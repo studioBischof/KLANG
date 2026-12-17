@@ -1,6 +1,6 @@
 # KLANG
 
-**Dual macro oscillator instrument** — Braids and Plaits DSP in one plugin,
+**Macro oscillator instrument** — Braids and Plaits DSP in one plugin,
 with Surge filter models and a master FX chain with early reflections IR, M/S
 compressor and tape saturation. Ships as **VST3** and as **CLAP** with
 per-voice polyphonic modulation.
