@@ -5,9 +5,9 @@
 ### Features
 
 - **Tape Bias direction reversed and more useful:** `Tape Bias` now controls
-  hysteresis loss from clean to maximum: `0` is the narrowest loop
-  (clean/linear), `0.5` is unchanged from before, and `1` is the widest loop
-  with the most tape coloration. Presets with non-default bias
+  hysteresis loss from clean to maximum and defaults to `0`: `0` is the
+  narrowest loop (clean/linear), `0.5` is unchanged from before, and `1` is
+  the widest loop with the most tape coloration. Presets with non-default bias
   (`Braids/Rings Wow`, `Tutorial/1 MasterFX Lab Stereo`) and the stereo
   tutorial were migrated (`0.4→0.6`, `0.32→0.68`) so their sound stays the
   same.

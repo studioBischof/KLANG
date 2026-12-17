@@ -140,7 +140,7 @@
   <PARAM id="compMakeup" value="0.0"/>
   <PARAM id="tapeDrive" value="0.199999988079071"/>
   <PARAM id="tapeSaturation" value="0.25"/>
-  <PARAM id="tapeBias" value="0.5"/>
+  <PARAM id="tapeBias" value="0.0"/>
   <PARAM id="wowDepth" value="0.0"/>
   <PARAM id="wowRate" value="1.0"/>
   <PARAM id="flutterDepth" value="0.0"/>

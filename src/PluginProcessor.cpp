@@ -2020,7 +2020,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"tapeBias", 1}, "Tape Bias",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.5f));
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"tapeInGain", 1}, "Tape Input Gain",

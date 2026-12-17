@@ -2128,9 +2128,9 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > sets the saturation magnetisation and how soft/lossy the magnetic medium
 > compresses. At `Saturation = 0` the hysteresis and DC blocker are bypassed,
 > but loss/wow/flutter/output gain still apply. `Bias` sets the hysteresis
-> loop width: `0` is clean/minimal hysteresis, `0.5` is a moderate tape
-> character, and `1` is the widest loop with the most hysteresis coloration
-> (quality loss). `Tape Input Gain` feeds the stage; `Tape Output Gain` (default
+> loop width: `0` (default) is clean/minimal hysteresis, `0.5` is a moderate
+> tape character, and `1` is the widest loop with the most hysteresis
+> coloration (quality loss). `Tape Input Gain` feeds the stage; `Tape Output Gain` (default
 > `+15 dB`) compensates the hysteresis model's level loss and is part of the
 > sound design. `Tape Speed` (`Off`, `30 IPS`, `15 IPS`) switches the loss
 > filter/head-bump and brightness shelf: `Off` bypasses speed colouration,
@@ -2149,7 +2149,8 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 >
 > **Details / settings to try:**
 > - **Light tape colour (defaults):** Drive `0.5`, Saturation `0.25`, Bias
->   `0.5`, In `0 dB`, Out around `+15 dB`, speed `Off` for no loss colour.
+>   `0` (clean default), In `0 dB`, Out around `+15 dB`, speed `Off` for no
+>   loss colour.
 > - **Hot/compressed:** Drive `0.7–0.9`, Saturation `0.1–0.2`, Input `+3 dB`,
 >   trim Output to match.
 > - **Dark old tape:** Saturation `0.6–0.8`, Bias `0.62`, Speed `15 IPS` (or

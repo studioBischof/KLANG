@@ -197,7 +197,7 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
         juce::jlimit(0.0f, 1.0f, readParam(apvts, "tapeSaturation", 0.25f)));
     tapeBiasSmooth.reset(sampleRate, 0.02);
     tapeBiasSmooth.setCurrentAndTargetValue(
-        juce::jlimit(0.0f, 1.0f, readParam(apvts, "tapeBias", 0.5f)));
+        juce::jlimit(0.0f, 1.0f, readParam(apvts, "tapeBias", 0.0f)));
 
     wowDepthSmooth.reset(sampleRate, 0.05);
     flutterDepthSmooth.reset(sampleRate, 0.05);
@@ -1053,7 +1053,7 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
                      readParam(apvts, "tapeSaturation", 0.25f) + tapeSatMod);
     const float biasTarget =
         juce::jlimit(0.0f, 1.0f,
-                     readParam(apvts, "tapeBias", 0.5f) + tapeBiasMod);
+                     readParam(apvts, "tapeBias", 0.0f) + tapeBiasMod);
 
     tapeDriveSmooth.setTargetValue(driveTarget);
     tapeSatSmooth.setTargetValue(satTarget);
@@ -1519,7 +1519,7 @@ void MasterFxChain::advanceTapeSilence(juce::AudioBuffer<float>& buffer,
         readParam(apvts, "tapeSaturation", 0.25f) + tapeSatMod);
     const float biasTarget = juce::jlimit(
         0.0f, 1.0f,
-        readParam(apvts, "tapeBias", 0.5f) + tapeBiasMod);
+        readParam(apvts, "tapeBias", 0.0f) + tapeBiasMod);
 
     tapeDriveSmooth.setTargetValue(driveTarget);
     tapeSatSmooth.setTargetValue(satTarget);

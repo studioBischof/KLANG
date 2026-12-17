@@ -436,10 +436,10 @@ public:
             };
         }
 
-        // Tape Bias defaults to 0.5. Pin the double-click target explicitly so
-        // a host that cached the old 0.4 default cannot override it.
+        // Tape Bias defaults to 0 (clean). Pin the double-click target
+        // explicitly so a host that cached an older default cannot override it.
         if (paramID == "tapeBias")
-            slider.setDoubleClickReturnValue(true, 0.5);
+            slider.setDoubleClickReturnValue(true, 0.0);
 
         // SliderAttachment resets the double-click value to the parameter
         // default, so enforce the control's centre for bipolar controls after
