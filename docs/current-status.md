@@ -48,8 +48,8 @@ Performance-Optimierungen. Basis-Commit vor diesem Stand: `0219057`.
     (IR, M/S-Compressor, Tape inkl. Einstellungen) und alle 77
     Modulationsmatrix-Ziele.
   - Interne Sprunglinks sind Markdown-Überschriften-Anker (Obsidian-kompatibel,
-    prozentkodiert, Slashes literal). Am Dokumentende stehen zusätzlich
-    kleingeschriebene HTML-`<a id>`-Anker für den GitHub-Viewer.
+    prozentkodiert, Slashes literal). Direkt vor jeder verlinkten Überschrift
+    stehen zusätzlich kleingeschriebene HTML-`<a id>`-Anker für den GitHub-Viewer.
 - `docs/Clap+Mod-Matrix-Desitinations.md` – englische Referenz aller 77
   Matrixziele (What / Effect / Use / Details) mit Sprungindex.
 - `docs/r4-klangneutral-plan.md` – detaillierter Arbeitsplan für „R4

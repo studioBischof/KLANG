@@ -193,7 +193,7 @@ is the authoritative list of CLAP polyphonic parameters.
 ## Oscillator Destinations
 
 ---
-
+<a id="osc/coarse"></a>
 ### Osc/Coarse
 
 > **What:** Shifts the coarse pitch of the Braids oscillator in quantised semitone steps.
@@ -206,7 +206,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > random interval glitches, or speed-up/slow-down effects on Braids models.
 >
 > **Details:** Braids only. At a full `±100 %` matrix amount the range spans up
-> to `±48` semitones, quantised with `round()` in the engine's pitch units.
+> to `±48` semitones, quantised with `round()` in the engine's pitch units. <a id="osc/fine"></a>
 
 ---
 
@@ -222,7 +222,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > aftertouch bend, detuned unison-like movement, or slow pitch drift.
 >
 > **Details:** Shared by Braids and Plaits. At `±100 %` the offset spans
-> approximately `±2` semitones.
+> approximately `±2` semitones. <a id="osc/timbre"></a>
 
 ---
 
@@ -240,7 +240,7 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by Braids and Plaits. The base `Timbre` parameter is
 > bipolar (`-1 … +1`) on the host and is converted to normalized `0 … 1`
-> internally before modulation is added.
+> internally before modulation is added. <a id="osc/color"></a>
 
 ---
 
@@ -255,7 +255,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > **Use:** Dynamic wave shaping on Braids, expressive sweeps with an envelope or
 > LFO, and contrasting timbres between soft and hard notes.
 >
-> **Details:** Braids only. Value range is normalized `0 … 1`.
+> **Details:** Braids only. Value range is normalized `0 … 1`. <a id="osc/fm"></a>
 
 ---
 
@@ -277,7 +277,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > the direct pitch-offset path; Plaits uses its `frequency` modulation input and
 > requires a non-zero `Plaits FM Att` attenuverter to scale the depth. The host
 > parameter `Osc FM` is bipolar (`-100 … +100`) and can be modulated in VST3 or
-> per voice in CLAP.
+> per voice in CLAP. <a id="osc/harmonics"></a>
 
 ---
 
@@ -293,7 +293,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > dependent brightness, and slowly evolving drone textures.
 >
 > **Details:** Plaits only. The host `Harmonics` parameter is bipolar and is
-> converted to normalized `0 … 1` before modulation.
+> converted to normalized `0 … 1` before modulation. <a id="osc/morph"></a>
 
 ---
 
@@ -308,7 +308,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > **Use:** Animated morphing pads, envelope-driven timbre transitions, LFO
 > movement in place of a fixed morph value, and expressive per-note variation.
 >
-> **Details:** Plaits only. Value range is normalized `0 … 1`.
+> **Details:** Plaits only. Value range is normalized `0 … 1`. <a id="osc/noise"></a>
 
 ---
 
@@ -327,7 +327,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > oscillator path and before the filter; the destination modulates the level
 > control, not the noise colour. In the CLAP build this is also the
 > polyphonic host parameter `noiseLevel` (`0 … 1`), including note-addressed
-> per-voice modulation.
+> per-voice modulation. <a id="osc/noise filter"></a>
 
 ---
 
@@ -348,7 +348,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > matrix adds a bipolar modulation value to that normalised cutoff position
 > and clamps it to `0 … 1`. In the CLAP build this is also the polyphonic
 > host parameter `noiseTilt` (`0 … 1`, the legacy host parameter ID; display
-> name Noise Filter), including note-addressed per-voice modulation.
+> name Noise Filter), including note-addressed per-voice modulation. <a id="osc/detune"></a>
 
 ---
 
@@ -365,7 +365,7 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by both families. The host `Detune` range is `0 … 100`
 > cents; a full matrix amount spans `±100` cents. Effective detune is still
-> controlled by the `Unison` voice count.
+> controlled by the `Unison` voice count. <a id="osc/trigger"></a>
 
 ---
 
@@ -385,7 +385,7 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by both families. The trigger threshold is `0.5`; a short
 > lockout prevents repeated triggers on the same edge. The host parameter is
-> `Osc Trigger` (`0 … 1`).
+> `Osc Trigger` (`0 … 1`). <a id="osc/bend range"></a>
 
 ---
 
@@ -402,7 +402,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > envelope, and performance-oriented modulation setups.
 >
 > **Details:** Shared by both families. The host parameter `Bend Range` defaults
-> to `2` semitones and is also available as a CLAP polyphonic target.
+> to `2` semitones and is also available as a CLAP polyphonic target. <a id="osc/plaits decay"></a>
 
 ---
 
@@ -419,7 +419,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > versus long ringing tails, and evolving physical-model textures.
 >
 > **Details:** Plaits only. Normalized range `0 … 1`; the base host parameter
-> `Plaits Decay` defaults to `0.5`. Higher values produce longer internal decay.
+> `Plaits Decay` defaults to `0.5`. Higher values produce longer internal decay. <a id="osc/lpg colour"></a>
 
 ---
 
@@ -438,7 +438,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > without relying solely on the main filter.
 >
 > **Details:** Plaits only. Range `0 … 1`; host parameter `Plaits LPG Colour`
-> defaults to `1.0` (transparent).
+> defaults to `1.0` (transparent). <a id="osc/level accent"></a>
 
 ---
 
@@ -460,7 +460,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > models where Plaits uses its internal gate path. On one-shot drum models
 > (Snare, Bass Drum, Hi-Hat) the accent is latched on each trigger; matrix and
 > CLAP modulation are applied before the trigger, so per-note offsets shape
-> each hit.
+> each hit. <a id="osc/fm att"></a>
 
 ---
 
@@ -479,7 +479,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > running at full depth.
 >
 > **Details:** Plaits only. Range `-1 … +1`; host parameter `Plaits FM Att`
-> defaults to `0`. Works together with the `Osc/FM` source signal.
+> defaults to `0`. Works together with the `Osc/FM` source signal. <a id="osc/timbre att"></a>
 
 ---
 
@@ -497,7 +497,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > envelope-shape related behaviour in certain Plaits engines).
 >
 > **Details:** Plaits only. Range `-1 … +1`; host parameter `Plaits Timbre Att`
-> defaults to `0`.
+> defaults to `0`. <a id="osc/morph att"></a>
 
 ---
 
@@ -520,7 +520,7 @@ is the authoritative list of CLAP polyphonic parameters.
 ## Filter Destinations
 
 ---
-
+<a id="filter/cutoff"></a>
 ### Filter/Cutoff
 
 > **What:** Modulates the filter cutoff frequency.
@@ -535,7 +535,7 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by all filter types. Matrix modulation is applied in the
 > filter's semitone/octave pitch domain before coefficients are calculated; the
-> host `Cutoff` parameter covers `20 Hz … 20 kHz` with a log-style response.
+> host `Cutoff` parameter covers `20 Hz … 20 kHz` with a log-style response. <a id="filter/resonance"></a>
 
 ---
 
@@ -552,7 +552,7 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by all filter types. Normalized range `0 … 1`; some filter
 > models map resonance differently internally, so the perceived character
-> depends on the selected filter type.
+> depends on the selected filter type. <a id="filter/drive"></a>
 
 ---
 
@@ -580,7 +580,7 @@ is the authoritative list of CLAP polyphonic parameters.
 ## Envelope Source Destinations
 
 These destinations modulate the strength of the three envelope modulation
-sources (Amp, Filter, Aux) when they are used as matrix sources.
+sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp strength"></a>
 ---
 
 ### Env/Amp Strength
@@ -597,7 +597,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > timbre), or making an envelope source drop out in certain notes.
 >
 > **Details:** Host parameter `Amp Strength` is bipolar `-1 … +1` (an offset
-> around the neutral `0`); matrix and CLAP values are added to that offset.
+> around the neutral `0`); matrix and CLAP values are added to that offset. <a id="env/filter strength"></a>
 
 ---
 
@@ -613,7 +613,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > filter envelope modulates timbre on quiet notes or expanding it on sustained
 > notes.
 >
-> **Details:** Host parameter `Filter Strength`, bipolar `-1 … +1`.
+> **Details:** Host parameter `Filter Strength`, bipolar `-1 … +1`. <a id="env/aux strength"></a>
 
 ---
 
@@ -636,7 +636,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 ## LFO Destinations
 
 ---
-
+<a id="lfo/lfo1rate"></a>
 ### LFO/LFO1Rate
 
 > **What:** Modulates the LFO 1 rate.
@@ -650,7 +650,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Details:** Host parameter `LFO Rate` spans `0.01 … 50 Hz` with a skewed
 > response centred near `1 Hz`. In mono mode the LFO rate is global; in poly mode
-> it follows the voice.
+> it follows the voice. <a id="lfo/lfo2rate"></a>
 
 ---
 
@@ -663,7 +663,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > **Use:** Speeding up or slowing LFO 2 independently of LFO 1 for layered
 > modulation.
 >
-> **Details:** Host parameter `LFO2 Rate`; range matches LFO 1.
+> **Details:** Host parameter `LFO2 Rate`; range matches LFO 1. <a id="lfo/lfo1shape"></a>
 
 ---
 
@@ -679,7 +679,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > adding movement to otherwise static shapes.
 >
 > **Details:** Host parameter `LFO Shape Rounding` (`0 … 1`). The exact audible
-> effect depends on the selected LFO shape.
+> effect depends on the selected LFO shape. <a id="lfo/lfo2shape"></a>
 
 ---
 
@@ -691,7 +691,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Independent waveform character changes for the second LFO.
 >
-> **Details:** Host parameter `LFO2 Shape Rounding` (`0 … 1`).
+> **Details:** Host parameter `LFO2 Shape Rounding` (`0 … 1`). <a id="lfo/lfo1delay"></a>
 
 ---
 
@@ -709,7 +709,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Details:** Matrix destination `LFO/LFO1Delay`; CLAP polyphonic target
 > `lfoDelay`; host parameter `LFO Delay` (`0 … 7.5 s`). Per-voice delay is
-> applied at note-on; matrix modulation shifts the remaining delay.
+> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo1fade"></a>
 
 ---
 
@@ -726,7 +726,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > modulation.
 >
 > **Details:** Matrix destination `LFO/LFO1Fade`; CLAP polyphonic target
-> `lfoFade`; host parameter `LFO Fade In` (`0 … 7.5 s`).
+> `lfoFade`; host parameter `LFO Fade In` (`0 … 7.5 s`). <a id="lfo/lfo1fadeout"></a>
 
 ---
 
@@ -742,7 +742,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > decays, and avoiding abrupt modulation changes on release.
 >
 > **Details:** Matrix destination `LFO/LFO1FadeOut`; CLAP polyphonic target
-> `lfoFadeOut`; host parameter `LFO Fade Out` (`0 … 7.5 s`).
+> `lfoFadeOut`; host parameter `LFO Fade Out` (`0 … 7.5 s`). <a id="lfo/lfo2delay"></a>
 
 ---
 
@@ -758,7 +758,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Details:** Matrix destination `LFO/LFO2Delay`; CLAP polyphonic target
 > `lfo2Delay`; host parameter `LFO2 Delay` (`0 … 7.5 s`). Per-voice delay is
-> applied at note-on; matrix modulation shifts the remaining delay.
+> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo2fade"></a>
 
 ---
 
@@ -773,7 +773,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > movement.
 >
 > **Details:** Matrix destination `LFO/LFO2Fade`; CLAP polyphonic target
-> `lfo2Fade`; host parameter `LFO2 Fade In` (`0 … 7.5 s`).
+> `lfo2Fade`; host parameter `LFO2 Fade In` (`0 … 7.5 s`). <a id="lfo/lfo2fadeout"></a>
 
 ---
 
@@ -796,7 +796,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 ## Sequencer Destinations
 
 ---
-
+<a id="seq/notes"></a>
 ### Seq/Notes
 
 > **What:** Modulates the sequencer's note output offset.
@@ -811,7 +811,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Details:** Host parameter `Seq Notes` is bipolar `-1 … +1`. The sequencer
 > step values themselves remain unchanged; this destination offsets the note
-> selection.
+> selection. <a id="seq/pitch"></a>
 
 ---
 
@@ -827,7 +827,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > **Use:** Pitch slides, sequence transposition, vibrato-like movement on
 > sequenced notes, and expressive bends.
 >
-> **Details:** Host parameter `Seq Pitch` is bipolar `-1 … +1`.
+> **Details:** Host parameter `Seq Pitch` is bipolar `-1 … +1`. <a id="seq/range"></a>
 
 ---
 
@@ -843,7 +843,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > LFO or envelope, and evolving loop lengths.
 >
 > **Details:** Host parameter `Sequencer Range` spans `1 … 5`. Sequence timing
-> and note selection are global to the processor.
+> and note selection are global to the processor. <a id="seq/time"></a>
 
 ---
 
@@ -867,7 +867,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 ## Amp Destinations
 
 ---
-
+<a id="amp/volume"></a>
 ### Amp/Volume
 
 > **What:** Modulates the per-voice amplitude level.
@@ -883,7 +883,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > **Details:** Host parameter `Voice Amp` has range `0 … 2` with `1.0` neutral.
 > In VST3 it is a global automation parameter; in CLAP it is additionally a
 > polyphonic per-voice target. The base value is mapped into the matrix
-> accumulator so host modulation and matrix modulation combine cleanly.
+> accumulator so host modulation and matrix modulation combine cleanly. <a id="amp/pan"></a>
 
 ---
 
@@ -907,7 +907,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 ## Matrix Destinations
 
 ---
-
+<a id="matrix/mod1am"></a>
 ### Matrix/MOD1Am
 
 > **What:** Modulates the amount of modulation slot 1.
@@ -920,7 +920,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > from matrix slots.
 >
 > **Details:** Corresponds to the host parameter `Mod 1 Amount` (`-100 … +100 %`).
-> Modulation is clamped to the valid amount range.
+> Modulation is clamped to the valid amount range. <a id="matrix/mod2am"></a>
 
 ---
 
@@ -932,7 +932,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Cross-modulating slot depth, dynamic scaling of a second routing.
 >
-> **Details:** Host parameter `Mod 2 Amount`.
+> **Details:** Host parameter `Mod 2 Amount`. <a id="matrix/mod3am"></a>
 
 ---
 
@@ -944,7 +944,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 3 Amount`.
+> **Details:** Host parameter `Mod 3 Amount`. <a id="matrix/mod4am"></a>
 
 ---
 
@@ -956,7 +956,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 4 Amount`.
+> **Details:** Host parameter `Mod 4 Amount`. <a id="matrix/mod5am"></a>
 
 ---
 
@@ -968,7 +968,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 5 Amount`.
+> **Details:** Host parameter `Mod 5 Amount`. <a id="matrix/mod6am"></a>
 
 ---
 
@@ -980,7 +980,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 6 Amount`.
+> **Details:** Host parameter `Mod 6 Amount`. <a id="matrix/mod7am"></a>
 
 ---
 
@@ -992,7 +992,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 7 Amount`.
+> **Details:** Host parameter `Mod 7 Amount`. <a id="matrix/mod8am"></a>
 
 ---
 
@@ -1004,7 +1004,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 8 Amount`.
+> **Details:** Host parameter `Mod 8 Amount`. <a id="matrix/mod9am"></a>
 
 ---
 
@@ -1016,7 +1016,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 9 Amount`.
+> **Details:** Host parameter `Mod 9 Amount`. <a id="matrix/mod10am"></a>
 
 ---
 
@@ -1036,7 +1036,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 
 These destinations affect the master tape stage. They are block-level/global
 effects rather than per-voice DSP, so their modulation is aggregated from the
-voice processing pass and applied to the master FX chain.
+voice processing pass and applied to the master FX chain. <a id="tape/drive"></a>
 ---
 
 ### Tape/Drive
@@ -1049,7 +1049,7 @@ voice processing pass and applied to the master FX chain.
 > **Use:** Envelope- or LFO-driven tape crunch, dynamic saturation that intensifies
 > on sustained notes, and fading from clean to driven textures.
 >
-> **Details:** Host parameter `Tape Drive`. Tape stage must be enabled in Master FX.
+> **Details:** Host parameter `Tape Drive`. Tape stage must be enabled in Master FX. <a id="tape/sat"></a>
 
 ---
 
@@ -1062,7 +1062,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Dynamic harmonic density and animated tape warmth.
 >
-> **Details:** Host parameter `Tape Saturation`.
+> **Details:** Host parameter `Tape Saturation`. <a id="tape/bias"></a>
 
 ---
 
@@ -1076,7 +1076,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Evolving coloration and subtle lo-fi movement.
 >
-> **Details:** Host parameter `Tape Bias`.
+> **Details:** Host parameter `Tape Bias`. <a id="tape/in"></a>
 
 ---
 
@@ -1088,7 +1088,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Swells into saturation, dynamics-dependent tape character.
 >
-> **Details:** Host parameter `Tape Input Gain`.
+> **Details:** Host parameter `Tape Input Gain`. <a id="tape/out"></a>
 
 ---
 
@@ -1100,7 +1100,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Compensating or animating the output level of driven tape passages.
 >
-> **Details:** Host parameter `Tape Output Gain`.
+> **Details:** Host parameter `Tape Output Gain`. <a id="tape/wow depth"></a>
 
 ---
 
@@ -1113,7 +1113,7 @@ voice processing pass and applied to the master FX chain.
 > **Use:** Increasing pitch instability over time, dynamic tape flutter, and
 > expression-like wobble.
 >
-> **Details:** Host parameter `Wow Depth`.
+> **Details:** Host parameter `Wow Depth`. <a id="tape/wow rate"></a>
 
 ---
 
@@ -1125,7 +1125,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Evolving wow speed and performance-controlled tape drift.
 >
-> **Details:** Host parameter `Wow Rate`.
+> **Details:** Host parameter `Wow Rate`. <a id="tape/wow var"></a>
 
 ---
 
@@ -1137,7 +1137,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Unstable tape-like pitch drift and organic movement.
 >
-> **Details:** Host parameter `Wow Variance`.
+> **Details:** Host parameter `Wow Variance`. <a id="tape/wow drift"></a>
 
 ---
 
@@ -1149,7 +1149,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Slow, evolving detuning and tape-start/stop-like character.
 >
-> **Details:** Host parameter `Wow Drift`.
+> **Details:** Host parameter `Wow Drift`. <a id="tape/flut depth"></a>
 
 ---
 
@@ -1161,7 +1161,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Adding or removing fast shimmer/vibrato-like tape instability.
 >
-> **Details:** Host parameter `Flutter Depth`.
+> **Details:** Host parameter `Flutter Depth`. <a id="tape/flut rate"></a>
 
 ---
 
@@ -1182,7 +1182,7 @@ voice processing pass and applied to the master FX chain.
 Each of the three envelopes (Amp, Filter, Aux) exposes its attack, decay,
 sustain, release and trigger as separate matrix destinations. Attack, decay and
 release are time-modulated destinations; sustain is a level offset; trigger is
-a rising-edge gate.
+a rising-edge gate. <a id="env/amp atk"></a>
 ---
 
 ### Env/Amp Atk
@@ -1197,7 +1197,7 @@ a rising-edge gate.
 > sources or performance; percussive vs pad-like attacks per note.
 >
 > **Details:** Host parameter `Amp Attack` uses a logarithmic time range
-> (`~3.9 ms … 32 s`). Width family: Amp envelope.
+> (`~3.9 ms … 32 s`). Width family: Amp envelope. <a id="env/amp dec"></a>
 
 ---
 
@@ -1211,7 +1211,7 @@ a rising-edge gate.
 > **Use:** Dynamic pluck length, evolving amplitude gestures and per-note decay
 > variation.
 >
-> **Details:** Host parameter `Amp Decay`, same logarithmic time range.
+> **Details:** Host parameter `Amp Decay`, same logarithmic time range. <a id="env/amp sus"></a>
 
 ---
 
@@ -1224,7 +1224,7 @@ a rising-edge gate.
 > **Use:** Expression via sustain amount, letting modulators change the held
 > loudness of a note.
 >
-> **Details:** Host parameter `Amp Sustain` (`0 … 100 %` normalized to `0 … 1`).
+> **Details:** Host parameter `Amp Sustain` (`0 … 100 %` normalized to `0 … 1`). <a id="env/amp rel"></a>
 
 ---
 
@@ -1237,7 +1237,7 @@ a rising-edge gate.
 > **Use:** Longer or shorter release tails depending on modulation; per-note
 > ambience control.
 >
-> **Details:** Host parameter `Amp Release`, logarithmic time range.
+> **Details:** Host parameter `Amp Release`, logarithmic time range. <a id="env/amp trig"></a>
 
 ---
 
@@ -1252,7 +1252,7 @@ a rising-edge gate.
 > **Use:** Rhythmic amplitude retriggers from LFOs/sequencers, gated envelope
 > patterns and creative modulation-driven transients.
 >
-> **Details:** Host parameter `Amp Env Trig` (`0 … 1`). Edge-triggered.
+> **Details:** Host parameter `Amp Env Trig` (`0 … 1`). Edge-triggered. <a id="env/filter atk"></a>
 
 ---
 
@@ -1265,7 +1265,7 @@ a rising-edge gate.
 >
 > **Use:** Slower or faster filter swells, dynamic modulation shapes.
 >
-> **Details:** Host parameter `Filter Attack`, logarithmic time range.
+> **Details:** Host parameter `Filter Attack`, logarithmic time range. <a id="env/filter dec"></a>
 
 ---
 
@@ -1277,7 +1277,7 @@ a rising-edge gate.
 >
 > **Use:** Pluck filter decays and evolving filter gestures.
 >
-> **Details:** Host parameter `Filter Decay`, logarithmic time range.
+> **Details:** Host parameter `Filter Decay`, logarithmic time range. <a id="env/filter sus"></a>
 
 ---
 
@@ -1290,7 +1290,7 @@ a rising-edge gate.
 > **Use:** Dynamic held brightness affecting whatever destinations use the
 > Filter envelope source.
 >
-> **Details:** Host parameter `Filter Sustain` (`0 … 100 %` normalized).
+> **Details:** Host parameter `Filter Sustain` (`0 … 100 %` normalized). <a id="env/filter rel"></a>
 
 ---
 
@@ -1302,7 +1302,7 @@ a rising-edge gate.
 >
 > **Use:** Long filter tails, dynamic release movement.
 >
-> **Details:** Host parameter `Filter Release`, logarithmic time range.
+> **Details:** Host parameter `Filter Release`, logarithmic time range. <a id="env/filter trig"></a>
 
 ---
 
@@ -1315,7 +1315,7 @@ a rising-edge gate.
 >
 > **Use:** Rhythmic filter retriggers and modulation-driven filter movement.
 >
-> **Details:** Host parameter `Filter Env Trig` (`0 … 1`). Edge-triggered.
+> **Details:** Host parameter `Filter Env Trig` (`0 … 1`). Edge-triggered. <a id="env/aux atk"></a>
 
 ---
 
@@ -1327,7 +1327,7 @@ a rising-edge gate.
 >
 > **Use:** Slower/faster movement for whatever the Aux envelope modulates.
 >
-> **Details:** Host parameter `Aux Attack`, logarithmic time range.
+> **Details:** Host parameter `Aux Attack`, logarithmic time range. <a id="env/aux dec"></a>
 
 ---
 
@@ -1339,7 +1339,7 @@ a rising-edge gate.
 >
 > **Use:** Dynamic decay shapes for auxiliary modulation.
 >
-> **Details:** Host parameter `Aux Decay`, logarithmic time range.
+> **Details:** Host parameter `Aux Decay`, logarithmic time range. <a id="env/aux sus"></a>
 
 ---
 
@@ -1351,7 +1351,7 @@ a rising-edge gate.
 >
 > **Use:** Dynamic modulation amount while held notes sustain.
 >
-> **Details:** Host parameter `Aux Sustain` (`0 … 100 %` normalized).
+> **Details:** Host parameter `Aux Sustain` (`0 … 100 %` normalized). <a id="env/aux rel"></a>
 
 ---
 
@@ -1363,7 +1363,7 @@ a rising-edge gate.
 >
 > **Use:** Long release movement on auxiliary modulation targets.
 >
-> **Details:** Host parameter `Aux Release`, logarithmic time range.
+> **Details:** Host parameter `Aux Release`, logarithmic time range. <a id="env/aux trig"></a>
 
 ---
 
@@ -1376,7 +1376,7 @@ a rising-edge gate.
 >
 > **Use:** Rhythmic retriggers of auxiliary modulation.
 >
-> **Details:** Host parameter `Aux Env Trig` (`0 … 1`). Edge-triggered.
+> **Details:** Host parameter `Aux Env Trig` (`0 … 1`). Edge-triggered. <a id="none"></a>
 
 ---
 
@@ -1391,83 +1391,3 @@ a rising-edge gate.
 > changing its source/amount settings.
 >
 > **Details:** Choice index `0`; always the first entry.
-<!-- GitHub-compatible anchors: GitHub slugifies heading IDs, while Obsidian
-     resolves links by heading text. These lowercase anchors make the
-     same internal links work in both viewers. -->
-<a id="osc/coarse"></a>
-<a id="osc/fine"></a>
-<a id="osc/timbre"></a>
-<a id="osc/color"></a>
-<a id="osc/fm"></a>
-<a id="osc/harmonics"></a>
-<a id="osc/morph"></a>
-<a id="osc/noise"></a>
-<a id="osc/noise filter"></a>
-<a id="osc/detune"></a>
-<a id="osc/trigger"></a>
-<a id="osc/bend range"></a>
-<a id="osc/plaits decay"></a>
-<a id="osc/lpg colour"></a>
-<a id="osc/level accent"></a>
-<a id="osc/fm att"></a>
-<a id="osc/timbre att"></a>
-<a id="osc/morph att"></a>
-<a id="filter/cutoff"></a>
-<a id="filter/resonance"></a>
-<a id="filter/drive"></a>
-<a id="env/amp strength"></a>
-<a id="env/filter strength"></a>
-<a id="env/aux strength"></a>
-<a id="lfo/lfo1rate"></a>
-<a id="lfo/lfo2rate"></a>
-<a id="lfo/lfo1shape"></a>
-<a id="lfo/lfo2shape"></a>
-<a id="lfo/lfo1delay"></a>
-<a id="lfo/lfo1fade"></a>
-<a id="lfo/lfo1fadeout"></a>
-<a id="lfo/lfo2delay"></a>
-<a id="lfo/lfo2fade"></a>
-<a id="lfo/lfo2fadeout"></a>
-<a id="seq/notes"></a>
-<a id="seq/pitch"></a>
-<a id="seq/range"></a>
-<a id="seq/time"></a>
-<a id="amp/volume"></a>
-<a id="amp/pan"></a>
-<a id="matrix/mod1am"></a>
-<a id="matrix/mod2am"></a>
-<a id="matrix/mod3am"></a>
-<a id="matrix/mod4am"></a>
-<a id="matrix/mod5am"></a>
-<a id="matrix/mod6am"></a>
-<a id="matrix/mod7am"></a>
-<a id="matrix/mod8am"></a>
-<a id="matrix/mod9am"></a>
-<a id="matrix/mod10am"></a>
-<a id="tape/drive"></a>
-<a id="tape/sat"></a>
-<a id="tape/bias"></a>
-<a id="tape/in"></a>
-<a id="tape/out"></a>
-<a id="tape/wow depth"></a>
-<a id="tape/wow rate"></a>
-<a id="tape/wow var"></a>
-<a id="tape/wow drift"></a>
-<a id="tape/flut depth"></a>
-<a id="tape/flut rate"></a>
-<a id="env/amp atk"></a>
-<a id="env/amp dec"></a>
-<a id="env/amp sus"></a>
-<a id="env/amp rel"></a>
-<a id="env/amp trig"></a>
-<a id="env/filter atk"></a>
-<a id="env/filter dec"></a>
-<a id="env/filter sus"></a>
-<a id="env/filter rel"></a>
-<a id="env/filter trig"></a>
-<a id="env/aux atk"></a>
-<a id="env/aux dec"></a>
-<a id="env/aux sus"></a>
-<a id="env/aux rel"></a>
-<a id="env/aux trig"></a>
-<a id="none"></a>

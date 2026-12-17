@@ -32,7 +32,7 @@ Each reference entry follows the same structure:
 - **Effect** - how the sound reacts and which section is affected.
 - **Use** - musical applications and why it is useful.
 - **Details** - optional notes about ranges, units, engine differences,
-  per-voice behaviour and settings worth trying.
+  per-voice behaviour and settings worth trying. <a id="theme and appearance"></a>
 
 ## Theme and Appearance
 
@@ -67,16 +67,28 @@ preset:
 
 ### Settings Sections at a Glance
 
-| Section | Purpose |
-|---|---|
-| **THEME** | Select the active theme slot (`Dark`, `Terminal`, `Atari`, `Inverse`, optionally `Video`). Each slot has its own colour and monitor settings. |
-| **TEXT + LINES + FILLS** | **HIGHLIGHT** colour picker (RGB/HEX/HSB) for captions, active controls, meters and the KLANG title, plus **HUE / BRIGHTNESS / SATURATION** for normal/dim text, outlines and control/panel fills. **FOLLOW TEXT STYLING** (in the Highlight picker) couples the highlight to that text styling. |
-| **BACKGROUND** | Direct HSB editing of the page background through **HUE / BRIGHTNESS / SATURATION** (no colour picker). |
-| **MONITOR (GPU)** | CRT look for the whole page: global switch (always labelled **On**), per-theme **CURVATURE**, **SCANLINES** and **GLOW**. |
-| **Load / Save / Reset Theme** | Load a theme XML into the selected slot (it becomes the slot's saved default), save the selected slot as `<SlotName>.xml` in `Documents/KLANG/Themes`, or restore the slot's saved default (loaded theme, else built-in factory default). |
-| **VALUE LABELS** | Switch value popups between **Hidden** and **While Dragging**. |
-| **USER FOLDER** | **Rescan Folder** refreshes presets, tooltip texts, tutorials and UI/theme style from `Documents/KLANG`; **Open Folder** opens the user folder `Documents/KLANG` (Presets, Tutorials, Themes, ui). |
-| **Footer** | Version, project link, open-source credits and **Close** for the overlay. |
+- **THEME** - Select the active theme slot (`Dark`, `Terminal`, `Atari`,
+  `Inverse`, optionally `Video`). Each slot has its own colour and monitor
+  settings.
+- **TEXT + LINES + FILLS** - **HIGHLIGHT** colour picker (RGB/HEX/HSB) for
+  captions, active controls, meters and the KLANG title, plus **HUE /
+  BRIGHTNESS / SATURATION** for normal/dim text, outlines and control/panel
+  fills. **FOLLOW TEXT STYLING** (in the Highlight picker) couples the
+  highlight to that text styling.
+- **BACKGROUND** - Direct HSB editing of the page background through
+  **HUE / BRIGHTNESS / SATURATION** (no colour picker).
+- **MONITOR (GPU)** - CRT look for the whole page: global switch (always
+  labelled **On**), per-theme **CURVATURE**, **SCANLINES** and **GLOW**.
+- **Load / Save / Reset Theme** - Load a theme XML into the selected slot (it
+  becomes the slot's saved default), save the selected slot as
+  `<SlotName>.xml` in `Documents/KLANG/Themes`, or restore the slot's saved
+  default (loaded theme, else built-in factory default).
+- **VALUE LABELS** - Switch value popups between **Hidden** and **While Dragging**.
+- **USER FOLDER** - **Rescan Folder** refreshes presets, tooltip texts,
+  tutorials and UI/theme style from `Documents/KLANG`; **Open Folder** opens
+  the user folder `Documents/KLANG` (Presets, Tutorials, Themes, ui).
+- **Footer** - Version, project link, open-source credits and **Close** for
+  the overlay.
 
 ### Theme Slots
 
@@ -166,7 +178,7 @@ popups that keep the square editor style.
 
 Clickable controls (buttons, toggles, dropdowns, the scope) show a pointing
 hand cursor on hover; knobs and sliders keep the drag cursor and do not
-brighten. An open dropdown keeps its row hover highlight.
+brighten. An open dropdown keeps its row hover highlight. <a id="presets and the preset browser"></a>
 
 ## Presets and the Preset Browser
 
@@ -300,7 +312,7 @@ Explorer** and **Delete Preset** / **Delete Folder**.
   folder itself).
 - **Delete** asks for confirmation and moves the preset or folder to the
   operating system's trash, not a permanent erase. If the deleted preset was
-  the loaded one, the selection is cleared.
+  the loaded one, the selection is cleared. <a id="oscillator modes"></a>
 
 ## Oscillator Modes
 
@@ -345,7 +357,7 @@ including settings to try.
 | [Chords](#Plaits%2006%20Chords) | [Speech](#Plaits%2007%20Speech) | [Swarm](#Plaits%2008%20Swarm) |
 | [Noise](#Plaits%2009%20Noise) | [Particle](#Plaits%2010%20Particle) | [String](#Plaits%2011%20String) |
 | [Modal](#Plaits%2012%20Modal) | [Bass Drum](#Plaits%2013%20Bass%20Drum) | [Snare](#Plaits%2014%20Snare) |
-| [Hi-Hat](#Plaits%2015%20Hi-Hat) |  |  |
+| [Hi-Hat](#Plaits%2015%20Hi-Hat) |  | <a id="braids 00 csaw"></a> |
 
 ### Braids 00 CSAW
 
@@ -361,7 +373,7 @@ including settings to try.
 > **Details:** TIMBRE = notch width, COLOR = notch depth and polarity. Try a
 > slow cutoff-like sweep with TIMBRE, or negative polarity for a wider, hollow
 > tone. With low COLOR and high TIMBRE it becomes nasal and thin. Engine index
-> 0.
+> 0. <a id="braids 01 variable waveform"></a>
 
 ### Braids 01 Variable Waveform
 
@@ -378,7 +390,7 @@ including settings to try.
 > **Details:** TIMBRE = triangle -> saw -> square -> pulse, COLOR = tone
 > (1-pole filter to waveshaper). Try a slow TIMBRE envelope for classic analog
 > sweeps; hold TIMBRE near the square/pulse region and modulate it slightly
-> for PWM-like movement. Mode code `/\-_`, engine index 1.
+> for PWM-like movement. Mode code `/\-_`, engine index 1. <a id="braids 02 dephased saw-square"></a>
 
 ### Braids 02 Dephased Saw-Square
 
@@ -395,7 +407,7 @@ including settings to try.
 > **Details:** TIMBRE = saw dephasing / pulse width, COLOR = saw -> square.
 > Try low TIMBRE with high COLOR for a hollow square lead; raise TIMBRE for
 > width, or sweep COLOR from saw to square with an envelope. Mode code `//-_`,
-> engine index 2.
+> engine index 2. <a id="braids 03 fold"></a>
 
 ### Braids 03 FOLD
 
@@ -411,7 +423,7 @@ including settings to try.
 > **Details:** TIMBRE = folder strength, COLOR = sine -> triangle. Try a
 > TIMBRE envelope from 0 for plucks and swells; moderate fold strengths keep
 > the tone musical, while high TIMBRE becomes angular and dirty. Use COLOR
-> toward triangle for a richer starting point. Engine index 3.
+> toward triangle for a richer starting point. Engine index 3. <a id="braids 04 uuuu"></a>
 
 ### Braids 04 uuuu
 
@@ -426,7 +438,7 @@ including settings to try.
 >
 > **Details:** TIMBRE = sine -> Dirac comb, COLOR = detune. Keep COLOR modest
 > for slow beating; raise TIMBRE for inharmonic metallic colour. Try a short
-> amp envelope with high TIMBRE for bell-like plucks. Engine index 4.
+> amp envelope with high TIMBRE for bell-like plucks. Engine index 4. <a id="braids 05 sub-"></a>
 
 ### Braids 05 SUB-
 
@@ -441,7 +453,7 @@ including settings to try.
 >
 > **Details:** TIMBRE = pulse width, COLOR = sub level and octave. Try a
 > narrow pulse with moderate sub for a hollow bass; sweep COLOR to bring the
-> sub in on bass notes or to change its octave. Engine index 5.
+> sub in on bass notes or to change its octave. Engine index 5. <a id="braids 06 sub/"></a>
 
 ### Braids 06 SUB/
 
@@ -456,7 +468,7 @@ including settings to try.
 >
 > **Details:** TIMBRE = saw shape, COLOR = sub level and octave. Try a
 > moderately shaped saw with the sub just under the main level for a tight
-> bass; opening TIMBRE gives a brighter, more scooped mid. Engine index 6.
+> bass; opening TIMBRE gives a brighter, more scooped mid. Engine index 6. <a id="braids 07 syn-"></a>
 
 ### Braids 07 SYN-
 
@@ -470,7 +482,7 @@ including settings to try.
 >
 > **Details:** TIMBRE = sync interval, COLOR = oscillator mix. Sweep TIMBRE
 > with an envelope or LFO for sync sweeps; move COLOR toward the cleaner
-> oscillator for a thinner, more defined lead. Engine index 7.
+> oscillator for a thinner, more defined lead. Engine index 7. <a id="braids 08 syn/"></a>
 
 ### Braids 08 SYN/
 
@@ -484,7 +496,7 @@ including settings to try.
 >
 > **Details:** TIMBRE = sync interval, COLOR = oscillator mix. Use a fast
 > TIMBRE envelope for a sync pluck; slow LFO sweeps work well on sustained
-> leads. Back off COLOR for a purer sync tone. Engine index 8.
+> leads. Back off COLOR for a purer sync tone. Engine index 8. <a id="braids 09 //x3"></a>
 
 ### Braids 09 //x3
 
@@ -500,7 +512,7 @@ including settings to try.
 > **Details:** TIMBRE = 2nd oscillator ratio, COLOR = 3rd oscillator ratio.
 > Try ratios just above/below 1 for chorused thickness, or 1.5/2 for fifths
 > and octaves. Small ratio movements produce big timbre changes on long notes.
-> Mode code `//x3`, engine index 9.
+> Mode code `//x3`, engine index 9. <a id="braids 10 -_x3"></a>
 
 ### Braids 10 -_x3
 
@@ -515,7 +527,7 @@ including settings to try.
 > **Details:** TIMBRE = 2nd oscillator ratio, COLOR = 3rd oscillator ratio.
 > Start near 1/1 for a thick unison, then try 1:2 or 1:3 intervals; slow ratio
 > drift gives a vintage unstable-oscillator feel. Mode code `-_x3`, engine
-> index 10.
+> index 10. <a id="braids 11 three triangle"></a>
 
 ### Braids 11 Three Triangle
 
@@ -531,7 +543,7 @@ including settings to try.
 > **Details:** TIMBRE = 2nd oscillator ratio, COLOR = 3rd oscillator ratio.
 > Try near-unison detune for gentle chorus; use 2:1/3:1 ratios for organ-like
 > stacks, and filter/envelopes for definition since triangles have little
-> built-in bite. Mode code `/\x3`, engine index 11.
+> built-in bite. Mode code `/\x3`, engine index 11. <a id="braids 12 six3"></a>
 
 ### Braids 12 SIx3
 
@@ -547,7 +559,7 @@ including settings to try.
 > **Details:** TIMBRE = 2nd oscillator ratio, COLOR = 3rd oscillator ratio.
 > Try exact octaves/fifths for organ tones, then slightly detune for beating.
 > Keep an amp envelope handy because sine partials can get loud when stacked.
-> Engine index 12.
+> Engine index 12. <a id="braids 13 ring"></a>
 
 ### Braids 13 RING
 
@@ -563,7 +575,7 @@ including settings to try.
 > **Details:** TIMBRE = 2nd oscillator ratio, COLOR = 3rd oscillator ratio.
 > Try small non-integer ratio changes for slow metallic beating; drive
 > TIMBRE/COLOR to extremes for noisy, clangorous tones, then shape with a
-> lowpass filter. Engine index 13.
+> lowpass filter. Engine index 13. <a id="braids 14 ////"></a>
 
 ### Braids 14 ////
 
@@ -579,7 +591,7 @@ including settings to try.
 > **Details:** TIMBRE = detune, COLOR = highpass. Try moderate TIMBRE with a
 > chord and slow attack for a pad; lower COLOR for a fuller bottom, raise it
 > for a thinner trance lead. Pair with the filter envelope to avoid a static
-> wall of saws. Mode code `////`, engine index 14.
+> wall of saws. Mode code `////`, engine index 14. <a id="braids 15 //uu"></a>
 
 ### Braids 15 //uu
 
@@ -595,7 +607,7 @@ including settings to try.
 > **Details:** TIMBRE = comb tuning, COLOR = feedback polarity. Modulate
 > TIMBRE slowly with an LFO for flanger-like motion; short envelopes turn it
 > into resonant plucks. Try both COLOR polarities to change which partials are
-> reinforced. Mode code `//uu`, engine index 15.
+> reinforced. Mode code `//uu`, engine index 15. <a id="braids 16 toy"></a>
 
 ### Braids 16 TOY
 
@@ -611,7 +623,7 @@ including settings to try.
 > **Details:** TIMBRE = toy clock rate, COLOR = data-line glitching. Sweep
 > TIMBRE for a pitch/aliasing effect and automate or modulate COLOR for
 > stuttering glitches. Try low clock rates for slow crushed tones and high
-> rates for brighter chirps. Mode code `TOY*`, engine index 16.
+> rates for brighter chirps. Mode code `TOY*`, engine index 16. <a id="braids 17 zlpf"></a>
 
 ### Braids 17 ZLPF
 
@@ -628,7 +640,7 @@ including settings to try.
 > **Details:** TIMBRE = filter frequency, COLOR = saw -> square -> triangle.
 > Use a short amp or filter envelope to turn it into a kick/pluck; sweep
 > TIMBRE slowly for resonant rises. Try triangle excitation for a rounded body
-> and saw for more bite. Engine index 17.
+> and saw for more bite. Engine index 17. <a id="braids 18 zpkf"></a>
 
 ### Braids 18 ZPKF
 
@@ -645,7 +657,7 @@ including settings to try.
 > **Details:** TIMBRE = filter frequency, COLOR = saw -> square -> triangle.
 > Put TIMBRE on the pitch you want to emphasize; modulate COLOR for different
 > excitation brightness. Use short envelopes for tonal percussion. Engine
-> index 18.
+> index 18. <a id="braids 19 zbpf"></a>
 
 ### Braids 19 ZBPF
 
@@ -661,7 +673,7 @@ including settings to try.
 > **Details:** TIMBRE = filter frequency, COLOR = saw -> square -> triangle.
 > Sweep TIMBRE with an envelope for vowel-like cries; try moderate
 > resonance-like peaks with long release for bowed/whistling textures. Engine
-> index 19.
+> index 19. <a id="braids 20 zhpf"></a>
 
 ### Braids 20 ZHPF
 
@@ -677,7 +689,7 @@ including settings to try.
 > **Details:** TIMBRE = filter frequency, COLOR = saw -> square -> triangle.
 > Keep envelopes short for metallic clicks/hats; sweep TIMBRE down for a
 > reverse-cymbal-like effect. Pair with lowpass filtering to tame the top.
-> Engine index 20.
+> Engine index 20. <a id="braids 21 vosm"></a>
 
 ### Braids 21 VOSM
 
@@ -693,7 +705,7 @@ including settings to try.
 > **Details:** TIMBRE = formant ratio, COLOR = second formant ratio. Modulate
 > TIMBRE/COLOR slowly for vowel motion; short envelopes with high ratios give
 > rubbery plucks. Try small ratio offsets for a chorus-y, vowel-blended sound.
-> Engine index 21.
+> Engine index 21. <a id="braids 22 vowl"></a>
 
 ### Braids 22 VOWL
 
@@ -709,7 +721,7 @@ including settings to try.
 > **Details:** TIMBRE = vowel A/E/I/O/U, COLOR = formant shift. Try a slow LFO
 > or envelope on TIMBRE to make notes sing vowels; add the filter envelope for
 > brighter consonant-like attacks. Use with Poly filter mode so each voice
-> keeps its own vowel character. Engine index 22.
+> keeps its own vowel character. Engine index 22. <a id="braids 23 vfof"></a>
 
 ### Braids 23 VFOF
 
@@ -725,7 +737,7 @@ including settings to try.
 > **Details:** TIMBRE = vowel A/E/I/O/U, COLOR = formant shift. Play chords
 > with slow attack and long release; modulate TIMBRE slowly for vowel drift.
 > Use COLOR to brighten/darken the formant region without changing the vowel
-> sequence. Engine index 23.
+> sequence. Engine index 23. <a id="braids 24 harm"></a>
 
 ### Braids 24 HARM
 
@@ -741,7 +753,7 @@ including settings to try.
 > **Details:** TIMBRE = amplitude distribution, COLOR = center frequency. Try
 > slow TIMBRE sweeps for organ/pad movement; use COLOR shifts for formant-like
 > emphasis. Short TIMBRE envelopes create additive plucks without needing a
-> filter. Engine index 24.
+> filter. Engine index 24. <a id="braids 25 fm"></a>
 
 ### Braids 25 FM
 
@@ -758,7 +770,7 @@ including settings to try.
 > integer ratios (1, 2, 3) for harmonic tones and non-integer ratios for
 > bells/metallic sounds. Envelope TIMBRE for classic FM plucks; keep COLOR
 > stable for clean, then modulate it for evolving digital timbres. Engine
-> index 25.
+> index 25. <a id="braids 26 fbfm"></a>
 
 ### Braids 26 FBFM
 
@@ -774,7 +786,7 @@ including settings to try.
 > **Details:** TIMBRE = modulation amount, COLOR = frequency ratio. Start with
 > low TIMBRE and subtle feedback by increasing TIMBRE gradually; combine low
 > ratios with high modulation for growling basses, high ratios for clangorous
-> percussion. Engine index 26.
+> percussion. Engine index 26. <a id="braids 27 wtfm"></a>
 
 ### Braids 27 WTFM
 
@@ -790,7 +802,7 @@ including settings to try.
 > **Details:** TIMBRE = modulation amount, COLOR = frequency ratio. Try
 > moderate settings first, then push TIMBRE/COLOR for chaos. Short envelopes
 > and a lowpass filter make the chaotic side usable as percussion or plucks.
-> Engine index 27.
+> Engine index 27. <a id="braids 28 pluk"></a>
 
 ### Braids 28 PLUK
 
@@ -806,7 +818,7 @@ including settings to try.
 > **Details:** TIMBRE = damping, COLOR = pluck position. Every note strikes
 > the string; Retrigger additionally resets the oscillator phase. Try lower
 > damping for long ringing tails and higher damping for muted plucks; move
-> pluck position for bright/nasal vs round tones. Engine index 28.
+> pluck position for bright/nasal vs round tones. Engine index 28. <a id="braids 29 bowd"></a>
 
 ### Braids 29 BOWD
 
@@ -822,7 +834,7 @@ including settings to try.
 > **Details:** TIMBRE = friction, COLOR = bow position. Every note strikes the
 > bow exciter; use a slower amp attack for bowed swells. Try low friction for
 > airy bow noise, higher friction for a brighter, pressed string; move COLOR
-> toward/away from the bridge for soft vs edgy tone. Engine index 29.
+> toward/away from the bridge for soft vs edgy tone. Engine index 29. <a id="braids 30 blow"></a>
 
 ### Braids 30 BLOW
 
@@ -838,7 +850,7 @@ including settings to try.
 > **Details:** TIMBRE = air pressure, COLOR = instrument geometry. Try a slow
 > attack with rising TIMBRE for breathy swells; higher pressure brightens and
 > can push into overblown reed tones. Lower pressure gives airy, flute-like
-> whispers. Engine index 30.
+> whispers. Engine index 30. <a id="braids 31 flut"></a>
 
 ### Braids 31 FLUT
 
@@ -854,7 +866,7 @@ including settings to try.
 > **Details:** TIMBRE = air pressure, COLOR = instrument geometry. Use gentle
 > attacks and modest pressure for pure flute tones; raise TIMBRE slightly for
 > breath noise, and experiment with COLOR for wider/narrower pipe resonances.
-> Engine index 31.
+> Engine index 31. <a id="braids 32 bell"></a>
 
 ### Braids 32 BELL
 
@@ -870,7 +882,7 @@ including settings to try.
 > **Details:** TIMBRE = damping, COLOR = inharmonicity. Low damping gives long
 > ringing bells; higher damping shortens and softens the strike. Use COLOR to
 > move from harmonic/hollow to inharmonic/metallic; short amp envelopes make
-> percussive mallet tones. Engine index 32.
+> percussive mallet tones. Engine index 32. <a id="braids 33 drum"></a>
 
 ### Braids 33 DRUM
 
@@ -886,7 +898,7 @@ including settings to try.
 > **Details:** TIMBRE = damping, COLOR = brightness. Feed with short triggers
 > for rhythmic hits; lengthen release/decay for ringing metallic textures. Try
 > moderate COLOR with high damping for tight metal hits and high brightness
-> for clangorous accents. Engine index 33.
+> for clangorous accents. Engine index 33. <a id="braids 34 kick"></a>
 
 ### Braids 34 KICK
 
@@ -902,7 +914,7 @@ including settings to try.
 > **Details:** TIMBRE = decay, COLOR = tone/brightness. Trigger with short
 > notes and shape the amp envelope for punch; longer decay gives an 808
 > bass/boom. Tune the note for pitch, and use drive/filter to add grit if
-> needed. Engine index 34.
+> needed. Engine index 34. <a id="braids 35 cymb"></a>
 
 ### Braids 35 CYMB
 
@@ -918,7 +930,7 @@ including settings to try.
 > **Details:** TIMBRE = bandpass frequency, COLOR = oscillator/noise. Use very
 > short amp envelopes for closed hats and longer ones for open hats/cymbals.
 > Sweep TIMBRE slightly for metallic movement; COLOR toward noise gives a
-> softer wash, toward oscillator a more metallic ring. Engine index 35.
+> softer wash, toward oscillator a more metallic ring. Engine index 35. <a id="braids 36 snar"></a>
 
 ### Braids 36 SNAR
 
@@ -934,7 +946,7 @@ including settings to try.
 > **Details:** TIMBRE = tone, COLOR = noise/snap. Use short envelopes for
 > tight hits; increase COLOR for a noisier snare/clap and lower it for a more
 > tonal rim/tom-like hit. Layer with the filtered oscillator for full drum
-> designs. Engine index 36.
+> designs. Engine index 36. <a id="braids 37 wtbl"></a>
 
 ### Braids 37 WTBL
 
@@ -950,7 +962,7 @@ including settings to try.
 > **Details:** TIMBRE = wavetable sweep, COLOR = wavetable selection. Try long
 > TIMBRE sweeps for evolving pads or short TIMBRE attacks for punchy digital
 > plucks. Audition COLOR for different base spectra and use filtering to tame
-> harsh tables. Engine index 37.
+> harsh tables. Engine index 37. <a id="braids 38 wmap"></a>
 
 ### Braids 38 WMAP
 
@@ -966,7 +978,7 @@ including settings to try.
 > **Details:** TIMBRE = X position, COLOR = Y position. Modulate TIMBRE and
 > COLOR with different sources (e.g. envelope on one, LFO on the other) to
 > explore the grid; extreme regions can become noisy or thin, so use
-> filtering/short envelopes as needed. Engine index 38.
+> filtering/short envelopes as needed. Engine index 38. <a id="braids 39 wlin"></a>
 
 ### Braids 39 WLIN
 
@@ -982,7 +994,7 @@ including settings to try.
 > **Details:** TIMBRE = wavetable sweep, COLOR = interpolation/resolution. A
 > slow envelope/LFO on TIMBRE across the whole range creates dramatic spectral
 > movement; adjust COLOR for smooth/high-resolution or grittier/low-resolution
-> scans. Engine index 39.
+> scans. Engine index 39. <a id="braids 40 wtx4"></a>
 
 ### Braids 40 WTx4
 
@@ -998,7 +1010,7 @@ including settings to try.
 > **Details:** TIMBRE = wave selection, COLOR = chord structure. Play single
 > notes to audition chord voicings; use slow attack for pads or short
 > envelopes for stabs. Filter with moderate resonance and automate COLOR to
-> shift harmony. Engine index 40.
+> shift harmony. Engine index 40. <a id="braids 41 nois"></a>
 
 ### Braids 41 NOIS
 
@@ -1014,7 +1026,7 @@ including settings to try.
 > **Details:** TIMBRE = resonance, COLOR = lowpass/highpass. Sweep COLOR under
 > an envelope for filter-noise risers; raise TIMBRE for pitched/whistling
 > resonance. Very short amp envelopes turn it into noise percussion. Engine
-> index 41.
+> index 41. <a id="braids 42 twnq"></a>
 
 ### Braids 42 TWNQ
 
@@ -1030,7 +1042,7 @@ including settings to try.
 > **Details:** TIMBRE = resonance, COLOR = filter spacing. Modulate COLOR for
 > two moving resonant peaks; try high resonance with wide spacing for
 > whistling/organ-like noise or narrow spacing for nasal formants. Use
-> envelopes on COLOR for motion. Engine index 42.
+> envelopes on COLOR for motion. Engine index 42. <a id="braids 43 clkn"></a>
 
 ### Braids 43 CLKN
 
@@ -1046,7 +1058,7 @@ including settings to try.
 > **Details:** TIMBRE = periodicity, COLOR = quantization (2-32 steps). Pitch
 > the note to set the clock rate; low COLOR values give coarse stepped
 > randomness, high values approach smooth noise. Try short amp envelopes for
-> glitchy hits and slow pitch changes for timbre sweeps. Engine index 43.
+> glitchy hits and slow pitch changes for timbre sweeps. Engine index 43. <a id="braids 44 clou"></a>
 
 ### Braids 44 CLOU
 
@@ -1063,7 +1075,7 @@ including settings to try.
 > **Details:** TIMBRE = density/overlap, COLOR = frequency randomization. Use
 > long attack/release and modulate TIMBRE slowly for evolving clouds; low
 > COLOR gives pitched, tonal grains, high COLOR gives noisy sparkle. Try
-> sparse settings with delay/reverb. Engine index 44.
+> sparse settings with delay/reverb. Engine index 44. <a id="braids 45 prtc"></a>
 
 ### Braids 45 PRTC
 
@@ -1079,7 +1091,7 @@ including settings to try.
 > **Details:** TIMBRE = density/overlap, COLOR = frequency randomization.
 > Envelope TIMBRE for bursts/swells; low density makes isolated pings, high
 > density becomes continuous crackle. Combine with a resonant filter to tune
-> the particle body. Engine index 45.
+> the particle body. Engine index 45. <a id="braids 46 qpsk"></a>
 
 ### Braids 46 QPSK
 
@@ -1095,7 +1107,7 @@ including settings to try.
 > **Details:** TIMBRE = bit rate, COLOR = 8-bit value. Sweep TIMBRE for
 > data-rate sweeps/glitch bursts; step COLOR with an envelope or random
 > modulation for broken-data variations. Short envelopes and filtering make it
-> usable as percussion or a rhythmic noise layer. Engine index 46.
+> usable as percussion or a rhythmic noise layer. Engine index 46. <a id="plaits 00 classic va"></a>
 
 ### Plaits 00 Classic VA
 
@@ -1111,7 +1123,7 @@ including settings to try.
 > **Details:** HARMONICS = detuning, TIMBRE = variable square, MORPH =
 > variable saw. Keep HARMONICS at 0 for a tight unison; add slight detune for
 > thickness. Sweep TIMBRE for hollow square sweeps and MORPH for saw/sync
-> bite; the filter does the rest. Plaits engine index 0 (global OSC index 47).
+> bite; the filter does the rest. Plaits engine index 0 (global OSC index 47). <a id="plaits 01 waveshaping"></a>
 
 ### Plaits 01 Waveshaping
 
@@ -1128,7 +1140,7 @@ including settings to try.
 > MORPH = waveform asymmetry. Start with low TIMBRE for warm tones, push it
 > under an envelope for growl; adjust MORPH for even/odd harmonic balance and
 > HARMONICS for the shaper flavour. Plaits engine index 1 (global OSC index
-> 48).
+> 48). <a id="plaits 02 2-op fm"></a>
 
 ### Plaits 02 2-Op FM
 
@@ -1145,7 +1157,7 @@ including settings to try.
 > Try integer ratios for harmonic tones and non-integer ratios for
 > bells/metallic sounds; envelope TIMBRE for classic FM plucks. Keep MORPH low
 > for clean FM, raise it for grit and noise. Plaits engine index 2 (global OSC
-> index 49).
+> index 49). <a id="plaits 03 formant"></a>
 
 ### Plaits 03 Formant
 
@@ -1162,7 +1174,7 @@ including settings to try.
 > width/shape. Modulate TIMBRE with an LFO or envelope for vowel movement;
 > adjust MORPH to move between narrow vocal peaks and wider, noisier grains.
 > Chords work well with slow attacks. Plaits engine index 3 (global OSC index
-> 50).
+> 50). <a id="plaits 04 harmonic"></a>
 
 ### Plaits 04 Harmonic
 
@@ -1178,7 +1190,7 @@ including settings to try.
 > **Details:** HARMONICS = number of bumps, TIMBRE = index, MORPH = bump
 > shape. Sweep TIMBRE slowly for shifting additive spectra; use MORPH to shape
 > the bumps from soft/rounded to sharper/metallic. Try short TIMBRE envelopes
-> for additive plucks. Plaits engine index 4 (global OSC index 51).
+> for additive plucks. Plaits engine index 4 (global OSC index 51). <a id="plaits 05 wavetable"></a>
 
 ### Plaits 05 Wavetable
 
@@ -1194,7 +1206,7 @@ including settings to try.
 > **Details:** HARMONICS = bank selection, TIMBRE = row, MORPH = column. Try a
 > slow envelope/LFO on TIMBRE or MORPH for evolving tones; switch banks for
 > different spectral families. Interpolation mode changes smooth vs crunchy
-> character. Plaits engine index 5 (global OSC index 52).
+> character. Plaits engine index 5 (global OSC index 52). <a id="plaits 06 chords"></a>
 
 ### Plaits 06 Chords
 
@@ -1211,7 +1223,7 @@ including settings to try.
 > Play single notes to audition voicings; use slow attack for pads and short
 > envelopes for stabs. Combine with HARMONICS/TIMBRE modulation for evolving
 > harmony, and filter to control the added density. Plaits engine index 6
-> (global OSC index 53).
+> (global OSC index 53). <a id="plaits 07 speech"></a>
 
 ### Plaits 07 Speech
 
@@ -1228,7 +1240,7 @@ including settings to try.
 > phoneme/word. Scan MORPH to find vowels/phonemes or words; modulate it
 > slowly with an LFO/envelope for speech-like movement. Use HARMONICS to
 > choose the engine's character and TIMBRE to change the speaker. Plaits
-> engine index 7 (global OSC index 54).
+> engine index 7 (global OSC index 54). <a id="plaits 08 swarm"></a>
 
 ### Plaits 08 Swarm
 
@@ -1245,7 +1257,7 @@ including settings to try.
 > duration/overlap. Keep HARMONICS low for a warm ensemble, raise it for
 > detuned clusters; increase MORPH for sustained overlapping waves. Slow
 > modulation of HARMONICS gives lush movement. Plaits engine index 8 (global
-> OSC index 55).
+> OSC index 55). <a id="plaits 09 noise"></a>
 
 ### Plaits 09 Noise
 
@@ -1261,7 +1273,7 @@ including settings to try.
 > **Details:** HARMONICS = LP/BP/HP, TIMBRE = clock frequency, MORPH =
 > resonance. Sweep TIMBRE with an envelope for noise risers/sweeps; raise
 > MORPH for pitched resonance. Choose LP for weight, BP for vocal/windy focus,
-> HP for airy/thin textures. Plaits engine index 9 (global OSC index 56).
+> HP for airy/thin textures. Plaits engine index 9 (global OSC index 56). <a id="plaits 10 particle"></a>
 
 ### Plaits 10 Particle
 
@@ -1278,7 +1290,7 @@ including settings to try.
 > MORPH = filter type. Envelope TIMBRE for bursts and swells; low density
 > gives isolated ticks, high density turns into dense crackle. Raise HARMONICS
 > for bright/random sparks or lower it for tonal pings. Plaits engine index 10
-> (global OSC index 57).
+> (global OSC index 57). <a id="plaits 11 string"></a>
 
 ### Plaits 11 String
 
@@ -1294,7 +1306,7 @@ including settings to try.
 > **Details:** HARMONICS = inharmonicity, TIMBRE = brightness, MORPH = decay.
 > Use short notes for plucks and longer MORPH values for ringing strings;
 > raise HARMONICS for bell-like/metallic color. Modulate TIMBRE for pluck/bow
-> dynamics. Plaits engine index 11 (global OSC index 58).
+> dynamics. Plaits engine index 11 (global OSC index 58). <a id="plaits 12 modal"></a>
 
 ### Plaits 12 Modal
 
@@ -1311,7 +1323,7 @@ including settings to try.
 > material with HARMONICS, then shape brightness/density with TIMBRE. Long
 > MORPH decays turn short notes into ringing pads; short decays and envelope
 > triggers give crisp percussion. Plaits engine index 12 (global OSC index
-> 59).
+> 59). <a id="plaits 13 bass drum"></a>
 
 ### Plaits 13 Bass Drum
 
@@ -1327,7 +1339,7 @@ including settings to try.
 > This is a percussive model: play short notes/envelopes so the trigger fires
 > the drum. Increase HARMONICS for more aggressive drive, shorten MORPH for
 > tight kicks and lengthen it for sub booms. Plaits engine index 13 (global
-> OSC index 60).
+> OSC index 60). <a id="plaits 14 snare"></a>
 
 ### Plaits 14 Snare
 
@@ -1343,7 +1355,7 @@ including settings to try.
 > **Details:** HARMONICS = tone/noise, TIMBRE = modes, MORPH = decay. Trigger
 > with short envelopes; lower HARMONICS for a tonal snare/tom and raise it for
 > noisy claps/snares. Sweep TIMBRE for different shell modes and use MORPH for
-> tight vs roomy tails. Plaits engine index 14 (global OSC index 61).
+> tight vs roomy tails. Plaits engine index 14 (global OSC index 61). <a id="plaits 15 hi-hat"></a>
 
 ### Plaits 15 Hi-Hat
 
@@ -1360,7 +1372,7 @@ including settings to try.
 > very short envelopes for closed hats and longer MORPH for open hats/cymbals.
 > Move HARMONICS toward noise for shaker-like texture and toward metal for
 > ringing hats; sweep TIMBRE to brighten/thin. Plaits engine index 15 (global
-> OSC index 62).
+> OSC index 62). <a id="oscillator tuning bend range and noise"></a>
 
 ---
 ## Oscillator Tuning Bend Range and Noise
@@ -1395,7 +1407,7 @@ Filter open (`70–100`) and a short amp envelope. For wind and drone textures,
 Noise `30–60 %` with the main filter opened and the noise Filter kept in
 slow motion through the matrix (`Osc/Noise Filter`). For a dark rumble under
 the note, keep Noise low and close the noise Filter to around `20–45` so the
-pitch stays dominant.
+pitch stays dominant. <a id="filter"></a>
 
 ## Filter
 
@@ -1713,7 +1725,7 @@ intended character.
 | Phasey hollow movement | N OB-Xd 12 dB, N/AP Cascade 24 dB |
 | Clean, precise sweep | Cascade 24 dB Standard / Compensated |
 | Focused band emphasis | Peak Cascade 24 dB, BP Cascade 24 dB |
-| Thin / nasal highpass colour | HP K35, HP OB-Xd 12 dB, HP Cascade 24 dB |
+| Thin / nasal highpass colour | HP K35, HP OB-Xd 12 dB, HP Cascade 24 dB <a id="filter mods"></a> |
 
 ---
 
@@ -1744,7 +1756,7 @@ so negative values invert their source.
 **Settings worth trying:** for a pluck, Filter EG Amount `0.3–0.5` with a
 short filter decay and `0 %` sustain. For acid, push resonance to `0.7–0.9`
 and use a short filter envelope. For filter wobble, LFO1 Amount `10–30` with
-a slow triangle LFO. For a smooth legato bass, try Paraphonic mode.
+a slow triangle LFO. For a smooth legato bass, try Paraphonic mode. <a id="envelopes"></a>
 
 ## Envelopes
 
@@ -1800,7 +1812,7 @@ Each envelope also has an **Env Mode**:
   short Release.
 - **Slow auxiliary sweep:** Aux Attack/Decay in the seconds range, Sustain
   mid-level, routed with `Env/ENV AUX` to `Osc/Timbre` or `Filter/Cutoff` — a
-  second, independent slow movement layer on top of the main envelopes.
+  second, independent slow movement layer on top of the main envelopes. <a id="sequencer"></a>
 
 ## Sequencer
 
@@ -1848,7 +1860,7 @@ the destination entries).
   `50 %` (e.g. `50 / 58 / 67 / 75 / 62 %`), Range 4, synced `1/4`; shorten the
   amp release so each step speaks as its own note.
 - **Evolving length:** modulate `Seq/Range` with a slow LFO so the loop
-  breathes between two and five steps.
+  breathes between two and five steps. <a id="lfos"></a>
 
 ## LFOs
 
@@ -1902,7 +1914,7 @@ for vibrato, the other for slow filter movement or tremolo.
   routed `LFO/LFO1` → `Amp/Volume` or `Env/Amp Trig`.
 - **Random timbre per note:** S&H or Random Smooth in Poly mode →
   `Osc/Timbre` or `Osc/Color` at modest amounts; the `/4` copy evolves more
-  slowly across a chord.
+  slowly across a chord. <a id="voices glide and voice hold"></a>
 
 ## Voices Glide and Voice Hold
 
@@ -1940,7 +1952,7 @@ HOLD** row control polyphony, unison stacking and pitch transitions.
 - **Mono bass:** Glide on with Always on, Glide Time `0.05–0.15 s`, Steal
   Mode Current, Paraphonic filter — sliding, click-free note changes.
 - **Drone / cluster:** Latch on, play a chord and let go, add more notes on
-  top, then use Kill to release everything at once.
+  top, then use Kill to release everything at once. <a id="amp section"></a>
 
 ## Amp Section
 
@@ -1966,7 +1978,7 @@ parameter).
 stay at an even level regardless of playing velocity; Vel > Amp `1` with a
 short LFO1 > Amp pulse for gated, velocity-accented plucks. For extra density,
 raise **Volume** to `1.2–1.5` so the master FX chain is driven a little
-harder, and correct the final level with Master.
+harder, and correct the final level with Master. <a id="master fx chain"></a>
 
 ## Master FX Chain
 
@@ -2001,7 +2013,7 @@ quickly; see [Early Reflections IR](#Early%20Reflections%20IR) for their
 character and use. The selection is stored with the preset and host state and
 exposed as the global host parameter `IR Model`. For the tape Wow/Flutter,
 each section has its own **Sync** switch to lock its rate to the host tempo;
-**IPS SPEED** chooses the tape-speed colouration (Off, 30 IPS or 15 IPS).
+**IPS SPEED** chooses the tape-speed colouration (Off, 30 IPS or 15 IPS). <a id="amp volume (pre-stage)"></a>
 
 ### Amp Volume (pre-stage)
 
@@ -2017,7 +2029,7 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > IR, raising it also excites the room more.
 >
 > **Details:** `1.0` is neutral; `1.2–1.5` gives noticeable harmonic
-> thickening; use Master Volume after the chain for final loudness.
+> thickening; use Master Volume after the chain for final loudness. <a id="early reflections ir"></a>
 
 ### Early Reflections IR
 
@@ -2178,7 +2190,7 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 | Snare/clap or rhythmic stabs | Small Tiled, IR `15-22 %`, pre-delay `15-25 ms`, low cut `150 Hz` |
 | Vintage/lo-fi plucks | Small Wooden, IR `15–25 %`, pre-delay `10–20 ms`, low cut `200 Hz` |
 | Old tape / lo-fi | Speed `15 IPS`, Saturation `0.65`, Bias `0.62`, Wow `0.2`, Flutter `0.2`, Variance `0.3` |
-| Drifting ambient | Studio A, Wow `0.25`, Variance `0.4`, Drift `0.3`, Wow sync on, IR `30 %`, slow comp attack |
+| Drifting ambient | Studio A, Wow `0.25`, Variance `0.4`, Drift `0.3`, Wow sync on, IR `30 %`, slow comp attack <a id="scope"></a> |
 
 ---
 
@@ -2196,7 +2208,7 @@ line (or clicking the waveform itself) cycles through **PRE / POST / LFO**:
 
 In Poly mode the scope follows the most recently triggered voice. Before the
 first note arrives it shows a short greeting once, then stays empty until a
-note plays.
+note plays. <a id="modulation sources"></a>
 
 ## Modulation Sources
 
@@ -2220,7 +2232,7 @@ Sources are grouped by section in the dropdown. In short:
 | `Rand/RAND+-`, `Rand/RAND+` | A random value drawn once per note (bipolar or unipolar) |
 | `Seq/SEQ` | Current sequencer step value |
 | `Seq/SEQ T` | Plays transposed notes when routed to `Seq/Notes` or `Seq/Pitch` (see [Sequencer](#Sequencer)) |
-| `None` | Slot inactive |
+| `None` | Slot inactive <a id="modulation matrix destination index"></a> |
 
 ## Modulation Matrix Destination Index
 
@@ -2297,7 +2309,7 @@ Jump directly to any destination explanation:
 | [Env/Amp Rel](#Env/Amp%20Rel) | [Env/Amp Trig](#Env/Amp%20Trig) | [Env/Filter Atk](#Env/Filter%20Atk) |
 | [Env/Filter Dec](#Env/Filter%20Dec) | [Env/Filter Sus](#Env/Filter%20Sus) | [Env/Filter Rel](#Env/Filter%20Rel) |
 | [Env/Filter Trig](#Env/Filter%20Trig) | [Env/Aux Atk](#Env/Aux%20Atk) | [Env/Aux Dec](#Env/Aux%20Dec) |
-| [Env/Aux Sus](#Env/Aux%20Sus) | [Env/Aux Rel](#Env/Aux%20Rel) | [Env/Aux Trig](#Env/Aux%20Trig) |
+| [Env/Aux Sus](#Env/Aux%20Sus) | [Env/Aux Rel](#Env/Aux%20Rel) | [Env/Aux Trig](#Env/Aux%20Trig) <a id="clap polyphonic host parameters"></a> |
 
 ## CLAP Polyphonic Host Parameters
 
@@ -2400,7 +2412,7 @@ is the authoritative list of CLAP polyphonic parameters.
 ## Oscillator Destinations
 
 ---
-
+<a id="osc/coarse"></a>
 ### Osc/Coarse
 
 > **What:** Shifts the coarse pitch of the Braids oscillator in quantised semitone steps.
@@ -2413,7 +2425,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > random interval glitches, or speed-up/slow-down effects on Braids models.
 >
 > **Details:** Braids only. At a full `±100 %` matrix amount the range spans up
-> to `±48` semitones, quantised with `round()` in the engine's pitch units.
+> to `±48` semitones, quantised with `round()` in the engine's pitch units. <a id="osc/fine"></a>
 
 ---
 
@@ -2429,7 +2441,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > aftertouch bend, detuned unison-like movement, or slow pitch drift.
 >
 > **Details:** Shared by Braids and Plaits. At `±100 %` the offset spans
-> approximately `±2` semitones.
+> approximately `±2` semitones. <a id="osc/timbre"></a>
 
 ---
 
@@ -2447,7 +2459,7 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by Braids and Plaits. The base `Timbre` parameter is
 > bipolar (`-1 … +1`) on the host and is converted to normalized `0 … 1`
-> internally before modulation is added.
+> internally before modulation is added. <a id="osc/color"></a>
 
 ---
 
@@ -2462,7 +2474,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > **Use:** Dynamic wave shaping on Braids, expressive sweeps with an envelope or
 > LFO, and contrasting timbres between soft and hard notes.
 >
-> **Details:** Braids only. Value range is normalized `0 … 1`.
+> **Details:** Braids only. Value range is normalized `0 … 1`. <a id="osc/fm"></a>
 
 ---
 
@@ -2484,7 +2496,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > the direct pitch-offset path; Plaits uses its `frequency` modulation input and
 > requires a non-zero `Plaits FM Att` attenuverter to scale the depth. The host
 > parameter `Osc FM` is bipolar (`-100 … +100`) and can be modulated in VST3 or
-> per voice in CLAP.
+> per voice in CLAP. <a id="osc/harmonics"></a>
 
 ---
 
@@ -2500,7 +2512,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > dependent brightness, and slowly evolving drone textures.
 >
 > **Details:** Plaits only. The host `Harmonics` parameter is bipolar and is
-> converted to normalized `0 … 1` before modulation.
+> converted to normalized `0 … 1` before modulation. <a id="osc/morph"></a>
 
 ---
 
@@ -2515,7 +2527,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > **Use:** Animated morphing pads, envelope-driven timbre transitions, LFO
 > movement in place of a fixed morph value, and expressive per-note variation.
 >
-> **Details:** Plaits only. Value range is normalized `0 … 1`.
+> **Details:** Plaits only. Value range is normalized `0 … 1`. <a id="osc/noise"></a>
 
 ---
 
@@ -2534,7 +2546,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > oscillator path and before the filter; the destination modulates the level
 > control, not the noise colour. In the CLAP build this is also the
 > polyphonic host parameter `noiseLevel` (`0 … 1`), including note-addressed
-> per-voice modulation.
+> per-voice modulation. <a id="osc/noise filter"></a>
 
 ---
 
@@ -2555,7 +2567,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > matrix adds a bipolar modulation value to that normalised cutoff position
 > and clamps it to `0 … 1`. In the CLAP build this is also the polyphonic
 > host parameter `noiseTilt` (`0 … 1`, the legacy host parameter ID; display
-> name Noise Filter), including note-addressed per-voice modulation.
+> name Noise Filter), including note-addressed per-voice modulation. <a id="osc/detune"></a>
 
 ---
 
@@ -2572,7 +2584,7 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by both families. The host `Detune` range is `0 … 100`
 > cents; a full matrix amount spans `±100` cents. Effective detune is still
-> controlled by the `Unison` voice count.
+> controlled by the `Unison` voice count. <a id="osc/trigger"></a>
 
 ---
 
@@ -2592,7 +2604,7 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by both families. The trigger threshold is `0.5`; a short
 > lockout prevents repeated triggers on the same edge. The host parameter is
-> `Osc Trigger` (`0 … 1`).
+> `Osc Trigger` (`0 … 1`). <a id="osc/bend range"></a>
 
 ---
 
@@ -2609,7 +2621,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > envelope, and performance-oriented modulation setups.
 >
 > **Details:** Shared by both families. The host parameter `Bend Range` defaults
-> to `2` semitones and is also available as a CLAP polyphonic target.
+> to `2` semitones and is also available as a CLAP polyphonic target. <a id="osc/plaits decay"></a>
 
 ---
 
@@ -2626,7 +2638,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > versus long ringing tails, and evolving physical-model textures.
 >
 > **Details:** Plaits only. Normalized range `0 … 1`; the base host parameter
-> `Plaits Decay` defaults to `0.5`. Higher values produce longer internal decay.
+> `Plaits Decay` defaults to `0.5`. Higher values produce longer internal decay. <a id="osc/lpg colour"></a>
 
 ---
 
@@ -2645,7 +2657,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > without relying solely on the main filter.
 >
 > **Details:** Plaits only. Range `0 … 1`; host parameter `Plaits LPG Colour`
-> defaults to `1.0` (transparent).
+> defaults to `1.0` (transparent). <a id="osc/level accent"></a>
 
 ---
 
@@ -2671,7 +2683,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > provide a fixed base when the host parameter is zero. On one-shot Plaits drum
 > models (Snare, Bass Drum, Hi-Hat) the accent value is latched on each trigger;
 > matrix and CLAP modulation are applied before the trigger, so velocity,
-> envelope and constant offsets shape each hit.
+> envelope and constant offsets shape each hit. <a id="osc/fm att"></a>
 
 ---
 
@@ -2690,7 +2702,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > running at full depth.
 >
 > **Details:** Plaits only. Range `-1 … +1`; host parameter `Plaits FM Att`
-> defaults to `0`. Works together with the `Osc/FM` source signal.
+> defaults to `0`. Works together with the `Osc/FM` source signal. <a id="osc/timbre att"></a>
 
 ---
 
@@ -2708,7 +2720,7 @@ is the authoritative list of CLAP polyphonic parameters.
 > envelope-shape related behaviour in certain Plaits engines).
 >
 > **Details:** Plaits only. Range `-1 … +1`; host parameter `Plaits Timbre Att`
-> defaults to `0`.
+> defaults to `0`. <a id="osc/morph att"></a>
 
 ---
 
@@ -2731,7 +2743,7 @@ is the authoritative list of CLAP polyphonic parameters.
 ## Filter Destinations
 
 ---
-
+<a id="filter/cutoff"></a>
 ### Filter/Cutoff
 
 > **What:** Modulates the filter cutoff frequency.
@@ -2746,7 +2758,7 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by all filter types. Matrix modulation is applied in the
 > filter's semitone/octave pitch domain before coefficients are calculated; the
-> host `Cutoff` parameter covers `20 Hz … 20 kHz` with a log-style response.
+> host `Cutoff` parameter covers `20 Hz … 20 kHz` with a log-style response. <a id="filter/resonance"></a>
 
 ---
 
@@ -2763,7 +2775,7 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by all filter types. Normalized range `0 … 1`; some filter
 > models map resonance differently internally, so the perceived character
-> depends on the selected filter type.
+> depends on the selected filter type. <a id="filter/drive"></a>
 
 ---
 
@@ -2791,7 +2803,7 @@ is the authoritative list of CLAP polyphonic parameters.
 ## Envelope Source Destinations
 
 These destinations modulate the strength of the three envelope modulation
-sources (Amp, Filter, Aux) when they are used as matrix sources.
+sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp strength"></a>
 ---
 
 ### Env/Amp Strength
@@ -2808,7 +2820,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > timbre), or making an envelope source drop out in certain notes.
 >
 > **Details:** Host parameter `Amp Strength` is bipolar `-1 … +1` (an offset
-> around the neutral `0`); matrix and CLAP values are added to that offset.
+> around the neutral `0`); matrix and CLAP values are added to that offset. <a id="env/filter strength"></a>
 
 ---
 
@@ -2824,7 +2836,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > filter envelope modulates timbre on quiet notes or expanding it on sustained
 > notes.
 >
-> **Details:** Host parameter `Filter Strength`, bipolar `-1 … +1`.
+> **Details:** Host parameter `Filter Strength`, bipolar `-1 … +1`. <a id="env/aux strength"></a>
 
 ---
 
@@ -2847,7 +2859,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 ## LFO Destinations
 
 ---
-
+<a id="lfo/lfo1rate"></a>
 ### LFO/LFO1Rate
 
 > **What:** Modulates the LFO 1 rate.
@@ -2864,7 +2876,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > `+100 %` reaches `50 Hz`, `−100 %` the `0.01 Hz` minimum, `0 %` leaves the
 > knob value; with tempo sync on, the same offsets scale the synced rate
 > within those bounds. In mono mode the LFO rate is global; in poly mode it
-> follows the voice. See [LFOs](#LFOs).
+> follows the voice. See [LFOs](#LFOs). <a id="lfo/lfo2rate"></a>
 
 ---
 
@@ -2877,7 +2889,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > **Use:** Speeding up or slowing LFO 2 independently of LFO 1 for layered
 > modulation.
 >
-> **Details:** Host parameter `LFO2 Rate`; range matches LFO 1.
+> **Details:** Host parameter `LFO2 Rate`; range matches LFO 1. <a id="lfo/lfo1shape"></a>
 
 ---
 
@@ -2896,7 +2908,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > offsets both the Rounding and the Curve parameter (each clamped to its own
 > range), so with Saw/Triangle shapes it bends the curve and with Pulse/S&H
 > it changes the rounding; with Sine/Random Smooth neither applies. See
-> [LFOs](#LFOs).
+> [LFOs](#LFOs). <a id="lfo/lfo2shape"></a>
 
 ---
 
@@ -2910,7 +2922,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Details:** Host parameter `LFO2 Shape Rounding` (`0 … 1`). Like
 > `LFO/LFO1Shape`, the modulation offsets both Rounding and Curve, each
-> clamped to its range. See [LFOs](#LFOs).
+> clamped to its range. See [LFOs](#LFOs). <a id="lfo/lfo1delay"></a>
 
 ---
 
@@ -2928,7 +2940,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Details:** Matrix destination `LFO/LFO1Delay`; CLAP polyphonic target
 > `lfoDelay`; host parameter `LFO Delay` (`0 … 7.5 s`). Per-voice delay is
-> applied at note-on; matrix modulation shifts the remaining delay.
+> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo1fade"></a>
 
 ---
 
@@ -2945,7 +2957,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > modulation.
 >
 > **Details:** Matrix destination `LFO/LFO1Fade`; CLAP polyphonic target
-> `lfoFade`; host parameter `LFO Fade In` (`0 … 7.5 s`).
+> `lfoFade`; host parameter `LFO Fade In` (`0 … 7.5 s`). <a id="lfo/lfo1fadeout"></a>
 
 ---
 
@@ -2961,7 +2973,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > decays, and avoiding abrupt modulation changes on release.
 >
 > **Details:** Matrix destination `LFO/LFO1FadeOut`; CLAP polyphonic target
-> `lfoFadeOut`; host parameter `LFO Fade Out` (`0 … 7.5 s`).
+> `lfoFadeOut`; host parameter `LFO Fade Out` (`0 … 7.5 s`). <a id="lfo/lfo2delay"></a>
 
 ---
 
@@ -2977,7 +2989,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Details:** Matrix destination `LFO/LFO2Delay`; CLAP polyphonic target
 > `lfo2Delay`; host parameter `LFO2 Delay` (`0 … 7.5 s`). Per-voice delay is
-> applied at note-on; matrix modulation shifts the remaining delay.
+> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo2fade"></a>
 
 ---
 
@@ -2992,7 +3004,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > movement.
 >
 > **Details:** Matrix destination `LFO/LFO2Fade`; CLAP polyphonic target
-> `lfo2Fade`; host parameter `LFO2 Fade In` (`0 … 7.5 s`).
+> `lfo2Fade`; host parameter `LFO2 Fade In` (`0 … 7.5 s`). <a id="lfo/lfo2fadeout"></a>
 
 ---
 
@@ -3015,7 +3027,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 ## Sequencer Destinations
 
 ---
-
+<a id="seq/notes"></a>
 ### Seq/Notes
 
 > **What:** Modulates the sequencer's note output offset.
@@ -3036,7 +3048,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > voices directly - see [Sequencer](#Sequencer). Other modulation sources
 > (LFO, envelopes, random, mod wheel, aftertouch, velocity, pitch bend,
 > `Ctrl/+1`) can still drive `Seq/Notes` as a quantised pitch offset and
-> `Seq/Pitch` as a continuous pitch offset.
+> `Seq/Pitch` as a continuous pitch offset. <a id="seq/pitch"></a>
 
 ---
 
@@ -3055,7 +3067,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > **Details:** Host parameter `Seq Pitch` is bipolar `-1 … +1`. With source
 > `Seq/SEQ T` this destination plays transposed notes (step advance starts a
 > new note from the last played root note) instead of a continuous pitch
-> offset — see [Sequencer](#Sequencer).
+> offset — see [Sequencer](#Sequencer). <a id="seq/range"></a>
 
 ---
 
@@ -3071,7 +3083,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > LFO or envelope, and evolving loop lengths.
 >
 > **Details:** Host parameter `Sequencer Range` spans `1 … 5`. Sequence timing
-> and note selection are global to the processor.
+> and note selection are global to the processor. <a id="seq/time"></a>
 
 ---
 
@@ -3095,7 +3107,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 ## Amp Destinations
 
 ---
-
+<a id="amp/volume"></a>
 ### Amp/Volume
 
 > **What:** Modulates the per-voice amplitude level.
@@ -3111,7 +3123,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > **Details:** Host parameter `Voice Amp` has range `0 … 2` with `1.0` neutral.
 > In VST3 it is a global automation parameter; in CLAP it is additionally a
 > polyphonic per-voice target. The base value is mapped into the matrix
-> accumulator so host modulation and matrix modulation combine cleanly.
+> accumulator so host modulation and matrix modulation combine cleanly. <a id="amp/pan"></a>
 
 ---
 
@@ -3135,7 +3147,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 ## Matrix Destinations
 
 ---
-
+<a id="matrix/mod1am"></a>
 ### Matrix/MOD1Am
 
 > **What:** Modulates the amount of modulation slot 1.
@@ -3148,7 +3160,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 > from matrix slots.
 >
 > **Details:** Corresponds to the host parameter `Mod 1 Amount` (`-100 … +100 %`).
-> Modulation is clamped to the valid amount range.
+> Modulation is clamped to the valid amount range. <a id="matrix/mod2am"></a>
 
 ---
 
@@ -3160,7 +3172,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Cross-modulating slot depth, dynamic scaling of a second routing.
 >
-> **Details:** Host parameter `Mod 2 Amount`.
+> **Details:** Host parameter `Mod 2 Amount`. <a id="matrix/mod3am"></a>
 
 ---
 
@@ -3172,7 +3184,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 3 Amount`.
+> **Details:** Host parameter `Mod 3 Amount`. <a id="matrix/mod4am"></a>
 
 ---
 
@@ -3184,7 +3196,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 4 Amount`.
+> **Details:** Host parameter `Mod 4 Amount`. <a id="matrix/mod5am"></a>
 
 ---
 
@@ -3196,7 +3208,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 5 Amount`.
+> **Details:** Host parameter `Mod 5 Amount`. <a id="matrix/mod6am"></a>
 
 ---
 
@@ -3208,7 +3220,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 6 Amount`.
+> **Details:** Host parameter `Mod 6 Amount`. <a id="matrix/mod7am"></a>
 
 ---
 
@@ -3220,7 +3232,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 7 Amount`.
+> **Details:** Host parameter `Mod 7 Amount`. <a id="matrix/mod8am"></a>
 
 ---
 
@@ -3232,7 +3244,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 8 Amount`.
+> **Details:** Host parameter `Mod 8 Amount`. <a id="matrix/mod9am"></a>
 
 ---
 
@@ -3244,7 +3256,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 >
 > **Use:** Dynamic depth control and complex cross-modulation.
 >
-> **Details:** Host parameter `Mod 9 Amount`.
+> **Details:** Host parameter `Mod 9 Amount`. <a id="matrix/mod10am"></a>
 
 ---
 
@@ -3264,7 +3276,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources.
 
 These destinations affect the master tape stage. They are block-level/global
 effects rather than per-voice DSP, so their modulation is aggregated from the
-voice processing pass and applied to the master FX chain.
+voice processing pass and applied to the master FX chain. <a id="tape/drive"></a>
 ---
 
 ### Tape/Drive
@@ -3277,7 +3289,7 @@ voice processing pass and applied to the master FX chain.
 > **Use:** Envelope- or LFO-driven tape crunch, dynamic saturation that intensifies
 > on sustained notes, and fading from clean to driven textures.
 >
-> **Details:** Host parameter `Tape Drive`. Tape stage must be enabled in Master FX.
+> **Details:** Host parameter `Tape Drive`. Tape stage must be enabled in Master FX. <a id="tape/sat"></a>
 
 ---
 
@@ -3290,7 +3302,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Dynamic harmonic density and animated tape warmth.
 >
-> **Details:** Host parameter `Tape Saturation`.
+> **Details:** Host parameter `Tape Saturation`. <a id="tape/bias"></a>
 
 ---
 
@@ -3304,7 +3316,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Evolving coloration and subtle lo-fi movement.
 >
-> **Details:** Host parameter `Tape Bias`.
+> **Details:** Host parameter `Tape Bias`. <a id="tape/in"></a>
 
 ---
 
@@ -3316,7 +3328,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Swells into saturation, dynamics-dependent tape character.
 >
-> **Details:** Host parameter `Tape Input Gain`.
+> **Details:** Host parameter `Tape Input Gain`. <a id="tape/out"></a>
 
 ---
 
@@ -3328,7 +3340,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Compensating or animating the output level of driven tape passages.
 >
-> **Details:** Host parameter `Tape Output Gain`.
+> **Details:** Host parameter `Tape Output Gain`. <a id="tape/wow depth"></a>
 
 ---
 
@@ -3341,7 +3353,7 @@ voice processing pass and applied to the master FX chain.
 > **Use:** Increasing pitch instability over time, dynamic tape flutter, and
 > expression-like wobble.
 >
-> **Details:** Host parameter `Wow Depth`.
+> **Details:** Host parameter `Wow Depth`. <a id="tape/wow rate"></a>
 
 ---
 
@@ -3353,7 +3365,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Evolving wow speed and performance-controlled tape drift.
 >
-> **Details:** Host parameter `Wow Rate`.
+> **Details:** Host parameter `Wow Rate`. <a id="tape/wow var"></a>
 
 ---
 
@@ -3365,7 +3377,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Unstable tape-like pitch drift and organic movement.
 >
-> **Details:** Host parameter `Wow Variance`.
+> **Details:** Host parameter `Wow Variance`. <a id="tape/wow drift"></a>
 
 ---
 
@@ -3377,7 +3389,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Slow, evolving detuning and tape-start/stop-like character.
 >
-> **Details:** Host parameter `Wow Drift`.
+> **Details:** Host parameter `Wow Drift`. <a id="tape/flut depth"></a>
 
 ---
 
@@ -3389,7 +3401,7 @@ voice processing pass and applied to the master FX chain.
 >
 > **Use:** Adding or removing fast shimmer/vibrato-like tape instability.
 >
-> **Details:** Host parameter `Flutter Depth`.
+> **Details:** Host parameter `Flutter Depth`. <a id="tape/flut rate"></a>
 
 ---
 
@@ -3410,7 +3422,7 @@ voice processing pass and applied to the master FX chain.
 Each of the three envelopes (Amp, Filter, Aux) exposes its attack, decay,
 sustain, release and trigger as separate matrix destinations. Attack, decay and
 release are time-modulated destinations; sustain is a level offset; trigger is
-a rising-edge gate.
+a rising-edge gate. <a id="env/amp atk"></a>
 ---
 
 ### Env/Amp Atk
@@ -3425,7 +3437,7 @@ a rising-edge gate.
 > sources or performance; percussive vs pad-like attacks per note.
 >
 > **Details:** Host parameter `Amp Attack` uses a logarithmic time range
-> (`~3.9 ms … 32 s`). Width family: Amp envelope.
+> (`~3.9 ms … 32 s`). Width family: Amp envelope. <a id="env/amp dec"></a>
 
 ---
 
@@ -3439,7 +3451,7 @@ a rising-edge gate.
 > **Use:** Dynamic pluck length, evolving amplitude gestures and per-note decay
 > variation.
 >
-> **Details:** Host parameter `Amp Decay`, same logarithmic time range.
+> **Details:** Host parameter `Amp Decay`, same logarithmic time range. <a id="env/amp sus"></a>
 
 ---
 
@@ -3452,7 +3464,7 @@ a rising-edge gate.
 > **Use:** Expression via sustain amount, letting modulators change the held
 > loudness of a note.
 >
-> **Details:** Host parameter `Amp Sustain` (`0 … 100 %` normalized to `0 … 1`).
+> **Details:** Host parameter `Amp Sustain` (`0 … 100 %` normalized to `0 … 1`). <a id="env/amp rel"></a>
 
 ---
 
@@ -3465,7 +3477,7 @@ a rising-edge gate.
 > **Use:** Longer or shorter release tails depending on modulation; per-note
 > ambience control.
 >
-> **Details:** Host parameter `Amp Release`, logarithmic time range.
+> **Details:** Host parameter `Amp Release`, logarithmic time range. <a id="env/amp trig"></a>
 
 ---
 
@@ -3480,7 +3492,7 @@ a rising-edge gate.
 > **Use:** Rhythmic amplitude retriggers from LFOs/sequencers, gated envelope
 > patterns and creative modulation-driven transients.
 >
-> **Details:** Host parameter `Amp Env Trig` (`0 … 1`). Edge-triggered.
+> **Details:** Host parameter `Amp Env Trig` (`0 … 1`). Edge-triggered. <a id="env/filter atk"></a>
 
 ---
 
@@ -3493,7 +3505,7 @@ a rising-edge gate.
 >
 > **Use:** Slower or faster filter swells, dynamic modulation shapes.
 >
-> **Details:** Host parameter `Filter Attack`, logarithmic time range.
+> **Details:** Host parameter `Filter Attack`, logarithmic time range. <a id="env/filter dec"></a>
 
 ---
 
@@ -3505,7 +3517,7 @@ a rising-edge gate.
 >
 > **Use:** Pluck filter decays and evolving filter gestures.
 >
-> **Details:** Host parameter `Filter Decay`, logarithmic time range.
+> **Details:** Host parameter `Filter Decay`, logarithmic time range. <a id="env/filter sus"></a>
 
 ---
 
@@ -3518,7 +3530,7 @@ a rising-edge gate.
 > **Use:** Dynamic held brightness affecting whatever destinations use the
 > Filter envelope source.
 >
-> **Details:** Host parameter `Filter Sustain` (`0 … 100 %` normalized).
+> **Details:** Host parameter `Filter Sustain` (`0 … 100 %` normalized). <a id="env/filter rel"></a>
 
 ---
 
@@ -3530,7 +3542,7 @@ a rising-edge gate.
 >
 > **Use:** Long filter tails, dynamic release movement.
 >
-> **Details:** Host parameter `Filter Release`, logarithmic time range.
+> **Details:** Host parameter `Filter Release`, logarithmic time range. <a id="env/filter trig"></a>
 
 ---
 
@@ -3543,7 +3555,7 @@ a rising-edge gate.
 >
 > **Use:** Rhythmic filter retriggers and modulation-driven filter movement.
 >
-> **Details:** Host parameter `Filter Env Trig` (`0 … 1`). Edge-triggered.
+> **Details:** Host parameter `Filter Env Trig` (`0 … 1`). Edge-triggered. <a id="env/aux atk"></a>
 
 ---
 
@@ -3555,7 +3567,7 @@ a rising-edge gate.
 >
 > **Use:** Slower/faster movement for whatever the Aux envelope modulates.
 >
-> **Details:** Host parameter `Aux Attack`, logarithmic time range.
+> **Details:** Host parameter `Aux Attack`, logarithmic time range. <a id="env/aux dec"></a>
 
 ---
 
@@ -3567,7 +3579,7 @@ a rising-edge gate.
 >
 > **Use:** Dynamic decay shapes for auxiliary modulation.
 >
-> **Details:** Host parameter `Aux Decay`, logarithmic time range.
+> **Details:** Host parameter `Aux Decay`, logarithmic time range. <a id="env/aux sus"></a>
 
 ---
 
@@ -3579,7 +3591,7 @@ a rising-edge gate.
 >
 > **Use:** Dynamic modulation amount while held notes sustain.
 >
-> **Details:** Host parameter `Aux Sustain` (`0 … 100 %` normalized).
+> **Details:** Host parameter `Aux Sustain` (`0 … 100 %` normalized). <a id="env/aux rel"></a>
 
 ---
 
@@ -3591,7 +3603,7 @@ a rising-edge gate.
 >
 > **Use:** Long release movement on auxiliary modulation targets.
 >
-> **Details:** Host parameter `Aux Release`, logarithmic time range.
+> **Details:** Host parameter `Aux Release`, logarithmic time range. <a id="env/aux trig"></a>
 
 ---
 
@@ -3619,163 +3631,3 @@ a rising-edge gate.
 > changing its source/amount settings.
 >
 > **Details:** Choice index `0`; always the first entry.
-<!-- GitHub-compatible anchors: GitHub slugifies heading IDs, while Obsidian
-     resolves links by heading text. These lowercase anchors make the
-     same internal links work in both viewers. -->
-<a id="theme and appearance"></a>
-<a id="presets and the preset browser"></a>
-<a id="oscillator modes"></a>
-<a id="oscillator tuning bend range and noise"></a>
-<a id="filter"></a>
-<a id="filter mods"></a>
-<a id="envelopes"></a>
-<a id="sequencer"></a>
-<a id="lfos"></a>
-<a id="voices glide and voice hold"></a>
-<a id="amp section"></a>
-<a id="master fx chain"></a>
-<a id="scope"></a>
-<a id="modulation sources"></a>
-<a id="modulation matrix destination index"></a>
-<a id="clap polyphonic host parameters"></a>
-<a id="braids 00 csaw"></a>
-<a id="braids 01 variable waveform"></a>
-<a id="braids 02 dephased saw-square"></a>
-<a id="braids 03 fold"></a>
-<a id="braids 04 uuuu"></a>
-<a id="braids 05 sub-"></a>
-<a id="braids 06 sub/"></a>
-<a id="braids 07 syn-"></a>
-<a id="braids 08 syn/"></a>
-<a id="braids 09 //x3"></a>
-<a id="braids 10 -_x3"></a>
-<a id="braids 11 three triangle"></a>
-<a id="braids 12 six3"></a>
-<a id="braids 13 ring"></a>
-<a id="braids 14 ////"></a>
-<a id="braids 15 //uu"></a>
-<a id="braids 16 toy"></a>
-<a id="braids 17 zlpf"></a>
-<a id="braids 18 zpkf"></a>
-<a id="braids 19 zbpf"></a>
-<a id="braids 20 zhpf"></a>
-<a id="braids 21 vosm"></a>
-<a id="braids 22 vowl"></a>
-<a id="braids 23 vfof"></a>
-<a id="braids 24 harm"></a>
-<a id="braids 25 fm"></a>
-<a id="braids 26 fbfm"></a>
-<a id="braids 27 wtfm"></a>
-<a id="braids 28 pluk"></a>
-<a id="braids 29 bowd"></a>
-<a id="braids 30 blow"></a>
-<a id="braids 31 flut"></a>
-<a id="braids 32 bell"></a>
-<a id="braids 33 drum"></a>
-<a id="braids 34 kick"></a>
-<a id="braids 35 cymb"></a>
-<a id="braids 36 snar"></a>
-<a id="braids 37 wtbl"></a>
-<a id="braids 38 wmap"></a>
-<a id="braids 39 wlin"></a>
-<a id="braids 40 wtx4"></a>
-<a id="braids 41 nois"></a>
-<a id="braids 42 twnq"></a>
-<a id="braids 43 clkn"></a>
-<a id="braids 44 clou"></a>
-<a id="braids 45 prtc"></a>
-<a id="braids 46 qpsk"></a>
-<a id="plaits 00 classic va"></a>
-<a id="plaits 01 waveshaping"></a>
-<a id="plaits 02 2-op fm"></a>
-<a id="plaits 03 formant"></a>
-<a id="plaits 04 harmonic"></a>
-<a id="plaits 05 wavetable"></a>
-<a id="plaits 06 chords"></a>
-<a id="plaits 07 speech"></a>
-<a id="plaits 08 swarm"></a>
-<a id="plaits 09 noise"></a>
-<a id="plaits 10 particle"></a>
-<a id="plaits 11 string"></a>
-<a id="plaits 12 modal"></a>
-<a id="plaits 13 bass drum"></a>
-<a id="plaits 14 snare"></a>
-<a id="plaits 15 hi-hat"></a>
-<a id="amp volume (pre-stage)"></a>
-<a id="early reflections ir"></a>
-<a id="osc/coarse"></a>
-<a id="osc/fine"></a>
-<a id="osc/timbre"></a>
-<a id="osc/color"></a>
-<a id="osc/fm"></a>
-<a id="osc/harmonics"></a>
-<a id="osc/morph"></a>
-<a id="osc/noise"></a>
-<a id="osc/noise filter"></a>
-<a id="osc/detune"></a>
-<a id="osc/trigger"></a>
-<a id="osc/bend range"></a>
-<a id="osc/plaits decay"></a>
-<a id="osc/lpg colour"></a>
-<a id="osc/level accent"></a>
-<a id="osc/fm att"></a>
-<a id="osc/timbre att"></a>
-<a id="osc/morph att"></a>
-<a id="filter/cutoff"></a>
-<a id="filter/resonance"></a>
-<a id="filter/drive"></a>
-<a id="env/amp strength"></a>
-<a id="env/filter strength"></a>
-<a id="env/aux strength"></a>
-<a id="lfo/lfo1rate"></a>
-<a id="lfo/lfo2rate"></a>
-<a id="lfo/lfo1shape"></a>
-<a id="lfo/lfo2shape"></a>
-<a id="lfo/lfo1delay"></a>
-<a id="lfo/lfo1fade"></a>
-<a id="lfo/lfo1fadeout"></a>
-<a id="lfo/lfo2delay"></a>
-<a id="lfo/lfo2fade"></a>
-<a id="lfo/lfo2fadeout"></a>
-<a id="seq/notes"></a>
-<a id="seq/pitch"></a>
-<a id="seq/range"></a>
-<a id="seq/time"></a>
-<a id="amp/volume"></a>
-<a id="amp/pan"></a>
-<a id="matrix/mod1am"></a>
-<a id="matrix/mod2am"></a>
-<a id="matrix/mod3am"></a>
-<a id="matrix/mod4am"></a>
-<a id="matrix/mod5am"></a>
-<a id="matrix/mod6am"></a>
-<a id="matrix/mod7am"></a>
-<a id="matrix/mod8am"></a>
-<a id="matrix/mod9am"></a>
-<a id="matrix/mod10am"></a>
-<a id="tape/drive"></a>
-<a id="tape/sat"></a>
-<a id="tape/bias"></a>
-<a id="tape/in"></a>
-<a id="tape/out"></a>
-<a id="tape/wow depth"></a>
-<a id="tape/wow rate"></a>
-<a id="tape/wow var"></a>
-<a id="tape/wow drift"></a>
-<a id="tape/flut depth"></a>
-<a id="tape/flut rate"></a>
-<a id="env/amp atk"></a>
-<a id="env/amp dec"></a>
-<a id="env/amp sus"></a>
-<a id="env/amp rel"></a>
-<a id="env/amp trig"></a>
-<a id="env/filter atk"></a>
-<a id="env/filter dec"></a>
-<a id="env/filter sus"></a>
-<a id="env/filter rel"></a>
-<a id="env/filter trig"></a>
-<a id="env/aux atk"></a>
-<a id="env/aux dec"></a>
-<a id="env/aux sus"></a>
-<a id="env/aux rel"></a>
-<a id="env/aux trig"></a>
