@@ -203,15 +203,28 @@ movable/resizable. The window is separate from the modal overlays
 and does not darken or block the rest of the plugin: drag the title bar to
 move it, drag any edge (top, bottom, left, right) or any corner (both
 directions) to resize it. Double-click the title bar to minimize the window to
-its title bar; double-click again restores the previous height. The **X**
-button hides it; loading another preset also closes it. Loading the tutorial
+its title bar; double-click again restores the previous height. The **Dock**
+button next to **X** docks the tutorial beside the synth: the plugin window
+widens to the right by a tutorial section and the overlay fills that section
+as a fixed panel (no dragging/resizing while docked); the button becomes
+**Undock** and restores the original plugin window width and floating
+tutorial. The **X** button hides it; loading another preset also closes it.
+Loading the tutorial
 preset again always opens the window fresh: docked right, full height,
 expanded and scrolled to the top (the window does not carry its previous
 position over to the next preset load). Scroll with the mouse
 wheel or the arrow / Page Up / Page Down / Home / End keys (`Esc` closes). The
 Markdown
 viewer renders headings, paragraphs, bold/italic text, inline code, lists,
-tables, blockquotes, code fences and images. Click an image to open an
+tables, blockquotes, code fences and images. Longer tutorials (three or more
+section headings) get a clickable **Contents** table of contents at the top
+that jumps straight to the chosen section; top-level chapters are bold and a
+gap marks the end of each section before the next chapter (sub-sections sit
+flush under their chapter). Tutorial images can be SVG vector graphics; SVG
+files are drawn
+with the active theme colours (via `{{panel}}`, `{{control}}`, `{{text}}`,
+`{{muted}}`, `{{accent}}`, `{{stroke}}` tokens) and recolour when the theme
+changes, while bitmap images stay neutral grey. Click an image to open an
 enlarged view over the editor; click again or press `Esc` to close it. Factory
 tutorials are embedded
 in the plugin and copied to `Documents/KLANG/Tutorials` when missing;
@@ -2018,8 +2031,10 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 >
 > **Beginner walkthrough:** Load the factory preset
 > `Tutorial/Compressor Lab` and follow the step-by-step
-> [Compressor Tutorial](Compressor-Tutorial.md) to hear threshold, ratio,
-> attack, release and makeup one at a time.
+> [Compressor Tutorial](Compressor-Tutorial.md): first the MID controls
+> (threshold, ratio, attack, release, makeup) to set the centre, then the
+> SIDE controls (with Side Ratio `1` as the neutral starting point) to hear
+> how mid/side processing shapes and widens the stereo image in the FX chain.
 >
 > **Use:** Glue and density on the bus, controlling peaks before tape,
 > shaping stereo width: more mid compression / less side compression opens the

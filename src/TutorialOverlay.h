@@ -6,6 +6,7 @@
 #include <memory>
 
 class TutorialMarkdownContent;
+class TutorialImage;
 
 // Floating, draggable, resizable tutorial window. It has no full-screen
 // backdrop: only its own bounds intercept mouse input, so the controls under
@@ -33,8 +34,15 @@ public:
     void parentBoundsChanged(juce::Rectangle<int> parentBounds);
     bool isDockedRight() const { return dockedRight; }
 
+    // Attaches the tutorial as a fixed section beside the plugin content
+    // (the editor widens its window and places the overlay in that section).
+    // While attached, dragging, edge/corner resizing and minimize are off.
+    void setAttachedToEditor(bool attached);
+    bool isAttachedToEditor() const { return attachedToEditor; }
+
     std::function<void()> onClose;
-    std::function<void(const juce::Image&, const juce::String&)>
+    std::function<void()> onDockToggle;
+    std::function<void(std::shared_ptr<TutorialImage>, const juce::String&)>
         onImageClicked;
 
     void paint(juce::Graphics& g) override;
@@ -89,16 +97,19 @@ private:
     void updateCursorFor(const juce::Point<int>& position);
     void toggleMinimized();
     void setMinimized(bool shouldBeMinimized);
+    void updateDockButton();
     juce::Rectangle<int> parentBounds() const;
 
     std::unique_ptr<TutorialMarkdownContent> content;
     juce::Viewport viewport;
     juce::Label titleLabel;
+    juce::TextButton dockButton;
     juce::TextButton closeButton;
 
     std::unique_ptr<juce::LookAndFeel> scrollLookAndFeel;
     juce::String tutorialId;
     bool dockedRight = true;
+    bool attachedToEditor = false;
     bool minimized = false;
     int restoreHeight = 0;
     int dockedColumnWidth = 380;
@@ -114,8 +125,10 @@ class TutorialImageViewer : public juce::Component
 {
 public:
     TutorialImageViewer();
+    ~TutorialImageViewer() override;
 
-    void showImage(const juce::Image& image, const juce::String& description);
+    void showImage(std::shared_ptr<TutorialImage> image,
+                   const juce::String& description);
     void applyTheme();
 
     std::function<void()> onClose;
@@ -127,6 +140,6 @@ public:
 private:
     void close();
 
-    juce::Image image;
+    std::shared_ptr<TutorialImage> image;
     juce::String description;
 };

@@ -106,14 +106,25 @@ bool loadTutorialText(const juce::String& requested, juce::String& text,
     return false;
 }
 
-juce::Image loadTutorialImage(const juce::String& path,
-                              const juce::File& baseDir)
+struct TutorialAsset
 {
+    juce::MemoryBlock data;
+    bool ok = false;
+};
+
+TutorialAsset loadTutorialAsset(const juce::String& path,
+                                const juce::File& baseDir)
+{
+    TutorialAsset asset;
     const juce::File direct(path);
 
     if (juce::File::isAbsolutePath(path))
-        return direct.existsAsFile() ? juce::ImageFileFormat::loadFrom(direct)
-                                     : juce::Image();
+    {
+        if (direct.existsAsFile())
+            asset.ok = direct.loadFileAsData(asset.data);
+
+        return asset;
+    }
 
     const auto userDir = tutorialUserDirectory();
     const auto cwd = juce::File::getCurrentWorkingDirectory();
@@ -125,16 +136,53 @@ juce::Image loadTutorialImage(const juce::String& path,
     };
 
     for (const auto& candidate : candidates)
+    {
         if (candidate.existsAsFile())
-            return juce::ImageFileFormat::loadFrom(candidate);
+        {
+            asset.ok = candidate.loadFileAsData(asset.data);
+            return asset;
+        }
+    }
 
     const char* data = nullptr;
     int size = 0;
 
     if (findEmbeddedResource(path, data, size))
-        return juce::ImageFileFormat::loadFrom(data, (size_t) size);
+    {
+        asset.data.replaceWith(data, (size_t) size);
+        asset.ok = true;
+    }
 
-    return {};
+    return asset;
+}
+
+bool looksLikeSvg(const juce::String& path, const juce::MemoryBlock& data)
+{
+    if (path.endsWithIgnoreCase(".svg"))
+        return true;
+
+    const auto limit =
+        juce::jmin((size_t) data.getSize(), (size_t) 512);
+    const juce::String head(
+        static_cast<const char*>(data.getData()), (int) limit);
+    return head.containsIgnoreCase("<svg");
+}
+
+juce::String themeColourToken(juce::Colour colour)
+{
+    return "#" + colour.toDisplayString(false);
+}
+
+double parseSvgLength(const juce::String& text)
+{
+    juce::String number;
+
+    for (int i = 0; i < text.length(); ++i)
+        if ((text[i] >= '0' && text[i] <= '9') || text[i] == '.'
+            || text[i] == '-')
+            number += juce::String::charToString(text[i]);
+
+    return number.getDoubleValue();
 }
 
 // --- Inline Markdown -------------------------------------------------------
@@ -692,12 +740,174 @@ juce::String joinLines(const std::vector<juce::String>& lines)
 } // namespace
 
 //==============================================================================
+// Tutorial image (bitmap or theme-coloured SVG vector)
+//==============================================================================
+
+class TutorialImage
+{
+public:
+    TutorialImage() = default;
+
+    bool load(const juce::String& path, const juce::File& baseDir)
+    {
+        kind = Kind::None;
+        bitmap = {};
+        svgTemplate.clear();
+        svgDrawable.reset();
+        intrinsicWidth = 0;
+        intrinsicHeight = 0;
+
+        const auto asset = loadTutorialAsset(path, baseDir);
+
+        if (! asset.ok || asset.data.getSize() == 0)
+            return false;
+
+        if (looksLikeSvg(path, asset.data))
+        {
+            svgTemplate = juce::String::fromUTF8(
+                static_cast<const char*>(asset.data.getData()),
+                (int) asset.data.getSize());
+
+            const auto xml =
+                juce::XmlDocument::parse(svgTemplate);
+
+            if (xml != nullptr)
+            {
+                intrinsicWidth = juce::roundToInt(
+                    parseSvgLength(xml->getStringAttribute("width")));
+                intrinsicHeight = juce::roundToInt(
+                    parseSvgLength(xml->getStringAttribute("height")));
+
+                if ((intrinsicWidth <= 0 || intrinsicHeight <= 0)
+                    && xml->hasAttribute("viewBox"))
+                {
+                    const auto parts = juce::StringArray::fromTokens(
+                        xml->getStringAttribute("viewBox"), " ,", "");
+                    juce::StringArray clean;
+
+                    for (const auto& part : parts)
+                        if (part.isNotEmpty())
+                            clean.add(part);
+
+                    if (clean.size() == 4)
+                    {
+                        intrinsicWidth = juce::roundToInt(
+                            clean[2].getDoubleValue());
+                        intrinsicHeight = juce::roundToInt(
+                            clean[3].getDoubleValue());
+                    }
+                }
+            }
+
+            if (intrinsicWidth <= 0)
+                intrinsicWidth = 760;
+
+            if (intrinsicHeight <= 0)
+                intrinsicHeight = 330;
+
+            kind = Kind::Svg;
+
+            if (! rebuildSvg())
+            {
+                kind = Kind::None;
+                return false;
+            }
+
+            return true;
+        }
+
+        bitmap = juce::ImageFileFormat::loadFrom(
+            asset.data.getData(), asset.data.getSize());
+
+        if (! bitmap.isValid())
+            return false;
+
+        intrinsicWidth = bitmap.getWidth();
+        intrinsicHeight = bitmap.getHeight();
+        kind = Kind::Bitmap;
+        return true;
+    }
+
+    void applyTheme()
+    {
+        if (kind == Kind::Svg)
+            rebuildSvg();
+    }
+
+    bool isValid() const { return kind != Kind::None; }
+    int width() const { return intrinsicWidth; }
+    int height() const { return intrinsicHeight; }
+
+    void draw(juce::Graphics& g, juce::Rectangle<float> area) const
+    {
+        if (kind == Kind::Bitmap && bitmap.isValid())
+        {
+            g.drawImageWithin(
+                bitmap, juce::roundToInt(area.getX()),
+                juce::roundToInt(area.getY()),
+                juce::roundToInt(area.getWidth()),
+                juce::roundToInt(area.getHeight()),
+                juce::RectanglePlacement::centred, false);
+        }
+        else if (kind == Kind::Svg && svgDrawable != nullptr)
+        {
+            svgDrawable->drawWithin(g, area, juce::RectanglePlacement::centred,
+                                    1.0f);
+        }
+    }
+
+private:
+    enum class Kind
+    {
+        None,
+        Bitmap,
+        Svg
+    };
+
+    bool rebuildSvg()
+    {
+        if (svgTemplate.isEmpty())
+            return false;
+
+        auto coloured = svgTemplate;
+        coloured = coloured.replace("{{panel}}", themeColourToken(roles::panelFill()));
+        coloured = coloured.replace("{{control}}", themeColourToken(roles::controlFill()));
+        coloured = coloured.replace("{{text}}", themeColourToken(roles::textPrimary()));
+        coloured = coloured.replace("{{muted}}", themeColourToken(roles::textMuted()));
+        coloured = coloured.replace("{{accent}}", themeColourToken(roles::accentInk()));
+        coloured = coloured.replace("{{stroke}}", themeColourToken(roles::stroke()));
+
+        auto xml = juce::XmlDocument::parse(coloured);
+
+        if (xml == nullptr)
+            return false;
+
+        svgDrawable = juce::Drawable::createFromSVG(*xml);
+        return svgDrawable != nullptr;
+    }
+
+    Kind kind = Kind::None;
+    juce::Image bitmap;
+    juce::String svgTemplate;
+    std::unique_ptr<juce::Drawable> svgDrawable;
+    int intrinsicWidth = 0;
+    int intrinsicHeight = 0;
+};
+
+//==============================================================================
 // Markdown document view
 //==============================================================================
 
 class TutorialMarkdownContent : public juce::Component
 {
 public:
+    struct TocEntry
+    {
+        int level = 2;
+        juce::String text;
+        int targetBlockIndex = -1;
+    };
+
     struct Block
     {
         enum class Kind
@@ -708,7 +918,8 @@ public:
             CodeBlock,
             Table,
             Image,
-            Rule
+            Rule,
+            TableOfContents
         };
 
         Kind kind = Kind::Paragraph;
@@ -728,10 +939,15 @@ public:
         std::vector<std::vector<std::unique_ptr<juce::TextLayout>>>
             cellLayouts;
 
+        std::vector<TocEntry> tocEntries;
+        std::vector<std::unique_ptr<juce::TextLayout>> tocLayouts;
+        std::vector<juce::Rectangle<float>> tocBounds;
+        int tocTitleY = 0;
+
         std::unique_ptr<juce::TextLayout> layout;
         std::unique_ptr<juce::TextLayout> markerLayout;
 
-        juce::Image image;
+        std::shared_ptr<TutorialImage> image;
         bool imageTried = false;
         bool hasImage = false;
         juce::Rectangle<float> imageBounds;
@@ -772,6 +988,37 @@ public:
             && blocks.front().level == 1)
             blocks.erase(blocks.begin());
 
+        // Longer tutorials get a clickable table of contents at the top,
+        // built automatically from their section headings. A document needs
+        // at least three sections before it is worth the space.
+        std::vector<TocEntry> entries;
+
+        for (size_t index = 0; index < blocks.size(); ++index)
+        {
+            const auto& block = blocks[index];
+
+            if (block.kind == Block::Kind::Heading && block.quoteLevel == 0
+                && block.level >= 2 && block.level <= 3)
+            {
+                const auto heading = plainTextOfMarkdown(block.text).trim();
+
+                if (heading.isNotEmpty())
+                    entries.push_back(
+                        { block.level, heading, (int) index + 1 });
+            }
+        }
+
+        if (entries.size() >= 3)
+        {
+            Block toc;
+            toc.kind = Block::Kind::TableOfContents;
+            toc.tocEntries = std::move(entries);
+            blocks.insert(blocks.begin(), std::move(toc));
+        }
+
+        hoveredTocBlock = -1;
+        hoveredTocEntry = -1;
+
         if (contentWidth > 0)
             layoutBlocks();
         else
@@ -783,6 +1030,10 @@ public:
 
     void applyTheme()
     {
+        for (auto& block : blocks)
+            if (block.image != nullptr)
+                block.image->applyTheme();
+
         if (contentWidth > 0)
             layoutBlocks();
 
@@ -800,18 +1051,37 @@ public:
         layoutBlocks();
     }
 
-    std::function<void(const juce::Image&, const juce::String&)>
+    std::function<void(std::shared_ptr<TutorialImage>, const juce::String&)>
         onImageClicked;
+    std::function<void(int)> onScrollRequested;
 
     void mouseMove(const juce::MouseEvent& e) override
     {
-        setMouseCursor(imageAt(e.getPosition()) != nullptr
+        int tocBlock = -1;
+        int tocEntry = -1;
+        const auto* toc = tocAt(e.getPosition(), tocBlock, tocEntry);
+
+        if (tocBlock != hoveredTocBlock || tocEntry != hoveredTocEntry)
+        {
+            hoveredTocBlock = tocBlock;
+            hoveredTocEntry = tocEntry;
+            repaint();
+        }
+
+        setMouseCursor(toc != nullptr || imageAt(e.getPosition()) != nullptr
                            ? juce::MouseCursor::PointingHandCursor
                            : juce::MouseCursor::NormalCursor);
     }
 
     void mouseExit(const juce::MouseEvent&) override
     {
+        if (hoveredTocBlock >= 0 || hoveredTocEntry >= 0)
+        {
+            hoveredTocBlock = -1;
+            hoveredTocEntry = -1;
+            repaint();
+        }
+
         setMouseCursor(juce::MouseCursor::NormalCursor);
     }
 
@@ -820,16 +1090,37 @@ public:
         if (e.mods.isPopupMenu())
             return;
 
+        int tocBlockIndex = -1;
+        int tocEntryIndex = -1;
+
+        if (const auto* toc =
+                tocAt(e.getPosition(), tocBlockIndex, tocEntryIndex);
+            toc != nullptr && tocEntryIndex >= 0
+            && tocEntryIndex < (int) toc->tocEntries.size())
+        {
+            const int target =
+                toc->tocEntries[(size_t) tocEntryIndex].targetBlockIndex;
+
+            if (target >= 0 && target < (int) blocks.size()
+                && onScrollRequested != nullptr)
+                onScrollRequested(
+                    juce::roundToInt(blocks[(size_t) target].y));
+
+            return;
+        }
+
         const auto* block = imageAt(e.getPosition());
 
-        if (block != nullptr && block->hasImage && onImageClicked != nullptr)
+        if (block != nullptr && block->hasImage && block->image != nullptr
+            && onImageClicked != nullptr)
             onImageClicked(block->image, block->imageAlt);
     }
 
     void paint(juce::Graphics& g) override
     {
-        for (const auto& block : blocks)
+        for (size_t blockIndex = 0; blockIndex < blocks.size(); ++blockIndex)
         {
+            const auto& block = blocks[blockIndex];
             const float left = (float) block.quoteLevel * 10.0f;
 
             if (block.quoteLevel > 0)
@@ -953,15 +1244,9 @@ public:
                 }
 
                 case Block::Kind::Image:
-                    if (block.hasImage)
+                    if (block.hasImage && block.image != nullptr)
                     {
-                        g.drawImageWithin(block.image,
-                                          juce::roundToInt(block.imageBounds.getX()),
-                                          juce::roundToInt(block.imageBounds.getY()),
-                                          juce::roundToInt(block.imageBounds.getWidth()),
-                                          juce::roundToInt(block.imageBounds.getHeight()),
-                                          juce::RectanglePlacement::centred,
-                                          false);
+                        block.image->draw(g, block.imageBounds);
                         g.setColour(outline);
                         g.drawRect(block.imageBounds, 1.0f);
                     }
@@ -972,6 +1257,58 @@ public:
                                  block.height });
                     }
                     break;
+
+                case Block::Kind::TableOfContents:
+                {
+                    const juce::Rectangle<float> box(
+                        left, block.y,
+                        juce::jmax(1.0f, (float) contentWidth - left),
+                        juce::jmax(1.0f, block.height));
+
+                    g.setColour(roles::controlFill().withAlpha(0.45f));
+                    g.fillRect(box);
+                    g.setColour(outline.withAlpha(0.85f));
+                    g.drawRect(box, 1.0f);
+
+                    if (block.layout != nullptr)
+                    {
+                        block.layout->draw(
+                            g, { block.textX, (float) block.tocTitleY,
+                                 block.textWidth,
+                                 juce::jmax(1.0f,
+                                            block.layout->getHeight()) });
+                        g.setColour(outline.withAlpha(0.6f));
+                        g.drawHorizontalLine(
+                            juce::roundToInt((float) block.tocTitleY
+                                             + block.layout->getHeight()
+                                             + 2.0f),
+                            block.textX, block.textX + block.textWidth);
+                    }
+
+                    for (size_t i = 0; i < block.tocBounds.size(); ++i)
+                    {
+                        if ((int) blockIndex == hoveredTocBlock
+                            && (int) i == hoveredTocEntry)
+                        {
+                            const auto& row = block.tocBounds[i];
+                            g.setColour(roles::accentWash());
+                            g.fillRect(juce::Rectangle<float>(
+                                block.textX - 4.0f, row.getY() - 1.0f,
+                                block.textWidth + 8.0f,
+                                row.getHeight() + 2.0f));
+                        }
+
+                        if (i < block.tocLayouts.size()
+                            && block.tocLayouts[i] != nullptr)
+                            block.tocLayouts[i]->draw(
+                                g, { block.tocBounds[i].getX(),
+                                     block.tocBounds[i].getY(),
+                                     block.tocBounds[i].getWidth(),
+                                     block.tocBounds[i].getHeight() });
+                    }
+
+                    break;
+                }
 
                 case Block::Kind::Rule:
                     g.setColour(outline);
@@ -984,6 +1321,31 @@ public:
     }
 
 private:
+    const Block* tocAt(const juce::Point<int>& position, int& blockIndex,
+                       int& entryIndex) const
+    {
+        for (size_t bi = 0; bi < blocks.size(); ++bi)
+        {
+            const auto& block = blocks[bi];
+
+            if (block.kind != Block::Kind::TableOfContents)
+                continue;
+
+            for (size_t i = 0; i < block.tocBounds.size(); ++i)
+            {
+                if (block.tocBounds[i].expanded(4.0f, 1.0f)
+                        .contains(position.toFloat()))
+                {
+                    blockIndex = (int) bi;
+                    entryIndex = (int) i;
+                    return &block;
+                }
+            }
+        }
+
+        return nullptr;
+    }
+
     const Block* imageAt(const juce::Point<int>& position) const
     {
         for (const auto& block : blocks)
@@ -1212,6 +1574,8 @@ private:
             block.cellLayouts.clear();
             block.colWidths.clear();
             block.rowHeights.clear();
+            block.tocLayouts.clear();
+            block.tocBounds.clear();
             block.imageBounds = {};
             block.textX = left;
             block.textWidth = avail;
@@ -1386,18 +1750,23 @@ private:
                 {
                     if (! block.imageTried)
                     {
-                        block.image = loadTutorialImage(block.imagePath,
-                                                       documentBaseDir);
-                        block.hasImage = block.image.isValid();
+                        block.image = std::make_shared<TutorialImage>();
+
+                        if (! block.image->load(block.imagePath,
+                                                documentBaseDir))
+                            block.image.reset();
+
+                        block.hasImage = block.image != nullptr
+                                         && block.image->isValid();
                         block.imageTried = true;
                     }
 
-                    if (block.hasImage)
+                    if (block.hasImage && block.image != nullptr)
                     {
                         const float imageWidth =
-                            (float) juce::jmax(1, block.image.getWidth());
+                            (float) juce::jmax(1, block.image->width());
                         const float imageHeight =
-                            (float) juce::jmax(1, block.image.getHeight());
+                            (float) juce::jmax(1, block.image->height());
                         const float scale =
                             juce::jmin(1.0f, avail / imageWidth);
                         const float width = imageWidth * scale;
@@ -1420,6 +1789,59 @@ private:
                     break;
                 }
 
+                case Block::Kind::TableOfContents:
+                {
+                    constexpr float pad = 10.0f;
+                    const float boxWidth = avail;
+                    block.textX = left + pad;
+                    block.textWidth =
+                        juce::jmax(40.0f, boxWidth - 2.0f * pad);
+
+                    const auto titleAttributed = makeInlineAttributed(
+                        "Contents", 10.5f, accent, true, false, 1.0f);
+                    block.layout =
+                        makeLayout(titleAttributed, block.textWidth);
+                    block.tocTitleY = juce::roundToInt(y + pad);
+
+                    float cursor =
+                        (float) block.tocTitleY
+                        + block.layout->getHeight() + 5.0f;
+                    block.tocLayouts.reserve(block.tocEntries.size());
+                    block.tocBounds.reserve(block.tocEntries.size());
+                    int previousLevel = -1;
+
+                    for (const auto& entry : block.tocEntries)
+                    {
+                        // A gap marks the end of a section, i.e. just before
+                        // the next top-level chapter. Sub-entries stay flush
+                        // under their chapter title with no extra indent.
+                        if (previousLevel >= 0 && entry.level <= 2)
+                            cursor += 10.0f;
+
+                        const float entryX = block.textX;
+                        const float entryWidth = block.textWidth;
+                        const bool topLevel = entry.level <= 2;
+                        const auto attributed = makeInlineAttributed(
+                            entry.text, topLevel ? 12.5f : 12.0f, text,
+                            topLevel, false, 1.5f);
+                        auto entryLayout =
+                            makeLayout(attributed, entryWidth);
+                        const float entryHeight =
+                            entryLayout->getHeight();
+                        block.tocBounds.push_back(
+                            { entryX, cursor, entryWidth, entryHeight });
+                        block.tocLayouts.push_back(
+                            std::move(entryLayout));
+                        cursor += entryHeight + 4.0f;
+                        previousLevel = entry.level;
+                    }
+
+                    block.height =
+                        juce::jmax(1.0f, cursor - 4.0f + pad - y);
+                    after = 12.0f;
+                    break;
+                }
+
                 case Block::Kind::Rule:
                     block.height = 1.0f;
                     after = 10.0f;
@@ -1437,6 +1859,8 @@ private:
     std::vector<Block> blocks;
     juce::String documentTitle;
     juce::File documentBaseDir;
+    int hoveredTocBlock = -1;
+    int hoveredTocEntry = -1;
     int contentWidth = 0;
     int contentHeight = 1;
 };
@@ -1488,17 +1912,38 @@ TutorialOverlay::TutorialOverlay()
     viewport.setLookAndFeel(scrollLookAndFeel.get());
     viewport.getVerticalScrollBar().setLookAndFeel(scrollLookAndFeel.get());
 
-    content->onImageClicked = [this](const juce::Image& image,
-                                     const juce::String& description)
+    content->onImageClicked =
+        [this](std::shared_ptr<TutorialImage> image,
+               const juce::String& description)
     {
         if (onImageClicked != nullptr)
-            onImageClicked(image, description);
+            onImageClicked(std::move(image), description);
+    };
+
+    content->onScrollRequested = [this](int targetY)
+    {
+        const int maxScroll =
+            content != nullptr
+                ? juce::jmax(0, content->getHeight() - viewport.getHeight())
+                : 0;
+        viewport.setViewPosition(0, juce::jlimit(0, maxScroll, targetY - 6));
+        grabKeyboardFocus();
     };
 
     titleLabel.setInterceptsMouseClicks(false, false);
     titleLabel.setJustificationType(juce::Justification::centredLeft);
     titleLabel.setMinimumHorizontalScale(0.65f);
     addAndMakeVisible(titleLabel);
+
+    dockButton.setClickingTogglesState(false);
+    dockButton.setLookAndFeel(&squareLookAndFeel());
+    dockButton.onClick = [this]
+    {
+        if (onDockToggle != nullptr)
+            onDockToggle();
+    };
+    addAndMakeVisible(dockButton);
+    updateDockButton();
 
     closeButton.setButtonText("X");
     closeButton.setClickingTogglesState(false);
@@ -1523,6 +1968,7 @@ TutorialOverlay::~TutorialOverlay()
     viewport.getVerticalScrollBar().setLookAndFeel(nullptr);
     viewport.setLookAndFeel(nullptr);
     closeButton.setLookAndFeel(nullptr);
+    dockButton.setLookAndFeel(nullptr);
 }
 
 bool TutorialOverlay::loadTutorial(const juce::String& id)
@@ -1574,6 +2020,10 @@ void TutorialOverlay::applyTheme()
     closeButton.setColour(juce::TextButton::buttonOnColourId, accent);
     closeButton.setColour(juce::TextButton::textColourOffId, text);
     closeButton.setColour(juce::TextButton::textColourOnId, background);
+    dockButton.setColour(juce::TextButton::buttonColourId, control);
+    dockButton.setColour(juce::TextButton::buttonOnColourId, accent);
+    dockButton.setColour(juce::TextButton::textColourOffId, text);
+    dockButton.setColour(juce::TextButton::textColourOnId, background);
 
     if (content != nullptr)
         content->applyTheme();
@@ -1599,10 +2049,12 @@ void TutorialOverlay::dockToRight(juce::Rectangle<int> bounds)
                                    juce::roundToInt((float) bounds.getWidth()
                                                     * 0.32f));
     dockedColumnWidth = width;
+    attachedToEditor = false;
     dockedRight = true;
     minimized = false;
     restoreHeight = 0;
     viewport.setVisible(true);
+    updateDockButton();
     setBounds(bounds.getWidth() - width - dockMargin, dockMargin, width,
               juce::jmax(headerHeight,
                          bounds.getHeight() - 2 * dockMargin));
@@ -1610,9 +2062,34 @@ void TutorialOverlay::dockToRight(juce::Rectangle<int> bounds)
     repaint();
 }
 
+void TutorialOverlay::setAttachedToEditor(bool attached)
+{
+    attachedToEditor = attached;
+
+    if (attached)
+    {
+        dockedRight = false;
+        minimized = false;
+        restoreHeight = 0;
+        viewport.setVisible(true);
+    }
+
+    updateDockButton();
+    resized();
+    repaint();
+}
+
+void TutorialOverlay::updateDockButton()
+{
+    dockButton.setButtonText(attachedToEditor ? "Undock" : "Dock");
+    dockButton.setTooltip(attachedToEditor
+                              ? "Undock the tutorial and restore the plugin window"
+                              : "Dock the tutorial to the right of the plugin");
+}
+
 void TutorialOverlay::parentBoundsChanged(juce::Rectangle<int> bounds)
 {
-    if (bounds.isEmpty())
+    if (bounds.isEmpty() || attachedToEditor)
         return;
 
     if (dockedRight)
@@ -1678,7 +2155,7 @@ TutorialOverlay::ResizeEdge TutorialOverlay::hitTestResize(
     const int w = getWidth();
     const int h = getHeight();
 
-    if (w <= 0 || h <= 0)
+    if (attachedToEditor || w <= 0 || h <= 0)
         return ResizeEdge::None;
 
     const bool nearLeft = position.x >= 0 && position.x < edgeZone;
@@ -1733,6 +2210,12 @@ TutorialOverlay::ResizeEdge TutorialOverlay::hitTestResize(
 
 void TutorialOverlay::updateCursorFor(const juce::Point<int>& position)
 {
+    if (attachedToEditor)
+    {
+        setMouseCursor(juce::MouseCursor::NormalCursor);
+        return;
+    }
+
     switch (hitTestResize(position))
     {
         case ResizeEdge::Top:
@@ -1799,7 +2282,7 @@ void TutorialOverlay::paint(juce::Graphics& g)
 
     // Visible resize hint: only the bottom-right corner (all edges and the
     // other corners are still interactive).
-    if (! minimized)
+    if (! minimized && ! attachedToEditor)
     {
         g.setColour(roles::textMuted());
 
@@ -1822,9 +2305,12 @@ void TutorialOverlay::resized()
     auto header = bounds.removeFromTop(headerHeight);
 
     constexpr int closeWidth = 28;
+    constexpr int dockWidth = 62;
     closeButton.setBounds(header.removeFromRight(closeWidth + 10)
                               .withSizeKeepingCentre(closeWidth, 22));
-    titleLabel.setBounds(32, 0, juce::jmax(20, header.getWidth() - 42),
+    dockButton.setBounds(header.removeFromRight(dockWidth + 6)
+                             .withSizeKeepingCentre(dockWidth, 22));
+    titleLabel.setBounds(32, 0, juce::jmax(20, header.getWidth() - 40),
                          headerHeight);
 
     viewport.setVisible(! minimized);
@@ -1845,7 +2331,7 @@ void TutorialOverlay::resized()
 
 void TutorialOverlay::mouseDown(const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu())
+    if (attachedToEditor || e.mods.isPopupMenu())
         return;
 
     const auto position = e.getPosition();
@@ -1955,7 +2441,7 @@ void TutorialOverlay::mouseDrag(const juce::MouseEvent& e)
 
 void TutorialOverlay::setMinimized(bool shouldBeMinimized)
 {
-    if (minimized == shouldBeMinimized)
+    if (attachedToEditor || minimized == shouldBeMinimized)
         return;
 
     const auto parent = parentBounds();
@@ -1995,6 +2481,9 @@ void TutorialOverlay::mouseUp(const juce::MouseEvent&)
 
 void TutorialOverlay::mouseDoubleClick(const juce::MouseEvent& e)
 {
+    if (attachedToEditor)
+        return;
+
     const auto position = e.getPosition();
 
     if (position.y < headerHeight
@@ -2085,13 +2574,15 @@ TutorialImageViewer::TutorialImageViewer()
     setName("TutorialImageViewer");
 }
 
-void TutorialImageViewer::showImage(const juce::Image& newImage,
+TutorialImageViewer::~TutorialImageViewer() = default;
+
+void TutorialImageViewer::showImage(std::shared_ptr<TutorialImage> newImage,
                                     const juce::String& newDescription)
 {
-    if (! newImage.isValid())
+    if (newImage == nullptr || ! newImage->isValid())
         return;
 
-    image = newImage;
+    image = std::move(newImage);
     description = newDescription.trim();
     setVisible(true);
     toFront(true);
@@ -2101,6 +2592,9 @@ void TutorialImageViewer::showImage(const juce::Image& newImage,
 
 void TutorialImageViewer::applyTheme()
 {
+    if (image != nullptr)
+        image->applyTheme();
+
     repaint();
 }
 
@@ -2122,11 +2616,11 @@ void TutorialImageViewer::paint(juce::Graphics& g)
         description.isNotEmpty() ? bounds.removeFromTop(40) : juce::Rectangle<int>();
     auto imageArea = bounds.reduced(40, 8);
 
-    if (image.isValid() && imageArea.getWidth() > 0
+    if (image != nullptr && image->isValid() && imageArea.getWidth() > 0
         && imageArea.getHeight() > 0)
     {
-        const float imageWidth = (float) juce::jmax(1, image.getWidth());
-        const float imageHeight = (float) juce::jmax(1, image.getHeight());
+        const float imageWidth = (float) juce::jmax(1, image->width());
+        const float imageHeight = (float) juce::jmax(1, image->height());
         const float scale =
             juce::jmin((float) imageArea.getWidth() / imageWidth,
                        (float) imageArea.getHeight() / imageHeight);
@@ -2141,7 +2635,7 @@ void TutorialImageViewer::paint(juce::Graphics& g)
 
         g.setImageResamplingQuality(
             juce::Graphics::highResamplingQuality);
-        g.drawImage(image, target);
+        image->draw(g, target);
         g.setColour(outline);
         g.drawRect(target, 1.0f);
     }

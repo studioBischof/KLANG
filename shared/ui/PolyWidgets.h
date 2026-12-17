@@ -4579,17 +4579,19 @@ private:
             if (area.getWidth() <= 0 || area.getHeight() <= 0)
                 return;
 
-            // Use the editor's content aspect (1220 x 696) so the scaled
-            // content fills the fullscreen window exactly; a different aspect
-            // would fight the fixed-aspect constrainer and grow the height.
-            constexpr float contentWidth = (float)designtokens::editorWidth;
-            constexpr float contentHeight = (float)designtokens::editorHeight;
+            // Preserve the current editor aspect: normally that is the
+            // 1220 x 696 content, but a docked tutorial widens the window by
+            // its side section and must stay visible in fullscreen too.
+            const float baseWidth =
+                (float) juce::jmax(1, editor.getWidth());
+            const float baseHeight =
+                (float) juce::jmax(1, editor.getHeight());
             const float scale =
-                juce::jmin((float)area.getWidth() / contentWidth,
-                           (float)area.getHeight() / contentHeight);
+                juce::jmin((float) area.getWidth() / baseWidth,
+                           (float) area.getHeight() / baseHeight);
 
-            editor.setSize(juce::roundToInt(contentWidth * scale),
-                           juce::roundToInt(contentHeight * scale));
+            editor.setSize(juce::roundToInt(baseWidth * scale),
+                           juce::roundToInt(baseHeight * scale));
             fullscreen = true;
         }
         else

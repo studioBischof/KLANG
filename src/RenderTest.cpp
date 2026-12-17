@@ -528,6 +528,122 @@ int main(int argc, char** argv)
 
         std::cout << "snapshot -> " << outFile.getFullPathName() << "\n";
 
+        // Dock button: widens the plugin window by a tutorial section, puts
+        // the overlay into it and flips the button to Undock (and back).
+        juce::TextButton* dockButton = nullptr;
+        std::function<void(juce::Component&)> findDockButton =
+            [&dockButton, &findDockButton](juce::Component& c)
+        {
+            if (auto* button = dynamic_cast<juce::TextButton*>(&c))
+                if (button->getButtonText().equalsIgnoreCase("Dock"))
+                {
+                    dockButton = button;
+                    return;
+                }
+
+            for (auto* child : c.getChildren())
+                if (child != nullptr)
+                    findDockButton(*child);
+        };
+        findDockButton(*overlay);
+
+        bool dockOk = false;
+        bool undockOk = false;
+
+        if (dockButton != nullptr && dockButton->onClick != nullptr)
+        {
+            dockButton->onClick();
+            const auto dockedBounds = overlay->getBounds();
+            const bool dockButtonShowsUndock =
+                dockButton->getButtonText().equalsIgnoreCase("Undock");
+            dockOk = editor->getWidth() == 1220 + 390
+                     && editor->getHeight() == 696
+                     && overlay->isAttachedToEditor()
+                     && dockedBounds
+                            == juce::Rectangle<int>(1220, 0, 390, 696)
+                     && dockButtonShowsUndock;
+
+            const auto dockedImage =
+                editor->createComponentSnapshot(editor->getLocalBounds());
+            const auto dockedFile = outFile.getSiblingFile(
+                outFile.getFileNameWithoutExtension() + "_docked.png");
+            dockedFile.deleteFile();
+            juce::FileOutputStream dockedStream(dockedFile);
+
+            if (dockedStream.openedOk())
+                juce::PNGImageFormat().writeImageToStream(dockedImage,
+                                                          dockedStream);
+
+            // Fullscreen via title-bar double click must keep the docked
+            // tutorial section visible and scaled with the window.
+            MacroSixContent* titleBar = nullptr;
+            std::function<void(juce::Component&)> findTitleBar =
+                [&titleBar, &findTitleBar](juce::Component& c)
+            {
+                if (auto* content = dynamic_cast<MacroSixContent*>(&c))
+                    titleBar = content;
+
+                for (auto* child : c.getChildren())
+                    if (child != nullptr)
+                        findTitleBar(*child);
+            };
+            findTitleBar(*editor);
+
+            bool fullscreenDockOk = true;
+
+            if (titleBar != nullptr)
+            {
+                auto doubleClickTitleBar = [&titleBar]
+                {
+                    const juce::Point<float> pos(40.0f, 20.0f);
+                    const juce::Time now = juce::Time::getCurrentTime();
+                    const juce::MouseEvent e(
+                        juce::Desktop::getInstance().getMainMouseSource(),
+                        pos, juce::ModifierKeys::leftButtonModifier, 1.0f,
+                        0.0f, 0.0f, 0.0f, 0.0f, titleBar, titleBar, now, pos,
+                        now, 2, false);
+                    titleBar->mouseDoubleClick(e);
+                };
+
+                doubleClickTitleBar();
+
+                const float scale = juce::jmin(
+                    (float) editor->getWidth() / 1220.0f,
+                    (float) editor->getHeight() / 696.0f);
+                const int synthWidth = juce::roundToInt(1220.0f * scale);
+                const auto fullBounds = overlay->getBounds();
+                fullscreenDockOk =
+                    overlay->isVisible() && overlay->isAttachedToEditor()
+                    && fullBounds.getWidth() > 0
+                    && fullBounds
+                           == juce::Rectangle<int>(
+                               synthWidth, 0, editor->getWidth() - synthWidth,
+                               editor->getHeight());
+
+                doubleClickTitleBar();
+                fullscreenDockOk =
+                    fullscreenDockOk && editor->getWidth() == 1610
+                    && editor->getHeight() == 696
+                    && overlay->getBounds()
+                           == juce::Rectangle<int>(1220, 0, 390, 696);
+            }
+
+            std::cout << "dock fullscreen ok="
+                      << (fullscreenDockOk ? "yes" : "no") << "\n";
+            dockOk = dockOk && fullscreenDockOk;
+
+            dockButton->onClick();
+            undockOk = editor->getWidth() == 1220
+                       && editor->getHeight() == 696
+                       && ! overlay->isAttachedToEditor()
+                       && overlay->getBounds() == expectedBounds
+                       && dockButton->getButtonText().equalsIgnoreCase(
+                           "Dock");
+        }
+
+        std::cout << "dock ok=" << (dockOk ? "yes" : "no")
+                  << " undock ok=" << (undockOk ? "yes" : "no") << "\n";
+
         // Reopening the tutorial preset resets the floating window to the
         // right-docked, full-height expanded column.
         overlay->setBounds(100, 100, 300, 300);
@@ -550,7 +666,7 @@ int main(int argc, char** argv)
         }
 
         std::cout << "non-tutorial hides=" << (hideOk ? "yes" : "no") << "\n";
-        return geometryOk && resetOk && hideOk ? 0 : 1;
+        return geometryOk && dockOk && undockOk && resetOk && hideOk ? 0 : 1;
     }
 
     // Development helper: dump or verify the section geometry. Usage:

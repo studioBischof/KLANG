@@ -34,13 +34,15 @@ Mehrfacheinträge.
 
 ## Live-Daten: Presets, Tutorials, Themes (kein Rebuild nötig)
 
-- **Nur Einstellungen/Text/Bilder geändert? Kein CMake-Build, kein Deploy.**
-  Presets, Tutorials (Markdown + Bilder), Themes und UI-Styling sind
-  Laufzeitdaten im User-Ordner `Documents/KLANG/`:
+- **Content-Änderung = kein Build.** Solange es nur um Preset-Einstellungen,
+  Tutorial-Text/Bilder, Themes oder UI-Styling geht, **keinen CMake-Build und
+  kein Deploy** anstoßen (auch nicht „zur Kontrolle"): weder `KLANG_VST3`,
+  `KLANG_CLAP` noch `KLANGRender` neu bauen. Die Änderungen werden direkt im
+  User-Ordner `Documents/KLANG/` gepflegt:
   - Presets: `Documents/KLANG/Presets` (z. B.
     `Documents/KLANG/Presets/Tutorial/Compressor Lab.xml`)
   - Tutorials: `Documents/KLANG/Tutorials` (z. B.
-    `Compressor-Tutorial.md`, `compressor-transfer.png`)
+    `Compressor-Tutorial.md`, `compressor-transfer.svg`)
   - Themes: `Documents/KLANG/Themes`; UI-State: `Documents/KLANG/ui`
 - **Anwenden im Plugin:** Settings → **PRESET FOLDER** → **Rescan Folder**.
   Rescan aktualisiert die Preset-Liste, lädt das aktuell gewählte Preset neu,
@@ -51,11 +53,28 @@ Mehrfacheinträge.
 - Tutorials aus `Documents/KLANG/Tutorials` haben Vorrang vor den
   eingebetteten Fallback-Kopien; neue Tutorials/Bilder dort werden ohne Build
   erkannt. `Rescan` überschreibt keine User-Dateien.
-- **Repo-Dateien sind für Release/Factory:** `presets/`, `themes/`,
-  `docs/Compressor-Tutorial.md` und `docs/tutorials/*` werden für den
-  nächsten Build/Release eingebettet. Lokale Tests/Preset-/Theme-Experimente
-  dafür nicht jedes Mal in den Repo-Factory-Ordnern oder in CMake einbetten;
-  erst beim nächsten Release-Build übernehmen.
+- **Tutorial-Bilder:** Erklärungsgrafiken als **SVG** anlegen (Vektor, kein
+  Bitmap) und mit Theme-Tokens `{{panel}}`, `{{control}}`, `{{text}}`,
+  `{{muted}}`, `{{accent}}`, `{{stroke}}` färben; der Viewer ersetzt sie beim
+  Laden und beim Theme-Wechsel. Bitmap-Bilder (PNG/JPG) nur als Ausnahme und
+  dann farbneutral in Grautönen (keine Theme-/Akzentfarben wie Cyan).
+- **User-Ordner ist die Quelle für Factory-Content.** Für kommende echte
+  Builds (Code/DSP/UI) wird der aktuelle Stand im User-Ordner als Factory
+  übernommen — nicht umgekehrt. Vor einem solchen Build den Content aus
+  `Documents/KLANG/` in die Repo-Factory-Pfade übernehmen:
+  - `Documents/KLANG/Presets` → `presets/`
+  - `Documents/KLANG/Themes` → `themes/`
+  - `Documents/KLANG/Tutorials` → `docs/Compressor-Tutorial.md` /
+    `docs/tutorials/*` (die eingebetteten Tutorial-Dateien in CMake)
+  Danach erst bauen/release; die bisherigen Repo-Factory-Dateien sind nur der
+  letzte eingebettete Stand.
+- **Backup = Git-History + Releases:** Kein zusätzlicher Backup-Ordner nötig.
+  Vor dem Übernehmen aus dem User-Ordner den bisherigen Factory-Stand
+  committen bzw. die Änderungen prüfen; bei Bedarf alten Stand per
+  `git restore --source=<commit> -- presets/ themes/ docs/Compressor-Tutorial.md docs/tutorials`
+  zurückholen. Alte Release-Builds (GitHub Releases) enthalten den Stand
+  zusätzlich eingebettet. Nie committeten User-Content gibt es nur im
+  User-Ordner.
 - **Build bleibt Pflicht** für Code-, DSP-, UI-Layout- und neue
   Parameter-/Schema-Änderungen.
 

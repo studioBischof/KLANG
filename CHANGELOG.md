@@ -9,18 +9,29 @@
   opens the English compressor tutorial in a draggable, resizable floating
   window docked to the right edge by default (resize from every edge and
   corner, double-click the title bar to minimize to the title bar and again to
-  restore, `X` hides it, loading a non-tutorial preset closes it; reopening a
+  restore, `X` hides it, the **Dock** button next to `X` widens the plugin
+  window to the right by a tutorial section and docks the overlay beside the
+  synth, turning into **Undock** while docked, loading a non-tutorial preset
+  closes it; reopening a
   tutorial preset resets the window to the right-docked expanded column;
   Atari uses a white maximum-contrast background; images open enlarged in a
-  click-to-close lightbox). The viewer renders headings,
-  paragraphs, emphasis, inline code, lists, tables,
+  click-to-close lightbox; longer tutorials show an auto-generated clickable
+  Contents table of contents at the top that jumps to the chosen section,
+  with bold top-level chapters and a gap at the end of each section before
+  the next chapter; tutorial images support SVG vector graphics whose
+  theme tokens recolour on theme changes, while bitmaps stay neutral grey).
+  The viewer renders headings, paragraphs, emphasis, inline code, lists,
+  tables,
   blockquotes, code fences and images. Tutorials live in
   `Documents/KLANG/Tutorials` (embedded copies are only fallbacks/initial
   installs), so editing Markdown text or images there and pressing
   **Rescan Folder** or reopening the plugin picks them up without a rebuild;
   Rescan also reloads a changed selected preset XML from
-  `Documents/KLANG/Presets`. The compressor tutorial preset, step-by-step
-  guide and image are included in the repo.
+  `Documents/KLANG/Presets`. The compressor tutorial preset (detuned unison
+  pair for real stereo side content), step-by-step guide and image are
+  included in the repo; the guide covers the MID controls first (with the
+  SIDE controls neutral at Ratio `1`) and then explains how the SIDE
+  controls shape and widen the stereo image via makeup and side compression.
 
 ### UI
 

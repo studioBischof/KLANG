@@ -2,14 +2,24 @@
 
 You have loaded the **Compressor Lab** preset and this window is your guide.
 Everything is set up: the sound source is running, only the compressor is
-active, and the knobs start in a neutral position. All you have to do now is
-work through the steps below, one at a time, and listen.
+active, and the knobs start in a neutral position. Work through the steps in
+order and listen after each move.
+
+This preset is stereo: two slightly detuned oscillator voices are spread left
+and right. That gives us a **Mid** (centre) and a **Side** (stereo difference)
+component to work with.
+
+The tutorial has two halves. First you set up the **MID** half of the
+compressor - the centre of the sound. Then you use the **SIDE** half to shape
+and widen the stereo image, which is the main point of this exercise.
 
 The floating window can be dragged by its title bar, resized from any edge or
 corner, minimized with a double-click on the title bar, and closed with **X**.
-Click an image in this tutorial to enlarge it; click again or press Esc to
-close the enlarged view. Reopening the preset brings the window back to the
-right edge, expanded and scrolled to the top.
+Click **Dock** in the title bar to attach the tutorial beside the synth: the
+plugin window widens to the right by a tutorial section and the button turns
+into **Undock** to detach it again. Click an image in this tutorial to enlarge
+it; click again or press Esc to close the enlarged view. Reopening the preset
+brings the window back to the right edge, expanded and scrolled to the top.
 
 ## Before the first step
 
@@ -20,14 +30,16 @@ right edge, expanded and scrolled to the top.
    preset is loaded.)
 2. Click **FX:** in the title bar to open the **MASTER FX CHAIN** overlay.
    Only **COMP** is active; ER and Tape are off.
-3. This preset is mono/centred. The compressor therefore processes only its
-   **MID** half for now; the **SIDE** controls stay inactive. We come back to
-   why at the end.
-4. Keep the listening level comfortable and watch the level meter at the top
+3. Keep the listening level comfortable and watch the level meter at the top
    right. Clicking the word **COMP** switches the compressor on and off at any
    time - that is your A/B reference.
+4. The **SIDE** controls are still neutral: **Side Ratio** is `1`, which
+   switches side compression off, and **Side Makeup** is `0 dB`. Leave them
+   alone for now - they play no role in the MID steps.
 
-## Step 1 - Listen first: what is threshold?
+## First half - the MID controls
+
+### Step 1 - Listen first: what is threshold?
 
 Leave every knob where it is and listen to the phrase. Click **COMP** off and
 on while it plays.
@@ -42,7 +54,7 @@ but nothing happens - and that is the first principle:
 The threshold currently sits at `0 dB`, above the peaks of the phrase. Nothing
 crosses it, so the compressor has nothing to do.
 
-## Step 2 - Make it work: turn the threshold down
+### Step 2 - Make it work: turn the threshold down
 
 Slowly drag **Mid Thresh** down while the phrase is playing:
 
@@ -52,12 +64,12 @@ What you are hearing as you go:
 
 - First the **attacks** - the loud beginning of each note - become softer.
 - Then the difference between the loud attack and the quiet sustain shrinks.
-- The whole phrase gets quieter. That is expected: compression removes level,
-  and you will bring it back in Step 6 with makeup.
+- The whole centre gets quieter. That is expected: compression removes level,
+  and you will bring it back in Step 6 with **Mid Makeup**.
 
 Leave **Mid Thresh** at `-20 dB` for the next steps.
 
-## Step 3 - How hard does it compress? Ratio
+### Step 3 - How hard does it compress? Ratio
 
 For a more obvious comparison, set **Mid Thresh** to `-24 dB` for this step.
 Now turn **Mid Ratio** through:
@@ -81,13 +93,13 @@ is normal for this feedback compressor, not a problem with your ears.
 
 When done, set **Mid Thresh** back to `-20 dB` and **Mid Ratio** to `4`.
 
-![Compressor transfer curve: 1:1 below the threshold, folded by the ratio above the threshold](compressor-transfer.png)
+![Compressor transfer curve: 1:1 below the threshold, folded by the ratio above the threshold](compressor-transfer.svg)
 
 The diagram shows what you just heard: below the threshold the signal stays
 on the straight 1:1 line; above it the curve bends down according to the
 ratio.
 
-## Step 4 - How fast does it react? Attack
+### Step 4 - How fast does it react? Attack
 
 Slowly turn **Mid Attack** through:
 
@@ -110,7 +122,7 @@ Listen to the very first moment of each note:
 For the next step, set **Mid Attack** to `10 ms` (try `30 ms` later if you
 want more punch).
 
-## Step 5 - How fast does it let go? Release
+### Step 5 - How fast does it let go? Release
 
 Slowly turn **Mid Release** through:
 
@@ -132,9 +144,9 @@ Listen to the quiet tail between the attacks:
 
 Set **Mid Release** to `250 ms` for the next step.
 
-## Step 6 - Bring the level back: Makeup
+### Step 6 - Bring the level back: Makeup
 
-By now the phrase is quieter than at the beginning. Slowly turn **Mid
+By now the centre is quieter than at the beginning. Slowly turn **Mid
 Makeup** up:
 
 `0 dB → +3 dB → +4.5 dB → +6 dB`
@@ -148,60 +160,156 @@ down.
 > that threshold and ratio took away, but it does not change how strongly
 > the compressor is working.
 
-Now click **COMP** off and on again:
-
-- **COMP off:** sharp, loud attacks and a quiet tail.
-- **COMP on:** softer attacks and a denser, more even phrase at the same
-  perceived loudness.
-
-Your balanced starting point is:
+Your MID starting point is now:
 
 `Mid Thresh -20 dB · Mid Ratio 4.0 · Mid Attack 10 ms · Mid Release 250 ms · Mid Makeup +4.5 dB`
 
-## Step 7 - Optional: hear the extreme
+## Second half - the SIDE controls and stereo width
 
-Exaggerate the settings so you can hear the limits:
+Now that the centre sits right, we can use the mid/side design of the
+compressor to shape the stereo image through the FX chain.
 
-- **Mid Thresh** `-30 dB`
-- **Mid Ratio** `10`
-- **Mid Attack** `1 ms`
-- **Mid Release** `1000 ms`
-- **Mid Makeup** `+12 dB`
+> KLANG's compressor does not compress left and right separately. It splits
+> the stereo signal into **Mid** (`L + R`, the centre that both speakers
+> share) and **Side** (`L - R`, the difference between left and right), and
+> processes each half with its own controls. At the output the two halves are
+> merged back into left and right:
+>
+> - **More Side relative to Mid** = wider, more open stereo image.
+> - **Less Side relative to Mid** = narrower, more centred image.
+>
+> The **MID** controls shape the centre; the **SIDE** controls shape the
+> stereo difference only. The side half only works if there is already some
+> stereo information to work on - in this preset that comes from the detuned
+> unison pair spread left and right. A mono signal has no side component at
+> all (`L - R = 0`).
 
-The phrase is flattened and pumps heavily. Reload the preset
-`Tutorial/Compressor Lab` to reset everything and start again.
+With **Side Ratio** at `1` the side compressor does nothing: threshold,
+attack and release have no effect, and with **Side Makeup** at `0 dB` the
+side signal passes through unchanged. That is the neutral state - and the
+right starting point for the following steps.
 
-## Why did the SIDE controls do nothing?
+### Step 7 - Hear the Side channel: Side Makeup
 
-While doing the steps you may have noticed that all controls on the right half
-of the COMP section - **Side Threshold**, **Side Ratio**, **Side Attack**,
-**Side Release**, **Side Makeup** - had no audible effect here.
+While the phrase plays, slowly turn **Side Makeup** up:
 
-> KLANG's compressor works in **mid/side**: the **MID** side is the centre of
-> the stereo signal (`L + R`), and the **SIDE** side is the difference between
-> left and right (`L - R`). This preset is mono, so `L - R = 0`: the side
-> signal is silent. In a stereo preset with width, unison spread or a stereo
-> room, the SIDE controls shape the stereo width and ambience in exactly the
-> same way the MID controls shape the centre.
+`0 dB → +3 dB → +6 dB → +12 dB`
+
+Listen to the stereo width, not the loudness of the centre:
+
+- **`0 dB`:** the natural, neutral width of the preset.
+- **`+3 dB`:** slightly more air around the sound.
+- **`+6 dB`:** clearly wider and more open - the detuned pair spreads out
+  further to the left and right.
+- **`+12 dB`:** extremely wide, almost hollow or phasey at the sides. Useful
+  as an effect, too much for a natural sound.
+
+> **Side Makeup** is a gain on the side channel only. Raising it increases
+> the left/right difference (`L - R`), so the same sound fills more of the
+> stereo field without touching the centre. Lowering it below `0 dB`
+> (for example `-6 dB` or `-12 dB`) does the opposite: the sides shrink and
+> the stereo image moves towards the centre.
+
+Set **Side Makeup** back to `0 dB` for the next step.
+
+### Step 8 - Shape the side: Side Threshold and Side Ratio
+
+Turn **Side Ratio** from `1` to `4`. Nothing changes yet until the side
+signal crosses **Side Thresh**. The side signal peaks around `-20 dB`, so
+with **Side Thresh** at `0 dB` the side compressor still has nothing to do.
+
+Slowly drag **Side Thresh** down while listening to the width:
+
+`0 dB → -12 dB → -20 dB → -24 dB → -30 dB`
+
+What you are hearing:
+
+- `0` to `-20 dB`: still untouched, the width stays natural.
+- `-24 dB`: the loudest side peaks are turned down. The stereo image narrows
+  slightly and the outer edges of the sound feel more controlled.
+- `-30 dB`: the side is compressed clearly; the left/right difference shrinks
+  audibly and the sound moves towards the centre.
+
+> The **SIDE** half works just like the MID half - threshold, ratio, attack
+> and release shape the dynamics of the **side** signal instead of the
+> centre. Compressing the side lets go of the widest peaks, which makes the
+> image narrower and more focused; it is not the same thing as turning the
+> whole sound down.
+
+Set **Side Ratio** to `4`, **Side Thresh** to `-24 dB`, **Side Attack** to
+`10 ms` and **Side Release** to `250 ms`.
+
+### Step 9 - Compress and boost: widening the stereo image
+
+Right now the side is controlled, but also a bit quieter. Now bring **Side
+Makeup** up slowly:
+
+`0 dB → +3 dB → +6 dB`
+
+At about **`+6 dB`** two things are happening at once:
+
+- The side compressor tames the loudest side peaks, so the width stays tidy
+  and does not jump around.
+- **Side Makeup** raises the side signal above its original level, so the
+  stereo image ends up **wider than the untouched preset** - more air at the
+  sides, while the centre keeps the level you set with **Mid Makeup**.
+
+Click **COMP** off and on while listening:
+
+- **COMP off:** neutral stereo width, uncompressed dynamics.
+- **COMP on:** controlled centre and a wider, more open stereo image.
+
+This is the widening trick for the FX chain: set the **MID** half for the
+centre's tone and dynamics, compress the **SIDE** half just enough to keep
+its peaks under control, then use **Side Makeup** to decide how wide the final
+signal is. Because side and mid are processed independently, you can make
+the centre sit solidly while the sides open up - or do the reverse and pull
+the sides in for a tighter, more focused sound.
+
+Your balanced state for this tutorial:
+
+`Mid Thresh -20 dB · Mid Ratio 4.0 · Mid Attack 10 ms · Mid Release 250 ms · Mid Makeup +4.5 dB`
+`Side Thresh -24 dB · Side Ratio 4.0 · Side Attack 10 ms · Side Release 250 ms · Side Makeup +6 dB`
+
+### Step 10 - Optional: hear the extremes
+
+Exaggerate the side settings so you can hear both ends of the width range:
+
+- **Very wide:** **Side Ratio** `1`, **Side Makeup** `+12 dB`. The side is
+  boosted hard without compression - huge, phasey width.
+- **Narrow / focused:** **Side Ratio** `10`, **Side Thresh** `-30 dB`,
+  **Side Makeup** `-12 dB`. The side is compressed and pulled far down; the
+  centre dominates and the image collapses towards mono.
+
+Reload the preset `Tutorial/Compressor Lab` to reset everything and start
+again.
 
 ## If something is not working
 
 - **No sound:** the internal sequencer follows the host transport. Press
   **Play** on the transport; in the standalone version it runs directly.
+- **Side controls do not change the width:** check that **Side Makeup** is
+  not at `0 dB`, and that for **Side Thresh**, **Side Attack** and **Side
+  Release** to have an effect **Side Ratio** must be above `1`.
 - **Values are mixed up:** reload `Tutorial/Compressor Lab` from the
   **Tutorial** folder.
 - **Tutorial window hidden:** reopen the preset, or switch to another preset
   and back to `Tutorial/Compressor Lab`.
-- **Too quiet or too loud:** the threshold exercise removes level on purpose;
-  use **Mid Makeup** to compensate, not the master volume.
+- **Too quiet or too loud:** the threshold exercises remove level on purpose;
+  use **Mid Makeup** (for the centre) or **Side Makeup** (for the width) to
+  compensate, not the master volume.
 
 ## Quick reference
 
 | Control | What it does |
 |---|---|
-| **Mid Thresh** (`Threshold`) | Level at which compression starts. |
-| **Mid Ratio** (`Ratio`) | How strongly signals above the threshold are compressed. |
-| **Mid Attack** (`Attack`) | How fast the compressor clamps down. |
-| **Mid Release** (`Release`) | How fast it lets go again. |
-| **Mid Makeup** (`Makeup`) | Output gain after compression; restores loudness. |
-| **Side ...** | Same controls for stereo width/ambience; silent on mono signals. |
+| **Mid Thresh** (`Threshold`) | Level at which centre compression starts. |
+| **Mid Ratio** (`Ratio`) | How strongly centre signals above the threshold are compressed. |
+| **Mid Attack** (`Attack`) | How fast the centre compressor clamps down. |
+| **Mid Release** (`Release`) | How fast the centre compressor lets go again. |
+| **Mid Makeup** (`Makeup`) | Output gain after centre compression; restores centre loudness. |
+| **Side Ratio** (`Ratio`) | How strongly the stereo-difference signal is compressed; `1` = side neutral. |
+| **Side Thresh** (`Threshold`) | Level at which side compression starts. |
+| **Side Attack** (`Attack`) | How fast the side compressor clamps down. |
+| **Side Release** (`Release`) | How fast the side compressor lets go again. |
+| **Side Makeup** (`Makeup`) | Gain on the side channel only; higher = wider stereo image, lower = narrower. |

@@ -326,11 +326,13 @@ Presets liegen als XML-Dateien in:
 ## Live-Daten und Hot Reload (ohne Rebuild)
 
 Änderungen nur an **Einstellungen (Preset-XML), Tutorial-Text/Bildern,
-Themes oder UI-Styling** brauchen **keinen CMake-Build** und kein Deploy:
+Themes oder UI-Styling** sind reine **Content-Änderungen** und brauchen
+**keinen CMake-Build und kein Deploy** – auch keinen Kontroll-Build von VST3,
+CLAP oder KLANGRender. Sie werden im User-Ordner `Documents/KLANG/` gepflegt.
 
 - **Live-Dateien im User-Ordner** unter `Documents/KLANG/`:
   - `Presets/` (inkl. `Presets/Tutorial/Compressor Lab.xml`)
-  - `Tutorials/` (z. B. `Compressor-Tutorial.md` + `compressor-transfer.png`)
+  - `Tutorials/` (z. B. `Compressor-Tutorial.md` + `compressor-transfer.svg`)
   - `Themes/` und `ui/`
 - **Anwenden:** Settings → **PRESET FOLDER** → **Rescan Folder**.
   `Rescan Folder` aktualisiert die Preset-Liste, lädt das aktuell gewählte
@@ -343,11 +345,23 @@ Themes oder UI-Styling** brauchen **keinen CMake-Build** und kein Deploy:
   Tutorial-Ordner gesucht. Fehlende Dateien werden beim ersten Start aus den
   eingebetteten Ressourcen angelegt, vorhandene User-Dateien nie
   überschrieben.
-- **Factory-/Release-Dateien:** `presets/`, `themes/`,
-  `docs/Compressor-Tutorial.md` und `docs/tutorials/*` im Repo werden für den
-  nächsten Build/Release eingebettet bzw. mitinstalliert. Für lokale
-  Schnelltests reicht der User-Ordner; neue Presets/Themes/Experimente erst
-  beim nächsten Release-Build in die Factory-Dateien übernehmen.
+- **User-Ordner = Quelle für Factory-Content:** Der aktuelle Stand in
+  `Documents/KLANG/` (Presets, Themes, Tutorials inkl. Bilder) ist die
+  Grundlage für die Factory-Daten beim nächsten echten Build/Release. Vor
+  einem Code-/UI-/Release-Build zuerst synchronisieren:
+  - `Documents/KLANG/Presets` → `presets/`
+  - `Documents/KLANG/Themes` → `themes/`
+  - `Documents/KLANG/Tutorials` → `docs/Compressor-Tutorial.md` /
+    `docs/tutorials/*` (eingebettete Tutorial-Ressourcen)
+  Die Repo-Dateien werden also aus dem User-Ordner übernommen, nicht
+  umgekehrt; erst danach bauen, damit das Binary die aktuellen Factory-Inhalte
+  enthält.
+- **Backup:** Git-History und GitHub-Releases sind das Backup; ein separater
+  Backup-Mechanismus ist nicht nötig. Vor dem Sync den bisherigen
+  Factory-Stand committen bzw. prüfen, damit er in der History liegt; ältere
+  Release-Builds enthalten die Factory-Dateien zusätzlich eingebettet.
+  Zurückholen z. B. mit
+  `git restore --source=<commit> -- presets/ themes/ docs/Compressor-Tutorial.md docs/tutorials`.
 - **Rebuild nötig** bleibt für Code, DSP, UI-Layout und neue
   Parameter-/State-Schemata.
 - **Undo/Redo** (Pfeile links) machen Parameteränderungen rückgängig bzw.

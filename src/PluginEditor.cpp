@@ -1045,7 +1045,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             settingsOverlay->setState(currentTheme, numbersMode);
             settingsOverlay->setMonitorState(monitorOn, monitorCurve,
                                              monitorScan, monitorGlow);
-            settingsOverlay->setBounds(getLocalBounds());
+            settingsOverlay->setBounds(overlayAreaBounds());
             settingsOverlay->setVisible(true);
             settingsOverlay->toFront(true);
             bringTutorialOverlayToFront();
@@ -1131,7 +1131,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         {
             closeBrowserPopups();
             processor.apvts.state.setProperty("masterFxOpen", true, nullptr);
-            masterFxOverlay->setBounds(getLocalBounds());
+            masterFxOverlay->setBounds(overlayAreaBounds());
             masterFxOverlay->setVisible(true);
             masterFxOverlay->toFront(true);
             bringTutorialOverlayToFront();
@@ -1683,12 +1683,16 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     tutorialOverlay = std::make_unique<TutorialOverlay>();
     tutorialOverlay->onClose = [this]
     {
+        if (tutorialDocked)
+            setTutorialDocked(false);
+
         if (tutorialOverlay != nullptr)
             tutorialOverlay->setVisible(false);
 
         if (tutorialImageViewer != nullptr)
             tutorialImageViewer->setVisible(false);
     };
+    tutorialOverlay->onDockToggle = [this] { toggleTutorialDocked(); };
     addChildComponent(*tutorialOverlay);
     tutorialOverlay->setVisible(false);
 
@@ -1702,12 +1706,13 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     tutorialImageViewer->setVisible(false);
 
     tutorialOverlay->onImageClicked =
-        [this](const juce::Image& image, const juce::String& description)
+        [this](std::shared_ptr<TutorialImage> image,
+               const juce::String& description)
     {
         if (tutorialImageViewer != nullptr)
         {
-            tutorialImageViewer->setBounds(getLocalBounds());
-            tutorialImageViewer->showImage(image, description);
+            tutorialImageViewer->setBounds(overlayAreaBounds());
+            tutorialImageViewer->showImage(std::move(image), description);
         }
     };
 
@@ -1771,7 +1776,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     if ((bool) processor.apvts.state.getProperty("masterFxOpen", false))
     {
-        masterFxOverlay->setBounds(getLocalBounds());
+        masterFxOverlay->setBounds(overlayAreaBounds());
         masterFxOverlay->setVisible(true);
         masterFxOverlay->toFront(true);
 
@@ -1779,7 +1784,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     if ((bool) processor.apvts.state.getProperty("settingsOpen", false))
     {
-        settingsOverlay->setBounds(getLocalBounds());
+        settingsOverlay->setBounds(overlayAreaBounds());
         settingsOverlay->setVisible(true);
         settingsOverlay->toFront(true);
 
@@ -2751,7 +2756,7 @@ void MacroSixEditor::showPresetMenu()
         addChildComponent(*presetBrowser);
     }
 
-    presetBrowser->setBounds(getLocalBounds());
+    presetBrowser->setBounds(overlayAreaBounds());
     // Rebuild the tree on every open so presets saved while the editor is
     // running appear without a rescan.
     presetBrowser->explanationSectionWidth =
@@ -2897,7 +2902,7 @@ void MacroSixEditor::showFilterMenu()
         addChildComponent(*filterBrowser);
     }
 
-    filterBrowser->setBounds(getLocalBounds());
+    filterBrowser->setBounds(overlayAreaBounds());
 
     const int selected =
         juce::jlimit(0, choice->choices.size() - 1,
@@ -2953,7 +2958,7 @@ void MacroSixEditor::showModelMenu()
         addChildComponent(*modelBrowser);
     }
 
-    modelBrowser->setBounds(getLocalBounds());
+    modelBrowser->setBounds(overlayAreaBounds());
 
     const int selected = modelcatalog::clampIndex(
         (int) processor.apvts.getRawParameterValue("shape")->load());
@@ -3031,7 +3036,7 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
     }
 
     choiceBrowser->leftHeaderTitle = choice->getName(64).toUpperCase();
-    choiceBrowser->setBounds(getLocalBounds());
+    choiceBrowser->setBounds(overlayAreaBounds());
 
     const int selected = juce::jlimit(
         0, choice->choices.size() - 1,
@@ -3175,7 +3180,7 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
 
     modBrowserParamId = parameterId;
     modBrowserCombo = &box;
-    modBrowser->setBounds(getLocalBounds());
+    modBrowser->setBounds(overlayAreaBounds());
     modBrowser->explanationSectionWidth =
         explanationSectionWidthFor(&box);
     modBrowser->open(std::move(tree), selectedIndex,
@@ -3219,7 +3224,7 @@ void MacroSixEditor::showIrMenu()
         tree.entries.push_back(std::move(entry));
     }
 
-    irBrowser->setBounds(getLocalBounds());
+    irBrowser->setBounds(overlayAreaBounds());
     irBrowser->open(std::move(tree), masterFxOverlay->selectedIrIndex(),
                     masterFxOverlay->irComboAreaIn(*this));
     irBrowser->toFront(true);
@@ -3313,6 +3318,9 @@ void MacroSixEditor::syncTutorialOverlayFromState()
         return;
     }
 
+    if (tutorialDocked)
+        setTutorialDocked(false);
+
     if (tutorialOverlay->isVisible())
         tutorialOverlay->setVisible(false);
 }
@@ -3325,19 +3333,103 @@ void MacroSixEditor::showTutorialOverlay(const juce::String& tutorialId)
     if (tutorialImageViewer != nullptr)
         tutorialImageViewer->setVisible(false);
 
-    // Reopening a tutorial preset always starts fresh: right-docked,
+    // Reopening a tutorial preset always starts fresh: floating right-docked,
     // full-height, expanded and scrolled to the top. The window never
-    // carries its old drag/resize/minimized state over to the next preset
-    // load.
+    // carries its old drag/resize/minimized/docked state over to the next
+    // preset load.
+    if (tutorialDocked)
+        setTutorialDocked(false);
+
     if (! tutorialOverlay->loadTutorial(tutorialId))
     {
         tutorialOverlay->setVisible(false);
         return;
     }
 
+    tutorialOverlay->setAttachedToEditor(false);
     tutorialOverlay->dockToRight(getLocalBounds());
     tutorialOverlay->setVisible(true);
     tutorialOverlay->toFront(true);
+}
+
+float MacroSixEditor::contentScale() const
+{
+    return juce::jmin((float) getWidth() / (float) designtokens::editorWidth,
+                      (float) getHeight() / (float) designtokens::editorHeight);
+}
+
+juce::Rectangle<int> MacroSixEditor::overlayAreaBounds() const
+{
+    if (! tutorialDocked)
+        return getLocalBounds();
+
+    const float scale = contentScale();
+    const int width = juce::jmin(
+        getWidth(),
+        juce::roundToInt((float) designtokens::editorWidth * scale));
+    const int height = juce::jmin(
+        getHeight(),
+        juce::roundToInt((float) designtokens::editorHeight * scale));
+
+    return { 0, 0, juce::jmax(1, width), juce::jmax(1, height) };
+}
+
+void MacroSixEditor::updateTutorialDockBounds()
+{
+    if (tutorialOverlay == nullptr || ! tutorialDocked)
+        return;
+
+    const float scale = contentScale();
+    const int synthWidth = juce::jlimit(
+        0, getWidth(),
+        juce::roundToInt((float) designtokens::editorWidth * scale));
+    tutorialOverlay->setBounds(
+        synthWidth, 0, juce::jmax(1, getWidth() - synthWidth), getHeight());
+}
+
+void MacroSixEditor::toggleTutorialDocked()
+{
+    setTutorialDocked(! tutorialDocked);
+}
+
+void MacroSixEditor::setTutorialDocked(bool shouldDock)
+{
+    if (tutorialOverlay == nullptr || tutorialDocked == shouldDock)
+        return;
+
+    if (shouldDock)
+    {
+        tutorialDocked = true;
+        tutorialOverlay->setAttachedToEditor(true);
+
+        if (auto* constrainer = getConstrainer())
+            constrainer->setFixedAspectRatio(
+                (double) (designtokens::editorWidth + tutorialDockBaseWidth)
+                / (double) designtokens::editorHeight);
+
+        const float scale = contentScale();
+        const int extra = juce::jmax(
+            280, juce::roundToInt((float) tutorialDockBaseWidth * scale));
+        setSize(getWidth() + extra, getHeight());
+        updateTutorialDockBounds();
+        tutorialOverlay->toFront(true);
+        return;
+    }
+
+    tutorialDocked = false;
+    tutorialOverlay->setAttachedToEditor(false);
+
+    if (auto* constrainer = getConstrainer())
+        constrainer->setFixedAspectRatio((double) designtokens::editorWidth
+                                         / (double) designtokens::editorHeight);
+
+    const float scale = contentScale();
+    const int newWidth = juce::jmax(
+        900, juce::roundToInt((float) designtokens::editorWidth * scale));
+    setSize(newWidth, getHeight());
+
+    if (tutorialOverlay->isVisible())
+        tutorialOverlay->dockToRight(getLocalBounds());
 }
 
 void MacroSixEditor::bringTutorialOverlayToFront()
@@ -3660,7 +3752,7 @@ void MacroSixEditor::showSavePresetDialog()
         addChildComponent(*presetDialog);
     }
 
-    presetDialog->setBounds(getLocalBounds());
+    presetDialog->setBounds(overlayAreaBounds());
     presetDialog->configure("Save Preset as:", {}, initial, "Save",
                             &folders, initialFolder);
     presetDialog->onCancel = [this]
@@ -4006,7 +4098,7 @@ void MacroSixEditor::showPresetDialog(const juce::String& title,
 
     // Give the dialog its final size first: configure() lays the name field out,
     // and at zero width the text editor scrolls the name out of view.
-    presetDialog->setBounds(getLocalBounds());
+    presetDialog->setBounds(overlayAreaBounds());
     presetDialog->configure(title, message, initialName, acceptText);
     presetDialog->onCancel = [this]
     {
@@ -5127,25 +5219,32 @@ void MacroSixEditor::resized()
 
     content.setTransform(juce::AffineTransform::scale(scale));
 
+    const auto overlayBounds = overlayAreaBounds();
+
 #if KLANG_VIDEO_THEME
     if (videoBackdrop != nullptr)
         videoBackdrop->setBounds(getLocalBounds());
 #endif
 
     if (settingsOverlay != nullptr)
-        settingsOverlay->setBounds(getLocalBounds());
+        settingsOverlay->setBounds(overlayBounds);
 
     if (masterFxOverlay != nullptr)
-        masterFxOverlay->setBounds(getLocalBounds());
+        masterFxOverlay->setBounds(overlayBounds);
 
     if (tutorialOverlay != nullptr)
-        tutorialOverlay->parentBoundsChanged(getLocalBounds());
+    {
+        if (tutorialDocked)
+            updateTutorialDockBounds();
+        else
+            tutorialOverlay->parentBoundsChanged(getLocalBounds());
+    }
 
     if (tutorialImageViewer != nullptr)
-        tutorialImageViewer->setBounds(getLocalBounds());
+        tutorialImageViewer->setBounds(overlayBounds);
 
     if (presetDialog != nullptr)
-        presetDialog->setBounds(getLocalBounds());
+        presetDialog->setBounds(overlayBounds);
 
     if (presetBrowser != nullptr)
     {
@@ -5154,7 +5253,7 @@ void MacroSixEditor::resized()
         if (presetBrowser->isVisible())
             presetBrowser->close();
 
-        presetBrowser->setBounds(getLocalBounds());
+        presetBrowser->setBounds(overlayBounds);
     }
 
     if (filterBrowser != nullptr)
@@ -5162,7 +5261,7 @@ void MacroSixEditor::resized()
         if (filterBrowser->isVisible())
             filterBrowser->close();
 
-        filterBrowser->setBounds(getLocalBounds());
+        filterBrowser->setBounds(overlayBounds);
     }
 
     if (modelBrowser != nullptr)
@@ -5170,7 +5269,7 @@ void MacroSixEditor::resized()
         if (modelBrowser->isVisible())
             modelBrowser->close();
 
-        modelBrowser->setBounds(getLocalBounds());
+        modelBrowser->setBounds(overlayBounds);
     }
 
     if (choiceBrowser != nullptr)
@@ -5178,7 +5277,7 @@ void MacroSixEditor::resized()
         if (choiceBrowser->isVisible())
             choiceBrowser->close();
 
-        choiceBrowser->setBounds(getLocalBounds());
+        choiceBrowser->setBounds(overlayBounds);
     }
 
     if (modBrowser != nullptr)
@@ -5186,7 +5285,7 @@ void MacroSixEditor::resized()
         if (modBrowser->isVisible())
             modBrowser->close();
 
-        modBrowser->setBounds(getLocalBounds());
+        modBrowser->setBounds(overlayBounds);
     }
 
     if (irBrowser != nullptr)
@@ -5194,7 +5293,7 @@ void MacroSixEditor::resized()
         if (irBrowser->isVisible())
             irBrowser->close();
 
-        irBrowser->setBounds(getLocalBounds());
+        irBrowser->setBounds(overlayBounds);
     }
 
     if (modelChoice != nullptr)

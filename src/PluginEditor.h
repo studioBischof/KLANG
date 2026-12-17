@@ -111,6 +111,11 @@ public:
     void syncTutorialOverlayFromState();
     void showTutorialOverlay(const juce::String& tutorialId);
     void bringTutorialOverlayToFront();
+    void toggleTutorialDocked();
+    void setTutorialDocked(bool shouldDock);
+    void updateTutorialDockBounds();
+    juce::Rectangle<int> overlayAreaBounds() const;
+    float contentScale() const;
     void rememberLoadedPresetFile(const juce::File& file);
     bool presetFileChangedSinceLoad(const juce::File& file) const;
     void savePresetToFile(const juce::File& file);
@@ -352,6 +357,8 @@ private:
     std::unique_ptr<MasterFxOverlay> masterFxOverlay;
     std::unique_ptr<TutorialOverlay> tutorialOverlay;
     std::unique_ptr<TutorialImageViewer> tutorialImageViewer;
+    bool tutorialDocked = false;
+    static constexpr int tutorialDockBaseWidth = 390;
     std::unique_ptr<juce::Component> scope;
     std::unique_ptr<juce::Component> levelMeter;
 
