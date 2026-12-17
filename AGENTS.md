@@ -54,10 +54,13 @@ Mehrfacheinträge.
   eingebetteten Fallback-Kopien; neue Tutorials/Bilder dort werden ohne Build
   erkannt. `Rescan` überschreibt keine User-Dateien.
 - **Tutorial-Bilder:** Erklärungsgrafiken als **SVG** anlegen (Vektor, kein
-  Bitmap) und mit Theme-Tokens `{{panel}}`, `{{control}}`, `{{text}}`,
-  `{{muted}}`, `{{accent}}`, `{{stroke}}` färben; der Viewer ersetzt sie beim
-  Laden und beim Theme-Wechsel. Bitmap-Bilder (PNG/JPG) nur als Ausnahme und
-  dann farbneutral in Grautönen (keine Theme-/Akzentfarben wie Cyan).
+  Bitmap) mit einer gültigen, neutralgrauen Default-Palette, damit die Datei
+  auch in Vorschau/ externen Viewern korrekt aussieht (keine `{{...}}`-Tokens
+  im Roh-SVG!). Der Viewer mappt die Sentinel-Farben `#1C1C1C` (panel),
+  `#2A2A2A` (control), `#F2F2F2` (text), `#A6A6A6` (muted), `#C8C8C8`
+  (accent), `#505050` (stroke) beim Laden und beim Theme-Wechsel auf die
+  aktiven Theme-Rollen. Bitmap-Bilder (PNG/JPG) nur als Ausnahme und dann
+  farbneutral in Grautönen (keine Theme-/Akzentfarben wie Cyan).
 - **User-Ordner ist die Quelle für Factory-Content.** Für kommende echte
   Builds (Code/DSP/UI) wird der aktuelle Stand im User-Ordner als Factory
   übernommen — nicht umgekehrt. Vor einem solchen Build den Content aus

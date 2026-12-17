@@ -869,7 +869,16 @@ private:
         if (svgTemplate.isEmpty())
             return false;
 
+        // SVGs stay valid standalone files with a neutral grey default
+        // palette; these sentinel colours are remapped to the active theme
+        // roles here, so previews and external viewers never see placeholders.
         auto coloured = svgTemplate;
+        coloured = coloured.replace("#1C1C1C", "{{panel}}");
+        coloured = coloured.replace("#2A2A2A", "{{control}}");
+        coloured = coloured.replace("#F2F2F2", "{{text}}");
+        coloured = coloured.replace("#A6A6A6", "{{muted}}");
+        coloured = coloured.replace("#C8C8C8", "{{accent}}");
+        coloured = coloured.replace("#505050", "{{stroke}}");
         coloured = coloured.replace("{{panel}}", themeColourToken(roles::panelFill()));
         coloured = coloured.replace("{{control}}", themeColourToken(roles::controlFill()));
         coloured = coloured.replace("{{text}}", themeColourToken(roles::textPrimary()));

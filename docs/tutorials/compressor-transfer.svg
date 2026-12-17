@@ -1,54 +1,56 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="330" viewBox="0 0 760 330">
-  <!-- Theme tokens ({{panel}}, {{control}}, {{text}}, {{muted}}, {{accent}}, {{stroke}})
-       are replaced with the active KLANG theme colours when the tutorial loads
-       or the theme changes. Keep this file vector-only. -->
-  <rect x="8" y="8" width="744" height="314" rx="14" fill="{{panel}}" stroke="{{stroke}}" stroke-width="2"/>
+  <!-- Neutral grey default palette: valid standalone SVG for previews and
+       external viewers. The tutorial viewer maps these sentinel colours to
+       the active KLANG theme roles on load and theme changes:
+       #1C1C1C=panel, #2A2A2A=control, #F2F2F2=text, #A6A6A6=muted,
+       #C8C8C8=accent, #505050=stroke. Keep this file vector-only. -->
+  <rect x="8" y="8" width="744" height="314" rx="14" fill="#1C1C1C" stroke="#505050" stroke-width="2"/>
 
-  <text x="28" y="42" font-family="Segoe UI" font-size="20" font-weight="bold" fill="{{text}}">Compressor transfer curve</text>
-  <text x="28" y="68" font-family="Segoe UI" font-size="14" fill="{{muted}}">Output</text>
-  <text x="732" y="76" font-family="Segoe UI" font-size="14" text-anchor="end" fill="{{muted}}">Output</text>
-  <text x="28" y="292" font-family="Segoe UI" font-size="14" fill="{{muted}}">0 dB</text>
-  <text x="732" y="310" font-family="Segoe UI" font-size="14" text-anchor="end" fill="{{muted}}">Input level &#8594;</text>
+  <text x="28" y="42" font-family="Segoe UI" font-size="20" font-weight="bold" fill="#F2F2F2">Compressor transfer curve</text>
+  <text x="28" y="68" font-family="Segoe UI" font-size="14" fill="#A6A6A6">Output</text>
+  <text x="732" y="76" font-family="Segoe UI" font-size="14" text-anchor="end" fill="#A6A6A6">Output</text>
+  <text x="28" y="292" font-family="Segoe UI" font-size="14" fill="#A6A6A6">0 dB</text>
+  <text x="732" y="310" font-family="Segoe UI" font-size="14" text-anchor="end" fill="#A6A6A6">Input level &#8594;</text>
 
   <!-- Plot area -->
-  <rect x="88" y="84" width="632" height="204" fill="{{control}}" fill-opacity="0.35"/>
+  <rect x="88" y="84" width="632" height="204" fill="#2A2A2A" fill-opacity="0.35"/>
   <!-- Above-threshold region (compressed peaks) -->
-  <rect x="386" y="84" width="334" height="204" fill="{{accent}}" fill-opacity="0.07"/>
+  <rect x="386" y="84" width="334" height="204" fill="#C8C8C8" fill-opacity="0.07"/>
 
   <!-- Grid -->
-  <line x1="250" y1="84" x2="250" y2="288" stroke="{{stroke}}" stroke-opacity="0.6" stroke-width="1"/>
-  <line x1="520" y1="84" x2="520" y2="288" stroke="{{stroke}}" stroke-opacity="0.6" stroke-width="1"/>
-  <line x1="640" y1="84" x2="640" y2="288" stroke="{{stroke}}" stroke-opacity="0.6" stroke-width="1"/>
-  <line x1="88" y1="135" x2="720" y2="135" stroke="{{stroke}}" stroke-opacity="0.6" stroke-width="1"/>
-  <line x1="88" y1="186" x2="720" y2="186" stroke="{{stroke}}" stroke-opacity="0.6" stroke-width="1"/>
-  <line x1="88" y1="237" x2="720" y2="237" stroke="{{stroke}}" stroke-opacity="0.6" stroke-width="1"/>
-  <rect x="88" y="84" width="632" height="204" fill="none" stroke="{{stroke}}" stroke-width="1.5"/>
+  <line x1="250" y1="84" x2="250" y2="288" stroke="#505050" stroke-opacity="0.6" stroke-width="1"/>
+  <line x1="520" y1="84" x2="520" y2="288" stroke="#505050" stroke-opacity="0.6" stroke-width="1"/>
+  <line x1="640" y1="84" x2="640" y2="288" stroke="#505050" stroke-opacity="0.6" stroke-width="1"/>
+  <line x1="88" y1="135" x2="720" y2="135" stroke="#505050" stroke-opacity="0.6" stroke-width="1"/>
+  <line x1="88" y1="186" x2="720" y2="186" stroke="#505050" stroke-opacity="0.6" stroke-width="1"/>
+  <line x1="88" y1="237" x2="720" y2="237" stroke="#505050" stroke-opacity="0.6" stroke-width="1"/>
+  <rect x="88" y="84" width="632" height="204" fill="none" stroke="#505050" stroke-width="1.5"/>
 
   <!-- Threshold -->
-  <line x1="386" y1="84" x2="386" y2="288" stroke="{{accent}}" stroke-width="2" stroke-dasharray="7 6"/>
+  <line x1="386" y1="84" x2="386" y2="288" stroke="#C8C8C8" stroke-width="2" stroke-dasharray="7 6"/>
 
   <!-- Uncompressed 1:1 continuation above the threshold (dashed) -->
-  <line x1="386" y1="190" x2="720" y2="93" stroke="{{accent}}" stroke-opacity="0.75" stroke-width="2" stroke-dasharray="6 5"/>
+  <line x1="386" y1="190" x2="720" y2="93" stroke="#C8C8C8" stroke-opacity="0.75" stroke-width="2" stroke-dasharray="6 5"/>
 
   <!-- Continuous gain-reduction area between the 1:1 continuation and the 4:1 curve -->
-  <polygon points="386,190 720,93 720,166" fill="{{accent}}" fill-opacity="0.22"/>
-  <text x="548" y="159" font-family="Segoe UI" font-size="13" fill="{{accent}}">gain reduction</text>
+  <polygon points="386,190 720,93 720,166" fill="#C8C8C8" fill-opacity="0.22"/>
+  <text x="548" y="159" font-family="Segoe UI" font-size="13" fill="#C8C8C8">gain reduction</text>
 
   <!-- 1:1 below threshold, 4:1 above threshold -->
-  <line x1="88" y1="276" x2="386" y2="190" stroke="{{text}}" stroke-width="3" stroke-linecap="round"/>
-  <line x1="386" y1="190" x2="720" y2="166" stroke="{{text}}" stroke-width="3" stroke-linecap="round"/>
+  <line x1="88" y1="276" x2="386" y2="190" stroke="#F2F2F2" stroke-width="3" stroke-linecap="round"/>
+  <line x1="386" y1="190" x2="720" y2="166" stroke="#F2F2F2" stroke-width="3" stroke-linecap="round"/>
 
   <!-- Threshold marker -->
-  <circle cx="386" cy="190" r="6" fill="{{text}}" stroke="{{panel}}" stroke-width="2"/>
-  <text x="396" y="114" font-family="Segoe UI" font-size="15" font-weight="bold" fill="{{accent}}">Threshold</text>
+  <circle cx="386" cy="190" r="6" fill="#F2F2F2" stroke="#1C1C1C" stroke-width="2"/>
+  <text x="396" y="114" font-family="Segoe UI" font-size="15" font-weight="bold" fill="#C8C8C8">Threshold</text>
 
   <!-- Below-threshold annotation -->
-  <rect x="96" y="96" width="184" height="54" rx="4" fill="{{panel}}"/>
-  <text x="104" y="118" font-family="Segoe UI" font-size="15" font-weight="bold" fill="{{text}}">below threshold: 1:1</text>
-  <text x="104" y="140" font-family="Segoe UI" font-size="14" fill="{{muted}}">no compression</text>
+  <rect x="96" y="96" width="184" height="54" rx="4" fill="#1C1C1C"/>
+  <text x="104" y="118" font-family="Segoe UI" font-size="15" font-weight="bold" fill="#F2F2F2">below threshold: 1:1</text>
+  <text x="104" y="140" font-family="Segoe UI" font-size="14" fill="#A6A6A6">no compression</text>
 
   <!-- Above-threshold annotation -->
-  <rect x="470" y="214" width="182" height="54" rx="4" fill="{{panel}}"/>
-  <text x="478" y="236" font-family="Segoe UI" font-size="15" font-weight="bold" fill="{{text}}">above threshold: 4:1</text>
-  <text x="478" y="258" font-family="Segoe UI" font-size="14" fill="{{muted}}">peaks are folded</text>
+  <rect x="470" y="214" width="182" height="54" rx="4" fill="#1C1C1C"/>
+  <text x="478" y="236" font-family="Segoe UI" font-size="15" font-weight="bold" fill="#F2F2F2">above threshold: 4:1</text>
+  <text x="478" y="258" font-family="Segoe UI" font-size="14" fill="#A6A6A6">peaks are folded</text>
 </svg>

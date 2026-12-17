@@ -221,10 +221,10 @@ section headings) get a clickable **Contents** table of contents at the top
 that jumps straight to the chosen section; top-level chapters are bold and a
 gap marks the end of each section before the next chapter (sub-sections sit
 flush under their chapter). Tutorial images can be SVG vector graphics; SVG
-files are drawn
-with the active theme colours (via `{{panel}}`, `{{control}}`, `{{text}}`,
-`{{muted}}`, `{{accent}}`, `{{stroke}}` tokens) and recolour when the theme
-changes, while bitmap images stay neutral grey. Click an image to open an
+files keep a valid neutral grey default palette for previews and external
+viewers, and the tutorial maps their sentinel greys to the active theme roles
+so they recolour when the theme changes, while bitmap images stay neutral
+grey. Click an image to open an
 enlarged view over the editor; click again or press `Esc` to close it. Factory
 tutorials are embedded
 in the plugin and copied to `Documents/KLANG/Tutorials` when missing;
