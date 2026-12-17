@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "IrCatalog.h"
+#include "TutorialOverlay.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_graphics/juce_graphics.h>
@@ -374,6 +375,119 @@ int main(int argc, char** argv)
                   << " videoBackground=" << (int) polytheme::videoBackground
                   << " -> " << outFile.getFullPathName() << "\n";
         return 0;
+    }
+
+    // Development helper: load the compressor tutorial preset and render the
+    // editor with the floating tutorial window. Usage:
+    //   KLANGRender --tutorial-snapshot out.png [preset.xml]
+    if (argc > 1 && juce::String(argv[1]) == "--tutorial-snapshot")
+    {
+        const juce::String outName =
+            argc > 2 ? argv[2] : "tutorial_snapshot.png";
+        const juce::String presetName =
+            argc > 3 ? argv[3] : "presets/Tutorial/Compressor Lab.xml";
+
+        const int theme = argc > 4 ? std::atoi(argv[4]) : 0;
+
+        auto proc = std::make_unique<MacroSixAudioProcessor>();
+        proc->apvts.state.setProperty("theme", theme, nullptr);
+        auto editor = std::make_unique<MacroSixEditor>(*proc);
+        editor->setSize(1220, 696);
+
+        auto preset = juce::File::getCurrentWorkingDirectory()
+                          .getChildFile(presetName);
+
+        if (! preset.existsAsFile())
+            preset = juce::File(presetName);
+
+        if (! preset.existsAsFile())
+        {
+            std::cerr << "Tutorial preset not found: " << presetName << "\n";
+            return 2;
+        }
+
+        editor->loadPresetFromFile(preset);
+        editor->setVisible(true);
+
+        TutorialOverlay* overlay = nullptr;
+
+        std::function<void(juce::Component&)> findOverlay =
+            [&overlay, &findOverlay](juce::Component& c)
+        {
+            if (auto* t = dynamic_cast<TutorialOverlay*>(&c))
+            {
+                overlay = t;
+                return;
+            }
+
+            for (auto* child : c.getChildren())
+                if (child != nullptr)
+                    findOverlay(*child);
+        };
+
+        findOverlay(*editor);
+
+        if (overlay == nullptr || ! overlay->isVisible())
+        {
+            std::cout << "tutorial overlay visible="
+                      << (overlay != nullptr && overlay->isVisible())
+                      << "\n";
+            return 1;
+        }
+
+        constexpr int dockMargin = 8;
+        const auto bounds = overlay->getBounds();
+        const auto expectedWidth =
+            juce::jlimit(300, 460,
+                         juce::roundToInt((float) editor->getWidth() * 0.32f));
+        const juce::Rectangle<int> expectedBounds(
+            editor->getWidth() - expectedWidth - dockMargin, dockMargin,
+            expectedWidth, editor->getHeight() - 2 * dockMargin);
+        const bool geometryOk = bounds == expectedBounds;
+
+        std::cout << "tutorial id=" << overlay->currentTutorialId()
+                  << " title=" << overlay->documentTitle()
+                  << " bounds=" << bounds.toString()
+                  << " geometryOk=" << (geometryOk ? "yes" : "no") << "\n";
+
+        const auto image =
+            editor->createComponentSnapshot(editor->getLocalBounds());
+        const auto outFile =
+            juce::File::isAbsolutePath(outName)
+                ? juce::File(outName)
+                : juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+
+        outFile.deleteFile();
+        juce::FileOutputStream stream(outFile);
+
+        if (stream.openedOk())
+            juce::PNGImageFormat().writeImageToStream(image, stream);
+
+        std::cout << "snapshot -> " << outFile.getFullPathName() << "\n";
+
+        // Reopening the tutorial preset resets the floating window to the
+        // right-docked, full-height expanded column.
+        overlay->setBounds(100, 100, 300, 300);
+        editor->loadPresetFromFile(preset);
+        const auto resetBounds = overlay->getBounds();
+        const bool resetOk = overlay->isVisible()
+                             && resetBounds == expectedBounds;
+        std::cout << "reopen bounds=" << resetBounds.toString()
+                  << " resetOk=" << (resetOk ? "yes" : "no") << "\n";
+
+        // Loading a non-tutorial preset hides the window again.
+        auto otherPreset = juce::File::getCurrentWorkingDirectory()
+                               .getChildFile("presets/Braids/Rings.xml");
+        bool hideOk = true;
+
+        if (otherPreset.existsAsFile())
+        {
+            editor->loadPresetFromFile(otherPreset);
+            hideOk = ! overlay->isVisible();
+        }
+
+        std::cout << "non-tutorial hides=" << (hideOk ? "yes" : "no") << "\n";
+        return geometryOk && resetOk && hideOk ? 0 : 1;
     }
 
     // Development helper: dump or verify the section geometry. Usage:

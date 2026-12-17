@@ -148,7 +148,10 @@ theme and are greyed out while the monitor is off.
 
 **VALUE LABELS** switches between **Hidden** and **While Dragging** value
 popups for the knobs and sliders. **PRESET FOLDER** provides **Rescan Folder**
-and **Open Folder** for the bank in `Documents/KLANG/Presets`; Open Folder
+and **Open Folder** for the bank in `Documents/KLANG/Presets`; Rescan Folder
+also reloads the currently selected preset if its XML file changed and
+refreshes a visible tutorial from `Documents/KLANG/Tutorials` (text and
+images), so live-data edits do not need a plugin rebuild. Open Folder
 reveals the currently selected preset in the file manager (or opens the
 `Presets` folder itself when no preset is selected).
 
@@ -189,6 +192,33 @@ The **<** / **>** buttons step through the presets in browser order (a root
 both ends and are disabled when there are fewer than two presets. The
 **Undo** / **Redo** buttons next to the preset controls undo and redo
 parameter edits.
+
+### Tutorial presets and the floating tutorial window
+
+A preset can carry a Markdown tutorial reference in its XML root
+(`tutorial="Compressor-Tutorial.md"`). Loading such a preset opens the
+tutorial in a floating window over the editor, initially docked near the right
+edge with a small margin at the top, right and bottom so the window reads as
+movable/resizable. The window is separate from the modal overlays
+and does not darken or block the rest of the plugin: drag the title bar to
+move it, drag any edge (top, bottom, left, right) or any corner (both
+directions) to resize it. Double-click the title bar to minimize the window to
+its title bar; double-click again restores the previous height. The **X**
+button hides it; loading another preset also closes it. Loading the tutorial
+preset again always opens the window fresh: docked right, full height,
+expanded and scrolled to the top (the window does not carry its previous
+position over to the next preset load). Scroll with the mouse
+wheel or the arrow / Page Up / Page Down / Home / End keys (`Esc` closes). The
+Markdown
+viewer renders headings, paragraphs, bold/italic text, inline code, lists,
+tables, blockquotes, code fences and images. Click an image to open an
+enlarged view over the editor; click again or press `Esc` to close it. Factory
+tutorials are embedded
+in the plugin and copied to `Documents/KLANG/Tutorials` when missing;
+existing files there take priority, so editing Markdown text or images in
+`Documents/KLANG/Tutorials` and pressing **Rescan Folder** (or reopening the
+plugin) updates the window without rebuilding the plugin. Relative image
+paths are resolved next to the document.
 
 ### Saving presets
 
@@ -1985,6 +2015,11 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > **Defaults:** Mid: threshold `-15.9 dB`, ratio `5.1`, attack `20.8 ms`,
 > release `601 ms`, makeup `+1.1 dB`. Side: threshold `-20.3 dB`, ratio
 > `3.0`, attack `15.8 ms`, release `805 ms`, makeup `0 dB`.
+>
+> **Beginner walkthrough:** Load the factory preset
+> `Tutorial/Compressor Lab` and follow the step-by-step
+> [Compressor Tutorial](Compressor-Tutorial.md) to hear threshold, ratio,
+> attack, release and makeup one at a time.
 >
 > **Use:** Glue and density on the bus, controlling peaks before tape,
 > shaping stereo width: more mid compression / less side compression opens the

@@ -322,6 +322,34 @@ Presets liegen als XML-Dateien in:
 - **Rescan** (Settings-Overlay, Abschnitt FOLDER) liest den Preset-Ordner neu
   ein (z. B. nach externem Kopieren); **Open Folder** öffnet ihn im
   Datei-Browser des Systems.
+
+## Live-Daten und Hot Reload (ohne Rebuild)
+
+Änderungen nur an **Einstellungen (Preset-XML), Tutorial-Text/Bildern,
+Themes oder UI-Styling** brauchen **keinen CMake-Build** und kein Deploy:
+
+- **Live-Dateien im User-Ordner** unter `Documents/KLANG/`:
+  - `Presets/` (inkl. `Presets/Tutorial/Compressor Lab.xml`)
+  - `Tutorials/` (z. B. `Compressor-Tutorial.md` + `compressor-transfer.png`)
+  - `Themes/` und `ui/`
+- **Anwenden:** Settings → **PRESET FOLDER** → **Rescan Folder**.
+  `Rescan Folder` aktualisiert die Preset-Liste, lädt das aktuell gewählte
+  Preset neu, falls sich seine Datei geändert hat (Vergleich über Pfad,
+  Änderungszeit und Größe), und lädt ein sichtbares Tutorial-Fenster aus
+  `Documents/KLANG/Tutorials` neu. Alternativ das Preset im Browser erneut
+  anklicken oder das Plugin-Fenster/die Instanz schließen und neu öffnen.
+- **Tutorial-Vorrang:** `Documents/KLANG/Tutorials/<name>` wird vor der
+  eingebetteten Kopie geladen; Bilder werden relativ zum Dokument bzw. im
+  Tutorial-Ordner gesucht. Fehlende Dateien werden beim ersten Start aus den
+  eingebetteten Ressourcen angelegt, vorhandene User-Dateien nie
+  überschrieben.
+- **Factory-/Release-Dateien:** `presets/`, `themes/`,
+  `docs/Compressor-Tutorial.md` und `docs/tutorials/*` im Repo werden für den
+  nächsten Build/Release eingebettet bzw. mitinstalliert. Für lokale
+  Schnelltests reicht der User-Ordner; neue Presets/Themes/Experimente erst
+  beim nächsten Release-Build in die Factory-Dateien übernehmen.
+- **Rebuild nötig** bleibt für Code, DSP, UI-Layout und neue
+  Parameter-/State-Schemata.
 - **Undo/Redo** (Pfeile links) machen Parameteränderungen rückgängig bzw.
   wieder rückgängig; ein Preset-Laden setzt die Undo-Historie zurück.
 - **Save** schreibt bei ausgewähltem Preset nach Nachfrage darüber,

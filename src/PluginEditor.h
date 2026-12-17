@@ -11,6 +11,7 @@
 #include "ui/UiSectionBuilder.h"
 #include "BrowserPopup.h"
 #include "MasterFxOverlay.h"
+#include "TutorialOverlay.h"
 #include "ui/MonitorEffect.h"
 
 // The GPU CRT path needs the patched juce_opengl component-render hook. The
@@ -106,6 +107,11 @@ public:
 
     juce::String selectedPresetName() const;
     void syncPresetSelection();
+    void syncTutorialOverlayFromState();
+    void showTutorialOverlay(const juce::String& tutorialId);
+    void bringTutorialOverlayToFront();
+    void rememberLoadedPresetFile(const juce::File& file);
+    bool presetFileChangedSinceLoad(const juce::File& file) const;
     void savePresetToFile(const juce::File& file);
     void loadPresetFromFile(const juce::File& file);
 
@@ -216,6 +222,9 @@ private:
     bool guiStateDirty = false;
     bool hostStateSeen = false;
     juce::String lastPresetProperty;
+    juce::String lastLoadedPresetPath;
+    juce::int64 lastLoadedPresetMtime = 0;
+    juce::int64 lastLoadedPresetSize = -1;
     int presetLoadGeneration = 0;
     MacroSixChoice* modelChoice = nullptr;
     MacroSixPushButton lfoFreeButton{ "Free" };
@@ -332,6 +341,8 @@ private:
     std::unique_ptr<GuiSettingsOverlay> settingsOverlay;
     std::unique_ptr<juce::FileChooser> themeFileChooser;
     std::unique_ptr<MasterFxOverlay> masterFxOverlay;
+    std::unique_ptr<TutorialOverlay> tutorialOverlay;
+    std::unique_ptr<TutorialImageViewer> tutorialImageViewer;
     std::unique_ptr<juce::Component> scope;
     std::unique_ptr<juce::Component> levelMeter;
 
@@ -417,6 +428,7 @@ private:
     juce::File uiSectionFile(const juce::String& fileName) const;
     void installFactoryPresets();
     void installFactoryThemes();
+    void installFactoryTutorials();
 
     int lastModel = -1;
 };

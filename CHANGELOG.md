@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- **Tutorial presets with floating Markdown window:** presets can reference a
+  Markdown tutorial via `tutorial="..."`; loading `Tutorial/Compressor Lab`
+  opens the English compressor tutorial in a draggable, resizable floating
+  window docked to the right edge by default (resize from every edge and
+  corner, double-click the title bar to minimize to the title bar and again to
+  restore, `X` hides it, loading a non-tutorial preset closes it; reopening a
+  tutorial preset resets the window to the right-docked expanded column;
+  Atari uses a white maximum-contrast background; images open enlarged in a
+  click-to-close lightbox). The viewer renders headings,
+  paragraphs, emphasis, inline code, lists, tables,
+  blockquotes, code fences and images. Tutorials live in
+  `Documents/KLANG/Tutorials` (embedded copies are only fallbacks/initial
+  installs), so editing Markdown text or images there and pressing
+  **Rescan Folder** or reopening the plugin picks them up without a rebuild;
+  Rescan also reloads a changed selected preset XML from
+  `Documents/KLANG/Presets`. The compressor tutorial preset, step-by-step
+  guide and image are included in the repo.
+
 ## 1.5.2 - 2026-12-17
 
 ### Sound

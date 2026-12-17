@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 
 #include "BinaryData.h"
+#include "KlangTutorialsData.h"
 #include "KlangThemesData.h"
 
 #include "ui/ScopeComponent.h"
@@ -1035,7 +1036,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             settingsOverlay->setBounds(getLocalBounds());
             settingsOverlay->setVisible(true);
             settingsOverlay->toFront(true);
-
+            bringTutorialOverlayToFront();
         }
     };
 
@@ -1121,7 +1122,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             masterFxOverlay->setBounds(getLocalBounds());
             masterFxOverlay->setVisible(true);
             masterFxOverlay->toFront(true);
-
+            bringTutorialOverlayToFront();
         }
     };
 
@@ -1203,6 +1204,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     installFactoryPresets();
     installFactoryThemes();
+    installFactoryTutorials();
     refreshPresetList();
 
     // Source and destination choices carry "Section/Name" labels. The combo
@@ -1581,7 +1583,27 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         processor.apvts.state.setProperty("settingsOpen", false, nullptr);
         settingsOverlay->setVisible(false);
     };
-    settingsOverlay->onRescan = [this] { refreshPresetList(); };
+    settingsOverlay->onRescan = [this]
+    {
+        // Hot reload for live data: Rescan Folder also picks up edited
+        // preset XMLs and tutorial text/images from Documents/KLANG without
+        // rebuilding the plugin.
+        refreshPresetList();
+
+        if (tutorialImageViewer != nullptr)
+            tutorialImageViewer->setVisible(false);
+
+        const auto file = selectedPresetFile();
+
+        if (file.existsAsFile() && presetFileChangedSinceLoad(file))
+        {
+            loadPreset(file);
+        }
+        else if (tutorialOverlay != nullptr && tutorialOverlay->isVisible())
+        {
+            tutorialOverlay->reloadCurrentTutorial();
+        }
+    };
     settingsOverlay->onOpenFolder = [this]
     {
         // Reveal the current preset in the file browser; fall back to opening
@@ -1636,6 +1658,37 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     addChildComponent(*masterFxOverlay);
     masterFxOverlay->setVisible(false);
 
+    tutorialOverlay = std::make_unique<TutorialOverlay>();
+    tutorialOverlay->onClose = [this]
+    {
+        if (tutorialOverlay != nullptr)
+            tutorialOverlay->setVisible(false);
+
+        if (tutorialImageViewer != nullptr)
+            tutorialImageViewer->setVisible(false);
+    };
+    addChildComponent(*tutorialOverlay);
+    tutorialOverlay->setVisible(false);
+
+    tutorialImageViewer = std::make_unique<TutorialImageViewer>();
+    tutorialImageViewer->onClose = [this]
+    {
+        if (tutorialImageViewer != nullptr)
+            tutorialImageViewer->setVisible(false);
+    };
+    addChildComponent(*tutorialImageViewer);
+    tutorialImageViewer->setVisible(false);
+
+    tutorialOverlay->onImageClicked =
+        [this](const juce::Image& image, const juce::String& description)
+    {
+        if (tutorialImageViewer != nullptr)
+        {
+            tutorialImageViewer->setBounds(getLocalBounds());
+            tutorialImageViewer->showImage(image, description);
+        }
+    };
+
     // Double click on empty title-bar space toggles the fullscreen size. The
     // Size button is gone; this is the only entry point.
     content.onTitleBarDoubleClick = [this]
@@ -1686,6 +1739,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     lastPresetProperty =
         processor.apvts.state.getProperty("preset", "").toString();
+    rememberLoadedPresetFile(selectedPresetFile());
+    syncTutorialOverlayFromState();
 }
 
 MacroSixEditor::~MacroSixEditor()
@@ -1974,6 +2029,19 @@ void MacroSixEditor::applyTheme()
     {
         styleComponentForTheme(*masterFxOverlay);
         masterFxOverlay->repaint();
+    }
+
+    if (tutorialOverlay != nullptr)
+    {
+        styleComponentForTheme(*tutorialOverlay);
+        tutorialOverlay->applyTheme();
+        tutorialOverlay->repaint();
+    }
+
+    if (tutorialImageViewer != nullptr)
+    {
+        tutorialImageViewer->applyTheme();
+        tutorialImageViewer->repaint();
     }
 
     // The dialog is a sibling of the content, so it needs its colours updated
@@ -2319,6 +2387,48 @@ juce::File MacroSixEditor::presetDirectory() const
 
     dir.createDirectory();
     return dir;
+}
+
+void MacroSixEditor::installFactoryTutorials()
+{
+    auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                   .getChildFile("KLANG")
+                   .getChildFile("Tutorials");
+    dir.createDirectory();
+
+    for (int i = 0; i < KlangTutorials::namedResourceListSize; ++i)
+    {
+        const auto* resourceName = KlangTutorials::namedResourceList[i];
+        const auto* originalName = KlangTutorials::originalFilenames[i];
+
+        if (resourceName == nullptr || originalName == nullptr)
+            continue;
+
+        const auto fileName =
+            juce::File(juce::String::fromUTF8(originalName)).getFileName();
+
+        if (fileName.isEmpty())
+            continue;
+
+        // Never overwrite an existing live tutorial / image: edits under
+        // Documents/KLANG/Tutorials are picked up without rebuilding.
+        const auto target = dir.getChildFile(fileName);
+
+        if (target.existsAsFile())
+            continue;
+
+        int size = 0;
+        const auto* data =
+            KlangTutorials::getNamedResource(resourceName, size);
+
+        if (data == nullptr || size <= 0)
+            continue;
+
+        juce::FileOutputStream output(target);
+
+        if (output.openedOk())
+            output.write(data, (size_t) size);
+    }
 }
 
 juce::File MacroSixEditor::themeDirectory() const
@@ -2773,6 +2883,8 @@ void MacroSixEditor::closeBrowserPopups()
                             modBrowser.get(), irBrowser.get() })
         if (browser != nullptr && browser->isVisible())
             browser->close();
+
+    bringTutorialOverlayToFront();
 }
 
 void MacroSixEditor::showModMenu(PresetComboBox& box,
@@ -3002,7 +3114,85 @@ void MacroSixEditor::syncPresetSelection()
             presetBox.setSelectedId(0, juce::dontSendNotification);
         else
             selectPresetByName(storedPreset);
+
+        syncTutorialOverlayFromState();
     }
+}
+
+void MacroSixEditor::syncTutorialOverlayFromState()
+{
+    if (tutorialOverlay == nullptr)
+        return;
+
+    if (tutorialImageViewer != nullptr)
+        tutorialImageViewer->setVisible(false);
+
+    const auto tutorialId =
+        processor.apvts.state.getProperty("tutorial", "").toString().trim();
+
+    if (tutorialId.isNotEmpty())
+    {
+        showTutorialOverlay(tutorialId);
+        return;
+    }
+
+    if (tutorialOverlay->isVisible())
+        tutorialOverlay->setVisible(false);
+}
+
+void MacroSixEditor::showTutorialOverlay(const juce::String& tutorialId)
+{
+    if (tutorialOverlay == nullptr || tutorialId.isEmpty())
+        return;
+
+    if (tutorialImageViewer != nullptr)
+        tutorialImageViewer->setVisible(false);
+
+    // Reopening a tutorial preset always starts fresh: right-docked,
+    // full-height, expanded and scrolled to the top. The window never
+    // carries its old drag/resize/minimized state over to the next preset
+    // load.
+    if (! tutorialOverlay->loadTutorial(tutorialId))
+    {
+        tutorialOverlay->setVisible(false);
+        return;
+    }
+
+    tutorialOverlay->dockToRight(getLocalBounds());
+    tutorialOverlay->setVisible(true);
+    tutorialOverlay->toFront(true);
+}
+
+void MacroSixEditor::bringTutorialOverlayToFront()
+{
+    if (tutorialOverlay != nullptr && tutorialOverlay->isVisible())
+        tutorialOverlay->toFront(false);
+}
+
+void MacroSixEditor::rememberLoadedPresetFile(const juce::File& file)
+{
+    if (! file.existsAsFile())
+    {
+        lastLoadedPresetPath.clear();
+        lastLoadedPresetMtime = 0;
+        lastLoadedPresetSize = -1;
+        return;
+    }
+
+    lastLoadedPresetPath = file.getFullPathName();
+    lastLoadedPresetMtime = file.getLastModificationTime().toMilliseconds();
+    lastLoadedPresetSize = file.getSize();
+}
+
+bool MacroSixEditor::presetFileChangedSinceLoad(const juce::File& file) const
+{
+    if (! file.existsAsFile())
+        return false;
+
+    return file.getFullPathName() != lastLoadedPresetPath
+           || file.getLastModificationTime().toMilliseconds()
+                  != lastLoadedPresetMtime
+           || file.getSize() != lastLoadedPresetSize;
 }
 
 void MacroSixEditor::savePresetToFile(const juce::File& file)
@@ -3152,6 +3342,7 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
     processor.apvts.state.setProperty("preset", presetName, nullptr);
     selectPresetByName(presetName);
     lastPresetProperty = presetName;
+    rememberLoadedPresetFile(file);
 
     setTheme(guiTheme, false);
     setNumbersMode(guiNumbers, false);
@@ -3160,6 +3351,8 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
     if (settingsOverlay != nullptr)
         settingsOverlay->setMonitorState(monitorOn, monitorCurve, monitorScan,
                                          monitorGlow);
+
+    syncTutorialOverlayFromState();
 }
 
 bool MacroSixEditor::loadPreset(const juce::File& file)
@@ -3244,6 +3437,7 @@ void MacroSixEditor::writePreset(const juce::File& file)
     const auto presetName = presetKey(file);
     processor.apvts.state.setProperty("preset", presetName, nullptr);
     lastPresetProperty = presetName;
+    rememberLoadedPresetFile(file);
 
     refreshPresetList();
 
@@ -4764,6 +4958,12 @@ void MacroSixEditor::resized()
 
     if (masterFxOverlay != nullptr)
         masterFxOverlay->setBounds(getLocalBounds());
+
+    if (tutorialOverlay != nullptr)
+        tutorialOverlay->parentBoundsChanged(getLocalBounds());
+
+    if (tutorialImageViewer != nullptr)
+        tutorialImageViewer->setBounds(getLocalBounds());
 
     if (presetDialog != nullptr)
         presetDialog->setBounds(getLocalBounds());

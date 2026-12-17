@@ -158,6 +158,17 @@ juce_add_binary_data(KlangIRs
     HEADER_NAME KlangIRsData.h
     SOURCES ${KLANG_IR_FILES})
 
+# Tutorial documents and their images, embedded so the floating tutorial
+# overlay works without external files. External copies in
+# Documents/KLANG/Tutorials can override/add tutorials at runtime.
+set(KLANG_TUTORIAL_FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/docs/Compressor-Tutorial.md"
+    "${CMAKE_CURRENT_SOURCE_DIR}/docs/tutorials/compressor-transfer.png")
+juce_add_binary_data(KlangTutorials
+    NAMESPACE KlangTutorials
+    HEADER_NAME KlangTutorialsData.h
+    SOURCES ${KLANG_TUTORIAL_FILES})
+
 # Ping-pong frame blob for the experimental "Video" GUI theme. The theme is
 # disabled by default; regenerate the blob with tools/pack-theme-video.ps1 and
 # configure with -DKLANG_VIDEO_THEME=ON to build it in.
@@ -196,6 +207,7 @@ target_sources(KLANG PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/MasterFx.cpp
+    src/TutorialOverlay.cpp
     src/core/ModelCatalog.cpp
 )
 
@@ -223,6 +235,7 @@ target_link_libraries(KLANG PRIVATE
     KlangPresets
     KlangThemes
     KlangIRs
+    KlangTutorials
     plaits_dsp
     braids_dsp
     juce::juce_audio_utils
@@ -301,6 +314,7 @@ target_sources(KLANGRender PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/MasterFx.cpp
+    src/TutorialOverlay.cpp
     src/core/ModelCatalog.cpp
 )
 
@@ -326,6 +340,7 @@ target_link_libraries(KLANGRender PRIVATE
     KlangPresets
     KlangThemes
     KlangIRs
+    KlangTutorials
     plaits_dsp
     braids_dsp
     juce::juce_audio_utils

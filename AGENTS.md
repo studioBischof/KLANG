@@ -32,6 +32,33 @@ Mehrfacheinträge.
   ist der **neueste Build immer der unterste Eintrag** in der Liste. Immer
   diesen untersten Eintrag wählen/öffnen.
 
+## Live-Daten: Presets, Tutorials, Themes (kein Rebuild nötig)
+
+- **Nur Einstellungen/Text/Bilder geändert? Kein CMake-Build, kein Deploy.**
+  Presets, Tutorials (Markdown + Bilder), Themes und UI-Styling sind
+  Laufzeitdaten im User-Ordner `Documents/KLANG/`:
+  - Presets: `Documents/KLANG/Presets` (z. B.
+    `Documents/KLANG/Presets/Tutorial/Compressor Lab.xml`)
+  - Tutorials: `Documents/KLANG/Tutorials` (z. B.
+    `Compressor-Tutorial.md`, `compressor-transfer.png`)
+  - Themes: `Documents/KLANG/Themes`; UI-State: `Documents/KLANG/ui`
+- **Anwenden im Plugin:** Settings → **PRESET FOLDER** → **Rescan Folder**.
+  Rescan aktualisiert die Preset-Liste, lädt das aktuell gewählte Preset neu,
+  wenn sich seine XML-Datei auf der Platte geändert hat, und lädt ein
+  sichtbares Tutorial-Fenster aus `Documents/KLANG/Tutorials` neu (inkl.
+  Bilder). Alternativ das Preset im Browser erneut anklicken oder das
+  Plugin-Fenster/die Plugin-Instanz schließen und neu öffnen.
+- Tutorials aus `Documents/KLANG/Tutorials` haben Vorrang vor den
+  eingebetteten Fallback-Kopien; neue Tutorials/Bilder dort werden ohne Build
+  erkannt. `Rescan` überschreibt keine User-Dateien.
+- **Repo-Dateien sind für Release/Factory:** `presets/`, `themes/`,
+  `docs/Compressor-Tutorial.md` und `docs/tutorials/*` werden für den
+  nächsten Build/Release eingebettet. Lokale Tests/Preset-/Theme-Experimente
+  dafür nicht jedes Mal in den Repo-Factory-Ordnern oder in CMake einbetten;
+  erst beim nächsten Release-Build übernehmen.
+- **Build bleibt Pflicht** für Code-, DSP-, UI-Layout- und neue
+  Parameter-/Schema-Änderungen.
+
 ## Host-Tests
 
 - Bitwig-Tools (`tools.bitwig.*`) für Gerät einfügen/entfernen und Fenster
