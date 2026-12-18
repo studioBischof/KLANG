@@ -224,7 +224,8 @@ Master** - overview of the Master FX Chain on a dry mono source,
 Pan Spread, `Master-FX-Chain-Tutorial-Stereo.md`). Parts 3-5 cover Early
 Reflections, Compressor and Tape individually. Tutorial presets are
 read-only reference content: ordinary **Save** is disabled while a tutorial
-is loaded, and **Save As** refuses to overwrite an existing tutorial preset.
+is loaded, **Save As** refuses to save into `Presets/Tutorial` or overwrite an
+existing tutorial preset, and tutorial presets cannot be deleted.
 Saving a copy under another name/folder writes a normal preset without the
 tutorial reference and closes the tutorial window. Loading such a preset
 opens the
@@ -297,9 +298,17 @@ reload it without rebuilding.
   accepts, `Esc` cancels. Saving a tutorial preset under a new name detaches
   the tutorial: the new preset is a normal preset without a tutorial link and
   the tutorial window closes when the copy is saved.
+- The `Tutorial` folder and its subfolders are reserved for the tutorial
+  series: they are not offered in the **FOLDER** list, cannot be created via
+  **New...**, and no preset can be saved into that path. Existing tutorial
+  presets refuse overwrites.
 - Names may be up to 96 characters long and use letters, numbers, spaces and
   `_`, `-`, `+` or `&`. Invalid names show an inline error and the dialog
   stays open.
+- **Closing the plugin window while Save or Save As is open preserves the
+  dialog:** reopening the window restores the open dialog with its current
+  folder, name, description, new-folder entry and validation message, so typed
+  input is not lost.
 
 ### Renaming, revealing and deleting
 
@@ -312,7 +321,9 @@ Explorer** and **Delete Preset** / **Delete Folder**.
   folder itself).
 - **Delete** asks for confirmation and moves the preset or folder to the
   operating system's trash, not a permanent erase. If the deleted preset was
-  the loaded one, the selection is cleared. <a id="oscillator modes"></a>
+  the loaded one, the selection is cleared. Tutorial presets and the `Tutorial`
+  folder are read-only: **Delete Preset** / **Delete Folder** are disabled for
+  them, and the Tutorial folder cannot be renamed. <a id="oscillator modes"></a>
 
 ## Oscillator Modes
 
@@ -2134,10 +2145,11 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > Link is runtime-only (not stored in presets). In Stereo mode the button is
 > greyed out.
 >
-> **Mono check:** the **Mono** button below Link folds the compressor stage
-> output to mono so stereo compatibility can be checked directly at the
-> compressor. Mono monitoring is runtime-only (not stored in presets) and
-> works in both modes; Side Solo plus Mono cancels to silence, as expected.
+> **Mono check:** the **Mono** button below Link folds the master FX chain
+> output to mono so stereo compatibility can be checked at the end of the
+> chain. Mono monitoring is runtime-only (not stored in presets), works in
+> both modes and also while the compressor is bypassed; Side Solo plus Mono
+> cancels to silence, as expected.
 >
 > **Effect:** In Stereo mode the compressor behaves like a normal linked
 > stereo compressor and is suited to gentle glue, density and peak control

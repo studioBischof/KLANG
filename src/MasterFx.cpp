@@ -590,6 +590,11 @@ void MasterFxChain::process(juce::AudioBuffer<float>& buffer, int numSamples)
     else
         processTape(buffer, numSamples, tapeOn);
 
+    // Mono check is applied to the final master FX output so it also works
+    // while the compressor stage is bypassed and no later stage can widen
+    // the signal again.
+    applyCompressorMonoMonitoring(buffer, numSamples);
+
     // Last line of defence for every stage.
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
     {
@@ -928,10 +933,6 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     const bool msMode = modeIndex == 1;
     compModeSmooth.setTargetValue(msMode ? 1.0f : 0.0f);
 
-    const bool monoMonitoring =
-        compMonoMonitoring.load(std::memory_order_relaxed);
-    compMonoSmooth.setTargetValue(monoMonitoring ? 1.0f : 0.0f);
-
     // Solo monitoring only applies to the M/S path; switching to Stereo
     // fades it out smoothly.
     const int soloMode = compSoloMode.load(std::memory_order_relaxed);
@@ -948,7 +949,6 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
         compSoloMidSmooth.skip(numSamples);
         compSoloSideSmooth.skip(numSamples);
         compModeSmooth.skip(numSamples);
-        compMonoSmooth.skip(numSamples);
         return;
     }
 
@@ -979,9 +979,6 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     const bool modeMoving = compModeSmooth.isSmoothing();
     const float modeSettled =
         modeMoving ? 0.0f : compModeSmooth.getNextValue();
-    const bool monoMoving = compMonoSmooth.isSmoothing();
-    const float monoSettled =
-        monoMoving ? 0.0f : compMonoSmooth.getNextValue();
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -1057,23 +1054,48 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
         float outL = stereoL + (msOutL - stereoL) * modeMix;
         float outR = stereoR + (msOutR - stereoR) * modeMix;
 
-        // Mono check: fold the compressor stage output to mono for
-        // compatibility monitoring. Runtime-only, smoothed to avoid clicks.
-        const float monoMix = monoMoving
-            ? compMonoSmooth.getNextValue()
-            : monoSettled;
-
-        if (monoMix > 0.0f)
-        {
-            const float mono = (outL + outR) * 0.5f;
-            outL += (mono - outL) * monoMix;
-            outR += (mono - outR) * monoMix;
-        }
-
         left[i] = std::isfinite(outL) ? outL : 0.0f;
 
         if (right != nullptr)
             right[i] = std::isfinite(outR) ? outR : 0.0f;
+    }
+}
+
+void MasterFxChain::applyCompressorMonoMonitoring(
+    juce::AudioBuffer<float>& buffer, int numSamples)
+{
+    const bool monoMonitoring =
+        compMonoMonitoring.load(std::memory_order_relaxed);
+    compMonoSmooth.setTargetValue(monoMonitoring ? 1.0f : 0.0f);
+
+    const int numChannels = buffer.getNumChannels();
+
+    if (numChannels < 2)
+    {
+        compMonoSmooth.skip(numSamples);
+        return;
+    }
+
+    const bool moving = compMonoSmooth.isSmoothing();
+
+    if (!moving && compMonoSmooth.getCurrentValue() <= 1.0e-6f)
+        return;
+
+    auto* left = buffer.getWritePointer(0);
+    auto* right = buffer.getWritePointer(1);
+    const float settled = moving ? 0.0f : compMonoSmooth.getNextValue();
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float monoMix =
+            moving ? compMonoSmooth.getNextValue() : settled;
+
+        if (monoMix > 0.0f)
+        {
+            const float mono = (left[i] + right[i]) * 0.5f;
+            left[i] += (mono - left[i]) * monoMix;
+            right[i] += (mono - right[i]) * monoMix;
+        }
     }
 }
 

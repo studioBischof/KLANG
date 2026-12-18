@@ -32,6 +32,24 @@ juce::String themeSlotName(int index)
     }
 }
 
+// Save / Save As dialog state is stored as global UI properties in the
+// processor state and must never be written into preset files.
+void clearSaveDialogProperties(juce::ValueTree& state)
+{
+    juce::Array<juce::Identifier> names;
+
+    for (int i = 0; i < state.getNumProperties(); ++i)
+    {
+        const auto name = state.getPropertyName(i);
+
+        if (name.toString().startsWith("saveDialog"))
+            names.add(name);
+    }
+
+    for (const auto& name : names)
+        state.removeProperty(name, nullptr);
+}
+
 // --- Layout dump helpers ---------------------------------------------------
 juce::Rectangle<int> layoutFrameOf(const juce::var& value)
 {
@@ -383,6 +401,21 @@ bool isTutorialPresetFile(const juce::File& file)
     auto xml = parsePresetXmlFile(file);
     return xml != nullptr
            && xml->getStringAttribute("tutorial").trim().isNotEmpty();
+}
+
+// Presets/Tutorial (including nested folders) is reserved for the factory
+// tutorial series: new presets must not be saved there and its contents must
+// not be deleted.
+bool isTutorialFolderKey(const juce::String& folderKey)
+{
+    auto key = folderKey.replaceCharacter('\\', '/');
+    while (key.startsWithChar('/'))
+        key = key.substring(1);
+    while (key.endsWithChar('/'))
+        key = key.dropLastCharacters(1);
+
+    return key.equalsIgnoreCase("Tutorial")
+           || key.startsWithIgnoreCase("Tutorial/");
 }
 }
 
@@ -1080,6 +1113,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     registerTooltipKey(latchButton, "latch");
     content.addAndMakeVisible(latchButton);
     latchButton.setClickingTogglesState(true);
+    latchButton.setInverseActive(true);
 
     killButton.setTooltip("Clear latched notes");
     registerTooltipKey(killButton, "kill");
@@ -1837,6 +1871,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         processor.apvts.state.getProperty("preset", "").toString();
     rememberLoadedPresetFile(selectedPresetFile());
     syncTutorialOverlayFromState();
+    restoreSaveDialogFromState();
 }
 
 MacroSixEditor::~MacroSixEditor()
@@ -1851,6 +1886,9 @@ MacroSixEditor::~MacroSixEditor()
 #if KLANG_CRT_GPU
     monitorGLEffect.reset();
 #endif
+
+    if (activeSaveDialogMode != 0 && presetDialog != nullptr)
+        persistSaveDialogState();
 
     // Flush a style change that happened right before the editor closed.
     if (guiStateDirty)
@@ -2833,6 +2871,17 @@ juce::String MacroSixEditor::presetFolderKeyFor(const juce::File& file) const
     return presetFolderKey(file.getParentDirectory());
 }
 
+bool MacroSixEditor::isTutorialPresetFolder(const juce::File& folder) const
+{
+    return isTutorialFolderKey(presetFolderKey(folder));
+}
+
+bool MacroSixEditor::isTutorialPresetLocation(const juce::File& file) const
+{
+    return isTutorialPresetFile(file)
+           || isTutorialFolderKey(presetFolderKeyFor(file));
+}
+
 std::vector<PresetFolderOption> MacroSixEditor::collectPresetFolderOptions() const
 {
     std::vector<PresetFolderOption> options;
@@ -2858,6 +2907,12 @@ void MacroSixEditor::collectPresetFolders(const juce::File& folder,
     {
         const auto name = sub.getFileName();
         const auto childKey = key.isEmpty() ? name : key + "/" + name;
+
+        // Tutorial is a read-only factory reference folder; never offer it
+        // (or its children) as a Save As destination.
+        if (isTutorialFolderKey(childKey))
+            continue;
+
         const auto childLabel = label + " / " + name;
 
         out.push_back({ childKey, childLabel });
@@ -2993,7 +3048,7 @@ void MacroSixEditor::showPresetContextMenu(int presetId,
     menu.setLookAndFeel(&squareLookAndFeel());
     menu.addItem(1, "Rename");
     menu.addItem(2, "Show in Explorer");
-    menu.addItem(3, "Delete Preset");
+    menu.addItem(3, "Delete Preset", ! isTutorialPresetLocation(file));
 
     if (presetBrowser != nullptr)
         presetBrowser->setContextMenuActive(true);
@@ -3037,9 +3092,9 @@ void MacroSixEditor::showPresetFolderContextMenu(const juce::String& folderKey,
 
     juce::PopupMenu menu;
     menu.setLookAndFeel(&squareLookAndFeel());
-    menu.addItem(1, "Rename");
+    menu.addItem(1, "Rename", ! isTutorialFolderKey(folderKey));
     menu.addItem(2, "Show in Explorer");
-    menu.addItem(3, "Delete Folder");
+    menu.addItem(3, "Delete Folder", ! isTutorialFolderKey(folderKey));
 
     if (presetBrowser != nullptr)
         presetBrowser->setContextMenuActive(true);
@@ -3440,11 +3495,45 @@ void MacroSixEditor::stepFilterType(int delta)
     if (choice == nullptr || choice->choices.isEmpty())
         return;
 
-    const int count = choice->choices.size();
-    int index = juce::jlimit(
-        0, count - 1, (int) processor.apvts.getRawParameterValue("filterType")->load());
+    // Step in the order the two-column filter browser displays: root entries
+    // first, then each folder with its entries (folders and entries sorted
+    // alphabetically by buildFilterTree). Raw parameter indices interleave
+    // the families and make the buttons jump out of a folder mid-list.
+    const auto tree = polyui::buildFilterTree(choice->choices);
+    std::vector<int> order;
+    order.reserve((size_t) choice->choices.size());
 
-    index = (index + delta % count + count) % count;
+    const auto appendFolderEntries =
+        [&order](const auto& self, const polyui::BrowserFolderNode& folder)
+            -> void
+    {
+        for (const auto& entry : folder.entries)
+            order.push_back(entry.id);
+
+        for (const auto& sub : folder.folders)
+            self(self, sub);
+    };
+
+    for (const auto& entry : tree.entries)
+        order.push_back(entry.id);
+
+    for (const auto& folder : tree.folders)
+        appendFolderEntries(appendFolderEntries, folder);
+
+    if (order.empty())
+        return;
+
+    const int current = juce::jlimit(
+        0, choice->choices.size() - 1,
+        (int) processor.apvts.getRawParameterValue("filterType")->load());
+    const auto currentIt = std::find(order.begin(), order.end(), current);
+    int position = currentIt == order.end()
+                       ? 0
+                       : (int) (currentIt - order.begin());
+    const int count = (int) order.size();
+    position = (position + delta % count + count) % count;
+    const int index = order[(size_t) position];
+
     choice->setValueNotifyingHost(
         choice->convertTo0to1((float) index));
 
@@ -4046,6 +4135,7 @@ bool MacroSixEditor::loadPreset(const juce::File& file)
     state.removeProperty("seqPanel", nullptr);
     state.removeProperty("settingsOpen", nullptr);
     state.removeProperty("masterFxOpen", nullptr);
+    clearSaveDialogProperties(state);
 
     // Briefly fade out, swap the state while silent, then fade back in so a
     // preset change does not click.
@@ -4089,15 +4179,18 @@ void MacroSixEditor::writePreset(const juce::File& file,
                                  const juce::String& description,
                                  bool detachTutorial)
 {
-    // Safety net: tutorial preset files must stay untouched. Save is disabled
-    // for them and Save As rejects tutorial targets in its dialog; this guard
-    // also protects any other code path that tries to write over one.
-    if (isTutorialPresetFile(file))
+    // Safety net: tutorial preset files and the reserved Tutorial folder must
+    // stay untouched. Save is disabled for them and Save As rejects tutorial
+    // targets in its dialog; this guard also protects any other code path that
+    // tries to write over one or place a preset in that folder.
+    if (isTutorialPresetLocation(file))
     {
         juce::AlertWindow::showMessageBoxAsync(
             juce::MessageBoxIconType::WarningIcon, "Preset",
-            "Tutorial presets are read-only.\n"
-            "Use Save As to store your changes in a new preset.",
+            isTutorialPresetFile(file)
+                ? "Tutorial presets are read-only.\n"
+                  "Use Save As to store your changes in a new preset."
+                : "Presets cannot be saved in the Tutorial folder.",
             "OK", this);
         return;
     }
@@ -4133,6 +4226,7 @@ void MacroSixEditor::writePreset(const juce::File& file,
     state.removeProperty("seqPanel", nullptr);
     state.removeProperty("settingsOpen", nullptr);
     state.removeProperty("masterFxOpen", nullptr);
+    clearSaveDialogProperties(state);
     auto xml = state.createXml();
 
     if (xml == nullptr)
@@ -4181,9 +4275,23 @@ void MacroSixEditor::writePreset(const juce::File& file,
     updatePresetSaveButtonState();
 }
 
-void MacroSixEditor::showSavePresetDialog(bool saveAs)
+void MacroSixEditor::showSavePresetDialog(bool saveAs, bool restoringFromState)
 {
-    const auto selected = selectedPresetFile();
+    juce::File selected = selectedPresetFile();
+
+    if (restoringFromState)
+    {
+        const auto targetKey =
+            processor.apvts.state.getProperty("saveDialogTarget", "").toString();
+
+        for (const auto& file : presetFiles)
+            if (presetKey(file).equalsIgnoreCase(targetKey))
+            {
+                selected = file;
+                break;
+            }
+    }
+
     const bool hasSelected = selected.existsAsFile();
     const bool selectedTutorial = isTutorialPresetFile(selected);
 
@@ -4194,6 +4302,8 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs)
         return;
 
     const bool saveAsMode = saveAs || ! hasSelected;
+    activeSaveDialogMode = saveAsMode ? 2 : 1;
+    activeSaveDialogTargetKey = presetKey(selected);
     const auto initial = saveAsMode
                              ? (hasSelected
                                     ? selected.getFileNameWithoutExtension()
@@ -4234,6 +4344,9 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs)
     presetDialog->validateName =
         [this](const juce::String& value, const juce::String& folderKey)
     {
+        if (isTutorialFolderKey(folderKey))
+            return juce::String("Presets cannot be saved in the Tutorial folder.");
+
         const auto basic = validatePresetNameInput(value);
 
         if (basic.isNotEmpty())
@@ -4243,8 +4356,16 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs)
         const auto target =
             presetFolderFor(folderKey).getChildFile(name + ".xml");
 
-        if (isTutorialPresetFile(target))
+        if (isTutorialPresetLocation(target))
             return juce::String("Tutorial presets cannot be overwritten.");
+
+        return juce::String();
+    };
+    presetDialog->validateFolderName =
+        [](const juce::String& folderKey)
+    {
+        if (isTutorialFolderKey(folderKey))
+            return juce::String("The Tutorial folder is reserved for tutorial presets.");
 
         return juce::String();
     };
@@ -4272,6 +4393,8 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs)
     {
         if (presetDialog != nullptr)
             presetDialog->setVisible(false);
+
+        clearSaveDialogState();
     };
     presetDialog->onAccept = [this, saveAsMode, selected](
                                  const juce::String& raw,
@@ -4281,6 +4404,8 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs)
         if (presetDialog != nullptr)
             presetDialog->setVisible(false);
 
+        clearSaveDialogState();
+
         if (! saveAsMode)
         {
             if (selected.existsAsFile())
@@ -4288,6 +4413,9 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs)
 
             return;
         }
+
+        if (isTutorialFolderKey(folderKey))
+            return;
 
         const auto name = sanitizePresetFileName(raw);
 
@@ -4301,7 +4429,94 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs)
 
     presetDialog->setVisible(true);
     presetDialog->toFront(true);
-    presetDialog->focusFirstControl();
+
+    if (restoringFromState)
+    {
+        const auto& props = processor.apvts.state;
+        PresetNameDialog::State state;
+        state.nameText = props.getProperty("saveDialogName", "").toString();
+        state.descriptionText =
+            props.getProperty("saveDialogDescription", "").toString();
+        state.folderKey =
+            props.getProperty("saveDialogFolder", "").toString();
+        state.messageText =
+            props.getProperty("saveDialogMessage", "").toString();
+        state.newFolderText =
+            props.getProperty("saveDialogNewFolder", "").toString();
+        state.creatingFolder =
+            (bool) props.getProperty("saveDialogCreatingFolder", false);
+        state.focusTarget = (int) props.getProperty("saveDialogFocus", 0);
+        state.nameCaret = (int) props.getProperty("saveDialogNameCaret", 0);
+        state.descriptionCaret =
+            (int) props.getProperty("saveDialogDescriptionCaret", 0);
+        state.newFolderCaret =
+            (int) props.getProperty("saveDialogNewFolderCaret", 0);
+        presetDialog->restoreState(state);
+        persistSaveDialogState();
+    }
+    else
+    {
+        presetDialog->focusFirstControl();
+        persistSaveDialogState();
+    }
+}
+
+void MacroSixEditor::persistSaveDialogState()
+{
+    if (activeSaveDialogMode == 0 || presetDialog == nullptr)
+        return;
+
+    auto& state = processor.apvts.state;
+    const auto dialogState = presetDialog->getState();
+
+    const auto setString = [&state](const char* key, const juce::String& value)
+    {
+        if (state.getProperty(key).toString() != value
+            || ! state.hasProperty(key))
+            state.setProperty(key, value, nullptr);
+    };
+    const auto setInt = [&state](const char* key, int value)
+    {
+        if ((int) state.getProperty(key, -999999) != value)
+            state.setProperty(key, value, nullptr);
+    };
+    const auto setBool = [&state](const char* key, bool value)
+    {
+        if ((bool) state.getProperty(key, false) != value
+            || ! state.hasProperty(key))
+            state.setProperty(key, value, nullptr);
+    };
+
+    setInt("saveDialogMode", activeSaveDialogMode);
+    setString("saveDialogTarget", activeSaveDialogTargetKey);
+    setString("saveDialogName", dialogState.nameText);
+    setString("saveDialogDescription", dialogState.descriptionText);
+    setString("saveDialogFolder", dialogState.folderKey);
+    setString("saveDialogMessage", dialogState.messageText);
+    setString("saveDialogNewFolder", dialogState.newFolderText);
+    setBool("saveDialogCreatingFolder", dialogState.creatingFolder);
+    setInt("saveDialogFocus", dialogState.focusTarget);
+    setInt("saveDialogNameCaret", dialogState.nameCaret);
+    setInt("saveDialogDescriptionCaret", dialogState.descriptionCaret);
+    setInt("saveDialogNewFolderCaret", dialogState.newFolderCaret);
+}
+
+void MacroSixEditor::clearSaveDialogState()
+{
+    activeSaveDialogMode = 0;
+    activeSaveDialogTargetKey.clear();
+    clearSaveDialogProperties(processor.apvts.state);
+}
+
+void MacroSixEditor::restoreSaveDialogFromState()
+{
+    const int mode =
+        (int) processor.apvts.state.getProperty("saveDialogMode", 0);
+
+    if (mode < 1 || mode > 2)
+        return;
+
+    showSavePresetDialog(mode == 2, true);
 }
 
 void MacroSixEditor::showRenamePresetDialog(const juce::File& file)
@@ -4386,7 +4601,7 @@ void MacroSixEditor::renamePresetFile(const juce::File& file,
 
 void MacroSixEditor::showDeletePresetDialog(const juce::File& file)
 {
-    if (! file.existsAsFile())
+    if (! file.existsAsFile() || isTutorialPresetLocation(file))
         return;
 
     auto display = presetKey(file);
@@ -4406,7 +4621,7 @@ void MacroSixEditor::showDeletePresetDialog(const juce::File& file)
 
 void MacroSixEditor::deletePresetFile(const juce::File& file)
 {
-    if (! file.existsAsFile())
+    if (! file.existsAsFile() || isTutorialPresetLocation(file))
         return;
 
     const auto selected = selectedPresetFile();
@@ -4436,7 +4651,7 @@ void MacroSixEditor::deletePresetFile(const juce::File& file)
 
 void MacroSixEditor::showRenamePresetFolderDialog(const juce::File& folder)
 {
-    if (! folder.isDirectory())
+    if (! folder.isDirectory() || isTutorialPresetFolder(folder))
         return;
 
     const auto initial = folder.getFileName();
@@ -4473,7 +4688,8 @@ void MacroSixEditor::renamePresetFolder(const juce::File& folder,
                                         const juce::File& target)
 {
     if (! folder.isDirectory() || target.exists()
-        || target.getFullPathName().equalsIgnoreCase(folder.getFullPathName()))
+        || target.getFullPathName().equalsIgnoreCase(folder.getFullPathName())
+        || isTutorialPresetFolder(folder))
         return;
 
     const auto root = presetDirectory();
@@ -4530,7 +4746,7 @@ void MacroSixEditor::renamePresetFolder(const juce::File& folder,
 
 void MacroSixEditor::showDeletePresetFolderDialog(const juce::File& folder)
 {
-    if (! folder.isDirectory())
+    if (! folder.isDirectory() || isTutorialPresetFolder(folder))
         return;
 
     showPresetDialog("Really delete folder \"" + folder.getFileName() + "\"?",
@@ -4543,7 +4759,7 @@ void MacroSixEditor::showDeletePresetFolderDialog(const juce::File& folder)
 
 void MacroSixEditor::deletePresetFolder(const juce::File& folder)
 {
-    if (! folder.isDirectory())
+    if (! folder.isDirectory() || isTutorialPresetFolder(folder))
         return;
 
     const auto folderKey = presetFolderKey(folder);
@@ -4610,6 +4826,8 @@ void MacroSixEditor::showPresetDialog(const juce::String& title,
                                       const juce::String& acceptText,
                                       std::function<void(const juce::String&)> onAccept)
 {
+    clearSaveDialogState();
+
     if (presetDialog == nullptr)
     {
         presetDialog = std::make_unique<PresetNameDialog>();
@@ -4621,6 +4839,7 @@ void MacroSixEditor::showPresetDialog(const juce::String& title,
     {
         return validatePresetNameInput(value);
     };
+    presetDialog->validateFolderName = nullptr;
 
     // Give the dialog its final size first: configure() lays the name field out,
     // and at zero width the text editor scrolls the name out of view.
@@ -4804,6 +5023,10 @@ void MacroSixEditor::timerCallback()
                 unison->setTitleText(caption);
             }
         }
+
+    if (activeSaveDialogMode != 0 && presetDialog != nullptr
+        && presetDialog->isVisible())
+        persistSaveDialogState();
 
     updateHistoryButtons();
 

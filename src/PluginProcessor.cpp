@@ -8107,7 +8107,8 @@ bool isGlobalUiStateProperty(const juce::Identifier& name)
     const auto text = name.toString();
 
     if (text == "theme" || text == "numbersMode" || text == "monitorOn"
-        || text == "settingsOpen" || text == "masterFxOpen")
+        || text == "settingsOpen" || text == "masterFxOpen"
+        || text.startsWith("saveDialog"))
         return true;
 
     static const char* const bases[] = {

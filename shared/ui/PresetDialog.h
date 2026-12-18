@@ -355,7 +355,139 @@ public:
     // otherwise the error text shown in the dialog (the dialog stays open).
     std::function<juce::String(const juce::String& name,
                                const juce::String& folderKey)> validateName;
+    // Validates a folder created via "New..." (Save As). Returns an empty
+    // string when the folder key is allowed, otherwise the inline error.
+    std::function<juce::String(const juce::String& folderKey)> validateFolderName;
     std::function<void()> onCancel;
+
+    // Full editable state of the dialog, used to restore Save / Save As
+    // inputs when the plugin editor is closed and reopened.
+    struct State
+    {
+        juce::String nameText;
+        juce::String descriptionText;
+        juce::String folderKey;
+        juce::String messageText;
+        juce::String newFolderText;
+        bool creatingFolder = false;
+        int focusTarget = 0; // 0 none, 1 name, 2 description, 3 new folder, 4 folder
+        int nameCaret = 0;
+        int descriptionCaret = 0;
+        int newFolderCaret = 0;
+    };
+
+    State getState() const
+    {
+        State state;
+        state.nameText = nameEditor.getText();
+        state.descriptionText = descriptionEditor.getText();
+        state.folderKey = selectedFolderKey;
+        state.messageText = message.getText();
+        state.newFolderText = newFolderEditor.getText();
+        state.creatingFolder = creatingFolder;
+
+        if (hasName && nameEditor.hasKeyboardFocus(true))
+        {
+            state.focusTarget = 1;
+            state.nameCaret = nameEditor.getCaretPosition();
+        }
+        else if (hasDescription && descriptionEditor.hasKeyboardFocus(true))
+        {
+            state.focusTarget = 2;
+            state.descriptionCaret = descriptionEditor.getCaretPosition();
+        }
+        else if (creatingFolder && newFolderEditor.hasKeyboardFocus(true))
+        {
+            state.focusTarget = 3;
+            state.newFolderCaret = newFolderEditor.getCaretPosition();
+        }
+        else if (hasFolder && folderBox.hasKeyboardFocus(true))
+        {
+            state.focusTarget = 4;
+        }
+
+        return state;
+    }
+
+    void restoreState(const State& state)
+    {
+        if (hasName)
+            nameEditor.setText(state.nameText, false);
+
+        if (hasDescription)
+            descriptionEditor.setText(state.descriptionText, false);
+
+        if (hasFolder)
+        {
+            selectedFolderKey.clear();
+
+            for (const auto& option : folderOptionsList)
+                if (option.key.equalsIgnoreCase(state.folderKey))
+                {
+                    selectedFolderKey = option.key;
+                    break;
+                }
+
+            if (selectedFolderKey.isEmpty() && ! folderOptionsList.empty())
+                selectedFolderKey = folderOptionsList.front().key;
+
+            updateFolderBoxText();
+        }
+
+        if (state.messageText.isNotEmpty())
+        {
+            message.setText(state.messageText, juce::dontSendNotification);
+            hasMessage = true;
+            message.setVisible(true);
+        }
+
+        creatingFolder = hasFolder && state.creatingFolder;
+        if (creatingFolder)
+        {
+            newFolderEditor.setText(state.newFolderText, false);
+            newFolderEditor.setVisible(true);
+            createFolderButton.setVisible(true);
+            cancelNewFolderButton.setVisible(true);
+        }
+        else
+        {
+            newFolderEditor.setVisible(false);
+            createFolderButton.setVisible(false);
+            cancelNewFolderButton.setVisible(false);
+        }
+
+        resized();
+        repaint();
+
+        if (state.focusTarget == 1 && hasName)
+        {
+            nameEditor.grabKeyboardFocus();
+            nameEditor.setCaretPosition(juce::jlimit(
+                0, nameEditor.getTotalNumChars(), state.nameCaret));
+        }
+        else if (state.focusTarget == 2 && hasDescription)
+        {
+            descriptionEditor.grabKeyboardFocus();
+            descriptionEditor.setCaretPosition(juce::jlimit(
+                0, descriptionEditor.getTotalNumChars(),
+                state.descriptionCaret));
+        }
+        else if (state.focusTarget == 3 && creatingFolder)
+        {
+            newFolderEditor.grabKeyboardFocus();
+            newFolderEditor.setCaretPosition(juce::jlimit(
+                0, newFolderEditor.getTotalNumChars(),
+                state.newFolderCaret));
+        }
+        else if (state.focusTarget == 4 && hasFolder)
+        {
+            folderBox.grabKeyboardFocus();
+        }
+        else
+        {
+            focusFirstControl();
+        }
+    }
 
     void paint(juce::Graphics& g) override
     {
@@ -639,6 +771,21 @@ private:
         const auto parentKey = selectedFolderKey;
         const auto newKey = parentKey.isEmpty() ? name
                                                 : parentKey + "/" + name;
+
+        if (validateFolderName != nullptr)
+        {
+            const auto error = validateFolderName(newKey);
+
+            if (error.isNotEmpty())
+            {
+                message.setText(error, juce::dontSendNotification);
+                hasMessage = true;
+                message.setVisible(true);
+                resized();
+                repaint();
+                return;
+            }
+        }
 
         for (size_t i = 0; i < folderOptionsList.size(); ++i)
         {

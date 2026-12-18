@@ -1718,6 +1718,14 @@ public:
         repaint();
     }
 
+    // Inverse active state: filled accent with background text and no
+    // underline. Used by LATCH so its latched state stands out on the page.
+    void setInverseActive(bool shouldInvertWhenActive)
+    {
+        inverseActive = shouldInvertWhenActive;
+        repaint();
+    }
+
     // Always draw the label bold, independent of the toggle state (e.g. the
     // "FX:" entry that opens the master FX overlay).
     void setBoldText(bool shouldBeBold)
@@ -1749,8 +1757,15 @@ public:
     {
         const auto r = getLocalBounds();
         const bool on = getToggleState();
+        const bool inverseOn = on && inverseActive;
 
         juce::ignoreUnused(highlighted);
+
+        if (inverseOn)
+        {
+            g.setColour(accent);
+            g.fillRect(r);
+        }
 
         if (down)
         {
@@ -1782,7 +1797,7 @@ public:
 
         g.setFont(font);
 
-        if (flashing)
+        if (flashing || inverseOn)
             g.setColour(polytheme::background);
         else if (calmText && !on)
             g.setColour(polytheme::dimText);
@@ -1792,7 +1807,7 @@ public:
         g.drawFittedText(getButtonText(), r.reduced(2, 0),
                          juce::Justification::centred, 1, 0.7f);
 
-        if (on)
+        if (on && !inverseOn)
         {
             const float width =
                 juce::GlyphArrangement::getStringWidth(font, getButtonText());
@@ -1808,6 +1823,7 @@ private:
     bool drawsBox = true;
     bool calmText = false;
     bool boldText = false;
+    bool inverseActive = false;
 };
 
 // Panel frame shared by the modal overlays: solid background, 1px outline and
@@ -2086,7 +2102,7 @@ struct GuiSettingsTexts
     juce::String saturation  { "SATURATION" };
     juce::String hue         { "HUE" };
     juce::String followTextStyle { "FOLLOW TEXT STYLING" };
-    juce::String themeHint   { "Theme adjustments are saved separately from the presets." };
+    juce::String themeHint   { "Theme adjustments are saved separately." };
     juce::String loadTheme   { "Load Theme" };
     juce::String saveTheme   { "Save Theme" };
     juce::String reset       { "Reset Theme" };

@@ -38,7 +38,7 @@ public:
         return compSoloMode.load(std::memory_order_relaxed);
     }
 
-    // Temporary mono monitoring for the compressor output: folds the stage
+    // Temporary mono monitoring for the master FX output: folds the chain
     // output to mono so mono compatibility can be checked in place. Runtime-
     // only; not stored in presets or host state.
     void setCompressorMonoMonitoring(bool enabled) noexcept
@@ -167,6 +167,8 @@ private:
     void processAmp(juce::AudioBuffer<float>& buffer, int numSamples);
     void processIr(juce::AudioBuffer<float>& buffer, int numSamples, bool enabled);
     void processCompressor(juce::AudioBuffer<float>& buffer, int numSamples);
+    void applyCompressorMonoMonitoring(juce::AudioBuffer<float>& buffer,
+                                       int numSamples);
     void processTape(juce::AudioBuffer<float>& buffer, int numSamples,
                      bool enabled);
 

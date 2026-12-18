@@ -91,7 +91,7 @@ inline constexpr int curveVerticalTrim = 14;
 namespace masterFx
 {
 inline constexpr int panelW = 984;
-inline constexpr int panelH = 590;
+inline constexpr int panelH = 548;
 inline constexpr int pad = 24;
 inline constexpr int colW = 92;
 inline constexpr int groupGap = 20;

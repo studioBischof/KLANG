@@ -320,7 +320,7 @@ public:
         setupCompLink(state);
 
         // Mono check under Link: runtime-only monitoring that folds the
-        // compressor stage output to mono.
+        // master FX chain output to mono.
         panel.addAndMakeVisible(compMonoButton);
         compMonoButton.onClick = [this] { toggleCompMono(); };
 
@@ -338,7 +338,7 @@ public:
             "processing.");
         hoverTips.addAnchor(
             &compMonoButton,
-            "Mono check: fold the compressor output to mono (monitoring only, "
+            "Mono check: fold the master FX output to mono (monitoring only, "
             "not saved).");
 
         setupCompMode(state);
@@ -626,7 +626,9 @@ public:
         if (flutterDivision != nullptr)
             flutterDivision->setBounds(pad + 460, pad + 434, 92, 54);
 
-        closeButton.setBounds(pad + 836, pad + 514, 100, 28);
+        // Bottom-aligned with the Tape frame so the panel needs no empty band
+        // underneath (panelH ends one pad below the Tape frame).
+        closeButton.setBounds(pad + 836, pad + 472, 100, 28);
     }
 
     void mouseDown(const juce::MouseEvent& e) override
@@ -1136,9 +1138,9 @@ private:
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>>
         toggleAttachments;
 
-    MacroSixPushButton irToggle{ "Er" };
-    MacroSixPushButton compToggle{ "Comp" };
-    MacroSixPushButton tapeToggle{ "Tape" };
+    MacroSixPushButton irToggle{ "ER" };
+    MacroSixPushButton compToggle{ "COMP" };
+    MacroSixPushButton tapeToggle{ "TAPE" };
     MacroSixPushButton compModeStereo{ "Stereo" };
     MacroSixPushButton compModeMs{ "M/S" };
     MacroSixPushButton compLinkButton{ "Link" };

@@ -60,9 +60,10 @@ Kompressor weggenommen hat.
   nicht im Preset gespeichert.
 - **Link** (nur M/S) koppelt nur die Reglerbewegungen (gleiches Delta, Offset
   bleibt); die Detektoren/Gains bleiben unabhängig. Kein Dynamics-Link.
-- **Mono** (unter Link) faltet das Kompressor-Ausgangssignal zur Mono-Kontrolle
-  auf Mono; reines Monitoring, nicht im Preset gespeichert, in beiden Modi
-  nutzbar. Side Solo + Mono ergibt erwartungsgemäß Stille.
+- **Mono** (unter Link) faltet das Ausgangssignal der Master-FX-Kette zur
+  Mono-Kontrolle auf Mono; reines Monitoring, nicht im Preset gespeichert, in
+  beiden Modi nutzbar (auch bei umgangenem Kompressor). Side Solo + Mono ergibt
+  erwartungsgemäß Stille.
 - **COMP** im Overlay/der Titelzeile schaltet die Stufe, **Master FX** die
   ganze Kette.
 - Wertebereiche und Grenzen stehen in `MasterFx.cpp`; das Manual nennt

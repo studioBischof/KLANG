@@ -1,18 +1,65 @@
 # Changelog
 
+## 1.5.7 - 2026-12-18
+
+### Features
+
+- **Internal unison voice spread:** **Pan Spread** and **Detune** now also
+  spread the internal sources of Braids `//x3`, `-_x3`, `/\x3`, `SIx3`,
+  `uuuu`, `WTx4` and Plaits `Chords` and `Swarm` around each synth voice's
+  pan position. With Pan Spread at `0` the mono filter path and the previous
+  sound stay unchanged; with spread active those models use the stereo
+  filter path, including paraphonic mode. The Unison caption shows the
+  effective source count (e.g. `UNISON 2x3=6`), the model descriptions place
+  `Uses KLANG unison stack.` on the second line, and
+  `--check-internal-spread` verifies the behaviour.
+- **Compressor Stereo / M-S modes:** the Master FX Chain compressor now has
+  a vertical **Stereo / M/S** toggle between the MID and SIDE columns. Stereo
+  (new default) runs one linked L/R detector with one shared gain for both
+  channels, keeping the stereo width stable while changing the level. M/S
+  keeps the independent Mid and Side dynamics for creative width processing.
+  Side controls, Solo monitoring and **Link** are available in M/S only;
+  **Link** is a control link only (no dynamics link), and its tooltip says so.
+  Existing presets without the new `compMode` parameter load as M/S so they
+  keep their original sound; `Init.xml` now sets Stereo.
+- **Mono compatibility check:** the runtime-only **Mono** button below Link
+  folds the final Master FX chain output to mono, so it also works while the
+  compressor stage is bypassed and no later stage can widen the signal again.
+  Side Solo plus Mono cancels to silence as expected.
+- **Save / Save As dialog persistence:** closing the plugin window while Save
+  or Save As is open preserves the dialog through editor destruction and
+  reopening, including mode, target preset, folder, name, description,
+  validation message, **New...** entry, focus and caret position.
+- **Master FX / title-bar button refinements:** overlay stage buttons are
+  labelled **ER**, **COMP**, **TAPE**; **LATCH** and **KILL** are uppercase on
+  the main page; **LATCH** uses the inverse accent fill without underline
+  when active (the only inverse button) so its latched state stands out. The
+  Master FX overlay is compacted to 984 x 548 px with the Close button aligned
+  to the Tape frame bottom, removing the empty band below.
+- **Filter stepper order:** the **<** / **>** buttons beside the filter
+  dropdown now follow the two-column browser order (root filters first, then
+  folders and their alphabetically sorted entries) instead of raw parameter
+  indices, so stepping stays within each filter family's folder list.
+
+### Fixes
+
+- **Tutorial path protection:** the `Presets/Tutorial` folder and its
+  subfolders are no longer offered as Save As destinations, cannot be created
+  via **New...**, and no preset can be saved into that path; existing tutorial
+  presets refuse overwrites. Tutorial presets and the Tutorial folder cannot
+  be deleted from the preset browser (their menu actions are disabled and the
+  underlying operations are guarded), and the Tutorial folder cannot be
+  renamed.
+- **Theme options hint:** the settings overlay now reads
+  `Theme adjustments are saved separately.` instead of the longer wording.
+- Updated the manual and M/S compressor reference for the Mono check on the
+  final output, tutorial folder protection, dialog persistence and the new
+  button labels.
+
 ## 1.5.6 - 2026-12-18
 
 ### Features
 
-- **Compressor Stereo / M/S modes:** the Master FX Chain compressor now has a
-  vertical **Stereo / M/S** toggle between the MID and SIDE columns. Stereo
-  (new default) runs one linked L/R detector with one shared gain for both
-  channels - a normal stereo compressor with stable stereo width - and greys
-  out the Side controls and M/S Solo buttons. M/S keeps the independent
-  Mid/Side dynamics for creative width processing. A new runtime-only **Mono**
-  button below Link folds the compressor output to mono for compatibility
-  checks. Existing presets without the new `compMode` parameter load as M/S so
-  they keep their sound; `Init.xml` now sets Stereo.
 - **Compressor Mid/Side Link:** a new **Link** button between the MID and
   SIDE columns of the Master FX Chain compressor couples the two control
   pairs (threshold, ratio, attack, release, makeup) for local editing.
@@ -20,10 +67,8 @@
   the current offset; range limits stop both knobs together so the offset
   stays intact up to the edge. Link is UI-only: enabling it changes no
   parameter values, host automation and preset loads stay per-parameter, and
-  the state is runtime-only (not stored in presets). Its tooltip now clarifies
-  that it links controls only, not the audio detectors, and the button is
-  available in M/S mode only. The Master FX overlay
-  grew from 920 to 984 px to place the centre controls between the halves.
+  the state is runtime-only (not stored in presets). The Master FX overlay
+  grew from 920 to 984 px to place the button centred between the halves.
 - **Consistent Master FX button style:** all Master FX overlay buttons now
   signal their active state with an underline instead of an inverted fill
   (Mid Solo / Side Solo no longer fill with accent), and button labels use

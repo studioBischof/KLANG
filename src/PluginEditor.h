@@ -165,6 +165,8 @@ private:
     juce::File presetFolderFor(const juce::String& folderKey) const;
     juce::String presetFolderKey(const juce::File& folder) const;
     juce::String presetFolderKeyFor(const juce::File& file) const;
+    bool isTutorialPresetFolder(const juce::File& folder) const;
+    bool isTutorialPresetLocation(const juce::File& file) const;
     std::vector<PresetFolderOption> collectPresetFolderOptions() const;
     void collectPresetFolders(const juce::File& folder,
                               const juce::String& key,
@@ -204,7 +206,10 @@ private:
     void writePreset(const juce::File& file, const juce::String& description,
                      bool detachTutorial = false);
     void updatePresetSaveButtonState();
-    void showSavePresetDialog(bool saveAs);
+    void showSavePresetDialog(bool saveAs, bool restoringFromState = false);
+    void persistSaveDialogState();
+    void clearSaveDialogState();
+    void restoreSaveDialogFromState();
     juce::String readPresetDescription(const juce::File& file) const;
     void showPresetContextMenu(int presetId, juce::Point<int> screenPosition);
     void showRenamePresetDialog(const juce::File& file);
@@ -326,8 +331,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> glideAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         glideAlwaysAttachment;
-    MacroSixPushButton latchButton{ "Latch" };
-    MacroSixPushButton killButton{ "Kill" };
+    MacroSixPushButton latchButton{ "LATCH" };
+    MacroSixPushButton killButton{ "KILL" };
     // Master FX chain section in the title bar, left to right as in the
     // mockup: [bar] ER (mix) > Comp > Tape ... . The bar is the master
     // bypass in the mod-slot switch style, the "..." button opens the
@@ -473,4 +478,8 @@ private:
 
     int lastModel = -1;
     juce::String lastUnisonCaption;
+    // Save / Save As dialog persistence: 0 none, 1 Save, 2 Save As.
+    int activeSaveDialogMode = 0;
+    juce::String activeSaveDialogTargetKey;
+    juce::String lastSaveDialogSignature;
 };
