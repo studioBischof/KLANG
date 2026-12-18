@@ -180,7 +180,9 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 - Migrated from the legacy products with `tools/migrate-presets.ps1`:
   Plaits shape `+47`, Braids timbre `2x−1`, `noise` → `noiseLevel`/`noiseTilt`,
   mod destination indices remapped to the unified table.
-- Presets store the raw parameter values; the model order is append-only.
+- Presets store the raw parameter values; the model order follows the
+  grouped catalog order (originals, Plaits v1.2, then Plaits Palette models
+  by source project, then the appended String (stereo) model).
 
 ## Documentation
 

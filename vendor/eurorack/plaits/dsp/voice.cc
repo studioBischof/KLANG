@@ -80,24 +80,24 @@ void Voice::Init(BufferAllocator* allocator) {
   engines_.RegisterInstance(&phase_flock_engine_, false, 0.467f, 0.467f);
   engines_.RegisterInstance(&rulefield_engine_, false, 1.0f, 1.0f);
   engines_.RegisterInstance(&spectral_spiral_engine_, false, 0.891f, 0.891f);
-  engines_.RegisterInstance(&bytebeat_engine_, false, -0.653f, -0.653f);
-  engines_.RegisterInstance(&diatonic_chord_engine_, false, -1.213f, -1.213f);
-  engines_.RegisterInstance(&scale_stack_engine_, false, -1.148f, -1.148f);
-  engines_.RegisterInstance(&wavetable_chord_engine_, false, -0.65f, -0.65f);
-  engines_.RegisterInstance(&wavetable_scale_stack_engine_, false, -0.6f, -0.6f);
   engines_.RegisterInstance(&shakers_engine_, true, 1.0f, 1.0f);
   engines_.RegisterInstance(&brass_engine_, false, -2.087f, 1.67f);
   engines_.RegisterInstance(&helix_engine_, false, 0.8f, 0.8f);
   engines_.RegisterInstance(&skins_engine_, true, 1.438f, 1.438f);
   engines_.RegisterInstance(&circuit_zaps_engine_, true, 0.88f, 0.88f);
   engines_.RegisterInstance(&metalwork_engine_, true, 2.545f, 2.545f);
+  engines_.RegisterInstance(&bytebeat_engine_, false, -0.653f, -0.653f);
+  engines_.RegisterInstance(&diatonic_chord_engine_, false, -1.213f, -1.213f);
+  engines_.RegisterInstance(&scale_stack_engine_, false, -1.148f, -1.148f);
+  engines_.RegisterInstance(&wavetable_chord_engine_, false, -0.65f, -0.65f);
+  engines_.RegisterInstance(&wavetable_scale_stack_engine_, false, -0.6f, -0.6f);
   engines_.RegisterInstance(&clap_engine_, true, 1.062f, 1.062f);
   engines_.RegisterInstance(&analog_percussion_engine_, true, 1.013f, 1.013f);
   engines_.RegisterInstance(&freshets_formant_engine_, false, 1.4f, 0.856f);
+  engines_.RegisterInstance(&acid_engine_, false, 0.631f, 0.631f);
   engines_.RegisterInstance(&bubbletime_engine_, false, 0.8f, 1.0f);
   engines_.RegisterInstance(&zxphase48k_engine_, false, 0.8f, 0.8f);
   engines_.RegisterInstance(&zxpulse48k_engine_, false, 1.824f, 1.824f);
-  engines_.RegisterInstance(&acid_engine_, false, 0.631f, 0.631f);
   engines_.RegisterInstance(&chords_supersaw_engine_, false, 0.983f, 0.983f);
   
   for (int i = 0; i < engines_.size(); ++i) {

@@ -51,6 +51,15 @@ inline juce::String formatValue(const juce::String& id, float value,
     if (id == "bendRange")
         return withUnit(fixed(value, 0), "st");
 
+    if (id == "oscTrim")
+    {
+        if (std::abs(value) < 0.05f)
+            return juce::String("0 dB");
+
+        return (value > 0.0f ? juce::String("+") : juce::String())
+               + withUnit(fixed(value, 1), "dB");
+    }
+
     if (id == "cutoff")
         return withUnit(fixed(value, 0), "Hz");
 

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS preset="LFO_Plucks.xml">
-  <PARAM id="shape" value="2"/>
+  <PARAM id="shape" value="2" modelId="braids/dephased-saw"/>
   <PARAM id="timbre" value="-1"/>
   <PARAM id="color" value="0.475"/>
   <PARAM id="cutoff" value="283.2943115234375"/>

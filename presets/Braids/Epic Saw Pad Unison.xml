@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS preset="Epic Saw Pad Unison.xml">
-  <PARAM id="shape" value="9"/>
+  <PARAM id="shape" value="9" modelId="braids/saw-x3"/>
   <PARAM id="timbre" value="0.66200006008148193"/>
   <PARAM id="color" value="0.24800001084804529"/>
   <PARAM id="cutoff" value="83.944198307126186"/>

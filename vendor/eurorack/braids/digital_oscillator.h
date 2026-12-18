@@ -33,6 +33,7 @@
 
 #include "braids/excitation.h"
 #include "braids/svf.h"
+#include "braids/dsp/vocalist.h"
 
 #include <cstring>
 
@@ -97,7 +98,11 @@ enum DigitalOscillatorShape {
 
   OSC_SHAPE_DIGITAL_MODULATION,
 
-  OSC_SHAPE_QUESTION_MARK_LAST
+  OSC_SHAPE_QUESTION_MARK_LAST,
+
+  // SAM speech models (word banks 1 and 2), see braids/dsp/.
+  OSC_SHAPE_SAM1,
+  OSC_SHAPE_SAM2
 };
 
 struct ResoSquareState {
@@ -340,6 +345,7 @@ class DigitalOscillator {
   void RenderSnare(const uint8_t*, int16_t*, size_t);
   void RenderCymbal(const uint8_t*, int16_t*, size_t);
   void RenderQuestionMark(const uint8_t*, int16_t*, size_t);
+  void RenderVocalist(const uint8_t*, int16_t*, size_t);
   
   // void RenderYourAlgo(const uint8_t*, int16_t*, size_t);
   
@@ -388,6 +394,9 @@ class DigitalOscillator {
       int8_t bore[kWGFBoreLength];
     } fluted;
   } delay_lines_;
+
+  VocalistState vocalist_state_;
+  Vocalist vocalist_;
   
   static RenderFn fn_table_[];
   

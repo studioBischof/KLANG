@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMETERS preset="Plaits/Feenstaub.xml" uiLastPlaitsModel="51" modMatrixOrder="14"
+<PARAMETERS preset="Plaits/Feenstaub.xml" uiLastPlaitsModel="53" modMatrixOrder="14"
             levelPercentOrder="2" ladderOrder="2" lfoShapeOrder="2" lfoDivisionOrder="2"
             envModeOrder="3" oscTriggerOrder="2" filterTypeOrder="2" harmonicsOrder="2"
             timbreOrder="2" bipolarDefaultsFixed="2" irMixOrder="2" monitorOn="1"
@@ -48,7 +48,7 @@
   <PARAM id="obxd4Subtype" value="3"/>
   <PARAM id="resonance" value="0"/>
   <PARAM id="scopePost" value="0"/>
-  <PARAM id="shape" value="51"/>
+  <PARAM id="shape" value="53" modelId="plaits/harmonic"/>
   <PARAM id="spread" value="0"/>
   <PARAM id="stealMode" value="1"/>
   <PARAM id="timbre" value="-0.61699998378753662"/>

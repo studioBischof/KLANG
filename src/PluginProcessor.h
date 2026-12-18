@@ -396,6 +396,16 @@ public:
     }
 
     bool hasHostStateRestored() const noexcept { return hostStateRestored; }
+
+    // Incremented whenever a full state is applied (host restore, preset
+    // load, undo/redo of a preset step). Editors use it to distinguish an
+    // external state restore from a local model switch when reconciling the
+    // per-model oscTrim defaults.
+    juce::uint32 getStateLoadGeneration() const noexcept
+    {
+        return stateLoadGeneration.load(std::memory_order_relaxed);
+    }
+
     void clearDefaultPresetLoaded() noexcept { defaultPresetLoaded = false; }
 
     void killLatchedNotes() noexcept
@@ -475,6 +485,7 @@ public:
 
     bool defaultPresetLoaded = false;
     bool hostStateRestored = false;
+    std::atomic<juce::uint32> stateLoadGeneration { 0 };
 
 private:
     static constexpr int kMaxVoices = 24;
@@ -1099,6 +1110,7 @@ private:
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gainSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> driveGainSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> oscTrimSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> presetFadeSmooth;
 
     // Filter type/compensation switches fade the output out, apply the new
@@ -1229,6 +1241,7 @@ private:
         std::atomic<float>* p_noiseLevel = nullptr;
         std::atomic<float>* p_noiseTilt = nullptr;
         std::atomic<float>* p_auxOscLevel = nullptr;
+        std::atomic<float>* p_oscTrim = nullptr;
         std::atomic<float>* p_obxd2Subtype = nullptr;
         std::atomic<float>* p_obxd4Subtype = nullptr;
         std::atomic<float>* p_oscTrigger = nullptr;

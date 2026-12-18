@@ -410,7 +410,9 @@ public:
 
         centreValueLabel.setJustificationType(juce::Justification::centred);
         centreValueLabel.setFont(juce::Font(
-            klangfont::options(designtokens::typography::valueCompact,
+            klangfont::options(paramID == "oscTrim"
+                                   ? designtokens::typography::small
+                                   : designtokens::typography::valueCompact,
                               juce::Font::bold)));
         centreValueLabel.setColour(juce::Label::textColourId, text);
         centreValueLabel.setInterceptsMouseClicks(false, false);
@@ -446,6 +448,17 @@ public:
             slider.textFromValueFunction = [](double value)
             {
                 return juce::String(juce::roundToInt(value));
+            };
+        }
+        else if (paramID == "oscTrim")
+        {
+            slider.textFromValueFunction = [](double value)
+            {
+                if (std::abs(value) < 0.05)
+                    return juce::String("0 dB");
+
+                return juce::String(value > 0.0 ? "+" : "")
+                       + juce::String(value, 1) + " dB";
             };
         }
 
@@ -493,6 +506,7 @@ public:
         centreValueWhenNonZero = paramID == "tuning" || paramID == "fineTuning"
                                  || paramID == "bendRange";
         setCentreValueVisible(paramID == "voiceCount" || paramID == "unison"
+                              || paramID == "oscTrim"
                               || centreValueWhenNonZero);
         slider.onRightMouse = [this](bool down)
         {
@@ -3267,6 +3281,17 @@ public:
             line.setVisible(false);
         }
 
+        for (auto& line : creditLinesRight)
+        {
+            line.setFont(juce::Font(klangfont::options(
+                designtokens::typography::valueCompact)));
+            line.setColour(juce::Label::textColourId, dimText);
+            line.setJustificationType(juce::Justification::centredLeft);
+            line.setInterceptsMouseClicks(false, false);
+            panel.addAndMakeVisible(line);
+            line.setVisible(false);
+        }
+
         darkButton.onClick = [this]
         {
             hideHighlightPicker();
@@ -3421,11 +3446,14 @@ public:
 
     // Optional open-source credits, shown as a section below the project link.
     // Pass an empty list to keep the section hidden (default for polyPlaits).
+    // With second-column lines the credits are laid out in two columns so
+    // the block does not grow further downwards.
     void setOpenSourceCredits(const juce::String& heading,
-                              const juce::StringArray& lines)
+                              const juce::StringArray& lines,
+                              const juce::StringArray& secondColumnLines = juce::StringArray())
     {
         creditsTitle.setText(heading, juce::dontSendNotification);
-        creditsTitle.setVisible(lines.size() > 0);
+        creditsTitle.setVisible(lines.size() > 0 || secondColumnLines.size() > 0);
 
         creditLineCount = juce::jmin((int)creditLines.size(), lines.size());
 
@@ -3437,7 +3465,19 @@ public:
             creditLines[(size_t)i].setVisible(used);
         }
 
-        creditsVisible = creditLineCount > 0;
+        creditLineCountRight =
+            juce::jmin((int)creditLinesRight.size(), secondColumnLines.size());
+
+        for (int i = 0; i < (int)creditLinesRight.size(); ++i)
+        {
+            const bool used = i < creditLineCountRight;
+            creditLinesRight[(size_t)i].setText(
+                used ? secondColumnLines[i] : juce::String(),
+                juce::dontSendNotification);
+            creditLinesRight[(size_t)i].setVisible(used);
+        }
+
+        creditsVisible = creditLineCount > 0 || creditLineCountRight > 0;
         resized();
     }
 
@@ -3489,6 +3529,9 @@ public:
         for (auto& line : creditLines)
             line.setColour(juce::Label::textColourId, dimText);
 
+        for (auto& line : creditLinesRight)
+            line.setColour(juce::Label::textColourId, dimText);
+
         repaint();
     }
 
@@ -3511,12 +3554,11 @@ public:
         constexpr float virtWidth = 660.0f;
         constexpr int creditLineHeight = 15;
         constexpr int creditLineGap = 2;
+        const int creditRows = juce::jmax(creditLineCount, creditLineCountRight);
         const int creditsHeight =
             creditsVisible
-                ? 14 + 6 + creditLineCount * creditLineHeight
-                      + (creditLineCount > 0
-                             ? (creditLineCount - 1) * creditLineGap
-                             : 0)
+                ? 14 + 6 + creditRows * creditLineHeight
+                      + (creditRows > 0 ? (creditRows - 1) * creditLineGap : 0)
                 : 0;
         const float virtHeight =
             creditsVisible ? (float)(558 + creditsHeight) : 550.0f;
@@ -3721,13 +3763,48 @@ public:
             creditsTitle.setBounds(creditsBlock.removeFromTop(14));
             creditsBlock.removeFromTop(6);
 
-            for (int i = 0; i < creditLineCount; ++i)
+            if (creditLineCountRight > 0)
             {
-                creditLines[(size_t)i].setBounds(
-                    creditsBlock.removeFromTop(creditLineHeight));
+                // Two columns: each column carries its own lines, rows are
+                // aligned across the columns. The left column is narrower
+                // than half the block (the credit lines are short), which
+                // keeps the columns close together and leaves clear space
+                // before the Close button at the bottom right.
+                constexpr int columnGap = 12;
+                const int leftWidth =
+                    (creditsBlock.getWidth() - columnGap) * 40 / 100;
+                auto leftColumn = creditsBlock.removeFromLeft(leftWidth);
+                creditsBlock.removeFromLeft(columnGap);
+                auto rightColumn = creditsBlock;
 
-                if (i + 1 < creditLineCount)
-                    creditsBlock.removeFromTop(creditLineGap);
+                for (int i = 0; i < creditLineCount; ++i)
+                {
+                    creditLines[(size_t)i].setBounds(
+                        leftColumn.removeFromTop(creditLineHeight));
+
+                    if (i + 1 < creditLineCount)
+                        leftColumn.removeFromTop(creditLineGap);
+                }
+
+                for (int i = 0; i < creditLineCountRight; ++i)
+                {
+                    creditLinesRight[(size_t)i].setBounds(
+                        rightColumn.removeFromTop(creditLineHeight));
+
+                    if (i + 1 < creditLineCountRight)
+                        rightColumn.removeFromTop(creditLineGap);
+                }
+            }
+            else
+            {
+                for (int i = 0; i < creditLineCount; ++i)
+                {
+                    creditLines[(size_t)i].setBounds(
+                        creditsBlock.removeFromTop(creditLineHeight));
+
+                    if (i + 1 < creditLineCount)
+                        creditsBlock.removeFromTop(creditLineGap);
+                }
             }
 
             closeButton.setBounds(body.getRight() - 120, creditsBottom - 30, 120,
@@ -3996,8 +4073,10 @@ private:
     juce::String linkUrl;
     juce::Label creditsTitle;
     std::array<juce::Label, 6> creditLines;
+    std::array<juce::Label, 6> creditLinesRight;
     bool creditsVisible = false;
     int creditLineCount = 0;
+    int creditLineCountRight = 0;
     bool adjustingStyle = false;
     bool textStylePending = false;
     bool backdropColorPending = false;

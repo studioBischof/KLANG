@@ -42,7 +42,7 @@
   <PARAM id="obxd4Subtype" value="3"/>
   <PARAM id="resonance" value="0"/>
   <PARAM id="scopePost" value="0"/>
-  <PARAM id="shape" value="57"/>
+  <PARAM id="shape" value="59" modelId="plaits/particle"/>
   <PARAM id="spread" value="0"/>
   <PARAM id="stealMode" value="1"/>
   <PARAM id="timbre" value="0.16700005531311041"/>

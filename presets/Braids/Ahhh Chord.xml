@@ -7,7 +7,7 @@
             monitorCurve0="0.0" monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0"
             monitorScan1="12.0" monitorGlow1="29.0" monitorCurve2="0.0" monitorScan2="4.0"
             monitorGlow2="0.0" monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0"
-            uiLastBraidsModel="40" uiLastPlaitsModel="47" description="Gives a nice Ahhh sound C2 upwards">
+            uiLastBraidsModel="40" uiLastPlaitsModel="49" description="Gives a nice Ahhh sound C2 upwards">
   <PARAM id="ampAttack" value="0.179999977350235"/>
   <PARAM id="ampDecay" value="1.025562286376953"/>
   <PARAM id="ampRelease" value="2.360672235488892"/>
@@ -49,7 +49,7 @@
   <PARAM id="obxd4Subtype" value="3.0"/>
   <PARAM id="resonance" value="0.0"/>
   <PARAM id="scopePost" value="0.0"/>
-  <PARAM id="shape" value="40.0"/>
+  <PARAM id="shape" value="40.0" modelId="braids/wtx4"/>
   <PARAM id="spread" value="0.5"/>
   <PARAM id="stealMode" value="1.0"/>
   <PARAM id="timbre" value="0.1600000858306885"/>

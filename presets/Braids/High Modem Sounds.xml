@@ -49,7 +49,7 @@
   <PARAM id="obxd4Subtype" value="3"/>
   <PARAM id="resonance" value="0"/>
   <PARAM id="scopePost" value="0"/>
-  <PARAM id="shape" value="46"/>
+  <PARAM id="shape" value="46" modelId="braids/qpsk"/>
   <PARAM id="spread" value="0"/>
   <PARAM id="stealMode" value="1"/>
   <PARAM id="timbre" value="0.55800008773803711"/>

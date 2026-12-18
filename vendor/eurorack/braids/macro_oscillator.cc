@@ -526,8 +526,15 @@ void MacroOscillator::RenderDigital(
     size_t size) {
   digital_oscillator_.set_parameters(parameter_[0], parameter_[1]);
   digital_oscillator_.set_pitch(pitch_);
-  digital_oscillator_.set_shape(static_cast<DigitalOscillatorShape>(
-      shape_ - MACRO_OSC_SHAPE_TRIPLE_RING_MOD));
+
+  if (shape_ == MACRO_OSC_SHAPE_SAM1)
+    digital_oscillator_.set_shape(OSC_SHAPE_SAM1);
+  else if (shape_ == MACRO_OSC_SHAPE_SAM2)
+    digital_oscillator_.set_shape(OSC_SHAPE_SAM2);
+  else
+    digital_oscillator_.set_shape(static_cast<DigitalOscillatorShape>(
+        shape_ - MACRO_OSC_SHAPE_TRIPLE_RING_MOD));
+
   digital_oscillator_.Render(sync, buffer, size);
 }
 
@@ -595,8 +602,9 @@ MacroOscillator::RenderFn MacroOscillator::fn_table_[] = {
   &MacroOscillator::RenderDigital,
   &MacroOscillator::RenderDigital,
   &MacroOscillator::RenderDigital,
-  &MacroOscillator::RenderDigital,
-  // &MacroOscillator::RenderDigital
+  &MacroOscillator::RenderDigital, // SAM1
+  &MacroOscillator::RenderDigital, // SAM2
+  &MacroOscillator::RenderDigital // QUESTION_MARK placeholder
 };
 
 }  // namespace braids

@@ -291,6 +291,10 @@ public:
         {
             button.setDrawsBox(false);
             button.setCalmText(true);
+            // The active mode is marked by an inverse fill instead of an
+            // underline: the Stereo/M/S choice steers the whole compressor
+            // routing, so it should stand out at a glance.
+            button.setInverseActive(true);
             button.setClickingTogglesState(false);
             panel.addAndMakeVisible(button);
             button.onClick = [this, mode]

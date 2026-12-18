@@ -7,7 +7,7 @@
             ladderOrder="2" lfoShapeOrder="2" envModeOrder="3" oscTriggerOrder="2"
             filterTypeOrder="2" harmonicsOrder="2" timbreOrder="2" bipolarDefaultsFixed="2"
             irMixOrder="2">
-  <PARAM id="shape" value="3"/>
+  <PARAM id="shape" value="3" modelId="braids/fold"/>
   <PARAM id="timbre" value="0.0"/>
   <PARAM id="color" value="0.385"/>
   <PARAM id="cutoff" value="506.98977661132813"/>

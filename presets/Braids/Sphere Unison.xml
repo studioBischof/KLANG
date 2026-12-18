@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS preset="Sphere Unison.xml">
-  <PARAM id="shape" value="15"/>
+  <PARAM id="shape" value="15" modelId="braids/saw-comb"/>
   <PARAM id="timbre" value="0.43999999999999995"/>
   <PARAM id="color" value="1"/>
   <PARAM id="cutoff" value="125.4509353637695"/>

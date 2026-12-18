@@ -97,6 +97,10 @@ add_library(braids_dsp STATIC
     vendor/eurorack/braids/digital_oscillator.cc
     vendor/eurorack/braids/macro_oscillator.cc
     vendor/eurorack/braids/resources.cc
+    vendor/eurorack/braids/dsp/rendertabs.cc
+    vendor/eurorack/braids/dsp/sam.cc
+    vendor/eurorack/braids/dsp/vocalist.cc
+    vendor/eurorack/braids/dsp/wordlist.cc
     vendor/eurorack/stmlib/utils/random.cc
 )
 

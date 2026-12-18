@@ -1235,6 +1235,7 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
 {
     cacheParameterPointers();
     gainSmooth.setCurrentAndTargetValue(0.0f);
+    oscTrimSmooth.setCurrentAndTargetValue(1.0f);
 
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
     const auto clapHash = [](const char* id)
@@ -1383,6 +1384,7 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_noiseLevel = apvts.getRawParameterValue("noiseLevel");
     cachedParam.p_noiseTilt = apvts.getRawParameterValue("noiseTilt");
     cachedParam.p_auxOscLevel = apvts.getRawParameterValue("auxOscLevel");
+    cachedParam.p_oscTrim = apvts.getRawParameterValue("oscTrim");
     cachedParam.p_obxd2Subtype = apvts.getRawParameterValue("obxd2Subtype");
     cachedParam.p_obxd4Subtype = apvts.getRawParameterValue("obxd4Subtype");
     cachedParam.p_oscTrigger = apvts.getRawParameterValue("oscTrigger");
@@ -1520,6 +1522,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"auxOscLevel", 1}, "Aux Oscillator",
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
+
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"oscTrim", 1}, "Osc Trim",
+        juce::NormalisableRange<float>(-12.0f, 12.0f, 0.1f), 0.0f));
 
     layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"tuning", 1}, "Tuning",
@@ -2181,6 +2187,8 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     gainSmooth.reset(sampleRate, 0.02);
     driveGainSmooth.reset(sampleRate, 0.02);
     driveGainSmooth.setCurrentAndTargetValue(1.0f);
+    oscTrimSmooth.reset(sampleRate, 0.02);
+    oscTrimSmooth.setCurrentAndTargetValue(1.0f);
     pitchBend = 0.0f;
     pitchBendSmooth.reset(sampleRate, 0.01);
     pitchBendSmooth.setCurrentAndTargetValue(0.0f);
@@ -3452,6 +3460,11 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         juce::jlimit(0.0f, 1.0f,
             cachedParam.p_auxOscLevel != nullptr
                 ? cachedParam.p_auxOscLevel->load() : 0.0f);
+    const float oscTrimDb =
+        juce::jlimit(-12.0f, 12.0f,
+            cachedParam.p_oscTrim != nullptr
+                ? cachedParam.p_oscTrim->load() : 0.0f);
+    const float oscTrimGain = juce::Decibels::decibelsToGain(oscTrimDb);
     const int filterType =
         juce::jlimit(0, 15, (int)cachedParam.p_filterType->load());
 
@@ -4031,6 +4044,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     gainSmooth.setTargetValue(gain);
     driveGainSmooth.setTargetValue(driveGain);
+    oscTrimSmooth.setTargetValue(oscTrimGain);
     pitchBendSmooth.setTargetValue(pitchBend);
 
     const bool ampParamsChanged = aA != lastAmpAttack || aD != lastAmpDecay
@@ -6784,6 +6798,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             float paraInputRight = 0.0f;
 
             const float driveG = driveGainSmooth.getNextValue();
+            const float oscTrimG = oscTrimSmooth.getNextValue();
 
             if (filterPackCount == 0)
             {
@@ -6873,6 +6888,11 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                             sampleRight = sample;
                         }
                     }
+
+                    // Oscillator trim: after oscillator/NOISE/AUX are mixed,
+                    // before the filter (both mono and stereo voices).
+                    sample *= oscTrimG;
+                    sampleRight *= oscTrimG;
 
                     float scopeSample = stereo
                                             ? kMonoPanGain * (sample + sampleRight)
@@ -7070,6 +7090,11 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         sampleRight = sample;
                     }
                 }
+
+                // Oscillator trim: after oscillator/NOISE/AUX are mixed,
+                // before the filter (both mono and stereo voices).
+                sample *= oscTrimG;
+                sampleRight *= oscTrimG;
 
                 voiceEnv[(size_t)vi] = env;
                 voiceScopePre[(size_t)vi] = stereo
@@ -8095,6 +8120,27 @@ void MacroSixAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
     apvts.state.setProperty("bipolarDefaultsFixed", 2, nullptr);
     apvts.state.setProperty("irMixOrder", 2, nullptr);
 
+    // Keep the stable model id next to the numeric shape value in host states
+    // as well: after a model switch following a preset load, a stale modelId
+    // from that preset would otherwise resolve to the old model on restore.
+    for (int i = 0; i < apvts.state.getNumChildren(); ++i)
+    {
+        auto child = apvts.state.getChild(i);
+
+        if (child.hasType("PARAM")
+            && child.getProperty("id").toString() == "shape")
+        {
+            const int modelIndex = modelcatalog::clampIndex(
+                (int) (double) child.getProperty("value"));
+
+            if (const char* stableId = modelcatalog::at(modelIndex).stableId;
+                stableId != nullptr)
+                child.setProperty("modelId", juce::String(stableId), nullptr);
+
+            break;
+        }
+    }
+
     if (auto xml = apvts.state.createXml())
         copyXmlToBinary(*xml, destData);
 }
@@ -8108,6 +8154,49 @@ juce::ValueTree MacroSixAudioProcessor::prepareState(const juce::ValueTree& stat
     // that were added later. Fill those in with their defaults so loading an old
     // preset resets the new controls instead of keeping the previous values.
     auto merged = state.createCopy();
+
+    // Presets saved by newer versions carry a stable model id on the shape
+    // PARAM. Resolve it to the current master index; the numeric value remains
+    // the fallback for older presets and host states without modelId.
+    for (int i = 0; i < merged.getNumChildren(); ++i)
+    {
+        auto child = merged.getChild(i);
+
+        if (! child.hasType("PARAM")
+            || child.getProperty("id").toString() != "shape")
+            continue;
+
+        const auto modelId = child.getProperty("modelId").toString();
+
+        if (modelId.isNotEmpty())
+        {
+            const int resolved =
+                modelcatalog::indexOfStableId(modelId.toRawUTF8());
+
+            if (resolved >= 0)
+                child.setProperty("value", resolved, nullptr);
+        }
+
+        break;
+    }
+
+    // The oscTrim default is model-dependent: an old preset/state without
+    // oscTrim gets the calibrated trim of the loaded model, so its sound
+    // stays at the calibrated level without storing a value.
+    int shapeIndex = 0;
+
+    for (int i = 0; i < merged.getNumChildren(); ++i)
+    {
+        auto child = merged.getChild(i);
+
+        if (child.hasType("PARAM")
+            && child.getProperty("id").toString() == "shape")
+        {
+            shapeIndex = modelcatalog::clampIndex(
+                (int) (double) child.getProperty("value"));
+            break;
+        }
+    }
 
     for (auto* param : getParameters())
     {
@@ -8125,10 +8214,14 @@ juce::ValueTree MacroSixAudioProcessor::prepareState(const juce::ValueTree& stat
                 // made with independent Mid/Side dynamics. Keep their sound
                 // by defaulting a missing compMode to M/S (1), while fresh
                 // states use the Stereo default from the parameter layout.
-                const float defaultValue =
+                float defaultValue =
                     withId->paramID == "compMode"
                         ? 1.0f
                         : ranged->convertFrom0to1(ranged->getDefaultValue());
+
+                if (withId->paramID == "oscTrim")
+                    defaultValue = modelcatalog::modelTrimDb(shapeIndex);
+
                 child.setProperty("value", defaultValue, nullptr);
                 merged.appendChild(child, nullptr);
             }
@@ -8146,6 +8239,7 @@ void MacroSixAudioProcessor::loadState(const juce::ValueTree& state)
         return;
 
     apvts.replaceState(merged);
+    stateLoadGeneration.fetch_add(1, std::memory_order_relaxed);
 }
 
 namespace
@@ -8321,6 +8415,8 @@ void MacroSixAudioProcessor::applyStatePreservingUndoHistory(
         if (!found)
             current.appendChild(targetChild.createCopy(), nullptr);
     }
+
+    stateLoadGeneration.fetch_add(1, std::memory_order_relaxed);
 }
 
 void MacroSixAudioProcessor::loadPresetState(const juce::ValueTree& state,

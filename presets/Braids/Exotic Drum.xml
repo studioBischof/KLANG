@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS preset="Exotic Drum.xml">
-  <PARAM id="shape" value="10"/>
+  <PARAM id="shape" value="10" modelId="braids/square-x3"/>
   <PARAM id="timbre" value="0"/>
   <PARAM id="color" value="0.385"/>
   <PARAM id="cutoff" value="32.205177307128913"/>

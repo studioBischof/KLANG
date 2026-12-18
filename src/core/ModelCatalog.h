@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 // The two oscillator engines KLANG can host.
 enum class OscFamily
@@ -24,24 +25,43 @@ struct ModelInfo
     OscFamily family;
     const char* name;
     const char* description;
+    // Stable model identifier stored in presets ("braids/csaw",
+    // "plaits/string-stereo", ...). Never changes when menu ordering changes.
+    const char* stableId;
+    // Thematic model-menu section heading (uppercased in the menu).
+    const char* group;
+    // Position within the family's thematic display order (lower first).
+    int displayOrder;
     std::array<OscMacro, 3> macros;
 };
 
 namespace modelcatalog
 {
 
-constexpr int braidsCount = 47;
+constexpr int braidsCount = 49;
 constexpr int plaitsCount = 59;
 constexpr int count = braidsCount + plaitsCount;
 constexpr int plaitsBase = braidsCount;
 
-// The parameter is an AudioParameterChoice over all models in this order:
-// 0..46 Braids, 47..105 Plaits (16 original + 8 v1.2 + 34 Palette +
-// appended String (stereo)). Appending new models at the end keeps every
-// stored index valid.
+// The parameter is an AudioParameterChoice over all models in this
+// append-only master order: 0..48 Braids (47 original + SAM1/SAM2 appended
+// from Tom Burns' Braids Renaissance), 49..107 Plaits (16 original + 8 v1.2 +
+// 34 Palette + appended String (stereo) variant at index 58). The catalog
+// array order is the index order: the Voice engine registration, the
+// per-model tables in PlaitsEngine and ModelCatalog, and the manual follow
+// it. The thematic menu order is display-only (ModelInfo::group and
+// displayOrder; see displayOrder() below) and never renumbers presets.
 const ModelInfo& at(int index);
 
 int clampIndex(int index) noexcept;
+
+// Resolves a stable model identifier ("plaits/string-stereo", ...) to its
+// master index, or -1 when the identifier is unknown.
+int indexOfStableId(const char* stableId) noexcept;
+
+// Global master indices of one family in thematic display order (menu and
+// model step buttons).
+const std::vector<int>& displayOrder(OscFamily family);
 
 OscFamily familyOf(int index) noexcept;
 bool isPlaits(int index) noexcept;
@@ -51,6 +71,13 @@ int familyIndex(int index) noexcept;
 
 // Global parameter index for a model of one engine.
 int globalIndex(OscFamily family, int familyModel) noexcept;
+
+// Per-model level calibration in dB, indexed by the global master index
+// 0..107 (49 Braids + 59 Plaits). This is the calibrated default of the
+// oscTrim control for the model (the engine itself runs without per-model
+// gain trims); positive values lift quiet models, negative values attenuate
+// overly loud ones.
+float modelTrimDb(int index) noexcept;
 
 // True for Plaits models whose engine carries a fixed stereo image (String
 // Machine and the stereo-capable Plaits Palette engines). Those models render

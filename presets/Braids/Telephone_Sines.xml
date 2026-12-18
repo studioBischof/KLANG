@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS preset="Telephone_Sines.xml">
-  <PARAM id="shape" value="12"/>
+  <PARAM id="shape" value="12" modelId="braids/sine-x3"/>
   <PARAM id="timbre" value="0"/>
   <PARAM id="color" value="0.5"/>
   <PARAM id="cutoff" value="26.469882965087891"/>

@@ -2660,6 +2660,29 @@ void DigitalOscillator::RenderYourAlgo(
 }
 */
 
+void DigitalOscillator::RenderVocalist(
+    const uint8_t* sync,
+    int16_t* buffer,
+    size_t size) {
+  if (init_) {
+    std::memset(&vocalist_state_, 0, sizeof(vocalist_state_));
+    vocalist_.Init(&vocalist_state_);
+    init_ = false;
+  }
+
+  // Map the digital shape back to the SAM word bank (0 = SAM1, 1 = SAM2).
+  vocalist_.set_shape(static_cast<int>(shape_) - OSC_SHAPE_SAM1);
+  vocalist_.set_parameters(parameter_[0], parameter_[1]);
+  vocalist_.set_pitch(pitch_);
+
+  if (strike_) {
+    vocalist_.Strike();
+    strike_ = false;
+  }
+
+  vocalist_.Render(sync, buffer, size);
+}
+
 /* static */
 DigitalOscillator::RenderFn DigitalOscillator::fn_table_[] = {
   &DigitalOscillator::RenderTripleRingMod,
@@ -2698,7 +2721,9 @@ DigitalOscillator::RenderFn DigitalOscillator::fn_table_[] = {
   &DigitalOscillator::RenderDigitalModulation,
   // &DigitalOscillator::RenderYourAlgo,
 
-  &DigitalOscillator::RenderQuestionMark
+  &DigitalOscillator::RenderQuestionMark,
+  &DigitalOscillator::RenderVocalist, // OSC_SHAPE_SAM1
+  &DigitalOscillator::RenderVocalist  // OSC_SHAPE_SAM2
 };
 
 }  // namespace braids

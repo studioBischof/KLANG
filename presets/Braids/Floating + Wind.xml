@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS preset="Floating + Wind.xml">
-  <PARAM id="shape" value="12"/>
+  <PARAM id="shape" value="12" modelId="braids/sine-x3"/>
   <PARAM id="timbre" value="-0.069999999999999951"/>
   <PARAM id="color" value="1"/>
   <PARAM id="cutoff" value="64.344306945800781"/>

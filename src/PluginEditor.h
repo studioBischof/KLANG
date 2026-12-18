@@ -160,6 +160,11 @@ private:
     void loadControlTooltips();
     void installControlTooltipsTemplate();
     juce::String controlTooltipText(const juce::String& key) const;
+    juce::File openSourceCreditsFile() const;
+    void loadOpenSourceCredits();
+    void installOpenSourceCreditsTemplate(const juce::String& heading,
+                                          const juce::StringArray& left,
+                                          const juce::StringArray& right);
 
     juce::File presetDirectory() const;
     juce::File presetFolderFor(const juce::String& folderKey) const;
@@ -315,6 +320,20 @@ private:
     std::unique_ptr<MacroSixKnob> tuningKnob;
     std::unique_ptr<MacroSixKnob> fineTuningKnob;
     std::unique_ptr<MacroSixKnob> bendRangeKnob;
+    std::unique_ptr<MacroSixKnob> oscTrimKnob;
+    // Session memory for the oscTrim knob: calibrated per-model defaults plus
+    // the user's manual overrides for the running session. Model switches
+    // restore the remembered value; external state restores (preset/host)
+    // overwrite the memory with the stored trim.
+    std::array<float, modelcatalog::count> modelTrimMemory {};
+    juce::uint32 lastOscTrimStateGeneration = 0;
+    int oscTrimTrackedModel = -1;
+    float oscTrimTrackedValue = 0.0f;
+    bool applyingModelTrim = false;
+    int currentModelIndex() const;
+    void initOscTrimTracking();
+    void setOscTrimParameter(float trimDb);
+    void reconcileOscTrimTracking();
     int macroFamily = -1;
     void layoutMacroOscBody(juce::Rectangle<int> frame);
     void selectFamily(OscFamily family);

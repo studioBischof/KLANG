@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS preset="Chip Cymbals.xml">
-  <PARAM id="shape" value="43"/>
+  <PARAM id="shape" value="43" modelId="braids/clkn"/>
   <PARAM id="timbre" value="0.45400011539459229"/>
   <PARAM id="color" value="0.18500000238418579"/>
   <PARAM id="cutoff" value="20000"/>

@@ -143,27 +143,29 @@ polyui::BrowserFolderNode buildModelTree(OscFamily family)
 {
     polyui::BrowserFolderNode tree;
 
-    const int first = family == OscFamily::Braids ? 0 : modelcatalog::plaitsBase;
-    const int count = family == OscFamily::Braids ? modelcatalog::braidsCount
-                                                  : modelcatalog::plaitsCount;
+    juce::String previousGroup;
 
-    for (int i = 0; i < count; ++i)
+    // The thematic group headings replace the old source-project headings.
+    // The catalog master order stays append-only; only this display order is
+    // thematic, so the selected model id (master index) still matches.
+    for (int id : modelcatalog::displayOrder(family))
     {
-        const int id = first + i;
         const auto& info = modelcatalog::at(id);
 
         polyui::BrowserEntry entry;
         entry.name = info.name != nullptr ? info.name : "";
         entry.description = info.description != nullptr ? info.description : "";
         entry.id = id;
-        // Mark the boundaries between the original standard models, the
-        // official Plaits v1.2 bank and the Plaits Palette models. Braids
-        // currently has only its 47 standard models, so no divider is shown.
-        if (family == OscFamily::Plaits && (i == 16 || i == 24))
+
+        const juce::String group (info.group != nullptr ? info.group : "");
+
+        if (group.isNotEmpty() && group != previousGroup)
         {
             entry.dividerBefore = true;
-            entry.sectionTitle = i == 16 ? "PLAITS V1.2" : "PLAITS PALETTE";
+            entry.sectionTitle = group.toUpperCase();
         }
+
+        previousGroup = group;
         tree.entries.push_back(std::move(entry));
     }
 
@@ -577,13 +579,19 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             const int current = juce::jlimit(0, modelcatalog::count - 1,
                                              choice->getIndex());
             const auto family = modelcatalog::familyOf(current);
-            const int count = family == OscFamily::Braids ? modelcatalog::braidsCount
-                                                          : modelcatalog::plaitsCount;
-            int local = modelcatalog::familyIndex(current);
-            local = (local + delta % count + count) % count;
+            const auto& order = modelcatalog::displayOrder(family);
+            const int count = (int) order.size();
 
-            choice->setValueNotifyingHost(
-                choice->convertTo0to1((float) modelcatalog::globalIndex(family, local)));
+            if (count <= 0)
+                return;
+
+            const auto it = std::find(order.begin(), order.end(), current);
+            int position = it == order.end() ? 0 : (int) (it - order.begin());
+            position = (position + delta % count + count) % count;
+
+            choice->setValueNotifyingHost(choice->convertTo0to1(
+                (float) order[(size_t) position]));
+            reconcileOscTrimTracking();
         }
     };
 
@@ -959,9 +967,27 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     content.addAndMakeVisible(*fineTuningKnob);
 
     bendRangeKnob = std::make_unique<MacroSixKnob>(
-        processor.apvts, "bendRange", "Bend Range", MacroSixKnobStyle::Rotary);
+        processor.apvts, "bendRange", "Bend", MacroSixKnobStyle::Rotary);
     registerTooltipKey(*bendRangeKnob, "bendRange");
     content.addAndMakeVisible(*bendRangeKnob);
+
+    oscTrimKnob = std::make_unique<MacroSixKnob>(
+        processor.apvts, "oscTrim", "Trim", MacroSixKnobStyle::Rotary);
+    oscTrimKnob->onUserValueChange = [this](double, double newValue)
+    {
+        if (applyingModelTrim)
+            return;
+
+        // A local knob gesture is remembered for the current model until the
+        // user switches away and comes back (or a preset/state load replaces
+        // it).
+        const int model = currentModelIndex();
+        modelTrimMemory[(size_t) model] = (float) newValue;
+        oscTrimTrackedModel = model;
+        oscTrimTrackedValue = (float) newValue;
+    };
+    registerTooltipKey(*oscTrimKnob, "oscTrim");
+    content.addAndMakeVisible(*oscTrimKnob);
 
     modMatrixSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
     modMatrixSection->registerCustomLayout("modMatrix",
@@ -1627,6 +1653,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auxOscSliderMode = (bool) processor.apvts.state.getProperty(
         "auxOscSliderMode", true);
     updateModelText();
+    initOscTrimTracking();
 
     const bool lfoFree =
         processor.apvts.getRawParameterValue("lfoFree")->load() > 0.5f;
@@ -1753,6 +1780,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         // tutorial text/images and UI/theme style from Documents/KLANG,
         // without rebuilding the plugin.
         loadControlTooltips();
+        loadOpenSourceCredits();
         loadGuiState();
         const int guiTheme =
             (int) processor.apvts.state.getProperty("theme", currentTheme);
@@ -1810,13 +1838,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     settingsOverlay->setAboutInfo(juce::String("v") + versionText,
                                   "https://github.com/studioBischof/KLANG");
-    settingsOverlay->setOpenSourceCredits(
-        "THANKS TO THE OPEN SOURCE FROM",
-        juce::StringArray{
-            "JUCE 8 - AGPLv3 / commercial",
-            "Mutable Instruments Braids & Plaits & stmlib - MIT",
-            "Surge Synth Team sst-filters & sst-basic-blocks - GPLv3",
-            "Jatin Chowdhury - ChowTape / AnalogTapeModel - GPLv3" });
+    loadOpenSourceCredits();
 
     masterFxOverlay = std::make_unique<MasterFxOverlay>(
         processor.apvts,
@@ -2509,6 +2531,107 @@ juce::String MacroSixEditor::controlTooltipText(const juce::String& key) const
 {
     const auto found = controlTooltips.find(key);
     return found != controlTooltips.end() ? found->second : juce::String();
+}
+
+// The Settings credits live in Documents/KLANG/Credits.json so they can be
+// edited without rebuilding (Rescan Folder reloads them). The texts below
+// are the embedded fallback used when the file is missing or unreadable.
+juce::File MacroSixEditor::openSourceCreditsFile() const
+{
+    auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                   .getChildFile("KLANG");
+    dir.createDirectory();
+    return dir.getChildFile("Credits.json");
+}
+
+void MacroSixEditor::installOpenSourceCreditsTemplate(
+    const juce::String& heading, const juce::StringArray& left,
+    const juce::StringArray& right)
+{
+    const auto file = openSourceCreditsFile();
+
+    if (file.existsAsFile())
+        return;
+
+    auto* object = new juce::DynamicObject();
+    object->setProperty(
+        "_readme",
+        "KLANG Settings credits (two columns, up to 6 lines each). Edit "
+        "\"heading\", \"left\" and \"right\", then press Rescan Folder in "
+        "Settings to reload this file without rebuilding the plugin.");
+    object->setProperty("heading", heading);
+
+    juce::var leftArray;
+    for (auto& line : left)
+        leftArray.append(line);
+    object->setProperty("left", leftArray);
+
+    juce::var rightArray;
+    for (auto& line : right)
+        rightArray.append(line);
+    object->setProperty("right", rightArray);
+
+    file.replaceWithText(juce::JSON::toString(juce::var(object), true));
+}
+
+void MacroSixEditor::loadOpenSourceCredits()
+{
+    if (settingsOverlay == nullptr)
+        return;
+
+    static const juce::String defaultHeading = "THANKS TO THE OPEN SOURCE FROM";
+    static const juce::StringArray defaultLeft{
+        "JUCE 8 - AGPLv3 / commercial",
+        "MI Braids & Plaits & stmlib - MIT",
+        "SST filters & basic-blocks - GPLv3",
+        "ChowTape / Jatin Chowdhury - GPLv3",
+        "Plaits Palette / Rubato Audio - MIT",
+        "P. R. Cook & G. P. Scavone (STK) - MIT" };
+    static const juce::StringArray defaultRight{
+        "Additional models, all MIT:",
+        "Bees-in-the-Trees - Tim Churches,",
+        "Renaissance - Tom Burns,",
+        "Plaits Palette - Dylan Bolink & Open303,",
+        "Combust, Dirk Hoppmann" };
+
+    installOpenSourceCreditsTemplate(defaultHeading, defaultLeft, defaultRight);
+
+    juce::String heading = defaultHeading;
+    juce::StringArray left = defaultLeft;
+    juce::StringArray right = defaultRight;
+
+    const auto parsed =
+        juce::JSON::parse(openSourceCreditsFile().loadFileAsString());
+
+    if (parsed.getDynamicObject() != nullptr)
+    {
+        const auto fileHeading = parsed["heading"].toString().trim();
+
+        if (fileHeading.isNotEmpty())
+            heading = fileHeading;
+
+        const auto readLines = [](const juce::var& value)
+        {
+            juce::StringArray result;
+
+            if (auto* array = value.getArray())
+                for (auto& entry : *array)
+                    result.add(entry.toString().trim());
+
+            return result;
+        };
+
+        const auto fileLeft = readLines(parsed["left"]);
+        const auto fileRight = readLines(parsed["right"]);
+
+        if (fileLeft.size() > 0)
+            left = fileLeft;
+
+        if (fileRight.size() > 0)
+            right = fileRight;
+    }
+
+    settingsOverlay->setOpenSourceCredits(heading, left, right);
 }
 
 void MacroSixEditor::registerTooltipKey(juce::Component& component,
@@ -3277,8 +3400,11 @@ void MacroSixEditor::showModelMenu()
         modelBrowser->onEntryChosen = [this](int id)
         {
             if (auto* parameter = processor.apvts.getParameter("shape"))
+            {
                 parameter->setValueNotifyingHost(
                     parameter->convertTo0to1((float) id));
+                reconcileOscTrimTracking();
+            }
         };
         addChildComponent(*modelBrowser);
     }
@@ -4040,6 +4166,12 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
         state, presetName,
         "Load Preset " + file.getFileNameWithoutExtension());
 
+    // The processor filled a missing oscTrim with the model's calibrated
+    // default and kept a stored oscTrim. Accept the resulting value as the
+    // session memory for the loaded model so the next timer tick does not
+    // treat the preset switch as an ordinary model switch.
+    reconcileOscTrimTracking();
+
     currentPresetDescription =
         processor.apvts.state.getProperty("description", "").toString().trim();
     syncModMatrixSlots();
@@ -4145,6 +4277,7 @@ void MacroSixEditor::syncAfterHistoryChange()
     currentPresetDescription =
         processor.apvts.state.getProperty("description", "").toString().trim();
     syncModMatrixSlots();
+    reconcileOscTrimTracking();
 
     const int savedTheme =
         (int) processor.apvts.state.getProperty("theme", currentTheme);
@@ -4305,6 +4438,28 @@ void MacroSixEditor::writePreset(const juce::File& file,
     // out of presets so loading a preset never changes the panel layout.
     state.removeProperty("auxOscSliderMode", nullptr);
     clearSaveDialogProperties(state);
+
+    // Store the stable model id next to the numeric shape value. The numeric
+    // master index stays for backward compatibility; newer loaders resolve the
+    // id first so presets survive any future menu/order change.
+    for (int i = 0; i < state.getNumChildren(); ++i)
+    {
+        auto child = state.getChild(i);
+
+        if (child.hasType("PARAM")
+            && child.getProperty("id").toString() == "shape")
+        {
+            const int modelIndex = modelcatalog::clampIndex(
+                (int) (double) child.getProperty("value"));
+
+            if (const char* stableId = modelcatalog::at(modelIndex).stableId;
+                stableId != nullptr)
+                child.setProperty("modelId", juce::String(stableId), nullptr);
+
+            break;
+        }
+    }
+
     auto xml = state.createXml();
 
     if (xml == nullptr)
@@ -5064,6 +5219,8 @@ void MacroSixEditor::timerCallback()
     if (model != lastModel)
         updateModelText();
 
+    reconcileOscTrimTracking();
+
     const int filterType =
         juce::jlimit(0, 15, (int)processor.apvts.getRawParameterValue("filterType")->load());
 
@@ -5129,6 +5286,104 @@ void MacroSixEditor::updateHistoryButtons()
                          canUndo ? accent : dimText);
     redoButton.setColour(juce::TextButton::textColourOffId,
                          canRedo ? accent : dimText);
+}
+
+int MacroSixEditor::currentModelIndex() const
+{
+    if (const auto* shape = processor.apvts.getRawParameterValue("shape"))
+        return modelcatalog::clampIndex((int) shape->load());
+
+    return 0;
+}
+
+void MacroSixEditor::initOscTrimTracking()
+{
+    for (int i = 0; i < modelcatalog::count; ++i)
+        modelTrimMemory[(size_t) i] = modelcatalog::modelTrimDb(i);
+
+    const int model = currentModelIndex();
+    const auto* trim = processor.apvts.getRawParameterValue("oscTrim");
+    const float value = trim != nullptr
+                            ? trim->load()
+                            : modelcatalog::modelTrimDb(model);
+
+    modelTrimMemory[(size_t) model] = value;
+    oscTrimTrackedModel = model;
+    oscTrimTrackedValue = value;
+    lastOscTrimStateGeneration = processor.getStateLoadGeneration();
+}
+
+void MacroSixEditor::setOscTrimParameter(float trimDb)
+{
+    if (applyingModelTrim)
+        return;
+
+    auto* parameter = processor.apvts.getParameter("oscTrim");
+
+    if (parameter == nullptr)
+        return;
+
+    const float target = juce::jlimit(-12.0f, 12.0f, trimDb);
+    const auto* current = processor.apvts.getRawParameterValue("oscTrim");
+
+    if (current != nullptr && std::abs(current->load() - target) < 1.0e-4f)
+        return;
+
+    juce::ScopedValueSetter<bool> guard(applyingModelTrim, true);
+    parameter->setValueNotifyingHost(parameter->convertTo0to1(target));
+}
+
+void MacroSixEditor::reconcileOscTrimTracking()
+{
+    const auto* trim = processor.apvts.getRawParameterValue("oscTrim");
+
+    if (trim == nullptr)
+        return;
+
+    const int model = currentModelIndex();
+    const float value = trim->load();
+    const juce::uint32 generation = processor.getStateLoadGeneration();
+
+    // A preset load, host state restore or preset undo/redo replaced the
+    // state: the stored oscTrim wins and becomes this model's session memory.
+    if (generation != lastOscTrimStateGeneration)
+    {
+        lastOscTrimStateGeneration = generation;
+        modelTrimMemory[(size_t) model] = value;
+        oscTrimTrackedModel = model;
+        oscTrimTrackedValue = value;
+        return;
+    }
+
+    if (model != oscTrimTrackedModel)
+    {
+        if (std::abs(value - oscTrimTrackedValue) < 1.0e-4f)
+        {
+            // Pure model switch (dropdown, step buttons, family switch or
+            // host parameter change): restore the remembered value.
+            const float target = modelTrimMemory[(size_t) model];
+            setOscTrimParameter(target);
+            oscTrimTrackedValue = target;
+        }
+        else
+        {
+            // Model and trim changed together outside a tracked state load:
+            // keep the trim that arrived with the model.
+            modelTrimMemory[(size_t) model] = value;
+            oscTrimTrackedValue = value;
+        }
+
+        oscTrimTrackedModel = model;
+        return;
+    }
+
+    if (std::abs(value - oscTrimTrackedValue) >= 1.0e-4f)
+    {
+        // Local knob change (already recorded via onUserValueChange) or a
+        // host/automation parameter change: remember it for this model.
+        modelTrimMemory[(size_t) model] = value;
+        oscTrimTrackedValue = value;
+    }
 }
 
 void MacroSixEditor::updateModelText()
@@ -5278,6 +5533,7 @@ void MacroSixEditor::selectFamily(OscFamily family)
         target = modelcatalog::firstOf(family);
 
     param->setValueNotifyingHost(param->convertTo0to1((float)target));
+    reconcileOscTrimTracking();
     updateModelText();
 }
 
@@ -5980,10 +6236,11 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
 
     const int tuningY = tuningTop + 16;
     const int knobGap = designtokens::knobRowGap3;
-    const int third = (w - knobGap * 2) / 3;
-    tuningKnob->setBounds(x, tuningY, third, 64);
-    fineTuningKnob->setBounds(x + third + knobGap, tuningY, third, 64);
-    bendRangeKnob->setBounds(x + 2 * (third + knobGap), tuningY, third, 64);
+    const int fourth = (w - knobGap * 3) / 4;
+    tuningKnob->setBounds(x, tuningY, fourth, 64);
+    fineTuningKnob->setBounds(x + fourth + knobGap, tuningY, fourth, 64);
+    bendRangeKnob->setBounds(x + 2 * (fourth + knobGap), tuningY, fourth, 64);
+    oscTrimKnob->setBounds(x + 3 * (fourth + knobGap), tuningY, fourth, 64);
 }
 
 void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,

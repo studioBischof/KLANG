@@ -48,7 +48,7 @@
   <PARAM id="obxd4Subtype" value="3"/>
   <PARAM id="resonance" value="0.968000054359436"/>
   <PARAM id="scopePost" value="0"/>
-  <PARAM id="shape" value="0"/>
+  <PARAM id="shape" value="0" modelId="braids/csaw"/>
   <PARAM id="spread" value="0.29999998211860662"/>
   <PARAM id="stealMode" value="1"/>
   <PARAM id="timbre" value="-1"/>

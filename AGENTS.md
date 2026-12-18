@@ -49,6 +49,10 @@ Mehrfacheinträge.
     Parameter-ID, z. B. `cutoff`, `shape`, `save`; `_`-Schlüssel ignoriert;
     Vorlage wird beim ersten Start erzeugt; Preset-Beschreibungen stehen als
     `description="..."` im Preset-XML)
+  - Settings-Credits/Danksagungen: `Documents/KLANG/Credits.json`
+    (`heading`, `left`/`right` als String-Listen, je max. 6 Zeilen
+    zweispaltig; Vorlage wird beim ersten Start erzeugt, eingebettete
+    Fallback-Texte im Code)
 - **Anwenden im Plugin:** Settings → **USER FOLDER** → **Rescan Folder**.
   Rescan aktualisiert die Preset-Liste, lädt Tooltip-Texte, GUI-/Theme-State
   und das aktuell gewählte Preset neu, wenn sich seine XML-Datei auf der

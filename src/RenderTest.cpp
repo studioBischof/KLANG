@@ -1927,6 +1927,318 @@ int main(int argc, char** argv)
         return 0;
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--check-model-defaults")
+    {
+        auto p = std::make_unique<MacroSixAudioProcessor>();
+        // Fresh state: drop the remembered last family models so switching
+        // falls back to the family defaults (CSAW / Classic VA).
+        p->apvts.state.removeProperty("uiLastBraidsModel", nullptr);
+        p->apvts.state.removeProperty("uiLastPlaitsModel", nullptr);
+
+        auto* shape = p->apvts.getParameter("shape");
+        const float shapeDefault = shape != nullptr
+            ? shape->convertFrom0to1(shape->getDefaultValue())
+            : -1.0f;
+        auto shapeValue = [&]()
+        {
+            return (int) p->apvts.getRawParameterValue("shape")->load();
+        };
+        auto modelName = [&]() -> juce::String
+        {
+            const char* name = modelcatalog::at(shapeValue()).name;
+            return name != nullptr ? juce::String(name) : juce::String();
+        };
+
+        const int braidsStart = shapeValue();
+        const bool braidsOk = shapeDefault == 0.0f
+                              && braidsStart == modelcatalog::firstOf(OscFamily::Braids)
+                              && braidsStart == 0
+                              && modelName() == "CSAW";
+
+        auto editor = std::unique_ptr<juce::AudioProcessorEditor>(p->createEditor());
+        editor->setSize(1220, 696);
+        editor->resized();
+
+        bool plaitsOk = false;
+        bool backOk = false;
+        std::function<void(juce::Component&)> triggerFamilySwitch =
+            [&](juce::Component& c)
+        {
+            if (plaitsOk)
+                return;
+
+            if (auto* sw = dynamic_cast<SectionTitleSwitch*>(&c))
+            {
+                if (sw->onSelect != nullptr)
+                {
+                    sw->onSelect(1);
+
+                    if (shapeValue() == modelcatalog::firstOf(OscFamily::Plaits))
+                    {
+                        plaitsOk = shapeValue() == modelcatalog::plaitsBase
+                                   && modelName() == "Classic VA";
+                        sw->onSelect(0);
+                        backOk = shapeValue() == modelcatalog::firstOf(OscFamily::Braids)
+                                 && shapeValue() == 0
+                                 && modelName() == "CSAW";
+                        return;
+                    }
+                }
+            }
+
+            for (auto* child : c.getChildren())
+                if (child != nullptr)
+                    triggerFamilySwitch(*child);
+        };
+        triggerFamilySwitch(*editor);
+
+        std::cout << "shapeDefault=" << shapeDefault
+                  << " fresh=" << modelName()
+                  << " braids=" << (braidsOk ? "ok" : "bad")
+                  << " plaits=" << (plaitsOk ? "ok" : "bad")
+                  << " back=" << (backOk ? "ok" : "bad") << "\n";
+        return (braidsOk && plaitsOk && backOk) ? 0 : 1;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--check-osc-trim")
+    {
+        int errors = 0;
+        auto check = [&errors](const char* label, bool ok)
+        {
+            std::cout << label << "=" << (ok ? "ok" : "bad") << "\n";
+
+            if (!ok)
+                ++errors;
+        };
+        auto setParam = [](MacroSixAudioProcessor& p, const char* id, float value)
+        {
+            if (auto* param = p.apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+        auto trimValue = [](MacroSixAudioProcessor& p)
+        {
+            return p.apvts.getRawParameterValue("oscTrim")->load();
+        };
+        auto shapeValue = [](MacroSixAudioProcessor& p)
+        {
+            return (int) p.apvts.getRawParameterValue("shape")->load();
+        };
+        auto approx = [](float a, float b)
+        {
+            return std::abs(a - b) < 0.05f;
+        };
+        auto findPreset = [](const char* relative)
+        {
+            auto file = juce::File::getCurrentWorkingDirectory()
+                            .getChildFile(relative);
+
+            if (!file.existsAsFile())
+                file = juce::File(relative);
+
+            return file;
+        };
+
+        // (a) Fresh state: CSAW with trim 0.0.
+        auto p = std::make_unique<MacroSixAudioProcessor>();
+        p->apvts.state.removeProperty("uiLastBraidsModel", nullptr);
+        p->apvts.state.removeProperty("uiLastPlaitsModel", nullptr);
+        auto editor =
+            std::unique_ptr<juce::AudioProcessorEditor>(p->createEditor());
+        check("fresh_csaw", shapeValue(*p) == 0 && approx(trimValue(*p), 0.0f));
+
+        auto feenstaub = findPreset("presets/Plaits/Feenstaub.xml");
+        auto* macro = dynamic_cast<MacroSixEditor*>(editor.get());
+
+        if (macro == nullptr || !feenstaub.existsAsFile())
+        {
+            check("editor_and_preset", false);
+            return 1;
+        }
+
+        auto p2 = std::make_unique<MacroSixAudioProcessor>();
+        auto editor2 =
+            std::unique_ptr<juce::AudioProcessorEditor>(p2->createEditor());
+        auto p3 = std::make_unique<MacroSixAudioProcessor>();
+        auto editor3 =
+            std::unique_ptr<juce::AudioProcessorEditor>(p3->createEditor());
+
+        auto tempDir =
+            juce::File::getSpecialLocation(juce::File::tempDirectory)
+                .getChildFile("klang-osc-trim-check");
+        tempDir.createDirectory();
+
+        auto baseXml = juce::XmlDocument::parse(feenstaub);
+        auto makeTempPreset = [&](const juce::String& name, int shapeIndex,
+                                  const char* modelId, bool withTrim,
+                                  float trimDb)
+        {
+            auto state = juce::ValueTree::fromXml(*baseXml);
+            int shapeChild = -1;
+
+            for (int i = state.getNumChildren() - 1; i >= 0; --i)
+            {
+                auto child = state.getChild(i);
+
+                if (child.hasType("PARAM")
+                    && child.getProperty("id").toString() == "oscTrim")
+                    state.removeChild(i, nullptr);
+            }
+
+            for (int i = 0; i < state.getNumChildren(); ++i)
+            {
+                auto child = state.getChild(i);
+
+                if (child.hasType("PARAM")
+                    && child.getProperty("id").toString() == "shape")
+                {
+                    child.setProperty("value", shapeIndex, nullptr);
+                    child.setProperty("modelId", juce::String(modelId), nullptr);
+                    shapeChild = i;
+                    break;
+                }
+            }
+
+            if (withTrim && shapeChild >= 0)
+            {
+                juce::ValueTree trimChild("PARAM");
+                trimChild.setProperty("id", "oscTrim", nullptr);
+                trimChild.setProperty("value", trimDb, nullptr);
+                state.addChild(trimChild, shapeChild + 1, nullptr);
+            }
+
+            auto file = tempDir.getChildFile(name);
+            file.deleteFile();
+            auto xmlOut = state.createXml();
+
+            if (xmlOut != nullptr)
+                xmlOut->writeTo(file);
+
+            return file;
+        };
+
+        auto withTrimFile = makeTempPreset(
+            "with-trim.xml", 53, "plaits/harmonic", true, -2.3f);
+        auto acidNoTrimFile = makeTempPreset(
+            "acid-no-trim.xml", 102, "plaits/plaits-palette/acid", false, 0.0f);
+        auto savedFile = tempDir.getChildFile("saved-trim.xml");
+        juce::MemoryBlock restoredState;
+
+        std::vector<std::function<void()>> steps;
+
+        // (b) Acid (global 102) picks up its calibrated trim (3.0 dB).
+        steps.push_back([&] { setParam(*p, "shape", 102.0f); });
+        steps.push_back([&]
+        {
+            check("acid_calibration",
+                  shapeValue(*p) == 102
+                      && approx(trimValue(*p), modelcatalog::modelTrimDb(102)));
+            setParam(*p, "oscTrim", 5.5f);
+        });
+        // (c) Manual trim is remembered per model in this session.
+        steps.push_back([&] { setParam(*p, "shape", 107.0f); });
+        steps.push_back([&]
+        {
+            check("string_stereo_calibration",
+                  shapeValue(*p) == 107 && approx(trimValue(*p), 6.0f));
+            setParam(*p, "shape", 102.0f);
+        });
+        steps.push_back([&]
+        {
+            check("acid_memory", approx(trimValue(*p), 5.5f));
+            setParam(*p, "shape", 47.0f);
+        });
+        steps.push_back([&]
+        {
+            check("sam1_calibration",
+                  shapeValue(*p) == 47 && approx(trimValue(*p), -0.5f));
+
+            // (d) Feenstaub has no oscTrim: Harmonic (53) gets its calibration.
+            macro->loadPresetFromFile(feenstaub);
+            check("feenstaub_calibration",
+                  shapeValue(*p) == 53
+                      && approx(trimValue(*p), modelcatalog::modelTrimDb(53)));
+
+            macro->loadPresetFromFile(withTrimFile);
+            check("preset_stored_trim",
+                  shapeValue(*p) == 53 && approx(trimValue(*p), -2.3f));
+
+            macro->loadPresetFromFile(feenstaub);
+            check("preset_resets_memory",
+                  shapeValue(*p) == 53
+                      && approx(trimValue(*p), modelcatalog::modelTrimDb(53)));
+
+            macro->loadPresetFromFile(acidNoTrimFile);
+            check("preset_missing_trim_resets_memory",
+                  shapeValue(*p) == 102
+                      && approx(trimValue(*p), modelcatalog::modelTrimDb(102)));
+            setParam(*p, "shape", 47.0f);
+        });
+        steps.push_back([&] { setParam(*p, "shape", 102.0f); });
+        steps.push_back([&]
+        {
+            check("preset_memory_overwritten", approx(trimValue(*p), 3.0f));
+
+            // Preset saver writes the absolute trim value of the knob.
+            setParam(*p, "oscTrim", 5.5f);
+        });
+        steps.push_back([&]
+        {
+            savedFile.deleteFile();
+            macro->savePresetToFile(savedFile);
+            float savedTrim = 999.0f;
+
+            if (auto xml = juce::XmlDocument::parse(savedFile))
+            {
+                for (auto* child : xml->getChildIterator())
+                    if (child->hasTagName("PARAM")
+                        && child->getStringAttribute("id") == "oscTrim")
+                        savedTrim = (float) child->getDoubleAttribute("value");
+            }
+
+            check("preset_save_writes_oscTrim", approx(savedTrim, 5.5f));
+
+            // Host state restore: stored oscTrim wins over calibration.
+            setParam(*p, "shape", 107.0f);
+            setParam(*p, "oscTrim", 4.2f);
+            p->apvts.copyState();
+            p->getStateInformation(restoredState);
+            setParam(*p3, "shape", 102.0f);
+        });
+        steps.push_back([&]
+        {
+            p2->setStateInformation(restoredState.getData(),
+                                    (int) restoredState.getSize());
+            p3->setStateInformation(restoredState.getData(),
+                                    (int) restoredState.getSize());
+        });
+        steps.push_back([&]
+        {
+            check("state_restore_stored_trim",
+                  shapeValue(*p2) == 107 && approx(trimValue(*p2), 4.2f));
+            check("state_restore_into_open_editor",
+                  shapeValue(*p3) == 107 && approx(trimValue(*p3), 4.2f));
+        });
+
+        size_t nextStep = 0;
+        std::function<void()> runNext = [&]
+        {
+            if (nextStep >= steps.size())
+            {
+                juce::MessageManager::getInstance()->stopDispatchLoop();
+                return;
+            }
+
+            steps[nextStep++]();
+            juce::Timer::callAfterDelay(220, [&runNext] { runNext(); });
+        };
+
+        juce::Timer::callAfterDelay(220, [&runNext] { runNext(); });
+        juce::MessageManager::getInstance()->runDispatchLoop();
+
+        tempDir.deleteRecursively();
+        std::cout << "oscTrim check " << (errors == 0 ? "ok" : "bad") << "\n";
+        return errors == 0 ? 0 : 1;
+    }
     if (argc > 1 && juce::String(argv[1]) == "--check-string-stereo")
     {
         auto setParam = [](MacroSixAudioProcessor& p, const char* id, float value)
@@ -2767,7 +3079,7 @@ int main(int argc, char** argv)
         const std::pair<const char*, int> unchanged[] = {
             { "6-Op FM A", base + 18 },
             { "String Machine (stereo)", base + 22 },
-            { "Helix (stereo)", base + 46 }
+            { "Helix (stereo)", base + 41 }
         };
 
         bool ok = true;

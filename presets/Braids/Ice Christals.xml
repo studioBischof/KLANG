@@ -7,7 +7,7 @@
             modMatrixOrder="14" levelPercentOrder="2" ladderOrder="2" lfoShapeOrder="2"
             lfoDivisionOrder="2" envModeOrder="3" oscTriggerOrder="2" filterTypeOrder="2"
             harmonicsOrder="2" timbreOrder="2" bipolarDefaultsFixed="2" irMixOrder="2">
-  <PARAM id="shape" value="40"/>
+  <PARAM id="shape" value="40" modelId="braids/wtx4"/>
   <PARAM id="timbre" value="-0.27799993753433216"/>
   <PARAM id="color" value="0.060000002384185791"/>
   <PARAM id="cutoff" value="3547.228271484375"/>

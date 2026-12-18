@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KLANG — Synth-Theme-Prototyp (HTML, kein DSP)</title>
+<!--
+  KLANG Synth Theme Prototype
+  Standalone interactive HTML mock-up based on the Gemini Nano mock-up, mapped
+  onto the real KLANG structure (docs/design-system.md: 1220x696, 5 columns,
+  section bands) and the real parameter IDs/ranges from
+  src/PluginProcessor.cpp. No audio/DSP: this is a layout + interaction
+  prototype only. The real plugin editor is NOT changed by this file.
+
+  Parameter mapping (prototype control -> real parameter):
+    shape, timbre, color, harmonics, morph, noiseLevel, noiseTilt,
+    tuning (coarse), fineTuning, bendRange, filterType, cutoff, resonance,
+    drive, ladderSubtype (Compensation), filterSubtype (Saturation),
+    filterMode, filterEnvAmount, lfoAmount, velocityToCutoff, keytrack,
+    filter/aux/amp ADSR + envMode/ampEnvMode/auxEnvMode, seqRate/seqRange,
+    lfoShape/lfoMode/lfoSync/lfoFree/lfoRate/lfoDelay/lfoFade/lfoFadeOut
+    (+ LFO2 twins), mod1..mod10 Source/Dest/Amount, voiceCount, spread,
+    unison, detune, oscTrigger, stealMode, latch, latchKill (Kill),
+    glide, glideAlways, glideTime, velocityToAmp, lfoToAmp, gain (Volume),
+    irEnabled/compEnabled/tapeEnabled/masterFxEnabled, scopePost/scopeLfo.
+-->
+<style>
+  :root{
+    --page:#111111; --panel:#1a1a1a; --panel2:#1a1a1a; --control:#232323;
+    --control-hi:#303030; --stroke:#343434; --stroke-soft:#2b2b2b;
+    --text:#ededed; --muted:#9a9a9a; --faint:#6f6f6f;
+    --red:#e5484d; --red-dk:#8f2b30; --cyan:#8fd8e8; --amber:#e0a458;
+    --radius:6px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-user-select:none; user-select:none;}
+  html,body{background:#0a0a0c;}
+  body{
+    font-family:Arial, "Helvetica Neue", sans-serif; color:var(--text);
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    padding:14px 10px 22px;
+    background:#0b0b0b;
+  }
+  .note{display:none;}
+  .note b{color:var(--text);}
+  .note code{color:var(--amber); font-family:Consolas,monospace; font-size:11px;}
+
+  /* ---------- Editor shell (1220x696 grid, 5 columns à 224px) ---------- */
+  .editor{
+    width:1220px; max-width:none; flex:0 0 auto; background:var(--page);
+    border:1px solid #000; border-radius:4px; padding:0 18px 18px;
+    box-shadow:0 18px 44px rgba(0,0,0,.55);
+  }
+  header{
+    height:64px; display:flex; align-items:center; gap:10px;
+    border-bottom:1px solid transparent;
+  }
+  .brand{display:flex; flex-direction:column; line-height:1.05; margin-right:6px; min-width:150px;}
+  .brand .name{font-size:25px; font-weight:800; letter-spacing:.4px;}
+  .brand .sub{font-size:10.5px; color:#8a8a8a;}
+  .hbtn{
+    background:#262626; color:var(--text); border:1px solid #383838;
+    border-radius:3px; height:28px; min-width:34px; padding:0 10px;
+    font-size:12px; cursor:pointer; font-family:inherit; white-space:nowrap; flex:0 0 auto;
+  }
+  .hbtn:hover{border-color:#3d3e44;} .hbtn:active{background:var(--control-hi);}
+  .hbtn:disabled{opacity:.38; cursor:default;}
+  .hstack{display:flex; flex-direction:column; align-items:center; gap:1px;}
+  .hstack .micro{font-size:8.5px; color:var(--faint); letter-spacing:1px;}
+  select{
+    background:#1f1f1f; color:var(--text); border:1px solid #333333;
+    border-radius:3px; height:28px; font-size:12.5px; padding:0 4px 0 8px; font-family:inherit;
+    outline:none; cursor:pointer;
+  }
+  select:hover{border-color:#3d3e44;}
+  #presetSelect{width:250px; font-size:13px;}
+  #filterTypeSelect{font-size:10.5px; padding-left:6px;}
+  .preset-name{flex:0 1 auto;}
+  .fxchain{display:flex; align-items:center; gap:7px; margin-left:10px;
+    background:transparent; border:none; padding:0;}
+  .fxchain .fxlabel{font-weight:800; font-size:13px; margin-right:2px;}
+  .fxchain .fxlabel .bar{display:inline-block; width:4px; height:14px; background:var(--red);
+    vertical-align:-2px; margin-right:4px; border-radius:1px;}
+  .fxtoggle{background:none; border:none; color:var(--muted); font-size:13px; font-weight:700;
+    letter-spacing:.5px; cursor:pointer; padding:3px 2px 4px; font-family:inherit;
+    border-bottom:2px solid transparent;}
+  .fxtoggle.on{color:var(--text); border-bottom-color:var(--red);}
+  .fxtoggle:active{color:#fff;}
+  .fxsep{color:var(--faint); font-size:13px;}
+  .masterbtn{width:24px; height:24px; border-radius:50%; border:1.5px solid #4a4a4a;
+    background:transparent; color:var(--muted); cursor:pointer; font-size:11px; line-height:1; padding:0;}
+  .masterbtn.on{color:var(--red); border-color:var(--red-dk);}
+  .meter{margin-left:auto; width:190px; height:26px; position:relative;}
+  .meter canvas{width:100%; height:100%;}
+  .menubtn{margin-left:8px;}
+
+  .grid{display:grid; grid-template-columns:repeat(5, 224px); gap:16px; margin-top:2px;}
+  .col{display:flex; flex-direction:column; gap:16px; min-width:0;}
+
+  /* ---------- Sections: Titelband 32 / Inhalt / Fußband 14 ---------- */
+  .section{background:var(--panel); border:1px solid var(--stroke-soft); border-radius:var(--radius);
+    padding:0 12px 14px; display:flex; flex-direction:column;}
+  .sectitle{display:flex; align-items:center; gap:4px; height:32px; flex:0 0 32px;}
+  .sectitle .t{font-size:9.5px; font-weight:800; letter-spacing:.25px; white-space:nowrap; flex:0 0 auto;
+    color:var(--text); background:var(--panel); padding-right:4px; cursor:pointer; line-height:1;}
+  .sectitle .t.alt{color:#d6d6d6; font-weight:800;}
+  .sectitle .t.act{color:#ffffff;}
+  .sectitle .t:not(.act):hover{color:#ffffff;}
+  .sectitle .rule{flex:1 1 auto; min-width:6px; height:1px; background:#383838; margin:1px 2px 0;}
+  .sectitle .right{font-size:9.5px; font-weight:800; letter-spacing:.25px; white-space:nowrap; flex:0 0 auto;
+    color:#d6d6d6; cursor:pointer; background:var(--panel); padding-left:4px; line-height:1;}
+  .sectitle .right.act{color:var(--text);}
+  .sectitle .right:hover{color:var(--text);}
+  .desc{font-size:11px; color:var(--muted); line-height:1.35; min-height:30px; margin:2px 0 8px;}
+  .caption{font-size:10.5px; font-weight:700; letter-spacing:.6px; color:var(--text);
+    height:14px; line-height:14px; margin:8px 0 3px; white-space:nowrap; overflow:hidden;}
+  .caption .sub{display:block; font-size:11px; font-weight:400; color:var(--muted); letter-spacing:0;}
+  .caption.has-sub{height:auto; min-height:14px;}
+  .rowline{display:flex; align-items:center; gap:6px;}
+  .rowline select{flex:1; min-width:0;}
+  .stepbtn{width:26px; height:28px; flex:0 0 26px; padding:0; font-size:13px;}
+
+  /* ---------- Horizontal sliders (volle Content-Breite, Thumb 18x11) ---------- */
+  .hslider{position:relative; height:24px; cursor:ew-resize; touch-action:none; margin:1px 0 2px;}
+  .hslider .track{position:absolute; left:0; right:0; top:50%; height:2px; margin-top:-1px;
+    background:#33343a; border-radius:1px;}
+  .hslider .ticks{position:absolute; left:0; right:0; top:50%; height:16px; margin-top:-8px;
+    background:repeating-linear-gradient(90deg, #555558 0 1px, transparent 1px 10%);
+    -webkit-mask-image:linear-gradient(180deg, #000 0 34%, transparent 34% 66%, #000 66% 100%);
+            mask-image:linear-gradient(180deg, #000 0 34%, transparent 34% 66%, #000 66% 100%);
+    opacity:.9;}
+  .hslider .fill{position:absolute; left:0; top:50%; height:2px; margin-top:-1px; background:var(--muted);}
+  .hslider .thumb{position:absolute; top:50%; width:10px; height:20px; margin:-10px 0 0 -5px;
+    border-radius:2px; background:linear-gradient(180deg,#4c4c4f,#2a2a2c 55%, #1b1b1c);
+    border:1px solid #000; box-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 1px 3px rgba(0,0,0,.65);}
+  .hslider .thumb::after{content:""; position:absolute; left:50%; top:2px; bottom:2px; width:2px;
+    margin-left:-1px; background:var(--red); border-radius:1px;}
+  .hslider.bipolar .thumb::after{background:var(--text);}
+  .hslider.plain .thumb::after{background:#d9d9d9;}
+
+  /* ---------- Knobs ---------- */
+  .knobwrap{display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0;}
+  .knobrow{display:grid; gap:6px;}
+  .knob{
+    width:60px; height:60px; border-radius:50%; position:relative; cursor:ns-resize; touch-action:none;
+    background:radial-gradient(circle at 50% 30%, #565659 0%, #353536 46%, #242425 76%, #171717 100%);
+    border:1px solid #000;
+    box-shadow:inset 0 1px 1px rgba(255,255,255,.35), inset 0 -8px 13px rgba(0,0,0,.75),
+               inset 0 0 0 1px #454548, 0 2px 6px rgba(0,0,0,.7);
+  }
+  .knob::before{content:""; position:absolute; inset:2px; border-radius:50%; pointer-events:none;
+    border:1.5px solid #6d6d71;
+    box-shadow:inset 0 1px 2px rgba(255,255,255,.28), inset 0 -6px 10px rgba(0,0,0,.85);}
+  .knob.sm{width:46px; height:46px;}
+  .knob .pointer{position:absolute; inset:0; transform:rotate(-135deg); pointer-events:none;}
+  .knob .pointer::before{content:""; position:absolute; left:50%; top:3px; width:2.5px; height:16px;
+    margin-left:-1.25px; background:#f2f2f2; border-radius:1px;
+    box-shadow:0 0 2px rgba(0,0,0,.65);}
+  .knob.sm .pointer::before{top:3px; height:12px;}
+  .knob .centre{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:15px; font-weight:700; color:var(--text); pointer-events:none;}
+  .knob .arc{position:absolute; inset:-5px; border-radius:50%; pointer-events:none;}
+  .knoblabel{font-size:8.8px; font-weight:700; letter-spacing:.2px; color:var(--text);
+    height:12px; line-height:12px; text-align:center; white-space:nowrap; max-width:none;}
+  .knoblabel.val{color:var(--amber);}
+
+  /* ---------- Segmented / push buttons ---------- */
+  .segmented{display:grid; grid-auto-flow:column; background:var(--control); border:1px solid var(--stroke);
+    border-radius:4px; overflow:hidden; height:28px;}
+  .segmented button{background:transparent; border:none; color:var(--muted); font-size:12px;
+    font-family:inherit; cursor:pointer; padding:0 8px; border-right:1px solid var(--stroke-soft);
+    white-space:nowrap;}
+  .segmented button:last-child{border-right:none;}
+  .segmented button.act{color:#ffffff; font-weight:700; background:#353535;}
+  .segmented button:hover{color:var(--text);}
+  .pushrow{display:grid; grid-auto-flow:column; gap:8px; height:28px;}
+  .pushbtn{background:var(--control); border:1px solid var(--stroke); border-radius:4px; color:var(--muted);
+    font-size:12px; font-family:inherit; cursor:pointer; letter-spacing:.4px;}
+  .pushbtn:hover{color:var(--text); border-color:#3d3e44;}
+  .pushbtn.act{color:var(--text); font-weight:700;}
+  .pushbtn.act .u{display:block; height:2px; background:var(--text); margin:1px 10px 0;}
+  .pushbtn .u{display:block; height:2px; margin:1px 10px 0;}
+
+  /* ---------- Envelope faders ---------- */
+  .envarea{position:relative; height:196px; margin-top:2px;}
+  .envarea svg.curves{position:absolute; inset:0 0 22px 0; width:100%; height:calc(100% - 22px); overflow:visible;}
+  .fadercol{position:absolute; top:0; bottom:22px; width:34px; margin-left:-17px;
+    display:flex; justify-content:center;}
+  .fader{position:relative; width:26px; height:100%; cursor:ns-resize; touch-action:none;}
+  .fader .rail{position:absolute; left:50%; top:0; bottom:0; width:2px; margin-left:-1px; background:#33343a;}
+  .fader .fticks{position:absolute; inset:0;
+    background:repeating-linear-gradient(180deg, #45464d 0 1px, transparent 1px 12.5%);
+    -webkit-mask-image:linear-gradient(90deg, transparent 38%, #000 38%, #000 62%, transparent 62%);
+            mask-image:linear-gradient(90deg, transparent 38%, #000 38%, #000 62%, transparent 62%); opacity:.7;}
+  .fader .fthumb{position:absolute; left:50%; width:18px; height:11px; margin:-5px 0 0 -9px;
+    border-radius:2px; background:linear-gradient(90deg,#4a4b52,#26272c 55%, #17181b);
+    border:1px solid #000; box-shadow:inset 0 0 0 1px #3a3b41, 0 1px 3px rgba(0,0,0,.6);}
+  .fader .fthumb::after{content:""; position:absolute; top:50%; left:2px; right:2px; height:2px;
+    margin-top:-1px; background:var(--red); border-radius:1px;}
+  .envlabels{position:absolute; left:0; right:0; bottom:0; height:16px;}
+  .envlabels span{position:absolute; width:34px; margin-left:-17px; text-align:center;
+    font-size:10px; font-weight:700; color:var(--text);}
+  .envlabels span.val{color:var(--amber);}
+  .envselect{margin-top:8px;}
+  .envselect .caption{margin-top:0;}
+
+  /* ---------- Scope ---------- */
+  .scopewrap{position:relative; flex:1; min-height:120px; background:#0c0d0f; border-radius:4px; overflow:hidden;}
+  .scopewrap canvas{position:absolute; inset:0; width:100%; height:100%;}
+  .scopemodegrp{display:flex; gap:10px; font-size:10.5px; font-weight:700; letter-spacing:.5px;}
+  .scopemodegrp button{background:none; border:none; color:var(--faint); font-family:inherit;
+    font-size:10.5px; font-weight:700; letter-spacing:.5px; cursor:pointer; padding:0 0 2px;}
+  .scopemodegrp button.act{color:var(--text); border-bottom:2px solid var(--text);}
+
+  /* ---------- LFO shape icons ---------- */
+  .shapebtns{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px;}
+  body{overflow-x:auto;}
+  .shapebtn{height:28px; background:var(--control); border:1px solid var(--stroke); border-radius:4px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0;}
+  .shapebtn svg{width:26px; height:14px;}
+  .shapebtn svg path{stroke:var(--muted); fill:none; stroke-width:1.6;}
+  .shapebtn.act{border-color:#4a4b52;}
+  .shapebtn.act svg path{stroke:var(--text); stroke-width:2;}
+  .shapebtn:hover svg path{stroke:var(--text);}
+
+  /* ---------- Mod matrix ---------- */
+  .modhead{display:grid; grid-template-columns:10px 1fr 1fr 34px; gap:6px; align-items:center;
+    font-size:9.5px; font-weight:700; letter-spacing:.5px; color:var(--text); margin:4px 0 5px;}
+  .modrow{display:grid; grid-template-columns:10px 1fr 1fr 34px; gap:6px; align-items:center; margin-bottom:6px;}
+  .modrow select{width:100%; min-width:0; font-size:12px; height:26px;}
+  .modled{width:8px; height:16px; border-radius:3px; background:#33343a; cursor:pointer; border:1px solid #000;}
+  .modled.on{background:var(--red); box-shadow:0 0 6px rgba(229,72,77,.7);}
+  .addbtn{width:100%; height:34px; margin-top:4px; background:transparent; color:var(--muted);
+    border:1px dashed #4a4b52; border-radius:4px; font-size:13px; font-family:inherit; cursor:pointer;}
+  .addbtn:hover{color:var(--text); border-color:var(--muted);}
+
+  /* ---------- Sequencer (Buchla 5-step, hinter AMP ENV) ---------- */
+  .seqgrid{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; height:196px; margin-top:2px;}
+  .seqstep{display:flex; flex-direction:column; align-items:center; gap:4px; height:100%;}
+  .seqstep .stop{font-size:10px; color:var(--faint); font-weight:700;}
+  .seqstep .sbar{flex:1; width:100%; display:flex; align-items:flex-end; background:#0c0d0f;
+    border:1px solid var(--stroke-soft); border-radius:3px; overflow:hidden; cursor:ns-resize; touch-action:none; position:relative;}
+  .seqstep .sfill{width:100%; background:linear-gradient(180deg,#4a4b52,#2b2c30);}
+  .seqstep .sbtn{width:18px; height:8px; border-radius:2px; background:#33343a; border:1px solid #000; cursor:pointer;}
+  .seqstep .sbtn.on{background:var(--text);}
+
+  .spacer{flex:1;}
+  .dead{opacity:.45; pointer-events:none;}
+  .hintbar{display:none;}
+  .hintbar code{color:var(--amber); font-family:Consolas,monospace;}
+  .toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:#24252a;
+    border:1px solid var(--stroke); color:var(--text); font-size:12px; padding:8px 14px; border-radius:5px;
+    opacity:0; transition:opacity .25s; pointer-events:none; box-shadow:0 8px 24px rgba(0,0,0,.5);}
+  .toast.show{opacity:1;}
+  #scaleWrap{margin:0 auto;}
+  @media (max-width:760px){ #presetSelect{width:150px;} }
+</style>
+</head>
+<body>
+
+<div class="note">
+  <b>KLANG — interaktiver HTML-Prototyp (Theme-Mockup).</b>
+  Layout/Elemente folgen dem bestehenden Editor (<code>docs/design-system.md</code>: 5 Spalten à 224 px,
+  Header 64 px, Sektionen mit Titelband 32 px). Alle Werte sind an die echten Parameter-IDs und Ranges aus
+  <code>src/PluginProcessor.cpp</code> gebunden; Startzustand = Preset <code>Braids/Ahhh Chord.xml</code>.
+  <b>Kein Klang/DSP</b> — nur Interface-Prototyp. Das echte Plugin wird nicht verändert.
+</div>
+
+<div id="scaleWrap">
+<div class="editor" id="editor">
+  <!-- ================= HEADER ================= -->
+  <header>
+    <div class="brand">
+      <div class="name">KLANG</div>
+      <div class="sub">MI OSCs+Surge Filter+FX</div>
+    </div>
+    <div class="hstack"><button class="hbtn" id="undoBtn" title="Undo (Prototyp)">‹</button><span class="micro">UNDO</span></div>
+    <div class="hstack"><button class="hbtn" id="redoBtn" title="Redo (Prototyp)">›</button><span class="micro">REDO</span></div>
+    <div class="hstack" style="flex-direction:row; gap:6px; align-items:center;">
+      <div class="hstack"><button class="hbtn" id="presetPrev" title="Previous Preset">‹</button></div>
+      <select id="presetSelect" class="preset-name" title="Preset (shape/preset)".></select>
+      <div class="hstack"><button class="hbtn" id="presetNext" title="Next Preset">›</button></div>
+    </div>
+    <button class="hbtn" id="saveBtn" title="Save (Prototyp: nur Dirty-Markierung)">Save</button>
+    <button class="hbtn" id="saveAsBtn" title="Save As (Prototyp: neues Preset in der Liste)">Save As</button>
+
+    <div class="fxchain" title="Master FX: ER / COMP / TAPE (irEnabled/compEnabled/tapeEnabled)">
+      <span class="fxlabel"><span class="bar"></span>FX:</span>
+      <button class="fxtoggle on" data-fx="irEnabled">ER</button>
+      <button class="masterbtn on" id="masterFxBtn" title="Master FX an/aus (masterFxEnabled)">⏻</button><span class="fxsep">›</span>
+      <button class="fxtoggle on" data-fx="compEnabled">COMP</button><span class="fxsep">›</span>
+      <button class="fxtoggle on" data-fx="tapeEnabled">TAPE</button>
+    </div>
+
+    <div class="meter" title="Ausgangs-Pegelanzeige (Prototyp)"><canvas id="meterCanvas" width="380" height="52"></canvas></div>
+    <button class="hbtn" id="gainMinusBtn" title="Volume −1 dB (gain)">−</button>
+    <button class="hbtn menubtn" id="menuBtn" title="Settings (Prototyp)">…</button>
+  </header>
+
+  <div class="grid">
+    <!-- ================= COLUMN 1: MACRO OSC + SCOPE ================= -->
+    <div class="col">
+      <section class="section" style="flex:1;">
+        <div class="sectitle">
+          <span class="t act" id="famBraids" title="Braids-Modelle (Familie Braids)">BRAIDS OSC</span>
+          <span class="rule"></span>
+          <span class="t alt" id="famPlaits" title="Plaits-Modelle (Familie Plaits)">PLAITS OSC</span>
+        </div>
+        <div class="rowline">
+          <select id="modelSelect" title="shape — Oscillatormodell"></select>
+          <button class="hbtn stepbtn" id="modelPrev" title="Vorheriges Modell">‹</button>
+          <button class="hbtn stepbtn" id="modelNext" title="Nächstes Modell">›</button>
+        </div>
+        <div class="desc" id="modelDesc"></div>
+
+        <div id="macroSliders"></div>
+
+        <div class="caption has-sub" id="noiseCaption">NOISE<span class="sub" id="noiseSub">Adds filtered white noise to the signal.</span></div>
+        <div class="rowline" style="align-items:flex-start;">
+          <div style="flex:1;" id="noiseSliderMount"></div>
+          <div class="knobwrap" id="noiseTiltMount"></div>
+        </div>
+
+        <div class="caption">TUNING</div>
+        <div class="knobrow" id="tuningRow" style="grid-template-columns:repeat(3,1fr);"></div>
+      </section>
+
+      <section class="section" style="height:162px;">
+        <div class="sectitle">
+          <span class="t act">SCOPE</span><span class="rule"></span>
+          <div class="scopemodegrp" id="scopeModes">
+            <button data-mode="pre" class="act" title="Scope Pre-Filter (scopePost=0, scopeLfo=0)">PRE</button>
+            <button data-mode="post" title="Scope Post-Filter (scopePost=1)">POST</button>
+            <button data-mode="lfo" title="Scope LFO (scopeLfo=1)">LFO</button>
+          </div>
+        </div>
+        <div class="scopewrap"><canvas id="scopeCanvas"></canvas></div>
+      </section>
+    </div>
+
+    <!-- ================= COLUMN 2: FILTER + FILTER MODS ================= -->
+    <div class="col">
+      <section class="section">
+        <div class="sectitle"><span class="t act">FILTER</span><span class="rule"></span></div>
+        <div class="rowline">
+          <select id="filterTypeSelect" title="filterType — 16 Surge-Filtertypen"></select>
+          <button class="hbtn stepbtn" id="filterPrev" title="Vorheriger Filtertyp">‹</button>
+          <button class="hbtn stepbtn" id="filterNext" title="Nächster Filtertyp">›</button>
+        </div>
+        <div id="filterSliders"></div>
+        <div class="caption" id="subtypeCaption">COMPENSATION</div>
+        <select id="subtypeSelect" style="width:100%;" title="ladderSubtype (nur Vintage Ladder) bzw. filterSubtype (Saturation)"></select>
+        <select id="saturationSelect" style="width:100%; margin-top:6px; display:none;" title="filterSubtype — Saturation">
+          <option>No</option><option>Mild</option><option>Moderate</option><option>Heavy</option><option>Extreme</option>
+        </select>
+      </section>
+
+      <section class="section" style="flex:1;">
+        <div class="sectitle"><span class="t act">FILTER MODS</span><span class="rule"></span></div>
+        <div class="segmented" id="filterModeSeg" title="filterMode">
+          <button data-v="0" class="act">POLY</button>
+          <button data-v="1">PARAPHONIC</button>
+        </div>
+        <div class="knobrow" id="filterModsRow1" style="grid-template-columns:1fr 1fr; margin-top:14px;"></div>
+        <div class="knobrow" id="filterModsRow2" style="grid-template-columns:1fr 1fr; margin-top:10px;"></div>
+        <div class="spacer"></div>
+      </section>
+    </div>
+
+    <!-- ================= COLUMN 3: ENVELOPES ================= -->
+    <div class="col">
+      <section class="section">
+        <div class="sectitle">
+          <span class="t act" id="envTabFilter" title="Filter Envelope (filterAttack…Release)">FILTER ENVELOPE</span>
+          <span class="rule"></span>
+          <span class="t alt" id="envTabAux" title="Aux Envelope (auxAttack…Release)">AUX ENVELOPE</span>
+        </div>
+        <div class="envarea" id="filterEnvArea"></div>
+        <div class="envselect">
+          <div class="caption">ENV MODE</div>
+          <select id="filterEnvModeSelect" style="width:100%;" title="envMode">
+            <option>Analog Fast</option><option>Digital Fast</option><option>Analog Slow</option><option>Digital Slow</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="section" style="flex:1;">
+        <div class="sectitle">
+          <span class="t act" id="envTabAmp" title="Amp Envelope (ampAttack…Release)">AMP ENVELOPE</span>
+          <span class="rule"></span>
+          <span class="t alt" id="envTabSeq" title="Buchla-Sequencer hinter AMP ENV (seqRate, seqRange, 5 Steps)">SEQUENCER</span>
+        </div>
+        <div class="envarea" id="ampEnvArea"></div>
+        <div class="seqgrid" id="seqGrid" style="display:none;"></div>
+        <div class="envselect" id="ampEnvModeWrap">
+          <div class="caption">ENV MODE</div>
+          <select id="ampEnvModeSelect" style="width:100%;" title="ampEnvMode">
+            <option>Analog Fast</option><option>Digital Fast</option><option>Analog Slow</option><option>Digital Slow</option>
+          </select>
+        </div>
+        <div class="envselect" id="seqCtlWrap" style="display:none;">
+          <div class="caption">SEQUENCER</div>
+          <div class="rowline">
+            <select id="seqRateSelect" title="seqRate / seqDivision (Prototyp: Division-Liste wie im Plugin)" style="flex:1;">
+              <option>1/1</option><option>1/2</option><option>1/4</option><option>1/8</option><option selected>1/16</option><option>1/32</option>
+            </select>
+          </div>
+          <div id="seqRangeMount" style="margin-top:6px;"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= COLUMN 4: LFO + MOD MATRIX ================= -->
+    <div class="col">
+      <section class="section">
+        <div class="sectitle">
+          <span class="t act" id="lfoTab1" title="LFO1 (lfoShape, lfoRate, …)">LFO1</span>
+          <span class="rule"></span>
+          <span class="t alt" id="lfoTab2" title="LFO2 (lfo2Shape, lfo2Rate, …)">LFO2</span>
+        </div>
+        <div class="caption" style="margin-top:0;">SHAPE</div>
+        <select id="lfoShapeSelect" style="width:100%;" title="lfoShape / lfo2Shape"></select>
+        <div class="shapebtns" id="lfoShapeBtns"></div>
+        <div class="segmented" id="lfoModeSeg" style="margin-top:8px;" title="Mono LFO = lfoMode Mono · Synced = lfoSync Sync · Free = lfoFree">
+          <button data-v="mono">Mono LFO</button>
+          <button data-v="sync">Synced</button>
+          <button data-v="free" class="act">Free</button>
+        </div>
+        <div class="knobrow" id="lfoKnobs1" style="grid-template-columns:1fr 1fr; margin-top:12px;"></div>
+        <div class="knobrow" id="lfoKnobs2" style="grid-template-columns:1fr 1fr; margin-top:10px;"></div>
+      </section>
+
+      <section class="section" style="flex:1;">
+        <div class="sectitle"><span class="t act">MOD MATRIX</span><span class="rule"></span></div>
+        <div class="modhead"><span></span><span>SOURCE</span><span>DEST</span><span style="text-align:right;">AMOUNT</span></div>
+        <div id="modRows"></div>
+        <button class="addbtn" id="modAdd">+ Add</button>
+        <div class="spacer"></div>
+      </section>
+    </div>
+
+    <!-- ================= COLUMN 5: VOICES / HOLD / GLIDE / AMP ================= -->
+    <div class="col">
+      <section class="section">
+        <div class="sectitle"><span class="t act">VOICES</span><span class="rule"></span></div>
+        <div class="knobrow" id="voicesRow1" style="grid-template-columns:1fr 1fr;"></div>
+        <div class="knobrow" id="voicesRow2" style="grid-template-columns:1fr 1fr; margin-top:8px;"></div>
+        <div class="caption">VOICE PHASE</div>
+        <div class="segmented" id="oscTriggerSeg" title="oscTrigger">
+          <button data-v="0" class="act">Free</button>
+          <button data-v="1">Retrigger</button>
+        </div>
+        <div class="caption">STEAL MODE FILTER+AMP</div>
+        <div class="segmented" id="stealModeSeg" title="stealMode">
+          <button data-v="0">Current</button>
+          <button data-v="1" class="act">Retrigger</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="sectitle"><span class="t act">VOICE HOLD</span><span class="rule"></span></div>
+        <div class="pushrow" style="grid-template-columns:1fr 1fr;">
+          <button class="pushbtn" id="latchBtn" title="latch">LATCH<span class="u"></span></button>
+          <button class="pushbtn" id="latchKillBtn" title="latchKill (momentan)">KILL<span class="u"></span></button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="sectitle"><span class="t act">GLIDE</span><span class="rule"></span></div>
+        <div class="rowline">
+          <div class="pushrow" style="grid-template-columns:auto auto; flex:1;">
+            <button class="pushbtn" id="glideBtn" title="glide" style="padding:0 14px;">Glide<span class="u"></span></button>
+            <button class="pushbtn" id="glideAlwaysBtn" title="glideAlways" style="padding:0 14px;">Always<span class="u"></span></button>
+          </div>
+          <div class="knobwrap" id="glideTimeMount"></div>
+        </div>
+      </section>
+
+      <section class="section" style="flex:1;">
+        <div class="sectitle"><span class="t act">AMP</span><span class="rule"></span></div>
+        <div class="knobrow" id="ampRow" style="grid-template-columns:repeat(3,1fr);"></div>
+        <div class="spacer"></div>
+      </section>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="hintbar">
+  <b>Prototyp-Bedienung:</b> Knöpfe/Fader vertikal ziehen (Mausrad = fein, Doppelklick = Reset auf Default),
+  Slider horizontal ziehen. Während des Ziehens ersetzt der Wert die Caption (Design-System T2/T3) — bei
+  VOICES/UNISON steht der Wert dauerhaft in der Mitte (T5). <code>BRAIDS OSC / PLAITS OSC</code> wechselt die
+  Modellliste und die Macro-Slider (Braids: TIMBRE+COLOR · Plaits: HARMONICS+TIMBRE+MORPH, mit echten
+  Untertiteln aus <code>ModelInfo.h</code>). <code>FILTER ENVELOPE / AUX ENVELOPE</code> und
+  <code>AMP ENVELOPE / SEQUENCER</code> (Buchla-5-Step) sowie <code>LFO1 / LFO2</code> sind Tabs auf denselben
+  Sektionen. Undo/Redo, Preset-Wechsel und Save As funktionieren im Prototyp (nur lokal im Browser-State).
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   State — gebunden an echte Parameter-IDs (PluginProcessor.cpp).
+   Defaults = Parameter-Defaults; AhhhChord = presets/Braids/Ahhh Chord.xml
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
+const lerp = (a,b,t)=>a+(b-a)*t;
+
+const DEFAULTS = {
+  family:"braids", model:"CSAW",
+  timbre:0.58, color:0.712, harmonics:0.5, morph:0.5,      // normiert 0..1 (echte Ranges -1..1 / 0..1)
+  noiseLevel:0, noiseTilt:1, tuning:-1, fineTuning:0, bendRange:2,
+  filterType:1, cutoff:6215.8, resonance:0, drive:24, ladderSubtype:0, filterSubtype:2, filterMode:0,
+  filterEnvAmount:0.56, lfoAmount:-2, velocityToCutoff:0.27, keytrack:1,
+  fA:0.129, fD:0.665, fS:0.20, fR:1.073, envMode:0,
+  xA:0.004, xD:0.428, xS:0.38, xR:0.101, auxEnvMode:0,
+  aA:0.180, aD:1.026, aS:1.00, aR:2.361, ampEnvMode:0,
+  seqSteps:[0.5,0.5,0.5,0.5,0.5], seqOn:[1,1,1,1,1], seqRange:5, seqDivision:"1/16",
+  lfoShape:0, lfoRate:1.092, lfoDelay:0, lfoFade:2.68, lfoFadeOut:2.70, lfoMode:"free",
+  lfo2Shape:0, lfo2Rate:0.42, lfo2Delay:0, lfo2Fade:0.5, lfo2FadeOut:0, lfo2Mode:"free",
+  scopeMode:"pre",
+  voiceCount:24, spread:0.5, unison:2, detune:28, oscTrigger:0, stealMode:1,
+  latch:0, latchKill:0, glide:0, glideAlways:0, glideTime:0.1,
+  velocityToAmp:0, lfoToAmp:2, gain:0,
+  irEnabled:1, compEnabled:1, tapeEnabled:1, masterFxEnabled:1,
+  mods:[{on:1,src:0,dst:0,amt:0}]
+};
+let S = JSON.parse(JSON.stringify(DEFAULTS));
+let dirty = false, presetName = "Ahhh Chord";
+
+/* Ahhh Chord: shape=40 (WTx4) im Preset, Mockup zeigt CSAW-`Notch width`.
+   Prototyp startet wie das Mockup mit CSAW + Ahhh-Werten (timbre 0.16 -> norm. 0.58). */
+const PRESETS = {
+  "Ahhh Chord": null, // = DEFAULTS oben
+  "Init": { model:"CSAW", timbre:0.5, color:0, noiseLevel:0, noiseTilt:1, tuning:0, fineTuning:0,
+    filterType:0, cutoff:8000, resonance:0.425, drive:0, ladderSubtype:0, filterSubtype:2,
+    fA:0.004, fD:0.428, fS:0.307, fR:0.204, aA:0.180, aD:0.076, aS:0.268, aR:0.746,
+    xA:0.004, xD:0.428, xS:0.307, xR:0.204,
+    voiceCount:12, spread:0, unison:1, detune:0, oscTrigger:0, stealMode:1,
+    velocityToAmp:1, lfoToAmp:0, gain:-6, lfoAmount:0, filterEnvAmount:0.5, keytrack:1 },
+  "Sad Swarm (Plaits)": { family:"plaits", model:"Swarm", harmonics:0.42, timbre:0.61, morph:0.3,
+    noiseLevel:0, cutoff:2400, resonance:0.35, drive:12, filterType:1,
+    fA:0.4, fD:0.9, fS:0.45, fR:1.4, aA:0.25, aD:0.6, aS:0.8, aR:1.8,
+    voiceCount:16, unison:3, spread:0.65, detune:22, glide:1, glideTime:0.18 },
+  "Epic Saw Pad (Braids)": { model:"////", timbre:0.35, color:0.5, cutoff:5200, resonance:0.18,
+    fA:0.8, fD:1.2, fS:0.7, fR:2.0, aA:0.6, aD:0.9, aS:0.85, aR:2.4,
+    voiceCount:24, unison:4, spread:0.8, detune:18, velocityToAmp:0.6, gain:-3 }
+};
+
+/* Modelle: Name, Beschreibung, Macro-Untertitel (ModelInfo.h) */
+const BRAIDS_MODELS = [
+  ["CSAW","CS80-style sawtooth with a notch filter. - Mutable Instruments","Notch width","Notch depth and polarity"],
+  ["/\\-_","Variable analog-style waveform: triangle, saw, square, pulse. - Mutable Instruments","Triangle -> saw -> square -> pulse","Tone: 1-pole filter to waveshaper"],
+  ["//-_","Dephased saw morphing into a square with pulse width. - Mutable Instruments","Saw dephasing / pulse width","Saw -> square"],
+  ["FOLD","Sine/triangle pair through a wavefolder. - Mutable Instruments","Folder strength","Sine -> triangle"],
+  ["SYN/","Two saw oscillators, one hard-synced. - Mutable Instruments","Sync interval","Oscillator mix"],
+  ["SUB/","Sawtooth with a square sub-oscillator. - Mutable Instruments","Saw shape","Sub level / octave"],
+  ["////","Four detuned saw oscillators. - Mutable Instruments","2nd oscillator ratio","Spread"],
+  ["HARM","Additive synthesis with 12 sine harmonics. - Mutable Instruments","Brightness","Harmonics"],
+  ["FM","FM synthesis with carrier ratio. - Mutable Instruments","FM index","Carrier ratio"],
+  ["WTx4","Four-voice wavetable chords. Uses KLANG unison stack. - Mutable Instruments","Wavetable position","Blend"]
+];
+const PLAITS_MODELS = [
+  ["Classic VA","Classic virtual-analog waveshapes. - Mutable Instruments","Waveform","Sub level"],
+  ["VA + VCF","Classic waveshapes through a resonant VA filter. - Mutable Instruments","Resonance & response","Filter cutoff"],
+  ["2-Op FM","Two-operator FM pair. - Mutable Instruments","Modulator ratio","Modulation index"],
+  ["Harmonic","Additive mix of harmonically related sine waves. - Mutable Instruments","Number of bumps","Index"],
+  ["Chords","Four-note VA/wavetable chords. Uses KLANG unison stack. - Mutable Instruments","Chord shape","Inversion"],
+  ["Swarm","Eight enveloped sawtooth waves. Uses KLANG unison stack. - Mutable Instruments","Pitch randomization","Density"],
+  ["String Machine","Divide-down string machine with stereo ensemble. - Mutable Instruments","Chord","Chorus & filter"],
+  ["Noise","Variable-clock white noise through a resonant filter. - Mutable Instruments","LP / BP / HP","Clock frequency"],
+  ["Modal","Modal resonator bank with material selection. - Mutable Instruments","Material","Density"]
+];
+const FILTER_TYPES = ["LP K35","LP Vintage Ladder","LP OB-Xd 12 dB","LP OB-Xd 24 dB","LP Diode Ladder",
+  "HP K35","HP OB-Xd 12 dB","BP OB-Xd 12 dB","N OB-Xd 12 dB","Multi Xpander","LP Cascade 24 dB",
+  "HP Cascade 24 dB","BP Cascade 24 dB","N Cascade 24 dB","Peak Cascade 24 dB","AP Cascade 24 dB"];
+const LADDER_COMP = ["Type 1 Comp. (CPU++)","Type 2 Comp. (CPU+)","Type 3 Comp.","Type 1 (CPU++)","Type 2 (CPU+)","Type 3"];
+const SATURATION = ["No","Mild","Moderate","Heavy","Extreme"];
+const LFO_SHAPES = ["Sine","Saw up","Saw down","Pulse","Triangle","S&H","Random Smooth"];
+const ENV_MODES = ["Analog Fast","Digital Fast","Analog Slow","Digital Slow"];
+const MOD_SOURCES = ["None","ENV A","ENV F","ENV X","LFO1","LFO2","VEL","KEY","SEQ","CTRL+1"];
+const MOD_DESTS   = ["None","Cutoff","Resonance","Drive","Timbre","Color","Harmonics","Morph","Noise","Noise Filter","Osc/Coarse","Amp","Pan"];
+
+/* ---------------- Undo/Redo (Prototyp) ---------------- */
+let undoStack=[], redoStack=[];
+function snapshot(){ undoStack.push(JSON.stringify(S)); if(undoStack.length>60) undoStack.shift(); redoStack=[]; syncUndoBtns(); }
+function syncUndoBtns(){ $("#undoBtn").disabled=!undoStack.length; $("#redoBtn").disabled=!redoStack.length; }
+function applyState(json){ S = JSON.parse(json); refreshAll(); }
+$("#undoBtn").onclick = ()=>{ if(!undoStack.length) return; redoStack.push(JSON.stringify(S)); applyState(undoStack.pop()); syncUndoBtns(); toast("Undo"); };
+$("#redoBtn").onclick = ()=>{ if(!redoStack.length) return; undoStack.push(JSON.stringify(S)); applyState(redoStack.pop()); syncUndoBtns(); toast("Redo"); };
+let toastTimer=null;
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),1600); }
+function markDirty(){ if(!dirty){ dirty=true; updatePresetLabel(); } }
+function updatePresetLabel(){
+  const sel=$("#presetSelect");
+  [...sel.options].forEach(o=>{ o.textContent = o.value + (o.value===presetName && dirty ? " *" : ""); });
+  sel.value = presetName;
+}
+
+/* ---------------- Generic control registry ---------------- */
+const refreshers = [];
+function reg(fn){ refreshers.push(fn); }
+function refreshAll(){ refreshers.forEach(f=>f()); }
+
+/* Wert-formatierende Caption-Übernahme (Design-System T2/T3/T6) */
+function flashLabel(labelEl, text){
+  const orig = labelEl.dataset.orig || labelEl.textContent;
+  labelEl.dataset.orig = orig;
+  labelEl.textContent = text; labelEl.classList.add("val");
+  clearTimeout(labelEl._t);
+  labelEl._t = setTimeout(()=>{ labelEl.textContent = orig; labelEl.classList.remove("val"); }, 900);
+}
+
+/* ---------------- Knob ---------------- */
+function makeKnob(mount, opt){
+  // opt: {get,set,label,min,max,step?,log?,centre?,format(v),reset,sm?,arcRed?}
+  const wrap=document.createElement("div"); wrap.className="knobwrap";
+  const knob=document.createElement("div"); knob.className="knob"+(opt.sm?" sm":"");
+  knob.title = opt.label + (opt.reset!==undefined ? " — Doppelklick = Reset" : "");
+  const pointer=document.createElement("div"); pointer.className="pointer"; knob.appendChild(pointer);
+  let arcEl=null;
+  if(opt.arcRed){ arcEl=document.createElement("div"); arcEl.className="arc"; knob.appendChild(arcEl); }
+  let centreEl=null;
+  if(opt.centre){ centreEl=document.createElement("div"); centreEl.className="centre"; knob.appendChild(centreEl); }
+  const lab=document.createElement("div"); lab.className="knoblabel"; lab.textContent=opt.label;
+  wrap.appendChild(knob); wrap.appendChild(lab); mount.appendChild(wrap);
+
+  const toNorm = v => opt.log ? (Math.log(v/opt.min)/Math.log(opt.max/opt.min)) : (v-opt.min)/(opt.max-opt.min);
+  const fromNorm = t => opt.log ? opt.min*Math.pow(opt.max/opt.min,t) : lerp(opt.min,opt.max,t);
+  function render(){
+    const v=opt.get(); const t=clamp(toNorm(v),0,1);
+    pointer.style.transform=`rotate(${-135+t*270}deg)`;
+    if(centreEl) centreEl.textContent = opt.format ? opt.format(v) : Math.round(v);
+    if(arcEl){ const c=225+t*270, a0=c-22; /* kurzes rotes Segment an der Zeigerposition (wie im Bild) */
+      arcEl.style.background=`conic-gradient(from 0deg, transparent 0deg ${a0}deg, var(--red) ${a0}deg ${a0+44}deg, transparent ${a0+44}deg 360deg)`;
+      arcEl.style.webkitMask="radial-gradient(circle, transparent 56%, #000 57%, #000 84%, transparent 85%)";
+      arcEl.style.mask="radial-gradient(circle, transparent 56%, #000 57%, #000 84%, transparent 85%)";
+    }
+  }
+  let startY=0, startV=0, dragging=false;
+  knob.addEventListener("pointerdown", e=>{
+    dragging=true; startY=e.clientY; startV=toNorm(opt.get()); snapshot();
+    knob.setPointerCapture(e.pointerId);
+  });
+  knob.addEventListener("pointermove", e=>{
+    if(!dragging) return;
+    const range=160; let t=clamp(startV + (startY-e.clientY)/range,0,1);
+    let v=fromNorm(t);
+    if(opt.step) v = Math.round(v/opt.step)*opt.step;
+    v=clamp(v,opt.min,opt.max);
+    opt.set(v); render(); markDirty();
+    flashLabel(lab, opt.format ? opt.format(v) : (Math.round(v*100)/100).toString());
+  });
+  const endDrag=()=>{ dragging=false; };
+  knob.addEventListener("pointerup", endDrag); knob.addEventListener("pointercancel", endDrag);
+  knob.addEventListener("wheel", e=>{ e.preventDefault(); snapshot();
+    let v=opt.get(); const d=(e.deltaY<0?1:-1);
+    v = opt.log ? v*Math.pow(1.04,d) : v + (opt.max-opt.min)*0.02*d;
+    if(opt.step) v=Math.round(v/opt.step)*opt.step;
+    opt.set(clamp(v,opt.min,opt.max)); render(); markDirty();
+    flashLabel(lab, opt.format ? opt.format(opt.get()) : Math.round(opt.get()));
+  }, {passive:false});
+  knob.addEventListener("dblclick", ()=>{ if(opt.reset!==undefined){ snapshot(); opt.set(opt.reset); render(); markDirty(); }});
+  reg(render); render();
+  return { render };
+}
+
+/* ---------------- Horizontal slider ---------------- */
+function makeHSlider(mount, opt){
+  const block=document.createElement("div");
+  const cap=document.createElement("div"); cap.className="caption"+(opt.sub?" has-sub":"");
+  cap.innerHTML = opt.label + (opt.sub?`<span class="sub">${opt.sub}</span>`:"");
+  const sl=document.createElement("div"); sl.className="hslider"+(opt.bipolar?" bipolar":"")+(opt.plain?" plain":"");
+  sl.title=opt.label;
+  sl.innerHTML=`<div class="ticks"></div><div class="track"></div><div class="fill"></div><div class="thumb"></div>`;
+  const thumb=sl.querySelector(".thumb"), fill=sl.querySelector(".fill");
+  block.appendChild(cap); block.appendChild(sl); mount.appendChild(block);
+  const toNorm=v=> opt.log ? Math.log(v/opt.min)/Math.log(opt.max/opt.min) : (v-opt.min)/(opt.max-opt.min);
+  const fromNorm=t=> opt.log ? opt.min*Math.pow(opt.max/opt.min,t) : lerp(opt.min,opt.max,t);
+  function render(){
+    const t=clamp(toNorm(opt.get()),0,1);
+    thumb.style.left=(t*100)+"%";
+    if(opt.bipolar){ const c=50; fill.style.left=(t<0.5? t*100 : 50)+"%"; fill.style.width=Math.abs(t-0.5)*100+"%"; }
+    else { fill.style.left="0%"; fill.style.width=(t*100)+"%"; }
+  }
+  let dragging=false;
+  function fromEvent(e){ const r=sl.getBoundingClientRect(); const t=clamp((e.clientX-r.left)/r.width,0,1);
+    let v=fromNorm(t); if(opt.step) v=Math.round(v/opt.step)*opt.step;
+    opt.set(clamp(v,opt.min,opt.max)); render(); markDirty();
+    flashLabel(cap, opt.format?opt.format(opt.get()):Math.round(opt.get()*100)/100+""); }
+  sl.addEventListener("pointerdown", e=>{ dragging=true; snapshot(); sl.setPointerCapture(e.pointerId); fromEvent(e); });
+  sl.addEventListener("pointermove", e=>{ if(dragging) fromEvent(e); });
+  sl.addEventListener("pointerup", ()=>dragging=false);
+  sl.addEventListener("pointercancel", ()=>dragging=false);
+  sl.addEventListener("dblclick", ()=>{ if(opt.reset!==undefined){ snapshot(); opt.set(opt.reset); render(); markDirty(); }});
+  reg(render); render();
+  return {render, cap};
+}
+const fmtHz = v => v>=1000 ? (v/1000).toFixed(2).replace(/0$/,"")+" kHz" : Math.round(v)+" Hz";
+const fmtPct = v => Math.round(v)+"%";
+const fmtDb = v => (v>0?"+":"")+v.toFixed(1)+" dB";
+
+/* ---------------- Macro OSC ---------------- */
+function modelsOf(){ return S.family==="braids" ? BRAIDS_MODELS : PLAITS_MODELS; }
+function curModel(){ return modelsOf().find(m=>m[0]===S.model) || modelsOf()[0]; }
+let macroRefreshFns=[];
+function buildMacroSliders(){
+  const mount=$("#macroSliders"); mount.innerHTML=""; macroRefreshFns=[];
+  const pr = S.family==="braids";
+  const defs = pr ? [
+      {id:"timbre", label:"TIMBRE", sub:curModel()[2], min:-1, max:1, get:()=>S.timbre*2-1, set:v=>S.timbre=(v+1)/2, format:v=>Math.round((v+1)*50)+"%", bipolar:true},
+      {id:"color",  label:"COLOR",  sub:curModel()[3], min:0, max:1, get:()=>S.color, set:v=>S.color=v, format:v=>Math.round(v*100)+"%"},
+    ] : [
+      {id:"harmonics", label:"HARMONICS", sub:curModel()[2], min:-1, max:1, get:()=>S.harmonics*2-1, set:v=>S.harmonics=(v+1)/2, format:v=>Math.round((v+1)*50)+"%", bipolar:true},
+      {id:"timbre",    label:"TIMBRE",    sub:curModel()[3], min:-1, max:1, get:()=>S.timbre*2-1, set:v=>S.timbre=(v+1)/2, format:v=>Math.round((v+1)*50)+"%", bipolar:true},
+      {id:"morph",     label:"MORPH",     sub:curModel()[4]||"Waveform / morph", min:-1, max:1, get:()=>S.morph*2-1, set:v=>S.morph=(v+1)/2, format:v=>Math.round((v+1)*50)+"%", bipolar:true},
+    ];
+  defs.forEach(d=>{ const s=makeHSlider(mount,d); macroRefreshFns.push(s.render); });
+  noiseRebuild();
+}
+function refreshModelUI(){
+  $("#famBraids").classList.toggle("act", S.family==="braids");
+  $("#famBraids").classList.toggle("alt", S.family!=="braids");
+  $("#famPlaits").classList.toggle("act", S.family==="plaits");
+  $("#famPlaits").classList.toggle("alt", S.family!=="plaits");
+  const sel=$("#modelSelect"); sel.innerHTML="";
+  modelsOf().forEach(m=>{ const o=document.createElement("option"); o.value=m[0]; o.textContent=m[0]; sel.appendChild(o); });
+  sel.value = curModel()[0];
+  $("#modelDesc").textContent = curModel()[1];
+  buildMacroSliders();
+}
+$("#famBraids").onclick=()=>{ if(S.family!=="braids"){ snapshot(); S.family="braids"; S.model="CSAW"; refreshModelUI(); markDirty(); }};
+$("#famPlaits").onclick=()=>{ if(S.family!=="plaits"){ snapshot(); S.family="plaits"; S.model="Chords"; refreshModelUI(); markDirty(); }};
+function stepModel(d){ const ms=modelsOf().map(m=>m[0]); let i=ms.indexOf(curModel()[0]); snapshot();
+  S.model=ms[(i+d+ms.length)%ms.length]; refreshModelUI(); markDirty(); }
+$("#modelSelect").onchange=e=>{ snapshot(); S.model=e.target.value; refreshModelUI(); markDirty(); };
+$("#modelPrev").onclick=()=>stepModel(-1); $("#modelNext").onclick=()=>stepModel(1);
+
+/* Noise + Noise-Filter-Knob (noiseLevel / noiseTilt) */
+function noiseRebuild(){
+  const m=$("#noiseSliderMount"); m.innerHTML="";
+  makeHSlider(m,{label:"", min:0,max:1, get:()=>S.noiseLevel, set:v=>S.noiseLevel=v, format:v=>Math.round(v*100)+"%"});
+  const k=$("#noiseTiltMount"); k.innerHTML="";
+  makeKnob(k,{label:"FILTER", min:0,max:1, get:()=>S.noiseTilt, set:v=>S.noiseTilt=v, reset:1, sm:true,
+    format:v=> v>=0.985?"open":Math.round(v*100)+"%"});
+  const cap=$("#noiseCaption");
+  cap.innerHTML = `NOISE<span style="float:right; font-size:10.5px; font-weight:700; letter-spacing:.6px; color:var(--text);">FILTER</span>` +
+    `<span class="sub" id="noiseSub">Adds filtered white noise to the signal.</span>`;
+  const klab=k.querySelector(".knoblabel"); if(klab) klab.style.display="none";
+}
+
+/* Tuning: COARSE (tuning -2..2 Oktaven, Anzeige in Halbtönen), FINE (fineTuning ¢), BEND RANGE (0..12) */
+{
+  const row=$("#tuningRow");
+  makeKnob(row,{label:"COARSE", min:-24,max:24,step:1, get:()=>S.tuning*12, set:v=>S.tuning=v/12, reset:0,
+    format:v=>(v>0?"+":"")+(Math.round(v))});
+  makeKnob(row,{label:"FINE", min:-100,max:100,step:1, get:()=>S.fineTuning, set:v=>S.fineTuning=v, reset:0,
+    format:v=>(v>0?"+":"")+Math.round(v)+"¢"});
+  makeKnob(row,{label:"BEND RANGE", min:0,max:12,step:1, get:()=>S.bendRange, set:v=>S.bendRange=v, reset:2,
+    format:v=>Math.round(v)+" st"});
+}
+
+/* ---------------- Filter ---------------- */
+{
+  const sel=$("#filterTypeSelect");
+  FILTER_TYPES.forEach((t,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=t; sel.appendChild(o); });
+  sel.onchange=e=>{ snapshot(); S.filterType=+e.target.value; refreshSubtype(); markDirty(); };
+  const step=d=>{ snapshot(); S.filterType=(S.filterType+d+FILTER_TYPES.length)%FILTER_TYPES.length; sel.value=S.filterType; refreshSubtype(); markDirty(); };
+  $("#filterPrev").onclick=()=>step(-1); $("#filterNext").onclick=()=>step(1);
+  reg(()=>{ sel.value=S.filterType; });
+
+  const m=$("#filterSliders");
+  makeHSlider(m,{label:"CUTOFF", plain:true, min:20,max:20000,log:true, get:()=>S.cutoff, set:v=>S.cutoff=v, reset:6215, format:fmtHz});
+  makeHSlider(m,{label:"RESONANCE", plain:true, min:0,max:1, get:()=>S.resonance, set:v=>S.resonance=v, format:v=>Math.round(v*100)+"%"});
+  makeHSlider(m,{label:"DRIVE", min:0,max:100,step:1, get:()=>S.drive, set:v=>S.drive=v, format:v=>Math.round(v)});
+}
+function refreshSubtype(){
+  const cap=$("#subtypeCaption"), sel=$("#subtypeSelect"), sat=$("#saturationSelect");
+  const isLadder = FILTER_TYPES[S.filterType]==="LP Vintage Ladder";
+  cap.textContent = isLadder ? "COMPENSATION" : "SATURATION";
+  sel.innerHTML="";
+  (isLadder?LADDER_COMP:SATURATION).forEach((t,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=t; sel.appendChild(o); });
+  sel.value = isLadder ? S.ladderSubtype : S.filterSubtype;
+  sel.classList.toggle("dead", S.filterType>4 && !isLadder && FILTER_TYPES[S.filterType].indexOf("Cascade")>=0);
+  sat.value = SATURATION[S.filterSubtype];
+}
+$("#subtypeSelect").onchange=e=>{ snapshot();
+  if(FILTER_TYPES[S.filterType]==="LP Vintage Ladder") S.ladderSubtype=+e.target.value; else S.filterSubtype=+e.target.value;
+  $("#saturationSelect").value=SATURATION[S.filterSubtype]; markDirty(); };
+$("#saturationSelect").onchange=e=>{ snapshot(); S.filterSubtype=e.target.selectedIndex; refreshSubtype(); markDirty(); };
+reg(refreshSubtype);
+
+{ /* Filter Mods */
+  const seg=$("#filterModeSeg");
+  seg.querySelectorAll("button").forEach(b=>b.onclick=()=>{ snapshot(); S.filterMode=+b.dataset.v;
+    seg.querySelectorAll("button").forEach(x=>x.classList.toggle("act",x===b)); markDirty(); });
+  reg(()=>seg.querySelectorAll("button").forEach(b=>b.classList.toggle("act",+b.dataset.v===S.filterMode)));
+  makeKnob($("#filterModsRow1"),{label:"EG AMOUNT", min:-100,max:100, get:()=>S.filterEnvAmount*100, set:v=>S.filterEnvAmount=v/100,
+    reset:56, format:v=>Math.round(v)});
+  makeKnob($("#filterModsRow1"),{label:"LFO1 AMOUNT", min:-100,max:100,step:1, get:()=>S.lfoAmount, set:v=>S.lfoAmount=v, reset:0,
+    format:v=>Math.round(v)});
+  makeKnob($("#filterModsRow2"),{label:"VELOCITY AMOUNT", min:-100,max:100, get:()=>S.velocityToCutoff*100, set:v=>S.velocityToCutoff=v/100,
+    reset:27, format:v=>Math.round(v)});
+  makeKnob($("#filterModsRow2"),{label:"KEYTRACK", min:-100,max:100, get:()=>S.keytrack*100, set:v=>S.keytrack=v/100, reset:100,
+    format:v=>Math.round(v)+"%"});
+}
+
+/* ---------------- Envelopes (ADSR-Fader mit Kurvenlinie) ---------------- */
+const ENV_TIME_MAX = 10; // Sekunden (log 0.001..10 im Prototyp)
+function logNorm(v,a,b){ return Math.log(Math.max(v,a)/a)/Math.log(b/a); }
+function logDen(t,a,b){ return a*Math.pow(b/a,t); }
+function makeEnv(mount, keys, initialTab){
+  // keys: {A,D,S,R} state keys; S = Sustain 0..1 (real: 0..100)
+  // Kein innerHTML-Clear: Filter- und Aux-Envelope teilen sich denselben Mount
+  // (zwei übereinanderliegende Fader-Sätze, Sichtbarkeit per Tab umgeschaltet).
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("class","curves"); svg.setAttribute("preserveAspectRatio","none"); svg.setAttribute("viewBox","0 0 100 100");
+  const poly=document.createElementNS("http://www.w3.org/2000/svg","polyline");
+  poly.setAttribute("fill","none"); poly.setAttribute("stroke","#cfcfd4"); poly.setAttribute("stroke-width","1");
+  poly.setAttribute("vector-effect","non-scaling-stroke");
+  svg.appendChild(poly); mount.appendChild(svg);
+  const labels=document.createElement("div"); labels.className="envlabels"; mount.appendChild(labels);
+  const cols={};
+  ["A","D","S","R"].forEach((stage,i)=>{
+    const x=[12,37,62,87][i];
+    const col=document.createElement("div"); col.className="fadercol"; col.style.left=x+"%";
+    const f=document.createElement("div"); f.className="fader";
+    f.innerHTML=`<div class="rail"></div><div class="fticks"></div><div class="fthumb"></div>`;
+    col.appendChild(f); mount.appendChild(col);
+    const lab=document.createElement("span"); lab.style.left=x+"%"; lab.textContent=stage; labels.appendChild(lab);
+    cols[stage]={fader:f, thumb:f.querySelector(".fthumb"), lab};
+  });
+  function normOf(stage){
+    const v=S[keys[stage]];
+    return stage==="S" ? v : logNorm(v,0.001,ENV_TIME_MAX);
+  }
+  function fmtOf(stage){
+    const v=S[keys[stage]];
+    return stage==="S" ? Math.round(v*100)+"%" : (v<1 ? Math.round(v*1000)+"ms" : v.toFixed(2)+"s");
+  }
+  function render(){
+    const H=mount.clientHeight-22;
+    const pts=[];
+    ["A","D","S","R"].forEach(stage=>{
+      const t=normOf(stage); const c=cols[stage];
+      c.thumb.style.top=((1-t)*100)+"%";
+      const y = stage==="A" ? 0 : stage==="D" ? (1-S[keys.S])*100 : stage==="S" ? (1-S[keys.S])*100 : 100;
+      pts.push(stage==="A" ? [8,2] : null);
+    });
+    // Kurve: Start (0,100) -> A-Spitze (1) -> D -> S-Level -> R (0)
+    const sx=[4,16,38,62,96];
+    const sy=[100, 2, (1-S[keys.S])*100, (1-S[keys.S])*100, 100];
+    poly.setAttribute("points", sx.map((x,i)=>`${x},${sy[i]}`).join(" "));
+    poly.setAttribute("viewBox","0 0 100 100");
+    svg.setAttribute("viewBox","0 0 100 100");
+  }
+  ["A","D","S","R"].forEach(stage=>{
+    const {fader,lab}=cols[stage]; let drag=false;
+    function setFromEvent(e){
+      const r=fader.getBoundingClientRect();
+      const t=clamp(1-(e.clientY-r.top)/r.height,0,1);
+      if(stage==="S") S[keys.S]=t;
+      else S[keys[stage]]=logDen(t,0.001,ENV_TIME_MAX);
+      render(); markDirty(); flashLabel(lab, fmtOf(stage));
+    }
+    fader.addEventListener("pointerdown",e=>{ drag=true; snapshot(); fader.setPointerCapture(e.pointerId); setFromEvent(e); });
+    fader.addEventListener("pointermove",e=>{ if(drag) setFromEvent(e); });
+    fader.addEventListener("pointerup",()=>drag=false);
+    fader.addEventListener("pointercancel",()=>drag=false);
+  });
+  reg(render); render();
+  return {render};
+}
+const filterEnv = makeEnv($("#filterEnvArea"), {A:"fA",D:"fD",S:"fS",R:"fR"});
+const auxEnv    = makeEnv($("#filterEnvArea"), {A:"xA",D:"xD",S:"xS",R:"xR"});
+const ampEnv    = makeEnv($("#ampEnvArea"),    {A:"aA",D:"aD",S:"aS",R:"aR"});
+let envTab="filter";
+function showEnvTab(){
+  document.querySelectorAll("#filterEnvArea .fadercol, #filterEnvArea svg, #filterEnvArea .envlabels").forEach(el=>el.style.visibility="hidden");
+  const env = envTab==="filter"?filterEnv:auxEnv;
+  // beide Envelopes am selben Mount: Sichtbarkeit je Stage umschalten (einfach: neu rendern + Polylinie durch aktiven Stand)
+  filterEnvAreaVisible(envTab==="filter");
+  $("#envTabFilter").classList.toggle("act", envTab==="filter"); $("#envTabFilter").classList.toggle("alt", envTab!=="filter");
+  $("#envTabAux").classList.toggle("act", envTab==="aux"); $("#envTabAux").classList.toggle("alt", envTab!=="aux");
+  $("#filterEnvModeSelect").value = ENV_MODES[envTab==="filter"?S.envMode:S.auxEnvMode];
+}
+function filterEnvAreaVisible(){ filterEnv.render(); auxEnv.render(); }
+$("#envTabFilter").onclick=()=>{ envTab="filter"; showEnvTab(); };
+$("#envTabAux").onclick=()=>{ envTab="aux"; showEnvTab(); };
+/* Hinweis: makeEnv zweimal auf denselben Mount legt zwei Sätze Fader übereinander.
+   Der inaktive Satz wird per Sichtbarkeit ausgeblendet; Drag-Handler des aktiven Satzes greifen.
+   Reihenfolge im DOM: Filter-Env (zuerst) liegt unten, Aux-Env oben — showEnvTab toggelt Sichtbarkeit gezielt: */
+(function fixEnvStack(){
+  const mount=$("#filterEnvArea");
+  const children=[...mount.children];
+  // Kinder: [svgF, fadercol×4, labelsF, svgX, fadercol×4, labelsX]
+  function setVis(from,to,vis){ for(let i=from;i<=to;i++) if(children[i]) children[i].style.visibility=vis; }
+  window.__envVis=function(which){
+    setVis(0,5, which==="filter"?"visible":"hidden");
+    setVis(6,11, which==="aux"?"visible":"hidden");
+    const env = which==="filter"?filterEnv:auxEnv; if(env) env.render();
+  };
+  const orig=showEnvTab;
+  // showEnvTab oben wird durch diese Version ersetzt (Sichtbarkeit + Modus-Select)
+  showEnvTab = function(){
+    window.__envVis(envTab);
+    $("#envTabFilter").classList.toggle("act", envTab==="filter"); $("#envTabFilter").classList.toggle("alt", envTab!=="filter");
+    $("#envTabAux").classList.toggle("act", envTab==="aux"); $("#envTabAux").classList.toggle("alt", envTab!=="aux");
+    $("#filterEnvModeSelect").value = ENV_MODES[envTab==="filter"?S.envMode:S.auxEnvMode];
+  };
+  $("#envTabFilter").onclick=()=>{ envTab="filter"; showEnvTab(); };
+  $("#envTabAux").onclick=()=>{ envTab="aux"; showEnvTab(); };
+  reg(()=>{ window.__envVis(envTab); });
+})();
+
+$("#filterEnvModeSelect").onchange=e=>{ snapshot();
+  if(envTab==="filter") S.envMode=e.target.selectedIndex; else S.auxEnvMode=e.target.selectedIndex; markDirty(); };
+$("#ampEnvModeSelect").onchange=e=>{ snapshot(); S.ampEnvMode=e.target.selectedIndex; markDirty(); };
+
+/* Amp-Envelope / Sequencer-Tabs */
+$("#envTabAmp").onclick=()=>showAmpTab(true);
+$("#envTabSeq").onclick=()=>showAmpTab(false);
+function showAmpTab(isAmp){
+  $("#ampEnvArea").style.display = isAmp?"":"none";
+  $("#ampEnvModeWrap").style.display = isAmp?"":"none";
+  $("#seqGrid").style.display = isAmp?"none":"";
+  $("#seqCtlWrap").style.display = isAmp?"none":"";
+  $("#envTabAmp").classList.toggle("act",isAmp); $("#envTabAmp").classList.toggle("alt",!isAmp);
+  $("#envTabSeq").classList.toggle("act",!isAmp); $("#envTabSeq").classList.toggle("alt",isAmp);
+  if(!isAmp) buildSeq();
+}
+function buildSeq(){
+  const g=$("#seqGrid"); g.innerHTML="";
+  S.seqSteps.forEach((v,i)=>{
+    const step=document.createElement("div"); step.className="seqstep";
+    step.innerHTML=`<div class="stop">${i+1}</div><div class="sbar"><div class="sfill"></div></div><button class="sbtn ${S.seqOn[i]?"on":""}"></button>`;
+    const bar=step.querySelector(".sbar"), fill=step.querySelector(".sfill"), btn=step.querySelector(".sbtn");
+    const render=()=>{ fill.style.height=(S.seqSteps[i]*100)+"%"; btn.classList.toggle("on",!!S.seqOn[i]); };
+    let drag=false;
+    const fromEv=e=>{ const r=bar.getBoundingClientRect(); S.seqSteps[i]=clamp(1-(e.clientY-r.top)/r.height,0,1); render(); markDirty(); };
+    bar.addEventListener("pointerdown",e=>{ drag=true; snapshot(); bar.setPointerCapture(e.pointerId); fromEv(e); });
+    bar.addEventListener("pointermove",e=>{ if(drag) fromEv(e); });
+    bar.addEventListener("pointerup",()=>drag=false);
+    bar.addEventListener("pointercancel",()=>drag=false);
+    btn.onclick=()=>{ snapshot(); S.seqOn[i]=S.seqOn[i]?0:1; render(); markDirty(); };
+    reg(render); render(); g.appendChild(step);
+  });
+}
+makeHSlider($("#seqRangeMount"),{label:"RANGE (seqRange)", min:1,max:5,step:1, get:()=>S.seqRange, set:v=>S.seqRange=v, format:v=>Math.round(v)+" steps"});
+
+/* ---------------- LFO1/LFO2 ---------------- */
+const LFO_ICONS = [
+  "M2,7 Q7,0 13,7 T24,7",            // Sine
+  "M2,12 L24,2",                      // Saw up
+  "M2,2 L24,12",                      // Saw down
+  "M2,12 L8,12 L8,2 L24,2",           // Pulse (icon im Prototyp)
+  "M2,7 L8,2 L14,12 L20,2 L24,7",     // Triangle
+  "M2,7 L7,2 L12,11 L17,3 L24,9",     // S&H
+  "M2,9 Q7,4 12,8 T24,6"              // Random Smooth
+];
+let lfoTab=1;
+{
+  const sel=$("#lfoShapeSelect");
+  LFO_SHAPES.forEach((t,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=t; sel.appendChild(o); });
+  sel.onchange=e=>{ snapshot(); if(lfoTab===1) S.lfoShape=+e.target.value; else S.lfo2Shape=+e.target.value;
+    syncLfoShapeBtns(); markDirty(); };
+  const btns=$("#lfoShapeBtns");
+  const ICON_IDX=[0,1,4]; // Schnellwahl wie im Mockup: Sine / Saw up / Triangle (Details über Shape-Select)
+  ICON_IDX.forEach(i=>{
+    const b=document.createElement("button"); b.className="shapebtn"; b.title=LFO_SHAPES[i]; b.dataset.shape=i;
+    b.innerHTML=`<svg viewBox="0 0 26 14"><path d="${LFO_ICONS[i]}"/></svg>`;
+    b.onclick=()=>{ snapshot(); if(lfoTab===1) S.lfoShape=i; else S.lfo2Shape=i; sel.value=i; syncLfoShapeBtns(); markDirty(); };
+    btns.appendChild(b);
+  });
+  function syncLfoShapeBtns(){
+    const cur = lfoTab===1?S.lfoShape:S.lfo2Shape;
+    [...btns.children].forEach(b=>b.classList.toggle("act", +b.dataset.shape===cur));
+    sel.value=cur;
+  }
+  reg(syncLfoShapeBtns);
+
+  const seg=$("#lfoModeSeg");
+  seg.querySelectorAll("button").forEach(b=>b.onclick=()=>{ snapshot();
+    if(lfoTab===1) S.lfoMode=b.dataset.v; else S.lfo2Mode=b.dataset.v;
+    seg.querySelectorAll("button").forEach(x=>x.classList.toggle("act",x===b)); markDirty(); });
+  reg(()=>{ const m=lfoTab===1?S.lfoMode:S.lfo2Mode;
+    seg.querySelectorAll("button").forEach(x=>x.classList.toggle("act",x.dataset.v===m)); });
+
+  function knobDefs(prefix){
+    return [
+      {key:"Rate",    label:"RATE",     min:0.01,max:50,log:true, fmt:v=>v<1?v.toFixed(2)+" Hz":v.toFixed(1)+" Hz"},
+      {key:"Delay",   label:"DELAY",    min:0,max:7.5, fmt:v=>v.toFixed(2)+" s"},
+      {key:"Fade",    label:"FADE IN",  min:0,max:7.5, fmt:v=>v.toFixed(2)+" s"},
+      {key:"FadeOut", label:"FADE OUT", min:0,max:7.5, fmt:v=>v.toFixed(2)+" s"}
+    ];
+  }
+  function buildLfoKnobs(){
+    const p = lfoTab===1 ? "lfo" : "lfo2";
+    const mounts=[$("#lfoKnobs1"),$("#lfoKnobs2")];
+    mounts.forEach(m=>m.innerHTML="");
+    knobDefs(p).forEach((d,i)=>{
+      makeKnob(mounts[i<2?0:1], {label:`${lfoTab===1?"LFO1":"LFO2"} ${d.label}`, min:d.min,max:d.max,log:!!d.log,
+        get:()=>S[p+d.key], set:v=>S[p+d.key]=v, reset:S[p+d.key], format:d.fmt});
+    });
+    syncLfoShapeBtns();
+  }
+  $("#lfoTab1").onclick=()=>{ lfoTab=1; tabUI(); buildLfoKnobs(); };
+  $("#lfoTab2").onclick=()=>{ lfoTab=2; tabUI(); buildLfoKnobs(); };
+  function tabUI(){
+    $("#lfoTab1").classList.toggle("act",lfoTab===1); $("#lfoTab1").classList.toggle("alt",lfoTab!==1);
+    $("#lfoTab2").classList.toggle("act",lfoTab===2); $("#lfoTab2").classList.toggle("alt",lfoTab!==2);
+  }
+  buildLfoKnobs();
+  reg(()=>{ /* Knobs zeigen Tab-State; Refresh über buildLfoKnobs bei Tabwechsel, Werte via makeKnob-reg */ });
+}
+
+/* ---------------- Mod Matrix (Prototype: bis 4 Zeilen sichtbar) ---------------- */
+function buildModRows(){
+  const m=$("#modRows"); m.innerHTML="";
+  S.mods.forEach((mod,i)=>{
+    const row=document.createElement("div"); row.className="modrow";
+    const led=document.createElement("div"); led.className="modled"+(mod.on?" on":""); led.title="mod"+(i+1)+"Enabled";
+    led.onclick=()=>{ snapshot(); mod.on=mod.on?0:1; led.classList.toggle("on",!!mod.on); markDirty(); };
+    const src=document.createElement("select"); MOD_SOURCES.forEach((t,j)=>{ const o=document.createElement("option"); o.value=j; o.textContent=t; src.appendChild(o); });
+    src.value=mod.src; src.onchange=()=>{ snapshot(); mod.src=+src.value; markDirty(); };
+    const dst=document.createElement("select"); MOD_DESTS.forEach((t,j)=>{ const o=document.createElement("option"); o.value=j; o.textContent=t; dst.appendChild(o); });
+    dst.value=mod.dst; dst.onchange=()=>{ snapshot(); mod.dst=+dst.value; markDirty(); };
+    const amtMount=document.createElement("div");
+    makeKnob(amtMount,{label:"", min:-100,max:100,step:1, sm:true, get:()=>mod.amt, set:v=>mod.amt=v,
+      format:v=>Math.round(v)});
+    row.append(led,src,dst,amtMount); m.appendChild(row);
+  });
+  $("#modAdd").classList.toggle("dead", S.mods.length>=4);
+  $("#modAdd").textContent = S.mods.length>=4 ? "10 Slots im echten Plugin (Prototyp: 4)" : "+ Add";
+}
+$("#modAdd").onclick=()=>{ if(S.mods.length>=4) return; snapshot(); S.mods.push({on:1,src:0,dst:0,amt:0}); buildModRows(); markDirty(); };
+reg(buildModRows);
+
+/* ---------------- Voices / Glide / Amp ---------------- */
+{
+  makeKnob($("#voicesRow1"),{label:"VOICES", min:1,max:24,step:1,centre:true, get:()=>S.voiceCount, set:v=>S.voiceCount=v, reset:12, format:v=>Math.round(v)});
+  makeKnob($("#voicesRow1"),{label:"PAN SPREAD", min:0,max:100, get:()=>S.spread*100, set:v=>S.spread=v/100, reset:0, format:v=>Math.round(v)+"%"});
+  makeKnob($("#voicesRow2"),{label:"UNISON", min:1,max:8,step:1,centre:true, get:()=>S.unison, set:v=>S.unison=v, reset:1, format:v=>Math.round(v)});
+  makeKnob($("#voicesRow2"),{label:"DETUNE", min:0,max:100, get:()=>S.detune, set:v=>S.detune=v, format:v=>Math.round(v)+"¢"});
+
+  const segT=$("#oscTriggerSeg"), segS=$("#stealModeSeg");
+  segT.querySelectorAll("button").forEach(b=>b.onclick=()=>{ snapshot(); S.oscTrigger=+b.dataset.v;
+    segT.querySelectorAll("button").forEach(x=>x.classList.toggle("act",x===b)); markDirty(); });
+  segS.querySelectorAll("button").forEach(b=>b.onclick=()=>{ snapshot(); S.stealMode=+b.dataset.v;
+    segS.querySelectorAll("button").forEach(x=>x.classList.toggle("act",x===b)); markDirty(); });
+  reg(()=>{ segT.querySelectorAll("button").forEach(b=>b.classList.toggle("act",+b.dataset.v===S.oscTrigger));
+            segS.querySelectorAll("button").forEach(b=>b.classList.toggle("act",+b.dataset.v===S.stealMode)); });
+
+  const latchBtn=$("#latchBtn"), killBtn=$("#latchKillBtn");
+  latchBtn.onclick=()=>{ snapshot(); S.latch=S.latch?0:1; latchBtn.classList.toggle("act",!!S.latch); markDirty(); };
+  killBtn.addEventListener("pointerdown",()=>{ snapshot(); S.latchKill=1; killBtn.classList.add("act"); S.latch=0; latchBtn.classList.remove("act"); markDirty(); });
+  killBtn.addEventListener("pointerup",()=>{ S.latchKill=0; killBtn.classList.remove("act"); });
+  reg(()=>{ latchBtn.classList.toggle("act",!!S.latch); });
+
+  const gBtn=$("#glideBtn"), gaBtn=$("#glideAlwaysBtn");
+  gBtn.onclick=()=>{ snapshot(); S.glide=S.glide?0:1; gBtn.classList.toggle("act",!!S.glide); markDirty(); };
+  gaBtn.onclick=()=>{ snapshot(); S.glideAlways=S.glideAlways?0:1; gaBtn.classList.toggle("act",!!S.glideAlways); markDirty(); };
+  reg(()=>{ gBtn.classList.toggle("act",!!S.glide); gaBtn.classList.toggle("act",!!S.glideAlways); });
+  makeKnob($("#glideTimeMount"),{label:"TIME", min:0,max:2, sm:true, get:()=>S.glideTime, set:v=>S.glideTime=v, reset:0.1,
+    format:v=>Math.round(v*1000)+"ms"});
+
+  makeKnob($("#ampRow"),{label:"VEL > AMP", min:-100,max:100, get:()=>S.velocityToAmp*100, set:v=>S.velocityToAmp=v/100, reset:100, format:v=>Math.round(v)});
+  makeKnob($("#ampRow"),{label:"LFO1 > AMP", min:-100,max:100,step:1, get:()=>S.lfoToAmp, set:v=>S.lfoToAmp=v, reset:0, format:v=>Math.round(v)});
+  makeKnob($("#ampRow"),{label:"VOLUME", min:-60,max:12,step:0.1, arcRed:true, get:()=>S.gain, set:v=>S.gain=v, reset:-6, format:fmtDb});
+}
+
+/* FX toggles */
+document.querySelectorAll(".fxtoggle").forEach(b=>{
+  b.onclick=()=>{ snapshot(); const k=b.dataset.fx; S[k]=S[k]?0:1; b.classList.toggle("on",!!S[k]); markDirty(); };
+});
+$("#masterFxBtn").onclick=e=>{ snapshot(); S.masterFxEnabled=S.masterFxEnabled?0:1;
+  e.currentTarget.classList.toggle("on",!!S.masterFxEnabled); markDirty(); };
+reg(()=>{
+  document.querySelectorAll(".fxtoggle").forEach(b=>b.classList.toggle("on",!!S[b.dataset.fx]));
+  $("#masterFxBtn").classList.toggle("on",!!S.masterFxEnabled);
+});
+
+/* Scope-Modi */
+$("#scopeModes").querySelectorAll("button").forEach(b=>{
+  b.onclick=()=>{ snapshot(); S.scopeMode=b.dataset.mode;
+    $("#scopeModes").querySelectorAll("button").forEach(x=>x.classList.toggle("act",x===b)); markDirty(); };
+});
+reg(()=>$("#scopeModes").querySelectorAll("button").forEach(b=>b.classList.toggle("act",b.dataset.mode===S.scopeMode)));
+
+/* ---------------- Presets ---------------- */
+function rebuildPresetList(){
+  const sel=$("#presetSelect"); sel.innerHTML="";
+  Object.keys(PRESETS).forEach(n=>{ const o=document.createElement("option"); o.value=n; o.textContent=n; sel.appendChild(o); });
+  updatePresetLabel();
+}
+function loadPreset(name){
+  const p=PRESETS[name]; if(p===undefined) return;
+  snapshot();
+  S=JSON.parse(JSON.stringify(DEFAULTS));
+  if(p) Object.keys(p).forEach(k=>S[k]=JSON.parse(JSON.stringify(p[k])));
+  presetName=name; dirty=false;
+  refreshModelUI(); refreshSubtype(); buildModRows(); refreshAll(); updatePresetLabel();
+  toast("Preset: "+name);
+}
+$("#presetSelect").onchange=e=>loadPreset(e.target.value);
+function stepPreset(d){ const names=Object.keys(PRESETS); let i=names.indexOf(presetName);
+  loadPreset(names[(i+d+names.length)%names.length]); }
+$("#presetPrev").onclick=()=>stepPreset(-1); $("#presetNext").onclick=()=>stepPreset(1);
+$("#saveBtn").onclick=()=>{ dirty=false; updatePresetLabel(); toast("Gespeichert (Prototyp — kein File-IO): "+presetName); };
+$("#saveAsBtn").onclick=()=>{
+  let n=prompt("Preset-Name (Prototyp):", presetName+" Copy");
+  if(!n) return;
+  PRESETS[n]=JSON.parse(JSON.stringify(S)); presetName=n; dirty=false;
+  rebuildPresetList(); toast("Gespeichert als: "+n);
+};
+$("#menuBtn").onclick=()=>toast("Settings … (Prototyp-Platzhalter)");
+$("#gainMinusBtn").onclick=()=>{ snapshot(); S.gain=clamp(S.gain-1,-60,12); refreshAll(); markDirty(); };
+
+/* ---------------- Scope + Meter (Canvas, nur Anzeige) ---------------- */
+const scopeC=$("#scopeCanvas"), sctx=scopeC.getContext("2d");
+function scopeWave(t){
+  // t: 0..1 Phase
+  if(S.scopeMode==="lfo"){
+    const sh=S.lfoShape;
+    if(sh===1) return 1-2*t; if(sh===2) return 2*t-1;
+    if(sh===3) return t<0.5?1:-1;
+    if(sh===4) return t<0.5? (t*4-1) : (3-t*4);
+    if(sh===5) return Math.sin(Math.floor(t*8)*12.9898)*0.8;
+    return Math.sin(t*Math.PI*2);
+  }
+  const post=S.scopeMode==="post";
+  // Winkelförmige gefaltete Sägezahn-Kurve wie im Vorlagebild (PRE)
+  const pts=[[0,0.55],[0.06,0.82],[0.40,0.88],[0.44,-0.62],[0.68,-0.72],[0.72,0.85],[1,0.28]];
+  let py=pts[pts.length-1][1];
+  for(let i=0;i<pts.length-1;i++){
+    const [x0,y0]=pts[i], [x1,y1]=pts[i+1];
+    if(t>=x0 && t<=x1){ py = y0 + (y1-y0)*((t-x0)/Math.max(1e-6,(x1-x0))); break; }
+  }
+  let y = py;
+  if(post){ // weicher (LP-artig): Kurve abrunden
+    y = py*0.72 + Math.sin(t*Math.PI*2)*0.28;
+  }
+  if(S.noiseLevel>0.02){ y += (Math.random()-0.5)*S.noiseLevel*0.5; }
+  return clamp(y,-1,1);
+}
+function drawScope(now){
+  const w=scopeC.clientWidth, h=scopeC.clientHeight;
+  if(w===0) return;
+  const dpr=window.devicePixelRatio||1;
+  if(scopeC.width!==w*dpr){ scopeC.width=w*dpr; scopeC.height=h*dpr; }
+  sctx.setTransform(dpr,0,0,dpr,0,0);
+  sctx.clearRect(0,0,w,h);
+  sctx.strokeStyle="rgba(255,255,255,0.05)"; sctx.lineWidth=1;
+  for(let i=1;i<4;i++){ sctx.beginPath(); sctx.moveTo(w*i/4,0); sctx.lineTo(w*i/4,h); sctx.stroke();
+                        sctx.beginPath(); sctx.moveTo(0,h*i/4); sctx.lineTo(w,h*i/4); sctx.stroke(); }
+  const speed = S.scopeMode==="lfo" ? (S.lfoRate*0.15+0.2) : 0.55;
+  const phase = (now*0.001*speed)%1;
+  sctx.strokeStyle="#8fd8e8"; sctx.lineWidth=1.6; sctx.beginPath();
+  for(let x=0;x<=w;x+=2){
+    const t=((x/w)+phase)%1;
+    const y=h/2 - scopeWave(t)*(h/2-8);
+    x===0? sctx.moveTo(x,y):sctx.lineTo(x,y);
+  }
+  sctx.stroke();
+}
+const meterC=$("#meterCanvas"), mctx=meterC.getContext("2d");
+function drawMeter(now){
+  const w=meterC.clientWidth, h=meterC.clientHeight; if(w===0) return;
+  const dpr=window.devicePixelRatio||1;
+  if(meterC.width!==w*dpr){ meterC.width=w*dpr; meterC.height=h*dpr; }
+  mctx.setTransform(dpr,0,0,dpr,0,0); mctx.clearRect(0,0,w,h);
+  const level = S.masterFxEnabled? clamp(0.45+0.3*Math.sin(now*0.004)+0.12*Math.sin(now*0.017),0.05,0.95) * Math.pow(10,S.gain/40) : 0;
+  /* Schmaler Fader mit Strich-Skala wie im Mockup (oben rechts) */
+  const mid=h/2;
+  mctx.strokeStyle="#555558"; mctx.lineWidth=1;
+  for(let x=2;x<w-2;x+=8){ mctx.beginPath(); mctx.moveTo(x,mid-9); mctx.lineTo(x,mid-4); mctx.stroke(); }
+  mctx.strokeStyle="#3d3d3d"; mctx.beginPath(); mctx.moveTo(0,mid+0.5); mctx.lineTo(w,mid+0.5); mctx.stroke();
+  const cx=4+clamp(level,0,1)*(w-8);
+  mctx.fillStyle="#2b2b2c"; mctx.strokeStyle="#000";
+  mctx.beginPath(); mctx.rect(cx-4,mid-8,8,16); mctx.fill(); mctx.stroke();
+  mctx.fillStyle="#d8d8dc"; mctx.fillRect(cx-0.75,mid-6,1.5,12);
+}
+function loop(now){ drawScope(now); drawMeter(now); requestAnimationFrame(loop); }
+
+/* ---------------- Init ---------------- */
+rebuildPresetList();
+syncUndoBtns();
+refreshModelUI();
+refreshSubtype();
+buildModRows();
+showEnvTab();
+showAmpTab(true);
+refreshAll();
+updatePresetLabel();
+requestAnimationFrame(loop);
+/* Editor ans Fenster anpassen (1220px-Raster wird herunter-skaliert, wie im Mockup-Bild) */
+function fitEditor(){
+  const ed=$("#editor"), wrap=$("#scaleWrap"); if(!ed||!wrap) return;
+  const avail=Math.min(document.documentElement.clientWidth-20, 1240);
+  const s=Math.min(1, avail/1220);
+  ed.style.transform=`scale(${s})`;
+  ed.style.transformOrigin="top left";
+  wrap.style.width=(1220*s)+"px";
+  wrap.style.height=(ed.offsetHeight*s)+"px";
+}
+requestAnimationFrame(fitEditor);
+window.addEventListener("resize", ()=>{ filterEnv.render(); ampEnv.render(); if(envTab==="aux") auxEnv.render(); fitEditor(); });
+</script>
+</body>
+</html>

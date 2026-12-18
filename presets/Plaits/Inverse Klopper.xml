@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<PARAMETERS preset="Plaits/Inverse Klopper.xml" uiLastPlaitsModel="47" modMatrixOrder="14"
+<PARAMETERS preset="Plaits/Inverse Klopper.xml" uiLastPlaitsModel="49" modMatrixOrder="14"
             levelPercentOrder="2" ladderOrder="2" lfoShapeOrder="2" lfoDivisionOrder="2"
             envModeOrder="3" oscTriggerOrder="2" filterTypeOrder="2" harmonicsOrder="2"
             timbreOrder="2" bipolarDefaultsFixed="2" irMixOrder="2">
@@ -45,7 +45,7 @@
   <PARAM id="obxd4Subtype" value="3"/>
   <PARAM id="resonance" value="0"/>
   <PARAM id="scopePost" value="0"/>
-  <PARAM id="shape" value="47"/>
+  <PARAM id="shape" value="49" modelId="plaits/classic-va"/>
   <PARAM id="spread" value="0"/>
   <PARAM id="stealMode" value="1"/>
   <PARAM id="timbre" value="0.13700008392333979"/>

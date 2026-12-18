@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS preset="Teenytiny.xml">
-  <PARAM id="shape" value="37"/>
+  <PARAM id="shape" value="37" modelId="braids/wtbl"/>
   <PARAM id="timbre" value="0.14400005340576172"/>
   <PARAM id="color" value="0.62400001287460327"/>
   <PARAM id="cutoff" value="2625.380615234375"/>

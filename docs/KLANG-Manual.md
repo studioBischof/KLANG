@@ -328,66 +328,205 @@ Explorer** and **Delete Preset** / **Delete Folder**.
 ## Oscillator Modes
 
 KLANG hosts two oscillator engines: **Braids** (Mutable Instruments Braids)
-with 47 modes and **Plaits** (Mutable Instruments Plaits) with 59 modes: the
+with 49 modes and **Plaits** (Mutable Instruments Plaits) with 59 modes: the
 16 original models, the 8 models of the official Plaits v1.2 firmware, 34
 additional models from the Plaits Palette firmware (Rubato Audio / Lyle Mills
-and community contributors), and the appended `String (stereo)` variant of the
-original String model. Each mode is a complete synthesis algorithm, not
-just a waveform; switching modes can therefore change the character, the
-active macro controls and the best envelope/filter settings completely.
+and community contributors), the appended `String (stereo)` variant of the
+original String model, and - on the Braids side - the two SAM speech models
+`SAM1`/`SAM2` from Tom Burns' Braids Renaissance firmware. Each mode is a
+complete synthesis algorithm, not just a waveform; switching modes can
+therefore change the character, the active macro controls and the best
+envelope/filter settings completely.
+
+The mode menu is ordered thematically: Braids is grouped into ANALOG & SYNC,
+MULTI-OSC & SUPER, FILTER & COMB, FORMANT & SPEECH, ADDITIVE & FM, PHYSICAL &
+WIND, DRUMS, WAVETABLE and NOISE & GLITCH; Plaits into ANALOG & CLASSIC, FM &
+PHASE, ADDITIVE & BANKS, WAVETABLE, CHORDS & STACKS, SPEECH & FORMANT,
+PHYSICAL & WIND, DRUMS & PERCUSSION, NOISE & GRAINS and EXPERIMENTAL & BITWISE.
+The section number of each reference entry below (`Braids 00 ...`,
+`Plaits 00 ...`) is its **display position** in this menu. Independently of
+that, every model keeps a fixed **engine index** (master index) that never
+changes when the menu order changes: Braids engine indices 0-48 (0-46
+original plus 47/48 for SAM1/SAM2) and Plaits engine indices 0-58 in the
+append-only factory order. The shape parameter uses the **global OSC index**:
+Braids global 0-48 (same as the Braids engine index) and Plaits global 49-107
+(global = 49 + Plaits engine index). The Details notes give the engine index
+and global index, so those numbers can differ from the section number.
 
 Braids modes expose two macro controls, **TIMBRE** and **COLOR**. Plaits modes
 expose three, **HARMONICS**, **TIMBRE** and **MORPH**. The index below links
 every mode to a short reference entry with **What / Effect / Use / Details**,
-including settings to try.
+including settings to try. In the plugin, each model description ends with
+` - <project>, <author>` to credit its source (for example
+`- Mutable Instruments`, `- Renaissance, Tom Burns` or
+`- Plaits Palette, Dylan Bolink`); the **What** lines below omit that suffix.
 
 **Braids Modes**
 
-| Braids Mode                     | Braids Mode                                  | Braids Mode                                    |
-| ------------------------------- | -------------------------------------------- | ---------------------------------------------- |
-| [CSAW](#Braids%2000%20CSAW)     | [`/\-_`](#Braids%2001%20Variable%20Waveform) | [`//-_`](#Braids%2002%20Dephased%20Saw-Square) |
-| [FOLD](#Braids%2003%20FOLD)     | [uuuu](#Braids%2004%20uuuu)                  | [SUB-](#Braids%2005%20SUB-)                    |
-| [SUB/](#Braids%2006%20SUB/)   | [SYN-](#Braids%2007%20SYN-)                  | [SYN/](#Braids%2008%20SYN/)                  |
-| [//x3](#Braids%2009%20//x3) | [`-_x3`](#Braids%2010%20-_x3)                | [`/\x3`](#Braids%2011%20Three%20Triangle)      |
-| [SIx3](#Braids%2012%20SIx3)     | [RING](#Braids%2013%20RING)                  | [////](#Braids%2014%20////)            |
-| [//uu](#Braids%2015%20//uu) | [`TOY*`](#Braids%2016%20TOY)                 | [ZLPF](#Braids%2017%20ZLPF)                    |
-| [ZPKF](#Braids%2018%20ZPKF)     | [ZBPF](#Braids%2019%20ZBPF)                  | [ZHPF](#Braids%2020%20ZHPF)                    |
-| [VOSM](#Braids%2021%20VOSM)     | [VOWL](#Braids%2022%20VOWL)                  | [VFOF](#Braids%2023%20VFOF)                    |
-| [HARM](#Braids%2024%20HARM)     | [FM](#Braids%2025%20FM)                      | [FBFM](#Braids%2026%20FBFM)                    |
-| [WTFM](#Braids%2027%20WTFM)     | [PLUK](#Braids%2028%20PLUK)                  | [BOWD](#Braids%2029%20BOWD)                    |
-| [BLOW](#Braids%2030%20BLOW)     | [FLUT](#Braids%2031%20FLUT)                  | [BELL](#Braids%2032%20BELL)                    |
-| [DRUM](#Braids%2033%20DRUM)     | [KICK](#Braids%2034%20KICK)                  | [CYMB](#Braids%2035%20CYMB)                    |
-| [SNAR](#Braids%2036%20SNAR)     | [WTBL](#Braids%2037%20WTBL)                  | [WMAP](#Braids%2038%20WMAP)                    |
-| [WLIN](#Braids%2039%20WLIN)     | [WTx4](#Braids%2040%20WTx4)                  | [NOIS](#Braids%2041%20NOIS)                    |
-| [TWNQ](#Braids%2042%20TWNQ)     | [CLKN](#Braids%2043%20CLKN)                  | [CLOU](#Braids%2044%20CLOU)                    |
-| [PRTC](#Braids%2045%20PRTC)     | [QPSK](#Braids%2046%20QPSK)                  |                                                |
+**Braids Modes - ANALOG & SYNC**
+
+| Braids Mode | Braids Mode | Braids Mode |
+| --- | --- | --- |
+| [CSAW](#Braids%2000%20CSAW) | [`/\-_`](#Braids%2001%20Variable%20Waveform) | [`//-_`](#Braids%2002%20Dephased%20Saw-Square) |
+| [FOLD](#Braids%2003%20FOLD) | [SYN-](#Braids%2004%20SYN-) | [SYN/](#Braids%2005%20SYN/) |
+| [SUB-](#Braids%2006%20SUB-) | [SUB/](#Braids%2007%20SUB/) |  |
+
+**Braids Modes - MULTI-OSC & SUPER**
+
+| Braids Mode | Braids Mode | Braids Mode |
+| --- | --- | --- |
+| [uuuu](#Braids%2008%20uuuu) | [//x3](#Braids%2009%20//x3) | [`-_x3`](#Braids%2010%20-_x3) |
+| [`/\x3`](#Braids%2011%20Three%20Triangle) | [SIx3](#Braids%2012%20SIx3) | [////](#Braids%2013%20////) |
+| [RING](#Braids%2014%20RING) |  |  |
+
+**Braids Modes - FILTER & COMB**
+
+| Braids Mode | Braids Mode | Braids Mode |
+| --- | --- | --- |
+| [//uu](#Braids%2015%20//uu) | [ZLPF](#Braids%2016%20ZLPF) | [ZPKF](#Braids%2017%20ZPKF) |
+| [ZBPF](#Braids%2018%20ZBPF) | [ZHPF](#Braids%2019%20ZHPF) |  |
+
+**Braids Modes - FORMANT & SPEECH**
+
+| Braids Mode | Braids Mode | Braids Mode |
+| --- | --- | --- |
+| [VOSM](#Braids%2020%20VOSM) | [VOWL](#Braids%2021%20VOWL) | [VFOF](#Braids%2022%20VFOF) |
+| [SAM1](#Braids%2023%20SAM1) | [SAM2](#Braids%2024%20SAM2) |  |
+
+**Braids Modes - ADDITIVE & FM**
+
+| Braids Mode | Braids Mode | Braids Mode |
+| --- | --- | --- |
+| [HARM](#Braids%2025%20HARM) | [FM](#Braids%2026%20FM) | [FBFM](#Braids%2027%20FBFM) |
+| [WTFM](#Braids%2028%20WTFM) |  |  |
+
+**Braids Modes - PHYSICAL & WIND**
+
+| Braids Mode | Braids Mode | Braids Mode |
+| --- | --- | --- |
+| [PLUK](#Braids%2029%20PLUK) | [BOWD](#Braids%2030%20BOWD) | [BLOW](#Braids%2031%20BLOW) |
+| [FLUT](#Braids%2032%20FLUT) | [BELL](#Braids%2033%20BELL) |  |
+
+**Braids Modes - DRUMS**
+
+| Braids Mode | Braids Mode | Braids Mode |
+| --- | --- | --- |
+| [DRUM](#Braids%2034%20DRUM) | [KICK](#Braids%2035%20KICK) | [CYMB](#Braids%2036%20CYMB) |
+| [SNAR](#Braids%2037%20SNAR) |  |  |
+
+**Braids Modes - WAVETABLE**
+
+| Braids Mode | Braids Mode | Braids Mode |
+| --- | --- | --- |
+| [WTBL](#Braids%2038%20WTBL) | [WMAP](#Braids%2039%20WMAP) | [WLIN](#Braids%2040%20WLIN) |
+| [WTx4](#Braids%2041%20WTx4) |  |  |
+
+**Braids Modes - NOISE & GLITCH**
+
+| Braids Mode | Braids Mode | Braids Mode |
+| --- | --- | --- |
+| [`TOY*`](#Braids%2042%20TOY) | [NOIS](#Braids%2043%20NOIS) | [TWNQ](#Braids%2044%20TWNQ) |
+| [CLKN](#Braids%2045%20CLKN) | [CLOU](#Braids%2046%20CLOU) | [PRTC](#Braids%2047%20PRTC) |
+| [QPSK](#Braids%2048%20QPSK) |  |  |
 
 **Plaits Modes**
 
+**Plaits Modes - ANALOG & CLASSIC**
+
 | Plaits Mode | Plaits Mode | Plaits Mode |
-|---|---|---|
-| [Classic VA](#Plaits%2000%20Classic%20VA) | [Waveshaping](#Plaits%2001%20Waveshaping) | [2-Op FM](#Plaits%2002%202-Op%20FM) |
-| [Formant](#Plaits%2003%20Formant) | [Harmonic](#Plaits%2004%20Harmonic) | [Wavetable](#Plaits%2005%20Wavetable) |
-| [Chords](#Plaits%2006%20Chords) | [Speech](#Plaits%2007%20Speech) | [Swarm](#Plaits%2008%20Swarm) |
-| [Noise](#Plaits%2009%20Noise) | [Particle](#Plaits%2010%20Particle) | [String](#Plaits%2011%20String) |
-| [Modal](#Plaits%2012%20Modal) | [Bass Drum](#Plaits%2013%20Bass%20Drum) | [Snare](#Plaits%2014%20Snare) |
-| [Hi-Hat](#Plaits%2015%20Hi-Hat) |  | <a id="braids 00 csaw"></a> |
+| --- | --- | --- |
+| [Classic VA](#Plaits%2000%20Classic%20VA) | [VA + VCF](#Plaits%2001%20VA%20%2B%20VCF) | [Waveshaping](#Plaits%2002%20Waveshaping) |
+| [Swarm](#Plaits%2003%20Swarm) | [Acid](#Plaits%2004%20Acid) |  |
+
+**Plaits Modes - FM & PHASE**
+
+| Plaits Mode | Plaits Mode | Plaits Mode |
+| --- | --- | --- |
+| [2-Op FM](#Plaits%2005%202-Op%20FM) | [Phase Distortion](#Plaits%2006%20Phase%20Distortion) | [6-Op FM Bank A](#Plaits%2007%206-Op%20FM%20Bank%20A) |
+| [6-Op FM Bank B](#Plaits%2008%206-Op%20FM%20Bank%20B) | [6-Op FM Bank C](#Plaits%2009%206-Op%20FM%20Bank%20C) | [Spectral Spiral](#Plaits%2010%20Spectral%20Spiral) |
+
+**Plaits Modes - ADDITIVE & BANKS**
+
+| Plaits Mode | Plaits Mode | Plaits Mode |
+| --- | --- | --- |
+| [Harmonic](#Plaits%2011%20Harmonic) | [Phase Weave](#Plaits%2012%20Phase%20Weave) | [Sideband Bank](#Plaits%2013%20Sideband%20Bank) |
+| [Undertow](#Plaits%2014%20Undertow) | [Phase Flock](#Plaits%2015%20Phase%20Flock) |  |
+
+**Plaits Modes - WAVETABLE**
+
+| Plaits Mode | Plaits Mode | Plaits Mode |
+| --- | --- | --- |
+| [Wavetable](#Plaits%2016%20Wavetable) | [Wave Terrain](#Plaits%2017%20Wave%20Terrain) | [Wavetable Diatonic Chord](#Plaits%2018%20Wavetable%20Diatonic%20Chord) |
+| [Wavetable Scale Stack](#Plaits%2019%20Wavetable%20Scale%20Stack) |  |  |
+
+**Plaits Modes - CHORDS & STACKS**
+
+| Plaits Mode | Plaits Mode | Plaits Mode |
+| --- | --- | --- |
+| [Chords](#Plaits%2020%20Chords) | [String Machine](#Plaits%2021%20String%20Machine) | [Chiptune](#Plaits%2022%20Chiptune) |
+| [Helix](#Plaits%2023%20Helix) | [Diatonic Chord](#Plaits%2024%20Diatonic%20Chord) | [Scale Stack](#Plaits%2025%20Scale%20Stack) |
+| [Supersaw Chords](#Plaits%2026%20Supersaw%20Chords) | [BubbleTime](#Plaits%2027%20BubbleTime) |  |
+
+**Plaits Modes - SPEECH & FORMANT**
+
+| Plaits Mode | Plaits Mode | Plaits Mode |
+| --- | --- | --- |
+| [Formant](#Plaits%2028%20Formant) | [Speech](#Plaits%2029%20Speech) | [Natural Speech](#Plaits%2030%20Natural%20Speech) |
+| [Freshets Formant](#Plaits%2031%20Freshets%20Formant) |  |  |
+
+**Plaits Modes - PHYSICAL & WIND**
+
+| Plaits Mode | Plaits Mode | Plaits Mode |
+| --- | --- | --- |
+| [String](#Plaits%2032%20String) | [Modal](#Plaits%2033%20Modal) | [Scanned](#Plaits%2034%20Scanned) |
+| [Reed Pipe](#Plaits%2035%20Reed%20Pipe) | [Brass](#Plaits%2036%20Brass) | [String (stereo)](#Plaits%2037%20String%20%28stereo%29) |
+
+**Plaits Modes - DRUMS & PERCUSSION**
+
+| Plaits Mode | Plaits Mode | Plaits Mode |
+| --- | --- | --- |
+| [Bass Drum](#Plaits%2038%20Bass%20Drum) | [Snare](#Plaits%2039%20Snare) | [Hi-Hat](#Plaits%2040%20Hi-Hat) |
+| [Shakers](#Plaits%2041%20Shakers) | [Skins](#Plaits%2042%20Skins) | [Circuit Zaps](#Plaits%2043%20Circuit%20Zaps) |
+| [Metalwork](#Plaits%2044%20Metalwork) | [Analog Clap](#Plaits%2045%20Analog%20Clap) | [Analog Percussion](#Plaits%2046%20Analog%20Percussion) |
+
+**Plaits Modes - NOISE & GRAINS**
+
+| Plaits Mode | Plaits Mode | Plaits Mode |
+| --- | --- | --- |
+| [Noise](#Plaits%2047%20Noise) | [Particle](#Plaits%2048%20Particle) | [Glisson](#Plaits%2049%20Glisson) |
+| [Pulsar](#Plaits%2050%20Pulsar) |  |  |
+
+**Plaits Modes - EXPERIMENTAL & BITWISE**
+
+| Plaits Mode | Plaits Mode | Plaits Mode |
+| --- | --- | --- |
+| [GENDY](#Plaits%2051%20GENDY) | [Loopback](#Plaits%2052%20Loopback) | [Lockstep](#Plaits%2053%20Lockstep) |
+| [Tapfield](#Plaits%2054%20Tapfield) | [Rulefield](#Plaits%2055%20Rulefield) | [Bytebeat](#Plaits%2056%20Bytebeat) |
+| [ZxPhase48k](#Plaits%2057%20ZxPhase48k) | [ZxPulse48k](#Plaits%2058%20ZxPulse48k) |  |
+
+**Braids Renaissance speech models:** The appended `SAM1` and `SAM2`
+models (Tom Burns' Braids Renaissance firmware) sit at the end of the
+`FORMANT & SPEECH` group in the menu; their engine indices remain 47 and 48.
 
 **Plaits v1.2 firmware models (orange bank):** VA + VCF, Phase Distortion,
 6-Op FM Bank A/B/C, Wave Terrain, String Machine, Chiptune.
 
 **Plaits Palette firmware models:** Natural Speech, Glisson, GENDY, Scanned,
 Pulsar, Loopback, Lockstep, Tapfield, Phase Weave, Sideband Bank, Undertow,
-Reed Pipe, Phase Flock, Rulefield, Spectral Spiral, Bytebeat, Diatonic Chord,
-Scale Stack, Wavetable Diatonic Chord, Wavetable Scale Stack, Shakers, Brass,
-Helix, Skins, Circuit Zaps, Metalwork, Analog Clap, Analog Percussion,
-Freshets Formant, BubbleTime, ZxPhase48k, ZxPulse48k, Acid, Supersaw Chords.
-The model menu separates the three banks with dividers and compact firmware
-headings (`PLAITS V1.2`, `PLAITS PALETTE`). Palette descriptions name their
-community author.
-**Appended stereo variant:** `String (stereo)` (Plaits index 58, global OSC
-index 105) reuses the original String engine with a fixed left/center/right
-stereo image.
+Reed Pipe, Phase Flock, Rulefield, Spectral Spiral, Shakers, Brass, Helix,
+Skins, Circuit Zaps, Metalwork, Bytebeat, Diatonic Chord, Scale Stack,
+Wavetable Diatonic Chord, Wavetable Scale Stack, Analog Clap,
+Analog Percussion, Freshets Formant, Acid, BubbleTime, ZxPhase48k,
+ZxPulse48k, Supersaw Chords.
+The appended `String (stereo)` model reuses the original String engine with a
+fixed left/center/right stereo image; it sits at the end of the
+`PHYSICAL & WIND` group in the menu (master/engine index 58).
+The model menu separates both engines into the thematic groups listed
+above rather than by source project. The source project/author of every
+model is credited at the end of its plugin description (` - <project>,
+<author>`), which is the suffix the **What** lines below omit.
+
+<a id="braids 00 csaw"></a>
 
 ### Braids 00 CSAW
 
@@ -453,9 +592,67 @@ stereo image.
 > **Details:** TIMBRE = folder strength, COLOR = sine -> triangle. Try a
 > TIMBRE envelope from 0 for plucks and swells; moderate fold strengths keep
 > the tone musical, while high TIMBRE becomes angular and dirty. Use COLOR
-> toward triangle for a richer starting point. Engine index 3. <a id="braids 04 uuuu"></a>
+> toward triangle for a richer starting point. Engine index 3. <a id="braids 04 syn-"></a>
 
-### Braids 04 uuuu
+### Braids 04 SYN-
+
+> **What:** Two square oscillators, one hard-synced.
+>
+> **Effect:** Square-on-square hard sync creates tearing, vocal and aggressive
+> timbres. Sweeping the sync interval produces the classic sync formant sweep.
+>
+> **Use:** Sync leads, acid lines, aggressive basses and screaming FX; very
+> effective with a short resonant filter envelope.
+>
+> **Details:** TIMBRE = sync interval, COLOR = oscillator mix. Sweep TIMBRE
+> with an envelope or LFO for sync sweeps; move COLOR toward the cleaner
+> oscillator for a thinner, more defined lead. Engine index 7. <a id="braids 05 syn/"></a>
+
+### Braids 05 SYN/
+
+> **What:** Two sawtooth oscillators, one hard-synced.
+>
+> **Effect:** Saw-on-saw hard sync: the classic bright, biting sync sweep with
+> a rich harmonic edge and a strong fundamental.
+>
+> **Use:** Lead solos, sync basses, arps and high-energy pads; the archetypal
+> analog sync voice.
+>
+> **Details:** TIMBRE = sync interval, COLOR = oscillator mix. Use a fast
+> TIMBRE envelope for a sync pluck; slow LFO sweeps work well on sustained
+> leads. Back off COLOR for a purer sync tone. Engine index 8. <a id="braids 06 sub-"></a>
+
+### Braids 06 SUB-
+
+> **What:** Square wave with a square sub-oscillator.
+>
+> **Effect:** A straightforward square/pulse oscillator with a dedicated
+> square sub. It gives weight and stability at the bottom and a hollow mid
+> when the pulse width moves.
+>
+> **Use:** Sub-heavy basses, synthwave/chip-style leads, pulse-width pads and
+> simple monosynth patches.
+>
+> **Details:** TIMBRE = pulse width, COLOR = sub level and octave. Try a
+> narrow pulse with moderate sub for a hollow bass; sweep COLOR to bring the
+> sub in on bass notes or to change its octave. Engine index 5. <a id="braids 07 sub/"></a>
+
+### Braids 07 SUB/
+
+> **What:** Sawtooth with a square sub-oscillator.
+>
+> **Effect:** A bright saw anchored by a square sub. The result is a classic
+> two-oscillator bass/lead stack in one model, with the saw shape and sub
+> amount under separate control.
+>
+> **Use:** Analog basses, synthwave basslines, plucks and leads that need both
+> bite and weight.
+>
+> **Details:** TIMBRE = saw shape, COLOR = sub level and octave. Try a
+> moderately shaped saw with the sub just under the main level for a tight
+> bass; opening TIMBRE gives a brighter, more scooped mid. Engine index 6. <a id="braids 08 uuuu"></a>
+
+### Braids 08 uuuu
 
 > **What:** Two detuned sine-to-comb waveforms. KLANG treats both oscillators
 > as a unison stack.
@@ -469,65 +666,7 @@ stereo image.
 >
 > **Details:** TIMBRE = sine -> Dirac comb, COLOR = detune. Keep COLOR modest
 > for slow beating; raise TIMBRE for inharmonic metallic colour. Try a short
-> amp envelope with high TIMBRE for bell-like plucks. Engine index 4. <a id="braids 05 sub-"></a>
-
-### Braids 05 SUB-
-
-> **What:** Square wave with a square sub-oscillator.
->
-> **Effect:** A straightforward square/pulse oscillator with a dedicated
-> square sub. It gives weight and stability at the bottom and a hollow mid
-> when the pulse width moves.
->
-> **Use:** Sub-heavy basses, synthwave/chip-style leads, pulse-width pads and
-> simple monosynth patches.
->
-> **Details:** TIMBRE = pulse width, COLOR = sub level and octave. Try a
-> narrow pulse with moderate sub for a hollow bass; sweep COLOR to bring the
-> sub in on bass notes or to change its octave. Engine index 5. <a id="braids 06 sub/"></a>
-
-### Braids 06 SUB/
-
-> **What:** Sawtooth with a square sub-oscillator.
->
-> **Effect:** A bright saw anchored by a square sub. The result is a classic
-> two-oscillator bass/lead stack in one model, with the saw shape and sub
-> amount under separate control.
->
-> **Use:** Analog basses, synthwave basslines, plucks and leads that need both
-> bite and weight.
->
-> **Details:** TIMBRE = saw shape, COLOR = sub level and octave. Try a
-> moderately shaped saw with the sub just under the main level for a tight
-> bass; opening TIMBRE gives a brighter, more scooped mid. Engine index 6. <a id="braids 07 syn-"></a>
-
-### Braids 07 SYN-
-
-> **What:** Two square oscillators, one hard-synced.
->
-> **Effect:** Square-on-square hard sync creates tearing, vocal and aggressive
-> timbres. Sweeping the sync interval produces the classic sync formant sweep.
->
-> **Use:** Sync leads, acid lines, aggressive basses and screaming FX; very
-> effective with a short resonant filter envelope.
->
-> **Details:** TIMBRE = sync interval, COLOR = oscillator mix. Sweep TIMBRE
-> with an envelope or LFO for sync sweeps; move COLOR toward the cleaner
-> oscillator for a thinner, more defined lead. Engine index 7. <a id="braids 08 syn/"></a>
-
-### Braids 08 SYN/
-
-> **What:** Two sawtooth oscillators, one hard-synced.
->
-> **Effect:** Saw-on-saw hard sync: the classic bright, biting sync sweep with
-> a rich harmonic edge and a strong fundamental.
->
-> **Use:** Lead solos, sync basses, arps and high-energy pads; the archetypal
-> analog sync voice.
->
-> **Details:** TIMBRE = sync interval, COLOR = oscillator mix. Use a fast
-> TIMBRE envelope for a sync pluck; slow LFO sweeps work well on sustained
-> leads. Back off COLOR for a purer sync tone. Engine index 8. <a id="braids 09 //x3"></a>
+> amp envelope with high TIMBRE for bell-like plucks. Engine index 4. <a id="braids 09 //x3"></a>
 
 ### Braids 09 //x3
 
@@ -594,25 +733,9 @@ stereo image.
 > **Details:** TIMBRE = 2nd oscillator ratio, COLOR = 3rd oscillator ratio.
 > Try exact octaves/fifths for organ tones, then slightly detune for beating.
 > Keep an amp envelope handy because sine partials can get loud when stacked.
-> Engine index 12. <a id="braids 13 ring"></a>
+> Engine index 12. <a id="braids 13 ////"></a>
 
-### Braids 13 RING
-
-> **What:** Three sines ring-modulated into a waveshaper.
->
-> **Effect:** Three sine oscillators feed a ring modulation/waveshaping chain,
-> producing complex metallic, bell-like and clangorous spectra from simple
-> sine sources.
->
-> **Use:** Metallic percussion, bells, inharmonic drones, robotic FX and
-> aggressive digital leads.
->
-> **Details:** TIMBRE = 2nd oscillator ratio, COLOR = 3rd oscillator ratio.
-> Try small non-integer ratio changes for slow metallic beating; drive
-> TIMBRE/COLOR to extremes for noisy, clangorous tones, then shape with a
-> lowpass filter. Engine index 13. <a id="braids 14 ////"></a>
-
-### Braids 14 ////
+### Braids 13 ////
 
 > **What:** Seven-saw supersaw.
 >
@@ -626,7 +749,23 @@ stereo image.
 > **Details:** TIMBRE = detune, COLOR = highpass. Try moderate TIMBRE with a
 > chord and slow attack for a pad; lower COLOR for a fuller bottom, raise it
 > for a thinner trance lead. Pair with the filter envelope to avoid a static
-> wall of saws. Mode code `////`, engine index 14. <a id="braids 15 //uu"></a>
+> wall of saws. Mode code `////`, engine index 14. <a id="braids 14 ring"></a>
+
+### Braids 14 RING
+
+> **What:** Three sines ring-modulated into a waveshaper.
+>
+> **Effect:** Three sine oscillators feed a ring modulation/waveshaping chain,
+> producing complex metallic, bell-like and clangorous spectra from simple
+> sine sources.
+>
+> **Use:** Metallic percussion, bells, inharmonic drones, robotic FX and
+> aggressive digital leads.
+>
+> **Details:** TIMBRE = 2nd oscillator ratio, COLOR = 3rd oscillator ratio.
+> Try small non-integer ratio changes for slow metallic beating; drive
+> TIMBRE/COLOR to extremes for noisy, clangorous tones, then shape with a
+> lowpass filter. Engine index 13. <a id="braids 15 //uu"></a>
 
 ### Braids 15 //uu
 
@@ -642,25 +781,9 @@ stereo image.
 > **Details:** TIMBRE = comb tuning, COLOR = feedback polarity. Modulate
 > TIMBRE slowly with an LFO for flanger-like motion; short envelopes turn it
 > into resonant plucks. Try both COLOR polarities to change which partials are
-> reinforced. Mode code `//uu`, engine index 15. <a id="braids 16 toy"></a>
+> reinforced. Mode code `//uu`, engine index 15. <a id="braids 16 zlpf"></a>
 
-### Braids 16 TOY
-
-> **What:** Circuit-bent toy emulation. Mode code `TOY*`.
->
-> **Effect:** A deliberately unstable toy-synth model: the clock rate can be
-> pushed into squeals and aliasing, while the data-line control introduces
-> glitches, stutters and digital artifacts.
->
-> **Use:** Lo-fi leads, glitch percussion, 8-bit/noise beds and broken-toy
-> textures; excellent with bitcrush-like filter settings and short envelopes.
->
-> **Details:** TIMBRE = toy clock rate, COLOR = data-line glitching. Sweep
-> TIMBRE for a pitch/aliasing effect and automate or modulate COLOR for
-> stuttering glitches. Try low clock rates for slow crushed tones and high
-> rates for brighter chirps. Mode code `TOY*`, engine index 16. <a id="braids 17 zlpf"></a>
-
-### Braids 17 ZLPF
+### Braids 16 ZLPF
 
 > **What:** Lowpass filter response excited by a waveform.
 >
@@ -675,9 +798,9 @@ stereo image.
 > **Details:** TIMBRE = filter frequency, COLOR = saw -> square -> triangle.
 > Use a short amp or filter envelope to turn it into a kick/pluck; sweep
 > TIMBRE slowly for resonant rises. Try triangle excitation for a rounded body
-> and saw for more bite. Engine index 17. <a id="braids 18 zpkf"></a>
+> and saw for more bite. Engine index 17. <a id="braids 17 zpkf"></a>
 
-### Braids 18 ZPKF
+### Braids 17 ZPKF
 
 > **What:** Peaking filter response excited by a waveform.
 >
@@ -692,9 +815,9 @@ stereo image.
 > **Details:** TIMBRE = filter frequency, COLOR = saw -> square -> triangle.
 > Put TIMBRE on the pitch you want to emphasize; modulate COLOR for different
 > excitation brightness. Use short envelopes for tonal percussion. Engine
-> index 18. <a id="braids 19 zbpf"></a>
+> index 18. <a id="braids 18 zbpf"></a>
 
-### Braids 19 ZBPF
+### Braids 18 ZBPF
 
 > **What:** Bandpass filter response excited by a waveform.
 >
@@ -708,9 +831,9 @@ stereo image.
 > **Details:** TIMBRE = filter frequency, COLOR = saw -> square -> triangle.
 > Sweep TIMBRE with an envelope for vowel-like cries; try moderate
 > resonance-like peaks with long release for bowed/whistling textures. Engine
-> index 19. <a id="braids 20 zhpf"></a>
+> index 19. <a id="braids 19 zhpf"></a>
 
-### Braids 20 ZHPF
+### Braids 19 ZHPF
 
 > **What:** Highpass filter response excited by a waveform.
 >
@@ -724,9 +847,9 @@ stereo image.
 > **Details:** TIMBRE = filter frequency, COLOR = saw -> square -> triangle.
 > Keep envelopes short for metallic clicks/hats; sweep TIMBRE down for a
 > reverse-cymbal-like effect. Pair with lowpass filtering to tame the top.
-> Engine index 20. <a id="braids 21 vosm"></a>
+> Engine index 20. <a id="braids 20 vosm"></a>
 
-### Braids 21 VOSM
+### Braids 20 VOSM
 
 > **What:** VOSIM formant synthesis.
 >
@@ -740,9 +863,9 @@ stereo image.
 > **Details:** TIMBRE = formant ratio, COLOR = second formant ratio. Modulate
 > TIMBRE/COLOR slowly for vowel motion; short envelopes with high ratios give
 > rubbery plucks. Try small ratio offsets for a chorus-y, vowel-blended sound.
-> Engine index 21. <a id="braids 22 vowl"></a>
+> Engine index 21. <a id="braids 21 vowl"></a>
 
-### Braids 22 VOWL
+### Braids 21 VOWL
 
 > **What:** Vowel speech synthesis.
 >
@@ -756,9 +879,9 @@ stereo image.
 > **Details:** TIMBRE = vowel A/E/I/O/U, COLOR = formant shift. Try a slow LFO
 > or envelope on TIMBRE to make notes sing vowels; add the filter envelope for
 > brighter consonant-like attacks. Use with Poly filter mode so each voice
-> keeps its own vowel character. Engine index 22. <a id="braids 23 vfof"></a>
+> keeps its own vowel character. Engine index 22. <a id="braids 22 vfof"></a>
 
-### Braids 23 VFOF
+### Braids 22 VFOF
 
 > **What:** FOF vowel speech synthesis.
 >
@@ -772,9 +895,47 @@ stereo image.
 > **Details:** TIMBRE = vowel A/E/I/O/U, COLOR = formant shift. Play chords
 > with slow attack and long release; modulate TIMBRE slowly for vowel drift.
 > Use COLOR to brighten/darken the formant region without changing the vowel
-> sequence. Engine index 23. <a id="braids 24 harm"></a>
+> sequence. Engine index 23. <a id="braids 23 sam1"></a>
 
-### Braids 24 HARM
+### Braids 23 SAM1
+
+> **What:** SAM speech synthesis, word bank 1 (16 words). Trigger plays the
+> word from the word position. Mode code `SAM1`.
+>
+> **Effect:** A C64-style SAM speech synthesizer playing pre-rendered words
+> from a 16-word bank. TIMBRE selects the starting point inside the word and
+> COLOR selects the word; the word is reproduced at the played pitch with the
+> characteristic robotic formant voice.
+>
+> **Use:** Robot and computer voices, spoken hooks, vocal percussion, retro
+> chip and sci-fi textures; works well with short envelopes, filter sweeps,
+> delay and reverb.
+>
+> **Details:** TIMBRE = word position, COLOR = word. The model needs a
+> trigger: each trigger starts scanning the selected word from the chosen
+> word position. Pitch follows the played note. Mode code `SAM1`, engine
+> index 47 (global OSC index 47). <a id="braids 24 sam2"></a>
+
+### Braids 24 SAM2
+
+> **What:** SAM speech synthesis, word bank 2 (16 words). Trigger plays the
+> word from the word position. Mode code `SAM2`.
+>
+> **Effect:** The second 16-word bank of the SAM speech synthesizer. TIMBRE
+> selects the starting point inside the word and COLOR selects the word; the
+> word is reproduced at the played pitch with the characteristic robotic
+> formant voice.
+>
+> **Use:** A second set of robot voices and spoken phrases for hooks,
+> vocal percussion, retro chip and sci-fi textures; pairs well with SAM1 for
+> call-and-response patterns.
+>
+> **Details:** TIMBRE = word position, COLOR = word. The model needs a
+> trigger: each trigger starts scanning the selected word from the chosen
+> word position. Pitch follows the played note. Mode code `SAM2`, engine
+> index 48 (global OSC index 48). <a id="braids 25 harm"></a>
+
+### Braids 25 HARM
 
 > **What:** Additive synthesis with 12 sine harmonics.
 >
@@ -788,9 +949,9 @@ stereo image.
 > **Details:** TIMBRE = amplitude distribution, COLOR = center frequency. Try
 > slow TIMBRE sweeps for organ/pad movement; use COLOR shifts for formant-like
 > emphasis. Short TIMBRE envelopes create additive plucks without needing a
-> filter. Engine index 24. <a id="braids 25 fm"></a>
+> filter. Engine index 24. <a id="braids 26 fm"></a>
 
-### Braids 25 FM
+### Braids 26 FM
 
 > **What:** Two-operator phase modulation.
 >
@@ -805,9 +966,9 @@ stereo image.
 > integer ratios (1, 2, 3) for harmonic tones and non-integer ratios for
 > bells/metallic sounds. Envelope TIMBRE for classic FM plucks; keep COLOR
 > stable for clean, then modulate it for evolving digital timbres. Engine
-> index 25. <a id="braids 26 fbfm"></a>
+> index 25. <a id="braids 27 fbfm"></a>
 
-### Braids 26 FBFM
+### Braids 27 FBFM
 
 > **What:** Two-operator phase modulation with carrier feedback.
 >
@@ -821,9 +982,9 @@ stereo image.
 > **Details:** TIMBRE = modulation amount, COLOR = frequency ratio. Start with
 > low TIMBRE and subtle feedback by increasing TIMBRE gradually; combine low
 > ratios with high modulation for growling basses, high ratios for clangorous
-> percussion. Engine index 26. <a id="braids 27 wtfm"></a>
+> percussion. Engine index 26. <a id="braids 28 wtfm"></a>
 
-### Braids 27 WTFM
+### Braids 28 WTFM
 
 > **What:** Two-operator phase modulation with two feedback paths.
 >
@@ -837,9 +998,9 @@ stereo image.
 > **Details:** TIMBRE = modulation amount, COLOR = frequency ratio. Try
 > moderate settings first, then push TIMBRE/COLOR for chaos. Short envelopes
 > and a lowpass filter make the chaotic side usable as percussion or plucks.
-> Engine index 27. <a id="braids 28 pluk"></a>
+> Engine index 27. <a id="braids 29 pluk"></a>
 
-### Braids 28 PLUK
+### Braids 29 PLUK
 
 > **What:** Plucked-string model (needs trigger).
 >
@@ -853,9 +1014,9 @@ stereo image.
 > **Details:** TIMBRE = damping, COLOR = pluck position. Every note strikes
 > the string; Retrigger additionally resets the oscillator phase. Try lower
 > damping for long ringing tails and higher damping for muted plucks; move
-> pluck position for bright/nasal vs round tones. Engine index 28. <a id="braids 29 bowd"></a>
+> pluck position for bright/nasal vs round tones. Engine index 28. <a id="braids 30 bowd"></a>
 
-### Braids 29 BOWD
+### Braids 30 BOWD
 
 > **What:** Bowed-string model (needs trigger).
 >
@@ -869,9 +1030,9 @@ stereo image.
 > **Details:** TIMBRE = friction, COLOR = bow position. Every note strikes the
 > bow exciter; use a slower amp attack for bowed swells. Try low friction for
 > airy bow noise, higher friction for a brighter, pressed string; move COLOR
-> toward/away from the bridge for soft vs edgy tone. Engine index 29. <a id="braids 30 blow"></a>
+> toward/away from the bridge for soft vs edgy tone. Engine index 29. <a id="braids 31 blow"></a>
 
-### Braids 30 BLOW
+### Braids 31 BLOW
 
 > **What:** Reed instrument model.
 >
@@ -885,9 +1046,9 @@ stereo image.
 > **Details:** TIMBRE = air pressure, COLOR = instrument geometry. Try a slow
 > attack with rising TIMBRE for breathy swells; higher pressure brightens and
 > can push into overblown reed tones. Lower pressure gives airy, flute-like
-> whispers. Engine index 30. <a id="braids 31 flut"></a>
+> whispers. Engine index 30. <a id="braids 32 flut"></a>
 
-### Braids 31 FLUT
+### Braids 32 FLUT
 
 > **What:** Flute model.
 >
@@ -901,9 +1062,9 @@ stereo image.
 > **Details:** TIMBRE = air pressure, COLOR = instrument geometry. Use gentle
 > attacks and modest pressure for pure flute tones; raise TIMBRE slightly for
 > breath noise, and experiment with COLOR for wider/narrower pipe resonances.
-> Engine index 31. <a id="braids 32 bell"></a>
+> Engine index 31. <a id="braids 33 bell"></a>
 
-### Braids 32 BELL
+### Braids 33 BELL
 
 > **What:** Additive bell synthesis.
 >
@@ -917,15 +1078,13 @@ stereo image.
 > **Details:** TIMBRE = damping, COLOR = inharmonicity. Low damping gives long
 > ringing bells; higher damping shortens and softens the strike. Use COLOR to
 > move from harmonic/hollow to inharmonic/metallic; short amp envelopes make
-> percussive mallet tones. Engine index 32. <a id="braids 33 drum"></a>
+> percussive mallet tones. Engine index 32. <a id="braids 34 drum"></a>
 
-### Braids 33 DRUM
+### Braids 34 DRUM
 
 > **What:** Metal drum synthesis.
 >
-> **Effect:** A metallic drum resonator model with controllable damping and
-> brightness. It is more metallic and unusual than the dedicated
-> kick/snare/cymbal models and responds strongly to excitation/trigger.
+> **Effect:** A metallic drum resonator model with controllable damping and> brightness. It is more metallic and unusual than the dedicated> kick/snare/cymbal models and responds strongly to excitation/trigger.
 >
 > **Use:** Industrial percussion, metallic toms, steelpans, drones and
 > experimental rhythm beds.
@@ -933,9 +1092,9 @@ stereo image.
 > **Details:** TIMBRE = damping, COLOR = brightness. Feed with short triggers
 > for rhythmic hits; lengthen release/decay for ringing metallic textures. Try
 > moderate COLOR with high damping for tight metal hits and high brightness
-> for clangorous accents. Engine index 33. <a id="braids 34 kick"></a>
+> for clangorous accents. Engine index 33. <a id="braids 35 kick"></a>
 
-### Braids 34 KICK
+### Braids 35 KICK
 
 > **What:** TR-808 kick simulation.
 >
@@ -949,9 +1108,9 @@ stereo image.
 > **Details:** TIMBRE = decay, COLOR = tone/brightness. Trigger with short
 > notes and shape the amp envelope for punch; longer decay gives an 808
 > bass/boom. Tune the note for pitch, and use drive/filter to add grit if
-> needed. Engine index 34. <a id="braids 35 cymb"></a>
+> needed. Engine index 34. <a id="braids 36 cymb"></a>
 
-### Braids 35 CYMB
+### Braids 36 CYMB
 
 > **What:** TR-808 cymbal simulation.
 >
@@ -965,9 +1124,9 @@ stereo image.
 > **Details:** TIMBRE = bandpass frequency, COLOR = oscillator/noise. Use very
 > short amp envelopes for closed hats and longer ones for open hats/cymbals.
 > Sweep TIMBRE slightly for metallic movement; COLOR toward noise gives a
-> softer wash, toward oscillator a more metallic ring. Engine index 35. <a id="braids 36 snar"></a>
+> softer wash, toward oscillator a more metallic ring. Engine index 35. <a id="braids 37 snar"></a>
 
-### Braids 36 SNAR
+### Braids 37 SNAR
 
 > **What:** TR-808 snare simulation.
 >
@@ -981,15 +1140,14 @@ stereo image.
 > **Details:** TIMBRE = tone, COLOR = noise/snap. Use short envelopes for
 > tight hits; increase COLOR for a noisier snare/clap and lower it for a more
 > tonal rim/tom-like hit. Layer with the filtered oscillator for full drum
-> designs. Engine index 36. <a id="braids 37 wtbl"></a>
+> designs. Engine index 36. <a id="braids 38 wtbl"></a>
 
-### Braids 37 WTBL
+### Braids 38 WTBL
 
 > **What:** Wavetable synthesis.
 >
 > **Effect:** A digital wavetable oscillator with multiple tables. TIMBRE
-> sweeps through the selected table and COLOR chooses the table, giving
-> everything from glassy digital pads to harsh modern leads.
+> sweeps through the selected table and COLOR chooses the table, giving> everything from glassy digital pads to harsh modern leads.
 >
 > **Use:** Digital pads, evolving leads, plucks, growls and cinematic
 > textures; good with slow envelopes/LFOs on TIMBRE.
@@ -997,9 +1155,9 @@ stereo image.
 > **Details:** TIMBRE = wavetable sweep, COLOR = wavetable selection. Try long
 > TIMBRE sweeps for evolving pads or short TIMBRE attacks for punchy digital
 > plucks. Audition COLOR for different base spectra and use filtering to tame
-> harsh tables. Engine index 37. <a id="braids 38 wmap"></a>
+> harsh tables. Engine index 37. <a id="braids 39 wmap"></a>
 
-### Braids 38 WMAP
+### Braids 39 WMAP
 
 > **What:** 2D wavetable synthesis on a 16x16 grid.
 >
@@ -1013,9 +1171,9 @@ stereo image.
 > **Details:** TIMBRE = X position, COLOR = Y position. Modulate TIMBRE and
 > COLOR with different sources (e.g. envelope on one, LFO on the other) to
 > explore the grid; extreme regions can become noisy or thin, so use
-> filtering/short envelopes as needed. Engine index 38. <a id="braids 39 wlin"></a>
+> filtering/short envelopes as needed. Engine index 38. <a id="braids 40 wlin"></a>
 
-### Braids 39 WLIN
+### Braids 40 WLIN
 
 > **What:** 1D scan through all wavetables.
 >
@@ -1029,9 +1187,9 @@ stereo image.
 > **Details:** TIMBRE = wavetable sweep, COLOR = interpolation/resolution. A
 > slow envelope/LFO on TIMBRE across the whole range creates dramatic spectral
 > movement; adjust COLOR for smooth/high-resolution or grittier/low-resolution
-> scans. Engine index 39. <a id="braids 40 wtx4"></a>
+> scans. Engine index 39. <a id="braids 41 wtx4"></a>
 
-### Braids 40 WTx4
+### Braids 41 WTx4
 
 > **What:** Four-voice paraphonic wavetable chords. KLANG treats the four
 > voices as a unison stack.
@@ -1046,9 +1204,25 @@ stereo image.
 > **Details:** TIMBRE = wave selection, COLOR = chord structure. Play single
 > notes to audition chord voicings; use slow attack for pads or short
 > envelopes for stabs. Filter with moderate resonance and automate COLOR to
-> shift harmony. Engine index 40. <a id="braids 41 nois"></a>
+> shift harmony. Engine index 40. <a id="braids 42 toy"></a>
 
-### Braids 41 NOIS
+### Braids 42 TOY
+
+> **What:** Circuit-bent toy emulation. Mode code `TOY*`.
+>
+> **Effect:** A deliberately unstable toy-synth model: the clock rate can be
+> pushed into squeals and aliasing, while the data-line control introduces
+> glitches, stutters and digital artifacts.
+>
+> **Use:** Lo-fi leads, glitch percussion, 8-bit/noise beds and broken-toy
+> textures; excellent with bitcrush-like filter settings and short envelopes.
+>
+> **Details:** TIMBRE = toy clock rate, COLOR = data-line glitching. Sweep
+> TIMBRE for a pitch/aliasing effect and automate or modulate COLOR for
+> stuttering glitches. Try low clock rates for slow crushed tones and high
+> rates for brighter chirps. Mode code `TOY*`, engine index 16. <a id="braids 43 nois"></a>
+
+### Braids 43 NOIS
 
 > **What:** White noise through a state-variable filter.
 >
@@ -1062,9 +1236,9 @@ stereo image.
 > **Details:** TIMBRE = resonance, COLOR = lowpass/highpass. Sweep COLOR under
 > an envelope for filter-noise risers; raise TIMBRE for pitched/whistling
 > resonance. Very short amp envelopes turn it into noise percussion. Engine
-> index 41. <a id="braids 42 twnq"></a>
+> index 41. <a id="braids 44 twnq"></a>
 
-### Braids 42 TWNQ
+### Braids 44 TWNQ
 
 > **What:** White noise through two bandpass filters.
 >
@@ -1078,9 +1252,9 @@ stereo image.
 > **Details:** TIMBRE = resonance, COLOR = filter spacing. Modulate COLOR for
 > two moving resonant peaks; try high resonance with wide spacing for
 > whistling/organ-like noise or narrow spacing for nasal formants. Use
-> envelopes on COLOR for motion. Engine index 42. <a id="braids 43 clkn"></a>
+> envelopes on COLOR for motion. Engine index 42. <a id="braids 45 clkn"></a>
 
-### Braids 43 CLKN
+### Braids 45 CLKN
 
 > **What:** Random samples clocked at the main pitch.
 >
@@ -1094,9 +1268,9 @@ stereo image.
 > **Details:** TIMBRE = periodicity, COLOR = quantization (2-32 steps). Pitch
 > the note to set the clock rate; low COLOR values give coarse stepped
 > randomness, high values approach smooth noise. Try short amp envelopes for
-> glitchy hits and slow pitch changes for timbre sweeps. Engine index 43. <a id="braids 44 clou"></a>
+> glitchy hits and slow pitch changes for timbre sweeps. Engine index 43. <a id="braids 46 clou"></a>
 
-### Braids 44 CLOU
+### Braids 46 CLOU
 
 > **What:** Granular cloud of short windowed sine grains.
 >
@@ -1111,9 +1285,9 @@ stereo image.
 > **Details:** TIMBRE = density/overlap, COLOR = frequency randomization. Use
 > long attack/release and modulate TIMBRE slowly for evolving clouds; low
 > COLOR gives pitched, tonal grains, high COLOR gives noisy sparkle. Try
-> sparse settings with delay/reverb. Engine index 44. <a id="braids 45 prtc"></a>
+> sparse settings with delay/reverb. Engine index 44. <a id="braids 47 prtc"></a>
 
-### Braids 45 PRTC
+### Braids 47 PRTC
 
 > **What:** Particle noise from short decaying pings.
 >
@@ -1127,9 +1301,9 @@ stereo image.
 > **Details:** TIMBRE = density/overlap, COLOR = frequency randomization.
 > Envelope TIMBRE for bursts/swells; low density makes isolated pings, high
 > density becomes continuous crackle. Combine with a resonant filter to tune
-> the particle body. Engine index 45. <a id="braids 46 qpsk"></a>
+> the particle body. Engine index 45. <a id="braids 48 qpsk"></a>
 
-### Braids 46 QPSK
+### Braids 48 QPSK
 
 > **What:** Audio-rate QPSK data stream.
 >
@@ -1159,9 +1333,25 @@ stereo image.
 > **Details:** HARMONICS = detuning, TIMBRE = variable square, MORPH =
 > variable saw. Keep HARMONICS at 0 for a tight unison; add slight detune for
 > thickness. Sweep TIMBRE for hollow square sweeps and MORPH for saw/sync
-> bite; the filter does the rest. Plaits engine index 0 (global OSC index 47). <a id="plaits 01 waveshaping"></a>
+> bite; the filter does the rest. Plaits engine index 0 (global OSC index 49). <a id="plaits 01 va + vcf"></a>
 
-### Plaits 01 Waveshaping
+### Plaits 01 VA + VCF
+
+> **What:** Classic waveshapes through a resonant VA filter.
+>
+> **Effect:** A virtual-analog variable-shape oscillator with sub oscillator
+> feeding a resonant state-variable filter built into the engine. It gives
+> subtractive classic tones without reaching for the KLANG filter.
+>
+> **Use:** Classic subtractive basses, leads, pads and brass; a self-contained
+> analog-style synth voice.
+>
+> **Details:** HARMONICS = resonance & response, TIMBRE = filter cutoff, MORPH =
+> waveform & sub. Sweep TIMBRE with an envelope or LFO for built-in filter
+> sweeps; raise HARMONICS for resonance and use MORPH for waveform and sub mix.
+> AUX adds the soft-clipped high-pass output. Plaits engine index 16 (global OSC index 65). <a id="plaits 02 waveshaping"></a>
+
+### Plaits 02 Waveshaping
 
 > **What:** Asymmetric triangle through a waveshaper and wavefolder.
 >
@@ -1175,10 +1365,41 @@ stereo image.
 > **Details:** HARMONICS = waveshaper waveform, TIMBRE = wavefolder amount,
 > MORPH = waveform asymmetry. Start with low TIMBRE for warm tones, push it
 > under an envelope for growl; adjust MORPH for even/odd harmonic balance and
-> HARMONICS for the shaper flavour. Plaits engine index 1 (global OSC index
-> 48). <a id="plaits 02 2-op fm"></a>
+> HARMONICS for the shaper flavour. Plaits engine index 1 (global OSC index 50). <a id="plaits 03 swarm"></a>
 
-### Plaits 02 2-Op FM
+### Plaits 03 Swarm
+
+> **What:** A swarm of eight enveloped sawtooth waves. KLANG treats the eight
+> voices as a unison stack.
+>
+> **Effect:** Eight independently enveloped sawtooth waves forming a rich,
+> shifting swarm. Pitch randomization, density and overlap move it from an
+> ensemble to a dense microtonal cloud.
+>
+> **Use:** Supersaw pads, string ensembles, shimmering clusters, cinematic
+> drones and thick leads.
+>
+> **Details:** HARMONICS = pitch randomization, TIMBRE = density, MORPH =
+> duration/overlap. Keep HARMONICS low for a warm ensemble, raise it for
+> detuned clusters; increase MORPH for sustained overlapping waves. Slow
+> modulation of HARMONICS gives lush movement. Plaits engine index 8 (global OSC index 57). <a id="plaits 04 acid"></a>
+
+### Plaits 04 Acid
+
+> **What:** Saw-to-pulse ladder acid bassline voice.
+>
+> **Effect:** A TB-303-shaped bassline voice: one saw/pulse oscillator into a
+> four-pole ladder and a diode-style clipper. It carries no envelope of its
+> own; the cutoff sweep arrives summed into MORPH.
+>
+> **Use:** Acid basslines, rubbery leads and squelchy stabs.
+>
+> **Details:** HARMONICS = resonance, TIMBRE = drive, MORPH = cutoff. Envelope
+> or modulate MORPH for the classic acid sweep; raise HARMONICS for throaty
+> resonance and TIMBRE for drive. Renders a native stereo pair automatically.
+> Plaits engine index 53 (global OSC index 102). <a id="plaits 05 2-op fm"></a>
+
+### Plaits 05 2-Op FM
 
 > **What:** Two sine oscillators phase-modulating each other.
 >
@@ -1192,27 +1413,85 @@ stereo image.
 > **Details:** HARMONICS = ratio, TIMBRE = modulation index, MORPH = feedback.
 > Try integer ratios for harmonic tones and non-integer ratios for
 > bells/metallic sounds; envelope TIMBRE for classic FM plucks. Keep MORPH low
-> for clean FM, raise it for grit and noise. Plaits engine index 2 (global OSC
-> index 49). <a id="plaits 03 formant"></a>
+> for clean FM, raise it for grit and noise. Plaits engine index 2 (global OSC index 51). <a id="plaits 06 phase distortion"></a>
 
-### Plaits 03 Formant
+### Plaits 06 Phase Distortion
 
-> **What:** Granular formant oscillator from windowed sine segments.
+> **What:** Casio-style phase distortion and modulation.
 >
-> **Effect:** A granular formant oscillator made from windowed sine segments.
-> It produces vocal, breathy and vowel-like tones with a glassy granular edge
-> when pushed.
+> **Effect:** A phase-distortion and phase-modulation engine using an
+> asymmetric triangle as the modulator. It produces CZ-style bright, vocal and
+> glassy tones, from mellow synth keys to squeaky resonances.
 >
-> **Use:** Vocal/choir pads, talking leads, formant arps and glassy resonant
-> textures.
+> **Use:** CZ-style synth plucks, digital keys, bright leads and pads, vocal
+> resonances.
 >
-> **Details:** HARMONICS = ratio, TIMBRE = formant frequency, MORPH =
-> width/shape. Modulate TIMBRE with an LFO or envelope for vowel movement;
-> adjust MORPH to move between narrow vocal peaks and wider, noisier grains.
-> Chords work well with slow attacks. Plaits engine index 3 (global OSC index
-> 50). <a id="plaits 04 harmonic"></a>
+> **Details:** HARMONICS = modulator ratio, TIMBRE = distortion amount, MORPH =
+> asymmetry. Envelope TIMBRE for bright attacks; sweep HARMONICS for ratio-based
+> timbre shifts and adjust MORPH for bright vs. hollow spectra. AUX adds the
+> free-running phase-modulation voice. Plaits engine index 17 (global OSC index 66). <a id="plaits 07 6-op fm bank a"></a>
 
-### Plaits 04 Harmonic
+### Plaits 07 6-Op FM Bank A
+
+> **What:** DX7-compatible 6-op FM, basses and synths.
+>
+> **Effect:** A six-operator FM synth playing DX7-compatible patches from bank
+> A. A selected patch is shaped by brightness and envelope time, covering
+> classic FM basses and synth tones.
+>
+> **Use:** FM basses, synth leads, digital keys and DX-style plucks.
+>
+> **Details:** HARMONICS = preset, TIMBRE = brightness, MORPH = envelope time.
+> Step through patches with HARMONICS; envelope TIMBRE for classic FM
+> brightness decays and adjust MORPH for shorter or longer envelopes. Plaits
+> engine index 18 (global OSC index 67). <a id="plaits 08 6-op fm bank b"></a>
+
+### Plaits 08 6-Op FM Bank B
+
+> **What:** DX7-compatible 6-op FM, keys, strings, percussion.
+>
+> **Effect:** A six-operator FM synth playing DX7-compatible patches from bank
+> B. Brightness and envelope time shape electric pianos, bells, strings and
+> metallic percussion.
+>
+> **Use:** Electric pianos, FM bells, strings, metallic percussion and bright
+> digital keys.
+>
+> **Details:** HARMONICS = preset, TIMBRE = brightness, MORPH = envelope time.
+> Step through patches with HARMONICS; use short MORPH values for plucked keys
+> and percussion and longer ones for pads and strings. Plaits engine index 19
+> (global OSC index 68). <a id="plaits 09 6-op fm bank c"></a>
+
+### Plaits 09 6-Op FM Bank C
+
+> **What:** DX7-compatible 6-op FM, organs, pads, brass.
+>
+> **Effect:** A six-operator FM synth playing DX7-compatible patches from bank
+> C. Brightness and envelope time shape organs, pads, brass and mellow FM
+> tones.
+>
+> **Use:** FM organs, pads, brass and soft electric-piano layers.
+>
+> **Details:** HARMONICS = preset, TIMBRE = brightness, MORPH = envelope time.
+> Step through patches with HARMONICS; use a slow attack for organ/pad patches
+> and raise TIMBRE for bright FM brass. Plaits engine index 20 (global OSC index 69). <a id="plaits 10 spectral spiral"></a>
+
+### Plaits 10 Spectral Spiral
+
+> **What:** Complex delay loop frequency-shifts harmonics.
+>
+> **Effect:** A complex frequency-shift feedback loop recirculates a source
+> through a delay. Source richness, shift/loop and feedback create spiralling,
+> inharmonic and shimmering spectra.
+>
+> **Use:** Inharmonic shimmer, metallic drones and evolving spectral textures.
+>
+> **Details:** HARMONICS = source richness, TIMBRE = shift & loop, MORPH =
+> feedback. Modulate TIMBRE for shifting sideband motion; keep MORPH low for
+> clean tones and raise it for dense feedback cascades. AUX adds the quadrature
+> counter-shift projection. Plaits engine index 38 (global OSC index 87). <a id="plaits 11 harmonic"></a>
+
+### Plaits 11 Harmonic
 
 > **What:** Additive mix of harmonically related sine waves.
 >
@@ -1226,9 +1505,70 @@ stereo image.
 > **Details:** HARMONICS = number of bumps, TIMBRE = index, MORPH = bump
 > shape. Sweep TIMBRE slowly for shifting additive spectra; use MORPH to shape
 > the bumps from soft/rounded to sharper/metallic. Try short TIMBRE envelopes
-> for additive plucks. Plaits engine index 4 (global OSC index 51). <a id="plaits 05 wavetable"></a>
+> for additive plucks. Plaits engine index 4 (global OSC index 53). <a id="plaits 12 phase weave"></a>
 
-### Plaits 05 Wavetable
+### Plaits 12 Phase Weave
+
+> **What:** Four harmonic voices weave moving cancellations.
+>
+> **Effect:** Four harmonic voices with drifting phase offsets create moving
+> comb cancellations. Constellation geometry, phase spread and cancellation
+> sweep shape the spectrum.
+>
+> **Use:** Evolving phasey pads, hollow leads, vocoder-like tones and
+> motion-rich textures.
+>
+> **Details:** HARMONICS = constellation, TIMBRE = phase spread, MORPH =
+> cancellation. Renders a native stereo pair automatically (the four voices
+> are panned across the field). Plaits engine index 32 (global OSC index 81). <a id="plaits 13 sideband bank"></a>
+
+### Plaits 13 Sideband Bank
+
+> **What:** Finite summation sideband ladders.
+>
+> **Effect:** A finite discrete-summation-formula sideband generator: partial
+> spacing, rolloff and partial count stack upper and lower sideband ladders
+> around the played pitch.
+>
+> **Use:** Metallic and bell-like spectra, FM-like digital tones and sharp
+> partial stacks.
+>
+> **Details:** HARMONICS = partial spacing, TIMBRE = rolloff, MORPH = partial
+> count. Renders a native stereo pair automatically (left favours the upper
+> bank, right the lower bank). Plaits engine index 33 (global OSC index 82). <a id="plaits 14 undertow"></a>
+
+### Plaits 14 Undertow
+
+> **What:** Six integer undertones on a warped divider lattice.
+>
+> **Effect:** Six integer undertones and a pitch anchor drawn from a
+> registration on a warped divider lattice, producing subharmonic, growling
+> and organ-like mixtures.
+>
+> **Use:** Subharmonic basses, growling drones, organ-like mixtures and
+> metallic low tones.
+>
+> **Details:** HARMONICS = registration, TIMBRE = wave colour, MORPH = anchor
+> balance. Renders a native stereo pair automatically (the anchor and the
+> deepest undertone stay centred, the midrange undertones spread widest).
+> Plaits engine index 34 (global OSC index 83). <a id="plaits 15 phase flock"></a>
+
+### Plaits 15 Phase Flock
+
+> **What:** Four coupled voices, a supersaw that locks.
+>
+> **Effect:** Four band-limited voices detuned like a supersaw pull on each
+> other through a mean-field coupling. Unlocked they form a detuned chorus;
+> locked they collapse into one focused wave.
+>
+> **Use:** Supersaw pads and leads with sync-like locking and
+> ensemble-to-solo sweeps.
+>
+> **Details:** HARMONICS = spread, TIMBRE = coupling, MORPH = cluster order.
+> Renders a native stereo pair automatically; as the voices lock, the stereo
+> image collapses toward mono. Plaits engine index 36 (global OSC index 85). <a id="plaits 16 wavetable"></a>
+
+### Plaits 16 Wavetable
 
 > **What:** Four banks of 8x8 waveforms, with or without interpolation.
 >
@@ -1242,9 +1582,51 @@ stereo image.
 > **Details:** HARMONICS = bank selection, TIMBRE = row, MORPH = column. Try a
 > slow envelope/LFO on TIMBRE or MORPH for evolving tones; switch banks for
 > different spectral families. Interpolation mode changes smooth vs crunchy
-> character. Plaits engine index 5 (global OSC index 52). <a id="plaits 06 chords"></a>
+> character. Plaits engine index 5 (global OSC index 54). <a id="plaits 17 wave terrain"></a>
 
-### Plaits 06 Chords
+### Plaits 17 Wave Terrain
+
+> **What:** 2D wave-terrain scan across eight terrains.
+>
+> **Effect:** A two-dimensional terrain function evaluated along a closed
+> elliptical path. Terrain choice, path radius and path offset determine the
+> wave, yielding organic, slowly evolving tones between harmonic and
+> inharmonic.
+>
+> **Use:** Evolving pads, curious leads, textural sweeps and experimental sound
+> design.
+>
+> **Details:** HARMONICS = terrain, TIMBRE = path radius, MORPH = path offset.
+> Modulate TIMBRE and MORPH slowly for drifting motion; keep the path small for
+> clearer pitches and widen it for dense, noisy terrain. AUX adds the alternate
+> Sine(y+z) projection. Plaits engine index 21 (global OSC index 70). <a id="plaits 18 wavetable diatonic chord"></a>
+
+### Plaits 18 Wavetable Diatonic Chord
+
+> **What:** Diatonic chords over the WTCH scan.
+>
+> **Effect:** Diatonic chords stacked in scale degrees, rendered with
+> wavetable oscillators so MORPH scans the wavetable.
+>
+> **Use:** Evolving diatonic chord pads, digital plucks and wavetable chord
+> sweeps.
+>
+> **Details:** HARMONICS = chord, TIMBRE = spread, MORPH = wavetable. AUX adds
+> the root voice. Plaits engine index 48 (global OSC index 97). <a id="plaits 19 wavetable scale stack"></a>
+
+### Plaits 19 Wavetable Scale Stack
+
+> **What:** Scale stack over the WTx6 scan.
+>
+> **Effect:** The five-voice scale stack rendered with wavetable oscillators,
+> with MORPH scanning the wavetable.
+>
+> **Use:** Evolving diatonic stacks, wavetable pads and digital plucks.
+>
+> **Details:** HARMONICS = span, TIMBRE = spread, MORPH = wavetable. AUX adds
+> the root voice. Plaits engine index 49 (global OSC index 98). <a id="plaits 20 chords"></a>
+
+### Plaits 20 Chords
 
 > **What:** Four-note chords from VA or wavetable oscillators. KLANG treats
 > the four chord voices as a unison stack.
@@ -1260,9 +1642,133 @@ stereo image.
 > Play single notes to audition voicings; use slow attack for pads and short
 > envelopes for stabs. Combine with HARMONICS/TIMBRE modulation for evolving
 > harmony, and filter to control the added density. Plaits engine index 6
-> (global OSC index 53). <a id="plaits 07 speech"></a>
+> (global OSC index 55). <a id="plaits 21 string machine"></a>
 
-### Plaits 07 Speech
+### Plaits 21 String Machine
+
+> **What:** Divide-down string machine with stereo ensemble.
+>
+> **Effect:** A divide-down string synth with chord registration, chorus/filter
+> section and waveform choice. It produces the lush, warm ensemble pads of
+> classic string machines.
+>
+> **Use:** String pads, 70s/80s ensemble chords, warm analog pads and synth
+> strings.
+>
+> **Details:** HARMONICS = chord, TIMBRE = chorus & filter, MORPH = waveform.
+> Play single notes to trigger the chord registration; raise TIMBRE for a
+> wider, slower chorus and filter movement. Renders a native stereo pair
+> automatically (voices 1 & 3 vs 2 & 4). Plaits engine index 22 (global OSC index 71). <a id="plaits 22 chiptune"></a>
+
+### Plaits 22 Chiptune
+
+> **What:** Square voices for chords or clocked arpeggios.
+>
+> **Effect:** NES-style square voices play a chord or a clocked arpeggio, with
+> pulse width shaping the tone. It delivers classic 8-bit chiptune harmony and
+> arpeggios.
+>
+> **Use:** Chip leads, clocked arpeggios, chord stabs and retro game sounds.
+>
+> **Details:** HARMONICS = chord, TIMBRE = arpeggio / inversion, MORPH = pulse
+> width. AUX adds the NES triangle bass. Plaits engine index 23 (global OSC index 72). <a id="plaits 23 helix"></a>
+
+### Plaits 23 Helix
+
+> **What:** Chord gliding endlessly round a Shepard helix.
+>
+> **Effect:** A chord voiced across four octaves glides endlessly around a
+> Shepard helix, rising or falling forever while wrapping seamlessly. Wave
+> selection sets the timbre.
+>
+> **Use:** Endless risers and falling pads, infinite glissandi and dreamy chord
+> beds.
+>
+> **Details:** HARMONICS = chord, TIMBRE = glide, MORPH = wave. TIMBRE is a
+> bipolar glide around centre (still); around 1.4 octaves/sec at the extremes.
+> Renders a native stereo pair automatically. Plaits engine index 41 (global OSC index 90). <a id="plaits 24 diatonic chord"></a>
+
+### Plaits 24 Diatonic Chord
+
+> **What:** Chords stacked in scale degrees.
+>
+> **Effect:** A chord built by stacking scale degrees above the played note,
+> so its quality follows the scale (a tonic gives a major seventh, the sixth a
+> minor seventh) with a choice of classical waveforms.
+>
+> **Use:** Diatonic chord stabs, pads and arps that stay in key across the
+> keyboard.
+>
+> **Details:** HARMONICS = chord, TIMBRE = spread, MORPH = waveform. TIMBRE
+> opens the voicing from close position to spread over two or three octaves.
+> AUX adds the chord root voice. Plaits engine index 46 (global OSC index 95). <a id="plaits 25 scale stack"></a>
+
+### Plaits 25 Scale Stack
+
+> **What:** Five voices spaced by scale degrees.
+>
+> **Effect:** Five oscillators starting at the played note and spaced an equal
+> number of scale degrees apart, sweeping from a unison cluster out through
+> stacked seconds, thirds, fourths and beyond, always within the scale.
+>
+> **Use:** In-scale clusters, stacked chords, shimmering diatonic pads and
+> plucks.
+>
+> **Details:** HARMONICS = span, TIMBRE = spread, MORPH = waveform. Wide spans
+> are diatonic chords rather than clusters; voices that run out of range are
+> muted, so the stack thins at the top. AUX adds the root voice. Plaits engine
+> index 47 (global OSC index 96). <a id="plaits 26 supersaw chords"></a>
+
+### Plaits 26 Supersaw Chords
+
+> **What:** Chords on unevenly detuned saw stacks.
+>
+> **Effect:** The chord bank drives up to three detuned band-limited saws per
+> chord tone in root position, from a tight single-timbre stack to a wide
+> supersaw.
+>
+> **Use:** Supersaw chord pads, trance stabs and wide chord beds.
+>
+> **Details:** HARMONICS = chord, TIMBRE = drive, MORPH = detune spread. Drive
+> (TIMBRE) pushes the mix into a soft limiter; MORPH spreads the detune, so the
+> first part of its travel covers small detunes. Renders a native stereo pair
+> automatically (ranks below the centre go left, above go right). Plaits engine
+> index 57 (global OSC index 106). <a id="plaits 27 bubbletime"></a>
+
+### Plaits 27 BubbleTime
+
+> **What:** Bubbly point-process chord plucks and arps.
+>
+> **Effect:** A point-process synthesizer: events spaced by spacing statistics
+> ping resonators tuned to chord tones, making bubbly plucks, rolling arps and
+> rhythmic chords.
+>
+> **Use:** Bubbling/popcorn arps, generative plucks, pointillistic percussion
+> and rhythmic textures.
+>
+> **Details:** HARMONICS = rigidity, TIMBRE = tempo / char, MORPH = wrap.
+> HARMONICS moves from rigid ostinati to Poisson free melody; MORPH's lower
+> half steps the wrap modulus (polymeter pattern and harmony) and its upper
+> half sets the base-tone interval. Renders a native stereo pair automatically.
+> Plaits engine index 54 (global OSC index 103). <a id="plaits 28 formant"></a>
+
+### Plaits 28 Formant
+
+> **What:** Granular formant oscillator from windowed sine segments.
+>
+> **Effect:** A granular formant oscillator made from windowed sine segments.
+> It produces vocal, breathy and vowel-like tones with a glassy granular edge
+> when pushed.
+>
+> **Use:** Vocal/choir pads, talking leads, formant arps and glassy resonant
+> textures.
+>
+> **Details:** HARMONICS = ratio, TIMBRE = formant frequency, MORPH =
+> width/shape. Modulate TIMBRE with an LFO or envelope for vowel movement;
+> adjust MORPH to move between narrow vocal peaks and wider, noisier grains.
+> Chords work well with slow attacks. Plaits engine index 3 (global OSC index 52). <a id="plaits 29 speech"></a>
+
+### Plaits 29 Speech
 
 > **What:** Formant, SAM and LPC speech synthesis.
 >
@@ -1277,60 +1783,41 @@ stereo image.
 > phoneme/word. Scan MORPH to find vowels/phonemes or words; modulate it
 > slowly with an LFO/envelope for speech-like movement. Use HARMONICS to
 > choose the engine's character and TIMBRE to change the speaker. Plaits
-> engine index 7 (global OSC index 54). <a id="plaits 08 swarm"></a>
+> engine index 7 (global OSC index 56). <a id="plaits 30 natural speech"></a>
 
-### Plaits 08 Swarm
+### Plaits 30 Natural Speech
 
-> **What:** A swarm of eight enveloped sawtooth waves. KLANG treats the eight
-> voices as a unison stack.
+> **What:** Spoken words through a reshapable vocal tract.
 >
-> **Effect:** Eight independently enveloped sawtooth waves forming a rich,
-> shifting swarm. Pitch randomization, density and overlap move it from an
-> ensemble to a dense microtonal cloud.
+> **Effect:** WORLD-analyzed speech resynthesis: recorded words are decoded
+> through a lattice vocal-tract model with mixed excitation, keeping spoken
+> phrases natural while the tract can be reshaped.
 >
-> **Use:** Supersaw pads, string ensembles, shimmering clusters, cinematic
-> drones and thick leads.
+> **Use:** Spoken vocal stabs, robotic or alien voices, speech textures and
+> vocal FX.
 >
-> **Details:** HARMONICS = pitch randomization, TIMBRE = density, MORPH =
-> duration/overlap. Keep HARMONICS low for a warm ensemble, raise it for
-> detuned clusters; increase MORPH for sustained overlapping waves. Slow
-> modulation of HARMONICS gives lush movement. Plaits engine index 8 (global
-> OSC index 55). <a id="plaits 09 noise"></a>
+> **Details:** HARMONICS = word bank, TIMBRE = vocal tract, MORPH = word. Step
+> MORPH through the words of a bank and use TIMBRE to resize the vocal tract;
+> slow attacks blur word onsets. Renders a native stereo pair automatically.
+> Plaits engine index 24 (global OSC index 73). <a id="plaits 31 freshets formant"></a>
 
-### Plaits 09 Noise
+### Plaits 31 Freshets Formant
 
-> **What:** Variable-clock white noise through a resonant filter.
+> **What:** Formant voice.
 >
-> **Effect:** White noise running through a resonant filter with a variable
-> clock rate. It gives pitched noise, wind, risers and resonant sweeps, from
-> soft air to screaming resonance.
+> **Effect:** A Serge-style formant oscillator ported from the Freshets fork
+> of the Tides 2 firmware: a driver oscillator excites a formant transfer
+> curve, giving vocal, hollow and resonant tones.
 >
-> **Use:** Wind/rain textures, risers, noise percussion, resonant beds and
-> sci-fi atmospheres.
+> **Use:** Vocal/formant pads, talky leads, hollow basses and resonant sweeps.
 >
-> **Details:** HARMONICS = LP/BP/HP, TIMBRE = clock frequency, MORPH =
-> resonance. Sweep TIMBRE with an envelope for noise risers/sweeps; raise
-> MORPH for pitched resonance. Choose LP for weight, BP for vocal/windy focus,
-> HP for airy/thin textures. Plaits engine index 9 (global OSC index 56). <a id="plaits 10 particle"></a>
+> **Details:** HARMONICS = ratio, TIMBRE = smoothness, MORPH = slope.
+> HARMONICS sets the formant ratio around a detented unison; below noon TIMBRE
+> closes a lowpass on the main output, above noon it opens a wavefolder; MORPH
+> sets the envelope's attack/decay balance. Renders a native stereo pair
+> automatically. Plaits engine index 52 (global OSC index 101). <a id="plaits 32 string"></a>
 
-### Plaits 10 Particle
-
-> **What:** Dust noise through all-pass or band-pass filter networks.
->
-> **Effect:** A granular particle-noise engine where dust-like impulses excite
-> all-pass or band-pass filter networks. It creates crackles, sparkles, dusty
-> textures and sparse resonant ticks.
->
-> **Use:** Ambient crackle beds, sparse percussion, granular dust, shimmering
-> FX and organic noise.
->
-> **Details:** HARMONICS = frequency randomization, TIMBRE = particle density,
-> MORPH = filter type. Envelope TIMBRE for bursts and swells; low density
-> gives isolated ticks, high density turns into dense crackle. Raise HARMONICS
-> for bright/random sparks or lower it for tonal pings. Plaits engine index 10
-> (global OSC index 57). <a id="plaits 11 string"></a>
-
-### Plaits 11 String
+### Plaits 32 String
 
 > **What:** Inharmonic string model with a filtered noise exciter.
 >
@@ -1344,9 +1831,9 @@ stereo image.
 > **Details:** HARMONICS = inharmonicity, TIMBRE = brightness, MORPH = decay.
 > Use short notes for plucks and longer MORPH values for ringing strings;
 > raise HARMONICS for bell-like/metallic color. Modulate TIMBRE for pluck/bow
-> dynamics. Plaits engine index 11 (global OSC index 58). <a id="plaits 12 modal"></a>
+> dynamics. Plaits engine index 11 (global OSC index 60). <a id="plaits 33 modal"></a>
 
-### Plaits 12 Modal
+### Plaits 33 Modal
 
 > **What:** Modal resonator bank with material selection.
 >
@@ -1360,59 +1847,57 @@ stereo image.
 > **Details:** HARMONICS = material, TIMBRE = density, MORPH = decay. Pick a
 > material with HARMONICS, then shape brightness/density with TIMBRE. Long
 > MORPH decays turn short notes into ringing pads; short decays and envelope
-> triggers give crisp percussion. Plaits engine index 12 (global OSC index
-> 59). <a id="plaits 13 bass drum"></a>
+> triggers give crisp percussion. Plaits engine index 12 (global OSC index 61). <a id="plaits 34 scanned"></a>
 
-### Plaits 13 Bass Drum
+### Plaits 34 Scanned
 
-> **What:** Analog bass drum model from classic drum machines.
+> **What:** Scan a slowly evolving mass-network string.
 >
-> **Effect:** An analog-style bass drum model with attack/drive, brightness
-> and decay controls. It delivers punchy kicks, deep 808/909-style booms and
-> saturated dance-drum bodies.
+> **Effect:** Scanned synthesis: a 64-mass circular spring string is read out at
+> the note's pitch. Structure, scan path and wavefold shape it from soft struck
+> tones to moving, folded timbres.
 >
-> **Use:** Kicks, sub booms, techno/house drums and layered kick/bass patches.
+> **Use:** Evolving physical-style tones, plucked and bowed textures, moving
+> pads and resonant sweeps.
 >
-> **Details:** HARMONICS = attack/drive, TIMBRE = brightness, MORPH = decay.
-> This is a percussive model: play short notes/envelopes so the trigger fires
-> the drum. Increase HARMONICS for more aggressive drive, shorten MORPH for
-> tight kicks and lengthen it for sub booms. Plaits engine index 13 (global
-> OSC index 60). <a id="plaits 14 snare"></a>
+> **Details:** HARMONICS = structure, TIMBRE = scan path, MORPH = wavefold. The
+> left half of MORPH sets how long the string rings; the right half adds
+> stiffening nonlinearity and sine wavefolding. Renders a native stereo pair
+> automatically (two pickups a quarter of the scan span apart). Plaits engine
+> index 27 (global OSC index 76). <a id="plaits 35 reed pipe"></a>
 
-### Plaits 14 Snare
+### Plaits 35 Reed Pipe
 
-> **What:** Analog snare drum with shell modes and filtered noise.
+> **What:** Nonlinear reed and fractional-delay bore.
 >
-> **Effect:** An analog snare model combining shell resonances with filtered
-> noise. Tone/noise balance, shell modes and decay shape it from tight snares
-> to claps and metallic percussion.
+> **Effect:** A lightweight nonlinear reed drives a fractional-delay bore
+> waveguide, giving woody, reedy and brass-like sustained tones with a
+> breath-driven attack.
 >
-> **Use:** Snares, claps, rim-like hits, industrial percussion and layered
-> transients.
+> **Use:** Reed and wind textures, drones, folk-like leads and pipe sounds.
 >
-> **Details:** HARMONICS = tone/noise, TIMBRE = modes, MORPH = decay. Trigger
-> with short envelopes; lower HARMONICS for a tonal snare/tom and raise it for
-> noisy claps/snares. Sweep TIMBRE for different shell modes and use MORPH for
-> tight vs roomy tails. Plaits engine index 14 (global OSC index 61). <a id="plaits 15 hi-hat"></a>
+> **Details:** HARMONICS = bore pickup, TIMBRE = breath pressure, MORPH = reed
+> stiffness. The model is silent below the oscillation threshold, so breath
+> pressure (TIMBRE) has to be high enough to start the note. Renders a native
+> stereo pair automatically (a second pickup mirrored down the bore). Plaits
+> engine index 35 (global OSC index 84). <a id="plaits 36 brass"></a>
 
-### Plaits 15 Hi-Hat
+### Plaits 36 Brass
 
-> **What:** Metallic square cluster and clocked noise through an HPF.
+> **What:** Lip-reed brass model with bell and buzz.
 >
-> **Effect:** A metallic cluster of square waves plus clocked noise through a
-> high-pass filter. It produces hats, cymbals, metallic ticks and noisy
-> shakers with short envelopes.
+> **Effect:** A lip-reed brass model: an outward-striking valve drives a
+> waveguide bore with bell radiation. It sustains like real brass, with the
+> bugle partial series and lipping between them.
 >
-> **Use:** Closed/open hi-hats, cymbals, metallic percussion, shakers and
-> glitchy ticks.
+> **Use:** Brass leads, brass stabs, warm horn-like pads and low brass basses.
 >
-> **Details:** HARMONICS = metal/noise, TIMBRE = high pass, MORPH = decay. Use
-> very short envelopes for closed hats and longer MORPH for open hats/cymbals.
-> Move HARMONICS toward noise for shaker-like texture and toward metal for
-> ringing hats; sweep TIMBRE to brighten/thin. Plaits engine index 15 (global
-> OSC index 62). <a id="plaits 58 string (stereo)"></a>
+> **Details:** HARMONICS = lip, TIMBRE = breath, MORPH = bell. HARMONICS steps
+> through partials (unison, fifth, octave, tenth, twelfth); raise TIMBRE for
+> more pressure and use MORPH to open the bell. AUX adds the valve flow. Plaits
+> engine index 40 (global OSC index 89). <a id="plaits 37 string (stereo)"></a>
 
-### Plaits 58 String (stereo)
+### Plaits 37 String (stereo)
 
 > **What:** Inharmonic string model with three strings panned left, center and
 > right.
@@ -1428,19 +1913,338 @@ stereo image.
 >
 > **Details:** HARMONICS = inharmonicity, TIMBRE = brightness, MORPH = decay.
 > Renders a native stereo pair automatically; AUX OSC is not available on this
-> model (use the original String model, index 11, for the mono sum plus raw
+> model (use the original String model, master index 11, for the mono sum plus raw
 > exciter on AUX). Plaits engine index 58 reuses the stock String engine
-> (engine 19); global OSC index 105.
-> <a id="oscillator tuning bend range and noise"></a>
+> (internal engine 19); global OSC index 107. <a id="plaits 38 bass drum"></a>
+
+### Plaits 38 Bass Drum
+
+> **What:** Analog bass drum model from classic drum machines.
+>
+> **Effect:** An analog-style bass drum model with attack/drive, brightness
+> and decay controls. It delivers punchy kicks, deep 808/909-style booms and
+> saturated dance-drum bodies.
+>
+> **Use:** Kicks, sub booms, techno/house drums and layered kick/bass patches.
+>
+> **Details:** HARMONICS = attack/drive, TIMBRE = brightness, MORPH = decay.
+> This is a percussive model: play short notes/envelopes so the trigger fires
+> the drum. Increase HARMONICS for more aggressive drive, shorten MORPH for
+> tight kicks and lengthen it for sub booms. Plaits engine index 13 (global OSC index 62). <a id="plaits 39 snare"></a>
+
+### Plaits 39 Snare
+
+> **What:** Analog snare drum with shell modes and filtered noise.
+>
+> **Effect:** An analog snare model combining shell resonances with filtered
+> noise. Tone/noise balance, shell modes and decay shape it from tight snares
+> to claps and metallic percussion.
+>
+> **Use:** Snares, claps, rim-like hits, industrial percussion and layered
+> transients.
+>
+> **Details:** HARMONICS = tone/noise, TIMBRE = modes, MORPH = decay. Trigger
+> with short envelopes; lower HARMONICS for a tonal snare/tom and raise it for
+> noisy claps/snares. Sweep TIMBRE for different shell modes and use MORPH for
+> tight vs roomy tails. Plaits engine index 14 (global OSC index 63). <a id="plaits 40 hi-hat"></a>
+
+### Plaits 40 Hi-Hat
+
+> **What:** Metallic square cluster and clocked noise through an HPF.
+>
+> **Effect:** A metallic cluster of square waves plus clocked noise through a
+> high-pass filter. It produces hats, cymbals, metallic ticks and noisy
+> shakers with short envelopes.
+>
+> **Use:** Closed/open hi-hats, cymbals, metallic percussion, shakers and
+> glitchy ticks.
+>
+> **Details:** HARMONICS = metal/noise, TIMBRE = high pass, MORPH = decay. Use
+> very short envelopes for closed hats and longer MORPH for open hats/cymbals.
+> Move HARMONICS toward noise for shaker-like texture and toward metal for
+> ringing hats; sweep TIMBRE to brighten/thin. Plaits engine index 15 (global OSC index 64). <a id="plaits 41 shakers"></a>
+
+### Plaits 41 Shakers
+
+> **What:** Sixteen PhISEM shaken and scraped instruments.
+>
+> **Effect:** Physically informed stochastic event modeling: sixteen
+> recognisable shaken, scraped and ratcheted instruments (maraca, guiro and
+> more) built from shake energy and collision statistics.
+>
+> **Use:** Shakers, maracas, guiro/ratchet textures, rattles and acoustic
+> percussion beds; the played note transposes or resizes the instrument.
+>
+> **Details:** HARMONICS = instrument, TIMBRE = shake, MORPH = decay. AUX adds
+> the bare collision train before any resonance. Plaits engine index 39
+> (global OSC index 88). <a id="plaits 42 skins"></a>
+
+### Plaits 42 Skins
+
+> **What:** Struck membrane modes with pitch dive.
+>
+> **Effect:** Modal membrane percussion with a position-dependent strike: a
+> struck skin whose modes ring and pitch-dive, the acoustic counterpart to the
+> analog drums.
+>
+> **Use:** Tuned hand drums, toms, membrane hits, mallets and percussive
+> accents.
+>
+> **Details:** HARMONICS = membrane, TIMBRE = strike, MORPH = damping. Play
+> short notes so the strike fires; raise MORPH for longer ringing membranes.
+> Renders a native stereo pair automatically. Plaits engine index 42 (global OSC index 91). <a id="plaits 43 circuit zaps"></a>
+
+### Plaits 43 Circuit Zaps
+
+> **What:** Falling-pitch ring-modulated electric zaps.
+>
+> **Effect:** Falling-pitch electronic percussion with crossed and
+> ring-modulated topologies, from clean swept sines to crunchy electric zaps.
+>
+> **Use:** Laser/zap percussion, synthetic toms, sci-fi hits and FX.
+>
+> **Details:** HARMONICS = topology, TIMBRE = dive, MORPH = tail. Play short
+> notes so the zap fires; widen MORPH for longer tails. Renders a native stereo
+> pair automatically. Plaits engine index 43 (global OSC index 92). <a id="plaits 44 metalwork"></a>
+
+### Plaits 44 Metalwork
+
+> **What:** Struck metal families with controllable beating.
+>
+> **Effect:** Struck metal families with controllable beating: metallic bars,
+> plates and objects ringing with subtle detune between partial pairs.
+>
+> **Use:** Mallets, metallic percussion, bells, clangorous pads and industrial
+> hits.
+>
+> **Details:** HARMONICS = object, TIMBRE = hardness, MORPH = damping. Play
+> short notes so the strike fires. Renders a native stereo pair automatically.
+> Plaits engine index 44 (global OSC index 93). <a id="plaits 45 analog clap"></a>
+
+### Plaits 45 Analog Clap
+
+> **What:** 808-style multi-hand clap and room tail.
+>
+> **Effect:** A burst of gated noise through a wide band in the shape of the
+> TR-808 handclap: several fast slaps and a longer tail standing in for the
+> room.
+>
+> **Use:** Claps, snaps, handclap layers and snare/clap hybrids.
+>
+> **Details:** HARMONICS = hands, TIMBRE = tone, MORPH = room. HARMONICS is the
+> number of hands; TIMBRE widens or narrows the noise band around a fixed
+> centre and MORPH sets the room tail. Play short notes so the clap fires.
+> Renders a native stereo pair automatically. Plaits engine index 50 (global OSC index 99). <a id="plaits 46 analog percussion"></a>
+
+### Plaits 46 Analog Percussion
+
+> **What:** 808 toms, congas, rimshot, claves, cowbell.
+>
+> **Effect:** TR-808-style tuned percussion from two decaying sine modes and a
+> noise click: toms, congas, rimshot, claves and cowbell form one pitch/decay
+> plane.
+>
+> **Use:** Analog toms, congas, rimshots, claves, cowbells and percussion
+> accents.
+>
+> **Details:** HARMONICS = click, TIMBRE = material, MORPH = decay. Play short
+> notes to fire the drum; MORPH sets the length of the decay. Renders a native
+> stereo pair automatically. Plaits engine index 51 (global OSC index 100). <a id="plaits 47 noise"></a>
+
+### Plaits 47 Noise
+
+> **What:** Variable-clock white noise through a resonant filter.
+>
+> **Effect:** White noise running through a resonant filter with a variable
+> clock rate. It gives pitched noise, wind, risers and resonant sweeps, from
+> soft air to screaming resonance.
+>
+> **Use:** Wind/rain textures, risers, noise percussion, resonant beds and
+> sci-fi atmospheres.
+>
+> **Details:** HARMONICS = LP/BP/HP, TIMBRE = clock frequency, MORPH =
+> resonance. Sweep TIMBRE with an envelope for noise risers/sweeps; raise
+> MORPH for pitched resonance. Choose LP for weight, BP for vocal/windy focus,
+> HP for airy/thin textures. Plaits engine index 9 (global OSC index 58). <a id="plaits 48 particle"></a>
+
+### Plaits 48 Particle
+
+> **What:** Dust noise through all-pass or band-pass filter networks.
+>
+> **Effect:** A granular particle-noise engine where dust-like impulses excite
+> all-pass or band-pass filter networks. It creates crackles, sparkles, dusty
+> textures and sparse resonant ticks.
+>
+> **Use:** Ambient crackle beds, sparse percussion, granular dust, shimmering
+> FX and organic noise.
+>
+> **Details:** HARMONICS = frequency randomization, TIMBRE = particle density,
+> MORPH = filter type. Envelope TIMBRE for bursts and swells; low density
+> gives isolated ticks, high density turns into dense crackle. Raise HARMONICS
+> for bright/random sparks or lower it for tonal pings. Plaits engine index 10
+> (global OSC index 59). <a id="plaits 49 glisson"></a>
+
+### Plaits 49 Glisson
+
+> **What:** Grains trace random up/down pitch glides.
+>
+> **Effect:** Glisson/granular chirp synthesis: grains glide along individual
+> pitch trajectories and are scattered in pitch and direction, giving
+> glissando-like sweeps and chirping grain clouds.
+>
+> **Use:** Expressive glissando textures, chirping pads, vocal-like sweeps and
+> granular clouds.
+>
+> **Details:** HARMONICS = scatter, TIMBRE = grains, MORPH = direction. Renders
+> a native stereo pair automatically; the grains also sweep the stereo field
+> as they sweep pitch. Plaits engine index 25 (global OSC index 74). <a id="plaits 50 pulsar"></a>
+
+### Plaits 50 Pulsar
+
+> **What:** Windowed tone bursts, from clicks to forms.
+>
+> **Effect:** Pulsar synthesis: a pulsaret train forms cluster windows around a
+> formant carrier, from individual clicks through buzzy tones to formant-like
+> forms.
+>
+> **Use:** Formant percussion, glitchy pulses, pulse-train leads and resonant
+> hits.
+>
+> **Details:** HARMONICS = formant, TIMBRE = pulse width, MORPH = clusters.
+> Short envelopes turn it into percussion; longer notes reveal its formant
+> carrier. AUX adds the complementary phase-offset pulse train. Plaits engine
+> index 28 (global OSC index 77). <a id="plaits 51 gendy"></a>
+
+### Plaits 51 GENDY
+
+> **What:** Waveform rewritten by random walks.
+>
+> **Effect:** Dynamic stochastic synthesis: a closed string of breakpoints
+> random-walks in amplitude and duration once per cycle. It ranges from
+> sliding, breathy tones to gritty, unstable waveforms.
+>
+> **Use:** Unstable drone textures, evolving experimental tones, gritty leads
+> and sound design.
+>
+> **Details:** HARMONICS = breakpoints, TIMBRE = amplitude walk, MORPH =
+> duration walk. Each trigger rerolls the whole wave; low walk depths keep it
+> tonal, high settings turn it into noise. Renders a native stereo pair
+> automatically (the right channel reads the breakpoint set half a cycle
+> later). Plaits engine index 26 (global OSC index 75). <a id="plaits 52 loopback"></a>
+
+### Plaits 52 Loopback
+
+> **What:** Feedback-AM loop with recursive sidebands.
+>
+> **Effect:** A normalized feedback amplitude-modulation loop whose recursion
+> builds sidebands. Feedback ratio, recursion depth and delay topology create
+> metallic, ringing and shifting spectra.
+>
+> **Use:** Metallic tones, feedback-like drones, digital sideband textures and
+> experimental leads.
+>
+> **Details:** HARMONICS = feedback ratio, TIMBRE = recursion depth, MORPH =
+> delay topology. Renders a native stereo pair automatically (the main body and
+> the sidebands are panned apart). Plaits engine index 29 (global OSC index 78). <a id="plaits 53 lockstep"></a>
+
+### Plaits 53 Lockstep
+
+> **What:** Audible PLL hunting and locking ratios.
+>
+> **Effect:** An internal phase-locked loop: a follower oscillator hunts for and
+> locks onto the played ratio, making the pull, beating and lock transient
+> audible.
+>
+> **Use:** Unstable/gliding textures, locking and unlocking drones and
+> feedback-style sound design.
+>
+> **Details:** HARMONICS = lock ratio, TIMBRE = pull, MORPH = detector. Renders
+> a native stereo pair automatically (the two channels are the two locked
+> oscillators, spreading on non-integer ratios and converging at lock). Plaits
+> engine index 30 (global OSC index 79). <a id="plaits 54 tapfield"></a>
+
+### Plaits 54 Tapfield
+
+> **What:** Galois feedback registers as binary wavefields.
+>
+> **Effect:** Pitch-clocked binary feedback (LFSR) synthesis: register topology,
+> tap decoding and corruption turn a shift register into raw digital
+> waveforms.
+>
+> **Use:** Digital noise textures, lo-fi sounds, harsh digital leads and
+> experimental percussion.
+>
+> **Details:** HARMONICS = register, TIMBRE = bit decoding, MORPH = corruption.
+> Renders a native stereo pair automatically (the right channel reads the taps
+> in reversed order). Plaits engine index 31 (global OSC index 80). <a id="plaits 55 rulefield"></a>
+
+### Plaits 55 Rulefield
+
+> **What:** Cellular-automaton generations as wavecycles.
+>
+> **Effect:** A one-dimensional cellular-automaton row is read around a ring as
+> a wavecycle. Rule, cells-to-edges blend and evolution rate produce digital,
+> evolving timbres.
+>
+> **Use:** Digital textures, glitchy drones and evolving sound design.
+>
+> **Details:** HARMONICS = CA rule, TIMBRE = cells to edges, MORPH = evolution
+> rate. Renders a native stereo pair automatically (the right channel reads the
+> row at the antipodal phase). Plaits engine index 37 (global OSC index 86). <a id="plaits 56 bytebeat"></a>
+
+### Plaits 56 Bytebeat
+
+> **What:** Sixteen integer bytebeat expressions.
+>
+> **Effect:** A bytebeat synthesizer: sixteen integer one-line expressions
+> rendered directly as audio, from Tim Churches' four to twelve classics;
+> harsh digital streams and bleepy melodies.
+>
+> **Use:** Glitchy digital textures, lo-fi melodies, experimental noise and
+> data-like sound design.
+>
+> **Details:** HARMONICS = term A, TIMBRE = term B, MORPH = expression. MORPH
+> sweeps the sixteen expressions with a bit-wise crossfade; Term A and Term B
+> adjust each expression's constants (a noon detent restores the original).
+> AUX runs the same expression at half tick rate. Plaits engine index 45
+> (global OSC index 94). <a id="plaits 57 zxphase48k"></a>
+
+### Plaits 57 ZxPhase48k
+
+> **What:** ZX Spectrum beeper interference synthesis.
+>
+> **Effect:** A 1-bit phaser in ZX Spectrum beeper style (Shiru Phaser1 / utz
+> PhaserX family): two square oscillators on an internal 1-bit bus are combined
+> bitwise (XOR, OR, AND) and box-averaged, giving harsh interference tones.
+>
+> **Use:** Retro beeper textures, chiptune leads, harsh digital percussion and
+> sci-fi FX.
+>
+> **Details:** HARMONICS = mix method, TIMBRE = PWM, MORPH = interval.
+> HARMONICS selects the bitwise mixing zone; TIMBRE sweeps pulse-width motion
+> on the second oscillator; MORPH steps through intervals and into LFSR noise.
+> Renders a native stereo pair automatically. Plaits engine index 55 (global OSC index 104). <a id="plaits 58 zxpulse48k"></a>
+
+### Plaits 58 ZxPulse48k
+
+> **What:** 1-bit Follin pulse-frequency chord/arp voice.
+>
+> **Effect:** Tim Follin-style pulse-frequency-modulation click synthesis: pin
+> trains carry chords or arpeggios, with pin width as the level control.
+>
+> **Use:** Retro chip chords, fast Follin-style arps and beeper leads.
+>
+> **Details:** HARMONICS = chord, TIMBRE = pin width, MORPH = stack / arp.
+> MORPH's lower half builds the stack and its upper half runs the arp with
+> rising rate; the model is voiced an octave below the played pitch. Renders a
+> native stereo pair automatically. Plaits engine index 56 (global OSC index 105). <a id="oscillator tuning bend range and noise"></a>
 
 ---
 ## Oscillator Tuning Bend Range and Noise
 
 Below the macro controls, the MACRO OSC panel carries the shared tuning row
 (**Coarse**, **Fine**, **Bend Range**) and the **NOISE** slider with its small
-**FILTER** cutoff knob. These controls work the same for the Braids and Plaits
-engines. On Plaits models whose AUX output carries an independent sound, the
-slider title becomes a clickable **AUX OSC | NOISE** switch (AUX OSC is the
+**FILTER** cutoff knob. These controls work the same for the Braids and Plaitsengines. On Plaits models whose AUX output carries an independent sound, theslider title becomes a clickable **AUX OSC | NOISE** switch (AUX OSC is the
 default view) and the same slider also controls the AUX oscillator mix (see
 below).
 
@@ -1450,6 +2254,15 @@ below).
   KLANG to a sample or another instrument.
 - **Bend Range** sets how far the pitch wheel bends the pitch (default `±2`
   semitones; `0` turns pitch bend off).
+- **TRIM** shows and sets the oscillator input level in dB (`-12 … +12 dB`,
+  `0.1 dB` steps). Each model starts with its calibrated level trim (for
+  example `0 dB` for CSAW, `-8.0 dB` for SUB-, `+6.0 dB` for String
+  (stereo)); switching models loads the calibrated trim of the new model (or
+  the value last set for that model in this session), and manual changes stay
+  within `±12 dB`. It sits in the signal path after the oscillator, **NOISE**
+  and **AUX OSC** are mixed and before the filter, so it changes how hard the
+  filter and its **Drive** stage are driven without affecting pitch or cutoff.
+  Double-click resets it to `0 dB`.
 - **Noise** mixes white noise into the signal before the filter, so the
   filter shapes the noise together with the oscillator.
 - **AUX OSC (Plaits):** models whose AUX output is an independent sound
@@ -1490,8 +2303,7 @@ below).
 Filter open (`70–100`) and a short amp envelope. For wind and drone textures,
 Noise `30–60 %` with the main filter opened and the noise Filter kept in
 slow motion through the matrix (`Osc/Noise Filter`). For a dark rumble under
-the note, keep Noise low and close the noise Filter to around `20–45` so the
-pitch stays dominant. <a id="filter"></a>
+the note, keep Noise low and close the noise Filter to around `20–45` so thepitch stays dominant. <a id="filter"></a>
 
 ## Filter
 
@@ -2429,10 +3241,8 @@ Jump directly to any destination explanation:
 **Sequencer Destinations**
 
 | Destination | Destination | Destination |
-|---|---|---|
-| [Seq/Notes](#Seq/Notes) | [Seq/Pitch](#Seq/Pitch) | [Seq/Range](#Seq/Range) |
+|---|---|---|| [Seq/Notes](#Seq/Notes) | [Seq/Pitch](#Seq/Pitch) | [Seq/Range](#Seq/Range) |
 | [Seq/Time](#Seq/Time) |  |  |
-
 **Amp Destinations**
 
 | Destination | Destination | Destination |
@@ -2497,8 +3307,7 @@ VST3 as regular host parameters, but VST3 host modulation is global
 | Oscillator | `tuning` | [Tuning](#Osc/Coarse) |
 | Oscillator | `fineTuning` | [Fine Tuning](#Osc/Fine) |
 | Oscillator | `detune` | [Detune](#Osc/Detune) |
-| Oscillator | `spread` | [Pan Spread](#Osc/Pan%20Spread) |
-| Oscillator | `bendRange` | [Bend Range](#Osc/Bend%20Range) |
+| Oscillator | `spread` | [Pan Spread](#Osc/Pan%20Spread) || Oscillator | `bendRange` | [Bend Range](#Osc/Bend%20Range) |
 | Oscillator | `oscFm` | [Osc FM](#Osc/FM) |
 | Oscillator | `oscTriggerGate` | [Osc Trigger](#Osc/Trigger) |
 | Oscillator | `plaitsDecay` | [Plaits Decay](#Osc/Plaits%20Decay) |

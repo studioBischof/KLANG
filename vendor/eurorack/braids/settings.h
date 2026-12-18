@@ -90,6 +90,10 @@ enum MacroOscillatorShape {
   
   MACRO_OSC_SHAPE_DIGITAL_MODULATION,
 
+  // Tom Burns' Braids "Renaissance" SAM1/SAM2 speech models.
+  MACRO_OSC_SHAPE_SAM1,
+  MACRO_OSC_SHAPE_SAM2,
+
   MACRO_OSC_SHAPE_QUESTION_MARK,
   // MACRO_OSC_SHAPE_YOUR_ALGO
   MACRO_OSC_SHAPE_LAST,

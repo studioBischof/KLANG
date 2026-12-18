@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS preset="Dirty Pulse.xml">
-  <PARAM id="shape" value="1"/>
+  <PARAM id="shape" value="1" modelId="braids/triangle-saw"/>
   <PARAM id="timbre" value="-0.613999992609024"/>
   <PARAM id="color" value="1"/>
   <PARAM id="cutoff" value="35.050399780273438"/>

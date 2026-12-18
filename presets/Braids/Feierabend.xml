@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <PARAMETERS preset="Feierabend.xml">
-  <PARAM id="shape" value="38"/>
+  <PARAM id="shape" value="38" modelId="braids/wmap"/>
   <PARAM id="timbre" value="-0.45199996232986461"/>
   <PARAM id="color" value="0.15800000727176669"/>
   <PARAM id="cutoff" value="2625.380615234375"/>

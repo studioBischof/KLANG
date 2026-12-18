@@ -282,14 +282,15 @@ private:
         // Plaits Palette: Natural Speech, Glisson, GENDY, Scanned, Pulsar,
         // Loopback, Lockstep, Tapfield, Phase Weave, Sideband Bank,
         // Undertow, Reed Pipe, Phase Flock, Rulefield, Spectral Spiral,
-        // Bytebeat, Diatonic Chord, Scale Stack, Wavetable Diatonic Chord,
-        // Wavetable Scale Stack, Shakers, Brass, Helix, Skins, Circuit Zaps,
-        // Metalwork, Analog Clap, Analog Percussion, Freshets Formant,
-        // BubbleTime, ZxPhase48k, ZxPulse48k, Acid, Supersaw Chords.
+        // Shakers, Brass, Helix, Skins, Circuit Zaps, Metalwork, Bytebeat,
+        // Diatonic Chord, Scale Stack, Wavetable Diatonic Chord,
+        // Wavetable Scale Stack, Analog Clap, Analog Percussion,
+        // Freshets Formant, Acid, BubbleTime, ZxPhase48k, ZxPulse48k,
+        // Supersaw Chords, String (stereo).
         true, false, false, false, false, false, false, false, false, false,
-        false, true, false, false, false, false, false, false, false, false,
-        true, true, false, true, true, true, true, true, false, false,
-        false, false, true, false,
+        false, true, false, false, false, true, true, false, true, true,
+        true, false, false, false, false, false, true, true, false, true,
+        false, false, false, false,
         // Appended String (stereo) variant (reuses the String engine).
         true
     };
@@ -322,52 +323,13 @@ private:
         return 8 + clamped; // original 16 models: engines 8..23
     }
 
-    // Model order matches modelcatalog::plaitsCount / plaitsModelInfo():
-    // Classic VA, Waveshaping, 2-Op FM, Formant, Harmonic, Wavetable, Chords,
-    // Speech, Swarm, Noise, Particle, String, Modal, Bass Drum, Snare, Hi-Hat,
-    // VA + VCF, Phase Distortion, 6-Op FM A/B/C, Wave Terrain, String Machine,
-    // Chiptune.
-    //
-    // Measured with tools/osc_level_check.cpp. The Braids family sits around
-    // -7 dBFS RMS; these trims lift the Plaits models towards a common base
-    // level so the filter/amp drive does not have to compensate. Values are
-    // capped so the measured peaks stay at or below full scale.
-    static constexpr float kModelGainDb[modelcatalog::plaitsCount] = {
-        // Classic VA / Waveshaping / 2-Op FM
-        0.5f, 0.4f, 0.0f,
-        // Formant / Harmonic / Wavetable / Chords / Speech
-        3.1f, 1.9f, 4.8f, 2.0f, 3.9f,
-        // Swarm / Noise / Particle
-        0.0f, 0.0f, 0.6f,
-        // String / Modal / Bass Drum / Snare / Hi-Hat
-        6.0f, 1.0f, 5.2f, 0.0f, 3.0f,
-        // Plaits v1.2: VA + VCF / Phase Distortion / 6-Op FM A,B,C /
-        // Wave Terrain / String Machine / Chiptune
-        1.0f, 0.0f, 2.0f, 2.0f, 2.0f, 2.0f, 5.0f, 0.0f,
-        // Plaits Palette engines (Rubato Labs, community):
-        // Natural Speech, Glisson, GENDY, Scanned, Pulsar, Loopback, Lockstep,
-        // Tapfield, Phase Weave, Sideband Bank, Undertow, Reed Pipe,
-        // Phase Flock, Rulefield, Spectral Spiral, Bytebeat, Diatonic Chord,
-        // Scale Stack, Wavetable Diatonic Chord, Wavetable Scale Stack,
-        // Shakers, Brass, Helix, Skins, Circuit Zaps, Metalwork, Analog Clap,
-        // Analog Percussion, Freshets Formant, BubbleTime, ZxPhase48k,
-        // ZxPulse48k, Acid, Supersaw Chords.
-        1.5f, 2.5f, 2.0f, 0.0f, 1.0f, 3.0f, 5.0f, 2.5f, 3.5f, 1.0f,
-        0.0f, 4.0f, 5.0f, 1.0f, 1.5f, 1.0f, 1.5f, 2.5f, 0.0f, 0.0f,
-        1.0f, 2.0f, 5.0f, 2.0f, 4.0f, 2.5f, 0.0f, 4.0f, 0.0f, 2.5f,
-        2.0f, 0.0f, 4.0f, 5.0f,
-        // String (stereo): initially the same trim as String; calibrated with
-        // tools/osc_level_check.cpp.
-        6.0f
-    };
-
-    static float gainForModel(int index) noexcept
+    // Per-model level calibration lives in modelcatalog::modelTrimDb() and is
+    // applied through the user-facing oscTrim parameter before the filter.
+    // The engine-side gain stage stays at unity (the ramp mechanism remains
+    // in place for a possible future engine-side trim).
+    static float gainForModel(int) noexcept
     {
-        const int clamped = index < 0 ? 0
-                                      : (index >= modelcatalog::plaitsCount
-                                             ? modelcatalog::plaitsCount - 1
-                                             : index);
-        return std::pow(10.0f, kModelGainDb[clamped] * 0.05f);
+        return 1.0f;
     }
 
     static float clamp01(float value) noexcept

@@ -4,26 +4,32 @@
 
 ### Features
 
-- **Plaits model bank expanded from 16 to 58 models:** the 8 official
+- **Plaits model bank expanded from 16 to 59 models:** the 8 official
   Plaits v1.2 orange-bank models (VA + VCF, Phase Distortion, 6-Op FM banks
-  A/B/C, Wave Terrain, String Machine, Chiptune) and 34 Plaits Palette
-  firmware models (Rubato Labs and community authors) are now selectable in
-  the single model list. Palette engine DSP is vendored under
-  `vendor/eurorack/plaits/dsp/engine2/` (MIT) and registered after the 24
-  stock engines so existing model indices and presets stay valid. The model
-  menu separates the original 16 models, the Plaits v1.2 bank and the Plaits
-  Palette bank with dividers and compact firmware headings (`PLAITS V1.2`,
-  `PLAITS PALETTE`); descriptions name the community authors.
+  A/B/C, Wave Terrain, String Machine, Chiptune), 34 Plaits Palette
+  firmware models (Rubato Labs and community authors) and a stereo String
+  variant are now selectable in the single model list. Palette engine DSP
+  is vendored under `vendor/eurorack/plaits/dsp/engine2/` (MIT) and
+  registered after the 24 stock engines. The model menus of both families
+  are now grouped thematically by synthesis family (e.g. `ANALOG & SYNC`,
+  `FORMANT & SPEECH`, `CHORDS & STACKS`, `EXPERIMENTAL & BITWISE`) with
+  alphabetical order inside each group; every model carries a stable ID
+  (`modelId` in presets) so regrouping never invalidates stored presets,
+  and each description ends with its source project and author
+  (`- <project>, <author>`).
+- **Braids SAM1/SAM2 models:** the two SAM speech oscillators from Tom
+  Burns' Braids Renaissance firmware (16 scrubbed words each, MIT) join
+  the Braids bank at indices 47/48, in the `FORMANT & SPEECH` menu group.
 - **Automatic native stereo for Plaits models:** String Machine and the
   stereo-capable Plaits Palette engines render their real left/right image
   automatically, without requiring Pan Spread > 0. The Unison caption counts
   their stereo pair as two internal sources.
 - **String (stereo) Plaits model:** appended at Plaits index 58 (global OSC
-  index 105), reusing the stock String engine with the fixed L/C/R string pan
+  index 107), reusing the stock String engine with the fixed L/C/R string pan
   from the Palette reference (three strings at positions 0.15 / 0.5 / 0.85,
   raw exciter omitted). The original String model (index 11) stays mono with
   its AUX OSC raw-exciter path. Native-stereo engines with a negative output
-  gain now share a linked stereo limiter; model totals are 106 (47 Braids +
+  gain now share a linked stereo limiter; model totals are 108 (49 Braids +
   59 Plaits). New check: `KLANGRender --check-string-stereo`.
 - **AUX OSC blend and AUX OSC / NOISE switch:** on Plaits models whose AUX
   output carries an independent sound (for example the synced oscillator pair
@@ -47,14 +53,24 @@
   `Osc/Aux OSC` (stable ID `78`, appended so old preset indices stay valid).
   Totals: 79 matrix destinations and 57 per-voice CLAP targets.
 - **UI refinements:** the AMP volume knob now has the same diameter as the
-  other rotary knobs with its saturation ring further out; the model menu
-  shows compact firmware headings (`PLAITS V1.2`, `PLAITS PALETTE`) and
-  descriptions without the firmware prefix; NOISE / AUX OSC descriptions sit
+  other rotary knobs with its saturation ring further out; the model menus
+  of both families are grouped thematically by synthesis family with
+  alphabetical order inside each group (stable model IDs keep every stored
+  preset valid across regroupings), each description ends with its source
+  project and author instead of opening with the author name, and the
+  Stereo/M-S compressor mode in the master FX overlay now shows an inverse
+  fill for the active mode; the Settings credits also name the Plaits
+  Palette sources and live in `Documents/KLANG/Credits.json` (two columns,
+  reload via Rescan Folder without rebuilding); NOISE / AUX OSC descriptions sit
   directly under their titles, and value dragging replaces only the active
   title text without hiding the connector line or description.
-- **Level calibration:** per-model output trims for the new Plaits models
-  were added from `OscLevelCheck` measurements; peak levels stay at or below
-  full scale.
+- **Level calibration & TRIM knob:** per-model output trims for all new
+  Plaits models and all Braids models (including SAM1/SAM2 and String
+  (stereo)) were measured with `OscLevelCheck` and normalized to each
+  family's median level with at least 1 dB peak headroom. The new `TRIM`
+  knob in the tuning row (before the filter, ±12 dB) shows the calibrated
+  level of the selected model and can be adjusted per model; at its
+  per-model default the calibrated balance applies.
 
 ## 1.5.8 - 2026-12-18
 

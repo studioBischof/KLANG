@@ -31,6 +31,7 @@ public:
         lastColor = -1.0f;
         applyShape();
         osc.set_internal_spread(0.0f, 0.0f, 0.0f);
+        modelGainCurrent = modelGainTarget = gainForModel(0);
     }
 
     void setModel(int familyModel) override
@@ -44,6 +45,7 @@ public:
             shape = clamped;
             applyShape();
         }
+        modelGainTarget = gainForModel(clamped);
     }
 
     void setParameters(const OscParameters& next) override
@@ -88,8 +90,12 @@ public:
             (int) braids::MACRO_OSC_SHAPE_SNARE;
         const bool struckShape =
             shape >= firstStruckShape && shape <= lastStruckShape;
+        // SAM1/SAM2 (Tom Burns' Braids Renaissance speech models) start the
+        // word scan from the TIMBRE word position on every note-on.
+        const bool samShape = shape == (int) braids::MACRO_OSC_SHAPE_SAM1
+                              || shape == (int) braids::MACRO_OSC_SHAPE_SAM2;
 
-        if (mode != OscTrigger::Gate || struckShape)
+        if (mode != OscTrigger::Gate || struckShape || samShape)
             osc.Strike();
     }
 
@@ -113,6 +119,7 @@ public:
     {
         osc.Render(syncBuffer, braidsBuffer, kBlock);
         convertInt16BlockToFloat(braidsBuffer, out);
+        applyModelGain(out, nullptr);
     }
 
     void renderBlockStereo(float* outLeft, float* outRight) override
@@ -128,6 +135,7 @@ public:
                          kBlock);
         convertInt16BlockToFloat(braidsBufferLeft, outLeft);
         convertInt16BlockToFloat(braidsBufferRight, outRight);
+        applyModelGain(outLeft, outRight);
     }
 
 private:
@@ -146,6 +154,48 @@ private:
         osc.set_shape((braids::MacroOscillatorShape) shape);
     }
 
+    void applyModelGain(float* out, float* outRight)
+    {
+        // Per-model trim: bring the Braids base levels towards the family
+        // median and keep grid peaks at least 1 dB below full scale. Ramp
+        // across the block so a model switch cannot step.
+        const float gainStart = modelGainCurrent;
+        if (gainStart == modelGainTarget)
+        {
+            for (int i = 0; i < kBlock; ++i)
+            {
+                out[i] *= gainStart;
+
+                if (outRight != nullptr)
+                    outRight[i] *= gainStart;
+            }
+        }
+        else
+        {
+            const float step = (modelGainTarget - gainStart) / (float) kBlock;
+
+            for (int i = 0; i < kBlock; ++i)
+            {
+                const float gain = gainStart + step * (float) (i + 1);
+                out[i] *= gain;
+
+                if (outRight != nullptr)
+                    outRight[i] *= gain;
+            }
+
+            modelGainCurrent = modelGainTarget;
+        }
+    }
+
+    // Per-model level calibration lives in modelcatalog::modelTrimDb() and is
+    // applied through the user-facing oscTrim parameter before the filter.
+    // The engine-side gain stage stays at unity (the ramp mechanism remains
+    // in place for a possible future engine-side trim).
+    static float gainForModel(int) noexcept
+    {
+        return 1.0f;
+    }
+
     braids::MacroOscillator osc;
     int16_t braidsBuffer[kBlock] {};
     int16_t braidsBufferLeft[kBlock] {};
@@ -157,4 +207,6 @@ private:
     int lastPitch = -1;
     float lastTimbre = -1.0f;
     float lastColor = -1.0f;
+    float modelGainCurrent = 1.0f;
+    float modelGainTarget = 1.0f;
 };

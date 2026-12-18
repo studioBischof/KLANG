@@ -8,8 +8,8 @@
             monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="4.0" monitorGlow2="0.0"
             monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0" uiLastBraidsModel="1"
             description="Part 2 - Stereo Master: Master FX Chain on an already-stereo synth sound (Plaits Chords, Unison 3, Pan Spread 0.36). Starts with ER, Compressor and Tape all off; add them one by one: ER alone is subtle, COMP alone is subtle, ER + COMP together let the Side compressor lift the room signal dramatically, and Tape adds distortion and saturation to complete the chain."
-            uiLastPlaitsModel="53">
-  <PARAM id="shape" value="53.0"/>
+            uiLastPlaitsModel="55">
+  <PARAM id="shape" value="55.0" modelId="plaits/chords"/>
   <PARAM id="tuning" value="0.0"/>
   <PARAM id="timbre" value="-0.2979999780654907"/>
   <PARAM id="color" value="0.25"/>

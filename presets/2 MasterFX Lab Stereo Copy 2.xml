@@ -7,7 +7,7 @@
             monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0" monitorScan1="12.0"
             monitorGlow1="29.0" monitorCurve2="0.0" monitorScan2="4.0" monitorGlow2="0.0"
             monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0" uiLastBraidsModel="1"
-            uiLastPlaitsModel="53" modSlotCount="2" description="Part 2 - Stereo Master: Master FX Chain on an already-stereo synth sound (Plaits Chords, Unison 3, Pan Spread 0.36). Starts with ER, Compressor and Tape all off; add them one by one: ER alone is subtle, COMP alone is subtle, ER + COMP together let the Side compressor lift the room signal dramatically, and Tape adds distortion and saturation to complete the chain.">
+            uiLastPlaitsModel="55" modSlotCount="2" description="Part 2 - Stereo Master: Master FX Chain on an already-stereo synth sound (Plaits Chords, Unison 3, Pan Spread 0.36). Starts with ER, Compressor and Tape all off; add them one by one: ER alone is subtle, COMP alone is subtle, ER + COMP together let the Side compressor lift the room signal dramatically, and Tape adds distortion and saturation to complete the chain.">
   <PARAM id="ampAttack" value="2.196450233459473"/>
   <PARAM id="ampDecay" value="8.533681869506836"/>
   <PARAM id="ampRelease" value="1.639852285385132"/>
@@ -49,7 +49,7 @@
   <PARAM id="obxd4Subtype" value="3.0"/>
   <PARAM id="resonance" value="0.6320000290870667"/>
   <PARAM id="scopePost" value="0.0"/>
-  <PARAM id="shape" value="53.0"/>
+  <PARAM id="shape" value="55.0" modelId="plaits/chords"/>
   <PARAM id="spread" value="0.449999988079071"/>
   <PARAM id="stealMode" value="0"/>
   <PARAM id="timbre" value="-0.1699999570846558"/>
