@@ -2318,6 +2318,7 @@ Jump directly to any destination explanation:
 | [Osc/Detune](#Osc/Detune) | [Osc/Trigger](#Osc/Trigger) | [Osc/Bend Range](#Osc/Bend%20Range) |
 | [Osc/Plaits Decay](#Osc/Plaits%20Decay) | [Osc/LPG Colour](#Osc/LPG%20Colour) | [Osc/Level Accent](#Osc/Level%20Accent) |
 | [Osc/FM Att](#Osc/FM%20Att) | [Osc/Timbre Att](#Osc/Timbre%20Att) | [Osc/Morph Att](#Osc/Morph%20Att) |
+| [Osc/Pan Spread](#Osc/Pan%20Spread) |  |  |
 
 **Filter Destinations**
 
@@ -2411,6 +2412,7 @@ VST3 as regular host parameters, but VST3 host modulation is global
 | Oscillator | `tuning` | [Tuning](#Osc/Coarse) |
 | Oscillator | `fineTuning` | [Fine Tuning](#Osc/Fine) |
 | Oscillator | `detune` | [Detune](#Osc/Detune) |
+| Oscillator | `spread` | [Pan Spread](#Osc/Pan%20Spread) |
 | Oscillator | `bendRange` | [Bend Range](#Osc/Bend%20Range) |
 | Oscillator | `oscFm` | [Osc FM](#Osc/FM) |
 | Oscillator | `oscTriggerGate` | [Osc Trigger](#Osc/Trigger) |
@@ -2452,7 +2454,7 @@ VST3 as regular host parameters, but VST3 host modulation is global
 **Not polyphonic / not a CLAP per-voice target:** every parameter that is not
 listed in the table above stays a global host parameter. This includes all
 master/FX parameters (Tape, IR including the `IR Model` preset choice,
-compressor, Master Volume, Amp Volume, Pan Spread), matrix slot configuration
+compressor, Master Volume, Amp Volume), matrix slot configuration
 (`Mod N Enabled` / `Source` / `Dest` /
 `Amount`), envelope mode and curve choices, filter type/subtype choices,
 oscillator model (`shape`), LFO sync/division/mode choices, sequencer step
@@ -2654,7 +2656,29 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by both families. The host `Detune` range is `0 … 100`
 > cents; a full matrix amount spans `±100` cents. Effective detune is still
-> controlled by the `Unison` voice count. <a id="osc/trigger"></a>
+> controlled by the `Unison` voice count. <a id="osc/pan spread"></a>
+
+---
+
+### Osc/Pan Spread
+
+> **What:** Modulates the stereo pan spread of the unison stack and of
+> internal multi-source models.
+>
+> **Effect:** In a unison stack, the synth voices fan out from `-100 %`
+> (centre/mono) to `100 %` (full left-right spread). For models with internal
+> sources (Braids `//x3`, `-_x3`, `/\x3`, `SIx3`, `uuuu`, `WTx4` and Plaits
+> `Chords`, `Swarm`), the same value spreads those internal sources around the
+> voice's pan position. `0` keeps everything centred; higher values widen the
+> stereo image.
+>
+> **Use:** Envelope- or LFO-driven width swells on pads, keytracked stereo
+> opening for chords and swarm clouds, rhythmic width movement, and dynamic
+> stereo placement without touching the base Pan Spread knob.
+>
+> **Details:** Shared by both families. Value range is `0 . 1`; the host
+> parameter `Pan Spread` can also be modulated per-voice in CLAP (`spread`).
+> Modulation is applied per voice and clamped to `0 . 1`. <a id="osc/trigger"></a>
 
 ---
 

@@ -45,12 +45,12 @@ Performance-Optimierungen. Basis-Commit vor diesem Stand: `0219057`.
   - OSC-Modes: Index aller 47 Braids- und 16 Plaits-Modes mit Sprunglinks und
     je einem Eintrag **What / Effect / Use / Details**.
   - CLAP-Parameterreferenz, Filterklassen mit Klangcharakter, Master-FX-Kette
-    (IR, M/S-Compressor, Tape inkl. Einstellungen) und alle 77
+    (IR, M/S-Compressor, Tape inkl. Einstellungen) und alle 78
     Modulationsmatrix-Ziele.
   - Interne Sprunglinks sind Markdown-Überschriften-Anker (Obsidian-kompatibel,
     prozentkodiert, Slashes literal). Direkt vor jeder verlinkten Überschrift
     stehen zusätzlich kleingeschriebene HTML-`<a id>`-Anker für den GitHub-Viewer.
-- `docs/Clap+Mod-Matrix-Desitinations.md` – englische Referenz aller 77
+- `docs/Clap+Mod-Matrix-Desitinations.md` - englische Referenz aller 78
   Matrixziele (What / Effect / Use / Details) mit Sprungindex.
 - `docs/r4-klangneutral-plan.md` – detaillierter Arbeitsplan für „R4
   klangneutral“ (Ausgangslage, Messwerte, Code-Stellen, Hebel P1–P5,
@@ -138,10 +138,10 @@ Dateien: `shared/UiTheme.h`, `shared/ui/PolyWidgets.h`, `src/PluginEditor.cpp`,
 
 ## 5. CLAP-Prototyp und Modulationsmatrix (in `main` integriert, Build-Option OFF)
 
-- Alle 77 internen Matrixziele mit stabilen IDs `0–76`; neue IDs `64–69` für
+- Alle 78 internen Matrixziele mit stabilen IDs `0-77`; neue IDs `64–69` für
   Plaits-Parameter, `70` = `Filter/Drive`, `71–76` = LFO1/2 Delay/Fade/
-  FadeOut.
-- Alle Matrixziele als Host-Parameter; in CLAP zusätzlich **55 polyphone
+  FadeOut, `77` = Pan Spread.
+- Alle Matrixziele als Host-Parameter; in CLAP zusätzlich **56 polyphone
   Targets** (`PER_NOTE_ID`, `PER_KEY`, `PER_CHANNEL`, `PER_PORT`), VST3 bleibt
   global.
 - Interne/Zusätzliche Ziele: Voice Amp/Pan, Bend Range, Osc FM/Trigger,

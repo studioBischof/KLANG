@@ -1338,7 +1338,7 @@ int main(int argc, char** argv)
                 "plaitsDecay", "plaitsLpgColour", "plaitsLevel",
                 "plaitsFmAmount", "plaitsTimbreAmount", "plaitsMorphAmount",
                 "auxAttack", "auxDecay", "auxSustain", "auxRelease",
-                "lfoRound", "lfo2Round", "seqRange", "glideTime"
+                "lfoRound", "lfo2Round", "seqRange", "glideTime", "spread"
             };
 
             for (const auto* id : kTargetIds)
@@ -2305,7 +2305,9 @@ int main(int argc, char** argv)
         };
 
         auto renderModel = [&](int model, float spread, float detune,
-                               int filterMode) -> Rendered
+                               int filterMode, int modSource = 0,
+                               int modDest = 0,
+                               float modAmount = 0.0f) -> Rendered
         {
             auto p = std::make_unique<MacroSixAudioProcessor>();
             setParam(*p, "shape", (float) model);
@@ -2330,6 +2332,15 @@ int main(int argc, char** argv)
             setParam(*p, "detune", detune);
             setParam(*p, "filterMode", (float) filterMode);
             setParam(*p, "oscTrigger", 1.0f);
+
+            if (modDest != 0)
+            {
+                setParam(*p, "mod1Source", (float) modSource);
+                setParam(*p, "mod1Dest", (float) modDest);
+                setParam(*p, "mod1Amount", modAmount);
+                setParam(*p, "mod1Enabled", 1.0f);
+            }
+
             p->setPlayConfigDetails(0, 2, 48000.0, 256);
             p->prepareToPlay(48000.0, 256);
 
@@ -2444,6 +2455,18 @@ int main(int argc, char** argv)
                   << " corrSpread=" << paraSpread.correlation
                   << " result=" << (paraPassed ? "ok" : "bad") << "\n";
 
+        // The Pan Spread matrix destination (Ctrl/+1 at +100%, base 0)
+        // must activate the internal Chords stereo spread.
+        const auto modSpread = renderModel(modelcatalog::plaitsBase + 6,
+                                           0.0f, 0.0f, 0, 18, 77, 100.0f);
+        const bool modSpreadPassed = modSpread.rms > 1.0e-5
+                                     && modSpread.correlation < 0.98;
+        if (!modSpreadPassed)
+            ok = false;
+        std::cout << "Plaits Chords modMatrixSpread corr="
+                  << modSpread.correlation
+                  << " result=" << (modSpreadPassed ? "ok" : "bad") << "\n";
+
         return ok ? 0 : 1;
     }
 
@@ -2464,11 +2487,12 @@ int main(int argc, char** argv)
         const bool choicesOk =
             sources.size() == 19 && sources[16] == "Rand/RAND+"
             && sources[17] == "Ctrl/BendW" && sources[18] == "Ctrl/+1"
-            && dests.size() == 77
+            && dests.size() == 78
             && dests[47] == "Tape/Flut Rate" && dests[48] == "Env/Amp Atk"
             && dests[62] == "Env/Aux Trig"
             && dests[63] == "Osc/Bend Range"
-            && dests[66] == "Osc/Level Accent";
+            && dests[66] == "Osc/Level Accent"
+            && dests[77] == "Osc/Pan Spread";
         std::cout << "choices=" << (choicesOk ? "ok" : "bad")
                   << " sources=" << sources.size() << " dests=" << dests.size()
                   << "\n";

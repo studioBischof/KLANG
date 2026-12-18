@@ -315,7 +315,7 @@ constexpr int kModSourceCount = 19;
 // Number of destination choices. The choice index is mapped to the stable
 // destination id via modDestChoiceIds(); ids never move, the visible order is
 // fixed and grouped by section.
-constexpr int kModDestCount = 77;
+constexpr int kModDestCount = 78;
 
 // Case-insensitive comparison that compares digit runs numerically, so
 // MOD2Am sorts before MOD10Am.
@@ -518,7 +518,11 @@ const std::vector<ModEntry>& sortedModDests()
             { "LFO/LFO1FadeOut", 73 },
             { "LFO/LFO2Delay", 74 },
             { "LFO/LFO2Fade", 75 },
-            { "LFO/LFO2FadeOut", 76 }
+            { "LFO/LFO2FadeOut", 76 },
+            // Pan Spread (unison and internal model-source stereo spread)
+            // appended at the end so existing destination choice indices
+            // stay valid.
+            { "Osc/Pan Spread", 77 }
         };
     }();
 
@@ -1259,7 +1263,7 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
         clapHash("auxDecay"), clapHash("auxSustain"),
         clapHash("auxRelease"), clapHash("lfoRound"),
         clapHash("lfo2Round"), clapHash("seqRange"),
-        clapHash("glideTime")
+        clapHash("glideTime"), clapHash("spread")
     };
 
     for (size_t i = 0; i < clapTargetParamIds.size(); ++i)
@@ -1918,7 +1922,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::ParameterID{"gain", 1}, "Master Volume",
         juce::NormalisableRange<float>(-60.0f, 12.0f, 0.1f), -6.0f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
+    // Pan Spread is also a modulation target: expose it as a CLAP-capable
+    // parameter (same normalized 0..1 range as the UI control).
+    layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"spread", 1}, "Pan Spread",
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.0f));
 
@@ -3357,7 +3363,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         return;
 
     constexpr int maxVoices = kMaxVoices;
-    const float spread = cachedParam.p_spread->load();
+    const float spreadBase = juce::jlimit(
+        0.0f, 1.0f, cachedParam.p_spread->load());
     const float gainDb = cachedParam.p_gain->load();
     const float gain = juce::Decibels::decibelsToGain(gainDb);
 
@@ -4491,6 +4498,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     std::array<float, kMaxVoices> voicePanLeft;
     std::array<float, kMaxVoices> voicePanRight;
     std::array<float, kMaxVoices> voicePanUnisonPos;
+    std::array<float, kMaxVoices> voicePanSpread;
     std::array<CoeffMakerSnapshot, kMaxVoices> coeffGroups;
     std::array<int, kMaxVoices> filterEnvLeader;
     std::array<int, kMaxVoices> auxEnvLeader;
@@ -5172,6 +5180,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             float seqRangeMod = 0.0f;
             float notesMod = seqNotesBase;
             float detuneMod = 0.0f;
+            float spreadMod = 0.0f;
             float coarseMod = 0.0f;
             float colorMod = 0.0f;
             float fmMod = oscFmBase;
@@ -5495,6 +5504,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 case 76:    // LFO2 Fade Out
                     lfo2FadeOutMod += value;
                     break;
+                case 77:    // Pan Spread (0..1 normalized)
+                    spreadMod += value;
+                    break;
                 default:
                     break;
                 }
@@ -5597,6 +5609,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         2.0f * v.clapMod[(size_t)Voice::CT_GlideTime];
                 if (cm & Voice::clapBit(Voice::CT_Drive))
                     driveMod += v.clapMod[(size_t)Voice::CT_Drive];
+                if (cm & Voice::clapBit(Voice::CT_Spread))
+                    spreadMod += v.clapMod[(size_t)Voice::CT_Spread];
             }
 #endif
 
@@ -5858,6 +5872,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             const float voiceDetuneCents =
                 juce::jlimit(0.0f, 100.0f, detuneCents + detuneMod);
+            const float voiceSpread =
+                juce::jlimit(0.0f, 1.0f, spreadBase + spreadMod);
 
             v.plaitsPitchOffset = pitchMod * 24.0f;
             v.plaitsNote = juce::jlimit(
@@ -5878,17 +5894,19 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (voiceCount > 1)
             {
                 const int panIndex = juce::jlimit(0, voiceCount - 1, vi);
-                pan += spread * ((float)panIndex / (float)(voiceCount - 1) * 2.0f
-                                 - 1.0f);
+                pan += voiceSpread
+                       * ((float)panIndex / (float)(voiceCount - 1) * 2.0f
+                          - 1.0f);
             }
 
             pan = juce::jlimit(-1.0f, 1.0f, pan + v.panMod);
             voicePanLeft[(size_t)vi] = std::sqrt(0.5f * (1.0f - pan));
             voicePanRight[(size_t)vi] = std::sqrt(0.5f * (1.0f + pan));
             voicePanUnisonPos[(size_t)vi] = v.unisonPos;
+            voicePanSpread[(size_t)vi] = voiceSpread;
 
             v.internalDetuneCents = voiceDetuneCents;
-            v.internalPanSpread = juce::jlimit(0.0f, 1.0f, spread);
+            v.internalPanSpread = voiceSpread;
             v.panCenter = paraphonic ? 0.0f : pan;
 
             auto& engine = engineFor(v);
@@ -6682,7 +6700,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 if (voiceCount > 1)
                 {
                     const int panIndex = juce::jlimit(0, voiceCount - 1, vi);
-                    pan += spread
+                    pan += voicePanSpread[(size_t)vi]
                            * ((float)panIndex / (float)(voiceCount - 1) * 2.0f
                               - 1.0f);
                 }
@@ -7688,7 +7706,7 @@ void MacroSixAudioProcessor::applyClapParamMod(const ClapInputEvent& e)
         "plaitsDecay", "plaitsLpgColour", "plaitsLevel",
         "plaitsFmAmount", "plaitsTimbreAmount", "plaitsMorphAmount",
         "auxAttack", "auxDecay", "auxSustain", "auxRelease",
-        "lfoRound", "lfo2Round", "seqRange", "glideTime"
+        "lfoRound", "lfo2Round", "seqRange", "glideTime", "spread"
     };
 
     const float amount = (float)e.amount;

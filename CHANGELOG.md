@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.5.8 - 2026-12-18
+
+### Features
+
+- **Pan Spread in the mod matrix and CLAP:** new matrix destination
+  `Osc/Pan Spread` (stable ID `77`, appended so existing preset choice indices
+  stay unchanged). It modulates the unison stack spread and the internal
+  stereo spread of Braids `//x3`, `-_x3`, `/\x3`, `SIx3`, `uuuu`, `WTx4` and
+  Plaits `Chords` and `Swarm`, per voice and clamped to `0 . 1`. The CLAP
+  build exposes `spread` (`Pan Spread`) as an additional per-voice
+  polyphonic host target, bringing the totals to 78 destinations and 56
+  per-voice CLAP targets.
+
+### Documentation
+
+- Documented `Osc/Pan Spread` in the manual and the modulation-matrix
+  reference, updated destination and CLAP target counts, and refreshed the
+  landing-page/README screenshot for the current UI.
+
 ## 1.5.7 - 2026-12-18
 
 ### Features

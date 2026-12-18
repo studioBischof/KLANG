@@ -764,6 +764,7 @@ private:
             CT_Lfo2Round,
             CT_SeqRange,
             CT_GlideTime,
+            CT_Spread,
             CT_Count
         };
         static constexpr int kClapTargetCount = (int)CT_Count;
