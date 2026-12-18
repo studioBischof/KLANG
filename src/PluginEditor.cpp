@@ -886,8 +886,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auxOscKnob->setFullWidthTrack(true);
     auxOscKnob->onDragText = [this](const juce::String& valueText)
     {
+        auxOscSliderDragging = valueText.isNotEmpty();
         noiseTitleSwitch.setSecondaryTextOverride({});
         noiseTitleSwitch.setPrimaryTextOverride(valueText);
+        updateAuxOscPercent();
     };
     auxOscKnob->setVisible(false);
     content.addAndMakeVisible(*auxOscKnob);
@@ -904,6 +906,14 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     registerTooltipKey(noiseTitleSwitch, "auxOscLevel");
     content.addAndMakeVisible(noiseTitleSwitch);
 
+    auxOscPercent.setFont(juce::Font(klangfont::options(
+        designtokens::typography::small, juce::Font::bold)));
+    auxOscPercent.setColour(juce::Label::textColourId, accent);
+    auxOscPercent.setJustificationType(juce::Justification::centredRight);
+    auxOscPercent.setInterceptsMouseClicks(false, false);
+    auxOscPercent.setVisible(false);
+    content.addAndMakeVisible(auxOscPercent);
+
     noiseOscDescription.setFont(juce::Font(
         klangfont::options(designtokens::typography::small)));
     noiseOscDescription.setColour(juce::Label::textColourId, dimText);
@@ -917,7 +927,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     noiseTiltKnob->setLabelVisible(false);
     noiseTiltKnob->onDragText = [this](const juce::String& valueText)
     {
-        noiseTiltCaption.setVisible(valueText.isEmpty());
+        const int model = modelcatalog::clampIndex(
+            (int) processor.apvts.getRawParameterValue("shape")->load());
+        const bool auxMode = modelcatalog::hasAuxOscillator(model)
+                             && auxOscSliderMode;
+
+        noiseTiltCaption.setVisible(valueText.isEmpty() && ! auxMode);
         noiseTiltValue.setText(valueText, juce::dontSendNotification);
         noiseTiltValue.setVisible(! valueText.isEmpty());
     };
@@ -5029,6 +5044,7 @@ void MacroSixEditor::timerCallback()
 #endif
 
     syncModMatrixSlots();
+    updateAuxOscPercent();
 
     if (noiseTiltKnob != nullptr)
     {
@@ -5251,12 +5267,35 @@ void MacroSixEditor::updateModelText()
     resized();
 }
 
+void MacroSixEditor::updateAuxOscPercent()
+{
+    const int model = modelcatalog::clampIndex(
+        (int) processor.apvts.getRawParameterValue("shape")->load());
+    const bool auxMode = modelcatalog::hasAuxOscillator(model)
+                         && auxOscSliderMode;
+
+    auxOscPercent.setVisible(auxMode && ! auxOscSliderDragging);
+
+    if (! auxMode)
+        return;
+
+    const float value = juce::jlimit(
+        0.0f, 1.0f,
+        processor.apvts.getRawParameterValue("auxOscLevel")->load());
+    const auto text = juce::String((double) value * 100.0, 2) + "%";
+
+    if (auxOscPercent.getText() != text)
+        auxOscPercent.setText(text, juce::dontSendNotification);
+}
+
 void MacroSixEditor::applyNoiseOscControls()
 {
     const int model = modelcatalog::clampIndex(
         (int) processor.apvts.getRawParameterValue("shape")->load());
     const bool auxAvailable = modelcatalog::hasAuxOscillator(model);
     const bool auxMode = auxAvailable && auxOscSliderMode;
+
+    auxOscSliderDragging = false;
 
     if (auxAvailable)
     {
@@ -5298,6 +5337,7 @@ void MacroSixEditor::applyNoiseOscControls()
                 : juce::String("Adds filtered white noise to the signal."),
         juce::dontSendNotification);
     noiseOscDescription.setVisible(true);
+    updateAuxOscPercent();
     resized();
 }
 
@@ -6008,6 +6048,7 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
     // side stays reserved for the FILTER caption.
     const int titleWidth = juce::jmax(96, w - 64);
     noiseTitleSwitch.setBounds(x, noiseTop, titleWidth, 13);
+    auxOscPercent.setBounds(x + titleWidth, noiseTop, w - titleWidth, 13);
 
     noiseOscDescription.setBounds(
         x, descriptionTop, auxMode ? w : noiseSliderWidth, 16);

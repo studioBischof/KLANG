@@ -305,8 +305,10 @@ private:
     std::unique_ptr<MacroSixKnob> noiseKnob;
     std::unique_ptr<MacroSixKnob> auxOscKnob;
     SectionTitleSwitch noiseTitleSwitch;
+    juce::Label auxOscPercent;
     juce::Label noiseOscDescription;
     bool auxOscSliderMode = false;
+    bool auxOscSliderDragging = false;
     std::unique_ptr<MacroSixKnob> noiseTiltKnob;
     juce::Label noiseTiltCaption;
     juce::Label noiseTiltValue;
@@ -319,6 +321,7 @@ private:
     void layoutMacroOscBody(juce::Rectangle<int> frame);
     void selectFamily(OscFamily family);
     void applyNoiseOscControls();
+    void updateAuxOscPercent();
     MacroSixKnob* macroKnobForSlot(int slot) const;
 
     FlashTextButton prevModelButton{ "<" };
