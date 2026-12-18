@@ -59,6 +59,10 @@ inline juce::String formatValue(const juce::String& id, float value,
     if (id == "noiseTilt")
         return fixed(range.convertTo0to1(value) * 100.0f, 0);
 
+    // AUX OSC blend: 0 = main only, 50 = main + AUX, 100 = AUX only.
+    if (id == "auxOscLevel")
+        return fixed(range.convertTo0to1(value) * 100.0f, 2) + "%";
+
     if (id == "resonance")
         return fixed(range.convertTo0to1(value) * 100.0f, 1);
 
@@ -170,6 +174,9 @@ inline float parseValue(const juce::String& id, const juce::String& text,
         return clamp(value / 12.0f);
 
     if (id == "noiseTilt")
+        return clamp(value / 100.0f);
+
+    if (id == "auxOscLevel")
         return clamp(value / 100.0f);
 
     if (id == "resonance" || id == "spread"

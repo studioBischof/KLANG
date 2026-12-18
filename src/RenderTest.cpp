@@ -468,6 +468,101 @@ int main(int argc, char** argv)
         return 0;
     }
 
+    // Development helper: simulate a drag on the control formatted with a
+    // percent suffix (AUX OSC) and snapshot the editor while it is "dragged".
+    // Usage: KLANGRender --aux-drag-snapshot out.png [preset.xml] [value]
+    if (argc > 1 && juce::String(argv[1]) == "--aux-drag-snapshot")
+    {
+        const juce::String outName =
+            argc > 2 ? argv[2] : "aux_drag_snapshot.png";
+        const juce::String presetName =
+            argc > 3 ? argv[3] : "presets/Init.xml";
+        const double dragValue = argc > 4 ? std::atof(argv[4]) : 0.5;
+
+        auto proc = std::make_unique<MacroSixAudioProcessor>();
+        auto preset = juce::File::isAbsolutePath(presetName)
+                          ? juce::File(presetName)
+                          : juce::File::getCurrentWorkingDirectory()
+                                .getChildFile(presetName);
+
+        if (preset.existsAsFile())
+            if (auto xml = juce::XmlDocument::parse(preset))
+            {
+                auto state = juce::ValueTree::fromXml(*xml);
+                state.removeProperty("theme", nullptr);
+                proc->loadPresetState(state,
+                                      preset.getFileNameWithoutExtension(),
+                                      "Load Preset");
+            }
+
+        auto editor = std::make_unique<MacroSixEditor>(*proc);
+        editor->setSize(1220, 696);
+        editor->resized();
+        editor->setVisible(true);
+
+        juce::Slider* percentSlider = nullptr;
+        std::function<void(juce::Component*)> findSlider =
+            [&](juce::Component* c)
+        {
+            if (percentSlider != nullptr || c == nullptr)
+                return;
+
+            if (auto* s = dynamic_cast<juce::Slider*>(c))
+            {
+                if (s->getTextFromValue(s->getValue()).endsWith("%")
+                    && s->getMaximum() <= 1.0 && s->getMinimum() >= 0.0)
+                {
+                    percentSlider = s;
+                    return;
+                }
+            }
+
+            for (auto* child : c->getChildren())
+                findSlider(child);
+        };
+        findSlider(editor.get());
+
+        if (percentSlider == nullptr)
+        {
+            std::cerr << "percent slider not found\n";
+            return 2;
+        }
+
+        const auto idleText = percentSlider->getTextFromValue(
+            percentSlider->getValue());
+
+        if (percentSlider->onDragStart != nullptr)
+            percentSlider->onDragStart();
+
+        percentSlider->setValue(dragValue, juce::sendNotificationSync);
+
+        if (percentSlider->onValueChange != nullptr)
+            percentSlider->onValueChange();
+
+        const auto dragText = percentSlider->getTextFromValue(
+            percentSlider->getValue());
+
+        const auto image =
+            editor->createComponentSnapshot(editor->getLocalBounds());
+        const auto outFile =
+            juce::File::isAbsolutePath(outName)
+                ? juce::File(outName)
+                : juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        outFile.deleteFile();
+        juce::FileOutputStream stream(outFile);
+        if (stream.openedOk())
+            juce::PNGImageFormat().writeImageToStream(image, stream);
+
+        if (percentSlider->onDragEnd != nullptr)
+            percentSlider->onDragEnd();
+
+        std::cout << "aux drag idleText=" << idleText
+                  << " dragText=" << dragText
+                  << " -> " << outFile.getFullPathName() << "\n";
+
+        return dragText.endsWith("%") ? 0 : 1;
+    }
+
     // Development helper: render the editor with the OSC model menu open.
     // Usage: KLANGRender --model-menu-snapshot out.png [themeIndex] [shapeIndex]
     if (argc > 1 && juce::String(argv[1]) == "--model-menu-snapshot")
