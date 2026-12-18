@@ -2254,15 +2254,20 @@ below).
   KLANG to a sample or another instrument.
 - **Bend Range** sets how far the pitch wheel bends the pitch (default `±2`
   semitones; `0` turns pitch bend off).
-- **TRIM** shows and sets the oscillator input level in dB (`-12 … +12 dB`,
-  `0.1 dB` steps). Each model starts with its calibrated level trim (for
-  example `0 dB` for CSAW, `-8.0 dB` for SUB-, `+6.0 dB` for String
-  (stereo)); switching models loads the calibrated trim of the new model (or
-  the value last set for that model in this session), and manual changes stay
-  within `±12 dB`. It sits in the signal path after the oscillator, **NOISE**
-  and **AUX OSC** are mixed and before the filter, so it changes how hard the
-  filter and its **Drive** stage are driven without affecting pitch or cutoff.
-  Double-click resets it to `0 dB`.
+- **TRIM** is the third option in the clickable title above the noise slider,
+  next to **NOISE** and (on Plaits models with an independent AUX output)
+  **AUX OSC**: click the title to switch the view to the horizontal TRIM
+  slider, which shows and sets the oscillator input level in dB (`-12 … +12 dB`,
+  `0.1 dB` steps) and marks the model's calibrated `0 dB` reference with a
+  centre tick. It is no longer one of the TUNING knobs; the slider is bipolar,
+  spans the full width and hides the FILTER knob like AUX OSC does. Each model
+  starts with its calibrated level trim (for example `0 dB` for CSAW, `-8.0 dB`
+  for SUB-, `+6.0 dB` for String (stereo)); switching models loads the
+  calibrated trim of the new model (or the value last set for that model in
+  this session), and manual changes stay within `±12 dB`. It sits in the signal
+  path after the oscillator, **NOISE** and **AUX OSC** are mixed and before the
+  filter, so it changes how hard the filter and its **Drive** stage are driven
+  without affecting pitch or cutoff. Double-click resets it to `0 dB`.
 - **Noise** mixes white noise into the signal before the filter, so the
   filter shapes the noise together with the oscillator.
 - **AUX OSC (Plaits):** models whose AUX output is an independent sound

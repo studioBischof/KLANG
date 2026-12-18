@@ -309,9 +309,19 @@ private:
     std::array<std::unique_ptr<MacroSixKnob>, 4> macroKnobs;
     std::unique_ptr<MacroSixKnob> noiseKnob;
     std::unique_ptr<MacroSixKnob> auxOscKnob;
+    std::unique_ptr<MacroSixKnob> oscTrimSlider;
     SectionTitleSwitch noiseTitleSwitch;
     juce::Label noiseOscDescription;
-    bool auxOscSliderMode = false;
+    enum class NoiseSliderView
+    {
+        AuxOsc = 0,
+        Noise = 1,
+        Trim = 2
+    };
+    NoiseSliderView noiseSliderView = NoiseSliderView::AuxOsc;
+    NoiseSliderView effectiveNoiseSliderViewFor(int model) const;
+    void loadNoiseSliderViewFromState();
+    void setNoiseSliderView(NoiseSliderView view, bool store);
     std::unique_ptr<MacroSixKnob> noiseTiltKnob;
     juce::Label noiseTiltCaption;
     juce::Label noiseTiltValue;
@@ -320,8 +330,7 @@ private:
     std::unique_ptr<MacroSixKnob> tuningKnob;
     std::unique_ptr<MacroSixKnob> fineTuningKnob;
     std::unique_ptr<MacroSixKnob> bendRangeKnob;
-    std::unique_ptr<MacroSixKnob> oscTrimKnob;
-    // Session memory for the oscTrim knob: calibrated per-model defaults plus
+    // Session memory for the oscTrim slider: calibrated per-model defaults plus
     // the user's manual overrides for the running session. Model switches
     // restore the remembered value; external state restores (preset/host)
     // overwrite the memory with the stored trim.

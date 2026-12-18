@@ -410,9 +410,7 @@ public:
 
         centreValueLabel.setJustificationType(juce::Justification::centred);
         centreValueLabel.setFont(juce::Font(
-            klangfont::options(paramID == "oscTrim"
-                                   ? designtokens::typography::small
-                                   : designtokens::typography::valueCompact,
+            klangfont::options(designtokens::typography::valueCompact,
                               juce::Font::bold)));
         centreValueLabel.setColour(juce::Label::textColourId, text);
         centreValueLabel.setInterceptsMouseClicks(false, false);
@@ -506,7 +504,6 @@ public:
         centreValueWhenNonZero = paramID == "tuning" || paramID == "fineTuning"
                                  || paramID == "bendRange";
         setCentreValueVisible(paramID == "voiceCount" || paramID == "unison"
-                              || paramID == "oscTrim"
                               || centreValueWhenNonZero);
         slider.onRightMouse = [this](bool down)
         {
@@ -4326,16 +4323,30 @@ public:
     {
         titleA = first;
         titleB = second;
+        titleCount = 2;
+        active = juce::jlimit(0, titleCount - 1, active);
+        repaint();
+    }
+
+    void setTitles(const juce::String& first, const juce::String& second,
+                   const juce::String& third)
+    {
+        titleA = first;
+        titleB = second;
+        titleC = third;
+        titleCount = 3;
+        active = juce::jlimit(0, titleCount - 1, active);
         repaint();
     }
 
     void setActiveIndex(int index)
     {
-        active = juce::jlimit(0, 1, index);
+        active = juce::jlimit(0, titleCount - 1, index);
         repaint();
     }
 
     int getActiveIndex() const noexcept { return active; }
+    int getTitleCount() const noexcept { return titleCount; }
 
     // Draws only titleA as a plain heading (no underline, no connector) and
     // disables switching. Used for the NOISE title on models without AUX OSC.
@@ -4370,6 +4381,16 @@ public:
         repaint();
     }
 
+    // Override for the third title (TRIM when AUX OSC and NOISE lead).
+    void setTertiaryTextOverride(const juce::String& text)
+    {
+        if (tertiaryOverride == text)
+            return;
+
+        tertiaryOverride = text;
+        repaint();
+    }
+
     std::function<void(int)> onSelect;
 
     void paint(juce::Graphics& g) override
@@ -4378,74 +4399,108 @@ public:
         g.setFont(font);
         g.setColour(accent);
 
-        const juce::String textA =
-            primaryOverride.isNotEmpty() ? primaryOverride : titleA;
-        const juce::String textB =
-            secondaryOverride.isNotEmpty() ? secondaryOverride : titleB;
-        juce::GlyphArrangement glyphsA, glyphsB;
-        glyphsA.addLineOfText(font, textA, 0.0f, 0.0f);
-        glyphsB.addLineOfText(font, textB, 0.0f, 0.0f);
+        struct DrawnTitle
+        {
+            juce::GlyphArrangement glyphs;
+            juce::Rectangle<float> ink;
+            juce::Rectangle<float> underline;
+        };
 
-        const auto inkA = glyphsA.getBoundingBox(0, glyphsA.getNumGlyphs(), true);
+        std::vector<DrawnTitle> titles((size_t) titleCount);
 
-        // Both titles share one baseline so they always sit at the same height.
+        for (int i = 0; i < titleCount; ++i)
+        {
+            const juce::String& base = i == 0 ? titleA
+                                     : i == 1 ? titleB
+                                              : titleC;
+            const juce::String& overrideText = i == 0 ? primaryOverride
+                                             : i == 1 ? secondaryOverride
+                                                      : tertiaryOverride;
+            const juce::String text = overrideText.isNotEmpty() ? overrideText
+                                                                : base;
+            auto& drawn = titles[(size_t) i];
+            drawn.glyphs.addLineOfText(font, text, 0.0f, 0.0f);
+            drawn.ink = drawn.glyphs.getBoundingBox(
+                0, drawn.glyphs.getNumGlyphs(), true);
+        }
+
+        // All titles share one baseline so they always sit at the same height.
         const float textCentre = (float)getHeight() * 0.5f;
-        const float dy = textCentre - inkA.getCentreY();
+        const float dy = textCentre - titles[0].ink.getCentreY();
 
         if (singleTitle)
         {
             juce::Graphics::ScopedSaveState state(g);
             g.addTransform(juce::AffineTransform::translation(
-                -inkA.getX(), dy));
-            glyphsA.draw(g);
+                -titles[0].ink.getX(), dy));
+            titles[0].glyphs.draw(g);
             return;
         }
 
-        const auto inkB = glyphsB.getBoundingBox(0, glyphsB.getNumGlyphs(), true);
-
-        auto drawTitle = [&](juce::GlyphArrangement& glyphs,
-                             const juce::Rectangle<float>& ink,
-                             bool rightAligned) -> juce::Rectangle<float>
+        auto drawTitle = [&](int index, float targetLeft)
         {
-            const float targetLeft = rightAligned
-                                         ? (float)getWidth() - 1.0f - ink.getWidth()
-                                         : 0.0f;
-
+            auto& drawn = titles[(size_t) index];
             juce::Graphics::ScopedSaveState state(g);
             g.addTransform(juce::AffineTransform::translation(
-                targetLeft - ink.getX(), dy));
-            glyphs.draw(g);
-
-            return { targetLeft, (float)getHeight() - 2.0f, ink.getWidth(), 2.0f };
+                targetLeft - drawn.ink.getX(), dy));
+            drawn.glyphs.draw(g);
+            drawn.underline = { targetLeft, (float)getHeight() - 2.0f,
+                                drawn.ink.getWidth(), 2.0f };
         };
 
-        g.setColour(accent);
-        const auto aUnderline = drawTitle(glyphsA, inkA, false);
-        const auto bUnderline = drawTitle(glyphsB, inkB, true);
+        // The outer titles sit on the row edges; a third title is centred in
+        // the remaining gap between them.
+        drawTitle(0, 0.0f);
 
-        if (active == 0)
-            g.fillRect(aUnderline);
-        else
-            g.fillRect(bUnderline);
-
-        const float lineStart = aUnderline.getRight() + 8.0f;
-        const float lineEnd = bUnderline.getX() - 8.0f;
-
-        if (lineEnd > lineStart)
+        if (titleCount > 2)
         {
-            // The connector points exactly at the middle of the lettering.
-            g.setColour(outline);
-            g.drawHorizontalLine((int)std::round(textCentre), lineStart, lineEnd);
+            auto& last = titles[(size_t) titleCount - 1];
+            drawTitle(titleCount - 1,
+                      (float)getWidth() - 1.0f - last.ink.getWidth());
+            auto& first = titles[0];
+            auto& middle = titles[1];
+            const float firstRight = first.underline.getRight();
+            const float lastLeft = last.underline.getX();
+            const float middleLeft =
+                (firstRight + lastLeft - middle.ink.getWidth()) * 0.5f;
+            drawTitle(1, middleLeft);
+        }
+        else
+        {
+            auto& last = titles[(size_t) titleCount - 1];
+            drawTitle(titleCount - 1,
+                      (float)getWidth() - 1.0f - last.ink.getWidth());
+        }
+
+        g.setColour(accent);
+        g.fillRect(titles[(size_t) active].underline);
+
+        const float connectorGap = titleCount > 2 ? 5.0f : 8.0f;
+
+        for (int i = 0; i < titleCount - 1; ++i)
+        {
+            const float lineStart = titles[(size_t) i].underline.getRight()
+                                    + connectorGap;
+            const float lineEnd = titles[(size_t) i + 1].underline.getX()
+                                  - connectorGap;
+
+            if (lineEnd > lineStart)
+            {
+                // The connector points exactly at the middle of the lettering.
+                g.setColour(outline);
+                g.drawHorizontalLine((int)std::round(textCentre), lineStart,
+                                     lineEnd);
+            }
         }
     }
 
     void mouseDown(const juce::MouseEvent& e) override
     {
-        if (singleTitle)
+        if (singleTitle || titleCount < 2)
             return;
 
-        // The whole title row switches the view.
-        const int wanted = 1 - active;
+        // The whole title row cycles through the available views.
+        const int wanted = (active + 1) % titleCount;
 
         if (wanted != active)
         {
@@ -4460,9 +4515,12 @@ public:
 private:
     juce::String titleA { "AMP ENV" };
     juce::String titleB { "SEQ" };
+    juce::String titleC;
     juce::String primaryOverride;
     juce::String secondaryOverride;
+    juce::String tertiaryOverride;
     int active = 0;
+    int titleCount = 2;
     bool singleTitle = false;
 };
 

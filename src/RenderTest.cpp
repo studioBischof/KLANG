@@ -563,6 +563,140 @@ int main(int argc, char** argv)
         return dragText.endsWith("%") ? 0 : 1;
     }
 
+    // Development helper: render the editor with the TRIM slider view active
+    // and snapshot it while the slider is "dragged", so the dB readout replaces
+    // the TRIM title. An optional shape index forces that model (with its
+    // calibrated trim) for the snapshot.
+    // Usage: KLANGRender --trim-drag-snapshot out.png [preset.xml]
+    //                    [shapeIndex] [dragValue]
+    if (argc > 1 && juce::String(argv[1]) == "--trim-drag-snapshot")
+    {
+        const juce::String outName =
+            argc > 2 ? argv[2] : "trim_drag_snapshot.png";
+        const juce::String presetName =
+            argc > 3 ? argv[3] : "presets/Init.xml";
+        const int shapeIndex = argc > 4 ? std::atoi(argv[4]) : -1;
+        const bool setDragValue = argc > 5;
+        const double dragValue = setDragValue ? std::atof(argv[5]) : 0.0;
+
+        auto proc = std::make_unique<MacroSixAudioProcessor>();
+        auto preset = juce::File::isAbsolutePath(presetName)
+                          ? juce::File(presetName)
+                          : juce::File::getCurrentWorkingDirectory()
+                                .getChildFile(presetName);
+        juce::ValueTree state;
+
+        if (preset.existsAsFile())
+            if (auto xml = juce::XmlDocument::parse(preset))
+            {
+                state = juce::ValueTree::fromXml(*xml);
+                state.removeProperty("theme", nullptr);
+            }
+
+        if (! state.isValid())
+            state = proc->apvts.copyState();
+
+        if (shapeIndex >= 0 && state.isValid())
+        {
+            for (int i = state.getNumChildren() - 1; i >= 0; --i)
+            {
+                auto child = state.getChild(i);
+
+                if (child.hasType("PARAM")
+                    && child.getProperty("id").toString() == "oscTrim")
+                    state.removeChild(i, nullptr);
+            }
+
+            for (int i = 0; i < state.getNumChildren(); ++i)
+            {
+                auto child = state.getChild(i);
+
+                if (child.hasType("PARAM")
+                    && child.getProperty("id").toString() == "shape")
+                {
+                    child.setProperty("value", shapeIndex, nullptr);
+                    child.removeProperty("modelId", nullptr);
+                    break;
+                }
+            }
+        }
+
+        if (state.isValid())
+            proc->loadState(state);
+
+        proc->apvts.state.setProperty("noiseSliderView", 2, nullptr);
+
+        auto editor = std::make_unique<MacroSixEditor>(*proc);
+        editor->setSize(1220, 696);
+        editor->resized();
+        editor->setVisible(true);
+
+        juce::Slider* trimSlider = nullptr;
+        std::function<void(juce::Component*)> findTrimSlider =
+            [&](juce::Component* c)
+        {
+            if (trimSlider != nullptr || c == nullptr)
+                return;
+
+            if (auto* s = dynamic_cast<juce::Slider*>(c))
+            {
+                if (std::abs(s->getMinimum() + 12.0) < 1.0e-6
+                    && std::abs(s->getMaximum() - 12.0) < 1.0e-6)
+                {
+                    trimSlider = s;
+                    return;
+                }
+            }
+
+            for (auto* child : c->getChildren())
+                findTrimSlider(child);
+        };
+        findTrimSlider(editor.get());
+
+        if (trimSlider == nullptr)
+        {
+            std::cerr << "trim slider not found\n";
+            return 2;
+        }
+
+        const auto idleText =
+            trimSlider->getTextFromValue(trimSlider->getValue());
+
+        if (trimSlider->onDragStart != nullptr)
+            trimSlider->onDragStart();
+
+        if (setDragValue)
+            trimSlider->setValue(dragValue, juce::sendNotificationSync);
+
+        if (trimSlider->onValueChange != nullptr)
+            trimSlider->onValueChange();
+
+        const auto dragText =
+            trimSlider->getTextFromValue(trimSlider->getValue());
+
+        const auto image =
+            editor->createComponentSnapshot(editor->getLocalBounds());
+        const auto outFile =
+            juce::File::isAbsolutePath(outName)
+                ? juce::File(outName)
+                : juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        outFile.deleteFile();
+        juce::FileOutputStream stream(outFile);
+
+        if (stream.openedOk())
+            juce::PNGImageFormat().writeImageToStream(image, stream);
+
+        if (trimSlider->onDragEnd != nullptr)
+            trimSlider->onDragEnd();
+
+        std::cout << "trim drag idleText=" << idleText
+                  << " dragText=" << dragText
+                  << " value=" << trimSlider->getValue()
+                  << " -> " << outFile.getFullPathName() << "\n";
+
+        return dragText.endsWith("dB") ? 0 : 1;
+    }
+
     // Development helper: render the editor with the OSC model menu open.
     // Usage: KLANGRender --model-menu-snapshot out.png [themeIndex] [shapeIndex]
     if (argc > 1 && juce::String(argv[1]) == "--model-menu-snapshot")
