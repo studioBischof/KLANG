@@ -377,6 +377,97 @@ int main(int argc, char** argv)
         return 0;
     }
 
+    // Development helper: render a preset with optional processed audio so
+    // the scope contains a live trace. Used for the landing-page screenshot:
+    //   KLANGRender --preset-snapshot out.png [preset.xml] [width] [height]
+    //               [withAudio] [latchOn] [note]
+    if (argc > 1 && juce::String(argv[1]) == "--preset-snapshot")
+    {
+        const juce::String outName =
+            argc > 2 ? argv[2] : "preset_snapshot.png";
+        const juce::String presetName =
+            argc > 3 ? argv[3] : "presets/Plaits/Winterlike.xml";
+        const int width = argc > 4 ? std::atoi(argv[4]) : 1220;
+        const int height = argc > 5 ? std::atoi(argv[5]) : 696;
+        const bool withAudio = argc > 6 ? std::atoi(argv[6]) != 0 : true;
+        const bool latchOn = argc > 7 ? std::atoi(argv[7]) != 0 : false;
+        const int note = argc > 8 ? std::atoi(argv[8]) : 60;
+
+        auto proc = std::make_unique<MacroSixAudioProcessor>();
+
+        auto preset = juce::File::isAbsolutePath(presetName)
+                          ? juce::File(presetName)
+                          : juce::File::getCurrentWorkingDirectory()
+                                .getChildFile(presetName);
+
+        if (! preset.existsAsFile())
+        {
+            std::cerr << "Preset not found: " << presetName << "\n";
+            return 2;
+        }
+
+        auto xml = juce::XmlDocument::parse(preset);
+
+        if (xml == nullptr)
+        {
+            std::cerr << "Preset XML not readable: " << presetName << "\n";
+            return 2;
+        }
+
+        auto state = juce::ValueTree::fromXml(*xml);
+        state.removeProperty("theme", nullptr);
+        proc->loadPresetState(state, preset.getFileNameWithoutExtension(),
+                              "Load Preset "
+                                  + preset.getFileNameWithoutExtension());
+
+        if (latchOn)
+            if (auto* latch = proc->apvts.getParameter("latch"))
+                latch->setValueNotifyingHost(
+                    latch->convertTo0to1(1.0f));
+
+        auto editor = std::make_unique<MacroSixEditor>(*proc);
+        editor->setSize(width, height);
+        editor->resized();
+        editor->setVisible(true);
+
+        if (withAudio)
+        {
+            proc->setPlayConfigDetails(0, 2, sampleRate, blockSize);
+            proc->prepareToPlay(sampleRate, blockSize);
+
+            juce::AudioBuffer<float> buffer(2, blockSize);
+            juce::MidiBuffer midi;
+            midi.addEvent(
+                juce::MidiMessage::noteOn(1, note, (juce::uint8) 100), 0);
+
+            const int blocks = (int) (sampleRate * 0.5 / blockSize);
+
+            for (int b = 0; b < blocks; ++b)
+            {
+                buffer.clear();
+                proc->processBlock(buffer, midi);
+                midi.clear();
+            }
+        }
+
+        const auto image =
+            editor->createComponentSnapshot(editor->getLocalBounds());
+        const auto outFile =
+            juce::File::isAbsolutePath(outName)
+                ? juce::File(outName)
+                : juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+
+        outFile.deleteFile();
+        juce::FileOutputStream stream(outFile);
+
+        if (stream.openedOk())
+            juce::PNGImageFormat().writeImageToStream(image, stream);
+
+        std::cout << "preset snapshot -> " << outFile.getFullPathName()
+                  << " size=" << width << "x" << height << "\n";
+        return 0;
+    }
+
     // Development helper: render the editor with the OSC model menu open.
     // Usage: KLANGRender --model-menu-snapshot out.png [themeIndex] [shapeIndex]
     if (argc > 1 && juce::String(argv[1]) == "--model-menu-snapshot")
