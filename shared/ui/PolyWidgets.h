@@ -4393,6 +4393,66 @@ public:
 
     std::function<void(int)> onSelect;
 
+    // Effective text per title (drag-value override wins over the base title).
+    std::vector<juce::String> currentTitleTexts() const
+    {
+        std::vector<juce::String> texts;
+
+        for (int i = 0; i < titleCount; ++i)
+        {
+            const juce::String& base = i == 0 ? titleA
+                                     : i == 1 ? titleB
+                                              : titleC;
+            const juce::String& overrideText = i == 0 ? primaryOverride
+                                             : i == 1 ? secondaryOverride
+                                                      : tertiaryOverride;
+            texts.push_back(overrideText.isNotEmpty() ? overrideText : base);
+        }
+
+        return texts;
+    }
+
+    // Ink widths of the current titles, measured exactly as in paint().
+    std::vector<float> titleInkWidths() const
+    {
+        const juce::Font font(klangfont::options(
+            designtokens::typography::heading, juce::Font::bold));
+        std::vector<float> widths;
+
+        for (auto& text : currentTitleTexts())
+        {
+            juce::GlyphArrangement glyphs;
+            glyphs.addLineOfText(font, text, 0.0f, 0.0f);
+            widths.push_back(glyphs.getBoundingBox(
+                                 0, glyphs.getNumGlyphs(), true)
+                                 .getWidth());
+        }
+
+        return widths;
+    }
+
+    // Left edge of each title: outer titles sit on the row edges, a third
+    // (middle) title is centred in the gap between them.
+    std::vector<float> titleLefts() const
+    {
+        const auto widths = titleInkWidths();
+        std::vector<float> lefts((size_t) titleCount, 0.0f);
+
+        if (titleCount > 1)
+            lefts[(size_t) titleCount - 1] =
+                (float)getWidth() - 1.0f - widths[(size_t) titleCount - 1];
+
+        if (titleCount > 2)
+        {
+            const float firstRight = widths[0];
+            const float lastLeft = lefts[(size_t) titleCount - 1];
+
+            lefts[1] = (firstRight + lastLeft - widths[1]) * 0.5f;
+        }
+
+        return lefts;
+    }
+
     void paint(juce::Graphics& g) override
     {
         const juce::Font font(klangfont::options(designtokens::typography::heading, juce::Font::bold));
@@ -4450,27 +4510,10 @@ public:
 
         // The outer titles sit on the row edges; a third title is centred in
         // the remaining gap between them.
-        drawTitle(0, 0.0f);
+        const auto lefts = titleLefts();
 
-        if (titleCount > 2)
-        {
-            auto& last = titles[(size_t) titleCount - 1];
-            drawTitle(titleCount - 1,
-                      (float)getWidth() - 1.0f - last.ink.getWidth());
-            auto& first = titles[0];
-            auto& middle = titles[1];
-            const float firstRight = first.underline.getRight();
-            const float lastLeft = last.underline.getX();
-            const float middleLeft =
-                (firstRight + lastLeft - middle.ink.getWidth()) * 0.5f;
-            drawTitle(1, middleLeft);
-        }
-        else
-        {
-            auto& last = titles[(size_t) titleCount - 1];
-            drawTitle(titleCount - 1,
-                      (float)getWidth() - 1.0f - last.ink.getWidth());
-        }
+        for (int i = 0; i < titleCount; ++i)
+            drawTitle(i, lefts[(size_t) i]);
 
         g.setColour(accent);
         g.fillRect(titles[(size_t) active].underline);
@@ -4499,8 +4542,29 @@ public:
         if (singleTitle || titleCount < 2)
             return;
 
-        // The whole title row cycles through the available views.
-        const int wanted = (active + 1) % titleCount;
+        // Direct selection: a click on a title activates that title
+        // (clicking the active title does nothing). A click on the
+        // connector line between titles cycles to the next view.
+        const auto lefts = titleLefts();
+        const auto widths = titleInkWidths();
+        const float x = (float)e.getMouseDownX();
+
+        int wanted = -1;
+
+        for (int i = 0; i < titleCount; ++i)
+        {
+            const float left = lefts[(size_t) i];
+            const float right = left + widths[(size_t) i];
+
+            if (x >= left && x <= right)
+            {
+                wanted = i;
+                break;
+            }
+        }
+
+        if (wanted < 0)
+            wanted = (active + 1) % titleCount;
 
         if (wanted != active)
         {

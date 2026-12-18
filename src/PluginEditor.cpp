@@ -879,10 +879,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         }
         else
         {
-            // Without AUX OSC the titles are TRIM (left) and NOISE (right),
-            // so the noise value replaces the right-hand title.
-            noiseTitleSwitch.setPrimaryTextOverride({});
-            noiseTitleSwitch.setSecondaryTextOverride(valueText);
+            noiseTitleSwitch.setPrimaryTextOverride(valueText);
+            noiseTitleSwitch.setSecondaryTextOverride({});
             noiseTitleSwitch.setTertiaryTextOverride({});
         }
     };
@@ -919,10 +917,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         }
         else
         {
-            // Without AUX OSC the titles are TRIM (left) and NOISE (right),
-            // so the trim value replaces the left-hand title.
-            noiseTitleSwitch.setPrimaryTextOverride(valueText);
-            noiseTitleSwitch.setSecondaryTextOverride({});
+            noiseTitleSwitch.setPrimaryTextOverride({});
+            noiseTitleSwitch.setSecondaryTextOverride(valueText);
             noiseTitleSwitch.setTertiaryTextOverride({});
         }
     };
@@ -956,9 +952,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                    : index == 1 ? NoiseSliderView::Noise
                                 : NoiseSliderView::Trim;
         else
-            // Two-title row without AUX OSC: TRIM left, NOISE right.
-            view = index == 0 ? NoiseSliderView::Trim
-                              : NoiseSliderView::Noise;
+            view = index == 0 ? NoiseSliderView::Noise
+                              : NoiseSliderView::Trim;
 
         setNoiseSliderView(view, true);
     };
@@ -976,14 +971,29 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     noiseTiltKnob->setLabelVisible(false);
     noiseTiltKnob->onDragText = [this](const juce::String& valueText)
     {
-        const int model = modelcatalog::clampIndex(
-            (int) processor.apvts.getRawParameterValue("shape")->load());
-        const bool noiseMode =
-            effectiveNoiseSliderViewFor(model) == NoiseSliderView::Noise;
+        // The FILTER caption stays hidden (the title row ends are kept
+        // free); the drag value is shown at the NOISE title instead of
+        // over the TRIM title at the old caption position.
+        noiseTiltCaption.setVisible(false);
+        noiseTiltValue.setVisible(false);
 
-        noiseTiltCaption.setVisible(valueText.isEmpty() && noiseMode);
-        noiseTiltValue.setText(valueText, juce::dontSendNotification);
-        noiseTiltValue.setVisible(! valueText.isEmpty());
+        const int model = currentModelIndex();
+        const bool auxAvailable = modelcatalog::hasAuxOscillator(model);
+
+        if (auxAvailable)
+        {
+            // Three titles: AUX OSC (left), NOISE (centre), TRIM (right).
+            noiseTitleSwitch.setPrimaryTextOverride({});
+            noiseTitleSwitch.setSecondaryTextOverride(valueText);
+            noiseTitleSwitch.setTertiaryTextOverride({});
+        }
+        else
+        {
+            // Two titles: NOISE (left), TRIM (right).
+            noiseTitleSwitch.setPrimaryTextOverride(valueText);
+            noiseTitleSwitch.setSecondaryTextOverride({});
+            noiseTitleSwitch.setTertiaryTextOverride({});
+        }
     };
     content.addAndMakeVisible(*noiseTiltKnob);
 
@@ -5564,11 +5574,11 @@ void MacroSixEditor::applyNoiseOscControls()
     }
     else
     {
-        // Without AUX OSC the title row is TRIM at the left edge and
-        // NOISE at the right edge (just before the FILTER caption).
-        noiseTitleSwitch.setTitles("TRIM", "NOISE");
+        // Without AUX OSC the title row is NOISE at the left edge and
+        // TRIM at the right edge.
+        noiseTitleSwitch.setTitles("NOISE", "TRIM");
         noiseTitleSwitch.setSingleTitleMode(false);
-        noiseTitleSwitch.setActiveIndex(view == NoiseSliderView::Trim ? 0 : 1);
+        noiseTitleSwitch.setActiveIndex(view == NoiseSliderView::Trim ? 1 : 0);
     }
 
     noiseTitleSwitch.setVisible(true);
@@ -5590,7 +5600,9 @@ void MacroSixEditor::applyNoiseOscControls()
     if (noiseTiltKnob != nullptr)
         noiseTiltKnob->setVisible(showNoiseFilter);
 
-    noiseTiltCaption.setVisible(showNoiseFilter);
+    // No caption above the filter rotary: the right-hand title (NOISE or
+    // TRIM) occupies that corner instead.
+    noiseTiltCaption.setVisible(false);
 
     if (! showNoiseFilter)
         noiseTiltValue.setVisible(false);
@@ -6222,11 +6234,14 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
 
     int y = top;
 
+    // Same step-button spacing as the FILTER dropdowns (ModelComboBox):
+    // 6 px between dropdown and <, 4 px between < and >, buttons flush
+    // with the section's right edge.
     if (modelChoice != nullptr)
-        modelChoice->setBounds(x, y, w - 58, 28);
+        modelChoice->setBounds(x, y, w - 62, 28);
 
     prevModelButton.setBounds(x + w - 56, y, 26, 28);
-    nextModelButton.setBounds(x + w - 28, y, 26, 28);
+    nextModelButton.setBounds(x + w - 26, y, 26, 28);
     y += 32;
 
     // Fixed slot: two lines of height are always reserved, so a model change
@@ -6237,16 +6252,23 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
 
     const bool threeKnobs = macroFamily == (int)OscFamily::Plaits;
     const int visibleSlots = threeKnobs ? 3 : 2;
-    const int sliderHeight = threeKnobs ? 24 : 28;
+    // Family-tuned group heights so both families land on similar gap
+    // sizes (Braids has one macro group fewer in the same zone). The
+    // first group sits close under the model description (4 px box gap,
+    // like dropdown -> description); the space that frees up goes to the
+    // sliders, which are as tall as the zone allows while the remaining
+    // gaps stay even (~7 px everywhere).
+    const int sliderHeight = threeKnobs ? 26 : 40;
+    const int titleAdvance = threeKnobs ? 13 : 15;
+    const int descriptionAdvance = threeKnobs ? 16 : 18;
 
     // TUNING stays anchored to the bottom; the macro groups and the NOISE /
     // AUX OSC group share the zone above it with one even gap after every
-    // group (the last remainder pixels go to the earlier gaps).
+    // group, including the trailing gap before TUNING (the last remainder
+    // pixels go to the earlier gaps).
     const int tuningHeight = 80;
-    const int tuningTop = bottom - 8 - tuningHeight;
+    const int tuningTop = bottom - 12 - tuningHeight;
 
-    constexpr int titleAdvance = 14;
-    constexpr int descriptionAdvance = 17;
     const int groupHeight = titleAdvance + descriptionAdvance + sliderHeight;
     const int groupCount = visibleSlots + 1;
     const int zone = juce::jmax(0, tuningTop - y);
@@ -6263,11 +6285,20 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
         gapRemainder = 0;
     }
 
-    auto gapAfter = [&](int groupIndex)
+    auto gapAfter = [&](int shareIndex)
     {
-        const int extra = groupIndex < gapRemainder ? 1 : 0;
+        const int extra = shareIndex < gapRemainder ? 1 : 0;
         return gapBase + extra;
     };
+
+    // Head gap: the first group sits close under the model description
+    // text. The description label reserves two lines (34 px box) but the
+    // text is top-aligned, so most of the box below the text is empty;
+    // pulling the first group up from the description advance point by
+    // these offsets gives a visible glyph gap of ~10 px (Plaits) /
+    // ~12 px (Braids) for two-line descriptions, matching the rhythm of
+    // the gaps between the groups below.
+    y -= threeKnobs ? 11 : 9;
 
     for (int slot = 0; slot < 3; ++slot)
     {
@@ -6319,10 +6350,12 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
     if (oscTrimSlider != nullptr)
         oscTrimSlider->setBounds(x, noiseSliderY, w, sliderHeight);
 
-    // Keep one fixed switch width across the views so the spacing between
-    // AUX OSC, NOISE and TRIM does not jump when the title is toggled. The
-    // right side stays reserved for the FILTER caption.
-    const int titleWidth = juce::jmax(96, w - 48);
+    // The switch spans the full row width in every view so the outer
+    // titles sit at the edges: TRIM left / NOISE right without AUX OSC,
+    // AUX OSC left / TRIM right with it. The FILTER rotary keeps its
+    // reserved space at the right of the (shortened) noise slider; its
+    // caption above the knob is dropped so the right-hand title is free.
+    const int titleWidth = w;
     noiseTitleSwitch.setBounds(x, noiseTop, titleWidth, 13);
 
     noiseOscDescription.setBounds(
