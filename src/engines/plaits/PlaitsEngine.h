@@ -289,7 +289,9 @@ private:
         true, false, false, false, false, false, false, false, false, false,
         false, true, false, false, false, false, false, false, false, false,
         true, true, false, true, true, true, true, true, false, false,
-        false, false, true, false
+        false, false, true, false,
+        // Appended String (stereo) variant (reuses the String engine).
+        true
     };
 
     static bool isTriggeredModel(int familyModel) noexcept
@@ -307,6 +309,9 @@ private:
                                             : (familyModel >= modelcatalog::plaitsCount
                                                    ? modelcatalog::plaitsCount - 1
                                                    : familyModel);
+
+        if (clamped == 58)
+            return 19; // String (stereo) reuses the stock String engine
 
         if (clamped >= 24)
             return clamped; // Plaits Palette engines: engines 24..57
@@ -350,7 +355,10 @@ private:
         1.5f, 2.5f, 2.0f, 0.0f, 1.0f, 3.0f, 5.0f, 2.5f, 3.5f, 1.0f,
         0.0f, 4.0f, 5.0f, 1.0f, 1.5f, 1.0f, 1.5f, 2.5f, 0.0f, 0.0f,
         1.0f, 2.0f, 5.0f, 2.0f, 4.0f, 2.5f, 0.0f, 4.0f, 0.0f, 2.5f,
-        2.0f, 0.0f, 4.0f, 5.0f
+        2.0f, 0.0f, 4.0f, 5.0f,
+        // String (stereo): initially the same trim as String; calibrated with
+        // tools/osc_level_check.cpp.
+        6.0f
     };
 
     static float gainForModel(int index) noexcept

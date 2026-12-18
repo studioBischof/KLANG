@@ -18,6 +18,13 @@
   stereo-capable Plaits Palette engines render their real left/right image
   automatically, without requiring Pan Spread > 0. The Unison caption counts
   their stereo pair as two internal sources.
+- **String (stereo) Plaits model:** appended at Plaits index 58 (global OSC
+  index 105), reusing the stock String engine with the fixed L/C/R string pan
+  from the Palette reference (three strings at positions 0.15 / 0.5 / 0.85,
+  raw exciter omitted). The original String model (index 11) stays mono with
+  its AUX OSC raw-exciter path. Native-stereo engines with a negative output
+  gain now share a linked stereo limiter; model totals are 106 (47 Braids +
+  59 Plaits). New check: `KLANGRender --check-string-stereo`.
 - **AUX OSC blend and AUX OSC / NOISE switch:** on Plaits models whose AUX
   output carries an independent sound (for example the synced oscillator pair
   of Classic VA, the sub oscillator of 2-Op FM, the Z-filter/formant output,

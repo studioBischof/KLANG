@@ -24,8 +24,9 @@ data is never overwritten.
 
 ## Features
 
-- 105 models: 47 Braids + 58 Plaits (16 original, 8 Plaits v1.2 orange bank,
-  34 Plaits Palette firmware models), grouped by family in the model menu.
+- 106 models: 47 Braids + 59 Plaits (16 original, 8 Plaits v1.2 orange bank,
+  34 Plaits Palette firmware models, plus the appended String (stereo)
+  variant of the original String engine), grouped by family in the model menu.
 - Macro controls: `timbre`, `harmonics`, `morph` (−1…+1), `color` (0…1).
   Braids uses TIMBRE + COLOR, Plaits uses HARMONICS + TIMBRE + MORPH.
 - Noise: `noiseLevel` (0…1) plus `noiseTilt` (0…1, noise filter lowpass

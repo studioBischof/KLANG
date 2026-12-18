@@ -113,6 +113,7 @@ void Voice::Init(BufferAllocator* allocator) {
   
   out_post_processor_.Init();
   aux_post_processor_.Init();
+  stereo_limiter_peak_ = 0.5f;
 
   decay_envelope_.Init();
   lpg_envelope_.Init();
@@ -171,13 +172,18 @@ void Voice::Render(
     e->Reset();
 
     out_post_processor_.Reset();
+    stereo_limiter_peak_ = 0.5f;
     previous_engine_index_ = engine_index;
     reload_user_data_ = false;
   }
+  // The stereo aux mode requests a true stereo render (OUT = left, AUX =
+  // right) from engines that support it; other engines keep their regular
+  // aux output.
+  const bool stereo_render = patch.native_stereo && e->stereo_capable();
   EngineParameters p;
   p.twist = e->post_processing_settings.resting_twist;
   p.chord_set_option = 0;
-  p.stereo = patch.native_stereo;
+  p.stereo = stereo_render;
   p.aux_discarded = false;
 
   bool rising_edge = trigger_state_ && !previous_trigger_state;
@@ -301,8 +307,33 @@ void Voice::Render(
     lpg_envelope_.Init();
   }
   
+  float out_gain = pp_s.out_gain;
+  float aux_gain = (patch.internal_stereo || stereo_render)
+      ? pp_s.out_gain
+      : pp_s.aux_gain;
+  if (stereo_render && out_gain < 0.0f) {
+    // A stereo pair leaves with the same gain on both channels. When that
+    // gain is a limiter's (negative), track the louder side with one peak
+    // follower and apply one gain to both channels so the stereo image holds
+    // still while limiting.
+    const float pre_gain = -out_gain;
+    float peak = stereo_limiter_peak_;
+    for (size_t i = 0; i < size; ++i) {
+      const float l = out_buffer_[i] * pre_gain;
+      const float r = aux_buffer_[i] * pre_gain;
+      const float level = std::max(fabsf(l), fabsf(r));
+      SLOPE(peak, level, 0.05f, 0.00002f);
+      const float gain = (peak <= 1.0f ? 1.0f : 1.0f / peak) * 0.8f;
+      out_buffer_[i] = l * gain;
+      aux_buffer_[i] = r * gain;
+    }
+    stereo_limiter_peak_ = peak;
+    out_gain = 1.0f;
+    aux_gain = 1.0f;
+  }
+
   out_post_processor_.Process(
-      pp_s.out_gain,
+      out_gain,
       lpg_bypass,
       lpg_envelope_.gain(),
       lpg_envelope_.frequency(),
@@ -312,8 +343,6 @@ void Voice::Render(
       size,
       2);
 
-  const float aux_gain = patch.internal_stereo ? pp_s.out_gain
-                                               : pp_s.aux_gain;
   aux_post_processor_.Process(
       aux_gain,
       lpg_bypass,

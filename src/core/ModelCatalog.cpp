@@ -116,6 +116,9 @@ bool isNativeStereoModel(int index) noexcept
     case 33: case 34: case 35: case 36: case 37: case 46: case 47: case 48:
     case 49: case 50: case 51: case 52: case 53: case 54: case 55: case 56:
     case 57:
+    // Appended stereo variant of the original String model (reuses the stock
+    // String engine with the fixed L/C/R string pan).
+    case 58:
         return true;
     default:
         return false;
@@ -190,7 +193,8 @@ const char* auxOscDescription(int index) noexcept
         nullptr, // 54 ZxPhase48k (stereo)
         nullptr, // 55 ZxPulse48k (stereo)
         nullptr, // 56 Acid (stereo)
-        nullptr  // 57 Supersaw Chords (stereo)
+        nullptr, // 57 Supersaw Chords (stereo)
+        nullptr  // 58 String (stereo; reuses the original String engine)
     };
 
     return kDescriptions[clamped - plaitsBase];

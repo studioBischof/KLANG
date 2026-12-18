@@ -328,10 +328,11 @@ Explorer** and **Delete Preset** / **Delete Folder**.
 ## Oscillator Modes
 
 KLANG hosts two oscillator engines: **Braids** (Mutable Instruments Braids)
-with 47 modes and **Plaits** (Mutable Instruments Plaits) with 58 modes: the
-16 original models, the 8 models of the official Plaits v1.2 firmware, and 34
+with 47 modes and **Plaits** (Mutable Instruments Plaits) with 59 modes: the
+16 original models, the 8 models of the official Plaits v1.2 firmware, 34
 additional models from the Plaits Palette firmware (Rubato Audio / Lyle Mills
-and community contributors). Each mode is a complete synthesis algorithm, not
+and community contributors), and the appended `String (stereo)` variant of the
+original String model. Each mode is a complete synthesis algorithm, not
 just a waveform; switching modes can therefore change the character, the
 active macro controls and the best envelope/filter settings completely.
 
@@ -384,6 +385,9 @@ Freshets Formant, BubbleTime, ZxPhase48k, ZxPulse48k, Acid, Supersaw Chords.
 The model menu separates the three banks with dividers and compact firmware
 headings (`PLAITS V1.2`, `PLAITS PALETTE`). Palette descriptions name their
 community author.
+**Appended stereo variant:** `String (stereo)` (Plaits index 58, global OSC
+index 105) reuses the original String engine with a fixed left/center/right
+stereo image.
 
 ### Braids 00 CSAW
 
@@ -1406,7 +1410,28 @@ community author.
 > very short envelopes for closed hats and longer MORPH for open hats/cymbals.
 > Move HARMONICS toward noise for shaker-like texture and toward metal for
 > ringing hats; sweep TIMBRE to brighten/thin. Plaits engine index 15 (global
-> OSC index 62). <a id="oscillator tuning bend range and noise"></a>
+> OSC index 62). <a id="plaits 58 string (stereo)"></a>
+
+### Plaits 58 String (stereo)
+
+> **What:** Inharmonic string model with three strings panned left, center and
+> right.
+>
+> **Effect:** Stereo variant of the original String engine: the three strings
+> are panned to fixed left, center and right positions with equal-power gains,
+> and the raw exciter is not sent to AUX. With several triggers the three
+> strings light up across the stereo field.
+>
+> **Use:** Wide plucked and bowed strings, metallic resonances, resonant pads
+> and physical-model textures where the original String model should stay
+> anchored in the centre.
+>
+> **Details:** HARMONICS = inharmonicity, TIMBRE = brightness, MORPH = decay.
+> Renders a native stereo pair automatically; AUX OSC is not available on this
+> model (use the original String model, index 11, for the mono sum plus raw
+> exciter on AUX). Plaits engine index 58 reuses the stock String engine
+> (engine 19); global OSC index 105.
+> <a id="oscillator tuning bend range and noise"></a>
 
 ---
 ## Oscillator Tuning Bend Range and Noise

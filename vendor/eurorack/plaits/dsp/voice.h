@@ -327,6 +327,9 @@ class Voice {
   
   ChannelPostProcessor out_post_processor_;
   ChannelPostProcessor aux_post_processor_;
+  // Peak follower for the linked stereo limiter used by native-stereo engines
+  // with a negative out_gain (for example the stereo String variant).
+  float stereo_limiter_peak_;
   
   EngineRegistry<kMaxEngines> engines_;
   

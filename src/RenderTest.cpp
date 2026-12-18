@@ -1927,6 +1927,117 @@ int main(int argc, char** argv)
         return 0;
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--check-string-stereo")
+    {
+        auto setParam = [](MacroSixAudioProcessor& p, const char* id, float value)
+        {
+            if (auto* param = p.apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+
+        struct Result
+        {
+            double rmsLeft = 0.0;
+            double rmsRight = 0.0;
+            double correlation = 0.0;
+            double maxDiff = 0.0;
+        };
+
+        auto render = [&](int model) -> Result
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            setParam(*p, "shape", (float) model);
+            setParam(*p, "cutoff", 12000.0f);
+            setParam(*p, "resonance", 0.0f);
+            setParam(*p, "drive", 0.0f);
+            setParam(*p, "filterEnvAmount", 0.0f);
+            setParam(*p, "velocityToCutoff", 0.0f);
+            setParam(*p, "velocityToAmp", 0.0f);
+            setParam(*p, "keytrack", 0.0f);
+            setParam(*p, "noiseLevel", 0.0f);
+            setParam(*p, "harmonics", 0.0f);
+            setParam(*p, "timbre", 0.0f);
+            setParam(*p, "morph", 1.0f);
+            setParam(*p, "color", 0.5f);
+            setParam(*p, "ampAttack", 0.001f);
+            setParam(*p, "ampDecay", 0.1f);
+            setParam(*p, "ampSustain", 100.0f);
+            setParam(*p, "ampRelease", 0.02f);
+            setParam(*p, "masterFxEnabled", 0.0f);
+            setParam(*p, "voiceCount", 1.0f);
+            setParam(*p, "unison", 1.0f);
+            setParam(*p, "spread", 0.0f);
+            setParam(*p, "pan", 0.0f);
+            setParam(*p, "auxOscLevel", 0.0f);
+
+            p->setPlayConfigDetails(0, 2, 48000.0, 256);
+            p->prepareToPlay(48000.0, 256);
+
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            double sumL2 = 0.0, sumR2 = 0.0, sumLR = 0.0;
+            double maxDiff = 0.0;
+            long long count = 0;
+            for (int block = 0; block < 24; ++block)
+            {
+                midi.clear();
+                if (block == 0 || block == 6 || block == 12)
+                    midi.addEvent(juce::MidiMessage::noteOn(
+                        1, 60 + (block % 3), (juce::uint8) 100), 0);
+                if (block == 3 || block == 9 || block == 15)
+                    midi.addEvent(juce::MidiMessage::noteOff(
+                        1, 60 + (block % 3)), 0);
+                buffer.clear();
+                p->processBlock(buffer, midi);
+
+                if (block < 13)
+                    continue;
+
+                const float* l = buffer.getReadPointer(0);
+                const float* r = buffer.getReadPointer(1);
+                for (int i = 0; i < 256; ++i)
+                {
+                    sumL2 += (double) l[i] * l[i];
+                    sumR2 += (double) r[i] * r[i];
+                    sumLR += (double) l[i] * r[i];
+                    maxDiff = std::max(maxDiff, std::abs((double) l[i] - r[i]));
+                    ++count;
+                }
+            }
+
+            Result result;
+            result.rmsLeft = count > 0 ? std::sqrt(sumL2 / count) : 0.0;
+            result.rmsRight = count > 0 ? std::sqrt(sumR2 / count) : 0.0;
+            result.correlation = (sumL2 > 0.0 && sumR2 > 0.0)
+                ? sumLR / std::sqrt(sumL2 * sumR2) : 0.0;
+            result.maxDiff = maxDiff;
+            return result;
+        };
+
+        const auto mono = render(modelcatalog::plaitsBase + 11);
+        const auto stereo = render(modelcatalog::plaitsBase + 58);
+        const bool monoOk = mono.rmsLeft > 1.0e-5 && mono.maxDiff < 1.0e-6;
+        const bool stereoOk = stereo.rmsLeft > 1.0e-5 && stereo.rmsRight > 1.0e-5
+                              && stereo.maxDiff > 1.0e-4;
+        const bool catalogOk =
+            !modelcatalog::isNativeStereoModel(modelcatalog::plaitsBase + 11)
+            && modelcatalog::isNativeStereoModel(modelcatalog::plaitsBase + 58)
+            && modelcatalog::hasAuxOscillator(modelcatalog::plaitsBase + 11)
+            && !modelcatalog::hasAuxOscillator(modelcatalog::plaitsBase + 58);
+
+        std::cout << "String mono rmsL=" << mono.rmsLeft
+                  << " maxDiffLR=" << mono.maxDiff
+                  << " result=" << (monoOk ? "ok" : "bad") << "\n";
+        std::cout << "String stereo rmsL=" << stereo.rmsLeft
+                  << " rmsR=" << stereo.rmsRight
+                  << " corr=" << stereo.correlation
+                  << " maxDiffLR=" << stereo.maxDiff
+                  << " result=" << (stereoOk ? "ok" : "bad") << "\n";
+        std::cout << "String catalog stereo/aux="
+                  << (catalogOk ? "ok" : "bad") << "\n";
+        return (monoOk && stereoOk && catalogOk) ? 0 : 1;
+    }
+
     if (argc > 1 && juce::String(argv[1]) == "--check-ir")
     {
         auto* irParam = dynamic_cast<juce::AudioParameterChoice*>(

@@ -14,9 +14,9 @@ struct PlaitsModelInfo
     const char* morph;
 };
 
-inline const std::array<PlaitsModelInfo, 58>& plaitsModelInfo()
+inline const std::array<PlaitsModelInfo, 59>& plaitsModelInfo()
 {
-    static const std::array<PlaitsModelInfo, 58> info { {
+    static const std::array<PlaitsModelInfo, 59> info { {
         { "Classic VA",  "Virtual-analog square and saw pair with hard sync.",
           "Detuning", "Variable square", "Variable saw" },
         { "Waveshaping", "Asymmetric triangle through a waveshaper and wavefolder.",
@@ -135,6 +135,10 @@ inline const std::array<PlaitsModelInfo, 58>& plaitsModelInfo()
           "Resonance", "Drive", "Cutoff" },
         { "Supersaw Chords", "Dirk Hoppmann: chords on unevenly detuned saw stacks.",
           "Chord", "Drive", "Detune spread" },
+        // Appended stereo variant of the original String model (index 58,
+        // reuses the stock String engine with fixed L/C/R string panning).
+        { "String (stereo)", "Inharmonic string model with three strings panned left, center and right. - Rubato Labs",
+          "Inharmonicity", "Brightness", "Decay" },
     } };
     return info;
 }

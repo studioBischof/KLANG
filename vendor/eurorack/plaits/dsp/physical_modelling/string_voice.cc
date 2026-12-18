@@ -100,8 +100,10 @@ void StringVoice::Render(
   }
   
   excitation_filter_.Process<FILTER_MODE_LOW_PASS>(temp, temp, size);
-  for (size_t i = 0; i < size; ++i) {
-    aux[i] += temp[i];
+  if (aux) {
+    for (size_t i = 0; i < size; ++i) {
+      aux[i] += temp[i];
+    }
   }
   
   float non_linearity = structure < 0.24f

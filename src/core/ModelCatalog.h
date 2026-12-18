@@ -31,13 +31,14 @@ namespace modelcatalog
 {
 
 constexpr int braidsCount = 47;
-constexpr int plaitsCount = 58;
+constexpr int plaitsCount = 59;
 constexpr int count = braidsCount + plaitsCount;
 constexpr int plaitsBase = braidsCount;
 
 // The parameter is an AudioParameterChoice over all models in this order:
-// 0..46 Braids, 47..104 Plaits (16 original + 8 v1.2 + 34 Palette).
-// Appending new models at the end keeps every stored index valid.
+// 0..46 Braids, 47..105 Plaits (16 original + 8 v1.2 + 34 Palette +
+// appended String (stereo)). Appending new models at the end keeps every
+// stored index valid.
 const ModelInfo& at(int index);
 
 int clampIndex(int index) noexcept;
@@ -45,7 +46,7 @@ int clampIndex(int index) noexcept;
 OscFamily familyOf(int index) noexcept;
 bool isPlaits(int index) noexcept;
 
-// Index inside the active engine (0..46 or 0..57).
+// Index inside the active engine (0..46 or 0..58).
 int familyIndex(int index) noexcept;
 
 // Global parameter index for a model of one engine.
