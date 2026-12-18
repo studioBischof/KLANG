@@ -2016,6 +2016,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::ParameterID{"compMakeupSide", 1}, "Comp Side Makeup",
         juce::NormalisableRange<float>(-12.0f, 24.0f, 0.1f), 0.0f));
 
+    // Compressor topology. Stereo = one linked detector and shared gain for
+    // the whole stereo signal (normal stereo compressor). M/S = independent
+    // Mid and Side dynamics, the creative width-processing mode.
+    layout.add(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"compMode", 1}, "Comp Mode",
+        juce::StringArray{"Stereo", "M/S"}, 0));
+
     // Tape.
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"tapeDrive", 1}, "Tape Drive",
@@ -2357,11 +2364,13 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
 
         v.coeffMaker.setSampleRateAndBlockSize((float)sampleRate, samplesPerBlock);
         v.filterOversampler.prepare();
+        v.filterOversamplerR.prepare();
         resetFilter(v);
     }
 
     masterFx.prepare(sampleRate, samplesPerBlock);
     paraFilterOversampler.prepare();
+    paraFilterOversamplerR.prepare();
     resetParaphonicFilter();
 }
 
@@ -2395,10 +2404,59 @@ void MacroSixAudioProcessor::resetFilter(Voice& v)
     v.filterState.sampleRate = (float)currentSampleRate;
     v.filterState.sampleRateInv = 1.0f / (float)currentSampleRate;
 
+    for (int i = 0; i < 4; ++i)
+    {
+        std::fill(v.delayBufferDataR[i],
+                  v.delayBufferDataR[i] + kFilterDelayLength, 0.0f);
+        v.filterStateR.DB[i] = v.delayBufferDataR[i];
+        v.filterStateR.active[i] = (int)0xFFFFFFFF;
+        v.filterStateR.WP[i] = 0;
+    }
+
+    std::fill(v.filterStateR.R,
+              &v.filterStateR.R[sst::filters::n_filter_registers],
+              _mm_setzero_ps());
+    std::fill(v.filterStateR.C,
+              &v.filterStateR.C[sst::filters::n_cm_coeffs],
+              _mm_setzero_ps());
+    std::fill(v.filterStateR.dC,
+              &v.filterStateR.dC[sst::filters::n_cm_coeffs],
+              _mm_setzero_ps());
+
+    v.filterStateR.sampleRate = (float)currentSampleRate;
+    v.filterStateR.sampleRateInv = 1.0f / (float)currentSampleRate;
+
     v.filterOversampler.reset();
+    v.filterOversamplerR.reset();
     v.coeffMaker.Reset();
     v.coeffMakerFirstRun = true;
     v.coeffTargetValid = false;
+    v.stereoFilterActive = false;
+}
+
+void MacroSixAudioProcessor::syncRightFilterFromLeft(Voice& v)
+{
+    for (int i = 0; i < 4; ++i)
+    {
+        std::memcpy(v.delayBufferDataR[i], v.delayBufferData[i],
+                    sizeof(float) * (size_t) kFilterDelayLength);
+        v.filterStateR.DB[i] = v.delayBufferDataR[i];
+        v.filterStateR.active[i] = v.filterState.active[i];
+        v.filterStateR.WP[i] = v.filterState.WP[i];
+    }
+
+    for (int j = 0; j < sst::filters::n_filter_registers; ++j)
+        v.filterStateR.R[j] = v.filterState.R[j];
+
+    for (int c = 0; c < sst::filters::n_cm_coeffs; ++c)
+    {
+        v.filterStateR.C[c] = v.filterState.C[c];
+        v.filterStateR.dC[c] = v.filterState.dC[c];
+    }
+
+    v.filterStateR.sampleRate = v.filterState.sampleRate;
+    v.filterStateR.sampleRateInv = v.filterState.sampleRateInv;
+    v.filterOversamplerR = v.filterOversampler;
 }
 
 void MacroSixAudioProcessor::resetParaphonicFilter()
@@ -2410,6 +2468,12 @@ void MacroSixAudioProcessor::resetParaphonicFilter()
         paraFilterState.DB[i] = paraDelayBufferData[i];
         paraFilterState.active[i] = (int)0xFFFFFFFF;
         paraFilterState.WP[i] = 0;
+
+        std::fill(paraDelayBufferDataR[i],
+                  paraDelayBufferDataR[i] + kFilterDelayLength, 0.0f);
+        paraFilterStateR.DB[i] = paraDelayBufferDataR[i];
+        paraFilterStateR.active[i] = (int)0xFFFFFFFF;
+        paraFilterStateR.WP[i] = 0;
     }
 
     std::fill(paraFilterState.R,
@@ -2422,9 +2486,22 @@ void MacroSixAudioProcessor::resetParaphonicFilter()
               &paraFilterState.dC[sst::filters::n_cm_coeffs],
               _mm_setzero_ps());
 
+    std::fill(paraFilterStateR.R,
+              &paraFilterStateR.R[sst::filters::n_filter_registers],
+              _mm_setzero_ps());
+    std::fill(paraFilterStateR.C,
+              &paraFilterStateR.C[sst::filters::n_cm_coeffs],
+              _mm_setzero_ps());
+    std::fill(paraFilterStateR.dC,
+              &paraFilterStateR.dC[sst::filters::n_cm_coeffs],
+              _mm_setzero_ps());
+
     paraFilterState.sampleRate = (float)currentSampleRate;
     paraFilterState.sampleRateInv = 1.0f / (float)currentSampleRate;
+    paraFilterStateR.sampleRate = (float)currentSampleRate;
+    paraFilterStateR.sampleRateInv = 1.0f / (float)currentSampleRate;
     paraFilterOversampler.reset();
+    paraFilterOversamplerR.reset();
     paraFilterReady = false;
 }
 
@@ -2759,6 +2836,11 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity,
             v.plaitsNote = (float)midiNote;
             v.plaitsPitchOffset = 0.0f;
             v.plaitsGate = true;
+            v.internalDetuneCents =
+                juce::jlimit(0.0f, 100.0f, cachedParam.p_detune->load());
+            v.internalPanSpread =
+                juce::jlimit(0.0f, 1.0f, cachedParam.p_spread->load());
+            v.panCenter = juce::jlimit(-1.0f, 1.0f, v.unisonPos * 0.5f);
 
             configureVoiceEngine(v, freeRun ? OscTrigger::Gate : OscTrigger::Fresh);
 
@@ -2952,6 +3034,11 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
     v.plaitsNote = (float)midiNote;
     v.plaitsPitchOffset = 0.0f;
     v.plaitsGate = true;
+    v.internalDetuneCents =
+        juce::jlimit(0.0f, 100.0f, cachedParam.p_detune->load());
+    v.internalPanSpread =
+        juce::jlimit(0.0f, 1.0f, cachedParam.p_spread->load());
+    v.panCenter = juce::jlimit(-1.0f, 1.0f, v.unisonPos * 0.5f);
 
     const bool freeRun = (int)cachedParam.p_oscTrigger->load() == 0;
     configureVoiceEngine(v, freeRun ? OscTrigger::Gate : OscTrigger::Fresh);
@@ -3077,6 +3164,9 @@ OscParameters MacroSixAudioProcessor::parametersFor(const Voice& v)
     parameters.fmAmount = v.plaitsFmAmountValue;
     parameters.timbreAmount = v.plaitsTimbreAmountValue;
     parameters.morphAmount = v.plaitsMorphAmountValue;
+    parameters.internalDetuneCents = v.internalDetuneCents;
+    parameters.internalPanSpread = v.internalPanSpread;
+    parameters.panCenter = v.panCenter;
     return parameters;
 }
 
@@ -3132,62 +3222,40 @@ void MacroSixAudioProcessor::switchVoiceFamily(Voice& v, int fillSamples)
 
 void MacroSixAudioProcessor::renderEngineBlock(Voice& v)
 {
-    if (v.family == OscFamily::Braids)
+    auto& engine = engineFor(v);
+
+    if (v.plaitsModTriggerPending)
     {
-        if (v.plaitsModTriggerPending)
-        {
-            v.braids.trigger(OscTrigger::Mod);
-            v.plaitsModTriggerPending = false;
-        }
+        engine.trigger(OscTrigger::Mod);
+        v.plaitsModTriggerPending = false;
+    }
 
-        constexpr int blockSamples = BraidsEngine::kBlock;
-        const int write = v.writeIndex;
+    const int blockSamples = engine.blockSize();
+    std::array<float, 32> blockLeft;
+    std::array<float, 32> blockRight;
+    engine.renderBlockStereo(blockLeft.data(), blockRight.data());
 
+    const int write = v.writeIndex;
+    auto writeRing = [&](float* ring, const float* src)
+    {
         if (write + blockSamples <= kRingSize)
         {
-            v.braids.renderBlock(v.ring.get() + write);
-            v.writeIndex = (write + blockSamples) & (kRingSize - 1);
+            std::memcpy(ring + write, src,
+                        sizeof(float) * (size_t)blockSamples);
         }
         else
         {
-            std::array<float, 32> block;
-            v.braids.renderBlock(block.data());
             const int first = kRingSize - write;
-            std::memcpy(v.ring.get() + write, block.data(),
+            std::memcpy(ring + write, src,
                         sizeof(float) * (size_t)first);
-            std::memcpy(v.ring.get(), block.data() + first,
+            std::memcpy(ring, src + first,
                         sizeof(float) * (size_t)(blockSamples - first));
-            v.writeIndex = blockSamples - first;
         }
-    }
-    else
-    {
-        if (v.plaitsModTriggerPending)
-        {
-            v.plaits.trigger(OscTrigger::Mod);
-            v.plaitsModTriggerPending = false;
-        }
+    };
 
-        constexpr int blockSamples = PlaitsEngine::kBlock;
-        const int write = v.writeIndex;
-
-        if (write + blockSamples <= kRingSize)
-        {
-            v.plaits.renderBlock(v.ring.get() + write);
-            v.writeIndex = (write + blockSamples) & (kRingSize - 1);
-        }
-        else
-        {
-            std::array<float, 32> block;
-            v.plaits.renderBlock(block.data());
-            const int first = kRingSize - write;
-            std::memcpy(v.ring.get() + write, block.data(),
-                        sizeof(float) * (size_t)first);
-            std::memcpy(v.ring.get(), block.data() + first,
-                        sizeof(float) * (size_t)(blockSamples - first));
-            v.writeIndex = blockSamples - first;
-        }
-    }
+    writeRing(v.ring.get(), blockLeft.data());
+    writeRing(v.ringRight.get(), blockRight.data());
+    v.writeIndex = (write + blockSamples) & (kRingSize - 1);
 }
 float MacroSixAudioProcessor::readResampled(Voice& v)
 {
@@ -3229,6 +3297,49 @@ float MacroSixAudioProcessor::readResampled(Voice& v)
     }
 
     return out;
+}
+
+void MacroSixAudioProcessor::readResampledStereo(Voice& v, float& left,
+                                                 float& right)
+{
+    if (v.ratio == 2.0)
+    {
+        left = v.ring[v.readIndex];
+        right = v.ringRight[v.readIndex];
+        v.readIndex += 2;
+
+        if (v.readIndex >= kRingSize)
+            v.readIndex -= kRingSize;
+
+        return;
+    }
+
+    if (v.ratio == 1.0)
+    {
+        left = v.ring[v.readIndex];
+        right = v.ringRight[v.readIndex];
+
+        if (++v.readIndex >= kRingSize)
+            v.readIndex = 0;
+
+        return;
+    }
+
+    const int nextIndex = (v.readIndex + 1) % kRingSize;
+    const float aL = v.ring[v.readIndex];
+    const float bL = v.ring[nextIndex];
+    const float aR = v.ringRight[v.readIndex];
+    const float bR = v.ringRight[nextIndex];
+    const float frac = (float)v.frac;
+    left = aL + (bL - aL) * frac;
+    right = aR + (bR - aR) * frac;
+
+    v.frac += v.ratio;
+    while (v.frac >= 1.0)
+    {
+        v.frac -= 1.0;
+        v.readIndex = (v.readIndex + 1) % kRingSize;
+    }
 }
 
 void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
@@ -4233,9 +4344,13 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     if (filterOversampleNow != lastFilterOversampling)
     {
         for (auto& v : voices)
+        {
             v.filterOversampler.reset();
+            v.filterOversamplerR.reset();
+        }
 
         paraFilterOversampler.reset();
+        paraFilterOversamplerR.reset();
         lastFilterOversampling = filterOversampleNow;
     }
 
@@ -4407,10 +4522,13 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     std::array<float, kMaxVoices> voiceEnv;
     std::array<float, kMaxVoices> voiceScopePre;
     std::array<float, kMaxVoices> voiceFilterInput;
+    std::array<float, kMaxVoices> voiceFilterInputR;
     std::array<float, kMaxVoices> voiceFilteredSample;
+    std::array<float, kMaxVoices> voiceFilteredSampleR;
     std::array<float, kMaxVoices> voiceDriveG;
     std::array<bool, kMaxVoices> voiceReady;
     std::array<bool, kMaxVoices> filteredByPack;
+    std::array<bool, kMaxVoices> voiceInternalStereo;
     std::array<VoiceLfoValues, kMaxVoices> chunkLfoValues;
 
     const bool scopeLfoIsGlobal =
@@ -5003,6 +5121,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         }
 
         int makeupCacheCount = 0;
+        voiceInternalStereo.fill(false);
 
         for (int ai = 0; ai < chunkActiveCount; ++ai)
         {
@@ -5737,21 +5856,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 0.0f, 12.0f, bendRangeSemitones + bendRangeMod * 12.0f);
             const float pitchBendSemitones = pitchBendNorm * voiceBendRange;
 
+            const float voiceDetuneCents =
+                juce::jlimit(0.0f, 100.0f, detuneCents + detuneMod);
+
             v.plaitsPitchOffset = pitchMod * 24.0f;
             v.plaitsNote = juce::jlimit(
                 -24.0f, 151.99f,
                 v.glideNote + v.plaitsPitchOffset + voiceTuningOctaves * 12.0f
                 + pitchBendSemitones
-                + v.unisonPos
-                      * juce::jlimit(0.0f, 100.0f, detuneCents + detuneMod)
-                      * 0.005f
+                + v.unisonPos * voiceDetuneCents * 0.005f
                 + fineTuningCents * 0.01f + fineMod * 2.0f
                 + std::round(notesMod * 24.0f)
                 + (v.family == OscFamily::Braids
                        ? std::round(coarseMod * 48.0f) + fmMod * 60.0f
                        : 0.0f));
-
-            engineFor(v).setParameters(parametersFor(v));
 
             v.panMod = panMod;
             v.ampGain = juce::jlimit(0.0f, 2.0f, 1.0f + ampMod);
@@ -5769,6 +5887,22 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             voicePanRight[(size_t)vi] = std::sqrt(0.5f * (1.0f + pan));
             voicePanUnisonPos[(size_t)vi] = v.unisonPos;
 
+            v.internalDetuneCents = voiceDetuneCents;
+            v.internalPanSpread = juce::jlimit(0.0f, 1.0f, spread);
+            v.panCenter = paraphonic ? 0.0f : pan;
+
+            auto& engine = engineFor(v);
+            engine.setParameters(parametersFor(v));
+            const bool stereoActive =
+                engine.hasInternalStereoSources()
+                && v.internalPanSpread > 1.0e-6f;
+
+            if (stereoActive && !v.stereoFilterActive)
+                syncRightFilterFromLeft(v);
+
+            v.stereoFilterActive = stereoActive;
+            voiceInternalStereo[(size_t)vi] = stereoActive;
+
             if (filterPtr == nullptr)
                 continue;
 
@@ -5780,6 +5914,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             v.coeffMaker.setSampleRateAndBlockSize(filterRate, filterBlockSize);
             v.filterState.sampleRate = filterRate;
             v.filterState.sampleRateInv = 1.0f / filterRate;
+            v.filterStateR.sampleRate = filterRate;
+            v.filterStateR.sampleRateInv = 1.0f / filterRate;
 
             const float resonanceValue =
                 juce::jlimit(0.0f, 1.0f, resonance + resonanceMod);
@@ -5964,6 +6100,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             }
 
             v.coeffMaker.updateState(v.filterState);
+            v.coeffMaker.updateState(v.filterStateR);
             v.filterNeedsCoeffs = false;
         }
 
@@ -6003,6 +6140,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 const auto& base = voices[vi];
 
                 if (base.filterNeedsCoeffs
+                    || voiceInternalStereo[(size_t)vi]
                     || voicePackIndex[(size_t)vi] >= 0)
                     continue;
 
@@ -6016,6 +6154,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     const auto& candidate = voices[vj];
 
                     if (candidate.filterNeedsCoeffs
+                        || voiceInternalStereo[(size_t)vj]
                         || voicePackIndex[(size_t)vj] >= 0)
                         continue;
 
@@ -6207,12 +6346,19 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 && !voices[paraMaster].filterNeedsCoeffs)
             {
                 for (int c = 0; c < sst::filters::n_cm_coeffs; ++c)
+                {
                     paraFilterState.C[c] = voices[paraMaster].filterState.C[c];
+                    paraFilterState.dC[c] = voices[paraMaster].filterState.dC[c];
+                    paraFilterStateR.C[c] = voices[paraMaster].filterState.C[c];
+                    paraFilterStateR.dC[c] = voices[paraMaster].filterState.dC[c];
+                }
 
                 paraFilterState.sampleRate = filterOversamplingActive
                     ? 2.0f * (float)currentSampleRate
                     : (float)currentSampleRate;
                 paraFilterState.sampleRateInv = 1.0f / paraFilterState.sampleRate;
+                paraFilterStateR.sampleRate = paraFilterState.sampleRate;
+                paraFilterStateR.sampleRateInv = paraFilterState.sampleRateInv;
 
                 paraFilterReady = true;
             }
@@ -6251,17 +6397,86 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         static const double testHz = testHzEnv != nullptr ? std::atof (testHzEnv) : 0.0;
         const bool testSine = testHz > 0.0;
 
+        bool paraphonicStereoActive = false;
+
+        if (paraphonic)
+        {
+            for (int ai = 0; ai < chunkActiveCount; ++ai)
+            {
+                const int vi = chunkActive[ai];
+
+                if (voiceInternalStereo[(size_t)vi])
+                {
+                    paraphonicStereoActive = true;
+                    break;
+                }
+            }
+        }
+
+        // Stereo filter path for internal multi-voice models: the engine
+        // already applied the internal pan (and the outer synth-voice pan),
+        // so the two channels run through separate filter states.
+        const auto filterStereoVoice =
+            [&](Voice& v, float inLeft, float inRight, float drive,
+                float& outLeft, float& outRight)
+        {
+            if (filterPtr == nullptr)
+            {
+                outLeft = inLeft;
+                outRight = inRight;
+                return;
+            }
+
+            if (v.filterNeedsCoeffs)
+            {
+                outLeft = 0.0f;
+                outRight = 0.0f;
+                return;
+            }
+
+            const auto runState =
+                [&](sst::filters::QuadFilterUnitState& state, float x) -> float
+            {
+                const __m128 y = filterPtr(&state,
+                                           _mm_set1_ps(x * drive));
+                alignas(16) float filtered[4];
+                _mm_store_ps(filtered, y);
+                return filtered[0];
+            };
+
+            if (filterOversamplingActive)
+            {
+                float evenL = 0.0f, oddL = 0.0f;
+                float evenR = 0.0f, oddR = 0.0f;
+                v.filterOversampler.up(inLeft, evenL, oddL);
+                v.filterOversamplerR.up(inRight, evenR, oddR);
+                outLeft = v.filterOversampler.down(
+                    runState(v.filterState, evenL),
+                    runState(v.filterState, oddL));
+                outRight = v.filterOversamplerR.down(
+                    runState(v.filterStateR, evenR),
+                    runState(v.filterStateR, oddR));
+            }
+            else
+            {
+                outLeft = runState(v.filterState, inLeft);
+                outRight = runState(v.filterStateR, inRight);
+            }
+        };
+
         // Per-voice post-processing shared by the fused single-voice loop and
         // the packed three-phase loop.
         const auto processVoicePost =
-            [&](int vi, float sample, float scopeSample, float env,
-                int offset, int i, float& l, float& r, float& paraInput)
+            [&](int vi, float sample, float sampleRight, bool stereo,
+                float scopeSample, float env, int offset, int i,
+                float& l, float& r, float& paraInput, float& paraInputRight)
         {
             auto& v = voices[vi];
 
             // NaN/Inf guard: a runaway recursive filter can poison its own
             // state, so reset the voice filter and mute this sample.
-            if (!std::isfinite(sample))
+            if (!std::isfinite(sample)
+                || (stereo && !std::isfinite(sampleRight)))
             {
                 if (filterPtr != nullptr)
                 {
@@ -6270,15 +6485,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 }
 
                 sample = 0.0f;
+                sampleRight = 0.0f;
             }
 
             if (v.stealing)
             {
                 sample *= v.stealFadeGain;
 
+                if (stereo)
+                    sampleRight *= v.stealFadeGain;
+
                 if (v.stealFadeGain <= v.stealFadeDelta)
                 {
                     sample = 0.0f;
+                    sampleRight = 0.0f;
 
                     if (v.pendingNote >= 0)
                     {
@@ -6338,6 +6558,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (v.noteFadeGain < 1.0f && !v.filterNeedsCoeffs)
             {
                 sample *= v.noteFadeGain;
+
+                if (stereo)
+                    sampleRight *= v.noteFadeGain;
+
                 v.noteFadeGain =
                     juce::jmin(1.0f, v.noteFadeGain + v.noteFadeDelta);
             }
@@ -6347,6 +6571,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (v.familySwitchPending)
             {
                 sample *= v.familyGain;
+
+                if (stereo)
+                    sampleRight *= v.familyGain;
 
                 if (v.familyFadingOut)
                 {
@@ -6371,6 +6598,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             sample *= v.unisonGain;
 
+            if (stereo)
+                sampleRight *= v.unisonGain;
+
             if (paraphonic)
             {
                 const float velocity = v.velocitySmooth.getNextValue();
@@ -6379,15 +6609,46 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 const float lfoAmp = v.lfoAmpSmooth.getNextValue()
                                      + v.lfo2AmpSmooth.getNextValue();
                 const float amp = juce::jlimit(0.0f, 2.0f, v.ampGain + lfoAmp);
-                sample *= env * velocityGain * amp;
-                paraInput += sample;
+                const float gain = env * velocityGain * amp;
+                sample *= gain;
+
+                if (stereo)
+                {
+                    sampleRight *= gain;
+
+                    if (paraphonicStereoActive)
+                    {
+                        paraInput += sample;
+                        paraInputRight += sampleRight;
+                    }
+                    else
+                    {
+                        paraInput += sample;
+                        paraInputRight += sampleRight;
+                    }
+                }
+                else if (paraphonicStereoActive)
+                {
+                    const float mono = sample * kMonoPanGain;
+                    paraInput += mono;
+                    paraInputRight += mono;
+                }
+                else
+                {
+                    paraInput += sample;
+                }
+
                 return;
             }
 
             if (scopeLfoMode == 0)
             {
+                const float scopeValue = stereo
+                                             ? kMonoPanGain * (sample + sampleRight)
+                                             : sample;
+
                 if (scopePost)
-                    scopeSample = sample;
+                    scopeSample = scopeValue;
 
                 if (vi == scopeVoiceIndex)
                     pushScopeSample(scopeSample);
@@ -6399,7 +6660,19 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             const float lfoAmp = v.lfoAmpSmooth.getNextValue()
                                  + v.lfo2AmpSmooth.getNextValue();
             const float amp = juce::jlimit(0.0f, 2.0f, v.ampGain + lfoAmp);
-            sample *= env * velocityGain * amp;
+            const float envGain = env * velocityGain * amp;
+            sample *= envGain;
+
+            if (stereo)
+            {
+                sampleRight *= envGain;
+
+                // Engine panning (including the outer synth-voice pan) is
+                // already applied to both channels.
+                l += sample;
+                r += sampleRight;
+                return;
+            }
 
             // A stolen voice can restart mid-chunk with a new unison
             // position; refresh its cached pan gains in that case.
@@ -6461,6 +6734,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             float l = 0.0f;
             float r = 0.0f;
             float paraInput = 0.0f;
+            float paraInputRight = 0.0f;
 
             const float driveG = driveGainSmooth.getNextValue();
 
@@ -6501,7 +6775,17 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         }
                     }
 
-                    float sample = readResampled(v);
+                    const bool stereo = voiceInternalStereo[(size_t)vi];
+                    float sample = 0.0f;
+                    float sampleRight = 0.0f;
+
+                    if (stereo)
+                        readResampledStereo(v, sample, sampleRight);
+                    else
+                    {
+                        sample = readResampled(v);
+                        sampleRight = sample;
+                    }
 
                     const float effectiveLevel = voiceNoiseLevel[(size_t)vi];
 
@@ -6523,13 +6807,49 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                             v.noiseLp2 = white;
                         }
 
-                        sample += noiseOut * effectiveLevel * 0.5f;
+                        const float noise = noiseOut * effectiveLevel * 0.5f;
+
+                        if (stereo)
+                        {
+                            const float panLeft = paraphonic
+                                                      ? kMonoPanGain
+                                                      : voicePanLeft[(size_t)vi];
+                            const float panRight = paraphonic
+                                                       ? kMonoPanGain
+                                                       : voicePanRight[(size_t)vi];
+                            sample += noise * panLeft;
+                            sampleRight += noise * panRight;
+                        }
+                        else
+                        {
+                            sample += noise;
+                            sampleRight = sample;
+                        }
                     }
 
-                    float scopeSample = sample;
+                    float scopeSample = stereo
+                                            ? kMonoPanGain * (sample + sampleRight)
+                                            : sample;
 
                     if (testSine)
-                        sample = testSignal;
+                    {
+                        if (stereo)
+                        {
+                            const float panLeft = paraphonic
+                                                      ? kMonoPanGain
+                                                      : voicePanLeft[(size_t)vi];
+                            const float panRight = paraphonic
+                                                       ? kMonoPanGain
+                                                       : voicePanRight[(size_t)vi];
+                            sample = testSignal * panLeft;
+                            sampleRight = testSignal * panRight;
+                        }
+                        else
+                        {
+                            sample = testSignal;
+                            sampleRight = sample;
+                        }
+                    }
 
                     if (filterPtr != nullptr)
                     {
@@ -6537,7 +6857,29 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                             v.perVoiceDriveActive
                                 ? v.clapDriveSmooth.getNextValue()
                                 : driveG;
-                        if (!v.filterNeedsCoeffs)
+
+                        if (stereo)
+                        {
+                            float filteredLeft = 0.0f;
+                            float filteredRight = 0.0f;
+                            filterStereoVoice(v, sample, sampleRight,
+                                              voiceDriveG,
+                                              filteredLeft, filteredRight);
+
+                            if (!std::isfinite(filteredLeft)
+                                || !std::isfinite(filteredRight))
+                            {
+                                resetFilter(v);
+                                v.filterNeedsCoeffs = true;
+                                filteredLeft = 0.0f;
+                                filteredRight = 0.0f;
+                            }
+
+                            const float makeup = voiceMakeupFor(vi);
+                            sample = filteredLeft * makeup;
+                            sampleRight = filteredRight * makeup;
+                        }
+                        else if (!v.filterNeedsCoeffs)
                         {
                             const auto runFilter =
                                 [&filterPtr, &v, voiceDriveG] (float x) -> float
@@ -6564,15 +6906,18 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                             }
 
                             sample = filtered * voiceMakeupFor(vi);
+                            sampleRight = sample;
                         }
                         else
                         {
                             sample = 0.0f;
+                            sampleRight = 0.0f;
                         }
                     }
 
-                    processVoicePost(vi, sample, scopeSample, env, offset, i,
-                                     l, r, paraInput);
+                    processVoicePost(vi, sample, sampleRight, stereo,
+                                     scopeSample, env, offset, i,
+                                     l, r, paraInput, paraInputRight);
                 }
             }
             else
@@ -6621,7 +6966,17 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     }
                 }
 
-                float sample = readResampled(v);
+                const bool stereo = voiceInternalStereo[(size_t)vi];
+                float sample = 0.0f;
+                float sampleRight = 0.0f;
+
+                if (stereo)
+                    readResampledStereo(v, sample, sampleRight);
+                else
+                {
+                    sample = readResampled(v);
+                    sampleRight = sample;
+                }
 
                 const float effectiveLevel = voiceNoiseLevel[(size_t)vi];
 
@@ -6649,21 +7004,59 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                     // The noise is part of the voice signal, so it passes
                     // through the filter and amp ADSRs like the oscillator.
-                    sample += noiseOut * effectiveLevel * 0.5f;
+                    const float noise = noiseOut * effectiveLevel * 0.5f;
+
+                    if (stereo)
+                    {
+                        const float panLeft = paraphonic
+                                                  ? kMonoPanGain
+                                                  : voicePanLeft[(size_t)vi];
+                        const float panRight = paraphonic
+                                                   ? kMonoPanGain
+                                                   : voicePanRight[(size_t)vi];
+                        sample += noise * panLeft;
+                        sampleRight += noise * panRight;
+                    }
+                    else
+                    {
+                        sample += noise;
+                        sampleRight = sample;
+                    }
                 }
 
                 voiceEnv[(size_t)vi] = env;
-                voiceScopePre[(size_t)vi] = sample;
+                voiceScopePre[(size_t)vi] = stereo
+                    ? kMonoPanGain * (sample + sampleRight)
+                    : sample;
                 voiceDriveG[(size_t)vi] =
                     v.perVoiceDriveActive
                         ? v.clapDriveSmooth.getNextValue()
                         : driveG;
 
                 if (testSine)
-                    sample = testSignal;
+                {
+                    if (stereo)
+                    {
+                        const float panLeft = paraphonic
+                                                  ? kMonoPanGain
+                                                  : voicePanLeft[(size_t)vi];
+                        const float panRight = paraphonic
+                                                   ? kMonoPanGain
+                                                   : voicePanRight[(size_t)vi];
+                        sample = testSignal * panLeft;
+                        sampleRight = testSignal * panRight;
+                    }
+                    else
+                    {
+                        sample = testSignal;
+                        sampleRight = sample;
+                    }
+                }
 
                 voiceFilterInput[(size_t)vi] = sample;
+                voiceFilterInputR[(size_t)vi] = sampleRight;
                 voiceFilteredSample[(size_t)vi] = sample;
+                voiceFilteredSampleR[(size_t)vi] = sampleRight;
                 voiceReady[(size_t)vi] = true;
             }
 
@@ -6792,8 +7185,30 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                     auto& v = voices[vi];
                     float sample = voiceFilterInput[(size_t)vi];
+                    float sampleRight = voiceFilterInputR[(size_t)vi];
 
-                    if (!v.filterNeedsCoeffs)
+                    if (voiceInternalStereo[(size_t)vi])
+                    {
+                        float filteredLeft = 0.0f;
+                        float filteredRight = 0.0f;
+                        filterStereoVoice(v, sample, sampleRight,
+                                          voiceDriveG[(size_t)vi],
+                                          filteredLeft, filteredRight);
+
+                        if (!std::isfinite(filteredLeft)
+                            || !std::isfinite(filteredRight))
+                        {
+                            resetFilter(v);
+                            v.filterNeedsCoeffs = true;
+                            filteredLeft = 0.0f;
+                            filteredRight = 0.0f;
+                        }
+
+                        const float makeup = voiceMakeupFor(vi);
+                        sample = filteredLeft * makeup;
+                        sampleRight = filteredRight * makeup;
+                    }
+                    else if (!v.filterNeedsCoeffs)
                     {
                         const float voiceDrive = voiceDriveG[(size_t)vi];
                         const auto runFilter =
@@ -6821,13 +7236,16 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         }
 
                         sample = filtered * voiceMakeupFor(vi);
+                        sampleRight = sample;
                     }
                     else
                     {
                         sample = 0.0f;
+                        sampleRight = 0.0f;
                     }
 
                     voiceFilteredSample[(size_t)vi] = sample;
+                    voiceFilteredSampleR[(size_t)vi] = sampleRight;
                 }
             }
 
@@ -6839,66 +7257,140 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 if (!voiceReady[(size_t)vi])
                     continue;
 
+                const bool stereo = voiceInternalStereo[(size_t)vi];
                 processVoicePost(vi, voiceFilteredSample[(size_t)vi],
+                                 voiceFilteredSampleR[(size_t)vi], stereo,
                                  voiceScopePre[(size_t)vi],
                                  voiceEnv[(size_t)vi], offset, i, l, r,
-                                 paraInput);
+                                 paraInput, paraInputRight);
             }
             }
 
             if (paraphonic)
             {
-                float filtered = paraInput;
-
-                if (filterPtr != nullptr)
+                if (paraphonicStereoActive)
                 {
-                    if (paraFilterReady)
-                    {
-                        const auto runParaFilter = [this, &filterPtr, driveG] (float x) -> float
-                        {
-                            const __m128 y =
-                                filterPtr(&paraFilterState, _mm_set1_ps(x * driveG));
-                            alignas(16) float filteredValues[4];
-                            _mm_store_ps(filteredValues, y);
-                            return filteredValues[0];
-                        };
+                    float filteredLeft = paraInput;
+                    float filteredRight = paraInputRight;
 
-                        if (filterOversamplingActive)
+                    if (filterPtr != nullptr)
+                    {
+                        if (paraFilterReady)
                         {
-                            float even = 0.0f, odd = 0.0f;
-                            paraFilterOversampler.up(paraInput, even, odd);
-                            filtered = paraFilterOversampler.down(
-                                runParaFilter(even), runParaFilter(odd));
+                            const auto runParaFilterState =
+                                [this, &filterPtr, driveG](
+                                    sst::filters::QuadFilterUnitState& state,
+                                    float x) -> float
+                            {
+                                const __m128 y =
+                                    filterPtr(&state, _mm_set1_ps(x * driveG));
+                                alignas(16) float filteredValues[4];
+                                _mm_store_ps(filteredValues, y);
+                                return filteredValues[0];
+                            };
+
+                            if (filterOversamplingActive)
+                            {
+                                float evenL = 0.0f, oddL = 0.0f;
+                                float evenR = 0.0f, oddR = 0.0f;
+                                paraFilterOversampler.up(paraInput, evenL, oddL);
+                                paraFilterOversamplerR.up(paraInputRight,
+                                                          evenR, oddR);
+                                filteredLeft = paraFilterOversampler.down(
+                                    runParaFilterState(paraFilterState, evenL),
+                                    runParaFilterState(paraFilterState, oddL));
+                                filteredRight = paraFilterOversamplerR.down(
+                                    runParaFilterState(paraFilterStateR, evenR),
+                                    runParaFilterState(paraFilterStateR, oddR));
+                            }
+                            else
+                            {
+                                filteredLeft = runParaFilterState(
+                                    paraFilterState, paraInput);
+                                filteredRight = runParaFilterState(
+                                    paraFilterStateR, paraInputRight);
+                            }
+
+                            filteredLeft *= filterMakeup;
+                            filteredRight *= filterMakeup;
                         }
                         else
                         {
-                            filtered = runParaFilter(paraInput);
+                            filteredLeft = 0.0f;
+                            filteredRight = 0.0f;
                         }
-
-                        filtered *= filterMakeup;
                     }
-                    else
+
+                    if (!std::isfinite(filteredLeft)
+                        || !std::isfinite(filteredRight))
                     {
+                        resetParaphonicFilter();
+                        filteredLeft = 0.0f;
+                        filteredRight = 0.0f;
+                    }
+
+                    if (scopeLfoMode == 0 && scopeVoiceIndex >= 0)
+                    {
+                        pushScopeSample(scopePost ? filteredLeft : paraInput);
+                    }
+
+                    l = filteredLeft;
+                    r = filteredRight;
+                }
+                else
+                {
+                    float filtered = paraInput;
+
+                    if (filterPtr != nullptr)
+                    {
+                        if (paraFilterReady)
+                        {
+                            const auto runParaFilter = [this, &filterPtr, driveG] (float x) -> float
+                            {
+                                const __m128 y =
+                                    filterPtr(&paraFilterState, _mm_set1_ps(x * driveG));
+                                alignas(16) float filteredValues[4];
+                                _mm_store_ps(filteredValues, y);
+                                return filteredValues[0];
+                            };
+
+                            if (filterOversamplingActive)
+                            {
+                                float even = 0.0f, odd = 0.0f;
+                                paraFilterOversampler.up(paraInput, even, odd);
+                                filtered = paraFilterOversampler.down(
+                                    runParaFilter(even), runParaFilter(odd));
+                            }
+                            else
+                            {
+                                filtered = runParaFilter(paraInput);
+                            }
+
+                            filtered *= filterMakeup;
+                        }
+                        else
+                        {
+                            filtered = 0.0f;
+                        }
+                    }
+
+                    // NaN/Inf guard: reset the shared filter if it runs away.
+                    if (!std::isfinite(filtered))
+                    {
+                        resetParaphonicFilter();
                         filtered = 0.0f;
                     }
-                }
 
-                // NaN/Inf guard: reset the shared filter if it runs away.
-                if (!std::isfinite(filtered))
-                {
-                    resetParaphonicFilter();
-                    filtered = 0.0f;
-                }
+                    if (scopeLfoMode == 0 && scopeVoiceIndex >= 0)
+                    {
+                        pushScopeSample(scopePost ? filtered : paraInput);
+                    }
 
-                if (scopeLfoMode == 0 && scopeVoiceIndex >= 0)
-                {
-                    pushScopeSample(scopePost ? filtered : paraInput);
+                    // Paraphonic is mono, but uses the same equal-power centre
+                    // gain as a centred poly voice.
+                    l = filtered * kMonoPanGain;
+                    r = filtered * kMonoPanGain;
                 }
-
-                // Paraphonic is mono, but uses the same equal-power centre
-                // gain as a centred poly voice.
-                l = filtered * kMonoPanGain;
-                r = filtered * kMonoPanGain;
             }
 
             const float fade = presetFadeSmooth.getNextValue();
@@ -7580,8 +8072,16 @@ juce::ValueTree MacroSixAudioProcessor::prepareState(const juce::ValueTree& stat
             {
                 juce::ValueTree child("PARAM");
                 child.setProperty("id", withId->paramID, nullptr);
-                child.setProperty("value",
-                                  ranged->convertFrom0to1(ranged->getDefaultValue()), nullptr);
+
+                // States and presets from before the Stereo/M-S switch were
+                // made with independent Mid/Side dynamics. Keep their sound
+                // by defaulting a missing compMode to M/S (1), while fresh
+                // states use the Stereo default from the parameter layout.
+                const float defaultValue =
+                    withId->paramID == "compMode"
+                        ? 1.0f
+                        : ranged->convertFrom0to1(ranged->getDefaultValue());
+                child.setProperty("value", defaultValue, nullptr);
                 merged.appendChild(child, nullptr);
             }
         }

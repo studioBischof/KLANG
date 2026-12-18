@@ -29,6 +29,7 @@
 #include "plaits/dsp/engine/swarm_engine.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace plaits {
 
@@ -68,6 +69,44 @@ void SwarmEngine::Render(
   fill(&out[0], &out[size], 0.0f);
   fill(&aux[0], &aux[size], 0.0f);
   
+  if (parameters.internal_stereo) {
+    // Independent swarm voices: render each saw voice into a scratch buffer
+    // and pan/detune it into out (left) and aux (right). The sine layer (the
+    // old aux output) is not part of KLANG's mono output and is not used here.
+    const float n = (kNumSwarmVoices - 1) * 0.5f;
+    float voice_buffer[kMaxBlockSize];
+    float scratch[kMaxBlockSize];
+    for (int i = 0; i < kNumSwarmVoices; ++i) {
+      const float rank = (static_cast<float>(i) - n) / n;
+      fill(&voice_buffer[0], &voice_buffer[size], 0.0f);
+      fill(&scratch[0], &scratch[size], 0.0f);
+      swarm_voice_[i].Render(
+          f0,
+          density,
+          burst_mode,
+          start_burst,
+          spread,
+          size_ratio,
+          parameters.internal_detune_cents,
+          voice_buffer,
+          scratch,
+          size);
+      size_ratio *= 0.97f;
+
+      float pan = parameters.pan_center
+                  + rank * parameters.internal_pan_spread;
+      CONSTRAIN(pan, -1.0f, 1.0f);
+      const float gain_left = sqrtf(0.5f * (1.0f - pan));
+      const float gain_right = sqrtf(0.5f * (1.0f + pan));
+
+      for (size_t j = 0; j < size; ++j) {
+        out[j] += voice_buffer[j] * gain_left;
+        aux[j] += voice_buffer[j] * gain_right;
+      }
+    }
+    return;
+  }
+
   for (int i = 0; i < kNumSwarmVoices; ++i) {
     swarm_voice_[i].Render(
         f0,
@@ -76,6 +115,7 @@ void SwarmEngine::Render(
         start_burst,
         spread,
         size_ratio,
+        parameters.internal_detune_cents,
         out,
         aux,
         size);

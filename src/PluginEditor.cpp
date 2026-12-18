@@ -1726,7 +1726,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         processor.apvts,
         [this] { return processor.peekOutputPeak(); },
         [this] { return processor.getCompressorSoloMode(); },
-        [this](int mode) { processor.setCompressorSoloMode(mode); });
+        [this](int mode) { processor.setCompressorSoloMode(mode); },
+        [this] { return processor.getCompressorMonoMonitoring() ? 1 : 0; },
+        [this](int on) { processor.setCompressorMonoMonitoring(on != 0); });
     masterFxOverlay->onClose = [this]
     {
         processor.apvts.state.setProperty("masterFxOpen", false, nullptr);
@@ -4784,6 +4786,23 @@ void MacroSixEditor::timerCallback()
             const int unisonCount = (int)processor.apvts
                                         .getRawParameterValue("unison")->load();
             unison->setCentreValueDimmed(unisonCount > voices);
+
+            // Multi-source models stack internal sources inside every unison
+            // voice: show the effective source count (unison x internal).
+            const int internal = modelcatalog::internalSourceCount(model);
+            const int effectiveUnison = juce::jmin(unisonCount, voices);
+            juce::String caption = "UNISON";
+
+            if (internal > 1)
+                caption = "UNISON " + juce::String(effectiveUnison) + "x"
+                          + juce::String(internal) + "="
+                          + juce::String(effectiveUnison * internal);
+
+            if (caption != lastUnisonCaption)
+            {
+                lastUnisonCaption = caption;
+                unison->setTitleText(caption);
+            }
         }
 
     updateHistoryButtons();

@@ -289,6 +289,7 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
 
     compMid.prepare(sampleRate);
     compSide.prepare(sampleRate);
+    compStereo.prepare(sampleRate);
     wasCompEnabled = false;
 
     compMakeupMidSmooth.reset(sampleRate, 0.02);
@@ -302,6 +303,15 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     const int initialSolo = compSoloMode.load(std::memory_order_relaxed);
     compSoloMidSmooth.setCurrentAndTargetValue(initialSolo == 1 ? 1.0f : 0.0f);
     compSoloSideSmooth.setCurrentAndTargetValue(initialSolo == 2 ? 1.0f : 0.0f);
+
+    compModeSmooth.reset(sampleRate, 0.02);
+    const bool initialMsMode =
+        juce::jlimit(0, 1, juce::roundToInt(readParam(apvts, "compMode", 0.0f)))
+        == 1;
+    compModeSmooth.setCurrentAndTargetValue(initialMsMode ? 1.0f : 0.0f);
+    compMonoSmooth.reset(sampleRate, 0.02);
+    compMonoSmooth.setCurrentAndTargetValue(
+        compMonoMonitoring.load(std::memory_order_relaxed) ? 1.0f : 0.0f);
 
     compEnableSmooth.reset(sampleRate, 0.02);
     const bool compActive = readBool(apvts, "compEnabled", true)
@@ -361,6 +371,7 @@ void MasterFxChain::reset()
     convolution.reset();
     compMid.reset();
     compSide.reset();
+    compStereo.reset();
 
     idleSilentSamples = 0;
     idleBypassActive = false;
@@ -433,6 +444,15 @@ void MasterFxChain::reset()
     const int resetSolo = compSoloMode.load(std::memory_order_relaxed);
     compSoloMidSmooth.setCurrentAndTargetValue(resetSolo == 1 ? 1.0f : 0.0f);
     compSoloSideSmooth.setCurrentAndTargetValue(resetSolo == 2 ? 1.0f : 0.0f);
+    compModeSmooth.reset(currentSampleRate, 0.02);
+    compModeSmooth.setCurrentAndTargetValue(
+        juce::jlimit(0, 1, juce::roundToInt(readParam(apvts, "compMode", 0.0f)))
+                == 1
+            ? 1.0f
+            : 0.0f);
+    compMonoSmooth.reset(currentSampleRate, 0.02);
+    compMonoSmooth.setCurrentAndTargetValue(
+        compMonoMonitoring.load(std::memory_order_relaxed) ? 1.0f : 0.0f);
     compEnableSmooth.reset(currentSampleRate, 0.02);
     compEnableSmooth.setCurrentAndTargetValue(
         readBool(apvts, "compEnabled", true)
@@ -866,13 +886,19 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
 
     // Parameters are updated even while bypassed so the detector stays warm
     // and the next enable does not jump.
-    compMid.setParameters(
-        juce::jlimit(-30.0f, 0.0f, readParam(apvts, "compThrMid", -15.9f)),
-        juce::jlimit(1.0f, 10.0f, readParam(apvts, "compRatioMid", 5.1f)),
-        juce::jlimit(1.0f, 100.0f, readParam(apvts, "compAttackMid", 20.8f)),
-        juce::jlimit(10.0f, 1000.0f,
-                     readParam(apvts, "compReleaseMid", 601.0f)));
+    const float thrMid =
+        juce::jlimit(-30.0f, 0.0f, readParam(apvts, "compThrMid", -15.9f));
+    const float ratioMid =
+        juce::jlimit(1.0f, 10.0f, readParam(apvts, "compRatioMid", 5.1f));
+    const float attackMid =
+        juce::jlimit(1.0f, 100.0f, readParam(apvts, "compAttackMid", 20.8f));
+    const float releaseMid = juce::jlimit(
+        10.0f, 1000.0f, readParam(apvts, "compReleaseMid", 601.0f));
 
+    compMid.setParameters(thrMid, ratioMid, attackMid, releaseMid);
+    // Stereo mode uses the left (Mid) control pair as a normal stereo-linked
+    // compressor: one detector, one shared gain.
+    compStereo.setParameters(thrMid, ratioMid, attackMid, releaseMid);
     compSide.setParameters(
         juce::jlimit(-30.0f, 0.0f, readParam(apvts, "compThrSide", -20.3f)),
         juce::jlimit(1.0f, 10.0f, readParam(apvts, "compRatioSide", 3.0f)),
@@ -884,6 +910,7 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     {
         compMid.reset();
         compSide.reset();
+        compStereo.reset();
     }
 
     wasCompEnabled = enabled;
@@ -896,9 +923,22 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     compMakeupMidSmooth.setTargetValue(makeupMidDb);
     compMakeupSideSmooth.setTargetValue(makeupSideDb);
 
+    const int modeIndex =
+        juce::jlimit(0, 1, juce::roundToInt(readParam(apvts, "compMode", 0.0f)));
+    const bool msMode = modeIndex == 1;
+    compModeSmooth.setTargetValue(msMode ? 1.0f : 0.0f);
+
+    const bool monoMonitoring =
+        compMonoMonitoring.load(std::memory_order_relaxed);
+    compMonoSmooth.setTargetValue(monoMonitoring ? 1.0f : 0.0f);
+
+    // Solo monitoring only applies to the M/S path; switching to Stereo
+    // fades it out smoothly.
     const int soloMode = compSoloMode.load(std::memory_order_relaxed);
-    compSoloMidSmooth.setTargetValue(soloMode == 1 ? 1.0f : 0.0f);
-    compSoloSideSmooth.setTargetValue(soloMode == 2 ? 1.0f : 0.0f);
+    compSoloMidSmooth.setTargetValue(
+        msMode && soloMode == 1 ? 1.0f : 0.0f);
+    compSoloSideSmooth.setTargetValue(
+        msMode && soloMode == 2 ? 1.0f : 0.0f);
 
     if (!enabled && compEnableSmooth.getCurrentValue() < 1.0e-4f)
     {
@@ -907,6 +947,8 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
         compMakeupSideSmooth.skip(numSamples);
         compSoloMidSmooth.skip(numSamples);
         compSoloSideSmooth.skip(numSamples);
+        compModeSmooth.skip(numSamples);
+        compMonoSmooth.skip(numSamples);
         return;
     }
 
@@ -934,6 +976,12 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
         soloMidMoving ? 0.0f : compSoloMidSmooth.getNextValue();
     const float soloSideSettled =
         soloSideMoving ? 0.0f : compSoloSideSmooth.getNextValue();
+    const bool modeMoving = compModeSmooth.isSmoothing();
+    const float modeSettled =
+        modeMoving ? 0.0f : compModeSmooth.getNextValue();
+    const bool monoMoving = compMonoSmooth.isSmoothing();
+    const float monoSettled =
+        monoMoving ? 0.0f : compMonoSmooth.getNextValue();
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -941,9 +989,6 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
         const float r = right != nullptr ? right[i] : l;
 
         const float e = compEnableSmooth.getNextValue();
-
-        const float mid = l + r;
-        const float side = l - r;
 
         const float makeupMid = makeupMidMoving
             ? juce::Decibels::decibelsToGain(
@@ -953,6 +998,19 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
             ? juce::Decibels::decibelsToGain(
                   compMakeupSideSmooth.getNextValue())
             : makeupSideSettled;
+
+        // Stereo mode: one linked detector on L/R, one shared gain for both
+        // channels. The stereo width stays constant; only the level moves.
+        const float stereoDetector = juce::jmax(std::abs(l), std::abs(r));
+        const float stereoGain = compStereo.processGain(stereoDetector);
+        const float stereoWetL = l * stereoGain * makeupMid;
+        const float stereoWetR = r * stereoGain * makeupMid;
+        const float stereoL = l + (stereoWetL - l) * e;
+        const float stereoR = r + (stereoWetR - r) * e;
+
+        // M/S mode: independent Mid and Side feedback compressors.
+        const float mid = l + r;
+        const float side = l - r;
 
         const float midP = compMid.process(mid) * makeupMid;
         const float sideP = compSide.process(side) * makeupSide;
@@ -973,8 +1031,8 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
             ? compSoloSideSmooth.getNextValue()
             : soloSideSettled;
 
-        float outL = fullL;
-        float outR = fullR;
+        float msOutL = fullL;
+        float msOutR = fullR;
 
         if (soloMid > 0.0f || soloSide > 0.0f)
         {
@@ -987,10 +1045,29 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
             const float fullGain =
                 juce::jlimit(0.0f, 1.0f, 1.0f - soloMid - soloSide);
 
-            outL = fullL * fullGain + midOnlyL * soloMid
-                   + sideOnlyL * soloSide;
-            outR = fullR * fullGain + midOnlyL * soloMid
-                   + sideOnlyR * soloSide;
+            msOutL = fullL * fullGain + midOnlyL * soloMid
+                     + sideOnlyL * soloSide;
+            msOutR = fullR * fullGain + midOnlyL * soloMid
+                     + sideOnlyR * soloSide;
+        }
+
+        const float modeMix = modeMoving
+            ? compModeSmooth.getNextValue()
+            : modeSettled;
+        float outL = stereoL + (msOutL - stereoL) * modeMix;
+        float outR = stereoR + (msOutR - stereoR) * modeMix;
+
+        // Mono check: fold the compressor stage output to mono for
+        // compatibility monitoring. Runtime-only, smoothed to avoid clicks.
+        const float monoMix = monoMoving
+            ? compMonoSmooth.getNextValue()
+            : monoSettled;
+
+        if (monoMix > 0.0f)
+        {
+            const float mono = (outL + outR) * 0.5f;
+            outL += (mono - outL) * monoMix;
+            outR += (mono - outR) * monoMix;
         }
 
         left[i] = std::isfinite(outL) ? outL : 0.0f;
@@ -1889,11 +1966,11 @@ void MasterFxChain::Compressor::setParameters(float newThresholdDb,
                                   / sampleRate));
 }
 
-float MasterFxChain::Compressor::process(float x) noexcept
+float MasterFxChain::Compressor::processGain(float detectorSample) noexcept
 {
     // Feedback detector: always look at the signal as it will be after this
     // gain, i.e. at the previously compressed output.
-    const float detectorInput = x * feedbackGain;
+    const float detectorInput = detectorSample * feedbackGain;
 
     // 2-pole high-pass in front of the detector.
     lp1 += hpfCoeff * (detectorInput - lp1);
@@ -1941,7 +2018,12 @@ float MasterFxChain::Compressor::process(float x) noexcept
     // Gain directly from the ballistic envelope; the same value is fed back
     // into the detector of the next sample.
     feedbackGain = gain;
-    return x * gain;
+    return gain;
+}
+
+float MasterFxChain::Compressor::process(float x) noexcept
+{
+    return x * processGain(x);
 }
 
 //==============================================================================

@@ -95,6 +95,39 @@ int firstOf(OscFamily family) noexcept
     return family == OscFamily::Plaits ? plaitsBase : 0;
 }
 
+int internalSourceCount(int index) noexcept
+{
+    const int clamped = clampIndex(index);
+
+    if (clamped >= plaitsBase)
+    {
+        switch (clamped - plaitsBase)
+        {
+        case 6:  // Chords: four chord notes
+            return 4;
+        case 8:  // Swarm: eight independent saw voices
+            return 8;
+        default:
+            return 1;
+        }
+    }
+
+    switch (clamped)
+    {
+    case 4:   // uuuu: two detuned buzz oscillators
+        return 2;
+    case 9:   // //x3
+    case 10:  // -_x3
+    case 11:  // /\x3
+    case 12:  // SIx3
+        return 3;
+    case 40:  // WTx4: four paraphonic wavetable voices
+        return 4;
+    default:
+        return 1;
+    }
+}
+
 const char* familyName(OscFamily family) noexcept
 {
     return family == OscFamily::Plaits ? "Plaits" : "Braids";

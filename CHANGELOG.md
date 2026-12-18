@@ -4,6 +4,15 @@
 
 ### Features
 
+- **Compressor Stereo / M/S modes:** the Master FX Chain compressor now has a
+  vertical **Stereo / M/S** toggle between the MID and SIDE columns. Stereo
+  (new default) runs one linked L/R detector with one shared gain for both
+  channels - a normal stereo compressor with stable stereo width - and greys
+  out the Side controls and M/S Solo buttons. M/S keeps the independent
+  Mid/Side dynamics for creative width processing. A new runtime-only **Mono**
+  button below Link folds the compressor output to mono for compatibility
+  checks. Existing presets without the new `compMode` parameter load as M/S so
+  they keep their sound; `Init.xml` now sets Stereo.
 - **Compressor Mid/Side Link:** a new **Link** button between the MID and
   SIDE columns of the Master FX Chain compressor couples the two control
   pairs (threshold, ratio, attack, release, makeup) for local editing.
@@ -11,8 +20,10 @@
   the current offset; range limits stop both knobs together so the offset
   stays intact up to the edge. Link is UI-only: enabling it changes no
   parameter values, host automation and preset loads stay per-parameter, and
-  the state is runtime-only (not stored in presets). The Master FX overlay
-  grew from 920 to 984 px to place the button centred between the halves.
+  the state is runtime-only (not stored in presets). Its tooltip now clarifies
+  that it links controls only, not the audio detectors, and the button is
+  available in M/S mode only. The Master FX overlay
+  grew from 920 to 984 px to place the centre controls between the halves.
 - **Consistent Master FX button style:** all Master FX overlay buttons now
   signal their active state with an underline instead of an inverted fill
   (Mid Solo / Side Solo no longer fill with accent), and button labels use

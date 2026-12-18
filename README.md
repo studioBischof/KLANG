@@ -34,9 +34,9 @@ data is never overwritten.
   `noiseTilt`).
 - **Master FX chain:** convolution IR with five selectable early-reflection /
   room presets (Small Tiled, Small Wooden, Studio A, Studio B, Studio C;
-  pre-delay, low cut, mix), mid/side compressor (separate mid/side threshold,
-  ratio,
-  attack, release and makeup), and a tape stage (drive, saturation, bias,
+  pre-delay, low cut, mix), compressor with Stereo (linked detector) and M/S
+  modes (separate Mid/Side threshold, ratio, attack, release and makeup; knob
+  Link and Mono check), and a tape stage (drive, saturation, bias,
   in/out gain, wow/flutter with
   sync, IPS 15/30). Dedicated overlay, per-stage toggles in the title bar and
   a master bypass.

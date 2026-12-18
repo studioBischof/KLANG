@@ -56,6 +56,10 @@ struct EngineParameters {
   float morph;
   float harmonics;
   float accent;
+  float internal_detune_cents = 0.0f;
+  float internal_pan_spread = 0.0f;
+  float pan_center = 0.0f;
+  bool internal_stereo = false;
 };
 
 struct PostProcessingSettings {

@@ -29,6 +29,8 @@
 #include "braids/macro_oscillator.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstring>
 
 #include "stmlib/utils/dsp.h"
 
@@ -45,6 +47,175 @@ void MacroOscillator::Render(
     size_t size) {
   RenderFn fn = fn_table_[shape_];
   (this->*fn)(sync, buffer, size);
+}
+
+extern const int16_t intervals[65];
+
+namespace {
+inline float internalDetuneUnits(float rank, float cents) {
+  // Braids pitch unit: 128 units per semitone. The spread parameter is the
+  // total detune across ranks -1..+1 (rank 1 = +cents/2).
+  return rank * cents * 0.64f;
+}
+
+inline int16_t clampToInt16(float value) {
+  const long rounded = std::lround(value);
+  return (int16_t) (rounded < -32768 ? -32768
+                                     : (rounded > 32767 ? 32767 : rounded));
+}
+
+inline void stereoPanGains(float rank, float spread, float center,
+                           float* left, float* right) {
+  if (spread <= 0.0f) {
+    // No internal stereo spread: emit the raw mono sum. The synth voice
+    // applies the outer pan after its filter (legacy mono path).
+    *left = 1.0f;
+    *right = 1.0f;
+    return;
+  }
+
+  float pan = center + rank * spread;
+  pan = pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
+  *left = std::sqrt(0.5f * (1.0f - pan));
+  *right = std::sqrt(0.5f * (1.0f + pan));
+}
+}  // namespace
+
+void MacroOscillator::RenderStereo(
+    const uint8_t* sync,
+    int16_t* left,
+    int16_t* right,
+    size_t size) {
+  switch (shape_) {
+    case MACRO_OSC_SHAPE_TRIPLE_SAW:
+    case MACRO_OSC_SHAPE_TRIPLE_SQUARE:
+    case MACRO_OSC_SHAPE_TRIPLE_TRIANGLE:
+    case MACRO_OSC_SHAPE_TRIPLE_SINE:
+      RenderTripleStereo(sync, left, right, size);
+      return;
+
+    case MACRO_OSC_SHAPE_BUZZ:
+      RenderBuzzStereo(sync, left, right, size);
+      return;
+
+    case MACRO_OSC_SHAPE_WAVE_PARAPHONIC:
+      digital_oscillator_.set_parameters(parameter_[0], parameter_[1]);
+      digital_oscillator_.set_pitch(pitch_);
+      digital_oscillator_.set_shape(
+          static_cast<DigitalOscillatorShape>(
+              shape_ - MACRO_OSC_SHAPE_TRIPLE_RING_MOD));
+      digital_oscillator_.RenderStereo(sync, left, right, size);
+      return;
+
+    default:
+      Render(sync, left, size);
+      std::memcpy(right, left, size * sizeof(int16_t));
+      return;
+  }
+}
+
+void MacroOscillator::RenderTripleStereo(
+    const uint8_t* sync,
+    int16_t* left,
+    int16_t* right,
+    size_t size) {
+  AnalogOscillatorShape base_shape;
+  switch (shape_) {
+    case MACRO_OSC_SHAPE_TRIPLE_SAW:
+      base_shape = OSC_SHAPE_SAW;
+      break;
+    case MACRO_OSC_SHAPE_TRIPLE_TRIANGLE:
+      base_shape = OSC_SHAPE_TRIANGLE;
+      break;
+    case MACRO_OSC_SHAPE_TRIPLE_SQUARE:
+      base_shape = OSC_SHAPE_SQUARE;
+      break;
+    default:
+      base_shape = OSC_SHAPE_SINE;
+      break;
+  }
+
+  analog_oscillator_[0].set_parameter(0);
+  analog_oscillator_[1].set_parameter(0);
+  analog_oscillator_[2].set_parameter(0);
+
+  for (size_t i = 0; i < 3; ++i)
+    analog_oscillator_[i].set_shape(base_shape);
+
+  analog_oscillator_[0].set_pitch((int16_t) (pitch_ + internalDetuneUnits(
+      -1.0f, internal_detune_cents_)));
+  for (size_t i = 0; i < 2; ++i) {
+    int16_t detune_1 = intervals[parameter_[i] >> 9];
+    int16_t detune_2 = intervals[((parameter_[i] >> 8) + 1) >> 1];
+    uint16_t xfade = parameter_[i] << 8;
+    int16_t detune = detune_1 + ((detune_2 - detune_1) * xfade >> 16);
+    const float rank = i == 0 ? 0.0f : 1.0f;
+    analog_oscillator_[i + 1].set_pitch((int16_t) (
+        pitch_ + detune + internalDetuneUnits(rank,
+                                               internal_detune_cents_)));
+  }
+
+  float accLeft[24] = {};
+  float accRight[24] = {};
+  if (size > 24)
+    size = 24;
+
+  for (size_t i = 0; i < 3; ++i) {
+    analog_oscillator_[i].Render(sync, temp_buffer_, NULL, size);
+    const float rank = (float) i - 1.0f;
+    float gainLeft, gainRight;
+    stereoPanGains(rank, internal_pan_spread_, pan_center_,
+                   &gainLeft, &gainRight);
+    for (size_t j = 0; j < size; ++j) {
+      const float term = (float) ((int32_t) temp_buffer_[j] * 21 >> 6);
+      accLeft[j] += term * gainLeft;
+      accRight[j] += term * gainRight;
+    }
+  }
+
+  for (size_t j = 0; j < size; ++j) {
+    left[j] = clampToInt16(accLeft[j]);
+    right[j] = clampToInt16(accRight[j]);
+  }
+}
+
+void MacroOscillator::RenderBuzzStereo(
+    const uint8_t* sync,
+    int16_t* left,
+    int16_t* right,
+    size_t size) {
+  analog_oscillator_[0].set_parameter(parameter_[0]);
+  analog_oscillator_[0].set_shape(OSC_SHAPE_BUZZ);
+  analog_oscillator_[0].set_pitch((int16_t) (
+      pitch_ + internalDetuneUnits(-1.0f, internal_detune_cents_)));
+
+  analog_oscillator_[1].set_parameter(parameter_[0]);
+  analog_oscillator_[1].set_shape(OSC_SHAPE_BUZZ);
+  analog_oscillator_[1].set_pitch((int16_t) (
+      pitch_ + (parameter_[1] >> 8)
+      + internalDetuneUnits(1.0f, internal_detune_cents_)));
+
+  int16_t first[24] = {};
+  int16_t second[24] = {};
+  if (size > 24)
+    size = 24;
+  analog_oscillator_[0].Render(sync, first, NULL, size);
+  analog_oscillator_[1].Render(sync, second, NULL, size);
+
+  float leftGain0, rightGain0, leftGain1, rightGain1;
+  stereoPanGains(-1.0f, internal_pan_spread_, pan_center_,
+                 &leftGain0, &rightGain0);
+  stereoPanGains(1.0f, internal_pan_spread_, pan_center_,
+                 &leftGain1, &rightGain1);
+
+  for (size_t j = 0; j < size; ++j) {
+    const int32_t firstTerm = first[j] >> 1;
+    const int32_t secondTerm = second[j] >> 1;
+    left[j] = clampToInt16((float) firstTerm * leftGain0
+                           + (float) secondTerm * leftGain1);
+    right[j] = clampToInt16((float) firstTerm * rightGain0
+                            + (float) secondTerm * rightGain1);
+  }
 }
 
 void MacroOscillator::RenderCSaw(

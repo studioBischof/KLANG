@@ -38,6 +38,18 @@ public:
         return compSoloMode.load(std::memory_order_relaxed);
     }
 
+    // Temporary mono monitoring for the compressor output: folds the stage
+    // output to mono so mono compatibility can be checked in place. Runtime-
+    // only; not stored in presets or host state.
+    void setCompressorMonoMonitoring(bool enabled) noexcept
+    {
+        compMonoMonitoring.store(enabled, std::memory_order_relaxed);
+    }
+    bool getCompressorMonoMonitoring() const noexcept
+    {
+        return compMonoMonitoring.load(std::memory_order_relaxed);
+    }
+
     // Host transport tempo, used by the synced wow/flutter rates. Values
     // outside the musical range are clamped.
     void setHostTempo(double bpm) { hostBpm = juce::jlimit(20.0, 300.0, bpm); }
@@ -112,6 +124,11 @@ private:
         // Feedback topology: the detector looks at the previously compressed
         // signal, which makes the response program dependent.
         float process(float x) noexcept;
+
+        // Shared-gain helper for stereo-linked mode: takes the detector
+        // sample (typically max(|L|, |R|)), updates the envelope and returns
+        // the gain without multiplying the audio signal.
+        float processGain(float detectorSample) noexcept;
 
         double sampleRate = 48000.0;
         float attackCoeff = 0.0f;
@@ -194,7 +211,10 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compMakeupSideSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compSoloMidSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compSoloSideSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compModeSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compMonoSmooth;
     std::atomic<int> compSoloMode { 0 };
+    std::atomic<bool> compMonoMonitoring { false };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compEnableSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tapeDriveSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tapeSatSmooth;
@@ -312,5 +332,8 @@ private:
 
     Compressor compMid;
     Compressor compSide;
+    // Stereo-mode compressor state: one L/R-linked detector and one shared
+    // gain for both channels.
+    Compressor compStereo;
     bool wasCompEnabled = false;
 };

@@ -76,6 +76,15 @@ class MacroOscillator {
     parameter_[0] = parameter_1;
     parameter_[1] = parameter_2;
   }
+
+  inline void set_internal_spread(float detune_cents, float pan_spread,
+                                  float pan_center) {
+    internal_detune_cents_ = detune_cents;
+    internal_pan_spread_ = pan_spread;
+    pan_center_ = pan_center;
+    digital_oscillator_.set_internal_spread(detune_cents, pan_spread,
+                                            pan_center);
+  }
   
   inline void Strike() {
     analog_oscillator_[0].Reset();
@@ -85,6 +94,10 @@ class MacroOscillator {
   }
   
   void Render(const uint8_t* sync_buffer, int16_t* buffer, size_t size);
+  // Stereo render for models with independent internal sources (triple
+  // oscillators, BUZZ, WTx4). Other shapes duplicate the mono render.
+  void RenderStereo(const uint8_t* sync_buffer, int16_t* left,
+                    int16_t* right, size_t size);
   
  private:
   void RenderCSaw(const uint8_t*, int16_t*, size_t);
@@ -97,6 +110,8 @@ class MacroOscillator {
   void RenderDigital(const uint8_t*, int16_t*, size_t);
   void RenderSawComb(const uint8_t*, int16_t*, size_t);
   void RenderTriple(const uint8_t*, int16_t*, size_t);
+  void RenderTripleStereo(const uint8_t*, int16_t*, int16_t*, size_t);
+  void RenderBuzzStereo(const uint8_t*, int16_t*, int16_t*, size_t);
   void ConfigureTriple(AnalogOscillatorShape shape);
 
   int16_t parameter_[2];
@@ -105,6 +120,9 @@ class MacroOscillator {
   uint8_t sync_buffer_[24];
   int16_t temp_buffer_[24];
   int32_t lp_state_;
+  float internal_detune_cents_ = 0.0f;
+  float internal_pan_spread_ = 0.0f;
+  float pan_center_ = 0.0f;
   
   AnalogOscillator analog_oscillator_[3];
   DigitalOscillator digital_oscillator_;

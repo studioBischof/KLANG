@@ -29,7 +29,9 @@
 #include "braids/digital_oscillator.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "stmlib/utils/dsp.h"
 #include "stmlib/utils/random.h"
@@ -1751,6 +1753,141 @@ static const uint16_t chords[17][3] = {
   { 4, 4 + 12 SEMI, 12 SEMI },
   { 4, 4 + 12 SEMI, 12 SEMI },
 };
+
+void DigitalOscillator::RenderStereo(
+    const uint8_t* sync,
+    int16_t* left,
+    int16_t* right,
+    size_t size) {
+  if (shape_ != OSC_SHAPE_WAVE_PARAPHONIC) {
+    Render(sync, left, size);
+    std::memcpy(right, left, size * sizeof(int16_t));
+    return;
+  }
+
+  phase_increment_ = ComputePhaseIncrement(pitch_);
+  delay_ = ComputeDelay(pitch_);
+  if (pitch_ > kHighestNote) {
+    pitch_ = kHighestNote;
+  } else if (pitch_ < 0) {
+    pitch_ = 0;
+  }
+  if (shape_ != previous_shape_) {
+    Init();
+    previous_shape_ = shape_;
+    init_ = true;
+  }
+
+  RenderWaveParaphonicStereo(sync, left, right, size);
+}
+
+void DigitalOscillator::RenderWaveParaphonicStereo(
+    const uint8_t* sync,
+    int16_t* left,
+    int16_t* right,
+    size_t size) {
+  if (strike_) {
+    for (size_t i = 0; i < 4; ++i) {
+      state_.saw.phase[i] = Random::GetWord();
+    }
+    strike_ = false;
+  }
+
+  uint32_t phase_0 = state_.saw.phase[0];
+  uint32_t phase_1 = state_.saw.phase[1];
+  uint32_t phase_2 = state_.saw.phase[2];
+  uint32_t phase_3 = state_.saw.phase[3];
+
+  uint16_t chord_integral = parameter_[1] >> 11;
+  uint16_t chord_fractional = parameter_[1] << 5;
+  if (chord_fractional < 30720) {
+    chord_fractional = 0;
+  } else if (chord_fractional >= 34816) {
+    chord_fractional = 65535;
+  } else {
+    chord_fractional = (chord_fractional - 30720) * 16;
+  }
+
+  static const float kVoiceRanks[4] = {
+      -1.0f, -1.0f / 3.0f, 1.0f / 3.0f, 1.0f
+  };
+  uint32_t increments[4];
+  float gainsLeft[4];
+  float gainsRight[4];
+
+  for (size_t voice = 0; voice < 4; ++voice) {
+    int16_t detune = 0;
+    if (voice > 0) {
+      uint16_t detune_1 = chords[chord_integral][voice - 1];
+      uint16_t detune_2 = chords[chord_integral + 1][voice - 1];
+      detune = (int16_t) (detune_1
+                          + ((detune_2 - detune_1) * chord_fractional >> 16));
+    }
+    const float extra =
+        kVoiceRanks[voice] * internal_detune_cents_ * 0.64f;
+    const int16_t pitch =
+        (int16_t) (pitch_ + detune + (int16_t) std::lround(extra));
+    increments[voice] = ComputePhaseIncrement(pitch);
+
+    float pan = pan_center_ + kVoiceRanks[voice] * internal_pan_spread_;
+    pan = pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
+    if (internal_pan_spread_ <= 0.0f) {
+      gainsLeft[voice] = 1.0f;
+      gainsRight[voice] = 1.0f;
+    } else {
+      gainsLeft[voice] = std::sqrt(0.5f * (1.0f - pan));
+      gainsRight[voice] = std::sqrt(0.5f * (1.0f + pan));
+    }
+  }
+
+  const uint8_t* wave_1 =
+      wt_waves + mini_wave_line[parameter_[0] >> 10] * 129;
+  const uint8_t* wave_2 =
+      wt_waves + mini_wave_line[(parameter_[0] >> 10) + 1] * 129;
+  uint16_t wave_xfade = parameter_[0] << 6;
+
+  auto clamp16 = [](float value) -> int16_t {
+    const long rounded = std::lround(value * 0.25f);
+    return (int16_t) (rounded < -32768 ? -32768
+                                       : (rounded > 32767 ? 32767 : rounded));
+  };
+
+  while (size >= 2) {
+    for (size_t pass = 0; pass < 2; ++pass) {
+      phase_0 += increments[0];
+      phase_1 += increments[1];
+      phase_2 += increments[2];
+      phase_3 += increments[3];
+
+      const int32_t s0 = Crossfade(wave_1, wave_2, phase_0 >> 1,
+                                   wave_xfade);
+      const int32_t s1 = Crossfade(wave_1, wave_2, phase_1 >> 1,
+                                   wave_xfade);
+      const int32_t s2 = Crossfade(wave_1, wave_2, phase_2 >> 1,
+                                   wave_xfade);
+      const int32_t s3 = Crossfade(wave_1, wave_2, phase_3 >> 1,
+                                   wave_xfade);
+
+      const float leftValue =
+          (float) s0 * gainsLeft[0] + (float) s1 * gainsLeft[1]
+          + (float) s2 * gainsLeft[2] + (float) s3 * gainsLeft[3];
+      const float rightValue =
+          (float) s0 * gainsRight[0] + (float) s1 * gainsRight[1]
+          + (float) s2 * gainsRight[2] + (float) s3 * gainsRight[3];
+
+      left[pass] = clamp16(leftValue);
+      right[pass] = clamp16(rightValue);
+    }
+    left += 2;
+    right += 2;
+    size -= 2;
+  }
+
+  state_.saw.phase[0] = phase_0;
+  state_.saw.phase[1] = phase_1;
+  state_.saw.phase[2] = phase_2;
+  state_.saw.phase[3] = phase_3;
+}
 
 void DigitalOscillator::RenderWaveParaphonic(
     const uint8_t* sync,

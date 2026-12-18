@@ -51,6 +51,11 @@ int familyIndex(int index) noexcept;
 // Global parameter index for a model of one engine.
 int globalIndex(OscFamily family, int familyModel) noexcept;
 
+// Number of independent internal sources for models that spread them over
+// Pan Spread / Detune (Braids //x3/-_x3/\/\x3/SIx3, uuuu, WTx4; Plaits
+// Chords, Swarm). 1 for every other model.
+int internalSourceCount(int index) noexcept;
+
 int firstOf(OscFamily family) noexcept;
 
 const char* familyName(OscFamily family) noexcept;

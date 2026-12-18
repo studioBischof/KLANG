@@ -472,4 +472,5 @@ private:
     void installFactoryTutorials();
 
     int lastModel = -1;
+    juce::String lastUnisonCaption;
 };

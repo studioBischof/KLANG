@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstring>
 
 #include "engines/OscillatorEngine.h"
 #include "plaits/dsp/voice.h"
@@ -54,7 +55,53 @@ public:
         }
     }
 
+    bool hasInternalStereoSources() const noexcept override
+    {
+        // Plaits models whose internal sources are independent until the
+        // linear final mix: Chords (4) and Swarm (8).
+        return model == 6 || model == 8;
+    }
+
     void renderBlock(float* out) override
+    {
+        renderFrames();
+
+        int16_t raw[kBlock];
+
+        for (int i = 0; i < kBlock; ++i)
+            raw[i] = frames[i].out;
+
+        convertInt16BlockToFloat(raw, out);
+        applyModelGain(out, nullptr);
+    }
+
+    void renderBlockStereo(float* outLeft, float* outRight) override
+    {
+        if (! hasInternalStereoSources())
+        {
+            renderBlock(outLeft);
+            std::memcpy(outRight, outLeft, sizeof(float) * kBlock);
+            return;
+        }
+
+        renderFrames();
+
+        int16_t rawLeft[kBlock];
+        int16_t rawRight[kBlock];
+
+        for (int i = 0; i < kBlock; ++i)
+        {
+            rawLeft[i] = frames[i].out;
+            rawRight[i] = frames[i].aux;
+        }
+
+        convertInt16BlockToFloat(rawLeft, outLeft);
+        convertInt16BlockToFloat(rawRight, outRight);
+        applyModelGain(outLeft, outRight);
+    }
+
+private:
+    void renderFrames()
     {
         // Engine registry order in the vendored Plaits voice:
         //   8 = VirtualAnalog, 9 = Waveshaping, 10 = FM, 11 = Grain,
@@ -75,6 +122,13 @@ public:
         patch.engine = kEngineBase + model;
         patch.decay = clamp01(parameters.decay);
         patch.lpg_colour = clamp01(parameters.lpgColour);
+        patch.internal_detune_cents =
+            juce::jlimit(0.0f, 100.0f, parameters.internalDetuneCents);
+        patch.internal_pan_spread =
+            clamp01(parameters.internalPanSpread);
+        patch.pan_center = clampBipolar(parameters.panCenter);
+        patch.internal_stereo =
+            hasInternalStereoSources() && patch.internal_pan_spread > 1.0e-6f;
 
         float trigger = parameters.gate ? 1.0f : 0.0f;
 
@@ -103,34 +157,39 @@ public:
         modulations.level_patched = percussive;
 
         osc.Render(patch, modulations, frames, kBlock);
+    }
 
-        int16_t raw[kBlock];
-
-        for (int i = 0; i < kBlock; ++i)
-            raw[i] = frames[i].out;
-
-        convertInt16BlockToFloat(raw, out);
-
+    void applyModelGain(float* out, float* outRight)
+    {
         // Per-model trim: lift models whose base level sits below the Braids
         // family. Ramp across the block so a model switch cannot step.
         const float gainStart = modelGainCurrent;
         if (gainStart == modelGainTarget)
         {
             for (int i = 0; i < kBlock; ++i)
+            {
                 out[i] *= gainStart;
+
+                if (outRight != nullptr)
+                    outRight[i] *= gainStart;
+            }
         }
         else
         {
             const float step = (modelGainTarget - gainStart) / (float) kBlock;
 
             for (int i = 0; i < kBlock; ++i)
-                out[i] *= gainStart + step * (float) (i + 1);
+            {
+                const float gain = gainStart + step * (float) (i + 1);
+                out[i] *= gain;
+
+                if (outRight != nullptr)
+                    outRight[i] *= gain;
+            }
 
             modelGainCurrent = modelGainTarget;
         }
     }
-
-private:
     // Model order matches modelcatalog::plaitsCount / plaitsModelInfo():
     // Classic VA, Waveshaping, 2-Op FM, Formant, Harmonic, Wavetable, Chords,
     // Speech, Swarm, Noise, Particle, String, Modal, Bass Drum, Snare, Hi-Hat.

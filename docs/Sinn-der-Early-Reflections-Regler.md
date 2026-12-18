@@ -8,7 +8,7 @@ KLANG zusammen: was das **Pre-Delay** klanglich bringt und wann der
 
 Die ER sitzt in der festen Kette:
 
-**Amp → Early Reflections → M/S-Compressor → Tape → Master**
+**Amp → Early Reflections → Kompressor (Stereo / M/S) → Tape → Master**
 
 ---
 
@@ -50,7 +50,10 @@ hinten / Raum ist größer“. Deshalb gilt: **großer offener Raum (Studio A)
 eher 20–35 ms, intime/enge Räume (Studio C, Small Wooden, Small Tiled) eher
 10–25 ms**; für Glue/Substanz (Studio B) 15–20 ms.
 
-**3. Wie es mit dem M/S-Kompressor zusammenwirkt**
+**3. Wie es mit dem Kompressor (Stereo / M/S) zusammenwirkt**
+Die folgenden Side-/Makeup-Details gelten für den M/S-Modus; im
+Stereo-Modus regelt ein gemeinsamer L/R-Gain beide Kanäle.
+
 Das Pre-Delay legt fest, *wann* die Reflexionen beim Kompressor-Detektor
 ankommen:
 

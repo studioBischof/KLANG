@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "ui/ExplanationTooltip.h"
 #include "ui/PolyWidgets.h"
 
 namespace polyui
@@ -88,11 +89,15 @@ public:
     MasterFxOverlay(juce::AudioProcessorValueTreeState& state,
                     std::function<float()> peakSource,
                     std::function<int()> soloSource = {},
-                    std::function<void(int)> soloSink = {})
-        : meter(std::move(peakSource))
+                    std::function<void(int)> soloSink = {},
+                    std::function<int()> monoSource = {},
+                    std::function<void(int)> monoSink = {})
+        : hoverTips(*this), meter(std::move(peakSource))
     {
         compSoloSource = std::move(soloSource);
         onCompSoloChanged = std::move(soloSink);
+        compMonoSource = std::move(monoSource);
+        onCompMonoChanged = std::move(monoSink);
 
         addAndMakeVisible(panel);
         panel.setDarkenedFloor(true);
@@ -279,13 +284,30 @@ public:
         compSoloMid.onClick = [this] { toggleCompSolo(1); };
         compSoloSide.onClick = [this] { toggleCompSolo(2); };
 
+        // Stereo / M/S mode toggle: two stacked segments in the centre gap
+        // between the MID and SIDE columns. Stereo uses one linked detector;
+        // M/S enables the independent Mid/Side dynamics.
+        auto setupModeButton = [this](MacroSixPushButton& button, int mode)
+        {
+            button.setDrawsBox(false);
+            button.setCalmText(true);
+            button.setClickingTogglesState(false);
+            panel.addAndMakeVisible(button);
+            button.onClick = [this, mode]
+            {
+                if (compModeAttachment != nullptr)
+                    compModeAttachment->setValueAsCompleteGesture((float) mode);
+            };
+        };
+        setupModeButton(compModeStereo, 0);
+        setupModeButton(compModeMs, 1);
+
         // UI-only Link between the Mid and Side control pairs. Dragging either
         // knob moves its partner by the same delta while preserving the
         // current offset; enabling it never changes a parameter value, and
-        // host automation stays per-parameter. Runtime-only (not stored in
-        // presets), like the Solo monitoring buttons.
-        compLinkButton.setTooltip(
-            "Link Mid and Side controls (dragging one knob moves its pair)");
+        // host automation stays per-parameter. It is only a control link, not
+        // a dynamics link, and is available in M/S mode only. Runtime-only
+        // (not stored in presets), like the Solo monitoring buttons.
         compLinkButton.setCalmText(true);
         compLinkButton.setDrawsBox(true);
         compLinkButton.setClickingTogglesState(true);
@@ -296,6 +318,30 @@ public:
             panel.repaint();
         };
         setupCompLink(state);
+
+        // Mono check under Link: runtime-only monitoring that folds the
+        // compressor stage output to mono.
+        panel.addAndMakeVisible(compMonoButton);
+        compMonoButton.onClick = [this] { toggleCompMono(); };
+
+        hoverTips.addAnchor(
+            &compLinkButton,
+            "Knob link only: dragging one Mid/Side control moves its partner; "
+            "the audio detectors stay independent.");
+        hoverTips.addAnchor(
+            &compModeStereo,
+            "Stereo mode: one linked detector and shared gain for the whole "
+            "stereo signal (normal stereo compressor).");
+        hoverTips.addAnchor(
+            &compModeMs,
+            "M/S mode: independent Mid and Side dynamics for creative width "
+            "processing.");
+        hoverTips.addAnchor(
+            &compMonoButton,
+            "Mono check: fold the compressor output to mono (monitoring only, "
+            "not saved).");
+
+        setupCompMode(state);
 
         tapeDrive = addKnob(state, "tapeDrive", "Drive");
         tapeSaturation = addKnob(state, "tapeSaturation", "Saturation");
@@ -361,6 +407,8 @@ public:
         lastFlutterSync = flutterSyncToggle.getToggleState();
         lastCompSoloMode = compSoloSource ? compSoloSource() : 0;
         updateCompSoloButtons();
+        lastCompMono = compMonoSource ? compMonoSource() : 0;
+        updateCompMonoButton();
         startTimerHz(30);
         updateSyncVisibility();
     }
@@ -490,12 +538,19 @@ public:
         frameComp.setBounds(pad + 296, pad + 114, 636, 174);
         frameTape.setBounds(pad, pad + 312, 572, 188);
 
-        // LINK sits centred between the MID and SIDE groups, on the upper
-        // (Makeup) row: 56 x 24 in the 84 px gap, keeping 14 px to each side.
-        constexpr int compLinkWidth = 56;
-        constexpr int compLinkHeight = 24;
-        compLinkButton.setBounds(pad + 586, pad + 175,
-                                 compLinkWidth, compLinkHeight);
+        // Centre column between MID and SIDE (84 px gap): a vertical
+        // Stereo / M/S toggle, then Link, then Mono. Mono shares the exact
+        // row and height of the Mid Solo button (row C, y=235..263).
+        constexpr int compCentreX = 586;
+        constexpr int compCentreWidth = 56;
+        compModeStereo.setBounds(pad + compCentreX, pad + 149,
+                                 compCentreWidth, 22);
+        compModeMs.setBounds(pad + compCentreX, pad + 171,
+                             compCentreWidth, 22);
+        compLinkButton.setBounds(pad + compCentreX, pad + 201,
+                                 compCentreWidth, 24);
+        compMonoButton.setBounds(pad + compCentreX, pad + 235,
+                                 compCentreWidth, 28);
 
         compMidCaption.setBounds(pad + 306, pad + 138, 276, 14);
         compSideCaption.setBounds(pad + 666, pad + 138, 276, 14);
@@ -626,6 +681,15 @@ private:
         drawChevron((float)(pad + 225.5));
         drawChevron((float)(pad + 337.5));
 
+        // Stereo / M/S mode box in the compressor centre gap.
+        const juce::Rectangle<int> compModeBox(pad + 586, pad + 149, 56, 44);
+        g.setColour(background);
+        g.fillRect(compModeBox);
+        g.setColour(outline);
+        g.drawRect(compModeBox, 1);
+        g.drawHorizontalLine(pad + 171, (float)(pad + 586),
+                             (float)(pad + 642));
+
         if (ipsAvailable)
         {
             const juce::Rectangle<int> box(pad + 364, pad + 344, 100, 24);
@@ -669,6 +733,14 @@ private:
             lastCompSoloMode = soloMode;
             updateCompSoloButtons();
         }
+
+        const int monoMode = compMonoSource ? compMonoSource() : lastCompMono;
+
+        if (monoMode != lastCompMono)
+        {
+            lastCompMono = monoMode;
+            updateCompMonoButton();
+        }
     }
 
     void toggleCompSolo(int mode)
@@ -690,6 +762,116 @@ private:
                                    juce::dontSendNotification);
         compSoloSide.setToggleState(lastCompSoloMode == 2,
                                     juce::dontSendNotification);
+    }
+
+    void toggleCompMono()
+    {
+        const int current = compMonoSource ? compMonoSource() : lastCompMono;
+        const int next = current == 0 ? 1 : 0;
+        lastCompMono = next;
+
+        if (onCompMonoChanged != nullptr)
+            onCompMonoChanged(next);
+
+        updateCompMonoButton();
+    }
+
+    void updateCompMonoButton()
+    {
+        compMonoButton.setToggleState(lastCompMono != 0,
+                                      juce::dontSendNotification);
+    }
+
+    static void setCompKnobEnabled(MacroSixKnob* knob, bool shouldEnable)
+    {
+        if (knob != nullptr)
+            knob->setControlEnabled(shouldEnable);
+    }
+
+    void updateCompModeLabels(bool msMode)
+    {
+        compMidCaption.setText(msMode ? "MID" : "STEREO",
+                               juce::dontSendNotification);
+
+        auto setTitle = [msMode](MacroSixKnob* knob, const char* midText,
+                                 const char* stereoText)
+        {
+            if (knob != nullptr)
+                knob->setTitleText(msMode ? midText : stereoText);
+        };
+
+        setTitle(compThrMid, "Mid Thresh", "Thresh");
+        setTitle(compRatioMid, "Mid Ratio", "Ratio");
+        setTitle(compAttackMid, "Mid Attack", "Attack");
+        setTitle(compReleaseMid, "Mid Release", "Release");
+        setTitle(compMakeupMid, "Mid Makeup", "Makeup");
+    }
+
+    void applyCompMode(int mode)
+    {
+        currentCompMode = juce::jlimit(0, 1, mode);
+        const bool msMode = currentCompMode == 1;
+
+        compModeStereo.setToggleState(! msMode, juce::dontSendNotification);
+        compModeMs.setToggleState(msMode, juce::dontSendNotification);
+
+        // Stereo mode uses the first control pair and greys out the Side
+        // controls, the Side caption and the M/S-only monitoring buttons.
+        setCompKnobEnabled(compThrSide, msMode);
+        setCompKnobEnabled(compRatioSide, msMode);
+        setCompKnobEnabled(compAttackSide, msMode);
+        setCompKnobEnabled(compReleaseSide, msMode);
+        setCompKnobEnabled(compMakeupSide, msMode);
+        compSideCaption.setAlpha(msMode ? 1.0f : 0.35f);
+        compSoloMid.setEnabled(msMode);
+        compSoloMid.setAlpha(msMode ? 1.0f : 0.35f);
+        compSoloSide.setEnabled(msMode);
+        compSoloSide.setAlpha(msMode ? 1.0f : 0.35f);
+
+        compLinkButton.setEnabled(msMode);
+        compLinkButton.setAlpha(msMode ? 1.0f : 0.35f);
+
+        if (! msMode)
+        {
+            compLinkButton.setToggleState(false, juce::dontSendNotification);
+            compLinkEnabled = false;
+
+            if (lastCompSoloMode != 0)
+            {
+                lastCompSoloMode = 0;
+
+                if (onCompSoloChanged != nullptr)
+                    onCompSoloChanged(0);
+
+                updateCompSoloButtons();
+            }
+        }
+
+        updateCompModeLabels(msMode);
+        panel.repaint();
+    }
+
+    void setupCompMode(juce::AudioProcessorValueTreeState& state)
+    {
+        auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(
+            state.getParameter("compMode"));
+
+        if (ranged == nullptr)
+        {
+            compModeStereo.setVisible(false);
+            compModeMs.setVisible(false);
+            applyCompMode(0);
+            return;
+        }
+
+        compModeAttachment = std::make_unique<juce::ParameterAttachment>(
+            *ranged,
+            [this](float value)
+            {
+                applyCompMode(juce::roundToInt(value));
+            },
+            state.undoManager);
+        compModeAttachment->sendInitialUpdate();
     }
 
     void updateSyncVisibility()
@@ -930,6 +1112,7 @@ private:
         frame.toBack();
     }
 
+    HoverExplanationTipController hoverTips;
     PolyOverlayPanel panel;
     PolyLevelMeter meter;
 
@@ -956,9 +1139,14 @@ private:
     MacroSixPushButton irToggle{ "Er" };
     MacroSixPushButton compToggle{ "Comp" };
     MacroSixPushButton tapeToggle{ "Tape" };
+    MacroSixPushButton compModeStereo{ "Stereo" };
+    MacroSixPushButton compModeMs{ "M/S" };
     MacroSixPushButton compLinkButton{ "Link" };
     CompSoloButton compSoloMid{ "Mid Solo" };
     CompSoloButton compSoloSide{ "Side Solo" };
+    CompSoloButton compMonoButton{ "Mono" };
+    std::unique_ptr<juce::ParameterAttachment> compModeAttachment;
+    int currentCompMode = 0;
     ModSlotSwitch chainMasterSwitch;
     MacroSixPushButton wowSyncToggle{ "Sync" };
     MacroSixPushButton flutterSyncToggle{ "Sync" };
@@ -1018,8 +1206,11 @@ private:
     bool lastFlutterSync = false;
     bool lastMasterFxOn = true;
     int lastCompSoloMode = 0;
+    int lastCompMono = 0;
     std::function<int()> compSoloSource;
     std::function<void(int)> onCompSoloChanged;
+    std::function<int()> compMonoSource;
+    std::function<void(int)> onCompMonoChanged;
     juce::Rectangle<int> visiblePanelBounds;
 
     FlashTextButton closeButton;

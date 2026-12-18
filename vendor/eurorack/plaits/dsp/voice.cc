@@ -167,6 +167,10 @@ void Voice::Render(
   
   p.harmonics = patch.harmonics + modulations.harmonics;
   CONSTRAIN(p.harmonics, 0.0f, 1.0f);
+  p.internal_detune_cents = patch.internal_detune_cents;
+  p.internal_pan_spread = patch.internal_pan_spread;
+  p.pan_center = patch.pan_center;
+  p.internal_stereo = patch.internal_stereo;
 
   float internal_envelope_amplitude = 1.0f;
   float internal_envelope_amplitude_timbre = 1.0f;
@@ -257,8 +261,10 @@ void Voice::Render(
       size,
       2);
 
+  const float aux_gain = patch.internal_stereo ? pp_s.out_gain
+                                               : pp_s.aux_gain;
   aux_post_processor_.Process(
-      pp_s.aux_gain,
+      aux_gain,
       lpg_bypass,
       lpg_envelope_.gain(),
       lpg_envelope_.frequency(),

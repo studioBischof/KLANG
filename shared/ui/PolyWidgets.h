@@ -627,6 +627,18 @@ public:
         slider.repaint();
     }
 
+    // Greys the whole control out and stops mouse interaction, including the
+    // inner slider. Used by mode-dependent controls (e.g. Side controls in
+    // Stereo compressor mode).
+    void setControlEnabled(bool shouldEnable)
+    {
+        setEnabled(shouldEnable);
+        setInterceptsMouseClicks(shouldEnable, shouldEnable);
+        setAlpha(shouldEnable ? 1.0f : 0.35f);
+        slider.setEnabled(shouldEnable);
+        slider.setInterceptsMouseClicks(shouldEnable, false);
+    }
+
     // Slower fine drag with Shift / right mouse button (1.0 = normal speed).
     void setFineDragFactor(double factor)
     {

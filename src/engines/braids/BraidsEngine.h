@@ -30,6 +30,7 @@ public:
         lastTimbre = -1.0f;
         lastColor = -1.0f;
         applyShape();
+        osc.set_internal_spread(0.0f, 0.0f, 0.0f);
     }
 
     void setModel(int familyModel) override
@@ -48,6 +49,9 @@ public:
     void setParameters(const OscParameters& next) override
     {
         parameters = next;
+        osc.set_internal_spread(clampRange(parameters.internalDetuneCents, 0.0f, 100.0f),
+                                clampRange(parameters.internalPanSpread, 0.0f, 1.0f),
+                                clampRange(parameters.panCenter, -1.0f, 1.0f));
 
         const int pitch = (int) std::lround(
             std::fmax(0.0f, std::fmin(16383.0f, parameters.pitchSemis * 128.0f)));
@@ -89,16 +93,52 @@ public:
             osc.Strike();
     }
 
+    bool hasInternalStereoSources() const noexcept override
+    {
+        switch (shape)
+        {
+        case braids::MACRO_OSC_SHAPE_TRIPLE_SAW:
+        case braids::MACRO_OSC_SHAPE_TRIPLE_SQUARE:
+        case braids::MACRO_OSC_SHAPE_TRIPLE_TRIANGLE:
+        case braids::MACRO_OSC_SHAPE_TRIPLE_SINE:
+        case braids::MACRO_OSC_SHAPE_BUZZ:
+        case braids::MACRO_OSC_SHAPE_WAVE_PARAPHONIC:
+            return true;
+        default:
+            return false;
+        }
+    }
+
     void renderBlock(float* out) override
     {
         osc.Render(syncBuffer, braidsBuffer, kBlock);
         convertInt16BlockToFloat(braidsBuffer, out);
     }
 
+    void renderBlockStereo(float* outLeft, float* outRight) override
+    {
+        if (! hasInternalStereoSources())
+        {
+            renderBlock(outLeft);
+            std::memcpy(outRight, outLeft, sizeof(float) * kBlock);
+            return;
+        }
+
+        osc.RenderStereo(syncBuffer, braidsBufferLeft, braidsBufferRight,
+                         kBlock);
+        convertInt16BlockToFloat(braidsBufferLeft, outLeft);
+        convertInt16BlockToFloat(braidsBufferRight, outRight);
+    }
+
 private:
     static float clamp01(float value) noexcept
     {
         return value < 0.0f ? 0.0f : (value > 1.0f ? 1.0f : value);
+    }
+
+    static float clampRange(float value, float lo, float hi) noexcept
+    {
+        return value < lo ? lo : (value > hi ? hi : value);
     }
 
     void applyShape()
@@ -108,6 +148,8 @@ private:
 
     braids::MacroOscillator osc;
     int16_t braidsBuffer[kBlock] {};
+    int16_t braidsBufferLeft[kBlock] {};
+    int16_t braidsBufferRight[kBlock] {};
     uint8_t syncBuffer[kBlock] {};
 
     int shape = 0;

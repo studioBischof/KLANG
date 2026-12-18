@@ -2,6 +2,8 @@
 
 #include <emmintrin.h>
 
+#include <cstring>
+
 #include "core/ModelCatalog.h"
 
 // Final values for one render block. The processor resolves envelopes, LFOs
@@ -23,6 +25,10 @@ struct OscParameters
     float fmAmount = 0.0f;          // -1..1 FM attenuverter
     float timbreAmount = 0.0f;      // -1..1 timbre attenuverter
     float morphAmount = 0.0f;       // -1..1 morph attenuverter
+    // Internal multi-voice spread (supported Braids/Plaits models only).
+    float internalDetuneCents = 0.0f;
+    float internalPanSpread = 0.0f;
+    float panCenter = 0.0f;         // synth-voice pan applied inside the engine
 };
 
 enum class OscTrigger
@@ -74,4 +80,19 @@ public:
 
     // Renders exactly blockSize() samples at sampleRate() into out, -1..1.
     virtual void renderBlock(float* out) = 0;
+
+    // True when the current model has independent internal sources that are
+    // spread across stereo by the engine (Pan Spread / Detune on those
+    // sources) and therefore needs renderBlockStereo().
+    virtual bool hasInternalStereoSources() const noexcept { return false; }
+
+    // Stereo variant for engines with internal spreadable sources. Mono
+    // engines simply duplicate the mono block.
+    virtual void renderBlockStereo(float* outLeft, float* outRight)
+    {
+        renderBlock(outLeft);
+        if (outRight != nullptr)
+            std::memcpy(outRight, outLeft,
+                        sizeof(float) * (size_t) blockSize());
+    }
 };

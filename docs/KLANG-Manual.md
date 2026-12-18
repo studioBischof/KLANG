@@ -427,7 +427,8 @@ including settings to try.
 
 ### Braids 04 uuuu
 
-> **What:** Two detuned sine-to-comb waveforms.
+> **What:** Two detuned sine-to-comb waveforms. KLANG treats both oscillators
+> as a unison stack.
 >
 > **Effect:** A pair of oscillators that morph from pure sines into a dense
 > Dirac comb. Detune creates slow beating and shimmering, metallic or
@@ -500,7 +501,8 @@ including settings to try.
 
 ### Braids 09 //x3
 
-> **What:** Three detuned sawtooth oscillators.
+> **What:** Three detuned sawtooth oscillators. KLANG treats the three voices
+> as a unison stack.
 >
 > **Effect:** Three saws with independently variable 2nd and 3rd oscillator
 > ratios. Slight detuning gives a thick supersaw-like wash; harmonic ratios
@@ -516,7 +518,8 @@ including settings to try.
 
 ### Braids 10 -_x3
 
-> **What:** Three detuned square oscillators.
+> **What:** Three detuned square oscillators. KLANG treats the three voices
+> as a unison stack.
 >
 > **Effect:** Three square/pulse oscillators with separate ratios for the 2nd
 > and 3rd. Rich in odd harmonics and very responsive to filtering and
@@ -531,7 +534,8 @@ including settings to try.
 
 ### Braids 11 Three Triangle
 
-> **What:** Three detuned triangle oscillators. Mode code `/\x3`.
+> **What:** Three detuned triangle oscillators. Mode code `/\x3`. KLANG treats
+> the three voices as a unison stack.
 >
 > **Effect:** Three triangles with variable 2nd and 3rd ratios. Much softer
 > than the saw/square variants, with gentle upper harmonics and a clear,
@@ -547,7 +551,8 @@ including settings to try.
 
 ### Braids 12 SIx3
 
-> **What:** Three detuned sine oscillators.
+> **What:** Three detuned sine oscillators. KLANG treats the three voices as a
+> unison stack.
 >
 > **Effect:** Pure sine partials with independently variable 2nd and 3rd
 > ratios. Harmonic ratios build organ/additive tones; non-integer ratios
@@ -998,7 +1003,8 @@ including settings to try.
 
 ### Braids 40 WTx4
 
-> **What:** Four-voice paraphonic wavetable chords.
+> **What:** Four-voice paraphonic wavetable chords. KLANG treats the four
+> voices as a unison stack.
 >
 > **Effect:** A four-voice wavetable engine that plays built-in chord
 > structures from a single note. TIMBRE selects the wave and COLOR changes the
@@ -1210,7 +1216,8 @@ including settings to try.
 
 ### Plaits 06 Chords
 
-> **What:** Four-note chords from VA or wavetable oscillators.
+> **What:** Four-note chords from VA or wavetable oscillators. KLANG treats
+> the four chord voices as a unison stack.
 >
 > **Effect:** A chord engine that generates four-note chords from a single
 > played note, using either virtual-analog or wavetable oscillators. Inversion
@@ -1244,7 +1251,8 @@ including settings to try.
 
 ### Plaits 08 Swarm
 
-> **What:** A swarm of eight enveloped sawtooth waves.
+> **What:** A swarm of eight enveloped sawtooth waves. KLANG treats the eight
+> voices as a unison stack.
 >
 > **Effect:** Eight independently enveloped sawtooth waves forming a rich,
 > shifting swarm. Pitch randomization, density and overlap move it from an
@@ -1926,6 +1934,18 @@ HOLD** row control polyphony, unison stacking and pitch transitions.
   a thicker sound; **Detune** spreads the stack in cents, and **Pan Spread**
   distributes the voices across the stereo field. Each stack member is
   levelled down so louder stacks do not simply get louder.
+- **Internal model voices:** some models are built from independent internal
+  sources that are only mixed at the end. For these, **Detune** also spreads
+  the model's own sources in pitch and **Pan Spread** places them around the
+  synth voice's pan position: Braids `//x3`, `-_x3`, `/\x3`, `SIx3` (3
+  sources each), `uuuu` (2), `WTx4` (4); Plaits **Chords** (4 chord notes) and
+  **Swarm** (8 swarm voices). With Pan Spread at `0` the sources stay summed
+  exactly as before. Models whose sound depends on combining the sources
+  (`////`, `RING`, `SYN-`, `SYN/`) are not split. **Unison** counts synth
+  voices per note, not these internal sources: the two multiply (e.g. `SIx3`
+  with Unison `2` plays 6 sources through 2 synth voices; the Unison caption
+  shows `UNISON 2x3=6`). Each synth voice uses one filter in mono; internal
+  Pan Spread adds the second stereo filter lane for that voice.
 - **Voice Phase:** **Free** lets the oscillators keep running between notes,
   so successive notes can start at different phases (organic, warm). **Retrigger**
   fires a fresh start on every note-on for phase-critical tonal models. Braids'
@@ -1984,7 +2004,7 @@ harder, and correct the final level with Master. <a id="master fx chain"></a>
 
 The master FX chain processes the complete voice mix in this order:
 
-**Amp Volume → Early Reflections IR → M/S Compressor → Tape → Master Volume**
+**Amp Volume → Early Reflections IR → Compressor (Stereo / M/S) → Tape → Master Volume**
 
 The **Master FX** switch bypasses the chain; each stage also has its own
 switch (`ER`, `COMP`, `TAPE`). The output meter reads the final post-master
@@ -2079,65 +2099,96 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 >   it for an intimate close-room feeling. The stage is fully skipped when
 >   `IR Mix = 0` or the IR is off.
 
-### M/S Compressor
+### Compressor (Stereo / M/S)
 
-> **What:** Independent mid/side feed-back compressor. Mid is derived from
-> `L + R`, side from `L − R`, both compressed separately and recombined.
-> Each channel has threshold, ratio, attack, release and makeup controls;
-> both share the `COMP` stage switch.
+> **What:** Feed-back compressor with two topologies, selected by the
+> vertical **Stereo / M/S** toggle in the centre gap between the control
+> columns. Both modes share the `COMP` stage switch and the first (left)
+> control pair: Threshold, Ratio, Attack, Release and Makeup.
 >
-> **Solo monitoring:** **Mid Solo** and **Side Solo** below the two Makeup
-> knobs monitor only the Mid (centre, both channels) or Side (difference,
-> anti-phase L/R) channel of the compressor, so one half can be adjusted in
-> isolation. Click the active Solo button again to return to the full
-> Mid + Side view; solo is runtime monitoring and is not stored in presets.
+> **Stereo mode (default):** one stereo-linked detector (`max(|L|, |R|)`) and
+> one shared gain for both channels, i.e. a normal stereo compressor. The
+> stereo image stays stable while the overall level moves; the Side controls
+> and the M/S Solo buttons are greyed out and ignored.
 >
-> **Link:** the **Link** button between the MID and SIDE columns couples the
+> **M/S mode:** independent Mid/Side feed-back compressor. Mid is derived from
+> `L + R`, Side from `L - R`, both compressed separately and recombined. The
+> second (right) control pair becomes active and gives the Side channel its
+> own threshold, ratio, attack, release and makeup. Because the two detectors
+> work independently, the relative Mid/Side balance can move over time: this
+> mode is a creative width effect, not a transparent bus compressor.
+>
+> **Solo monitoring (M/S only):** **Mid Solo** and **Side Solo** below the
+> two Makeup knobs monitor only the Mid (centre, both channels) or Side
+> (difference, anti-phase L/R) channel of the compressor, so one half can be
+> adjusted in isolation. Click the active Solo button again to return to the
+> full Mid + Side view; solo is runtime monitoring and is not stored in
+> presets.
+>
+> **Link (M/S only):** the **Link** button below the mode toggle couples the
 > two control pairs (threshold, ratio, attack, release and makeup) for local
 > editing: dragging either knob moves its partner by the same delta while
-> keeping the current offset. Enabling Link changes no parameter values; host
-> automation stays per-parameter, and Link is runtime-only (not stored in
-> presets).
+> keeping the current offset. It is **only a control link, not a dynamics
+> link**: the Mid and Side detectors and gains stay independent. Enabling
+> Link changes no parameter values; host automation stays per-parameter, and
+> Link is runtime-only (not stored in presets). In Stereo mode the button is
+> greyed out.
 >
-> **Effect:** The mid compressor shapes the centre: body, punch and sustain.
-> The side compressor shapes stereo width and ambience. Because the detector
-> uses the already-compressed signal, the response is program-dependent:
-> transients are hugged rather than hard-clipped, and sustained material
-> drifts into more gain reduction. A 20 Hz highpass keeps sub energy out of
-> the detector.
+> **Mono check:** the **Mono** button below Link folds the compressor stage
+> output to mono so stereo compatibility can be checked directly at the
+> compressor. Mono monitoring is runtime-only (not stored in presets) and
+> works in both modes; Side Solo plus Mono cancels to silence, as expected.
 >
-> **Defaults:** Mid: threshold `-15.9 dB`, ratio `5.1`, attack `20.8 ms`,
-> release `601 ms`, makeup `+1.1 dB`. Side: threshold `-20.3 dB`, ratio
-> `3.0`, attack `15.8 ms`, release `805 ms`, makeup `0 dB`.
+> **Effect:** In Stereo mode the compressor behaves like a normal linked
+> stereo compressor and is suited to gentle glue, density and peak control
+> before the tape stage. In M/S mode the Mid compressor shapes the centre
+> (body, punch, sustain) while the Side compressor shapes width and ambience;
+> more Mid compression / less Side compression opens the image, while more
+> Side compression / less Mid compression focuses the centre and tightens
+> width, with the width potentially changing dynamically. Because the
+> detector uses the already-compressed signal, the response is
+> program-dependent: transients are hugged rather than hard-clipped, and
+> sustained material drifts into more gain reduction. A 20 Hz highpass keeps
+> sub energy out of the detector.
+>
+> **Defaults:** Mode `Stereo`. Shared (left) pair: threshold `-15.9 dB`,
+> ratio `5.1`, attack `20.8 ms`, release `601 ms`, makeup `+1.1 dB`. Side
+> pair (stored for M/S mode): threshold `-20.3 dB`, ratio `3.0`, attack
+> `15.8 ms`, release `805 ms`, makeup `0 dB`. Presets saved before the
+> Stereo/M/S switch open in M/S mode so they keep their original sound.
 >
 > **Beginner walkthrough:** Load the factory preset `Tutorial/1 MasterFX Lab Mono`
 > and follow the step-by-step
 > [Master FX Chain Tutorial](Master-FX-Chain-Tutorial.md) to hear how the
-> Early Reflections, the M/S compressor and Tape shape a mono source. Then
+> Early Reflections, the compressor and Tape shape a mono source. Then
 > load `Tutorial/2 MasterFX Lab Stereo` for the
 > [Stereo Master tutorial](Master-FX-Chain-Tutorial-Stereo.md): ER alone and
 > COMP alone are subtle on an already-stereo sound, but together they open a
 > large room. Dedicated Early Reflections, Compressor and Tape walkthroughs
-> follow in Parts 3-5 of the tutorial series.
+> follow in Parts 3-5 of the tutorial series; the Compressor tutorial covers
+> the Stereo/M/S switch, Link and Mono check.
 >
-> **Use:** Glue and density on the bus, controlling peaks before tape,
-> shaping stereo width: more mid compression / less side compression opens the
-> stereo image; more side compression / less mid compression focuses the
-> centre and tightens width.
+> **Use:** Stereo mode for transparent level control, glue and density before
+> tape with a stable stereo image. M/S mode for deliberate width shaping and
+> movement: more Mid compression / less Side compression opens the stereo
+> image; more Side compression / less Mid compression focuses the centre and
+> tightens width. Check the result with Mono and both Solo buttons.
 >
 > **Details / settings to try:**
-> - **Gentle glue:** Mid ratio `2–3`, threshold just touching peaks, attack
->   `20–40 ms`, release `150–400 ms`, makeup `+1–2 dB`; Side ratio `1.5–2.5`,
->   threshold `4–6 dB` higher than mid.
-> - **Punchy centre:** Mid attack `5–15 ms`, release `80–150 ms`, ratio
->   `4–6`, modest makeup; keep side gentle.
-> - **Wide and open:** Mid threshold lower/higher ratio, side threshold
->   higher/lower ratio and side makeup `+1–3 dB`.
-> - **Mono/focused:** Lower side threshold or raise side ratio, reduce side
->   makeup; the mid channel becomes dominant.
-> - **Lo-fi squash:** High ratio (`6–10`) and low threshold on mid, faster
->   attack, slow release; use makeup to restore level and tape afterward for
->   colour.
+> - **Gentle glue (Stereo):** ratio `2-3`, threshold just touching peaks,
+>   attack `20-40 ms`, release `150-400 ms`, makeup `+1-2 dB`.
+> - **Punchy centre (Stereo):** attack `5-15 ms`, release `80-150 ms`, ratio
+>   `4-6`, modest makeup.
+> - **M/S gentle glue:** Mid ratio `2-3`, threshold just touching peaks,
+>   attack `20-40 ms`, release `150-400 ms`, makeup `+1-2 dB`; Side ratio
+>   `1.5-2.5`, threshold `4-6 dB` higher than mid.
+> - **Wide and open (M/S):** Mid threshold lower/higher ratio, Side threshold
+>   higher/lower ratio and Side makeup `+1-3 dB`; verify in Mono.
+> - **Mono/focused (M/S):** Lower Side threshold or raise Side ratio, reduce
+>   Side makeup; the Mid channel becomes dominant.
+> - **Lo-fi squash (M/S):** High Mid ratio (`6-10`) and low threshold on Mid,
+>   faster attack, slow release; use makeup to restore level and tape
+>   afterward for colour.
 
 ### Tape
 

@@ -29,6 +29,7 @@
 #include "plaits/dsp/engine/chord_engine.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "plaits/resources.h"
 
@@ -130,6 +131,61 @@ void ChordEngine::Render(
   
   const float f0 = NoteToFrequency(parameters.note) * 0.998f;
   const float waveform = max((morph_lp_ - 0.535f) * 2.15f, 0.0f);
+
+  if (parameters.internal_stereo) {
+    // Independent chord voices: render each voice into a mono scratch buffer
+    // and pan/detune it into out (left) and aux (right). The mono out path
+    // before this extension is the same linear sum.
+    float voice_buffer[kMaxBlockSize];
+    for (int note = 0; note < kChordNumVoices; ++note) {
+      float wavetable_amount = 50.0f * (morph_lp_ - fade_point[note]);
+      CONSTRAIN(wavetable_amount, 0.0f, 1.0f);
+
+      float divide_down_amount = 1.0f - wavetable_amount;
+      const float note_f0 = f0 * ratios[note];
+      float divide_down_gain = 4.0f - note_f0 * 32.0f;
+      CONSTRAIN(divide_down_gain, 0.0f, 1.0f);
+      divide_down_amount *= divide_down_gain;
+
+      const float rank = kChordNumVoices > 1
+          ? (static_cast<float>(note) / static_cast<float>(kChordNumVoices - 1)
+             * 2.0f - 1.0f)
+          : 0.0f;
+      const float detuned_f0 = note_f0
+          * SemitonesToRatio(rank * parameters.internal_detune_cents * 0.005f);
+
+      fill(&voice_buffer[0], &voice_buffer[size], 0.0f);
+      if (wavetable_amount) {
+        wavetable_voice_[note].Render(
+            detuned_f0 * 1.004f,
+            note_amplitudes[note] * wavetable_amount,
+            waveform,
+            wavetable,
+            voice_buffer,
+            size);
+      }
+      if (divide_down_amount) {
+        divide_down_voice_[note].Render(
+            detuned_f0,
+            harmonics,
+            note_amplitudes[note] * divide_down_amount,
+            voice_buffer,
+            size);
+      }
+
+      float pan = parameters.pan_center
+                  + rank * parameters.internal_pan_spread;
+      CONSTRAIN(pan, -1.0f, 1.0f);
+      const float gain_left = sqrtf(0.5f * (1.0f - pan));
+      const float gain_right = sqrtf(0.5f * (1.0f + pan));
+
+      for (size_t i = 0; i < size; ++i) {
+        out[i] += voice_buffer[i] * gain_left;
+        aux[i] += voice_buffer[i] * gain_right;
+      }
+    }
+    return;
+  }
   
   for (int note = 0; note < kChordNumVoices; ++note) {
     float wavetable_amount = 50.0f * (morph_lp_ - fade_point[note]);
@@ -137,8 +193,13 @@ void ChordEngine::Render(
 
     float divide_down_amount = 1.0f - wavetable_amount;
     float* destination = (1 << note) & aux_note_mask ? aux : out;
-    
-    const float note_f0 = f0 * ratios[note];
+
+    const float rank = kChordNumVoices > 1
+        ? (static_cast<float>(note)
+           / static_cast<float>(kChordNumVoices - 1) * 2.0f - 1.0f)
+        : 0.0f;
+    const float note_f0 = f0 * ratios[note]
+        * SemitonesToRatio(rank * parameters.internal_detune_cents * 0.005f);
     float divide_down_gain = 4.0f - note_f0 * 32.0f;
     CONSTRAIN(divide_down_gain, 0.0f, 1.0f);
     divide_down_amount *= divide_down_gain;

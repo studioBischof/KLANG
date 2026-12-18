@@ -286,6 +286,17 @@ class DigitalOscillator {
   }
 
   void Render(const uint8_t* sync, int16_t* buffer, size_t size);
+  // Stereo render for the wave-paraphonic model (WTx4); other shapes
+  // duplicate the mono render.
+  void RenderStereo(const uint8_t* sync, int16_t* left, int16_t* right,
+                    size_t size);
+
+  inline void set_internal_spread(float detune_cents, float pan_spread,
+                                  float pan_center) {
+    internal_detune_cents_ = detune_cents;
+    internal_pan_spread_ = pan_spread;
+    pan_center_ = pan_center;
+  }
   
  private:
   void RenderTripleRingMod(const uint8_t*, int16_t*, size_t);
@@ -315,6 +326,8 @@ class DigitalOscillator {
   void RenderWaveMap(const uint8_t*, int16_t*, size_t);
   void RenderWaveLine(const uint8_t*, int16_t*, size_t);
   void RenderWaveParaphonic(const uint8_t*, int16_t*, size_t);
+  void RenderWaveParaphonicStereo(const uint8_t*, int16_t*, int16_t*,
+                                  size_t);
   
   void RenderTwinPeaksNoise(const uint8_t*, int16_t*, size_t);
   void RenderFilteredNoise(const uint8_t*, int16_t*, size_t);
@@ -355,6 +368,9 @@ class DigitalOscillator {
   DigitalOscillatorShape shape_;
   DigitalOscillatorShape previous_shape_;
   DigitalOscillatorState state_;
+  float internal_detune_cents_ = 0.0f;
+  float internal_pan_spread_ = 0.0f;
+  float pan_center_ = 0.0f;
   
   Excitation pulse_[4];
   Svf svf_[3];

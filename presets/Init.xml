@@ -126,6 +126,7 @@
   <PARAM id="ampVolume" value="1.0"/>
   <PARAM id="irEnabled" value="1.0"/>
   <PARAM id="compEnabled" value="1.0"/>
+  <PARAM id="compMode" value="0.0"/>
   <PARAM id="tapeEnabled" value="1.0"/>
   <PARAM id="irMix" value="10.0"/>
   <PARAM id="compThrMid" value="-20.0"/>

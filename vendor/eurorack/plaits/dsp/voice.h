@@ -134,6 +134,12 @@ struct Patch {
   int engine;
   float decay;
   float lpg_colour;
+  // Muse/KLANG extension: internal multi-voice spread on models whose
+  // sources are independent until the linear final mix (Chords, Swarm).
+  float internal_detune_cents = 0.0f;
+  float internal_pan_spread = 0.0f;
+  float pan_center = 0.0f;
+  bool internal_stereo = false;
 };
 
 struct Modulations {

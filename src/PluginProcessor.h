@@ -460,6 +460,16 @@ public:
         return masterFx.getCompressorSoloMode();
     }
 
+    // Runtime-only compressor mono fold-down monitoring.
+    void setCompressorMonoMonitoring(bool enabled)
+    {
+        masterFx.setCompressorMonoMonitoring(enabled);
+    }
+    bool getCompressorMonoMonitoring() const
+    {
+        return masterFx.getCompressorMonoMonitoring();
+    }
+
     juce::UndoManager undoManager;
     juce::AudioProcessorValueTreeState apvts;
 
@@ -503,8 +513,11 @@ private:
 
         sst::filters::FilterCoefficientMaker<> coeffMaker;
         sst::filters::QuadFilterUnitState filterState{};
+        sst::filters::QuadFilterUnitState filterStateR{};
         FilterOversampler filterOversampler;
+        FilterOversampler filterOversamplerR;
         float delayBufferData[4][kFilterDelayLength]{};
+        float delayBufferDataR[4][kFilterDelayLength]{};
 
         bool active = false;
         int note = -1;
@@ -675,9 +688,14 @@ private:
         // Heap-allocated so the 128 KB resampling ring does not bloat the
         // per-voice state that is touched on every sample/chunk.
         std::unique_ptr<float[]> ring;
+        std::unique_ptr<float[]> ringRight;
         int writeIndex = 0;
         int readIndex = 0;
         double frac = 0.0;
+        float internalDetuneCents = 0.0f;
+        float internalPanSpread = 0.0f;
+        float panCenter = 0.0f;
+        bool stereoFilterActive = false;
 
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> velocitySmooth;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> filterNoteSmooth;
@@ -814,7 +832,8 @@ private:
         }
 
         Voice()
-            : ring(std::make_unique<float[]>(kRingSize))
+            : ring(std::make_unique<float[]>(kRingSize)),
+              ringRight(std::make_unique<float[]>(kRingSize))
         {
             braids.reset();
             plaits.reset();
@@ -894,8 +913,11 @@ private:
     int lastVoiceCount = 12;
 
     sst::filters::QuadFilterUnitState paraFilterState{};
+    sst::filters::QuadFilterUnitState paraFilterStateR{};
     FilterOversampler paraFilterOversampler;
+    FilterOversampler paraFilterOversamplerR;
     float paraDelayBufferData[4][kFilterDelayLength]{};
+    float paraDelayBufferDataR[4][kFilterDelayLength]{};
     int lastFilterMode = 0;
     bool paraFilterReady = false;
     bool filterOversamplingActive = false;
@@ -1110,7 +1132,9 @@ private:
     static OscParameters parametersFor(const Voice& v);
     int availableSamples(const Voice& v) const;
     float readResampled(Voice& v);
+    void readResampledStereo(Voice& v, float& left, float& right);
     void resetFilter(Voice& v);
+    void syncRightFilterFromLeft(Voice& v);
     void resetParaphonicFilter();
     void startGlide(Voice& v, int midiNote, int fromNote = -1);
     int lastGlideNote = 60;
