@@ -879,8 +879,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         }
         else
         {
-            noiseTitleSwitch.setPrimaryTextOverride(valueText);
-            noiseTitleSwitch.setSecondaryTextOverride({});
+            // Without AUX OSC the titles are TRIM (left) and NOISE (right),
+            // so the noise value replaces the right-hand title.
+            noiseTitleSwitch.setPrimaryTextOverride({});
+            noiseTitleSwitch.setSecondaryTextOverride(valueText);
             noiseTitleSwitch.setTertiaryTextOverride({});
         }
     };
@@ -917,8 +919,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         }
         else
         {
-            noiseTitleSwitch.setPrimaryTextOverride({});
-            noiseTitleSwitch.setSecondaryTextOverride(valueText);
+            // Without AUX OSC the titles are TRIM (left) and NOISE (right),
+            // so the trim value replaces the left-hand title.
+            noiseTitleSwitch.setPrimaryTextOverride(valueText);
+            noiseTitleSwitch.setSecondaryTextOverride({});
             noiseTitleSwitch.setTertiaryTextOverride({});
         }
     };
@@ -952,8 +956,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                    : index == 1 ? NoiseSliderView::Noise
                                 : NoiseSliderView::Trim;
         else
-            view = index == 0 ? NoiseSliderView::Noise
-                              : NoiseSliderView::Trim;
+            // Two-title row without AUX OSC: TRIM left, NOISE right.
+            view = index == 0 ? NoiseSliderView::Trim
+                              : NoiseSliderView::Noise;
 
         setNoiseSliderView(view, true);
     };
@@ -5559,9 +5564,11 @@ void MacroSixEditor::applyNoiseOscControls()
     }
     else
     {
-        noiseTitleSwitch.setTitles("NOISE", "TRIM");
+        // Without AUX OSC the title row is TRIM at the left edge and
+        // NOISE at the right edge (just before the FILTER caption).
+        noiseTitleSwitch.setTitles("TRIM", "NOISE");
         noiseTitleSwitch.setSingleTitleMode(false);
-        noiseTitleSwitch.setActiveIndex(view == NoiseSliderView::Trim ? 1 : 0);
+        noiseTitleSwitch.setActiveIndex(view == NoiseSliderView::Trim ? 0 : 1);
     }
 
     noiseTitleSwitch.setVisible(true);
