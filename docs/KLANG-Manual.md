@@ -2163,11 +2163,31 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > sustained material drifts into more gain reduction. A 20 Hz highpass keeps
 > sub energy out of the detector.
 >
+> **Not a separation tool:** The compressor shapes dynamics, density, punch
+> and (in M/S mode) stereo width; it does not create separation or clarity
+> between parts or partials. Clarity comes from arrangement, model/filter/EQ
+> choices and avoiding frequency masking. More compression or wider M/S
+> settings can even make the balance less stable or collapse in mono, so do
+> not use the compressor as a substitute for frequency carving or as a
+> "separation" trick.
+>
 > **Defaults:** Mode `Stereo`. Shared (left) pair: threshold `-15.9 dB`,
 > ratio `5.1`, attack `20.8 ms`, release `601 ms`, makeup `+1.1 dB`. Side
 > pair (stored for M/S mode): threshold `-20.3 dB`, ratio `3.0`, attack
 > `15.8 ms`, release `805 ms`, makeup `0 dB`. Presets saved before the
 > Stereo/M/S switch open in M/S mode so they keep their original sound.
+>
+> **Threshold reference / gain staging:** The two modes use different
+> detector references, so equal Threshold values do not produce equal gain
+> reduction. Stereo detects `max(|L|, |R|)` (0 dBFS = full-scale single
+> channel). M/S detects `Mid = L + R` and `Side = L - R` without `/2`; for
+> centred material (`L = R`) the Mid detector is up to `+6 dB` hotter than the
+> Stereo L/R detector (e.g. `L = R = 0.5` gives `Mid = 1.0`), while Side
+> normally sits below Mid for a conventional stereo width. Mid and Side
+> thresholds are therefore not directly comparable either. Switching from
+> Stereo to M/S with unchanged values usually compresses more on the centre;
+> adjust Threshold after switching. The unity encode/decode (`/2` on the
+> merge) prevents an overall level boost.
 >
 > **Beginner walkthrough:** Load the factory preset `Tutorial/1 MasterFX Lab Mono`
 > and follow the step-by-step

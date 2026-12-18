@@ -330,12 +330,17 @@ public:
             "the audio detectors stay independent.");
         hoverTips.addAnchor(
             &compModeStereo,
-            "Stereo mode: one linked detector and shared gain for the whole "
-            "stereo signal (normal stereo compressor).");
+            "Stereo mode: one linked detector (max(|L|, |R|)) and shared gain "
+            "for the whole stereo signal (normal stereo compressor). "
+            "Threshold refers to L/R peaks; centred material sits up to 6 dB "
+            "lower here than at the M/S Mid detector (L + R).");
         hoverTips.addAnchor(
             &compModeMs,
-            "M/S mode: independent Mid and Side dynamics for creative width "
-            "processing.");
+            "M/S mode: independent Mid (L + R) and Side (L - R) dynamics for "
+            "creative width processing. The Mid detector is up to 6 dB hotter "
+            "on centred material than Stereo's L/R detector, so the same "
+            "Threshold value reduces more; Side is not directly comparable "
+            "to Mid either.");
         hoverTips.addAnchor(
             &compMonoButton,
             "Mono check: fold the master FX output to mono (monitoring only, "

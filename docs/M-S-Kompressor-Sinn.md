@@ -70,6 +70,16 @@ Kompressor weggenommen hat.
   Defaults (Stereo/Mid: Thr −15,9 dB, Ratio 5,1, Attack 20,8 ms, Release
   601 ms, Makeup +1,1 dB; Side: Thr −20,3 dB, Ratio 3,0, Attack 15,8 ms,
   Release 805 ms, Makeup 0 dB). Alte Presets ohne `compMode` öffnen in M/S.
+- **Threshold-Referenz:** Gleiche Threshold-Zahlen bedeuten in Stereo und M/S
+  nicht dasselbe. Stereo erkennt `max(|L|, |R|)`; M/S erkennt `Mid = L + R`
+  und `Side = L − R` (ohne `/2`). Bei zentriertem Material (`L = R`) ist der
+  Mid-Detektor bis zu +6 dB heißer als der L/R-Detektor im Stereo-Modus (z. B.
+  `L = R = 0,5` → `Mid = 1,0`). Mid- und Side-Thresholds sind auch
+  untereinander nicht direkt vergleichbar, da Side bei üblicher Breite
+  deutlich leiser ist. Beim Umschalten von Stereo auf M/S mit unveränderten
+  Werten komprimiert die Mitte daher meist stärker — Threshold danach
+  anpassen. Die `/2`-Rekonstruktion verhindert nur einen Gesamtpegel-Boost,
+  nicht die unterschiedliche Detektor-Referenz.
 
 ---
 
@@ -111,7 +121,11 @@ Kompressor weggenommen hat.
 
 **Grenzen:** kein externes Sidechain-Keying (Detektor nutzt das eigene
 Signal), kein EQ im Detektor außer dem festen 20-Hz-Hochpass, kein
-Dry/Wet-Mix.
+Dry/Wet-Mix. Vor allem ist der Kompressor **kein Separation-/Clarity-Werkzeug**:
+Er formt Hüllkurve, Dichte, Punch und Breite, trennt aber keine Stimmen oder
+Partiale. Klarheit entsteht über Arrangement, Modell-/Filter-/EQ-Wahl und das
+Vermeiden von Frequenz-Masking; zu viel Kompression oder extreme M/S-Breite
+kann die Balance sogar unruhiger machen oder im Mono-Folddown dünn klingen.
 
 ---
 
