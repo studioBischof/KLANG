@@ -355,7 +355,11 @@ int main(int argc, char** argv)
         processor->apvts.state.setProperty("settingsOpen", showSettings, nullptr);
 
         auto editor = std::make_unique<MacroSixEditor>(*processor);
-        editor->setSize(1220, 696);
+
+        // Optional render size (argv 11/12) for the landing-page screenshot.
+        const int width = argc > 11 ? std::atoi(argv[11]) : 1220;
+        const int height = argc > 12 ? std::atoi(argv[12]) : 696;
+        editor->setSize(width, height);
         editor->setVisible(true);
 
         const auto image =
