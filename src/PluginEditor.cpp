@@ -856,7 +856,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     noiseKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "noiseLevel", "",
         MacroSixKnobStyle::Horizontal);
-    registerTooltipKey(*noiseKnob, "noiseLevel");
     noiseKnob->setLabelVisible(false);
     noiseKnob->setFullWidthTrack(true);
     noiseKnob->onDragText = [this](const juce::String& valueText)
@@ -881,7 +880,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auxOscKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "auxOscLevel", "",
         MacroSixKnobStyle::Horizontal);
-    registerTooltipKey(*auxOscKnob, "auxOscLevel");
     auxOscKnob->setLabelVisible(false);
     auxOscKnob->setFullWidthTrack(true);
     auxOscKnob->onDragText = [this](const juce::String& valueText)
@@ -903,7 +901,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                                           auxOscSliderMode, nullptr);
         applyNoiseOscControls();
     };
-    registerTooltipKey(noiseTitleSwitch, "auxOscLevel");
     content.addAndMakeVisible(noiseTitleSwitch);
 
     auxOscPercent.setFont(juce::Font(klangfont::options(
@@ -923,7 +920,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     noiseTiltKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "noiseTilt", "", MacroSixKnobStyle::Rotary);
-    registerTooltipKey(*noiseTiltKnob, "noiseTilt");
     noiseTiltKnob->setLabelVisible(false);
     noiseTiltKnob->onDragText = [this](const juce::String& valueText)
     {
@@ -976,55 +972,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         processor.apvts, "bendRange", "Bend Range", MacroSixKnobStyle::Rotary);
     registerTooltipKey(*bendRangeKnob, "bendRange");
     content.addAndMakeVisible(*bendRangeKnob);
-
-    if (hoverExplanationTips != nullptr)
-    {
-        auto oscExplanationWidth = [this](juce::Component* anchor)
-        {
-            const int width = explanationSectionWidthFor(anchor);
-            return width > 0 ? width : designtokens::columnWidth;
-        };
-        registerDynamicExplanationAnchor(
-            &noiseTitleSwitch,
-            [this]
-            {
-                const int model = modelcatalog::clampIndex(
-                    (int) processor.apvts.getRawParameterValue("shape")->load());
-                const char* aux = modelcatalog::auxOscDescription(model);
-
-                if (aux == nullptr)
-                    return juce::String(
-                        "NOISE: adds filtered white noise to the signal.");
-
-                const juce::String auxText(aux);
-                return auxOscSliderMode
-                           ? juce::String("AUX OSC: ") + auxText
-                                 + " Click to switch back to NOISE."
-                           : juce::String("NOISE: adds filtered white noise. "
-                                          "Click to switch to AUX OSC (")
-                                 + auxText + ")";
-            },
-            [oscExplanationWidth, this] { return oscExplanationWidth(&noiseTitleSwitch); },
-            "auxOscLevel");
-        registerDynamicExplanationAnchor(
-            auxOscKnob.get(),
-            [this]
-            {
-                const int model = modelcatalog::clampIndex(
-                    (int) processor.apvts.getRawParameterValue("shape")->load());
-                const char* aux = modelcatalog::auxOscDescription(model);
-                return aux != nullptr
-                           ? juce::String("AUX OSC: ") + aux
-                                 + " 0% = main output only, 50% = main + AUX, "
-                                   "100% = AUX output only."
-                           : juce::String(
-                                 "AUX OSC mixes the model's auxiliary oscillator "
-                                 "output into the main signal.");
-            },
-            [oscExplanationWidth, this] { return oscExplanationWidth(auxOscKnob.get()); },
-            "auxOscLevel");
-    }
-
 
     modMatrixSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
     modMatrixSection->registerCustomLayout("modMatrix",
