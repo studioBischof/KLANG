@@ -60,13 +60,51 @@
 #include "plaits/dsp/engine2/virtual_analog_vcf_engine.h"
 #include "plaits/dsp/engine2/wave_terrain_engine.h"
 
+// Plaits Palette firmware engines (Rubato Audio / Lyle Mills and community
+// authors; MIT). Registered after the 24 stock engines so their indices stay
+// stable.
+#include "plaits/dsp/engine2/natural_speech_engine.h"
+#include "plaits/dsp/engine2/glisson_engine.h"
+#include "plaits/dsp/engine2/gendy_engine.h"
+#include "plaits/dsp/engine2/scanned_engine.h"
+#include "plaits/dsp/engine2/pulsar_engine.h"
+#include "plaits/dsp/engine2/loopback_engine.h"
+#include "plaits/dsp/engine2/lockstep_engine.h"
+#include "plaits/dsp/engine2/tapfield_engine.h"
+#include "plaits/dsp/engine2/phase_weave_engine.h"
+#include "plaits/dsp/engine2/sideband_engine.h"
+#include "plaits/dsp/engine2/undertow_engine.h"
+#include "plaits/dsp/engine2/reed_pipe_engine.h"
+#include "plaits/dsp/engine2/phase_flock_engine.h"
+#include "plaits/dsp/engine2/rulefield_engine.h"
+#include "plaits/dsp/engine2/spectral_spiral_engine.h"
+#include "plaits/dsp/engine2/bytebeat_engine.h"
+#include "plaits/dsp/engine2/diatonic_chord_engine.h"
+#include "plaits/dsp/engine2/scale_stack_engine.h"
+#include "plaits/dsp/engine2/wavetable_chord_engine.h"
+#include "plaits/dsp/engine2/wavetable_scale_stack_engine.h"
+#include "plaits/dsp/engine2/shakers_engine.h"
+#include "plaits/dsp/engine2/brass_engine.h"
+#include "plaits/dsp/engine2/helix_engine.h"
+#include "plaits/dsp/engine2/skins_engine.h"
+#include "plaits/dsp/engine2/circuit_zaps_engine.h"
+#include "plaits/dsp/engine2/metalwork_engine.h"
+#include "plaits/dsp/engine2/clap_engine.h"
+#include "plaits/dsp/engine2/analog_percussion_engine.h"
+#include "plaits/dsp/engine2/freshets_formant_engine.h"
+#include "plaits/dsp/engine2/bubbletime_engine.h"
+#include "plaits/dsp/engine2/zxphase48k_engine.h"
+#include "plaits/dsp/engine2/zxpulse48k_engine.h"
+#include "plaits/dsp/engine2/acid_engine.h"
+#include "plaits/dsp/engine2/chords_supersaw_engine.h"
+
 #include "plaits/dsp/envelope.h"
 
 #include "plaits/dsp/fx/low_pass_gate.h"
 
 namespace plaits {
 
-const int kMaxEngines = 24;
+const int kMaxEngines = 58;
 const int kMaxTriggerDelay = 8;
 const int kTriggerDelay = 5;
 
@@ -140,6 +178,9 @@ struct Patch {
   float internal_pan_spread = 0.0f;
   float pan_center = 0.0f;
   bool internal_stereo = false;
+  float aux_osc_level = 0.0f;
+  // Palette engines use EngineParameters::stereo for their native L/R path.
+  bool native_stereo = false;
 };
 
 struct Modulations {
@@ -232,6 +273,42 @@ class Voice {
   WaveTerrainEngine wave_terrain_engine_;
   StringMachineEngine string_machine_engine_;
   ChiptuneEngine chiptune_engine_;
+
+  // Plaits Palette engines, in ModelCatalog order (models 24..57).
+  NaturalSpeechEngine natural_speech_engine_;
+  GlissonEngine glisson_engine_;
+  GendyEngine gendy_engine_;
+  ScannedEngine scanned_engine_;
+  PulsarEngine pulsar_engine_;
+  LoopbackEngine loopback_engine_;
+  LockstepEngine lockstep_engine_;
+  TapfieldEngine tapfield_engine_;
+  PhaseWeaveEngine phase_weave_engine_;
+  SidebandEngine sideband_engine_;
+  UndertowEngine undertow_engine_;
+  ReedPipeEngine reed_pipe_engine_;
+  PhaseFlockEngine phase_flock_engine_;
+  RulefieldEngine rulefield_engine_;
+  SpectralSpiralEngine spectral_spiral_engine_;
+  BytebeatEngine bytebeat_engine_;
+  DiatonicChordEngine diatonic_chord_engine_;
+  ScaleStackEngine scale_stack_engine_;
+  WavetableChordEngine wavetable_chord_engine_;
+  WavetableScaleStackEngine wavetable_scale_stack_engine_;
+  ShakersEngine shakers_engine_;
+  BrassEngine brass_engine_;
+  HelixEngine helix_engine_;
+  SkinsEngine skins_engine_;
+  CircuitZapsEngine circuit_zaps_engine_;
+  MetalworkEngine metalwork_engine_;
+  ClapEngine clap_engine_;
+  AnalogPercussionEngine analog_percussion_engine_;
+  FreshetsFormantEngine freshets_formant_engine_;
+  BubbleTimeEngine bubbletime_engine_;
+  ZxPhase48kEngine zxphase48k_engine_;
+  ZxPulse48kEngine zxpulse48k_engine_;
+  AcidEngine acid_engine_;
+  ChordsSupersawEngine chords_supersaw_engine_;
 
   stmlib::HysteresisQuantizer2 engine_quantizer_;
   

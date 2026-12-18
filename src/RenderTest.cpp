@@ -1338,7 +1338,8 @@ int main(int argc, char** argv)
                 "plaitsDecay", "plaitsLpgColour", "plaitsLevel",
                 "plaitsFmAmount", "plaitsTimbreAmount", "plaitsMorphAmount",
                 "auxAttack", "auxDecay", "auxSustain", "auxRelease",
-                "lfoRound", "lfo2Round", "seqRange", "glideTime", "spread"
+                "lfoRound", "lfo2Round", "seqRange", "glideTime", "spread",
+                "auxOscLevel"
             };
 
             for (const auto* id : kTargetIds)
@@ -2470,6 +2471,166 @@ int main(int argc, char** argv)
         return ok ? 0 : 1;
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--check-aux-osc")
+    {
+        auto setParam = [](MacroSixAudioProcessor& p, const char* id, float value)
+        {
+            if (auto* param = p.apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+
+        auto renderModel = [&](int model, float auxLevel, float spread,
+                               std::vector<float>& left) -> double
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            setParam(*p, "shape", (float) model);
+            setParam(*p, "cutoff", 12000.0f);
+            setParam(*p, "resonance", 0.0f);
+            setParam(*p, "drive", 0.0f);
+            setParam(*p, "filterEnvAmount", 0.0f);
+            setParam(*p, "velocityToCutoff", 0.0f);
+            setParam(*p, "velocityToAmp", 0.0f);
+            setParam(*p, "keytrack", 0.0f);
+            setParam(*p, "noiseLevel", 0.0f);
+            setParam(*p, "color", 0.25f);
+            setParam(*p, "morph", 1.0f);
+            setParam(*p, "ampAttack", 0.001f);
+            setParam(*p, "ampDecay", 0.1f);
+            setParam(*p, "ampSustain", 100.0f);
+            setParam(*p, "ampRelease", 0.05f);
+            setParam(*p, "masterFxEnabled", 0.0f);
+            setParam(*p, "voiceCount", 1.0f);
+            setParam(*p, "unison", 1.0f);
+            setParam(*p, "spread", spread);
+            setParam(*p, "auxOscLevel", auxLevel);
+            setParam(*p, "oscTrigger", 1.0f);
+
+            p->setPlayConfigDetails(0, 2, 48000.0, 256);
+            p->prepareToPlay(48000.0, 256);
+
+            left.clear();
+            left.reserve(18 * 256);
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            double sumL2 = 0.0;
+
+            for (int block = 0; block < 24; ++block)
+            {
+                midi.clear();
+                if (block == 0)
+                    midi.addEvent(
+                        juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100), 0);
+                buffer.clear();
+                p->processBlock(buffer, midi);
+
+                if (block < 6)
+                    continue;
+
+                const float* l = buffer.getReadPointer(0);
+                for (int i = 0; i < 256; ++i)
+                {
+                    left.push_back(l[i]);
+                    sumL2 += (double) l[i] * l[i];
+                }
+            }
+
+            return std::sqrt(sumL2 / (double) left.size());
+        };
+
+        auto diffRms = [](const std::vector<float>& a,
+                          const std::vector<float>& b) -> double
+        {
+            const size_t n = std::min(a.size(), b.size());
+            double sum = 0.0;
+            for (size_t i = 0; i < n; ++i)
+            {
+                const double d = (double) a[i] - (double) b[i];
+                sum += d * d;
+            }
+            return n > 0 ? std::sqrt(sum / (double) n) : 0.0;
+        };
+
+        const int base = modelcatalog::plaitsBase;
+        const std::pair<const char*, int> changed[] = {
+            { "Classic VA", base + 0 },
+            { "2-Op FM", base + 2 },
+            { "VA + VCF", base + 16 },
+            { "Chiptune", base + 23 },
+            { "Pulsar", base + 28 }
+        };
+        const std::pair<const char*, int> unchanged[] = {
+            { "6-Op FM A", base + 18 },
+            { "String Machine (stereo)", base + 22 },
+            { "Helix (stereo)", base + 46 }
+        };
+
+        bool ok = true;
+
+        for (const auto& entry : changed)
+        {
+            std::vector<float> off, mixed, only;
+            const double rmsOff = renderModel(entry.second, 0.0f, 0.0f, off);
+            const double rmsMixed = renderModel(entry.second, 0.5f, 0.0f, mixed);
+            const double rmsOnly = renderModel(entry.second, 1.0f, 0.0f, only);
+            const double diffMix = diffRms(off, mixed);
+            const double diffOnly = diffRms(mixed, only);
+            const bool passed = rmsOff > 1.0e-5 && diffMix > 1.0e-4
+                                && diffOnly > 1.0e-4;
+            if (!passed)
+                ok = false;
+
+            std::cout << entry.first << " auxMixDiff=" << diffMix
+                      << " auxOnlyDiff=" << diffOnly
+                      << " rmsOff=" << rmsOff << " rmsMix=" << rmsMixed
+                      << " rmsOnly=" << rmsOnly
+                      << " result=" << (passed ? "ok" : "bad") << "\n";
+        }
+
+        for (const auto& entry : unchanged)
+        {
+            std::vector<float> off, on;
+            const double rmsOff = renderModel(entry.second, 0.0f, 0.0f, off);
+            const double rmsOn = renderModel(entry.second, 1.0f, 0.0f, on);
+            const double diff = diffRms(off, on);
+            const bool passed = rmsOff > 1.0e-5 && diff < 1.0e-6;
+            if (!passed)
+                ok = false;
+
+            std::cout << entry.first << " auxDiff=" << diff
+                      << " rmsOff=" << rmsOff << " rmsOn=" << rmsOn
+                      << " result=" << (passed ? "ok" : "bad") << "\n";
+        }
+
+        // Chords and Swarm keep the mono aux layer (root voice group / sine
+        // swarm) available for AUX OSC while the internal stereo spread is
+        // active.
+        const std::pair<const char*, int> stereoChanged[] = {
+            { "Chords spread", base + 6 },
+            { "Swarm spread", base + 8 }
+        };
+        for (const auto& entry : stereoChanged)
+        {
+            std::vector<float> off, mixed, only;
+            const double rmsOff = renderModel(entry.second, 0.0f, 1.0f, off);
+            const double rmsMixed = renderModel(entry.second, 0.5f, 1.0f, mixed);
+            const double rmsOnly = renderModel(entry.second, 1.0f, 1.0f, only);
+            const double diffMix = diffRms(off, mixed);
+            const double diffOnly = diffRms(mixed, only);
+            const bool passed = rmsOff > 1.0e-5 && diffMix > 1.0e-4
+                                && diffOnly > 1.0e-4;
+            if (!passed)
+                ok = false;
+
+            std::cout << entry.first << " auxMixDiff=" << diffMix
+                      << " auxOnlyDiff=" << diffOnly
+                      << " rmsOff=" << rmsOff << " rmsMix=" << rmsMixed
+                      << " rmsOnly=" << rmsOnly
+                      << " result=" << (passed ? "ok" : "bad") << "\n";
+        }
+
+        return ok ? 0 : 1;
+    }
+
     if (argc > 1 && juce::String(argv[1]) == "--check-modmatrix")
     {
         auto set = [&](MacroSixAudioProcessor& p, const char* id, float value)
@@ -2487,12 +2648,13 @@ int main(int argc, char** argv)
         const bool choicesOk =
             sources.size() == 19 && sources[16] == "Rand/RAND+"
             && sources[17] == "Ctrl/BendW" && sources[18] == "Ctrl/+1"
-            && dests.size() == 78
+            && dests.size() == 79
             && dests[47] == "Tape/Flut Rate" && dests[48] == "Env/Amp Atk"
             && dests[62] == "Env/Aux Trig"
             && dests[63] == "Osc/Bend Range"
             && dests[66] == "Osc/Level Accent"
-            && dests[77] == "Osc/Pan Spread";
+            && dests[77] == "Osc/Pan Spread"
+            && dests[78] == "Osc/Aux OSC";
         std::cout << "choices=" << (choicesOk ? "ok" : "bad")
                   << " sources=" << sources.size() << " dests=" << dests.size()
                   << "\n";

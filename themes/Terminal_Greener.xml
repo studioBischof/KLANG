@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<KLANGTheme version="1" slot="Terminal" highlightColor="00ffd5" highlightFollowTextStyle="1"
+            textBrightness="160.0" textSaturation="100.0" textTint="166.0"
+            backdropColor="121410" monitorCurve="0.0" monitorScan="30.0"
+            monitorGlow="33.0"/>

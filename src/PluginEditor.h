@@ -303,6 +303,10 @@ private:
     std::array<int, 3> macroKnobIndex { 1, 2, -1 };
     std::array<std::unique_ptr<MacroSixKnob>, 4> macroKnobs;
     std::unique_ptr<MacroSixKnob> noiseKnob;
+    std::unique_ptr<MacroSixKnob> auxOscKnob;
+    SectionTitleSwitch noiseTitleSwitch;
+    juce::Label noiseOscDescription;
+    bool auxOscSliderMode = false;
     std::unique_ptr<MacroSixKnob> noiseTiltKnob;
     juce::Label noiseTiltCaption;
     juce::Label noiseTiltValue;
@@ -314,6 +318,7 @@ private:
     int macroFamily = -1;
     void layoutMacroOscBody(juce::Rectangle<int> frame);
     void selectFamily(OscFamily family);
+    void applyNoiseOscControls();
     MacroSixKnob* macroKnobForSlot(int slot) const;
 
     FlashTextButton prevModelButton{ "<" };

@@ -71,8 +71,14 @@ void SwarmEngine::Render(
   
   if (parameters.internal_stereo) {
     // Independent swarm voices: render each saw voice into a scratch buffer
-    // and pan/detune it into out (left) and aux (right). The sine layer (the
-    // old aux output) is not part of KLANG's mono output and is not used here.
+    // and pan/detune it into out (left) and aux (right). The sine layer is the
+    // mono aux output; keep it separately so AUX OSC can still blend it into
+    // the stereo pair.
+    const float aux_osc_level = parameters.aux_osc_level;
+    float aux_osc[kMaxBlockSize];
+    if (aux_osc_level > 0.0f) {
+      fill(&aux_osc[0], &aux_osc[size], 0.0f);
+    }
     const float n = (kNumSwarmVoices - 1) * 0.5f;
     float voice_buffer[kMaxBlockSize];
     float scratch[kMaxBlockSize];
@@ -102,6 +108,26 @@ void SwarmEngine::Render(
       for (size_t j = 0; j < size; ++j) {
         out[j] += voice_buffer[j] * gain_left;
         aux[j] += voice_buffer[j] * gain_right;
+      }
+
+      if (aux_osc_level > 0.0f) {
+        for (size_t j = 0; j < size; ++j) {
+          aux_osc[j] += scratch[j];
+        }
+      }
+    }
+
+    if (aux_osc_level > 0.0f) {
+      const float t = aux_osc_level;
+      const float main_gain = t <= 0.5f ? 1.0f : 2.0f - 2.0f * t;
+      const float aux_gain = t <= 0.5f ? 2.0f * t : 1.0f;
+      // Swarm's native out gain runs the limiter at 3x * 0.8 while aux runs
+      // at unity; match that relative balance before the shared post stage.
+      const float native_aux_scale = 1.0f / (3.0f * 0.8f);
+      for (size_t j = 0; j < size; ++j) {
+        const float aux_mix = aux_osc[j] * aux_gain * native_aux_scale;
+        out[j] = out[j] * main_gain + aux_mix;
+        aux[j] = aux[j] * main_gain + aux_mix;
       }
     }
     return;

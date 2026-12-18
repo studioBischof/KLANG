@@ -896,12 +896,12 @@ public:
     {
         const auto bounds = juce::Rectangle<int>(x, y, width, height).toFloat();
 
-        // Controls with a saturation ring reserve room for the arc outside the
-        // knob outline so it stays visible inside the slider bounds.
+        // The saturation ring sits outside the knob outline in the free margin
+        // of the slider bounds; the knob body keeps the same diameter as every
+        // other rotary control.
         const bool hasSatRing = slider.getProperties().contains("polySatStart");
         const float radius =
-            juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.5f
-            - (hasSatRing ? 5.0f : 1.5f);
+            juce::jmin(bounds.getWidth(), bounds.getHeight()) * 0.5f - 1.5f;
 
         if (radius <= 0.0f)
             return;
@@ -959,9 +959,9 @@ public:
         g.drawLine(juce::Line<float>(from, to), 2.5f);
 
         // Saturation ring: controls that mark a threshold (currently Amp
-        // Volume) get a thin arc just outside the knob outline. It starts at
-        // the 0 dB threshold and ends a little before the maximum, fading from
-        // transparent to the theme's contrast ink.
+        // Volume) get a thin arc outside the knob outline with a clear gap.
+        // It starts at the 0 dB threshold and ends a little before the
+        // maximum, fading from transparent to the theme's contrast ink.
         if (hasSatRing)
         {
             const auto startValue =
@@ -992,7 +992,7 @@ public:
 
                     const float arcStart = angleAt(tStart);
                     const float arcEnd = angleAt(tEnd);
-                    const float ringRadius = circleRadius + 3.5f;
+                    const float ringRadius = circleRadius + 4.5f;
                     const auto ringFade = roles::ringTransparent();
                     const auto ringInk = roles::ringInk();
 

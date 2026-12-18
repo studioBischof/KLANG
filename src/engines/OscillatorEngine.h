@@ -29,6 +29,9 @@ struct OscParameters
     float internalDetuneCents = 0.0f;
     float internalPanSpread = 0.0f;
     float panCenter = 0.0f;         // synth-voice pan applied inside the engine
+    // Plaits AUX OSC blend (0..1). 0 = main output only (default), 0.5 =
+    // main + AUX at native post-processed level, 1 = AUX output only.
+    float auxOscLevel = 0.0f;
 };
 
 enum class OscTrigger
@@ -85,6 +88,11 @@ public:
     // spread across stereo by the engine (Pan Spread / Detune on those
     // sources) and therefore needs renderBlockStereo().
     virtual bool hasInternalStereoSources() const noexcept { return false; }
+
+    // True when the model itself carries a fixed stereo image (for example
+    // Plaits String Machine or the stereo-capable Plaits Palette engines).
+    // Such models always render stereo, without waiting for Pan Spread > 0.
+    virtual bool hasNativeStereoOutput() const noexcept { return false; }
 
     // Stereo variant for engines with internal spreadable sources. Mono
     // engines simply duplicate the mono block.

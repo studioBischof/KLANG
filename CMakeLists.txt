@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KLANG VERSION 1.5.8 LANGUAGES C CXX)
+project(KLANG VERSION 1.6 LANGUAGES C CXX)
 
 # Experimental looping video background ("Video" theme). Off by default:
 # see docs/video-theme.md. Enabling it requires the packed frame blob from
@@ -111,7 +111,7 @@ if (MSVC)
 endif()
 
 # Offline level measurement for the oscillator models (Braids vs. Plaits).
-add_executable(OscLevelCheck tools/osc_level_check.cpp)
+add_executable(OscLevelCheck tools/osc_level_check.cpp src/core/ModelCatalog.cpp)
 target_include_directories(OscLevelCheck PRIVATE
     src
     vendor/eurorack

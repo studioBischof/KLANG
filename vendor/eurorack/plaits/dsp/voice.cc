@@ -63,6 +63,42 @@ void Voice::Init(BufferAllocator* allocator) {
   engines_.RegisterInstance(&bass_drum_engine_, true, 0.8f, 0.8f);
   engines_.RegisterInstance(&snare_drum_engine_, true, 0.8f, 0.8f);
   engines_.RegisterInstance(&hi_hat_engine_, true, 0.8f, 0.8f);
+
+  // Plaits Palette engines (Rubato Audio / Lyle Mills and community authors).
+  engines_.RegisterInstance(&natural_speech_engine_, false, 1.425f, 1.425f);
+  engines_.RegisterInstance(&glisson_engine_, false, 1.311f, 1.311f);
+  engines_.RegisterInstance(&gendy_engine_, false, 0.95f, 0.95f);
+  engines_.RegisterInstance(&scanned_engine_, false, -1.0f, -1.0f);
+  engines_.RegisterInstance(&pulsar_engine_, false, 1.104f, 1.104f);
+  engines_.RegisterInstance(&loopback_engine_, false, 0.53f, 0.53f);
+  engines_.RegisterInstance(&lockstep_engine_, false, 0.364f, 0.364f);
+  engines_.RegisterInstance(&tapfield_engine_, false, 0.8f, 0.8f);
+  engines_.RegisterInstance(&phase_weave_engine_, false, 0.93f, 0.93f);
+  engines_.RegisterInstance(&sideband_engine_, false, 0.511f, 0.511f);
+  engines_.RegisterInstance(&undertow_engine_, false, 1.246f, 1.246f);
+  engines_.RegisterInstance(&reed_pipe_engine_, false, 1.129f, 1.129f);
+  engines_.RegisterInstance(&phase_flock_engine_, false, 0.467f, 0.467f);
+  engines_.RegisterInstance(&rulefield_engine_, false, 1.0f, 1.0f);
+  engines_.RegisterInstance(&spectral_spiral_engine_, false, 0.891f, 0.891f);
+  engines_.RegisterInstance(&bytebeat_engine_, false, -0.653f, -0.653f);
+  engines_.RegisterInstance(&diatonic_chord_engine_, false, -1.213f, -1.213f);
+  engines_.RegisterInstance(&scale_stack_engine_, false, -1.148f, -1.148f);
+  engines_.RegisterInstance(&wavetable_chord_engine_, false, -0.65f, -0.65f);
+  engines_.RegisterInstance(&wavetable_scale_stack_engine_, false, -0.6f, -0.6f);
+  engines_.RegisterInstance(&shakers_engine_, true, 1.0f, 1.0f);
+  engines_.RegisterInstance(&brass_engine_, false, -2.087f, 1.67f);
+  engines_.RegisterInstance(&helix_engine_, false, 0.8f, 0.8f);
+  engines_.RegisterInstance(&skins_engine_, true, 1.438f, 1.438f);
+  engines_.RegisterInstance(&circuit_zaps_engine_, true, 0.88f, 0.88f);
+  engines_.RegisterInstance(&metalwork_engine_, true, 2.545f, 2.545f);
+  engines_.RegisterInstance(&clap_engine_, true, 1.062f, 1.062f);
+  engines_.RegisterInstance(&analog_percussion_engine_, true, 1.013f, 1.013f);
+  engines_.RegisterInstance(&freshets_formant_engine_, false, 1.4f, 0.856f);
+  engines_.RegisterInstance(&bubbletime_engine_, false, 0.8f, 1.0f);
+  engines_.RegisterInstance(&zxphase48k_engine_, false, 0.8f, 0.8f);
+  engines_.RegisterInstance(&zxpulse48k_engine_, false, 1.824f, 1.824f);
+  engines_.RegisterInstance(&acid_engine_, false, 0.631f, 0.631f);
+  engines_.RegisterInstance(&chords_supersaw_engine_, false, 0.983f, 0.983f);
   
   for (int i = 0; i < engines_.size(); ++i) {
     // All engines will share the same RAM space.
@@ -139,6 +175,10 @@ void Voice::Render(
     reload_user_data_ = false;
   }
   EngineParameters p;
+  p.twist = e->post_processing_settings.resting_twist;
+  p.chord_set_option = 0;
+  p.stereo = patch.native_stereo;
+  p.aux_discarded = false;
 
   bool rising_edge = trigger_state_ && !previous_trigger_state;
   float note = (modulations.note + previous_note_) * 0.5f;
@@ -171,6 +211,7 @@ void Voice::Render(
   p.internal_pan_spread = patch.internal_pan_spread;
   p.pan_center = patch.pan_center;
   p.internal_stereo = patch.internal_stereo;
+  p.aux_osc_level = patch.aux_osc_level;
 
   float internal_envelope_amplitude = 1.0f;
   float internal_envelope_amplitude_timbre = 1.0f;
@@ -192,6 +233,16 @@ void Voice::Render(
     } else {
       chiptune_engine_.set_envelope_shape(ChiptuneEngine::NO_ENVELOPE);
     }
+  } else if (engine_index == 24) {
+    // Plaits Palette Natural Speech: the same trigger gestures as Speech
+    // (FM -> prosody depth, MORPH -> playback speed).
+    internal_envelope_amplitude = 0.0f;
+    natural_speech_engine_.set_prosody_amount(
+        !modulations.trigger_patched || modulations.frequency_patched ?
+            0.0f : patch.frequency_modulation_amount);
+    natural_speech_engine_.set_speed(
+        !modulations.trigger_patched || modulations.morph_patched ?
+            0.0f : patch.morph_modulation_amount);
   }
   
   p.note = ApplyModulations(

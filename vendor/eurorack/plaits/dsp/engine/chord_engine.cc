@@ -135,7 +135,14 @@ void ChordEngine::Render(
   if (parameters.internal_stereo) {
     // Independent chord voices: render each voice into a mono scratch buffer
     // and pan/detune it into out (left) and aux (right). The mono out path
-    // before this extension is the same linear sum.
+    // before this extension is the same linear sum. The mono aux voice group
+    // (root/alternate voices) is kept separately so AUX OSC can still blend
+    // it into the stereo pair.
+    const float aux_osc_level = parameters.aux_osc_level;
+    float aux_osc[kMaxBlockSize];
+    if (aux_osc_level > 0.0f) {
+      fill(&aux_osc[0], &aux_osc[size], 0.0f);
+    }
     float voice_buffer[kMaxBlockSize];
     for (int note = 0; note < kChordNumVoices; ++note) {
       float wavetable_amount = 50.0f * (morph_lp_ - fade_point[note]);
@@ -182,6 +189,24 @@ void ChordEngine::Render(
       for (size_t i = 0; i < size; ++i) {
         out[i] += voice_buffer[i] * gain_left;
         aux[i] += voice_buffer[i] * gain_right;
+      }
+
+      if (aux_osc_level > 0.0f && ((1 << note) & aux_note_mask)) {
+        // Matches the mono aux output level (masked voices boosted 3x).
+        for (size_t i = 0; i < size; ++i) {
+          aux_osc[i] += voice_buffer[i] * 3.0f;
+        }
+      }
+    }
+
+    if (aux_osc_level > 0.0f) {
+      const float t = aux_osc_level;
+      const float main_gain = t <= 0.5f ? 1.0f : 2.0f - 2.0f * t;
+      const float aux_gain = t <= 0.5f ? 2.0f * t : 1.0f;
+      for (size_t i = 0; i < size; ++i) {
+        const float aux_mix = aux_osc[i] * aux_gain;
+        out[i] = out[i] * main_gain + aux_mix;
+        aux[i] = aux[i] * main_gain + aux_mix;
       }
     }
     return;

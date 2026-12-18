@@ -31,13 +31,13 @@ namespace modelcatalog
 {
 
 constexpr int braidsCount = 47;
-constexpr int plaitsCount = 16;
+constexpr int plaitsCount = 58;
 constexpr int count = braidsCount + plaitsCount;
 constexpr int plaitsBase = braidsCount;
 
 // The parameter is an AudioParameterChoice over all models in this order:
-// 0..46 Braids, 47..62 Plaits. Appending new models at the end keeps every
-// stored index valid.
+// 0..46 Braids, 47..104 Plaits (16 original + 8 v1.2 + 34 Palette).
+// Appending new models at the end keeps every stored index valid.
 const ModelInfo& at(int index);
 
 int clampIndex(int index) noexcept;
@@ -45,15 +45,31 @@ int clampIndex(int index) noexcept;
 OscFamily familyOf(int index) noexcept;
 bool isPlaits(int index) noexcept;
 
-// Index inside the active engine (0..46 or 0..15).
+// Index inside the active engine (0..46 or 0..57).
 int familyIndex(int index) noexcept;
 
 // Global parameter index for a model of one engine.
 int globalIndex(OscFamily family, int familyModel) noexcept;
 
+// True for Plaits models whose engine carries a fixed stereo image (String
+// Machine and the stereo-capable Plaits Palette engines). Those models render
+// stereo automatically, without requiring Pan Spread > 0.
+bool isNativeStereoModel(int index) noexcept;
+
+// True for Plaits models whose AUX output carries an independent sound (for
+// example the synced oscillator pair of Classic VA or the sub oscillator of
+// 2-Op FM) that can be mixed into the main output as AUX OSC. Native stereo
+// models and engines whose AUX duplicates OUT (6-Op FM) return false.
+bool hasAuxOscillator(int index) noexcept;
+
+// Short model-specific description of what AUX OSC adds for this model, or
+// nullptr when the model has no independent AUX oscillator output.
+const char* auxOscDescription(int index) noexcept;
+
 // Number of independent internal sources for models that spread them over
 // Pan Spread / Detune (Braids //x3/-_x3/\/\x3/SIx3, uuuu, WTx4; Plaits
-// Chords, Swarm). 1 for every other model.
+// Chords, Swarm) or carry a native stereo pair (Plaits String Machine and
+// native-stereo Palette models). 1 for every other model.
 int internalSourceCount(int index) noexcept;
 
 int firstOf(OscFamily family) noexcept;

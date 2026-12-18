@@ -328,10 +328,12 @@ Explorer** and **Delete Preset** / **Delete Folder**.
 ## Oscillator Modes
 
 KLANG hosts two oscillator engines: **Braids** (Mutable Instruments Braids)
-with 47 modes and **Plaits** (Mutable Instruments Plaits) with 16 modes. Each
-mode is a complete synthesis algorithm, not just a waveform; switching modes
-can therefore change the character, the active macro controls and the best
-envelope/filter settings completely.
+with 47 modes and **Plaits** (Mutable Instruments Plaits) with 58 modes: the
+16 original models, the 8 models of the official Plaits v1.2 firmware, and 34
+additional models from the Plaits Palette firmware (Rubato Audio / Lyle Mills
+and community contributors). Each mode is a complete synthesis algorithm, not
+just a waveform; switching modes can therefore change the character, the
+active macro controls and the best envelope/filter settings completely.
 
 Braids modes expose two macro controls, **TIMBRE** and **COLOR**. Plaits modes
 expose three, **HARMONICS**, **TIMBRE** and **MORPH**. The index below links
@@ -369,6 +371,19 @@ including settings to try.
 | [Noise](#Plaits%2009%20Noise) | [Particle](#Plaits%2010%20Particle) | [String](#Plaits%2011%20String) |
 | [Modal](#Plaits%2012%20Modal) | [Bass Drum](#Plaits%2013%20Bass%20Drum) | [Snare](#Plaits%2014%20Snare) |
 | [Hi-Hat](#Plaits%2015%20Hi-Hat) |  | <a id="braids 00 csaw"></a> |
+
+**Plaits v1.2 firmware models (orange bank):** VA + VCF, Phase Distortion,
+6-Op FM Bank A/B/C, Wave Terrain, String Machine, Chiptune.
+
+**Plaits Palette firmware models:** Natural Speech, Glisson, GENDY, Scanned,
+Pulsar, Loopback, Lockstep, Tapfield, Phase Weave, Sideband Bank, Undertow,
+Reed Pipe, Phase Flock, Rulefield, Spectral Spiral, Bytebeat, Diatonic Chord,
+Scale Stack, Wavetable Diatonic Chord, Wavetable Scale Stack, Shakers, Brass,
+Helix, Skins, Circuit Zaps, Metalwork, Analog Clap, Analog Percussion,
+Freshets Formant, BubbleTime, ZxPhase48k, ZxPulse48k, Acid, Supersaw Chords.
+The model menu separates the three banks with dividers and compact firmware
+headings (`PLAITS V1.2`, `PLAITS PALETTE`). Palette descriptions name their
+community author.
 
 ### Braids 00 CSAW
 
@@ -1399,7 +1414,10 @@ including settings to try.
 Below the macro controls, the MACRO OSC panel carries the shared tuning row
 (**Coarse**, **Fine**, **Bend Range**) and the **NOISE** slider with its small
 **FILTER** cutoff knob. These controls work the same for the Braids and Plaits
-engines.
+engines. On Plaits models whose AUX output carries an independent sound, the
+slider title becomes a clickable **AUX OSC | NOISE** switch (AUX OSC is the
+default view) and the same slider also controls the AUX oscillator mix (see
+below).
 
 - **Coarse** transposes the oscillator in whole semitones (`-24 … +24`) — use
   it for octave or interval layers. For continuous detuning use **Fine**
@@ -1409,17 +1427,39 @@ engines.
   semitones; `0` turns pitch bend off).
 - **Noise** mixes white noise into the signal before the filter, so the
   filter shapes the noise together with the oscillator.
+- **AUX OSC (Plaits):** models whose AUX output is an independent sound
+  expose a clickable **AUX OSC | NOISE** title on the noise slider, with
+  AUX OSC selected by default. Click the title to switch between
+  **AUX OSC** and **NOISE**; in AUX OSC mode the FILTER knob is hidden, the
+  description under the title names what this model's AUX output adds, and
+  the slider blends between main and AUX output (`0 . 100 %`). The default
+  is `0 %` (main output only, so existing presets keep their sound); `50 %`
+  mixes main and AUX both at the engine's native post-processed level (the
+  slider marks this centre position with a tick), and `100 %` outputs AUX
+  only. The AUX oscillator is available on the
+  original 16 Plaits models, VA + VCF, Phase Distortion, Wave Terrain,
+  Chiptune and the fixed MAIN/AUX Palette models (Pulsar, Spectral Spiral,
+  Bytebeat, Diatonic Chord, Scale Stack, Wavetable Diatonic Chord, Wavetable
+  Scale Stack, Shakers, Brass). Native-stereo models (String Machine and the
+  stereo Palette engines) keep AUX as their right channel and show only
+  NOISE; 6-Op FM banks A/B/C render the same signal on AUX as on OUT and do
+  not offer AUX OSC. For Chords and Swarm, raising Pan Spread uses the
+  engine's L/R pair for the stereo spread, but the mono aux layer remains
+  available to AUX OSC: Chords blends the root/alternate voice group and
+  Swarm blends the sine swarm layer into both stereo channels while the
+  spread stays intact.
 - The **FILTER** knob is a lowpass cutoff for that noise (12 dB/oct). `100`
   is fully open white noise; turning it down logarithmically sweeps the
   cutoff from 20 kHz down to 30 Hz, making the noise darker and quieter
   down to low rumble. There is no bright-boost side.
-- Both controls are modulation-matrix destinations (`Osc/Noise` for the
-  NOISE slider and `Osc/Noise Filter` for the FILTER cutoff) and, in the
-  CLAP build, per-voice polyphonic host parameters (`noiseLevel` and
-  `noiseTilt`, the legacy host ID for Noise Filter). Matrix and host
-  modulation add to the panel values and are clamped to their valid ranges.
-  The FILTER knob stays adjustable even when Noise is at zero, because a
-  matrix/CLAP modulation of Noise Level can still bring noise in.
+- The controls are modulation-matrix destinations (`Osc/Noise` for the
+  NOISE slider, `Osc/Noise Filter` for the FILTER cutoff, and `Osc/Aux OSC`
+  for the AUX OSC mix) and, in the CLAP build, per-voice polyphonic host
+  parameters (`noiseLevel`, `noiseTilt` - the legacy host ID for Noise
+  Filter - and `auxOscLevel`). Matrix and host modulation add to the panel
+  values and are clamped to their valid ranges. The FILTER knob stays
+  adjustable even when Noise is at zero, because a matrix/CLAP modulation of
+  Noise Level can still bring noise in.
 
 **Settings worth trying:** for a breathy attack, Noise `5–15 %` with the
 Filter open (`70–100`) and a short amp envelope. For wind and drone textures,
@@ -2338,7 +2378,7 @@ Jump directly to any destination explanation:
 | [Osc/Detune](#Osc/Detune) | [Osc/Trigger](#Osc/Trigger) | [Osc/Bend Range](#Osc/Bend%20Range) |
 | [Osc/Plaits Decay](#Osc/Plaits%20Decay) | [Osc/LPG Colour](#Osc/LPG%20Colour) | [Osc/Level Accent](#Osc/Level%20Accent) |
 | [Osc/FM Att](#Osc/FM%20Att) | [Osc/Timbre Att](#Osc/Timbre%20Att) | [Osc/Morph Att](#Osc/Morph%20Att) |
-| [Osc/Pan Spread](#Osc/Pan%20Spread) |  |  |
+| [Osc/Pan Spread](#Osc/Pan%20Spread) | [Osc/Aux OSC](#Osc/Aux%20OSC) |  |
 
 **Filter Destinations**
 
@@ -2698,7 +2738,39 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by both families. Value range is `0 . 1`; the host
 > parameter `Pan Spread` can also be modulated per-voice in CLAP (`spread`).
-> Modulation is applied per voice and clamped to `0 . 1`. <a id="osc/trigger"></a>
+> Modulation is applied per voice and clamped to `0 . 1`. <a id="osc/aux osc"></a>
+
+---
+
+### Osc/Aux OSC
+
+> **What:** Blends between the Plaits model's main output and its independent
+> AUX oscillator output.
+>
+> **Effect:** `0 %` (the default) outputs the main signal only so existing
+> presets stay unchanged; `0..50 %` fades AUX in while the main output stays
+> at full level, reaching a 50/50-style full mix at `50 %` (both at their
+> native post-processed levels); `50..100 %` fades the main output out while
+> AUX stays at full level, ending at AUX only at `100 %`. Available on
+> Plaits models whose AUX carries an independent sound (Classic VA,
+> Waveshaping, 2-Op FM, Formant, Harmonic, Wavetable, Chords, Speech, Swarm,
+> Noise, Particle, String, Modal, Bass Drum, Snare, Hi-Hat, VA + VCF, Phase
+> Distortion, Wave Terrain, Chiptune and the fixed MAIN/AUX Palette models).
+> Native-stereo models use AUX as the right channel and ignore this
+> destination. Chords and Swarm keep the AUX OSC blend active while Pan
+> Spread > 0 too: the mono aux voice group / sine swarm layer is mixed into
+> both stereo channels without removing the stereo spread.
+>
+> **Use:** Shape the balance between the main voice and the alternative
+> oscillator/extractor output with an envelope or LFO, for example fading in
+> the sub oscillator of 2-Op FM, the synced pair of Classic VA, the high-pass
+> layer of VA + VCF or the NES triangle bass of Chiptune.
+>
+> **Details:** Plaits only. Value range `0 . 1`; the host parameter is
+> `Aux Oscillator` (`auxOscLevel`), which is also the CLAP polyphonic target.
+> Matrix and host modulation add to the panel value and are clamped to
+> `0 . 1`. The same parameter is the slider shown when the NOISE title switch
+> is set to AUX OSC. <a id="osc/trigger"></a>
 
 ---
 

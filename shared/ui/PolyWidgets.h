@@ -294,6 +294,18 @@ public:
                 slider.setPercentDecimals(0);
                 decimals = 0;
             }
+            else if (paramID == "auxOscLevel")
+            {
+                // 0 = main output only, 50 = main + AUX, 100 = AUX only.
+                // The centre tick marks the 50-50 mix position.
+                slider.setNormalisedDisplay(true);
+                slider.setPercentDecimals(2);
+                slider.setValueSuffix("%");
+                slider.setShowZeroCentre(true);
+                slider.setShowZeroMarkerOnly(true);
+                slider.setCentreValue(0.5);
+                decimals = 0;
+            }
             else if (paramID == "filterEnvAmount" || paramID == "velocityToCutoff"
                      || paramID == "keytrack" || paramID == "pan")
             {
@@ -4246,6 +4258,39 @@ public:
 
     int getActiveIndex() const noexcept { return active; }
 
+    // Draws only titleA as a plain heading (no underline, no connector) and
+    // disables switching. Used for the NOISE title on models without AUX OSC.
+    void setSingleTitleMode(bool single)
+    {
+        if (singleTitle == single)
+            return;
+
+        singleTitle = single;
+        repaint();
+    }
+
+    // Temporarily shows a value in place of the front/left title while the
+    // control is dragged. The connector line, right title and underline stay
+    // in place. An empty string restores the normal title.
+    void setPrimaryTextOverride(const juce::String& text)
+    {
+        if (primaryOverride == text)
+            return;
+
+        primaryOverride = text;
+        repaint();
+    }
+
+    // Same for the rear/right title (NOISE when AUX OSC is the front title).
+    void setSecondaryTextOverride(const juce::String& text)
+    {
+        if (secondaryOverride == text)
+            return;
+
+        secondaryOverride = text;
+        repaint();
+    }
+
     std::function<void(int)> onSelect;
 
     void paint(juce::Graphics& g) override
@@ -4254,16 +4299,30 @@ public:
         g.setFont(font);
         g.setColour(accent);
 
+        const juce::String textA =
+            primaryOverride.isNotEmpty() ? primaryOverride : titleA;
+        const juce::String textB =
+            secondaryOverride.isNotEmpty() ? secondaryOverride : titleB;
         juce::GlyphArrangement glyphsA, glyphsB;
-        glyphsA.addLineOfText(font, titleA, 0.0f, 0.0f);
-        glyphsB.addLineOfText(font, titleB, 0.0f, 0.0f);
+        glyphsA.addLineOfText(font, textA, 0.0f, 0.0f);
+        glyphsB.addLineOfText(font, textB, 0.0f, 0.0f);
 
         const auto inkA = glyphsA.getBoundingBox(0, glyphsA.getNumGlyphs(), true);
-        const auto inkB = glyphsB.getBoundingBox(0, glyphsB.getNumGlyphs(), true);
 
         // Both titles share one baseline so they always sit at the same height.
         const float textCentre = (float)getHeight() * 0.5f;
         const float dy = textCentre - inkA.getCentreY();
+
+        if (singleTitle)
+        {
+            juce::Graphics::ScopedSaveState state(g);
+            g.addTransform(juce::AffineTransform::translation(
+                -inkA.getX(), dy));
+            glyphsA.draw(g);
+            return;
+        }
+
+        const auto inkB = glyphsB.getBoundingBox(0, glyphsB.getNumGlyphs(), true);
 
         auto drawTitle = [&](juce::GlyphArrangement& glyphs,
                              const juce::Rectangle<float>& ink,
@@ -4303,6 +4362,9 @@ public:
 
     void mouseDown(const juce::MouseEvent& e) override
     {
+        if (singleTitle)
+            return;
+
         // The whole title row switches the view.
         const int wanted = 1 - active;
 
@@ -4319,7 +4381,10 @@ public:
 private:
     juce::String titleA { "AMP ENV" };
     juce::String titleB { "SEQ" };
+    juce::String primaryOverride;
+    juce::String secondaryOverride;
     int active = 0;
+    bool singleTitle = false;
 };
 
 // Running light for the step sequencer: five boxes, the current step filled.

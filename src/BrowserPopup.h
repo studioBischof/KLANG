@@ -35,6 +35,13 @@ struct BrowserEntry
     juce::String name;        // display name
     juce::String description; // optional second line (model menu)
     int id = -1;              // flat preset index / filter-type index
+    // Draws a subtle top divider above this row. Used by the model menu to
+    // separate the original standard models from later additions.
+    bool dividerBefore = false;
+    // Optional section title drawn in its own compact row below the divider
+    // (for example "PLAITS V1.2"). When empty, the divider is drawn directly
+    // above this entry without an extra heading row.
+    juce::String sectionTitle;
 };
 
 struct BrowserFolderNode
@@ -364,13 +371,13 @@ public:
             && rightRows[(size_t) rightHighlight].entry->id == selectedId;
 
         if (rightHighlight < 0 && ! rightRows.empty())
-            rightHighlight = 0;
+            rightHighlight = firstSelectableRow(1);
 
         leftHighlight = folder != nullptr ? leftRowForFolderKey(folder->key)
                                           : leftRowForId(selectedId);
 
         if (leftHighlight < 0 && ! leftRows.empty())
-            leftHighlight = 0;
+            leftHighlight = firstSelectableRow(0);
 
         activeColumn = presetInRightPane ? 1 : 0;
 
@@ -586,14 +593,13 @@ public:
 
         if (key == juce::KeyPress::homeKey)
         {
-            setHighlight(activeColumn, 0, true);
+            setHighlight(activeColumn, firstSelectableRow(activeColumn), true);
             return true;
         }
 
         if (key == juce::KeyPress::endKey)
         {
-            setHighlight(activeColumn, (int) rowsFor(activeColumn).size() - 1,
-                         true);
+            setHighlight(activeColumn, lastSelectableRow(activeColumn), true);
             return true;
         }
 
@@ -622,8 +628,10 @@ private:
     struct Row
     {
         bool isFolder = false;
+        bool isSection = false;
         const BrowserFolderNode* folder = nullptr;
         const BrowserEntry* entry = nullptr;
+        juce::String sectionTitle;
         int depth = 0;
     };
 
@@ -734,7 +742,12 @@ private:
         {
             const int indent = scaled(10) + row.depth * scaled(14);
 
-            if (row.isFolder && row.folder != nullptr)
+            if (row.isSection)
+            {
+                widest = juce::jmax(
+                    widest, measureLabelWidth(row.sectionTitle, indent));
+            }
+            else if (row.isFolder && row.folder != nullptr)
             {
                 widest = juce::jmax(
                     widest, measureLabelWidth(row.folder->name, indent));
@@ -844,18 +857,32 @@ private:
                  rightViewport.getWidth(), headerHeight };
     }
 
+    void appendEntryRows(std::vector<Row>& rows,
+                         const std::vector<BrowserEntry>& entries)
+    {
+        for (const auto& entry : entries)
+        {
+            if (entry.dividerBefore && entry.sectionTitle.isNotEmpty())
+            {
+                Row section;
+                section.isSection = true;
+                section.sectionTitle = entry.sectionTitle;
+                rows.push_back(section);
+            }
+
+            Row row;
+            row.entry = &entry;
+            rows.push_back(row);
+        }
+    }
+
     void rebuildLeftRows()
     {
         leftRows.clear();
 
         const auto appendRootEntries = [this]
         {
-            for (const auto& entry : root.entries)
-            {
-                Row row;
-                row.entry = &entry;
-                leftRows.push_back(row);
-            }
+            appendEntryRows(leftRows, root.entries);
         };
 
         if (foldersBeforeRootEntries)
@@ -898,12 +925,7 @@ private:
 
         // Presets of the selected folder first, then its subfolders as rows.
         // The latter can be opened in place once nested folders appear.
-        for (const auto& entry : selectedFolder->entries)
-        {
-            Row row;
-            row.entry = &entry;
-            rightRows.push_back(row);
-        }
+        appendEntryRows(rightRows, selectedFolder->entries);
 
         for (const auto& folder : selectedFolder->folders)
         {
@@ -966,7 +988,7 @@ private:
         rightHighlight = rightRowForId(selectedId);
 
         if (rightHighlight < 0 && ! rightRows.empty())
-            rightHighlight = 0;
+            rightHighlight = firstSelectableRow(1);
 
         activeColumn = focusRight && ! rightRows.empty() ? 1 : 0;
 
@@ -997,6 +1019,9 @@ private:
             return;
 
         const auto& row = rowsFor(column)[(size_t) rowIndex];
+
+        if (row.isSection)
+            return;
 
         auto markContextRow = [this, column, rowIndex]
         {
@@ -1036,13 +1061,16 @@ private:
         if (! juce::isPositiveAndBelow(rowIndex, (int) rowsFor(column).size()))
             return;
 
+        const auto& row = rowsFor(column)[(size_t) rowIndex];
+
+        if (row.isSection)
+            return;
+
         grabKeyboardFocus();
         activeColumn = column;
         highlightFor(column) = rowIndex;
         submenuHoverActive = false;
         ++hoverCollapseGeneration;
-
-        const auto& row = rowsFor(column)[(size_t) rowIndex];
 
         if (row.isFolder)
             selectFolder(row.folder, column == 1);
@@ -1128,10 +1156,27 @@ private:
 
         activeColumn = column;
         const int current = highlightFor(column);
-        const int next =
-            current < 0 ? (delta > 0 ? 0 : (int) rows.size() - 1)
-                        : juce::jlimit(0, (int) rows.size() - 1, current + delta);
-        setHighlight(column, next, true);
+        int next = current;
+
+        if (current < 0)
+        {
+            next = delta > 0 ? firstSelectableRow(column)
+                             : lastSelectableRow(column);
+        }
+        else
+        {
+            do
+            {
+                next += delta;
+            } while (juce::isPositiveAndBelow(next, (int) rows.size())
+                     && rows[(size_t) next].isSection);
+
+            if (! juce::isPositiveAndBelow(next, (int) rows.size()))
+                next = current;
+        }
+
+        if (next >= 0)
+            setHighlight(column, next, true);
     }
 
     void setHighlight(int column, int rowIndex, bool scrollIntoView)
@@ -1144,8 +1189,17 @@ private:
             return;
         }
 
+        int index = juce::jlimit(0, (int) rows.size() - 1, rowIndex);
+
+        if (rows[(size_t) index].isSection)
+            index = rowIndex < 0 ? firstSelectableRow(column)
+                                 : lastSelectableRow(column);
+
+        if (index < 0)
+            return;
+
         activeColumn = column;
-        highlightFor(column) = juce::jlimit(0, (int) rows.size() - 1, rowIndex);
+        highlightFor(column) = index;
 
         if (scrollIntoView)
             scrollRowIntoView(column, highlightFor(column), false);
@@ -1157,6 +1211,12 @@ private:
 
     void setHoverRow(int column, int rowIndex)
     {
+        const auto& rows = rowsFor(column);
+
+        if (juce::isPositiveAndBelow(rowIndex, (int) rows.size())
+            && rows[(size_t) rowIndex].isSection)
+            rowIndex = -1;
+
         if (hoverFor(column) == rowIndex)
             return;
 
@@ -1277,20 +1337,86 @@ private:
 
     // --- Scrolling ---------------------------------------------------------
 
+    int rowHeightFor(int column, int rowIndex) const
+    {
+        const auto& rows = rowsFor(column);
+
+        if (! juce::isPositiveAndBelow(rowIndex, (int) rows.size()))
+            return rowHeight;
+
+        return rows[(size_t) rowIndex].isSection
+                   ? scaled(designtokens::presetPopup::sectionH)
+                   : rowHeight;
+    }
+
+    int rowTop(int column, int rowIndex) const
+    {
+        int y = 0;
+
+        for (int i = 0; i < rowIndex; ++i)
+            y += rowHeightFor(column, i);
+
+        return y;
+    }
+
+    int contentHeightFor(int column) const
+    {
+        int height = 0;
+
+        for (int i = 0; i < (int) rowsFor(column).size(); ++i)
+            height += rowHeightFor(column, i);
+
+        return height;
+    }
+
+    int firstSelectableRow(int column) const
+    {
+        const auto& rows = rowsFor(column);
+
+        for (int i = 0; i < (int) rows.size(); ++i)
+            if (! rows[(size_t) i].isSection)
+                return i;
+
+        return -1;
+    }
+
+    int lastSelectableRow(int column) const
+    {
+        const auto& rows = rowsFor(column);
+
+        for (int i = (int) rows.size() - 1; i >= 0; --i)
+            if (! rows[(size_t) i].isSection)
+                return i;
+
+        return -1;
+    }
+
     int rowIndexAt(int column, int y) const
     {
-        if (rowHeight <= 0)
+        const auto& rows = rowsFor(column);
+
+        if (y < 0)
             return -1;
 
-        const int index = y / rowHeight;
-        return juce::isPositiveAndBelow(index, (int) rowsFor(column).size())
-                   ? index
-                   : -1;
+        int top = 0;
+
+        for (int i = 0; i < (int) rows.size(); ++i)
+        {
+            const int height = rowHeightFor(column, i);
+
+            if (y < top + height)
+                return i;
+
+            top += height;
+        }
+
+        return -1;
     }
 
     juce::Rectangle<int> rowBounds(int column, int rowIndex) const
     {
-        return { 0, rowIndex * rowHeight, listFor(column).getWidth(), rowHeight };
+        return { 0, rowTop(column, rowIndex), listFor(column).getWidth(),
+                 rowHeightFor(column, rowIndex) };
     }
 
     void scrollByPixels(int column, float deltaY)
@@ -1315,15 +1441,16 @@ private:
         if (viewHeight <= 0)
             return;
 
-        const int y = rowIndex * rowHeight;
+        const int rowH = rowHeightFor(column, rowIndex);
+        const int y = rowTop(column, rowIndex);
         int position = viewport.getViewPositionY();
 
         if (centre)
-            position = y - juce::jmax(0, (viewHeight - rowHeight) / 2);
+            position = y - juce::jmax(0, (viewHeight - rowH) / 2);
         else if (y < position)
             position = y;
-        else if (y + rowHeight > position + viewHeight)
-            position = y + rowHeight - viewHeight;
+        else if (y + rowH > position + viewHeight)
+            position = y + rowH - viewHeight;
 
         const int maxY =
             juce::jmax(0, listFor(column).getHeight() - viewHeight);
@@ -1361,7 +1488,7 @@ private:
             if (juce::isPositiveAndBelow(index, (int) rows.size()))
             {
                 const auto& row = rows[(size_t) index];
-                return row.isFolder ? nullptr : row.entry;
+                return (row.isFolder || row.isSection) ? nullptr : row.entry;
             }
 
             return nullptr;
@@ -1406,11 +1533,12 @@ private:
         }
 
         auto& viewport = viewportFor(column);
-        const int rowTop = viewport.getY() - viewport.getViewPositionY()
-                             + rowIndex * rowHeight;
+        const int rowH = rowHeightFor(column, rowIndex);
+        const int cardRowTop = viewport.getY() - viewport.getViewPositionY()
+                               + rowTop(column, rowIndex);
 
-        if (rowTop + rowHeight <= viewport.getY()
-            || rowTop >= viewport.getBottom())
+        if (cardRowTop + rowH <= viewport.getY()
+            || cardRowTop >= viewport.getBottom())
         {
             hideExplanationCard();
             return;
@@ -1446,7 +1574,7 @@ private:
         const auto bounds = getLocalBounds().reduced(
             scaled(designtokens::presetPopup::margin));
         const auto placement = placeExplanationCardBeside(
-            panel, rowTop, width, height, bounds, gap);
+            panel, cardRowTop, width, height, bounds, gap);
 
         if (placement.rect != explanationCard.getBounds())
             explanationCard.setBounds(placement.rect);
@@ -1460,8 +1588,7 @@ private:
     void updateListSize(int column)
     {
         auto& viewport = viewportFor(column);
-        const int contentHeight =
-            (int) rowsFor(column).size() * rowHeight;
+        const int contentHeight = contentHeightFor(column);
         const bool needsScrollbar = contentHeight > viewport.getHeight();
         const int contentWidth =
             juce::jmax(1, viewport.getWidth()
@@ -1535,10 +1662,9 @@ private:
 
         // Initial height follows the main/root list; opening a longer submenu
         // can later grow downwards up to panelMaxAllowedHeight (never above).
-        const int visibleRows = (int) leftRows.size();
         // No trailing padding below the last row: the list ends directly at
         // the panel border, matching the top edge.
-        const int desiredHeight = visibleRows * rowHeight + scaled(2)
+        const int desiredHeight = contentHeightFor(0) + scaled(2)
                                   + headerHeight;
         const int maxHeight = juce::jmin(area.getHeight(),
                                          scaled(designtokens::presetPopup::panelMaxH));
@@ -1593,8 +1719,7 @@ private:
             // reserved at open time. The main list keeps its own fixed box;
             // the area below it next to a taller submenu stays transparent.
             const int desiredRightHeight =
-                (int) rightRows.size() * rowHeight + scaled(2)
-                + headerHeight;
+                contentHeightFor(1) + scaled(2) + headerHeight;
             int subHeight = juce::jlimit(
                 1, juce::jmax(1, panelMaxAllowedHeight),
                 desiredRightHeight);
@@ -1672,6 +1797,26 @@ private:
                 continue;
 
             const auto& row = rows[(size_t) i];
+            const int indent = scaled(10) + row.depth * scaled(14);
+
+            if (row.isSection)
+            {
+                g.setColour(outline);
+                g.fillRect(bounds.getX() + indent,
+                           bounds.getY(),
+                           juce::jmax(1, bounds.getWidth() - indent * 2),
+                           juce::jmax(1, scaled(1)));
+
+                g.setFont(rowFont(true));
+                g.setColour(accent);
+                g.drawText(row.sectionTitle,
+                           bounds.withTrimmedTop(juce::jmax(1, scaled(1)))
+                                 .withTrimmedLeft(indent)
+                                 .withTrimmedRight(scaled(26)),
+                           juce::Justification::centredLeft, true);
+                continue;
+            }
+
             const bool isCurrentEntry =
                 row.entry != nullptr && row.entry->id == selectedId;
             const bool isSelectedFolder =
@@ -1697,7 +1842,16 @@ private:
                 g.fillRect(bounds);
             }
 
-            const int indent = scaled(10) + row.depth * scaled(14);
+            if (! row.isFolder && row.entry != nullptr
+                && row.entry->dividerBefore
+                && row.entry->sectionTitle.isEmpty())
+            {
+                g.setColour(outline);
+                g.fillRect(bounds.getX() + indent,
+                           bounds.getY(),
+                           juce::jmax(1, bounds.getWidth() - indent * 2),
+                           juce::jmax(1, scaled(1)));
+            }
 
             if (row.isFolder)
             {

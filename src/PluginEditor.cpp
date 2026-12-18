@@ -156,6 +156,14 @@ polyui::BrowserFolderNode buildModelTree(OscFamily family)
         entry.name = info.name != nullptr ? info.name : "";
         entry.description = info.description != nullptr ? info.description : "";
         entry.id = id;
+        // Mark the boundaries between the original standard models, the
+        // official Plaits v1.2 bank and the Plaits Palette models. Braids
+        // currently has only its 47 standard models, so no divider is shown.
+        if (family == OscFamily::Plaits && (i == 16 || i == 24))
+        {
+            entry.dividerBefore = true;
+            entry.sectionTitle = i == 16 ? "PLAITS V1.2" : "PLAITS PALETTE";
+        }
         tree.entries.push_back(std::move(entry));
     }
 
@@ -846,11 +854,62 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     }
 
     noiseKnob = std::make_unique<MacroSixKnob>(
-        processor.apvts, "noiseLevel", "NOISE",
+        processor.apvts, "noiseLevel", "",
         MacroSixKnobStyle::Horizontal);
     registerTooltipKey(*noiseKnob, "noiseLevel");
+    noiseKnob->setLabelVisible(false);
     noiseKnob->setFullWidthTrack(true);
+    noiseKnob->onDragText = [this](const juce::String& valueText)
+    {
+        const int model = modelcatalog::clampIndex(
+            (int) processor.apvts.getRawParameterValue("shape")->load());
+        const bool auxAvailable = modelcatalog::hasAuxOscillator(model);
+
+        if (auxAvailable)
+        {
+            noiseTitleSwitch.setPrimaryTextOverride({});
+            noiseTitleSwitch.setSecondaryTextOverride(valueText);
+        }
+        else
+        {
+            noiseTitleSwitch.setSecondaryTextOverride({});
+            noiseTitleSwitch.setPrimaryTextOverride(valueText);
+        }
+    };
     content.addAndMakeVisible(*noiseKnob);
+
+    auxOscKnob = std::make_unique<MacroSixKnob>(
+        processor.apvts, "auxOscLevel", "",
+        MacroSixKnobStyle::Horizontal);
+    registerTooltipKey(*auxOscKnob, "auxOscLevel");
+    auxOscKnob->setLabelVisible(false);
+    auxOscKnob->setFullWidthTrack(true);
+    auxOscKnob->onDragText = [this](const juce::String& valueText)
+    {
+        noiseTitleSwitch.setSecondaryTextOverride({});
+        noiseTitleSwitch.setPrimaryTextOverride(valueText);
+    };
+    auxOscKnob->setVisible(false);
+    content.addAndMakeVisible(*auxOscKnob);
+
+    noiseTitleSwitch.setTitles("AUX OSC", "NOISE");
+    noiseTitleSwitch.setActiveIndex(0);
+    noiseTitleSwitch.onSelect = [this](int index)
+    {
+        auxOscSliderMode = index == 0;
+        processor.apvts.state.setProperty("auxOscSliderMode",
+                                          auxOscSliderMode, nullptr);
+        applyNoiseOscControls();
+    };
+    registerTooltipKey(noiseTitleSwitch, "auxOscLevel");
+    content.addAndMakeVisible(noiseTitleSwitch);
+
+    noiseOscDescription.setFont(juce::Font(
+        klangfont::options(designtokens::typography::small)));
+    noiseOscDescription.setColour(juce::Label::textColourId, dimText);
+    noiseOscDescription.setJustificationType(juce::Justification::centredLeft);
+    noiseOscDescription.setInterceptsMouseClicks(false, false);
+    content.addAndMakeVisible(noiseOscDescription);
 
     noiseTiltKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "noiseTilt", "", MacroSixKnobStyle::Rotary);
@@ -858,6 +917,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     noiseTiltKnob->setLabelVisible(false);
     noiseTiltKnob->onDragText = [this](const juce::String& valueText)
     {
+        noiseTiltCaption.setVisible(valueText.isEmpty());
         noiseTiltValue.setText(valueText, juce::dontSendNotification);
         noiseTiltValue.setVisible(! valueText.isEmpty());
     };
@@ -901,6 +961,54 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         processor.apvts, "bendRange", "Bend Range", MacroSixKnobStyle::Rotary);
     registerTooltipKey(*bendRangeKnob, "bendRange");
     content.addAndMakeVisible(*bendRangeKnob);
+
+    if (hoverExplanationTips != nullptr)
+    {
+        auto oscExplanationWidth = [this](juce::Component* anchor)
+        {
+            const int width = explanationSectionWidthFor(anchor);
+            return width > 0 ? width : designtokens::columnWidth;
+        };
+        registerDynamicExplanationAnchor(
+            &noiseTitleSwitch,
+            [this]
+            {
+                const int model = modelcatalog::clampIndex(
+                    (int) processor.apvts.getRawParameterValue("shape")->load());
+                const char* aux = modelcatalog::auxOscDescription(model);
+
+                if (aux == nullptr)
+                    return juce::String(
+                        "NOISE: adds filtered white noise to the signal.");
+
+                const juce::String auxText(aux);
+                return auxOscSliderMode
+                           ? juce::String("AUX OSC: ") + auxText
+                                 + " Click to switch back to NOISE."
+                           : juce::String("NOISE: adds filtered white noise. "
+                                          "Click to switch to AUX OSC (")
+                                 + auxText + ")";
+            },
+            [oscExplanationWidth, this] { return oscExplanationWidth(&noiseTitleSwitch); },
+            "auxOscLevel");
+        registerDynamicExplanationAnchor(
+            auxOscKnob.get(),
+            [this]
+            {
+                const int model = modelcatalog::clampIndex(
+                    (int) processor.apvts.getRawParameterValue("shape")->load());
+                const char* aux = modelcatalog::auxOscDescription(model);
+                return aux != nullptr
+                           ? juce::String("AUX OSC: ") + aux
+                                 + " 0% = main output only, 50% = main + AUX, "
+                                   "100% = AUX output only."
+                           : juce::String(
+                                 "AUX OSC mixes the model's auxiliary oscillator "
+                                 "output into the main signal.");
+            },
+            [oscExplanationWidth, this] { return oscExplanationWidth(auxOscKnob.get()); },
+            "auxOscLevel");
+    }
 
 
     modMatrixSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
@@ -1564,6 +1672,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     levelMeter = std::move(meter);
     content.addAndMakeVisible(*levelMeter);
 
+    auxOscSliderMode = (bool) processor.apvts.state.getProperty(
+        "auxOscSliderMode", true);
     updateModelText();
 
     const bool lfoFree =
@@ -2637,6 +2747,9 @@ void MacroSixEditor::applyNumbersMode()
 
     if (noiseKnob != nullptr)
         noiseKnob->setValuesEnabled(showValues);
+
+    if (auxOscKnob != nullptr)
+        auxOscKnob->setValuesEnabled(showValues);
 
     if (noiseTiltKnob != nullptr)
         noiseTiltKnob->setValuesEnabled(showValues);
@@ -3992,6 +4105,9 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
 
     processor.apvts.state.setProperty("theme", guiTheme, nullptr);
     processor.apvts.state.setProperty("numbersMode", guiNumbers, nullptr);
+    auxOscSliderMode = (bool) processor.apvts.state.getProperty(
+        "auxOscSliderMode", true);
+    applyNoiseOscControls();
     processor.clearDefaultPresetLoaded();
 
     selectPresetByName(presetName);
@@ -4088,6 +4204,10 @@ void MacroSixEditor::syncAfterHistoryChange()
     if (savedNumbers != numbersMode)
         setNumbersMode(savedNumbers, false);
 
+    auxOscSliderMode = (bool) processor.apvts.state.getProperty(
+        "auxOscSliderMode", true);
+    applyNoiseOscControls();
+
     syncPresetSelection();
     updatePresetSaveButtonState();
 
@@ -4135,6 +4255,9 @@ bool MacroSixEditor::loadPreset(const juce::File& file)
     state.removeProperty("seqPanel", nullptr);
     state.removeProperty("settingsOpen", nullptr);
     state.removeProperty("masterFxOpen", nullptr);
+    // The active NOISE / AUX OSC slider mode is a local editing view; keep it
+    // out of presets so loading a preset never changes the panel layout.
+    state.removeProperty("auxOscSliderMode", nullptr);
     clearSaveDialogProperties(state);
 
     // Briefly fade out, swap the state while silent, then fade back in so a
@@ -4226,6 +4349,9 @@ void MacroSixEditor::writePreset(const juce::File& file,
     state.removeProperty("seqPanel", nullptr);
     state.removeProperty("settingsOpen", nullptr);
     state.removeProperty("masterFxOpen", nullptr);
+    // The active NOISE / AUX OSC slider mode is a local editing view; keep it
+    // out of presets so loading a preset never changes the panel layout.
+    state.removeProperty("auxOscSliderMode", nullptr);
     clearSaveDialogProperties(state);
     auto xml = state.createXml();
 
@@ -5119,7 +5245,59 @@ void MacroSixEditor::updateModelText()
     if (macroOscSection != nullptr)
         macroOscSection->refreshTexts();
 
+    applyNoiseOscControls();
+
     lastModel = model;
+    resized();
+}
+
+void MacroSixEditor::applyNoiseOscControls()
+{
+    const int model = modelcatalog::clampIndex(
+        (int) processor.apvts.getRawParameterValue("shape")->load());
+    const bool auxAvailable = modelcatalog::hasAuxOscillator(model);
+    const bool auxMode = auxAvailable && auxOscSliderMode;
+
+    if (auxAvailable)
+    {
+        noiseTitleSwitch.setTitles("AUX OSC", "NOISE");
+        noiseTitleSwitch.setSingleTitleMode(false);
+        noiseTitleSwitch.setActiveIndex(auxOscSliderMode ? 0 : 1);
+    }
+    else
+    {
+        noiseTitleSwitch.setTitles("NOISE", "");
+        noiseTitleSwitch.setSingleTitleMode(true);
+        noiseTitleSwitch.setActiveIndex(0);
+    }
+
+    noiseTitleSwitch.setVisible(true);
+    noiseTitleSwitch.setPrimaryTextOverride({});
+    noiseTitleSwitch.setSecondaryTextOverride({});
+
+    if (noiseKnob != nullptr)
+        noiseKnob->setVisible(! auxMode);
+
+    if (auxOscKnob != nullptr)
+        auxOscKnob->setVisible(auxMode);
+
+    const bool showNoiseFilter = ! auxMode;
+
+    if (noiseTiltKnob != nullptr)
+        noiseTiltKnob->setVisible(showNoiseFilter);
+
+    noiseTiltCaption.setVisible(showNoiseFilter);
+
+    if (! showNoiseFilter)
+        noiseTiltValue.setVisible(false);
+
+    const char* auxText = modelcatalog::auxOscDescription(model);
+    noiseOscDescription.setText(
+        auxMode ? (auxText != nullptr ? juce::String(auxText)
+                                      : juce::String())
+                : juce::String("Adds filtered white noise to the signal."),
+        juce::dontSendNotification);
+    noiseOscDescription.setVisible(true);
     resized();
 }
 
@@ -5744,23 +5922,41 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
     // cannot move the controls below. The text wraps to the second line only
     // when it does not fit on one.
     modelDescriptionLabel.setBounds(x, y, w, designtokens::descriptionHeight);
-    y += designtokens::descriptionAdvance;
+    y += designtokens::descriptionAdvance - 2;
 
     const bool threeKnobs = macroFamily == (int)OscFamily::Plaits;
-
-    // Anchor NOISE and TUNING at the bottom; the macro groups use the space in
-    // between. Braids has two groups and therefore gets more air between them.
-    const int tuningHeight = 80;
-    const int tuningTop = bottom - 8 - tuningHeight;
-    const int noiseTop = tuningTop - 14 - 38;
-
     const int visibleSlots = threeKnobs ? 3 : 2;
     const int sliderHeight = threeKnobs ? 24 : 28;
-    const int groupHeight = 14 + 18 + sliderHeight;
-    const int area = juce::jmax(0, noiseTop - 12 - y);
-    const int gap = visibleSlots > 0
-                        ? juce::jmax(0, (area - visibleSlots * groupHeight) / visibleSlots)
-                        : 0;
+
+    // TUNING stays anchored to the bottom; the macro groups and the NOISE /
+    // AUX OSC group share the zone above it with one even gap after every
+    // group (the last remainder pixels go to the earlier gaps).
+    const int tuningHeight = 80;
+    const int tuningTop = bottom - 8 - tuningHeight;
+
+    constexpr int titleAdvance = 14;
+    constexpr int descriptionAdvance = 17;
+    const int groupHeight = titleAdvance + descriptionAdvance + sliderHeight;
+    const int groupCount = visibleSlots + 1;
+    const int zone = juce::jmax(0, tuningTop - y);
+    int gapBase = groupCount > 0
+                      ? (zone - groupCount * groupHeight) / groupCount
+                      : 0;
+    int gapRemainder = groupCount > 0
+                           ? (zone - groupCount * groupHeight)
+                                 - gapBase * groupCount
+                           : 0;
+    if (gapBase < 0)
+    {
+        gapBase = 0;
+        gapRemainder = 0;
+    }
+
+    auto gapAfter = [&](int groupIndex)
+    {
+        const int extra = groupIndex < gapRemainder ? 1 : 0;
+        return gapBase + extra;
+    };
 
     for (int slot = 0; slot < 3; ++slot)
     {
@@ -5778,32 +5974,55 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
             continue;
 
         macroSlotTitle[(size_t)slot].setBounds(x, y, w, 13);
-        y += 14;
+        y += titleAdvance;
         macroSlotDescription[(size_t)slot].setBounds(x, y, w, 16);
-        y += 18;
+        y += descriptionAdvance;
 
         if (knob != nullptr)
             knob->setBounds(x, y, w, sliderHeight);
 
-        y += sliderHeight + gap;
+        y += sliderHeight + gapAfter(slot);
     }
 
-    // Noise slider + noise filter rotary. The rotary keeps its original 28 px
-    // slot; the slider is shortened by 2 px so the clear gap between track
-    // ink and circle ink doubles from 2 px to 4 px. Nothing else moves.
+    // NOISE / AUX OSC is the next group with the same title / description /
+    // slider grammar. The FILTER rotary is centred on the slider row in NOISE
+    // mode and hidden in AUX OSC mode, where the slider spans the full width.
+    const int noiseTop = y;
+    const int model = modelcatalog::clampIndex(
+        (int) processor.apvts.getRawParameterValue("shape")->load());
+    const bool auxMode = modelcatalog::hasAuxOscillator(model)
+                         && auxOscSliderMode;
     constexpr int filterKnobWidth = 28;
     constexpr int filterKnobGap = 4;
-    noiseKnob->setBounds(x, noiseTop,
-                         w - filterKnobWidth - filterKnobGap, 38);
+    const int noiseSliderWidth = w - filterKnobWidth - filterKnobGap;
+    const int descriptionTop = noiseTop + titleAdvance;
+    const int noiseSliderY = descriptionTop + descriptionAdvance;
+
+    noiseKnob->setBounds(x, noiseSliderY, noiseSliderWidth, sliderHeight);
+
+    if (auxOscKnob != nullptr)
+        auxOscKnob->setBounds(x, noiseSliderY, w, sliderHeight);
+
+    // Keep one fixed switch width in both modes so the spacing between
+    // AUX OSC and NOISE does not jump when the title is toggled. The right
+    // side stays reserved for the FILTER caption.
+    const int titleWidth = juce::jmax(96, w - 64);
+    noiseTitleSwitch.setBounds(x, noiseTop, titleWidth, 13);
+
+    noiseOscDescription.setBounds(
+        x, descriptionTop, auxMode ? w : noiseSliderWidth, 16);
 
     if (noiseTiltKnob != nullptr)
-        noiseTiltKnob->setBounds(x + w - 30, noiseTop + 12, 28, 28);
+        noiseTiltKnob->setBounds(
+            x + w - filterKnobWidth,
+            noiseSliderY + (sliderHeight - 28) / 2,
+            filterKnobWidth, 28);
 
-    // Right-aligned over the filter knob, sharing the caption row of the noise
-    // slider title.
-    noiseTiltCaption.setBounds(x + w - 44, noiseTop, 48, 13);
+    // Right-aligned over the filter knob, sharing the title row of the NOISE
+    // / AUX OSC group.
+    noiseTiltCaption.setBounds(x + w - 48, noiseTop, 48, 13);
 
-    noiseTiltValue.setBounds(x + w - 38, noiseTop + 40, 44, 12);
+    noiseTiltValue.setBounds(x + w - 48, noiseTop, 48, 13);
 
     macroTuningLabel.setBounds(x, tuningTop, w, 13);
 

@@ -574,6 +574,7 @@ private:
         float plaitsFmAmountValue = 0.0f;
         float plaitsTimbreAmountValue = 0.0f;
         float plaitsMorphAmountValue = 0.0f;
+        float plaitsAuxOscLevelValue = 0.0f;
         float plaitsFmSignalValue = 0.0f;
         float plaitsNote = 60.0f;
         float plaitsPitchOffset = 0.0f;
@@ -765,6 +766,7 @@ private:
             CT_SeqRange,
             CT_GlideTime,
             CT_Spread,
+            CT_AuxOscLevel,
             CT_Count
         };
         static constexpr int kClapTargetCount = (int)CT_Count;
@@ -1226,6 +1228,7 @@ private:
         std::atomic<float>* p_morph = nullptr;
         std::atomic<float>* p_noiseLevel = nullptr;
         std::atomic<float>* p_noiseTilt = nullptr;
+        std::atomic<float>* p_auxOscLevel = nullptr;
         std::atomic<float>* p_obxd2Subtype = nullptr;
         std::atomic<float>* p_obxd4Subtype = nullptr;
         std::atomic<float>* p_oscTrigger = nullptr;

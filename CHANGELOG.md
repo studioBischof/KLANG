@@ -1,5 +1,54 @@
 # Changelog
 
+## 1.6 - 2026-12-18
+
+### Features
+
+- **Plaits model bank expanded from 16 to 58 models:** the 8 official
+  Plaits v1.2 orange-bank models (VA + VCF, Phase Distortion, 6-Op FM banks
+  A/B/C, Wave Terrain, String Machine, Chiptune) and 34 Plaits Palette
+  firmware models (Rubato Labs and community authors) are now selectable in
+  the single model list. Palette engine DSP is vendored under
+  `vendor/eurorack/plaits/dsp/engine2/` (MIT) and registered after the 24
+  stock engines so existing model indices and presets stay valid. The model
+  menu separates the original 16 models, the Plaits v1.2 bank and the Plaits
+  Palette bank with dividers and compact firmware headings (`PLAITS V1.2`,
+  `PLAITS PALETTE`); descriptions name the community authors.
+- **Automatic native stereo for Plaits models:** String Machine and the
+  stereo-capable Plaits Palette engines render their real left/right image
+  automatically, without requiring Pan Spread > 0. The Unison caption counts
+  their stereo pair as two internal sources.
+- **AUX OSC blend and AUX OSC / NOISE switch:** on Plaits models whose AUX
+  output carries an independent sound (for example the synced oscillator pair
+  of Classic VA, the sub oscillator of 2-Op FM, the Z-filter/formant output,
+  the Hammond drawbars of Harmonic, the root voice of Chords, the high-pass
+  of VA + VCF, the free-running Phase Distortion voice, the Wave Terrain
+  projection, the NES triangle bass of Chiptune, and the fixed MAIN/AUX
+  Palette models), the noise title becomes a clickable `AUX OSC | NOISE`
+  switch (AUX OSC is the default view). In AUX OSC mode the same slider
+  controls the AUX oscillator blend: `0 %` = main output only (default, so
+  existing presets keep their sound), `50 %` = main + AUX both at the
+  engine's native post-processed level (marked by a centre tick on the
+  slider), `100 %` = AUX output only. The slider displays percentages with
+  two decimals. For Chords and Swarm the blend also stays active while Pan
+  Spread > 0: the mono aux layer (root/alternate voice group or sine swarm)
+  is mixed into both stereo channels while preserving the stereo spread.
+  The model description under the title names specifically what each model's
+  AUX output adds. Native-stereo models keep AUX as the right channel and
+  show the plain NOISE title; the 6-Op FM banks duplicate OUT on AUX and are
+  excluded. New host/CLAP parameter `auxOscLevel`; new matrix destination
+  `Osc/Aux OSC` (stable ID `78`, appended so old preset indices stay valid).
+  Totals: 79 matrix destinations and 57 per-voice CLAP targets.
+- **UI refinements:** the AMP volume knob now has the same diameter as the
+  other rotary knobs with its saturation ring further out; the model menu
+  shows compact firmware headings (`PLAITS V1.2`, `PLAITS PALETTE`) and
+  descriptions without the firmware prefix; NOISE / AUX OSC descriptions sit
+  directly under their titles, and value dragging replaces only the active
+  title text without hiding the connector line or description.
+- **Level calibration:** per-model output trims for the new Plaits models
+  were added from `OscLevelCheck` measurements; peak levels stay at or below
+  full scale.
+
 ## 1.5.8 - 2026-12-18
 
 ### Features

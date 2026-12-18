@@ -23,7 +23,7 @@ Jump directly to any destination explanation:
 | [Osc/Detune](#Osc/Detune) | [Osc/Trigger](#Osc/Trigger) | [Osc/Bend Range](#Osc/Bend%20Range) |
 | [Osc/Plaits Decay](#Osc/Plaits%20Decay) | [Osc/LPG Colour](#Osc/LPG%20Colour) | [Osc/Level Accent](#Osc/Level%20Accent) |
 | [Osc/FM Att](#Osc/FM%20Att) | [Osc/Timbre Att](#Osc/Timbre%20Att) | [Osc/Morph Att](#Osc/Morph%20Att) |
-| [Osc/Pan Spread](#Osc/Pan%20Spread) |  |  |
+| [Osc/Pan Spread](#Osc/Pan%20Spread) | [Osc/Aux OSC](#Osc/Aux%20OSC) |  |
 
 **Filter Destinations**
 
@@ -133,6 +133,7 @@ VST3 as regular host parameters, but VST3 host modulation is global
 | Oscillator | `plaitsFmAmount` | [Plaits FM Att](#Osc/FM%20Att) |
 | Oscillator | `plaitsTimbreAmount` | [Plaits Timbre Att](#Osc/Timbre%20Att) |
 | Oscillator | `plaitsMorphAmount` | [Plaits Morph Att](#Osc/Morph%20Att) |
+| Oscillator | `auxOscLevel` | [Aux OSC](#Osc/Aux%20OSC) |
 | Envelope | `ampAttack` | [Amp Attack](#Env/Amp%20Atk) |
 | Envelope | `ampDecay` | [Amp Decay](#Env/Amp%20Dec) |
 | Envelope | `ampSustain` | [Amp Sustain](#Env/Amp%20Sus) |
@@ -388,7 +389,39 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by both families. Value range is `0 . 1`; the host
 > parameter `Pan Spread` can also be modulated per-voice in CLAP (`spread`).
-> Modulation is applied per voice and clamped to `0 . 1`. <a id="osc/trigger"></a>
+> Modulation is applied per voice and clamped to `0 . 1`. <a id="osc/aux osc"></a>
+
+---
+
+### Osc/Aux OSC
+
+> **What:** Blends between the Plaits model's main output and its independent
+> AUX oscillator output.
+>
+> **Effect:** `0 %` (the default) outputs the main signal only so existing
+> presets stay unchanged; `0..50 %` fades AUX in while the main output stays
+> at full level, reaching a 50/50-style full mix at `50 %` (both at their
+> native post-processed levels); `50..100 %` fades the main output out while
+> AUX stays at full level, ending at AUX only at `100 %`. Available on
+> Plaits models whose AUX carries an independent sound (Classic VA,
+> Waveshaping, 2-Op FM, Formant, Harmonic, Wavetable, Chords, Speech, Swarm,
+> Noise, Particle, String, Modal, Bass Drum, Snare, Hi-Hat, VA + VCF, Phase
+> Distortion, Wave Terrain, Chiptune and the fixed MAIN/AUX Palette models).
+> Native-stereo models use AUX as the right channel and ignore this
+> destination. Chords and Swarm keep the AUX OSC blend active while Pan
+> Spread > 0 too: the mono aux voice group / sine swarm layer is mixed into
+> both stereo channels without removing the stereo spread.
+>
+> **Use:** Shape the balance between the main voice and the alternative
+> oscillator/extractor output with an envelope or LFO, for example fading in
+> the sub oscillator of 2-Op FM, the synced pair of Classic VA, the high-pass
+> layer of VA + VCF or the NES triangle bass of Chiptune.
+>
+> **Details:** Plaits only. Value range `0 . 1`; the host parameter is
+> `Aux Oscillator` (`auxOscLevel`), which is also the CLAP polyphonic target.
+> Matrix and host modulation add to the panel value and are clamped to
+> `0 . 1`. The same parameter is the slider shown when the NOISE title switch
+> is set to AUX OSC. <a id="osc/trigger"></a>
 
 ---
 

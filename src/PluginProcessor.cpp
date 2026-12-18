@@ -315,7 +315,7 @@ constexpr int kModSourceCount = 19;
 // Number of destination choices. The choice index is mapped to the stable
 // destination id via modDestChoiceIds(); ids never move, the visible order is
 // fixed and grouped by section.
-constexpr int kModDestCount = 78;
+constexpr int kModDestCount = 79;
 
 // Case-insensitive comparison that compares digit runs numerically, so
 // MOD2Am sorts before MOD10Am.
@@ -522,7 +522,10 @@ const std::vector<ModEntry>& sortedModDests()
             // Pan Spread (unison and internal model-source stereo spread)
             // appended at the end so existing destination choice indices
             // stay valid.
-            { "Osc/Pan Spread", 77 }
+            { "Osc/Pan Spread", 77 },
+            // Plaits AUX OSC mix; appended so existing destination choice
+            // indices stay valid.
+            { "Osc/Aux OSC", 78 }
         };
     }();
 
@@ -1263,7 +1266,8 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
         clapHash("auxDecay"), clapHash("auxSustain"),
         clapHash("auxRelease"), clapHash("lfoRound"),
         clapHash("lfo2Round"), clapHash("seqRange"),
-        clapHash("glideTime"), clapHash("spread")
+        clapHash("glideTime"), clapHash("spread"),
+        clapHash("auxOscLevel")
     };
 
     for (size_t i = 0; i < clapTargetParamIds.size(); ++i)
@@ -1378,6 +1382,7 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_morph = apvts.getRawParameterValue("morph");
     cachedParam.p_noiseLevel = apvts.getRawParameterValue("noiseLevel");
     cachedParam.p_noiseTilt = apvts.getRawParameterValue("noiseTilt");
+    cachedParam.p_auxOscLevel = apvts.getRawParameterValue("auxOscLevel");
     cachedParam.p_obxd2Subtype = apvts.getRawParameterValue("obxd2Subtype");
     cachedParam.p_obxd4Subtype = apvts.getRawParameterValue("obxd4Subtype");
     cachedParam.p_oscTrigger = apvts.getRawParameterValue("oscTrigger");
@@ -1511,6 +1516,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"noiseTilt", 1}, "Noise Filter",
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 1.0f));
+
+    layout.add(std::make_unique<KlangClapFloatParam>(
+        juce::ParameterID{"auxOscLevel", 1}, "Aux Oscillator",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
 
     layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"tuning", 1}, "Tuning",
@@ -2838,6 +2847,9 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity,
                 cachedParam.p_plaitsTimbreAmount->load());
             v.plaitsMorphAmountValue = juce::jlimit(-1.0f, 1.0f,
                 cachedParam.p_plaitsMorphAmount->load());
+            v.plaitsAuxOscLevelValue = juce::jlimit(0.0f, 1.0f,
+                cachedParam.p_auxOscLevel != nullptr
+                    ? cachedParam.p_auxOscLevel->load() : 0.0f);
             v.plaitsFmSignalValue = 0.0f;
             v.plaitsNote = (float)midiNote;
             v.plaitsPitchOffset = 0.0f;
@@ -3036,6 +3048,9 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
         cachedParam.p_plaitsTimbreAmount->load());
     v.plaitsMorphAmountValue = juce::jlimit(-1.0f, 1.0f,
         cachedParam.p_plaitsMorphAmount->load());
+    v.plaitsAuxOscLevelValue = juce::jlimit(0.0f, 1.0f,
+        cachedParam.p_auxOscLevel != nullptr
+            ? cachedParam.p_auxOscLevel->load() : 0.0f);
     v.plaitsFmSignalValue = 0.0f;
     v.plaitsNote = (float)midiNote;
     v.plaitsPitchOffset = 0.0f;
@@ -3173,6 +3188,7 @@ OscParameters MacroSixAudioProcessor::parametersFor(const Voice& v)
     parameters.internalDetuneCents = v.internalDetuneCents;
     parameters.internalPanSpread = v.internalPanSpread;
     parameters.panCenter = v.panCenter;
+    parameters.auxOscLevel = v.plaitsAuxOscLevelValue;
     return parameters;
 }
 
@@ -3432,6 +3448,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         juce::jlimit(0.0f, 1.0f, cachedParam.p_noiseLevel->load());
     const float noiseFilter =
         juce::jlimit(0.0f, 1.0f, cachedParam.p_noiseTilt->load());
+    const float auxOscLevelBase =
+        juce::jlimit(0.0f, 1.0f,
+            cachedParam.p_auxOscLevel != nullptr
+                ? cachedParam.p_auxOscLevel->load() : 0.0f);
     const int filterType =
         juce::jlimit(0, 15, (int)cachedParam.p_filterType->load());
 
@@ -5198,6 +5218,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             float plaitsFmAmountMod = 0.0f;
             float plaitsTimbreAmountMod = 0.0f;
             float plaitsMorphAmountMod = 0.0f;
+            float auxOscLevelMod = 0.0f;
             std::array<float, 3> envAttackMod{};
             std::array<float, 3> envDecayMod{};
             std::array<float, 3> envSustainMod{};
@@ -5507,6 +5528,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 case 77:    // Pan Spread (0..1 normalized)
                     spreadMod += value;
                     break;
+                case 78:    // Plaits AUX OSC mix (0..1 normalized)
+                    auxOscLevelMod += value;
+                    break;
                 default:
                     break;
                 }
@@ -5598,6 +5622,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 if (cm & Voice::clapBit(Voice::CT_PlaitsMorphAmount))
                     plaitsMorphAmountMod +=
                         2.0f * v.clapMod[(size_t)Voice::CT_PlaitsMorphAmount];
+                if (cm & Voice::clapBit(Voice::CT_AuxOscLevel))
+                    auxOscLevelMod += v.clapMod[(size_t)Voice::CT_AuxOscLevel];
                 if (cm & Voice::clapBit(Voice::CT_LfoRound))
                     lfoRoundMod += v.clapMod[(size_t)Voice::CT_LfoRound];
                 if (cm & Voice::clapBit(Voice::CT_Lfo2Round))
@@ -5843,6 +5869,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     -1.0f, 1.0f, plaitsTimbreAmountBase + plaitsTimbreAmountMod);
                 v.plaitsMorphAmountValue = juce::jlimit(
                     -1.0f, 1.0f, plaitsMorphAmountBase + plaitsMorphAmountMod);
+                v.plaitsAuxOscLevelValue = juce::jlimit(
+                    0.0f, 1.0f, auxOscLevelBase + auxOscLevelMod);
                 v.plaitsFmSignalValue = juce::jlimit(-1.0f, 1.0f, fmMod);
             }
 
@@ -5913,7 +5941,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             engine.setParameters(parametersFor(v));
             const bool stereoActive =
                 engine.hasInternalStereoSources()
-                && v.internalPanSpread > 1.0e-6f;
+                && (engine.hasNativeStereoOutput()
+                    || v.internalPanSpread > 1.0e-6f);
 
             if (stereoActive && !v.stereoFilterActive)
                 syncRightFilterFromLeft(v);
@@ -7706,7 +7735,8 @@ void MacroSixAudioProcessor::applyClapParamMod(const ClapInputEvent& e)
         "plaitsDecay", "plaitsLpgColour", "plaitsLevel",
         "plaitsFmAmount", "plaitsTimbreAmount", "plaitsMorphAmount",
         "auxAttack", "auxDecay", "auxSustain", "auxRelease",
-        "lfoRound", "lfo2Round", "seqRange", "glideTime", "spread"
+        "lfoRound", "lfo2Round", "seqRange", "glideTime", "spread",
+        "auxOscLevel"
     };
 
     const float amount = (float)e.amount;

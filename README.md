@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.5.8** - [`KLANG-1.5.8-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
+Latest release: **KLANG 1.6** - [`KLANG-1.6-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -24,14 +24,18 @@ data is never overwritten.
 
 ## Features
 
-- 63 models: 47 Braids + 16 Plaits, grouped by family in the model menu.
+- 105 models: 47 Braids + 58 Plaits (16 original, 8 Plaits v1.2 orange bank,
+  34 Plaits Palette firmware models), grouped by family in the model menu.
 - Macro controls: `timbre`, `harmonics`, `morph` (−1…+1), `color` (0…1).
   Braids uses TIMBRE + COLOR, Plaits uses HARMONICS + TIMBRE + MORPH.
 - Noise: `noiseLevel` (0…1) plus `noiseTilt` (0…1, noise filter lowpass
   cutoff: 1 = fully open white noise, turning down sweeps 20 kHz → 30 Hz at
   12 dB/oct). Both are modulation-matrix destinations (`Osc/Noise`,
   `Osc/Noise Filter`) and CLAP polyphonic host parameters (`noiseLevel`,
-  `noiseTilt`).
+  `noiseTilt`). On Plaits models with an independent AUX output the title
+  switches between **AUX OSC** (default) and **NOISE**; the AUX slider blends
+  0 % main only / 50 % main + AUX / 100 % AUX only (`auxOscLevel`,
+  `Osc/Aux OSC`).
 - **Master FX chain:** convolution IR with five selectable early-reflection /
   room presets (Small Tiled, Small Wooden, Studio A, Studio B, Studio C;
   pre-delay, low cut, mix), compressor with Stereo (linked detector) and M/S
@@ -57,8 +61,8 @@ data is never overwritten.
   spread, detune and equal-power panning; glide/legato and voice hold/latch.
   MIDI pitch bend with a dedicated **BEND RANGE** knob (0–12 semitones,
   default 2).
-- **CLAP with polyphonic modulation:** the CLAP build exposes all 78
-  modulation-matrix destinations as host parameters - 56 of them per-voice
+- **CLAP with polyphonic modulation:** the CLAP build exposes all 79
+  modulation-matrix destinations as host parameters - 57 of them per-voice
   (`PER_NOTE_ID`, `PER_KEY`, `PER_CHANNEL`, `PER_PORT`), so modulators from
   the host can modulate individual voices. The VST3 build keeps the same
   matrix global. See `docs/KLANG-Manual.md`, section "CLAP Polyphonic Host
@@ -73,7 +77,7 @@ data is never overwritten.
 - Envelopes, Surge filters, LFOs, 10-slot mod matrix and step sequencer from
   the shared core. 16 filter types, including OB-Xd Xpander and the 24 dB
   Cytomic Cascade; K35 runs with 2× filter oversampling.
-- **Unified, grouped mod-matrix:** 78 destinations with a per-family mask,
+- **Unified, grouped mod-matrix:** 79 destinations with a per-family mask,
   including envelope ADSR/trigger targets (`Env/Amp Atk` …), `Filter/Drive`
   and the LFO timing targets; Braids-only targets are `Osc/Coarse`,
   `Osc/Color`, Plaits-only are `Osc/Harmonics`, `Osc/Morph`, `Osc/Plaits

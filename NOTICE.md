@@ -21,6 +21,23 @@ All components are vendored in `vendor/` for reproducible builds.
   The Braids tree additionally carries division-by-zero fixes for very low
   pitches and freshly initialised voices.
 
+## Plaits Palette engine sources (Rubato Audio / Lyle Mills and contributors)
+
+- Source: https://github.com/lylepmills/eurorack
+- Commit: `f347d4c905e627255da92c3772e9c1761932fe33`
+- License: MIT (per-file SPDX headers stay in the vendored sources)
+- Used for: the additional Plaits engines and helpers under
+  `vendor/eurorack/plaits/dsp/engine2/`, `vendor/eurorack/plaits/dsp/engine/`,
+  `vendor/eurorack/plaits/dsp/chords/chord_bank.*` and
+  `vendor/eurorack/plaits/build_config.h`.
+- Authors: Lyle Mills / Rubato Audio (Rubato Labs engines and helpers), with
+  community models by Tim Churches, Tom Burns, Dylan Bolink, Combust and Dirk
+  Hoppmann; STK-derived Shakers/Brass models after Perry R. Cook and Gary P.
+  Scavone; the Acid resonance taper follows Open303 (Robin Schmidt, MIT).
+- Note: `integrated_wavetable.h` is adapted to use KLANG's single
+  `wav_integrated_waves` table; the Plaits Voice keeps its existing KLANG
+  stereo extension alongside the Palette engine registration.
+
 ## Surge sst-filters
 
 - Source: https://github.com/surge-synthesizer/sst-filters
