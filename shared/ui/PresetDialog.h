@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "../UiTheme.h"
+#include "../PluginLookAndFeel.h"
 #include "../DesignTokens.h"
 #include "../UiFont.h"
 
@@ -45,16 +46,29 @@ public:
     void paint(juce::Graphics& g) override
     {
         const auto full = getLocalBounds();
+if (editorUsesNewTheme()) {
+        const auto rf = full.toFloat();
+        g.setColour(klangtheme::color::surface::controlWell);
+        g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+} else {
         const auto fill = control;
 
         g.setColour(fill);
         g.fillRect(full);
         g.setColour(outline);
         g.drawRect(full, 1);
+}
 
         g.setFont(juce::Font(klangfont::options(
             designtokens::typography::dialogBody)));
+if (editorUsesNewTheme()) {
+        g.setColour(klangtheme::color::text::primaryWhite);
+} else {
         g.setColour(textColour);
+}
         g.drawText(text, full.withTrimmedLeft(8).withTrimmedRight(26),
                    juce::Justification::centredLeft, true);
 
@@ -64,7 +78,11 @@ public:
         arrow.startNewSubPath(cx - 4.0f, cy - 2.0f);
         arrow.lineTo(cx, cy + 2.0f);
         arrow.lineTo(cx + 4.0f, cy - 2.0f);
+if (editorUsesNewTheme()) {
+        g.setColour(klangtheme::color::text::labelGray);
+} else {
         g.setColour(accent);
+}
         g.strokePath(arrow, juce::PathStrokeType(1.5f));
     }
 
@@ -176,7 +194,7 @@ public:
                               &createFolderButton, &cancelNewFolderButton })
         {
             button->setClickingTogglesState(false);
-            button->setLookAndFeel(&squareLookAndFeel());
+            button->setLookAndFeel(&editorLookAndFeel());
             addChildComponent(*button);
         }
 
@@ -494,12 +512,21 @@ public:
         g.fillAll(polytheme::roles::scrim());
 
         auto panel = panelBounds();
+if (editorUsesNewTheme()) {
+        const auto rf = panel.toFloat();
+        g.setColour(klangtheme::color::surface::panel);
+        g.fillRoundedRectangle(rf, klangtheme::geometry::radiusPanel);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusPanel,
+                               klangtheme::geometry::strokeHairline);
+} else {
         g.setColour(background);
         g.fillRect(panel);
         g.setColour(outline);
         g.drawRect(panel, 1);
         g.setColour(accent);
         g.fillRect(panel.getX(), panel.getY(), panel.getWidth(), 2);
+}
     }
 
     void resized() override
@@ -681,7 +708,7 @@ private:
             return;
 
         juce::PopupMenu menu;
-        menu.setLookAndFeel(&squareLookAndFeel());
+        menu.setLookAndFeel(&editorLookAndFeel());
 
         constexpr int newFolderItemId = 10000;
 

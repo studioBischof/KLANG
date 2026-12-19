@@ -1,6 +1,7 @@
 #include "TutorialOverlay.h"
 
 #include "KlangTutorialsData.h"
+#include "PluginLookAndFeel.h"
 #include "ui/PolyWidgets.h"
 
 #include <algorithm>
@@ -2016,7 +2017,7 @@ TutorialOverlay::TutorialOverlay()
     addAndMakeVisible(titleLabel);
 
     dockButton.setClickingTogglesState(false);
-    dockButton.setLookAndFeel(&squareLookAndFeel());
+    dockButton.setLookAndFeel(&editorLookAndFeel());
     dockButton.onClick = [this]
     {
         if (onDockToggle != nullptr)
@@ -2028,7 +2029,7 @@ TutorialOverlay::TutorialOverlay()
     closeButton.setButtonText("X");
     closeButton.setClickingTogglesState(false);
     closeButton.setTooltip("Close the tutorial window");
-    closeButton.setLookAndFeel(&squareLookAndFeel());
+    closeButton.setLookAndFeel(&editorLookAndFeel());
     closeButton.onClick = [this]
     {
         setVisible(false);
@@ -2336,6 +2337,58 @@ void TutorialOverlay::updateCursorFor(const juce::Point<int>& position)
 
 void TutorialOverlay::paint(juce::Graphics& g)
 {
+if (editorUsesNewTheme()) {
+    // V05: rounded window card, topbar header and hairline frame; no accent
+    // strip. Content is clipped to the rounded outline.
+    const auto bounds = getLocalBounds().toFloat();
+    {
+        juce::Graphics::ScopedSaveState clipState(g);
+        juce::Path clip;
+        clip.addRoundedRectangle(bounds, klangtheme::geometry::radiusPanel);
+        g.reduceClipRegion(clip);
+
+        g.setColour(klangtheme::color::bg::saturnBlack);
+        g.fillRect(getLocalBounds());
+
+        g.setColour(klangtheme::color::surface::topbar);
+        g.fillRect(0, 0, getWidth(), headerHeight);
+
+        // Title-bar grip dots on the left.
+        g.setColour(klangtheme::color::text::mutedGray);
+
+        for (int row = 0; row < 2; ++row)
+            for (int col = 0; col < 3; ++col)
+                g.fillRect(11 + col * 3, headerHeight / 2 - 4 + row * 4, 2, 2);
+
+        if (! minimized)
+        {
+            g.setColour(klangtheme::color::border::hairline);
+            g.drawHorizontalLine(headerHeight - 1, 0.0f, (float) getWidth());
+        }
+    }
+
+    g.setColour(klangtheme::color::border::hairline);
+    g.drawRoundedRectangle(bounds.reduced(0.5f), klangtheme::geometry::radiusPanel,
+                           klangtheme::geometry::strokeHairline);
+
+    // Visible resize hint: only the bottom-right corner (all edges and the
+    // other corners are still interactive).
+    if (! minimized && ! attachedToEditor)
+    {
+        g.setColour(klangtheme::color::text::mutedGray);
+
+        const auto rightGrip = bottomRightGripBounds();
+
+        for (int i = 0; i < 3; ++i)
+        {
+            const int offset = 3 + i * 4;
+            g.drawLine((float) (rightGrip.getRight() - 2 - offset),
+                       (float) (rightGrip.getBottom() - 3),
+                       (float) (rightGrip.getRight() - 2),
+                       (float) (rightGrip.getBottom() - 1 - offset));
+        }
+    }
+} else {
     // Atari uses the maximum-contrast white ground instead of the grey modal
     // floor colour used by dark themes.
     g.fillAll(atariLook ? juce::Colours::white : overlayFloorColour());
@@ -2377,6 +2430,7 @@ void TutorialOverlay::paint(juce::Graphics& g)
                        (float) (rightGrip.getBottom() - 1 - offset));
         }
     }
+}
 }
 
 void TutorialOverlay::resized()
@@ -2703,7 +2757,12 @@ void TutorialImageViewer::paint(juce::Graphics& g)
         attributed.setWordWrap(juce::AttributedString::byWord);
         attributed.setJustification(juce::Justification::centred);
         attributed.setLineSpacing(2.0f);
+if (editorUsesNewTheme()) {
+        attributed.append(description, captionFont,
+                          klangtheme::color::text::labelGray);
+} else {
         attributed.append(description, captionFont, roles::textPrimary());
+}
 
         auto layout = std::make_unique<juce::TextLayout>();
         layout->createLayout(attributed, juce::jmax(10.0f, width));
@@ -2793,6 +2852,48 @@ void TutorialImageViewer::paint(juce::Graphics& g)
             imageX, imageRect.getBottom(), targetWidth, captionHeight);
         const auto figureRect = imageRect.getUnion(captionRect);
 
+if (editorUsesNewTheme()) {
+        // V05 rounded figure card with tight contact shadow and hairline.
+        g.setColour(klangtheme::fader::contactShadow);
+        g.fillRoundedRectangle(figureRect.translated(0.0f, 2.0f),
+                               klangtheme::geometry::radiusControl);
+        {
+            juce::Graphics::ScopedSaveState clipState(g);
+            juce::Path clip;
+            clip.addRoundedRectangle(figureRect,
+                                     klangtheme::geometry::radiusControl);
+            g.reduceClipRegion(clip);
+
+            g.setColour(klangtheme::color::surface::panel);
+            g.fillRect(figureRect);
+
+            g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+            image->draw(g, imageRect);
+        }
+
+        if (captionHeight > 0.0f)
+        {
+            g.setColour(klangtheme::color::border::hairline);
+            g.fillRect(captionRect.getX() + 1.0f, captionRect.getY(),
+                       juce::jmax(0.0f, captionRect.getWidth() - 2.0f),
+                       1.0f);
+
+            auto layout = makeCaptionLayout(captionRect.getWidth() - 24.0f);
+            const float textHeight = captionTextHeight(captionRect.getWidth());
+            const juce::Rectangle<float> textArea(
+                captionRect.getX() + 12.0f, captionRect.getY() + 13.0f,
+                juce::jmax(10.0f, captionRect.getWidth() - 24.0f),
+                textHeight);
+            juce::Graphics::ScopedSaveState clipState(g);
+            g.reduceClipRegion(textArea.getSmallestIntegerContainer());
+            layout->draw(g, textArea);
+        }
+
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(figureRect.reduced(0.5f),
+                               klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+} else {
         // Hard retro shadow behind the whole figure.
         g.setColour(roles::shadow());
         g.fillRect(figureRect.translated(5.0f, 5.0f));
@@ -2826,14 +2927,27 @@ void TutorialImageViewer::paint(juce::Graphics& g)
 
         g.setColour(roles::stroke());
         g.drawRect(figureRect, 1.0f);
+}
     }
 
     // Hint plate: opaque control fill, muted body text, always readable.
+if (editorUsesNewTheme()) {
+    {
+        const auto hp = hintPlate.toFloat();
+        g.setColour(klangtheme::color::surface::controlWell);
+        g.fillRoundedRectangle(hp, klangtheme::geometry::radiusControl);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(hp.reduced(0.5f), klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+        g.setColour(klangtheme::color::text::labelGray);
+    }
+} else {
     g.setColour(roles::controlFill());
     g.fillRect(hintPlate);
     g.setColour(roles::stroke());
     g.drawRect(hintPlate, 1);
     g.setColour(roles::textMuted());
+}
     g.setFont(hintFont);
     g.drawFittedText(hintText, hintPlate.reduced(16, 0),
                      juce::Justification::centred, 1, 0.85f);

@@ -44,7 +44,7 @@ Open **GUI OPTIONS** from the title bar (the small `•••` button, or click 
 Theme and appearance are **user-global GUI settings**, not part of the sound
 preset:
 
-- All theme slots (`Dark`, `Terminal`, `Atari`, `Inverse`, and optionally
+- All theme slots (`Dark`, `Paper`, `Terminal`, `Atari`, and optionally
   `Video`) keep their own independent settings in
   `Documents/KLANG/ui/gui-state.json` (per-theme keys such as
   `highlightColor0`, `textTint0`, `backdropColor0`, `monitorCurve0`, …).
@@ -67,9 +67,10 @@ preset:
 
 ### Settings Sections at a Glance
 
-- **THEME** - Select the active theme slot (`Dark`, `Terminal`, `Atari`,
-  `Inverse`, optionally `Video`). Each slot has its own colour and monitor
-  settings.
+- **THEME** - Select the active theme slot (`Dark` (V05 standard), `Paper`
+  (Warm Paper), `Terminal`, `Atari`, optionally `Video`). Each slot has its
+  own colour and monitor settings. `Dark` and `Paper` share the V05 look;
+  `Terminal` and `Atari` keep their classic themes.
 - **TEXT + LINES + FILLS** - **HIGHLIGHT** colour picker (RGB/HEX/HSB) for
   captions, active controls, meters and the KLANG title, plus **HUE /
   BRIGHTNESS / SATURATION** for normal/dim text, outlines and control/panel

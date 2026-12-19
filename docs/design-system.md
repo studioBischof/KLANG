@@ -1,11 +1,10 @@
 # KLANG Design System — Document of Truth
 
 **Status:** verbindlich ab 13.12.2026
-**Stand:** Nachführung 16.12.2026 (Token-/Theme-Hygiene, s. §12)
+**Stand:** Nachführung 19.12.2026 — V05-Theme „Matte Hardware / Sony Esprit" ist der **Standard (Dark)** und für **Warm Paper** als Farbschema-Variante umgesetzt (s. §16). Terminal und Atari bleiben als Legacy-Themes erhalten (§17); Inverse existiert nicht mehr. Vorherige Nachführung: 16.12.2026 (Token-/Theme-Hygiene, s. §12).
 **Geltungsbereich:** KLANG-Haupteditor, gemeinsame UI-Widgets, Overlays
-**Code-Wahrheit:** `KLANG/shared/DesignTokens.h` (Zahlen) und
-`KLANG/shared/UiTheme.h` (`polytheme::roles`, Farben)
-**Arbeitsauftrag/Migration:** `DESIGN-SPACING-BRIEFING.md` (extern, liegt im Schwester-Repo `polyMutable`)
+**Code-Wahrheit:** Zahlen und Tokens in `KLANG/shared/DesignTokens.h` und `shared/KlangTheme.h` (V05-Slots, Geometrie, Typografie); V05-Laufzeitpalette und LookAndFeel in `shared/KlangLookAndFeel.h`; Theme-Slots/Legacy-Rollen und `polytheme` in `shared/UiTheme.h`; Laufzeit-Weiche in `shared/PluginLookAndFeel.h`. Design-Vorlagen: `design/DESIGN_TOKENS_V05.md` (Richtwerte) und `design/DESIGN_COLOURS_WARM_PAPER.md` (Paper-Farben); `preview/KlangThemePreview.cpp` bleibt die Design-Vorschau, ist aber nicht die Laufzeit-Referenz.
+**Layout-Briefing:** `DESIGN-SPACING-BRIEFING.md` (extern, liegt im Schwester-Repo `polyMutable`)
 
 Dieses Dokument beschreibt die **Regeln**, nach denen KLANG aussieht und sich
 anfühlt. Es ist die Referenz, um einen Bug zu benennen: Ein Bug ist ein
@@ -32,10 +31,11 @@ Dieses Dokument beantwortet drei Fragen:
 | Ebene | Datei | Inhalt |
 |---|---|---|
 | Regeln | `docs/design-system.md` (dieses Dokument) | Prinzipien, Vokabular, Platzierung |
-| Zahlen | `KLANG/shared/DesignTokens.h` | Abstände, Höhen, Typografie |
-| Farben | `KLANG/shared/UiTheme.h` | Palette + `roles` |
+| Zahlen | `KLANG/shared/DesignTokens.h`, `KLANG/shared/KlangTheme.h` | Abstände, Höhen, Typografie; V05-Geometrie/Slots |
+| Farben (V05) | `KLANG/shared/KlangTheme.h` (`base`, `paper`, `color`), `KLANG/shared/KlangLookAndFeel.h` (`Palette`, `activePalette()`) | V05-Farbslots + Laufzeitpalette |
+| Farben (Legacy) | `KLANG/shared/UiTheme.h` (`polytheme::roles`, `paletteFor`, `themeStyleDefaults`) | Terminal/Atari (+ optional Video) |
 | Inhalt | `ui/*.json` | Sektionen, Nodes, Reihenfolge (keine Rahmenhöhe) |
-| Abnahme | `KLANG/tools/measure_spacing.py`, `KLANG/tools/spacing_model.py` (identische Kopien in `polyMutable/tools`, synchron halten), `KLANGRender --verify-layout` | Ist/Soll |
+| Abnahme | `KLANG/tools/measure_spacing.py`, `KLANG/tools/spacing_model.py` (identische Kopien in `polyMutable/tools`, synchron halten), `KLANGRender --verify-layout`, `--theme-snapshot`, `--preset-snapshot`, `--dump-layout` | Ist/Soll |
 
 Wenn zwei Quellen widersprechen, gewinnt in dieser Reihenfolge:
 **Code → Modell/Messung → Dokument → Screenshot.**
@@ -57,6 +57,11 @@ Ein Screenshot ist nie eine Quelle, sondern ein Beweis.
 
 **Merksatz:** Nicht „dieser Pixel hier“, sondern „diese Kante nach dieser Regel“.
 
+Die Prinzipien P1–P7 sind **übergreifend** und gelten auch für den V05-Standard:
+Container, Tokens, Summen und sichtbare Kanten bleiben die Grundlage. Die
+visuelle Ausprägung (Flächen, Material, Farben) beschreibt für den aktuellen
+Standard §16; Terminal/Atari folgen weiter dem Legacy-Look (§17).
+
 ---
 
 ## 2. Der Container-Baum
@@ -73,6 +78,11 @@ Editor    Grid    5 Spalten · Rand 18 · Header 64 · Unterkante 678
 
 Es gibt unterhalb des Editors **keine absolute Positionierung**. Ein `y`-Wert
 außerhalb des Spaltenplans ist ein Bug.
+
+Die Container-, Band- und Spaltengeometrie ist **für V05 und die Legacy-Themes
+gemeinsam** (`klangtheme::layout = designtokens` in `KlangTheme.h`). V05
+ändert die visuelle Ausprägung (Karten, Material, Farben), nicht das
+Spaltenraster.
 
 ### Die Regeln R1–R6
 
@@ -170,6 +180,9 @@ ist `slack + contentBottom`.
 Kontext, nicht Zustand. Titel-Accessoires (SCOPE PRE/POST/LFO, Page-Switch)
 sitzen im selben Textband (y 11…24). Die Titel-Linie beginnt 8 px nach der
 sichtbaren Titel-Tinte und endet 8 px vor der sichtbaren Accessoire-Tinte.
+Die Bandgeometrie gilt für alle Themes; die sichtbare Ausprägung ist in V05
+eine weiße Panel-Karte mit Hairline-Rule (§16.3), in den Legacy-Themes der
+bisherige eckige Rahmen (§17).
 
 ---
 
@@ -241,6 +254,14 @@ Die Row-Tokens stehen in `DesignTokens.h` und werden in den C++-Fallback-Specs
 `componentRow`-Nodehöhen in `UiLayout.h` sowie Nodehöhen in `ui/*.json`
 bleiben Datenliterale und müssen zu den Tokens passen.
 
+**V05-Abweichungen:** Im V05-Look (Dark und Paper) gelten zusätzlich die
+V05-Tokens aus §16.3 (u. a. `vSliderRowExtraV05`, `vSliderRowTopTrimV05`,
+`vSliderChoiceGapV05`, `seqFaderHeightV05`, `knobLabelHeightV05`,
+`knobVerticalInsetYV05`, `erMixKnobWidthV05`, `erMixKnobHeightV05`,
+`buttonMaxLfoRow`). Die Legacy-Themes behalten die ursprünglichen Werte.
+Die V05-Abweichungen sind an `editorUsesNewTheme()` gebunden und in §16
+beschrieben.
+
 **Grid-Regeln:**
 
 - `knobRow`: gleiche Spalten; Gap 6, bei drei Knobs 1.
@@ -255,8 +276,9 @@ bleiben Datenliterale und müssen zu den Tokens passen.
   innerhalb des Tracks geklemmt. Captions beginnen an derselben Content-Kante.
   Der Track-Inset für die horizontale Ausrichtung ist als Token
   `sliderTrackInset` (13) hinterlegt.
-- Der horizontale Thumb ist die rotierte Form des vertikalen Fader-Thumbs:
-  **11 × 18 px** (vertikal: 18 × 11 px).
+- Der horizontale Thumb ist die rotierte Form des vertikalen Fader-Thumbs.
+  Legacy: **11 × 18 px** horizontal (vertikal: 18 × 11 px). V05: vertikale
+  Caps **22 × 9 px**, horizontale Caps **10 × 18 px** (§16.4).
 - Der Noise-Slider nutzt die volle Breite bis zum Tilt-Knopf.
 - Mod-Matrix-Zeile: Switch 6 px bündig links, 4 px Gap, zwei **gleich breite**
   Dropdowns, 8 px Gap, Amount-Knob 24 px bündig rechts.
@@ -320,6 +342,11 @@ Realisiert über `setCentreValueVisible`.
 A/D/S/R unter den Envelope-Fadern und PRE/POST/LFO im Scope sind Captions;
 beim Drag ersetzt der Wert das jeweilige Label.
 
+**V05-Zusatz — Wert unter dem Control.** Im V05-Standard erscheinen Werte
+standardmäßig unter dem Regler bei Drag (`setValueBelow`), zentriert unter der
+Kreis-/Control-Mitte. Das ergänzt T2/T3 für Controls ohne Caption-Slot (u. a.
+Master-Volume, ER/Mix, noiseTilt, Mod-Matrix-Amount); Details §16.4.
+
 **T7 — Description ist kein Wert.**
 Erklärender Text steht unter Titel oder Caption, in `description` und
 `textMuted`. Er wird nie für einen Zustand verwendet.
@@ -344,49 +371,88 @@ kein horizontales Stauchen, kein Abschneiden.
 
 ---
 
-## 8. Farbe und Füllung
+## 8. Farbe, Rollen und Theme-System
 
 (Abbildung `polyMutable/docs/assets/design/06-colour-layers.png` — im KLANG-Repo nicht enthalten)
 
-### 8.1 Drei Ebenen
+Der aktuelle Standard ist das **V05-Theme** in zwei Farbschemata: **Dark**
+(Standard) und **Warm Paper**; beide nutzen dieselben V05-Regeln, dieselbe
+Geometrie und dieselbe Laufzeitpalette (§16). **Terminal** und **Atari**
+bleiben als Legacy-Themes mit dem bisherigen `polytheme`/`SquareLookAndFeel`-
+Look erhalten (§17); **Inverse** ist entfernt.
 
-1. **Palette:** 7 Basiswerte je Styling-Gruppe. Roh-Hex steht nur in `paletteFor()` und den Rollen (§8.4).
-2. **Rollen:** abgeleitete Farben (Alpha, Theme-Ausnahmen).
-3. **Widgets:** fragen Rollen an. Kein `activeTheme`-Branch, kein Roh-Hex.
+### 8.1 Theme-Slots, Reihenfolge und Laufzeit-Weiche
 
-`paletteFor()` liefert drei Styling-Gruppen: 0 Dark, 1 Terminal/Inverse/Video,
-2 Atari. Die Slots sind Dark=0, Terminal=1, Atari=2, Inverse=3 (+ Video=4 nur
-mit `KLANG_VIDEO_THEME`). `activeTheme` ist die Styling-Gruppe, **nicht** der
-Slot-Index; der gespeicherte `theme`-Key in `gui-state.json` ist der Slot.
+- Auswählbare Slots in GUI OPTIONS: **Dark (0, Standard)**, **Paper (1)**,
+  **Terminal (2)**, **Atari (3)**; optional **Video (4)** nur mit
+  `KLANG_VIDEO_THEME`. Ein Inverse-Slot existiert nicht mehr.
+- V05 (LookAndFeel und Regeln) gilt für **Dark und Paper**. Terminal/Atari
+  (und optional Video) nutzen weiter das alte `SquareLookAndFeel`/Layout.
+- Die Laufzeit-Weiche ist `editorUsesNewTheme()` / `editorNewLookActive()` in
+  `shared/PluginLookAndFeel.h` — **nicht** `polytheme::activeTheme`, denn
+  `activeTheme` hält den alten Styling-Index (Terminal/Video = 1), nicht den
+  Slot.
+- `applyEditorPalette(themeIndex)` setzt die Weiche, ruft
+  `klangtheme::resetColours(paperTheme)` (Factory-Basis V05 Dark bzw. Warm
+  Paper), wendet die Settings-Stylings (TEXT + LINES + FILLS, BACKGROUND,
+  HIGHLIGHT) auf die `klangtheme`-Farb-Slots an, spiegelt die Slots in
+  `polytheme`, ruft `klangtheme::syncActivePaletteFromSlots()` und aktualisiert
+  das LookAndFeel (`refreshEditorLookAndFeel`).
+- **V05-Laufzeitpalette:** `klangtheme::Palette` / `activePalette()` in
+  `shared/KlangLookAndFeel.h`, synchronisiert aus den `klangtheme`-Farb-Slots
+  (`syncActivePaletteFromSlots()`), inkl. `capEdge`, `wellInner`,
+  `indicatorInk`, Scope-Farben und Segment-Tokens. Widgets fragen die Palette
+  bzw. die Slots an.
+- **Factory-Farben:** V05 Dark in `shared/KlangTheme.h` (`klangtheme::base`);
+  Warm Paper in `design/DESIGN_COLOURS_WARM_PAPER.md` und
+  `klangtheme::paper`. Paper nutzt dieselbe Geometrie und dieselben Regeln wie
+  Dark, nur mit den Warm-Paper-Farben.
 
-### 8.2 Basis-Palette (Dark)
+### 8.2 V05-Farbrollen (Dark und Warm Paper)
 
-| Palette-Feld | Rolle | Wert | Verwendung |
-|---|---|---|---|
-| `background` | `page` | `#1b1d22` | Seitenhintergrund |
-| `panel` | `panelFill` | `#14161a` | Sektionen, Popups |
-| `control` | `controlFill` | `#2a2e36` | Knobs, Combos, Buttons |
-| `text` | `textPrimary` | `#e8ecf2` | Primärtext |
-| `dimText` | `textMuted` | `#8a919e` | Sekundärtext |
-| `accent` | `accentInk` | `#6fd6c0` | Captions, aktive Zustände |
-| `outline` | `stroke` | `#3a3f4a` | Rahmen, Trennlinien |
+Werte in Klammern dienen der Orientierung; Code-Wahrheit sind die Slots in
+`shared/KlangTheme.h` (`base`, `paper`) bzw.
+`design/DESIGN_COLOURS_WARM_PAPER.md`.
 
-`paletteFor()` enthält zusätzlich die Graustufen-Palette für Gruppe 1
-(Terminal/Inverse/Video) und die Atari-Palette für Gruppe 2 (weißer Grund,
-schwarze Tinte).
+| Rolle / Slot | V05 Dark (`base`) | Warm Paper (`paper`) |
+|---|---|---|
+| Hintergrund (`bg`) | `saturnBlack` `#0E0F11` | `#E5E2DC` |
+| Topbar (`surface.topbar`) | `#15171A` | `#EAE7E1` |
+| Panel (`surface.panel`) | `#17191C` | `#EFECE6` |
+| Control-Well (`surface.controlWell`) | `#111215` | `#D8D4CC` |
+| Control-Cap (`surface.controlCap`) | `#22252A` | `#F6F4EF` |
+| Hairline (`border.hairline`) | `#2A2D32` | `#CFCAC0` |
+| CapEdge (`border.capEdge`) | `#2A2D32` | `#C2BDB3` |
+| BevelTop (`border.bevelTop`) | `#343840` @ 45 % | `#FFFFFF` @ 50 % |
+| WellInner (`border.wellInner`) | `#090A0C` | `#B7B1A6` |
+| Dashed (`border.dashed`) | `#3A3E45` | `#9D978C` |
+| TextPrimary (`text.primaryWhite`) | `#EEF0F4` | `#211F1C` |
+| TextLabel (`text.labelGray`) | `#989DA6` | `#4A463F` |
+| TextMuted (`text.mutedGray`) | `#626770` | `#6B665D` |
+| TickScale (`tick.scale`) | `#454952` | `#B8B2A7` |
+| AccentRed (`accent.red`) | `#D93B3B` | `#C8372D` |
+| AccentRedMuted (`accent.redMuted`) | `#D93B3B` @ 25 % | `#C8372D` @ 25 % |
+| ScopeBg (`scope.bg`) | `#060708` | `#F6F4EF` |
+| ScopeGrid (`scope.gridZero`) | `#1A1D22` | `#CFCAC0` |
+| ScopeTrace (`scope.trace`) | `#EEF0F4` | `#211F1C` |
+| Segmented bed | `#111215` | `#D8D4CC` |
+| Segmented inactive Fill/Border/Text | `#111215` / `#2A2D32` / `#989DA6` | `#D8D4CC` / `#CFCAC0` / `#6B665D` |
+| Segmented active Fill/Border/Text | `#2A2E35` / `#3E434C` / `#EEF0F4` | `#F6F4EF` / `#C2BDB3` / `#211F1C` |
+| ContactShadow (`fader.contactShadow`) | `#000000` @ 45 % | `#000000` @ 12 % |
+| KnobPointer (`Palette::knobPointer`) | = TextPrimary `#EEF0F4` | = TextPrimary `#211F1C` |
+| KnobPointerDim (`Palette::knobPointerDim`) | = TextMuted `#626770` | = TextMuted `#6B665D` |
+| IndicatorInk (`indicator.ink`) | = TextPrimary `#EEF0F4` | = TextMuted `#6B665D` |
+| KnobBodyBevel (`knob::bodyBevel`) | `#32363E` | `#32363E` (V05-Default) |
 
-**Per-Theme-Defaults:** `themeStyleDefaults()` in `UiTheme.h` definiert pro Slot
-zusätzlich Werte für Text-Styling (Brightness/Saturation/Tint),
-Backdrop-Styling, Monitor (`monitorCurve`/`monitorScan`/`monitorGlow`) und
-`highlightFollowTextStyle`. `themeDefaultHighlightColour()` ist daraus
-abgeleitet (Palette-Accent + Text-Styling), `themeDefaultBackdropColour()`
-ebenso aus Palette-Background + Backdrop-Styling; Highlight- und
-Backdrop-Farbe werden zusätzlich pro Slot in `gui-state.json` gespeichert.
-Belegter Highlight-Default: Dark `#84FFE5` (`shared/UiTheme.h`,
-`themes/Dark_Standard.xml`, `docs/current-status.md`); die übrigen Slots
-werden aus `themeStyleDefaults()` abgeleitet (keine Hex-Werte hier dupliziert).
+`indicatorInk` wird für Meter-Inhalt, Status-/Auswahlbalken und die äußeren
+Volume-/Sat-Ringe genutzt.
 
-### 8.3 Abgeleitete Rollen
+### 8.3 Abgeleitete Rollen des Legacy-Systems (`polytheme::roles`)
+
+Diese Rollen stammen aus dem Legacy-`polytheme`-System (`shared/UiTheme.h`)
+und gelten für Terminal/Atari (+ optional Video) sowie für gemeinsame
+Widget-Pfade außerhalb des V05-Branches. Im V05-Look kommen Farben aus den
+`klangtheme`-Slots bzw. `activePalette()`.
 
 | Rolle | Definition | Verwendung |
 |---|---|---|
@@ -417,48 +483,63 @@ werden aus `themeStyleDefaults()` abgeleitet (keine Hex-Werte hier dupliziert).
 
 **Theme-Ausnahmen** (`controlHighlight`, `sliderWell/Fill/Thumb/Marker`,
 `meterFill`, `curveHandleFill`, `placeholderInk`, `stepOffFill`) stehen
-ebenfalls in `roles`, damit kein Widget den Theme-Index kennen muss.
+ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
 
 ### 8.4 Regeln
 
-1. Roh-Hex nur in `paletteFor()` und `roles`.
-2. `withAlpha` nur in `roles` (innerhalb `UiTheme.h` zusätzlich in
-   `applyPalette` sowie in den Theme-Rollen `sliderMarker`/`scrollTrack`/
-   `scrollThumb`/`curveHandleFill`). Dokumentierte Ausnahmen außerhalb
-   `UiTheme.h` (per grep, Stand 16.12.2026):
-   - `src/VideoBackdrop.h` (nur `KLANG_VIDEO_THEME`): schwarzer/weißer Wash
-     für die Helligkeit über/unter der Basis (`black/white.withAlpha`).
-   - `src/BrowserPopup.h`: `accent.withAlpha(0.75f)` für die Beschreibung der
-     aktuellen OSC-Zeile.
-   - `src/PluginEditor.cpp`: `backdropColour.withAlpha(1.0f)` beim Setzen der
-     Backdrop-Farbe (Alpha-Normalisierung).
-   - `shared/ui/PolyWidgets.h`: `colour.withAlpha(1.0f)` in Highlight- und
-     Backdrop-Picker (Alpha-Normalisierung).
-   - `shared/ui/MonitorEffect.h`: `black.withAlpha(strength)` für die
-     Scanline-Deckkraft des Monitor-Effekts.
-3. Kein `activeTheme`-Branch im Painting-Code.
-4. Paletten-Gruppen (0 Dark, 1 Terminal/Inverse/Video, 2 Atari) ändern die 7
-   Basiswerte; Slots unterscheiden sich zusätzlich über Per-Theme-Defaults
-   (Highlight, Backdrop, Text-/Backdrop-Styling, Monitor); Tint/Helligkeit
-   wirken beim `applyPalette` auf die Rollen.
-5. Ein neues Grau ist ein Bug, keine Lösung.
+1. **V05-Painting** nutzt ausschließlich `klangtheme`-Slots bzw.
+   `activePalette()`; Roh-Hex liegt nur in den Theme-Definitionen
+   (`KlangTheme.h` `base`/`paper`/Material-Slots, `UiTheme.h` `paletteFor`/
+   `roles`/`themeStyleDefaults`). In V05-Pfaden gibt es keinen
+   `activeTheme`-Branch.
+2. **Legacy-Painting** (Terminal/Atari/optional Video) nutzt weiter
+   `polytheme::roles`. Roh-Hex in Painting-Code nur als dokumentierte Ausnahme;
+   `withAlpha` nur in `roles` bzw. den dokumentierten Ausnahmen (u. a.
+   `src/VideoBackdrop.h`, `src/BrowserPopup.h`,
+   `src/PluginEditor.cpp`, `shared/ui/PolyWidgets.h`,
+   `shared/ui/MonitorEffect.h`; Stand 16.12.2026, für V05 kommen
+   Slot-basierte Alpha-Ableitungen wie `controlCap.withAlpha(...)` im
+   Curve-Handle hinzu).
+3. Die V05-Laufzeitpalette wird immer über
+   `klangtheme::syncActivePaletteFromSlots()` aus den Slots aufgebaut; kein
+   Widget hält eigene Farbkopien.
+4. Settings-Styling: TEXT + LINES + FILLS (Brightness/Tint/Saturation sowie
+   HIGHLIGHT) und BACKGROUND wirken auf V05 Dark und Paper; Defaults sind
+   neutral (Brightness 100 %, Tint aus). `applyEditorPalette()` setzt die
+   Basis aus `resetColours()`, stylt die Slots, spiegelt die `polytheme`-Slots
+   und synchronisiert `activePalette()`.
+5. Paletten-Gruppen des Legacy-Systems (0 V05/alt Dark, 1 Terminal/Video,
+   2 Atari) und die Legacy-Paletten bleiben unverändert; Inverse entfällt.
+6. Ein neues Grau ist ein Bug, keine Lösung.
 
-### 8.5 Factory-Theme-XMLs
+### 8.5 Theme-Dateien, Settings und Migration
 
-In `themes/` liegen vier XML-Dateien: `Dark_Standard.xml`, `Inverse_Yellow.xml`
-(Slot Dark) sowie `Inverse_Standard.xml`, `Dark&Cold.xml` (Slot Inverse). Sie
-werden als `KlangThemes`-Zip eingebettet
-und beim ersten Start in `Dokumente/KLANG/Themes` installiert, wenn der Ordner
-leer ist. Sie sind **Lade-Presets**, **keine** Factory-Defaults — die
-Factory-Defaults stehen in `themeStyleDefaults()` in `UiTheme.h`; nur die
-beiden `*_Standard`-Dateien stimmen damit überein. Für Terminal und Atari gibt
-es derzeit keine Factory-XMLs; Reset fällt dort auf die Code-Defaults zurück.
+- **Factory-Defaults** stehen in `themeStyleDefaults()` (`UiTheme.h`) — für
+  Dark/Paper neutral (Brightness 100 %, Tint aus); Theme-XMLs in `themes/`
+  sind **Lade-Presets**, keine Factory-Defaults. Sie werden als
+  `KlangThemes`-Zip eingebettet und beim ersten Start in
+  `Dokumente/KLANG/Themes` installiert, wenn der Ordner leer ist. Theme-XMLs
+  mit `version="2"` kennzeichnen V05-Slots (Dark/Paper); Reset nutzt den
+  gespeicherten Slot-Default bzw. fällt auf die Code-Defaults zurück.
+- **`gui-state.json` Schema v4:** Alt-Themes werden migriert (alt Terminal
+  1 → 2, alt Atari 2 → 3; alt Inverse/3 verworfen; Paper startet frisch als
+  Slot 1). Die aktive Theme-Auswahl wird remapped; per-Theme Style-/Monitor-
+  Werte werden auf die neuen Slots umgezogen. Die `theme-defaults`-Dateien
+  werden umbenannt: `1.xml` → `2.xml`, `2.xml` → `3.xml`, die alte
+  Inverse-Datei (`3.xml`) wird entfernt.
+- **`settings.json` Schema 21** (`guiSettingsSchemaVersion` in
+  `shared/ui/PolyWidgets.h`): ältere Dateien werden beim Start migriert.
+- **Inverse entfernt:** weder Theme-Slot noch Palette/Default; alte
+  Inverse-Werte werden nicht übernommen.
 
 ---
 
 ## 9. Maus und Hover
 
 (Abbildung `polyMutable/docs/assets/design/05-interaction.png` — im KLANG-Repo nicht enthalten)
+
+Die Cursor-, Hover- und Audit-Regeln gelten **übergreifend** für V05 und die
+Legacy-Themes. V05-Pressed-Zustände nutzen die `segmented`-Tokens (§16.4).
 
 ### 9.1 Cursor-Regel
 
@@ -600,12 +681,19 @@ Beobachtung
 $klang = 'C:\Users\bjoern\Documents\OpenCode\KLANG'
 $cmake = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
 
-# Bauen
+# Bauen (nur bei Code-/DSP-/UI-Layout-/Parameter-Änderungen)
 & $cmake --build "$klang\build" --config Release --target KLANG_VST3
 & $cmake --build "$klang\build" --config Release --target KLANGRender
 
 # Reproduzierbare Snapshots (sichert gui-state.json)
 pwsh C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\render-snapshots.ps1
+# oder direkt: Theme-Snapshot mit explizitem Slot (0 Dark, 1 Paper, 2 Terminal, 3 Atari)
+& "$klang\build\KLANGRender_artefacts\Release\KLANGRender.exe" `
+  --theme-snapshot out.png 0
+& "$klang\build\KLANGRender_artefacts\Release\KLANGRender.exe" `
+  --preset-snapshot preset.png "Presets\...\Preset.xml"
+& "$klang\build\KLANGRender_artefacts\Release\KLANGRender.exe" `
+  --dump-layout layout.json 0
 
 # Zielgeometrie messen
 python C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\measure_spacing.py `
@@ -616,6 +704,8 @@ python C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\measure_spacing.py `
 python C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\spacing_model.py
 & "$klang\build\KLANGRender_artefacts\Release\KLANGRender.exe" `
   --verify-layout C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\spacing-expect.json 0
+
+# Deploy: gebaute VST3 nur nach ..\VST3, CLAP nur nach ..\Clap (reine Plugin-Ordner)
 ```
 
 Die Tools liegen im Repo-Stand unter `KLANG/tools` (`measure_spacing.py`,
@@ -624,8 +714,12 @@ Die Tools liegen im Repo-Stand unter `KLANG/tools` (`measure_spacing.py`,
 
 **Regeln der Abnahme:**
 
-- Immer `--theme-snapshot` mit explizitem Theme 0/1/2/3.
-- `gui-state.json` vorher sichern (macht das Skript).
+- Immer `--theme-snapshot` mit explizitem Theme 0/1/2/3; `--preset-snapshot`,
+  `--dump-layout` und `--verify-layout` als ergänzende Prüfungen nutzen.
+- `gui-state.json` vor Snapshot-Tests sichern und danach wiederherstellen
+  (das Skript erledigt das; manuelle Läufe entsprechend).
+- Echte Builds über die CMake-Targets `KLANG_VST3` / `KLANGRender`; VST im
+  Host vorher schließen, Deploy nach `../VST3` (CLAP nach `../Clap`).
 - Nie gegen ein altes PNG messen.
 - Ein „sieht gut aus“ ist keine Abnahme; ein Diff ohne benannte Regel auch nicht.
 
@@ -644,10 +738,13 @@ Die Tools liegen im Repo-Stand unter `KLANG/tools` (`measure_spacing.py`,
 | T8 | **erledigt** | Overlay-Raster/-Typografie, Popup-Rollen, Settings-Skala 696 |
 | T9 | **erledigt** | `docs/spacing-acceptance.md`; Hover-Policy in VST/CLAP umgesetzt und abgestimmt, Audit Exit 0 (§9.3) |
 | T10 | **erledigt** | Token-Hygiene 16.12.: row*-Tokens real, editorWidth/editorHeight verwendet, columnX abgeleitet, sliderTrackInset/titleRuleY/zeroMarker, 84px-Invariante in spacing_model.py, verify-layout 0–3 + Audit Exit 0 |
+| V05 | **Standard** | V05 Dark als Standard + Warm Paper als Farbschema-Variante umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Terminal/Atari Legacy, Inverse entfernt; gui-state Schema v4, settings Schema 21, Theme-Defaults migriert (§8.5, §16) |
 
 **Aktueller Ist-Stand:** Die Zielgeometrie aus §5.3 ist erreicht;
 `measure_spacing.py --expect` und `--verify-layout` liefern **Exit 0**.
-Der alte Baseline-Stand (14 Abweichungen) ist abgelöst.
+Der alte Baseline-Stand (14 Abweichungen) ist abgelöst. Der aktuelle
+UI-Standard ist V05 Dark (§16) mit Paper als Farbschema-Variante; es gibt
+keinen ausstehenden V05-Prototyp oder Migrationsschritt mehr.
 
 **Einzige offene Designentscheidung:** FILTER MODS behält 84 px Luft. Wenn
 das stört, braucht es einen Inhaltsbeschluss (z. B. eine dritte Reglerzeile),
@@ -700,10 +797,16 @@ abgedunkelt.
   die OSC-Titel darüber sind 18 pt bold. Die zweizeilige Modellzeile ist
   dafür `48 px` (`presetPopup::twoLineRowH`) hoch. Zu lange Beschreibungen
   werden mit Ellipse abgeschnitten (kein Umbruch, keine zweite Zeile).
-- **Auswahl:** Nur Zeilen-Wash (`rowHover`) plus Haken als Markierung. Kein
-  linker Accent-Balken, keine untere Trennlinie an der ausgewählten Zeile.
-- **OSC-Haken:** Sitzt in der ersten (Namens-)Zeile, nicht über die
-  Beschreibungszeile gestreckt.
+- **Auswahl:** Im Legacy-Look (Terminal/Atari) nur Zeilen-Wash (`rowHover`)
+  plus Haken als Markierung; kein linker Accent-Balken, keine untere
+  Trennlinie. Im **V05-Standard** (Dark/Paper) ersetzt ein **weißer
+  Markierungsbalken** links (`indicatorInk`) den Haken; er erscheint nur an
+  der aktuell ausgewählten Preset-Zeile (`isCurrentEntry`), nicht bei Hover
+  und nicht an ausgewählten Ordnerzeilen; Einträge/Ordner haben einen weißen
+  Text, inaktive `labelGray`, Abschnittsüberschriften mit Hairline-Unterstreichung
+  (§16.4).
+- **OSC-Haken (Legacy):** Sitzt in der ersten (Namens-)Zeile, nicht über
+  die Beschreibungszeile gestreckt; im V05 übernimmt der Markierungsbalken.
 - **Listenränder:** Kein zusätzlicher Abstand oberhalb der ersten oder unterhalb
   der letzten Zeile; die Liste beginnt und endet direkt an der Rahmenkante.
 
@@ -715,7 +818,8 @@ abgedunkelt.
   rechten Untermenü-Spalte auftreten kann. `W` bleibt während der Session
   konstant.
 - **Dropdown-Zeile in einer Sektion:** Gehören `<`/`>`-Step-Buttons zum
-  Dropdown (Filter, OSC-Modell), zählen sie zur Referenzbreite dazu.
+  Dropdown (Filter, OSC-Modell, LFO-Shape LFO1/LFO2), zählen sie zur
+  Referenzbreite dazu.
 - **Maximale Breite:** Ein Menü wird höchstens **doppelt so breit wie seine
   Dropdown-Zeile in der Sektion**; bei Platzmangel im Editor werden beide
   Spalten gleichmäßig schmaler.
@@ -756,14 +860,18 @@ abgedunkelt.
 
 ### 14.4 Rahmen, Schatten und Scrollbar
 
-- **Rahmen:** Einheitlich 1-px-`outline` rundum. Kein dickerer schwarzer
-  Accent-Strich oben, kein dickerer linker Rand, keine zusätzliche untere
-  Trennlinie an der Auswahl.
-- **Schatten:** Nur unterhalb des Kastens (kein dunkler Saum an rechter/oberer
-  Kante des ersten Listenelements).
-- **Scrollbar:** Eckig, Dicke `max(8, 10·s)`, in jedem Theme deutlich sichtbar
-  mit sichtbarem Kanal (`scrollTrack`) und Kontrast-Daumen (`scrollThumb`:
-  hell auf dunklen Themes, dunkel auf Atari; Ruhe 90 %, Hover/Drag 100 %).
+- **Rahmen:** Legacy (Terminal/Atari): einheitlich 1-px-`outline` rundum. V05
+  (Dark/Paper): abgerundete Panel-Karte (`surface::panel`, Hairline,
+  `radiusControl`) mit engem Kontaktschatten nur unten (`fader::contactShadow`).
+  Kein dickerer schwarzer Accent-Strich oben, kein dickerer linker Rand, keine
+  zusätzliche untere Trennlinie an der Auswahl.
+- **Schatten:** Legacy nur unterhalb des Kastens (kein dunkler Saum an
+  rechter/oberer Kante des ersten Listenelements); V05 nutzt den engen
+  Kontaktschatten rund um die Karte.
+- **Scrollbar:** Legacy eckig, Dicke `max(8, 10·s)`, Kanal `scrollTrack`,
+  Kontrast-Daumen `scrollThumb` (hell auf dunklen Themes, dunkel auf Atari;
+  Ruhe 90 %, Hover/Drag 100 %). V05: 4-px-Kapsel, Kanal `controlWell`, Daumen
+  `labelGray`.
 
 ### 14.5 Interaktion
 
@@ -779,12 +887,12 @@ abgedunkelt.
   Das Zielmenü öffnet unterhalb des Dropdowns, gekappt auf den verfügbaren
   Platz mit Scrollbar.
 
-### 14.6 Erklär-Tooltips (optional, abschaltbar)
+### 14.6 Erklär-Tooltips (immer aktiv)
 
-- **Nur Beschreibung, kein Titel:** Die Erklärbox zeigt ausschließlich den
-  Beschreibungssatz zum Element. Der Name steht bereits in der Liste bzw. im
-  geschlossenen Dropdown — er wird nicht wiederholt. **Kein Dreieck**
-  (Sprechblasen-Spitze) an Liste oder Dropdown.
+- **Inhalt:** Die V05-Karte zeigt eine **Titelzeile** (Name des Elements,
+  weiß, `primaryWhite`) **plus** Beschreibung (`labelGray`). **Kein Dreieck**
+  (Sprechblasen-Spitze) an Liste oder Dropdown. Im Legacy-Look bleibt die
+  bisherige Popup-Optik mit Beschreibungstext erhalten.
 - **Modus A — Hover auf geschlossenem Dropdown:** Nach
   `explanationHoverDelayMs` (500 ms) erscheint die Box **unterhalb** des
   Dropdowns (`explanationHoverGap`); am unteren Fensterrand **oberhalb**
@@ -793,43 +901,238 @@ abgedunkelt.
   den nativen JUCE-Tooltip, damit er nicht doppelt erscheint.
 - **Modus B — geöffnete Liste:** Zur markierten (Tastatur) oder gehoverten
   Zeile erscheint die Karte **direkt daneben** (`explanationGap` = 2 px
-  Naht, damit die beiden 1-px-Konturen getrennt bleiben), auf **Zeilenhöhe**
-  ausgerichtet, vertikal im Fenster geclampt. Am rechten Rand klappt sie
-  nach **links** neben das Panel. Klick/Enter übernimmt und schließt alles.
-- **Box wie Popup (§14.4):** Füllung `background`, 1-px-`outline` rundum,
-  Schatten nur unterhalb (2·s), Schrift `popupRow`. Overlays verschieben
-  kein Layout.
-- **Breite folgt dem Text, Maß ist die Sektionsspalte (§14.2-Prinzip):**
-  Die Box schrumpft auf die gemessene Textlänge (einzeilige Messung inkl.
-  Padding) — minimaler Text, minimale Box. Gedeckelt wird sie von der
-  Breite der **Sektionsspalte**, in der das Dropdown steht (nicht von der
-  Dropdown-Breite selbst: Mod-Matrix-Dropdowns sind schmaler als ihre
-  Sektion), und absolut von `explanationCardW`. Längere Texte umbrechen an
-  der Kappe, statt als Einzeiler über das Fenster zu ragen (und beim
-  Modus-B-Seitenwechsel die Seite flippen zu lassen). Die Höhe folgt der
-  Zeilenzahl.
+  Naht, damit die beiden 1-px-Konturen getrennt bleiben). Die Karte beginnt
+  **auf gleicher Höhe (Oberkante) wie die ausgewählte/markierte
+  Listenelement-Zeile**; vertikal im Fenster geclampt. Am rechten Rand
+  klappt sie nach **links** neben das Panel. Klick/Enter übernimmt und
+  schließt alles.
+- **Box-Optik V05:** **Well-/Hairline-Stil** — `surface::controlWell`-Füllung,
+  Hairline-Rahmen, `radiusControl`, kein Schatten; Titelzeile in Weiß,
+  Beschreibung in `labelGray`. Overlays verschieben kein Layout. Die alte
+  Popup-Optik (§14.4: `background`, 1-px-`outline`, Schatten unten,
+  `popupRow`) gilt nur noch im Legacy-Look.
+- **Breite folgt dem Text, nur absolut gedeckelt:** Die Box schrumpft auf die
+  gemessene Textlänge (einzeilige Messung inkl. Padding) — minimaler Text,
+  minimale Box. Sie darf **über die Sektionsgrenze hinausragen**; gedeckelt
+  wird sie nur absolut von `explanationCardW` und den Fenstergrenzen. Längere
+  Texte umbrechen an der Kappe, statt als Einzeiler über das Fenster zu ragen.
+  Die Höhe folgt der Zeilenzahl. Im Legacy-Look bleibt die zusätzliche
+  Sektionsspalten-Kappe erhalten.
 - **Textquelle Modus B:** `BrowserEntry::description`; ein gesetzter
   `BrowserPopup::onEntryExplanation`-Provider überschreibt sie. Leerer Text
-  = keine Karte. Die konkreten Wortlaute pflegt eine eigene Text-Session —
-  die Mechanik (Anzeige, Flip, Clamp) ist davon unabhängig fertig.
+  = keine Karte.
 - **Immer aktiv:** Erklär-Tooltips sind fest eingeschaltet und haben keinen
   Schalter mehr in GUI OPTIONS; alte `explanationsOn`-Werte werden ignoriert.
-- **Komponente (Design-Library):** `shared/ui/ExplanationTooltip.h`
-  (`ExplanationTip`, `HoverExplanationTipController`, Platzierungshelfer);
-  Zahlen in `DesignTokens.h` (`presetPopup::explanation*`).
+- **Komponente:** `shared/ui/ExplanationTooltip.h` (`ExplanationTip`,
+  `HoverExplanationTipController`, Platzierungshelfer); Anbindung in
+  `src/BrowserPopup.h` und `MacroSixEditor::registerExplanationAnchor`;
+  Zahlen/Tokens in `shared/DesignTokens.h` (`presetPopup::explanation*`).
+  Der V05-Kartenstil und die absolute Breitenkappe sind im Code umgesetzt.
 
 ---
 
-## 15. Änderungsregeln für dieses Dokument
+## 15. Änderungsregeln für dieses Dokument und das Design System
 
 1. Eine neue Regel braucht ein Beispiel und eine Abnahme.
 2. Eine neue Ausnahme braucht einen Eintrag in §5.4 und einen Beschluss.
-3. Zahlen werden nie hier gepflegt, sondern in `DesignTokens.h`; dieses
-   Dokument nennt sie nur zur Orientierung.
+3. Zahlen werden nie hier gepflegt, sondern in der Code-Wahrheit
+   (`DesignTokens.h`, `KlangTheme.h`, `UiTheme.h`); dieses Dokument nennt sie
+   nur zur Orientierung und verweist auf die Tokens.
 4. Abstände werden immer auf sichtbare Kanten bezogen (P7), nie auf
    Component-Bounds.
 5. Wenn Code und Dokument abweichen, ist der Code falsch oder das Dokument
    veraltet — beides wird sofort korrigiert, nicht ignoriert.
+6. **Das Design System ist Regelwerk:** Jede Abweichung oder neue Ausnahme
+   braucht eine Begründung und einen Eintrag in diesem Dokument; keine
+   stillen Sonderfälle im Painting-Code. Neue V05-Regeln/Tokens gehören in
+   `DesignTokens.h` / `KlangTheme.h` und werden in §16 beschrieben.
+7. Theme-/Content-Änderungen (Presets, Tutorials, Themes, Tooltips) sind
+   keine Code-Änderungen und brauchen keinen Rebuild; Code-/DSP-/UI-Layout-
+   Änderungen schon (§11).
 
 **Merksatz:** Das Dokument erklärt, *warum* eine Kante dort ist. Der Code
 sagt, *wo* sie ist. Die Messung sagt, *ob* sie stimmt.
+
+---
+
+## 16. V05-Standard — „Matte Hardware / Sony Esprit" (Dark und Warm Paper)
+
+**Status:** Verbindlicher UI-Standard (Dark = Slot 0) und Farbschema-Variante
+Warm Paper (Slot 1), Stand 19.12.2026. Das V05-Theme ist implementiert und
+abgenommen; es gibt keinen ausstehenden Prototyp/Migrationsschritt mehr.
+Es gilt für Dark und Paper; Terminal/Atari bleiben als Legacy-Themes (§17).
+Wo V05 vom Legacy-Look abweicht, ist das unten bzw. in §8/§14 dokumentiert.
+
+**Referenzdateien (Code-Wahrheit):**
+
+| Ebene | Datei | Inhalt |
+|---|---|---|
+| Design-Richtwerte | `design/DESIGN_TOKENS_V05.md`, `design/DESIGN_COLOURS_WARM_PAPER.md` | Slots, Material, Gradienten, Paper-Farben |
+| Theme-Slots | `shared/KlangTheme.h` | `klangtheme::base`/`paper`/`color`, `geometry`, `typography`, `fader`, `knob`, `segmented`, `scope`, `gradient` |
+| LookAndFeel/Palette | `shared/KlangLookAndFeel.h` | `Palette`/`activePalette()`, Popup-Radius/-Maskierung, Buttons, ComboBox, Rotary, LinearSlider |
+| Laufzeit-Weiche | `shared/PluginLookAndFeel.h` | `editorUsesNewTheme()` / `editorNewLookActive()`, `applyEditorPalette()` |
+| Layout | `shared/DesignTokens.h` | Sektionsgeometrie (`klangtheme::layout = designtokens`) plus V05-Tokens |
+| Design-Vorschau | `preview/KlangThemePreview.cpp` | Komponenten-Übersicht (nicht Laufzeit-Referenz) |
+
+Die Zahlen liegen in den Slots/Headern — hier werden nur die Regeln und
+Merkmale festgehalten (Doku-Regel §15).
+
+### 16.1 Theme-System und Laufzeit
+
+- **Slots/Reihenfolge:** Dark (Standard), Paper, Terminal, Atari; optional
+  Video nur mit `KLANG_VIDEO_THEME`. Inverse ist entfernt (§8.1).
+- **Weiche:** V05 gilt für Dark und Paper über `editorUsesNewTheme()` /
+  `editorNewLookActive()` (nicht `polytheme::activeTheme`, da Terminal intern
+  Styling-Index 1 nutzt). Terminal/Atari/Video nutzen `SquareLookAndFeel`.
+- **Laufzeitpalette:** `klangtheme::Palette`/`activePalette()` wird aus den
+  `klangtheme`-Slots synchronisiert (`syncActivePaletteFromSlots()`), inkl.
+  `capEdge`, `wellInner`, `indicatorInk`, Scope-Farben und Segment-Tokens.
+- **Settings:** TEXT + LINES + FILLS (Brightness/Tint/Saturation) sowie
+  BACKGROUND und HIGHLIGHT wirken auf V05 Dark und Paper; Defaults sind
+  neutral (Brightness 100 %, Tint aus). `applyEditorPalette()` setzt die Basis
+  über `resetColours()` zurück, stylt die Slots, spiegelt die `polytheme`-Slots
+  und synchronisiert `activePalette()` (§8.4).
+- **Persistenz:** `gui-state.json` Schema v4 und `settings.json` Schema 21 mit
+  den Migrationen aus §8.5.
+
+### 16.2 Header
+
+- **Logo:** „KLANG" mit rotem Vollpunkt (`accent::red`) direkt nach dem Logo;
+  Punktgröße `headerTitleDotScale = 0.24` der Titelfont-Höhe (kleiner als
+  früher 0.30). Weitere rote Akzente nur an Status-Punkten (FX-Status-Badge,
+  LATCH-Punkt), sonst keine roten Flächen.
+- **Untertitel:** „Mutable Instruments OSCs+Surge Filters+FX" in 10.5-px-Font;
+  keine Überlappung mit Undo/Redo (History-Block bei `x = 244`).
+- **FX-Chain-Leiste, Master-Volume, Meter, Settings-Zahnrad:** wie V05
+  (`layout` in `PluginEditor.cpp`).
+- **ER/Mix-Knob:** kompakte 28×44-Zelle (`erMixKnobWidthV05`,
+  `erMixKnobHeightV05`), `setCompactRotary(true)`, `setValueBelow(true)`;
+  `headerMixBarGap = 4` — der Außenrecess hat denselben 4-px-Abstand nach
+  oben/unten wie der weiße Führungsbalken (Chain-Switch) in der 28-px-Leiste.
+- Master-Volume-Wert erscheint unter dem Regler (`setValueBelow`).
+
+### 16.3 Sektionen und Layout
+
+- **Karten:** Sektionen sind abgerundete Panel-Karten (`surface::panel`,
+  `radiusPanel`, `border::hairline`); weißer Titel mit
+  `trackingSectionTitle` plus Hairline-Rule nach dem Titel
+  (`MacroSixSectionFrame`). Zwei-Seiten-Titel (z. B. BRAIDS/PLAITS,
+  LFO1/LFO2, ADSR/SEQUENCER) sind gegenüberliegende Tabs mit
+  `strokeTabIndicator`-Unterstrich und Hairline-Verbindung
+  (`SectionTitleSwitch`); aktiv weiß, inaktiv `mutedGray`.
+- **Textkante:** Sektionstitel und Beschreibungen beginnen auf derselben
+  linken Textkante (`labelTextInsetLeft = 5`); custom gezeichnete
+  `SectionTitleSwitch` (insbesondere AUX OSC/NOISE/TRIM) werden entsprechend
+  eingerückt; die rechte Kante bleibt am Inhaltsrand.
+- **V05-Tokens:** `vSliderRowTopTrimV05 = 6`, `vSliderRowExtraV05 = 12`,
+  `vSliderChoiceGapV05 = 2`, `seqFaderHeightV05 = 165`,
+  `knobVerticalInsetYV05 = 0`, `knobLabelHeightV05 = 11`,
+  `erMixKnobWidthV05 = 28`, `erMixKnobHeightV05 = 44`,
+  `buttonMaxLfoRow = 13`, `headerTitleDotScale = 0.24`,
+  `labelTextInsetLeft = 5`, `capVerticalAcrossV05 = 22`,
+  `capVerticalAlongV05 = 9`, `headerMixBarGap = 4`. Alle übrigen
+  Header-/Subtitle-/Layout-Standards kommen aus `DesignTokens.h`.
+- **OSC-Sektion:** Modell-Dropdown + `<`/`>`-Buttons; Modellbeschreibung in
+  festem 2-Zeilen-Slot (34 px, `topLeft`, kein Stauchen/Abschneiden).
+  Im V05 beginnt die erste Makro-Gruppe direkt an der Slot-Unterkante (kein
+  Extra-Leading-Gap); alle übrigen freien Pixel werden gleichmäßig auf die
+  Gaps zwischen den Gruppen und vor TUNING verteilt (Rest-Pixel bevorzugt an
+  den Trailing-Gap, dann oben nach unten). Plaits: 3 Makro-Gruppen +
+  AUX/NOISE/TRIM-Gruppe + TUNING; Braids: 2 Makro-Gruppen + Noise-Gruppe +
+  TUNING. Blockhöhen: Plaits 55 (Titel 13 + Beschreibung 16 + Slider 26),
+  Braids 71 (Titel 13 + Beschreibung 18 + Slider 40); TUNING 80, unterer Rand
+  12. Ergebnis: gleichmäßige Abstände, kein überhöhter Abstand nach der
+  Modellbeschreibung.
+- **ADSR-Fader:** V05-Zeile 12 px höher als die Node-Höhe
+  (`vSliderRowExtraV05`), 6 px höher unter dem Titel positioniert
+  (`vSliderRowTopTrimV05`), Env-Mode-Choice-Gap 2 (`vSliderChoiceGapV05`),
+  vertikale Innenabstände 0 (`knobVerticalInsetYV05`), Labelhöhe 11
+  (`knobLabelHeightV05`). Fader-Track reicht bis nahe an die Cap-Grenzen;
+  Freiflächen oben/unten sind halbiert.
+- **Sequencer:** V05-Step-Fader 165 px hoch (`seqFaderHeightV05`); Step-Licht,
+  Sync und Range/Rate/Division rücken entsprechend nach unten; Sync ist
+  vertikal mittig zu den beiden Knobs. Unter den Fadern erscheint während des
+  Regelns eine Wertanzeige statt des Running Lights (alle fünf Step-Werte,
+  zentriert in den fünf Zellen, 10-px-Bold-Font); bei Drag-Ende wieder
+  Step-Licht.
+
+### 16.4 Controls und Material
+
+- **Rotary-Knobs:** matter Zylinder, Recess, Kontaktschatten, Pointer
+  (`drawRotarySlider` in `KlangLookAndFeel.h`). `polyZeroValue` dimmt den
+  Pointer am Neutralwert (z. B. Amp Volume 0 dB; noiseTilt voll offen = 1.0 →
+  Pointer ganz rechts grau; Filter zugedreht → hell). Farben aus
+  `knobPointer`/`knobPointerDim`/`indicatorInk` der Palette. Header-Mix-Knob
+  kompakt (siehe §16.2).
+- **Fader:** horizontale/vertikale Nuten, aktiver Fill, matte Kappe;
+  V05-vertikale Caps 22×9 px (`capVerticalAcrossV05`, `capVerticalAlongV05`),
+  horizontale Caps 10×18; Kontaktschatten Paper 12 %, Dark 45 %.
+- **Value-Readouts:** standardmäßig Wert unter dem Regler bei Drag
+  (`setValueBelow`), zentriert unter der Kreis-/Control-Mitte. Mod-Matrix-
+  Amount-Value ist auf die Knopfmitte zentriert (`amountX + amountW/2 - 20`),
+  nicht an die Zellkante. noiseTilt-Value erscheint direkt unter dem Knopf,
+  nicht im NOISE-Titel; der NOISE-Titel bleibt beim Regeln unverändert.
+  Sequencer nutzt die Step-Wertzeile unter den Fadern.
+- **Toggles/Buttons:** Segment-Bett, aktive Kappe, Bevel, Rahmen und Text aus
+  den `segmented`-Tokens; gedrückt = `controlWell` +2 % Luminanz ohne Bevel.
+  LFO-Zeile („Mono LFO" / „Synced" / „Free") nutzt die einheitliche maximale
+  Schrifthöhe `buttonMaxLfoRow = 13`, 28-px-Boxen in gleichmäßigem 200-px-Raster;
+  „Mono LFO" behält das Leerzeichen.
+- **Dropdowns:** Well (`controlWell`), Hairline, Chevron rechts. Die
+  LFO-Shape-Dropdowns (LFO1/LFO2) haben zusätzlich rechts `<`/`>`-Step-Buttons
+  (wie OSC-Modell/Filter) zum zyklischen Durchschalten.
+- **LFO-Shape-Slider (`LfoCurveSlider`):** breite Nut, drei Shape-Icons (links
+  curved down, Mitte linear, rechts curved up) bzw. Pulse-Variante; aktive
+  Icons weiß (`primaryWhite`/`textPrimary`), inaktiv `mutedGray`; Handle nur
+  bei aktivem Shape (Sine/Random Smooth blenden das Handle komplett aus);
+  transluzenter Runner dimmt das Icon nur leicht dort, wo er darüberliegt.
+- **Preset-/Modell-Browser:** weiße Markierungsleiste links (Farbe
+  `indicatorInk`) nur am aktuell ausgewählten Preset (`isCurrentEntry`), nicht
+  bei Hover und nicht am ausgewählten Ordner; im V05 kein Haken. Panel als
+  abgerundete Karte, Sektionsüberschriften weiß mit Tracking und
+  Hairline-Unterstreichung; Beschreibungen `labelGray`.
+- **Erklär-Tooltips:** V05-Karte im Well/Hairline-Stil, Titel + Beschreibung,
+  2-px-Naht, keine Sprechblase, Breite folgt dem Text, absolute Kappe; immer
+  aktiv (§14.6). Code umgesetzt (`ExplanationTooltip.h`, `BrowserPopup.h`).
+
+### 16.5 Farbe und Rollen
+
+Die vollständigen Dark-/Paper-Paletten stehen in §8.2. `indicatorInk` wird
+für Meter-Inhalt, Status-/Auswahlbalken und die äußeren Volume-/Sat-Ringe
+genutzt (Dark `primaryWhite`, Paper `mutedGray`). Legacy-Terminal/Atari-
+Paletten bleiben unverändert; Inverse entfällt.
+
+### 16.6 Prüfung und Abnahme
+
+- `KLANGRender --theme-snapshot <out.png> <slot>` (0 Dark, 1 Paper, 2 Terminal,
+  3 Atari), `--preset-snapshot`, `--dump-layout`, `--verify-layout`.
+- `gui-state.json` bei Snapshot-Tests sichern und zurückstellen (§11).
+- Echte Builds über CMake-Targets `KLANG_VST3` / `KLANGRender`; Deploy nach
+  `../VST3` (VST im Host vorher schließen).
+- Das Design System bleibt Regelwerk: Abweichungen/neue Ausnahmen brauchen
+  Begründung + Doku; Zahlen/Tokens liegen in der Code-Wahrheit, die Doku
+  beschreibt Regeln und verweist auf Tokens (§15).
+
+---
+
+## 17. Legacy-Themes (Terminal, Atari, optional Video)
+
+- **Geltung:** Terminal (Slot 2), Atari (Slot 3) und das optionale Video-Theme
+  (Slot 4, nur mit `KLANG_VIDEO_THEME`) behalten den bisherigen
+  `polytheme`/`UiTheme`-Look mit `SquareLookAndFeel`, eckigen Rahmen und den
+  alten Popup-/Hover-Regeln. V05-Regeln (§16) gelten für sie nicht.
+- **Paletten:** `paletteFor()` liefert die Graustufen-Palette für
+  Terminal/Video (dunkler Grund, helle Tinte) und die Atari-Palette (weißer
+  Grund, schwarze Tinte); `stylingThemeIndex()`/`activeTheme` halten die alten
+  Styling-Gruppen 0/1/2. Terminal/Atari-Paletten bleiben unverändert.
+- **Defaults:** `themeStyleDefaults()` definiert pro Slot Text-/Backdrop-
+  Styling, Monitor und `highlightFollowTextStyle`; `themeDefaultHighlightColour()`
+  und `themeDefaultBackdropColour()` leiten die Defaults daraus ab.
+- **Popup-/Tooltip-Optik:** Rechteckiger Popup-Rahmen (§14.4), Haken als
+  Auswahlmarkierung (§14.1), Tooltip-Karte im Popup-Stil mit
+  Sektionsspalten-Kappe (§14.6).
+- **Rollen:** `polytheme::roles` (§8.3) inkl. Theme-Ausnahmen
+  (`controlHighlight`, `sliderWell/Fill/Thumb/Marker`, `meterFill`,
+  `curveHandleFill`, `placeholderInk`, `stepOffFill`).
+- **Inverse:** entfernt; alte Inverse-Slots/-Werte werden bei der
+  `gui-state.json`-Migration verworfen (§8.5).

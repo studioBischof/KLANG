@@ -122,19 +122,40 @@ public:
         for (size_t i = 0; i < spec.children.size(); ++i)
         {
             const auto& node = spec.children[i];
-            y += node.spaceBefore;
+            int gapBefore = node.spaceBefore;
+
+            // V05 Dark theme: the envelope fader row gains a little height and
+            // the Env Mode choice below it moves up to keep the frame balanced.
+            if (editorUsesNewTheme() && i > 0
+                && spec.children[i - 1].type == "vSliderRow"
+                && node.type == "choice")
+                gapBefore = juce::jmin(gapBefore,
+                                       designtokens::vSliderChoiceGapV05);
+
+            y += gapBefore;
+
+            const bool v05FaderRow =
+                editorUsesNewTheme() && node.type == "vSliderRow";
+            const int nodeTop =
+                y - (v05FaderRow ? designtokens::vSliderRowTopTrimV05 : 0);
+            const int nodeHeight =
+                node.height
+                + (v05FaderRow
+                       ? designtokens::vSliderRowExtraV05
+                             + designtokens::vSliderRowTopTrimV05
+                       : 0);
 
             if (i < nodeBounds.size())
-                nodeBounds[i] = { x, y, width, node.height };
+                nodeBounds[i] = { x, nodeTop, width, nodeHeight };
 
             if (node.type == "custom")
             {
                 const auto found = customLayouts.find(node.componentId);
 
                 if (found != customLayouts.end() && found->second != nullptr)
-                    found->second({ x, y, width, node.height }, node);
+                    found->second({ x, nodeTop, width, node.height }, node);
 
-                y += node.height;
+                y = nodeTop + nodeHeight;
                 continue;
             }
 
@@ -177,10 +198,10 @@ public:
                     const int left = juce::jlimit(x, x + width - compWidth,
                                                   centre - compWidth / 2);
 
-                    comps[(size_t) i]->setBounds(left, y, compWidth, node.height);
+                    comps[(size_t) i]->setBounds(left, nodeTop, compWidth, nodeHeight);
                 }
 
-                y += node.height;
+                y = nodeTop + nodeHeight;
                 continue;
             }
 
@@ -194,7 +215,8 @@ public:
                 const int sliderCount = juce::jmax(1, (int)node.parameters.size());
                 const int sliderWidth = (width - curveWidth * 3) / sliderCount;
                 const int curveTop =
-                    y + (node.height - designtokens::curveVerticalTrim - curveHeight) / 2;
+                    nodeTop
+                    + (nodeHeight - designtokens::curveVerticalTrim - curveHeight) / 2;
                 int posX = x;
                 int sliderIndex = 0;
 
@@ -212,13 +234,13 @@ public:
                         const bool lastSlider = sliderIndex == sliderCount - 1;
                         const int thisWidth = lastSlider ? (x + width - posX)
                                                          : sliderWidth;
-                        component->setBounds(posX, y, thisWidth, node.height);
+                        component->setBounds(posX, nodeTop, thisWidth, nodeHeight);
                         posX += thisWidth;
                         ++sliderIndex;
                     }
                 }
 
-                y += node.height;
+                y = nodeTop + nodeHeight;
                 continue;
             }
 
@@ -230,7 +252,7 @@ public:
                                         ? designtokens::knobGridColumns
                                         : count;
                 const int rows = (count + columns - 1) / columns;
-                const int rowHeight = rows > 0 ? node.height / rows : node.height;
+                const int rowHeight = rows > 0 ? nodeHeight / rows : nodeHeight;
                 const int itemWidth = (width - innerGap * (columns - 1)) / columns;
 
                 for (int c = 0; c < count; ++c)
@@ -238,16 +260,17 @@ public:
                     const int col = c % columns;
                     const int row = c / columns;
                     comps[(size_t) c]->setBounds(x + col * (itemWidth + innerGap),
-                                                 y + row * rowHeight, itemWidth, rowHeight);
+                                                 nodeTop + row * rowHeight, itemWidth,
+                                                 rowHeight);
                 }
             }
             else
             {
                 for (auto* component : comps)
-                    component->setBounds(x, y, width, node.height);
+                    component->setBounds(x, nodeTop, width, nodeHeight);
             }
 
-            y += node.height;
+            y = nodeTop + nodeHeight;
         }
     }
 
@@ -347,7 +370,15 @@ public:
             auto* entry = new juce::DynamicObject();
             entry->setProperty("index", (int) i);
             entry->setProperty("type", node.type);
-            entry->setProperty("height", node.height);
+            const bool v05FaderRow =
+                editorUsesNewTheme() && node.type == "vSliderRow";
+            entry->setProperty(
+                "height",
+                node.height
+                    + (v05FaderRow
+                           ? designtokens::vSliderRowExtraV05
+                                 + designtokens::vSliderRowTopTrimV05
+                           : 0));
             entry->setProperty("spaceBefore", node.spaceBefore);
             if (i < nodeBounds.size())
                 entry->setProperty("bounds", rectToVar(nodeBounds[i]));

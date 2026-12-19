@@ -1,5 +1,54 @@
 # Changelog
 
+## 1.6.1 - 2026-12-19
+
+### Features
+
+- **V05 redesign — "Matte Hardware / Sony Esprit" is the new Dark theme:**
+  the complete editor and all overlays now use the V05 look-and-feel (matte
+  rounded cards with 1 px hairlines, recessed wells, segmented cap buttons,
+  compact typography, no CRT glow/vignette). A runtime palette
+  (`klangtheme::Palette`/`activePalette()`) is synchronized from the V05 colour
+  slots; the Settings colour controls (TEXT + LINES + FILLS, BACKGROUND,
+  HIGHLIGHT and FOLLOW TEXT STYLING) apply to Dark and Paper.
+- **New Warm Paper theme:** second theme slot with the Warm Paper colour
+  document (`design/DESIGN_COLOURS_WARM_PAPER.md`) and the same V05 geometry.
+  Theme order in GUI OPTIONS is now **Dark, Paper, Terminal, Atari** (optional
+  Video only when compiled in); **Inverse** has been removed. Terminal and
+  Atari keep their classic SquareLookAndFeel look.
+- **Theme migration:** `gui-state.json` schema v4 remaps old theme selections
+  (old Terminal 1 → 2, Atari 2 → 3, Inverse dropped, Paper fresh), moves the
+  old per-theme styling/monitor values and `theme-defaults` XML files, and
+  updates `settings.json` to schema 21 with the Paper label.
+- **UI refinements:**
+  - Header: smaller red full stop after the KLANG logo, new subtitle
+    "Mutable Instruments OSCs+Surge Filters+FX", adjusted history block, and
+    a compact ER/Mix knob in the FX bar with the same top/bottom gap as the
+    white leading bar.
+  - OSC section: balanced spacing system for Plaits and Braids with a
+    halved gap under the model description and evenly redistributed free
+    space below; AUX OSC/NOISE/TRIM titles now share the same left edge as
+    all other titles and descriptions.
+  - Envelope faders: taller V05 ADSR rows with more vertical travel, tighter
+    label area, wider 22×9 px caps, and halved free space above/below.
+  - Sequencer: taller step faders, moved step light/sync/range/rate controls,
+    and a per-step value readout under the faders while adjusting.
+  - LFO section: shape dropdowns of LFO1/LFO2 gained `<`/`>` step buttons;
+    active shape icons are white, inactive shapes hide the handle completely,
+    and the handle only dims the icon it is over. The Mono LFO / Synced / Free
+    row uses a uniform 13 px font cap so "Mono LFO" keeps clear margins.
+  - Mod matrix: Amount value readout is now centered under the knob circle.
+  - Noise filter: pointer is dimmed at the fully open (default) position on the
+    right; drag values appear centered under the knob instead of in the title.
+  - Preset browser: the white selection bar is shown only for the currently
+    selected preset, not for hover or the selected folder.
+  - Tooltips and browser popups use the V05 well/hairline card style; indicator
+    ink follows the active palette.
+- **Documentation:** `docs/design-system.md` is now the current V05 rulebook
+  (Dark standard + Warm Paper variant, legacy Terminal/Atari/Videos, tokens,
+  control geometry, spacing, theme migration and acceptance checks). The
+  landing page and `docs/screenshot-dark.png` were refreshed for V05 Dark.
+
 ## 1.6 - 2026-12-18
 
 ### Features

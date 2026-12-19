@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.6** - [`KLANG-1.6-win64.zip`](https://github.com/studioBischof/KLANG/releases/latest)
+Latest release: **KLANG 1.6.1** - [`KLANG-1.6.1-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.1/KLANG-1.6.1-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -95,14 +95,14 @@ data is never overwritten.
   Explorer** and **Delete** (with confirmation, into the system trash).
   **Save As** selects the target folder above the name and can create new
   folders; **Open Folder** in Settings opens the user folder `Documents/KLANG`.
-- Themes: **Dark** (default), **Terminal**, **Atari**, **Inverse**;
-  experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`. Per-theme
-  highlight/background colours via an HSB picker (including a
+- Themes: **Dark** (default, V05 "Matte Hardware / Sony Esprit"), **Paper**
+  (Warm Paper colour variant with the same V05 rules), **Terminal** and
+  **Atari**; experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`.
+  Per-theme highlight/background colours via an HSB picker (including a
   **FOLLOW TEXT STYLING** switch); **Load Theme / Save Theme** exchange
   `KLANGTheme` XML files and **Reset Theme** restores the loaded theme.
-  Four factory themes (`Dark_Standard`, `Dark&Cold`, `Inverse_Standard`,
-  `Inverse_Yellow`) are embedded and installed into
-  `Documents/KLANG/Themes` when that folder is empty.
+  The bundled factory themes in `themes/*.xml` are embedded and installed
+  into `Documents/KLANG/Themes` when that folder is empty.
 
 ## Options
 
@@ -174,9 +174,8 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 - Factory bank: `presets/Init.xml` plus `presets/Braids/*.xml` and
   `presets/Plaits/*.xml`. The folder is embedded as a zip and installed once
   into `Documents/KLANG/Presets` when that folder is empty.
-- Factory themes: the four `themes/*.xml` files (`Dark_Standard`, `Dark&Cold`,
-  `Inverse_Standard`, `Inverse_Yellow`) are embedded as a zip and installed
-  once into `Documents/KLANG/Themes` when that folder is empty.
+- Factory themes: the bundled `themes/*.xml` files are embedded as a zip and
+  installed once into `Documents/KLANG/Themes` when that folder is empty.
 - Migrated from the legacy products with `tools/migrate-presets.ps1`:
   Plaits shape `+47`, Braids timbre `2x−1`, `noise` → `noiseLevel`/`noiseTilt`,
   mod destination indices remapped to the unified table.
@@ -192,7 +191,7 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 - `docs/development-de.md` — development notes
 - `docs/video-theme.md` — experimental video theme
 - `docs/font-option.md` — optional custom UI font
-- `docs/design-system.md` — layout and spacing rules
+- `docs/design-system.md` - current V05 Dark/Warm Paper design rules, layout, controls and legacy theme notes
 - `docs/ui/crt-monitor.md` - CRT monitor effect (GPU postprocess, CPU fallback)
 - `docs/Clap+Mod-Matrix-Desitinations.md` - English reference for all modulation-matrix destinations
 - `docs/KLANG-Manual.md` - combined manual: all Braids/Plaits oscillator modes, CLAP polyphonic parameters, filter classes, master FX chain and modulation-matrix destinations

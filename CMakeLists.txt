@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KLANG VERSION 1.6 LANGUAGES C CXX)
+project(KLANG VERSION 1.6.1 LANGUAGES C CXX)
 
 # Experimental looping video background ("Video" theme). Off by default:
 # see docs/video-theme.md. Enabling it requires the packed frame blob from
@@ -10,6 +10,10 @@ option(KLANG_VIDEO_THEME "Build the experimental video background theme" OFF)
 # Optional custom UI font (JetBrains Mono). Off by default; when OFF the UI is
 # pixel-identical to the previous default font. See docs/font-option.md.
 option(KLANG_CUSTOM_FONT "Use a custom UI font (JetBrains Mono)" OFF)
+
+# New LookAndFeel switch (shared/KlangLookAndFeel.h, klangtheme). Off by
+# default; when OFF the UI keeps using polytheme/squareLookAndFeel unchanged.
+option(KLANG_NEW_THEME "Use the new klangtheme LookAndFeel for the Dark theme" ON)
 
 # GPU CRT post-process path for the editor (MONITOR). It uses a small hook
 # in the vendored juce_opengl component renderer (see
@@ -241,6 +245,7 @@ target_compile_definitions(KLANG PRIVATE
     POLY_VERSION_STRING="${PROJECT_VERSION}"
     KLANG_VIDEO_THEME=$<BOOL:${KLANG_VIDEO_THEME}>
     KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
+    KLANG_NEW_THEME=$<BOOL:${KLANG_NEW_THEME}>
     KLANG_CRT_GPU=$<BOOL:${KLANG_CRT_GPU}>
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
@@ -348,6 +353,7 @@ target_compile_definitions(KLANGRender PRIVATE
     POLY_VERSION_STRING="${PROJECT_VERSION}"
     KLANG_VIDEO_THEME=$<BOOL:${KLANG_VIDEO_THEME}>
     KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
+    KLANG_NEW_THEME=$<BOOL:${KLANG_NEW_THEME}>
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_REPORT_APP_USAGE=0
@@ -383,13 +389,36 @@ if (KLANG_CLAP_PROTOTYPE)
     endif()
 endif()
 
+# Isolated preview app for the DESIGN_TOKENS_V05 theme slots
+# (shared/KlangTheme.h + shared/KlangLookAndFeel.h). Standalone GUI app: it
+# does not include the synth plugin, UiTheme.h or polytheme, and does not
+# affect the KLANG_VST3 / KLANGRender targets. Build it explicitly with
+#   cmake --build build --config Release --target KLANGThemePreview
+juce_add_gui_app(KLANGThemePreview
+    PRODUCT_NAME "KLANGThemePreview"
+)
+
+target_sources(KLANGThemePreview PRIVATE
+    preview/KlangThemePreview.cpp
+)
+
+target_include_directories(KLANGThemePreview PRIVATE
+    ${POLY_SHARED_DIR}
+)
+
+target_link_libraries(KLANGThemePreview PRIVATE
+    juce::juce_gui_basics
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags
+)
+
 # Link-time code generation (/GL + /LTCG) was tested and measured slower for
 # the large processBlock/filter loops in this project (~10 % on the 24-voice
 # benchmark with MSVC 19.52), especially together with the LFO sharing pass.
 # Keep per-translation-unit Release codegen so the optimizer does not
 # over-inline the hot chunk/sample paths.
 if (MSVC)
-    foreach(_klang_target KLANG KLANGRender plaits_dsp braids_dsp)
+    foreach(_klang_target KLANG KLANGRender KLANGThemePreview plaits_dsp braids_dsp)
         if (TARGET ${_klang_target})
             set_property(TARGET ${_klang_target}
                          PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE FALSE)

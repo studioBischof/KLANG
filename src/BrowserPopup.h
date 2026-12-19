@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "UiTheme.h"
+#include "PluginLookAndFeel.h"
 #include "DesignTokens.h"
 #include "UiFont.h"
 #include "ui/ExplanationTooltip.h"
@@ -218,6 +219,52 @@ public:
                        int thumbStartPosition, int thumbSize, bool isMouseOver,
                        bool isMouseDown) override
     {
+if (editorUsesNewTheme()) {
+        // V05 scrollbar: 4 px capsule track (controlWell) and labelGray thumb,
+        // at least 18 px long; clearly visible on the dark panel.
+        constexpr float trackThickness = 4.0f;
+        const float length = isScrollbarVertical ? (float) height : (float) width;
+        const float trackSpan = juce::jmax(0.0f, length - 8.0f);
+
+        if (trackSpan <= 0.0f)
+            return;
+
+        const float thumbSpan = juce::jlimit(18.0f, trackSpan,
+                                             (float) juce::jmax(18, thumbSize));
+        const float maxStart = juce::jmax(1.0f, length - (float) thumbSize);
+        const float proportion =
+            maxStart > 0.0f ? juce::jlimit(0.0f, 1.0f,
+                                           (float) thumbStartPosition / maxStart)
+                            : 0.0f;
+        const float thumbStart = 4.0f + proportion * (trackSpan - thumbSpan);
+
+        if (isScrollbarVertical)
+        {
+            const auto track = juce::Rectangle<float>(
+                (float) x + ((float) width - trackThickness) * 0.5f,
+                (float) y + 4.0f, trackThickness, trackSpan);
+            const auto thumb = juce::Rectangle<float>(
+                track.getX(), (float) y + thumbStart, trackThickness, thumbSpan);
+
+            g.setColour(klangtheme::color::surface::controlWell);
+            g.fillRoundedRectangle(track, trackThickness * 0.5f);
+            g.setColour(klangtheme::color::text::labelGray);
+            g.fillRoundedRectangle(thumb, trackThickness * 0.5f);
+        }
+        else
+        {
+            const auto track = juce::Rectangle<float>(
+                (float) x + 4.0f, (float) y + ((float) height - trackThickness) * 0.5f,
+                trackSpan, trackThickness);
+            const auto thumb = juce::Rectangle<float>(
+                (float) x + thumbStart, track.getY(), thumbSpan, trackThickness);
+
+            g.setColour(klangtheme::color::surface::controlWell);
+            g.fillRoundedRectangle(track, trackThickness * 0.5f);
+            g.setColour(klangtheme::color::text::labelGray);
+            g.fillRoundedRectangle(thumb, trackThickness * 0.5f);
+        }
+} else {
         g.setColour(polytheme::roles::scrollTrack());
         g.fillRect(x, y, width, height);
 
@@ -229,6 +276,7 @@ public:
 
         g.setColour(polytheme::roles::scrollThumb(isMouseOver, isMouseDown));
         g.fillRect(thumb);
+}
     }
 };
 
@@ -471,6 +519,19 @@ public:
 
         auto paintBox = [this, &g](const juce::Rectangle<int>& box)
         {
+if (editorUsesNewTheme()) {
+            // V05 panel: rounded card, tight contact shadow, hairline frame.
+            const auto rf = box.toFloat();
+            g.setColour(klangtheme::fader::contactShadow);
+            g.fillRoundedRectangle(rf.translated(0.0f, (float) scaled(2)),
+                                   klangtheme::geometry::radiusControl);
+            g.setColour(klangtheme::color::surface::panel);
+            g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
+            g.setColour(klangtheme::color::border::hairline);
+            g.drawRoundedRectangle(rf.reduced(0.5f),
+                                   klangtheme::geometry::radiusControl,
+                                   klangtheme::geometry::strokeHairline);
+} else {
             // Soft shadow only below the box: no extra dark fringe on the
             // right/top edges of the first row.
             g.setColour(polytheme::roles::shadow());
@@ -479,6 +540,7 @@ public:
             g.fillRect(box);
             g.setColour(outline);
             g.drawRect(box, 1);
+}
         };
 
         // The main list keeps its own box; an open submenu is a second box of
@@ -494,18 +556,30 @@ public:
             const auto inner = mainRect.reduced(1).withTrimmedTop(scaled(2));
             const int headerBottom = inner.getY() + headerHeight;
 
+if (editorUsesNewTheme()) {
+            g.setColour(klangtheme::color::border::hairline);
+} else {
             g.setColour(outline);
+}
             g.fillRect(inner.getX(), headerBottom,
                        inner.getWidth() + (subVisible ? subRect.getWidth() - 1 : 0), 1);
 
             g.setFont(headerFont());
+if (editorUsesNewTheme()) {
+            g.setColour(klangtheme::color::text::primaryWhite);
+} else {
             g.setColour(dimText);
+}
             g.drawText(leftHeaderTitle, leftHeaderBounds().reduced(scaled(10), 0),
                        juce::Justification::centredLeft, true);
 
             if (subVisible)
             {
+if (editorUsesNewTheme()) {
+                g.setColour(klangtheme::color::text::primaryWhite);
+} else {
                 g.setColour(accent);
+}
                 g.drawText(selectedFolder->name,
                            rightHeaderBounds().reduced(scaled(10), 0),
                            juce::Justification::centredLeft, true);
@@ -530,6 +604,21 @@ public:
     {
         if (! containsMenuPoint(e.getPosition()))
             close();
+    }
+
+    void mouseWheelMove(const juce::MouseEvent& e,
+                        const juce::MouseWheelDetails& wheel) override
+    {
+        if (wheel.deltaY == 0.0f)
+            return;
+
+        const int column = (selectedFolder != nullptr && rightViewport.isVisible()
+                            && rightViewport.getBounds().contains(e.getPosition()))
+                               ? 1
+                               : 0;
+        scrollByPixels(
+            column,
+            -wheel.deltaY * (float) juce::jmax(18, rowHeight) * 6.0f);
     }
 
     void mouseMove(const juce::MouseEvent& e) override
@@ -685,8 +774,12 @@ private:
         void mouseWheelMove(const juce::MouseEvent&,
                             const juce::MouseWheelDetails& wheel) override
         {
-            owner.scrollByPixels(column,
-                                 -wheel.deltaY * (float) owner.rowHeight * 2.5f);
+            if (wheel.deltaY == 0.0f)
+                return;
+
+            owner.scrollByPixels(
+                column,
+                -wheel.deltaY * (float) juce::jmax(18, owner.rowHeight) * 6.0f);
         }
 
     private:
@@ -1421,13 +1514,19 @@ private:
 
     void scrollByPixels(int column, float deltaY)
     {
+        // Make sure the viewed component is as tall as the actual row content
+        // (two-line model rows + section rows) before clamping the position.
+        updateListSize(column);
+
         auto& viewport = viewportFor(column);
-        const int maxY =
-            juce::jmax(0, listFor(column).getHeight() - viewport.getHeight());
+        const int contentHeight = contentHeightFor(column);
+        const int maxY = juce::jmax(0, contentHeight - viewport.getHeight());
         const int y = juce::jlimit(0, maxY,
                                    viewport.getViewPositionY()
                                        + juce::roundToInt(deltaY));
         viewport.setViewPosition(0, y);
+        listFor(column).repaint();
+        updateExplanationCard();
     }
 
     void scrollRowIntoView(int column, int rowIndex, bool centre)
@@ -1556,16 +1655,20 @@ private:
         explanationCard.setFontScale(uiScale);
         explanationCard.setText(text);
 
-        // Width follows the text, capped at the section column the menu
-        // was opened from (the combos inside it are often far narrower
-        // than their section) and at the absolute explanationCardW cap.
-        const int sectionCap = explanationSectionWidth > 0
-                                   ? scaled(explanationSectionWidth)
-                                   : scaled(designtokens::presetPopup::explanationCardW);
-        const int maxWidth = juce::jmin(
+        // Width follows the text. Flag OFF caps at the section column the menu
+        // was opened from; flag ON lets the card grow past the section, capped
+        // only by the absolute explanationCardW and the window width.
+        int maxWidth = juce::jmin(
             scaled(designtokens::presetPopup::explanationCardW),
-            juce::jmin(sectionCap,
-                       juce::jmax(scaled(60), getWidth() - scaled(16))));
+            juce::jmax(scaled(60), getWidth() - scaled(16)));
+
+        if (! editorUsesNewTheme())
+        {
+            const int sectionCap = explanationSectionWidth > 0
+                                       ? scaled(explanationSectionWidth)
+                                       : scaled(designtokens::presetPopup::explanationCardW);
+            maxWidth = juce::jmin(maxWidth, sectionCap);
+        }
         const int width = ExplanationTip::widthForTextCapped(
             text, explanationCard.tipFont(), uiScale, maxWidth);
         const int height = ExplanationTip::heightForText(
@@ -1778,13 +1881,40 @@ private:
         if (rows.empty())
         {
             g.setFont(rowFont(false));
+if (editorUsesNewTheme()) {
+            g.setColour(klangtheme::color::text::labelGray);
+} else {
             g.setColour(dimText);
+}
             g.drawText(column == 0
                            ? emptyEntryText
                            : (selectedFolder == nullptr ? noFolderText : emptyFolderText),
                        listFor(column).getLocalBounds().reduced(scaled(10), 0),
                        juce::Justification::centredLeft, true);
             return;
+        }
+
+        std::unique_ptr<juce::Graphics::ScopedSaveState> clipState;
+
+        if (editorUsesNewTheme())
+        {
+            // Clip the rows to the rounded panel corners so row highlights never
+            // paint square into the rounded edges.
+            clipState = std::make_unique<juce::Graphics::ScopedSaveState>(g);
+            const auto& viewport = viewportFor(column);
+            const float visibleX = (float) viewport.getViewPositionX();
+            const float visibleY = (float) viewport.getViewPositionY();
+            const float visibleH = (float) juce::jmax(
+                0, juce::jmin(viewport.getHeight(),
+                              listFor(column).getHeight()
+                                  - juce::roundToInt(visibleY)));
+            const auto visibleInList = juce::Rectangle<float>(
+                visibleX, visibleY,
+                (float) listFor(column).getWidth(), visibleH);
+            juce::Path clipPath;
+            clipPath.addRoundedRectangle(visibleInList,
+                                         klangtheme::geometry::radiusControl);
+            g.reduceClipRegion(clipPath);
         }
 
         const auto clip = g.getClipBounds();
@@ -1797,10 +1927,41 @@ private:
                 continue;
 
             const auto& row = rows[(size_t) i];
-            const int indent = scaled(10) + row.depth * scaled(14);
+            const bool isCurrentEntry =
+                row.entry != nullptr && row.entry->id == selectedId;
+            const bool isSelectedFolder =
+                row.isFolder && selectedFolder != nullptr
+                && row.folder == selectedFolder;
+            // The white indicator bar marks only the currently selected preset
+            // (root entry or the matching entry in the right column), never a
+            // hovered/selected folder row.
+            const bool marked = editorUsesNewTheme() && isCurrentEntry;
+            const int indent = (marked ? scaled(15) : scaled(10))
+                               + row.depth * scaled(14);
 
             if (row.isSection)
             {
+if (editorUsesNewTheme()) {
+                const juce::Font sectionFont(
+                    klangfont::options(
+                        designtokens::typography::popupHeader * uiScale,
+                        juce::Font::bold)
+                        .withKerningFactor(
+                            klangtheme::typography::trackingSectionTitle));
+                g.setFont(sectionFont);
+                g.setColour(klangtheme::color::text::primaryWhite);
+                g.drawText(row.sectionTitle,
+                           bounds.withTrimmedLeft(indent)
+                                 .withTrimmedRight(scaled(10)),
+                           juce::Justification::centredLeft, true);
+
+                // Hairline underline below the section title.
+                g.setColour(klangtheme::color::border::hairline);
+                g.fillRect(bounds.getX() + indent,
+                           bounds.getBottom() - juce::jmax(1, scaled(2)),
+                           juce::jmax(1, bounds.getWidth() - indent - scaled(10)),
+                           juce::jmax(1, scaled(1)));
+} else {
                 g.setColour(outline);
                 g.fillRect(bounds.getX() + indent,
                            bounds.getY(),
@@ -1814,18 +1975,34 @@ private:
                                  .withTrimmedLeft(indent)
                                  .withTrimmedRight(scaled(26)),
                            juce::Justification::centredLeft, true);
+}
                 continue;
             }
 
-            const bool isCurrentEntry =
-                row.entry != nullptr && row.entry->id == selectedId;
-            const bool isSelectedFolder =
-                row.isFolder && selectedFolder != nullptr
-                && row.folder == selectedFolder;
             const bool highlighted = column == activeColumn
                                      && i == highlightFor(column);
             const bool hovered = i == hoverFor(column);
 
+if (editorUsesNewTheme()) {
+            if (marked || highlighted || hovered)
+            {
+                g.setColour(klangtheme::segmented::activeFill);
+                g.fillRect(bounds);
+            }
+
+            if (marked)
+            {
+                // Vertical indicator bar on the left instead of a tick.
+                const float barW = (float) juce::jmax(2, scaled(4));
+                const float barH = (float) juce::jmax(6, scaled(18));
+                const auto bar = juce::Rectangle<float>(
+                    (float) bounds.getX() + (float) scaled(7),
+                    (float) bounds.getCentreY() - barH * 0.5f,
+                    barW, barH);
+                g.setColour(klangtheme::color::indicator::ink);
+                g.fillRoundedRectangle(bar, (float) juce::jmax(1, scaled(1)));
+            }
+} else {
             if (isCurrentEntry || isSelectedFolder)
             {
                 // Selection is marked only by the row wash and the check
@@ -1841,12 +2018,17 @@ private:
                                         : polytheme::roles::rowStripe());
                 g.fillRect(bounds);
             }
+}
 
             if (! row.isFolder && row.entry != nullptr
                 && row.entry->dividerBefore
                 && row.entry->sectionTitle.isEmpty())
             {
+if (editorUsesNewTheme()) {
+                g.setColour(klangtheme::color::border::hairline);
+} else {
                 g.setColour(outline);
+}
                 g.fillRect(bounds.getX() + indent,
                            bounds.getY(),
                            juce::jmax(1, bounds.getWidth() - indent * 2),
@@ -1862,7 +2044,13 @@ private:
                         || selectedEntryFolderKey.startsWith (row.folder->key + "/"));
 
                 g.setFont(rowFont(containsCurrent));
+if (editorUsesNewTheme()) {
+                g.setColour((isSelectedFolder || containsCurrent)
+                                ? klangtheme::color::text::primaryWhite
+                                : klangtheme::color::text::labelGray);
+} else {
                 g.setColour(accent);
+}
                 g.drawText(row.folder != nullptr ? row.folder->name
                                                  : juce::String(),
                            indent, bounds.getY(),
@@ -1871,9 +2059,16 @@ private:
                            juce::Justification::centredLeft, true);
 
                 // Small ">" marks folders that open in the other column.
+if (editorUsesNewTheme()) {
+                drawChevron(g, { bounds.getRight() - scaled(20), bounds.getY(),
+                                 scaled(10), bounds.getHeight() },
+                            isSelectedFolder ? klangtheme::color::text::primaryWhite
+                                             : klangtheme::color::text::labelGray);
+} else {
                 drawChevron(g, { bounds.getRight() - scaled(20), bounds.getY(),
                                  scaled(10), bounds.getHeight() },
                             isSelectedFolder ? accent : dimText);
+}
             }
             else if (row.entry != nullptr)
             {
@@ -1888,24 +2083,37 @@ private:
                         juce::roundToInt((float) bounds.getHeight() * 0.5f));
 
                     g.setFont(rowFont(isCurrentEntry));
+if (editorUsesNewTheme()) {
+                    g.setColour(klangtheme::color::text::primaryWhite);
+} else {
                     g.setColour(isCurrentEntry ? accent : text);
+}
                     g.drawText(row.entry->name, nameArea,
                                juce::Justification::centredLeft, true);
 
                     g.setFont(descriptionFont());
+if (editorUsesNewTheme()) {
+                    g.setColour(klangtheme::color::text::labelGray);
+} else {
                     g.setColour(isCurrentEntry ? accent.withAlpha(0.75f)
                                                : descriptionColour());
+}
                     g.drawText(row.entry->description, textArea,
                                juce::Justification::centredLeft, true);
                 }
                 else
                 {
                     g.setFont(rowFont(isCurrentEntry));
+if (editorUsesNewTheme()) {
+                    g.setColour(klangtheme::color::text::primaryWhite);
+} else {
                     g.setColour(isCurrentEntry ? accent : text);
+}
                     g.drawText(row.entry->name, textArea,
                                juce::Justification::centredLeft, true);
                 }
 
+if (! editorUsesNewTheme()) {
                 if (isCurrentEntry)
                 {
                     // OSC rows have a description line: keep the tick in the
@@ -1919,6 +2127,7 @@ private:
                         scaled(16), tickHeight);
                     drawTick(g, tickArea, accent);
                 }
+}
             }
         }
     }

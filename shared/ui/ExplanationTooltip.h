@@ -8,6 +8,7 @@
 #include "../DesignTokens.h"
 #include "../UiFont.h"
 #include "../UiTheme.h"
+#include "../PluginLookAndFeel.h"
 
 // Explanation tips for dropdowns (design-system §14.6, binding for all
 // polyui::BrowserPopup menus and the combos that open them):
@@ -111,6 +112,28 @@ public:
         if (box.isEmpty() || text.isEmpty())
             return;
 
+if (editorUsesNewTheme()) {
+        // V05 side card: rounded recessed well with a hairline, no shadow strip.
+        const auto rf = box.toFloat();
+        g.setColour(klangtheme::color::surface::controlWell);
+        g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+
+        const auto textArea = box.reduced(paddingX(), paddingY());
+        const auto font = tipFont();
+        juce::AttributedString attributed;
+        attributed.setWordWrap(juce::AttributedString::byWord);
+        attributed.setJustification(juce::Justification::topLeft);
+        attributed.append(text, font, klangtheme::color::text::labelGray);
+
+        juce::TextLayout layout;
+        layout.createLayout(attributed,
+                            (float) juce::jmax(20, textArea.getWidth()),
+                            (float) juce::jmax(1, textArea.getHeight()));
+        layout.draw(g, textArea.toFloat());
+} else {
         // Shadow strip below the box, like the popup panels (§14.4).
         g.setColour(roles::shadow());
         g.fillRect(box.translated(0, juce::jmax(1, juce::roundToInt(2.0f * fontScale))));
@@ -132,6 +155,7 @@ public:
                             (float) juce::jmax(20, textArea.getWidth()),
                             (float) juce::jmax(1, textArea.getHeight()));
         layout.draw(g, textArea.toFloat());
+}
     }
 
 private:
@@ -360,6 +384,7 @@ private:
         int maxWidth = juce::roundToInt(
             designtokens::presetPopup::explanationCardW * fontScale);
 
+if (! editorUsesNewTheme()) {
         if (const auto* entry = findEntry(currentAnchor);
             entry != nullptr && entry->maxWidthProvider != nullptr)
         {
@@ -369,6 +394,7 @@ private:
             if (sectionWidth > 0)
                 maxWidth = juce::jmin(maxWidth, sectionWidth);
         }
+}
 
         maxWidth = juce::jmin(maxWidth,
                               juce::jmax(juce::roundToInt(60.0f * fontScale),

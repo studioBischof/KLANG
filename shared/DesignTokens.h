@@ -31,6 +31,9 @@ inline constexpr int sectionInsetX = 12;
 
 // Title and content share one left edge.
 inline constexpr int titleInsetX  = 12;
+// Default juce::Label text inset; custom-painted title rows use it too so
+// labels and switch titles start on the same left edge.
+inline constexpr int labelTextInsetLeft = 5;
 inline constexpr int titleInsetY  = 11;
 inline constexpr int titleSwitchInsetY = 9;
 inline constexpr int titleTextHeight = 13;
@@ -66,9 +69,15 @@ inline constexpr int   sliderTrackInset       = 13;
 
 // ---- Knob internals -------------------------------------------------------
 inline constexpr int knobLabelHeight          = 14;
+// V05 Dark theme: the vertical fader label row is tighter; the old themes keep
+// the previous height.
+inline constexpr int knobLabelHeightV05       = 11;
 inline constexpr int knobValueHeight          = 16;
 inline constexpr int knobVerticalInsetX       = 4;
 inline constexpr int knobVerticalInsetY       = 5;
+// V05 Dark theme: the vertical envelope/sequencer faders use the full cell
+// height; the old themes keep the previous inset.
+inline constexpr int knobVerticalInsetYV05    = 0;
 inline constexpr int knobRotaryInsetX         = 2;
 inline constexpr int knobRotaryInsetY         = 0;
 inline constexpr int knobHorizontalInsetX     = 2;
@@ -86,6 +95,15 @@ inline constexpr int gridInnerGap     = 6;
 inline constexpr int curveSwitchWidth = 22;
 inline constexpr int curveSwitchHeight = 40;
 inline constexpr int curveVerticalTrim = 14;
+// V05 Dark envelope fader row: slightly taller than the JSON row height, with a
+// tighter gap to the Env Mode choice row below it. The row also starts a little
+// higher under the title so the free space above and below the faders is halved.
+inline constexpr int vSliderRowTopTrimV05 = 6;
+inline constexpr int vSliderRowExtraV05  = 12;
+inline constexpr int vSliderChoiceGapV05 = 2;
+// V05 Dark sequencer: taller step faders; the step light and sync/range/rate
+// controls move down with them.
+inline constexpr int seqFaderHeightV05   = 165;
 
 // ---- Overlays: own grids, shared vocabulary -------------------------------
 namespace masterFx
@@ -98,6 +116,10 @@ inline constexpr int groupGap = 20;
 inline constexpr int midSideGap = 84;  // room for the centred LINK control
 inline constexpr int cellH = 54;
 }
+
+// V05 Dark header FX chain: the ER mix knob fills the bar height.
+inline constexpr int erMixKnobWidthV05  = 28;
+inline constexpr int erMixKnobHeightV05 = 44;
 
 namespace presetPopup
 {
@@ -138,6 +160,9 @@ inline constexpr float valueCompact  = 12.0f;  // centre value, dense numeric la
 inline constexpr float small         = 10.0f;  // scope axis, dense metadata
 inline constexpr float micro         = 9.0f;   // undo/redo captions
 inline constexpr float buttonMax     = 15.0f;  // push button, clamped by height
+// V05 LFO row: the three equal-width boxes (Mono LFO / Synced / Free) need
+// slightly smaller type so "Mono LFO" keeps clear side margins.
+inline constexpr float buttonMaxLfoRow = 13.0f;
 inline constexpr float toggleMax     = 13.0f;  // toggle switch text, clamped by height
 inline constexpr float heightRatio   = 0.85f;  // dynamic text height factor
 inline constexpr float overlayTitle  = 15.0f;  // master FX / settings title

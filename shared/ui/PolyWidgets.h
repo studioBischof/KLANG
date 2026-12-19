@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "../UiTheme.h"
+#include "../PluginLookAndFeel.h"
 #include "../DesignTokens.h"
 #include "../UiFont.h"
 #include "UiInteraction.h"
@@ -96,6 +97,15 @@ public:
     }
 };
 
+// V05 section title font: bold with the theme's section-title tracking.
+inline juce::Font klangSectionTitleFont()
+{
+    return juce::Font(klangfont::options(designtokens::typography::heading,
+                                        juce::Font::bold)
+                          .withKerningFactor(
+                              klangtheme::typography::trackingSectionTitle));
+}
+
 // TOS-style section frame: 1px outline, title at the top left and a hairline
 // running from the title to the right edge.
 class MacroSixSectionFrame : public juce::Component
@@ -122,6 +132,44 @@ public:
 
     void paint(juce::Graphics& g) override
     {
+if (editorUsesNewTheme()) {
+        // V05 card: filled rounded panel with a hairline outline.
+        const auto rf = getLocalBounds().toFloat();
+        g.setColour(klangtheme::color::surface::panel);
+        g.fillRoundedRectangle(rf, klangtheme::geometry::radiusPanel);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusPanel,
+                               klangtheme::geometry::strokeHairline);
+
+        if (title.isEmpty())
+            return;
+
+        const auto titleFont = klangSectionTitleFont();
+        g.setFont(titleFont);
+        g.setColour(klangtheme::color::text::primaryWhite);
+
+        constexpr int titleInset = designtokens::titleInsetX;
+        constexpr int titleTop = designtokens::titleInsetY;
+
+        g.drawText(title, titleInset, titleTop,
+                   getWidth() - titleInset * 2,
+                   designtokens::titleTextHeight,
+                   juce::Justification::centredLeft, false);
+
+        const float textWidth =
+            juce::GlyphArrangement::getStringWidth(titleFont, title);
+        const float lineStart = (float)titleInset + textWidth
+                                + (float)designtokens::titleRuleTextGap;
+        const float lineEnd =
+            (float)getWidth() - (float)titleInset - (float)titleLineRightInset;
+
+        if (lineEnd > lineStart)
+        {
+            g.setColour(klangtheme::color::border::hairline);
+            g.drawHorizontalLine(designtokens::titleRuleY,
+                                 lineStart, lineEnd);
+        }
+} else {
         // Draw on the integer bounds like the normal buttons: a float-aligned
         // 1 px stroke gets antialiased across two pixels and reads as a
         // noticeably thicker line, especially when the UI is scaled.
@@ -156,6 +204,7 @@ public:
             g.drawHorizontalLine(designtokens::titleRuleY,
                                  lineStart, lineEnd);
         }
+}
     }
 
 private:
@@ -216,7 +265,7 @@ public:
                          juce::Colours::transparentBlack);
         slider.setColour(juce::Slider::textBoxHighlightColourId,
                          roles::selectionFill());
-        slider.setLookAndFeel(&squareLookAndFeel());
+        slider.setLookAndFeel(&editorLookAndFeel());
 
         int decimals = 2;
         double centreValue = 0.0;
@@ -238,6 +287,12 @@ public:
                 decimals = 1;
                 slider.setValueSuffix(" dB");
                 slider.setShowZeroMarkerOnly(true);
+            }
+            else if (paramID.startsWith("seqStep"))
+            {
+                // Sequencer steps are percentages; one decimal is plenty for
+                // the readout under each step fader.
+                decimals = 1;
             }
             else if (paramID.startsWith("compMakeup"))
             {
@@ -289,10 +344,13 @@ public:
             }
             else if (paramID == "noiseTilt")
             {
-                // 0 = darkest cutoff, 100 = fully open white noise.
+                // 0 = darkest cutoff, 100 = fully open white noise. The open
+                // position is the neutral (bypass) end, so the pointer marker
+                // is dimmed at the far right and bright when filtering.
                 slider.setNormalisedDisplay(true);
                 slider.setPercentDecimals(0);
                 decimals = 0;
+                slider.getProperties().set("polyZeroValue", 1.0);
             }
             else if (paramID == "auxOscLevel")
             {
@@ -523,6 +581,13 @@ public:
         slider.setValueLabels(labels);
     }
 
+    // Formatted current value in the same notation used for drag readouts
+    // (e.g. the sequencer step value strip).
+    juce::String getValueText()
+    {
+        return slider.getTextFromValue(slider.getValue());
+    }
+
     void setTextBoxWidth(int width)
     {
         if (valueBelow || valueInLabel
@@ -588,6 +653,16 @@ public:
     {
         rotaryAlign = alignment;
         resized();
+    }
+
+    // Removes the rotary cell insets so the circle can use the full control
+    // bounds (header ER mix knob in the V05 look).
+    void setCompactRotary(bool shouldUse)
+    {
+        compactRotary = shouldUse;
+        slider.getProperties().set("klangCompactRotary", shouldUse);
+        resized();
+        repaint();
     }
 
     // Caption alignment for the row edge knobs.
@@ -721,8 +796,14 @@ public:
         juce::Rectangle<int> valueArea;
 
         if (showLabel)
-            labelArea = labelBelow ? r.removeFromBottom(designtokens::knobLabelHeight)
-                                   : r.removeFromTop(designtokens::knobLabelHeight);
+        {
+            const int labelHeight =
+                style == MacroSixKnobStyle::Vertical && editorUsesNewTheme()
+                    ? designtokens::knobLabelHeightV05
+                    : designtokens::knobLabelHeight;
+            labelArea = labelBelow ? r.removeFromBottom(labelHeight)
+                                   : r.removeFromTop(labelHeight);
+        }
 
         if (fullWidthTrack && style == MacroSixKnobStyle::Horizontal && showLabel)
             labelArea = labelArea.reduced(0, 0);
@@ -732,8 +813,11 @@ public:
 
         if (style == MacroSixKnobStyle::Vertical)
         {
+            const int verticalInsetY =
+                editorUsesNewTheme() ? designtokens::knobVerticalInsetYV05
+                                     : designtokens::knobVerticalInsetY;
             slider.setBounds(r.reduced(designtokens::knobVerticalInsetX,
-                                       designtokens::knobVerticalInsetY));
+                                       verticalInsetY));
         }
         else if (style == MacroSixKnobStyle::Rotary)
         {
@@ -745,8 +829,11 @@ public:
             else if (rotaryAlign == RotaryAlign::Right)
                 area = r.withLeft(r.getRight() - juce::jmax(1, diameter));
 
-            slider.setBounds(area.reduced(designtokens::knobRotaryInsetX,
-                                          designtokens::knobRotaryInsetY));
+            if (compactRotary)
+                slider.setBounds(area);
+            else
+                slider.setBounds(area.reduced(designtokens::knobRotaryInsetX,
+                                              designtokens::knobRotaryInsetY));
 
             // The caption belongs to its circle. At the row edges it starts at
             // the circle and grows inward, so it never leaves the content area.
@@ -843,6 +930,7 @@ private:
     MacroSixKnobStyle style;
     juce::String titleText;
     bool labelBelow = false;
+    bool compactRotary = false;
     bool valueInLabel = false;
     bool valueBelow = false;
     bool fullWidthTrack = false;
@@ -915,7 +1003,7 @@ public:
         }
 
         juce::PopupMenu menu;
-        menu.setLookAndFeel(&squareLookAndFeel());
+        menu.setLookAndFeel(&editorLookAndFeel());
         const float scale = juce::jmax(1.0f, popupScale);
         const int count = getNumItems();
 
@@ -1020,7 +1108,7 @@ public:
         box.setColour(juce::ComboBox::textColourId, text);
         box.setColour(juce::ComboBox::outlineColourId, outline);
         box.setColour(juce::ComboBox::arrowColourId, accent);
-        box.setLookAndFeel(&squareLookAndFeel());
+        box.setLookAndFeel(&editorLookAndFeel());
 
         if (auto* choice =
                 dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramID)))
@@ -1035,7 +1123,7 @@ public:
             button->setColour(juce::TextButton::buttonOnColourId, accent);
             button->setColour(juce::TextButton::textColourOffId, text);
             button->setColour(juce::TextButton::textColourOnId, background);
-            button->setLookAndFeel(&squareLookAndFeel());
+            button->setLookAndFeel(&editorLookAndFeel());
             button->setVisible(false);
             interaction::declare(*button, interaction::Cursor::Hand,
                                  interaction::Hover::None);
@@ -1290,6 +1378,69 @@ public:
 
         auto bounds = switchBounds;
 
+if (editorUsesNewTheme()) {
+        const auto r = bounds.toFloat();
+
+        if (r.getWidth() <= 1.0f || r.getHeight() <= 1.0f)
+            return;
+
+        const bool second = currentIndex > 0;
+        const auto toggleHeight =
+            juce::jmin(designtokens::typography::toggleMax,
+                       (float)getHeight() * designtokens::typography::heightRatio);
+        const auto normalFont = juce::Font(klangfont::options(toggleHeight));
+        const auto boldFont =
+            juce::Font(klangfont::options(toggleHeight, juce::Font::bold));
+
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            juce::Path clip;
+            clip.addRoundedRectangle(r, klangtheme::geometry::radiusControl);
+            g.reduceClipRegion(clip);
+
+            g.setColour(klangtheme::segmented::inactiveFill);
+            g.fillRect(r);
+
+            const float cellW = r.getWidth() * 0.5f;
+
+            for (int i = 0; i < 2; ++i)
+            {
+                const auto cell = juce::Rectangle<float>(
+                    r.getX() + (float) i * cellW, r.getY(), cellW, r.getHeight());
+                const bool active = (i == 1) == second;
+
+                if (active)
+                {
+                    g.setColour(klangtheme::segmented::activeFill);
+                    g.fillRect(cell);
+                    g.setColour(klangtheme::segmented::activeBorder);
+                    g.drawRect(cell.reduced(0.5f), klangtheme::geometry::strokeHairline);
+                    g.setColour(klangtheme::color::border::bevelTop);
+                    g.drawHorizontalLine((int) std::round(cell.getY()) + 1,
+                                         cell.getX() + 1.0f,
+                                         cell.getRight() - 1.0f);
+                }
+
+                if (i > 0)
+                {
+                    g.setColour(klangtheme::color::border::hairline);
+                    g.drawVerticalLine((int) std::round(cell.getX()),
+                                       r.getY(), r.getBottom());
+                }
+
+                g.setFont(active ? boldFont : normalFont);
+                g.setColour(active ? klangtheme::segmented::activeText
+                                   : klangtheme::segmented::inactiveText);
+                g.drawFittedText(choiceName(i), cell.toNearestInt(),
+                                 juce::Justification::centred, 1, 0.8f);
+            }
+
+            g.setColour(klangtheme::color::border::hairline);
+            g.drawRoundedRectangle(r.reduced(0.5f),
+                                   klangtheme::geometry::radiusControl,
+                                   klangtheme::geometry::strokeHairline);
+        }
+} else {
         g.setColour(outline);
         g.drawRect(bounds, 1);
 
@@ -1332,6 +1483,7 @@ public:
 
         drawSide(choiceName(0), left, !second);
         drawSide(choiceName(1), right, second);
+}
     }
 
     void mouseDown(const juce::MouseEvent& e) override
@@ -1602,6 +1754,88 @@ public:
         if (r.getWidth() < 20.0f || r.getHeight() < 10.0f)
             return;
 
+if (editorUsesNewTheme()) {
+        const bool active = isEnabled();
+        // Active curve/shape icons stay bright white; only the translucent
+        // handle slightly dims the icon it is currently over.
+        const auto iconColour = active ? klangtheme::color::text::primaryWhite
+                                       : klangtheme::color::text::mutedGray;
+
+        // Narrow recessed bar.
+        const auto frame = r.reduced(0.5f);
+        g.setColour(klangtheme::color::surface::controlWell);
+        g.fillRoundedRectangle(frame, klangtheme::geometry::radiusControl);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(frame, klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+
+        const float centreY = r.getCentreY();
+        const float handleSize = r.getHeight();
+        const float trackLeft = r.getX() + handleSize * 0.5f;
+        const float trackRight = r.getRight() - handleSize * 0.5f;
+
+        if (trackRight <= trackLeft)
+            return;
+
+        if (roundMode)
+        {
+            auto drawPulseAt = [&](float centreX, bool rounded)
+            {
+                auto icon = juce::Rectangle<float>(0.0f, 0.0f, 14.0f, 16.0f)
+                                .withCentre({ centreX, centreY });
+                drawPulseIcon(g, icon, rounded, iconColour);
+            };
+
+            // Left: sharp pulse, right: rounded pulse.
+            drawPulseAt(trackLeft, false);
+            drawPulseAt(trackRight, true);
+        }
+        else
+        {
+            auto drawAt = [&](float centreX, int shape, bool ascending)
+            {
+                auto icon = juce::Rectangle<float>(0.0f, 0.0f, 14.0f, 16.0f)
+                                .withCentre({ centreX, centreY });
+                drawCurveIcon(g, icon, shape, ascending, iconColour);
+            };
+
+            // Left: curved down, centre: straight, right: curved up.
+            drawAt(trackLeft, 2, true);
+            drawAt(r.getCentreX(), 0, true);
+            drawAt(trackRight, 1, true);
+        }
+
+        // Disabled shapes (Sine / Random Smooth have no curve/rounding
+        // parameter) keep the curve previews but hide the handle completely.
+        if (! active)
+            return;
+
+        const float proportion = (float)((getValue() - getMinimum())
+                                         / juce::jmax(1.0e-9, getMaximum() - getMinimum()));
+        const float thumbX = trackLeft + proportion * (trackRight - trackLeft);
+        const auto box = juce::Rectangle<float>(handleSize, handleSize)
+                             .withCentre({ thumbX, centreY });
+
+        g.setColour(klangtheme::color::surface::controlCap.withAlpha(
+            active ? 0.25f : 0.12f));
+        g.fillRoundedRectangle(box, klangtheme::geometry::radiusControl);
+        g.setColour(active ? klangtheme::segmented::activeBorder
+                           : klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(box.reduced(0.5f), klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+
+        // Short top/bottom edge marks; the middle stays open.
+        const float markerLen = box.getHeight() * 0.125f;
+        const float markerInset = klangtheme::geometry::strokeHairline;
+        g.setColour(active ? klangtheme::color::text::primaryWhite
+                           : klangtheme::color::text::mutedGray);
+        g.fillRect(juce::Rectangle<float>(thumbX - 0.5f,
+                                          box.getY() + markerInset,
+                                          1.0f, markerLen));
+        g.fillRect(juce::Rectangle<float>(thumbX - 0.5f,
+                                          box.getBottom() - markerInset - markerLen,
+                                          1.0f, markerLen));
+} else {
         const bool active = isEnabled();
         const auto frameColour = active ? roles::stroke() : roles::disabledStroke();
         const auto iconColour = active ? roles::accentInk() : roles::disabledInk();
@@ -1670,6 +1904,7 @@ public:
                            box.getY() + 4.0f);
         g.drawVerticalLine((int)std::round(thumbX), box.getBottom() - 4.0f,
                            box.getBottom());
+}
     }
 
 private:
@@ -1735,6 +1970,13 @@ public:
     // Chain stage words (ER / COMP / TAPE) read like normal labels: regular
     // weight, "on" is marked by the underline alone. Switches that should stay
     // loud (IPS / SYNC) keep the bold-on look.
+    // V05: optional per-control font cap for dense button rows.
+    void setV05MaxFontHeight(float height)
+    {
+        v05MaxFontHeight = height;
+        repaint();
+    }
+
     void setCalmText(bool shouldUseCalmText)
     {
         calmText = shouldUseCalmText;
@@ -1754,6 +1996,23 @@ public:
     void setBoldText(bool shouldBeBold)
     {
         boldText = shouldBeBold;
+        repaint();
+    }
+
+    // V05: red recording dot on the left while active (LATCH).
+    void setRedDotWhenActive(bool shouldShowDot)
+    {
+        redDotWhenActive = shouldShowDot;
+        repaint();
+    }
+
+    // V05: paints this button as one cell of a segmented group (index/count,
+    // vertical or horizontal). Overrides the boxed/text-only look when enabled.
+    void setV05SegmentGroup(int index, int count, bool vertical)
+    {
+        segmentIndex = index;
+        segmentCount = count;
+        segmentVertical = vertical;
         repaint();
     }
 
@@ -1784,6 +2043,150 @@ public:
 
         juce::ignoreUnused(highlighted);
 
+if (editorUsesNewTheme()) {
+        auto font = juce::Font(klangfont::options(
+            juce::jmin(v05MaxFontHeight,
+                       (float)getHeight() * designtokens::typography::heightRatio)));
+
+        if (on && !calmText)
+            font = font.boldened();
+
+        if (boldText)
+            font = font.boldened();
+
+        g.setFont(font);
+
+        if (segmentCount > 0)
+        {
+            const auto rf = r.toFloat();
+            const bool active = on;
+            const float rad = klangtheme::geometry::radiusControl;
+            const bool roundTL = segmentVertical ? segmentIndex == 0
+                                                 : segmentIndex == 0;
+            const bool roundTR = segmentVertical ? segmentIndex == 0
+                                                 : segmentIndex == segmentCount - 1;
+            const bool roundBL = segmentVertical ? segmentIndex == segmentCount - 1
+                                                 : segmentIndex == 0;
+            const bool roundBR = segmentVertical ? segmentIndex == segmentCount - 1
+                                                 : segmentIndex == segmentCount - 1;
+
+            juce::Path bg;
+            bg.addRoundedRectangle(rf.getX(), rf.getY(), rf.getWidth(),
+                                   rf.getHeight(), rad, rad, roundTL, roundTR,
+                                   roundBL, roundBR);
+
+            g.setColour((down || flashing)
+                            ? klangtheme::color::surface::controlWell
+                                  .withMultipliedBrightness(1.02f)
+                            : (active ? klangtheme::segmented::activeFill
+                                      : klangtheme::segmented::inactiveFill));
+            g.fillPath(bg);
+
+            if (active && !down && !flashing)
+            {
+                g.setColour(klangtheme::color::border::bevelTop);
+                g.drawHorizontalLine((int) std::round(rf.getY()) + 1,
+                                     rf.getX() + 1.0f, rf.getRight() - 1.0f);
+            }
+
+            if (segmentIndex > 0)
+            {
+                g.setColour(klangtheme::color::border::hairline);
+
+                if (segmentVertical)
+                    g.drawHorizontalLine((int) std::round(rf.getY()),
+                                         rf.getX(), rf.getRight());
+                else
+                    g.drawVerticalLine((int) std::round(rf.getX()),
+                                       rf.getY(), rf.getBottom());
+            }
+
+            const auto bf = rf.reduced(0.5f);
+            juce::Path border;
+            border.addRoundedRectangle(bf.getX(), bf.getY(), bf.getWidth(),
+                                       bf.getHeight(), rad, rad, roundTL,
+                                       roundTR, roundBL, roundBR);
+            g.setColour(active ? klangtheme::segmented::activeBorder
+                               : klangtheme::segmented::inactiveBorder);
+            g.strokePath(border,
+                         juce::PathStrokeType(klangtheme::geometry::strokeHairline));
+
+            g.setColour(flashing
+                            ? klangtheme::color::bg::saturnBlack
+                            : (active ? klangtheme::segmented::activeText
+                                      : klangtheme::segmented::inactiveText));
+            g.drawFittedText(getButtonText(), r.reduced(1, 0),
+                             juce::Justification::centred, 1, 0.7f);
+            return;
+        }
+
+        if (drawsBox)
+        {
+            const auto rf = r.toFloat();
+            const auto fillColour = flashing
+                ? klangtheme::color::text::primaryWhite
+                : (down
+                       ? klangtheme::color::surface::controlWell
+                             .withMultipliedBrightness(1.02f)
+                       : (on ? klangtheme::segmented::activeFill
+                             : klangtheme::segmented::inactiveFill));
+            const auto borderColour = flashing
+                ? klangtheme::color::text::primaryWhite
+                : (on ? klangtheme::segmented::activeBorder
+                      : klangtheme::segmented::inactiveBorder);
+
+            g.setColour(fillColour);
+            g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
+            g.setColour(borderColour);
+            g.drawRoundedRectangle(rf.reduced(0.5f),
+                                   klangtheme::geometry::radiusControl,
+                                   klangtheme::geometry::strokeHairline);
+
+            if (on && !down && !flashing)
+            {
+                g.setColour(klangtheme::color::border::bevelTop);
+                g.drawHorizontalLine((int) std::round(rf.getY()) + 1,
+                                     rf.getX() + 1.0f, rf.getRight() - 1.0f);
+            }
+
+            if (redDotWhenActive && on)
+            {
+                const float dotSize = 8.0f;
+                const auto dot = juce::Rectangle<float>(dotSize, dotSize)
+                                     .withCentre({ rf.getX() + 14.0f,
+                                                   rf.getCentreY() });
+                g.setColour(klangtheme::color::accent::red);
+                g.fillEllipse(dot);
+            }
+
+            g.setColour(flashing
+                            ? klangtheme::color::bg::saturnBlack
+                            : (on ? klangtheme::segmented::activeText
+                                  : klangtheme::segmented::inactiveText));
+            g.drawFittedText(getButtonText(), r,
+                             juce::Justification::centred, 1, 0.7f);
+            return;
+        }
+
+        // Text-only words (ER / COMP / TAPE / FX:): no frame, underline active.
+        g.setColour(flashing
+                        ? klangtheme::color::text::primaryWhite
+                        : (on ? klangtheme::color::text::primaryWhite
+                              : (calmText ? klangtheme::color::text::mutedGray
+                                          : klangtheme::color::text::labelGray)));
+        g.drawFittedText(getButtonText(), r.reduced(2, 0),
+                         juce::Justification::centred, 1, 0.7f);
+
+        if (on && !inverseOn)
+        {
+            const float width =
+                juce::GlyphArrangement::getStringWidth(font, getButtonText());
+            g.setColour(klangtheme::color::text::primaryWhite);
+            g.fillRect(juce::Rectangle<float>(
+                (float)r.getCentreX() - width * 0.5f,
+                (float)r.getBottom() - 5.0f, width, 2.0f));
+        }
+} else {
         if (inverseOn)
         {
             g.setColour(accent);
@@ -1839,6 +2242,7 @@ public:
                 (float)r.getCentreX() - width * 0.5f,
                 (float)r.getBottom() - 5.0f, width, 2.0f));
         }
+}
     }
 
 private:
@@ -1847,6 +2251,11 @@ private:
     bool calmText = false;
     bool boldText = false;
     bool inverseActive = false;
+    bool redDotWhenActive = false;
+    float v05MaxFontHeight = designtokens::typography::buttonMax;
+    int segmentIndex = 0;
+    int segmentCount = 0;
+    bool segmentVertical = false;
 };
 
 // Panel frame shared by the modal overlays: solid background, 1px outline and
@@ -1876,12 +2285,22 @@ public:
     {
         const auto bounds = getLocalBounds();
 
+if (editorUsesNewTheme()) {
+        const auto rf = bounds.toFloat();
+        g.setColour(getFloorColour());
+        g.fillRoundedRectangle(rf, klangtheme::geometry::radiusPanel);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(rf.reduced(0.5f),
+                               klangtheme::geometry::radiusPanel,
+                               klangtheme::geometry::strokeHairline);
+} else {
         g.setColour(getFloorColour());
         g.fillRect(bounds);
         g.setColour(outline);
         g.drawRect(bounds, 1);
         g.setColour(accent);
         g.fillRect(bounds.getX(), bounds.getY(), bounds.getWidth(), 2);
+}
 
         if (onPaint != nullptr)
             onPaint(g);
@@ -1911,6 +2330,48 @@ public:
     {
         auto r = getLocalBounds().toFloat();
 
+if (editorUsesNewTheme()) {
+        // V05 header meter: rounded recessed bar, white fill, white overload
+        // bar at the top edge (clipped by the rounded frame).
+        const auto frame = r.reduced(0.5f);
+        g.setColour(klangtheme::color::surface::controlWell);
+        g.fillRoundedRectangle(r, klangtheme::geometry::radiusControl);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(frame, klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+
+        const auto inner = r.reduced(2.0f);
+
+        if (inner.getWidth() <= 0.0f || inner.getHeight() <= 0.0f)
+            return;
+
+        const float db = juce::Decibels::gainToDecibels(displayLevel, -60.0f);
+        const float norm = juce::jlimit(0.0f, 1.0f, (db + 60.0f) / 66.0f);
+        const float fillH = inner.getHeight() * norm;
+
+        if (fillH > 0.5f)
+        {
+            juce::Graphics::ScopedSaveState ss(g);
+            juce::Path clip;
+            clip.addRoundedRectangle(inner, klangtheme::geometry::radiusControl * 0.5f);
+            g.reduceClipRegion(clip);
+            g.setColour(klangtheme::color::indicator::ink);
+            g.fillRect(inner.withTop(inner.getBottom() - fillH));
+        }
+
+        if (clipHold > 0)
+        {
+            const float barH = inner.getY() - r.getY()
+                               + juce::jmin(1.5f, inner.getHeight() * 0.1f);
+            juce::Graphics::ScopedSaveState ss(g);
+            juce::Path clip;
+            clip.addRoundedRectangle(r, klangtheme::geometry::radiusControl);
+            g.reduceClipRegion(clip);
+            g.setColour(klangtheme::color::indicator::ink);
+            g.fillRect(juce::Rectangle<float>(r.getX(), r.getY(),
+                                              r.getWidth(), barH));
+        }
+} else {
         const auto outer = getLocalBounds();
         g.setColour(control);
         g.fillRect(outer);
@@ -1932,6 +2393,7 @@ public:
             g.fillRect(r.getX() + 1.0f, r.getY() + 1.0f,
                        r.getWidth() - 2.0f, 3.0f);
         }
+}
     }
 
 private:
@@ -1986,6 +2448,66 @@ protected:
                 if (safeThis != nullptr)
                     safeThis->setToggleState(false, juce::dontSendNotification);
             });
+    }
+};
+
+// V05 header settings button: framed control with a filled gear icon instead
+// of the "..." text. Flag OFF keeps the normal FlashTextButton painting.
+class SettingsGearButton : public FlashTextButton
+{
+public:
+    using FlashTextButton::FlashTextButton;
+
+    void paintButton(juce::Graphics& g, bool highlighted, bool down) override
+    {
+if (editorUsesNewTheme()) {
+        const auto r = getLocalBounds().toFloat();
+        const bool flash = getToggleState();
+        const bool hot = highlighted || down || flash;
+
+        const auto fillColour =
+            (down || flash)
+                ? klangtheme::color::surface::controlWell.withMultipliedBrightness(1.02f)
+                : klangtheme::color::surface::controlWell;
+
+        g.setColour(fillColour);
+        g.fillRoundedRectangle(r, klangtheme::geometry::radiusControl);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(r.reduced(0.5f), klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+
+        const auto ink = hot ? klangtheme::color::text::labelGray
+                             : klangtheme::color::text::mutedGray;
+        const auto c = r.getCentre();
+        const float unit = juce::jmin(r.getWidth(), r.getHeight());
+        const float bodyR = unit * 0.19f;
+        const float holeR = unit * 0.085f;
+        const float toothW = unit * 0.11f;
+        const float toothL = unit * 0.135f;
+        constexpr int teeth = 8;
+
+        juce::Path gear;
+        gear.addEllipse(c.x - bodyR, c.y - bodyR, bodyR * 2.0f, bodyR * 2.0f);
+
+        for (int i = 0; i < teeth; ++i)
+        {
+            const float angle =
+                (float) i * juce::MathConstants<float>::twoPi / (float) teeth;
+            juce::Path tooth;
+            tooth.addRoundedRectangle(c.x + bodyR * 0.55f, c.y - toothW * 0.5f,
+                                      toothL, toothW, toothW * 0.35f);
+            tooth.applyTransform(juce::AffineTransform::rotation(angle, c.x, c.y));
+            gear.addPath(tooth);
+        }
+
+        g.setColour(ink);
+        g.fillPath(gear);
+
+        g.setColour(fillColour);
+        g.fillEllipse(c.x - holeR, c.y - holeR, holeR * 2.0f, holeR * 2.0f);
+} else {
+        FlashTextButton::paintButton(g, highlighted, down);
+}
     }
 };
 
@@ -2052,7 +2574,7 @@ private:
         }
 
         juce::PopupMenu menu;
-        menu.setLookAndFeel(&squareLookAndFeel());
+        menu.setLookAndFeel(&editorLookAndFeel());
 
         for (int i = 0; i < numChoices; ++i)
             menu.addItem(i + 1, choiceParam->choices[i], true,
@@ -2101,7 +2623,7 @@ struct GuiSettingsTexts
     juce::String valueLabels { "VALUE LABELS" };
     juce::String hint        { "Values still appear while holding shift or the right mouse button." };
     juce::String atari       { "Atari" };
-    juce::String inverse     { "Inverse" };
+    juce::String paper       { "Paper" };
     juce::String terminal    { "Terminal" };
     juce::String video       { "Video" };
     juce::String dark        { "Dark" };
@@ -2137,7 +2659,7 @@ struct GuiSettingsTexts
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 20;
+inline constexpr int guiSettingsSchemaVersion = 21;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -2148,7 +2670,7 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("valueLabels", t.valueLabels);
     root->setProperty("hint", t.hint);
     root->setProperty("atari", t.atari);
-    root->setProperty("inverse", t.inverse);
+    root->setProperty("paper", t.paper);
     root->setProperty("terminal", t.terminal);
     root->setProperty("video", t.video);
     root->setProperty("dark", t.dark);
@@ -2222,7 +2744,7 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("valueLabels", texts.valueLabels);
         take("hint", texts.hint);
         take("atari", texts.atari);
-        take("inverse", texts.inverse);
+        take("paper", texts.paper);
         take("terminal", texts.terminal);
         take("video", texts.video);
         take("dark", texts.dark);
@@ -2277,6 +2799,104 @@ public:
     {
         juce::ignoreUnused(highlighted);
         const auto r = getLocalBounds();
+
+        const bool on = getToggleState();
+        auto font = juce::Font(klangfont::options(
+            juce::jmin(designtokens::typography::buttonMax,
+                       (float)getHeight() * designtokens::typography::heightRatio)));
+        if (on)
+            font = font.boldened();
+
+if (editorUsesNewTheme()) {
+        if (segmentCount > 0)
+        {
+            const auto rf = r.toFloat();
+            const float rad = klangtheme::geometry::radiusControl;
+            const bool tl = segmentVertical ? segmentIndex == 0
+                                            : segmentIndex == 0;
+            const bool tr = segmentVertical ? segmentIndex == 0
+                                            : segmentIndex == segmentCount - 1;
+            const bool bl = segmentVertical ? segmentIndex == segmentCount - 1
+                                            : segmentIndex == 0;
+            const bool br = segmentVertical ? segmentIndex == segmentCount - 1
+                                            : segmentIndex == segmentCount - 1;
+
+            juce::Path bg;
+            bg.addRoundedRectangle(rf.getX(), rf.getY(), rf.getWidth(),
+                                   rf.getHeight(), rad, rad, tl, tr, bl, br);
+
+            const bool pressed = isEnabled() && down;
+            g.setColour(pressed
+                            ? klangtheme::color::surface::controlWell
+                                  .withMultipliedBrightness(1.02f)
+                            : (on ? klangtheme::segmented::activeFill
+                                  : klangtheme::segmented::inactiveFill));
+            g.fillPath(bg);
+
+            if (on && !pressed)
+            {
+                g.setColour(klangtheme::color::border::bevelTop);
+                g.drawHorizontalLine((int) std::round(rf.getY()) + 1,
+                                     rf.getX() + 1.0f, rf.getRight() - 1.0f);
+            }
+
+            if (segmentIndex > 0)
+            {
+                g.setColour(klangtheme::color::border::hairline);
+
+                if (segmentVertical)
+                    g.drawHorizontalLine((int) std::round(rf.getY()),
+                                         rf.getX(), rf.getRight());
+                else
+                    g.drawVerticalLine((int) std::round(rf.getX()),
+                                       rf.getY(), rf.getBottom());
+            }
+
+            const auto bf = rf.reduced(0.5f);
+            juce::Path border;
+            border.addRoundedRectangle(bf.getX(), bf.getY(), bf.getWidth(),
+                                       bf.getHeight(), rad, rad, tl, tr, bl, br);
+            g.setColour(on ? klangtheme::segmented::activeBorder
+                           : klangtheme::segmented::inactiveBorder);
+            g.strokePath(border,
+                         juce::PathStrokeType(klangtheme::geometry::strokeHairline));
+
+            g.setFont(font);
+            g.setColour(on ? klangtheme::segmented::activeText
+                           : klangtheme::segmented::inactiveText);
+            g.drawFittedText(getButtonText(), r.reduced(2, 0),
+                             juce::Justification::centred, 1, 0.7f);
+            return;
+        }
+
+        const auto rf = r.toFloat();
+        const auto fillColour =
+            (isEnabled() && down)
+                ? klangtheme::color::surface::controlWell.withMultipliedBrightness(1.02f)
+                : (on ? klangtheme::segmented::activeFill
+                      : klangtheme::segmented::inactiveFill);
+        const auto borderColour = on ? klangtheme::segmented::activeBorder
+                                     : klangtheme::segmented::inactiveBorder;
+
+        g.setColour(fillColour);
+        g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
+        g.setColour(borderColour);
+        g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+
+        if (on && !(isEnabled() && down))
+        {
+            g.setColour(klangtheme::color::border::bevelTop);
+            g.drawHorizontalLine((int) std::round(rf.getY()) + 1,
+                                 rf.getX() + 1.0f, rf.getRight() - 1.0f);
+        }
+
+        g.setFont(font);
+        g.setColour(on ? klangtheme::segmented::activeText
+                       : klangtheme::segmented::inactiveText);
+        g.drawFittedText(getButtonText(), r.reduced(2, 0),
+                         juce::Justification::centred, 1, 0.7f);
+} else {
         auto fill = findColour(juce::TextButton::buttonColourId);
 
         if (isEnabled() && down)
@@ -2286,13 +2906,6 @@ public:
         g.fillRect(r);
         g.setColour(outline);
         g.drawRect(r, 1);
-
-        const bool on = getToggleState();
-        auto font = juce::Font(klangfont::options(
-            juce::jmin(designtokens::typography::buttonMax,
-                       (float)getHeight() * designtokens::typography::heightRatio)));
-        if (on)
-            font = font.boldened();
 
         g.setFont(font);
         g.setColour(findColour(juce::TextButton::textColourOffId));
@@ -2311,7 +2924,22 @@ public:
                 (float)r.getCentreX() - width * 0.5f, underlineY,
                 width, 2.0f));
         }
+}
     }
+
+    // V05: paints this button as one cell of a segmented group.
+    void setV05SegmentGroup(int index, int count, bool vertical)
+    {
+        segmentIndex = index;
+        segmentCount = count;
+        segmentVertical = vertical;
+        repaint();
+    }
+
+private:
+    int segmentIndex = 0;
+    int segmentCount = 0;
+    bool segmentVertical = false;
 };
 
 // Compact swatch/hex field for the per-theme highlight colour. Clicking it
@@ -2338,6 +2966,32 @@ public:
     {
         juce::ignoreUnused(highlighted);
         auto r = getLocalBounds();
+
+if (editorUsesNewTheme()) {
+        const auto rf = r.toFloat();
+        const auto fill = down
+            ? klangtheme::color::surface::controlWell.withMultipliedBrightness(1.02f)
+            : klangtheme::color::surface::controlWell;
+        g.setColour(fill);
+        g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+
+        auto swatch = r.removeFromLeft(r.getHeight()).reduced(4).toFloat();
+        g.setColour(colourValue);
+        g.fillRoundedRectangle(swatch, klangtheme::geometry::radiusFaderCap);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(swatch.reduced(0.5f),
+                               klangtheme::geometry::radiusFaderCap,
+                               klangtheme::geometry::strokeHairline);
+
+        g.setColour(klangtheme::color::text::primaryWhite);
+        g.setFont(juce::Font(klangfont::options(
+            designtokens::typography::valueCompact, juce::Font::bold)));
+        g.drawText(polytheme::colourToHexString(colourValue).toUpperCase(),
+                   r.reduced(6, 0), juce::Justification::centredLeft, false);
+} else {
         auto fill = polytheme::control;
 
         if (down)
@@ -2359,6 +3013,7 @@ public:
             designtokens::typography::valueCompact, juce::Font::bold)));
         g.drawText(polytheme::colourToHexString(colourValue).toUpperCase(),
                    r.reduced(6, 0), juce::Justification::centredLeft, false);
+}
     }
 
 private:
@@ -2412,7 +3067,7 @@ public:
             slider.setRange(0.0, 255.0, 1.0);
             slider.setDisplayDecimals(0);
             slider.setValue(128.0, juce::dontSendNotification);
-            slider.setLookAndFeel(&squareLookAndFeel());
+            slider.setLookAndFeel(&editorLookAndFeel());
             slider.setTooltip("Highlight Color " + channelText);
             slider.onValueChange = [this] { handleRgbChange(); };
             slider.onDragStart = [this]
@@ -2453,7 +3108,7 @@ public:
             slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
             slider.setRange(0.0, 360.0, 1.0);
             slider.setDisplayDecimals(0);
-            slider.setLookAndFeel(&squareLookAndFeel());
+            slider.setLookAndFeel(&editorLookAndFeel());
             slider.setTooltip("Highlight Color " + channelText);
             slider.onValueChange = [this] { handleHsbChange(); };
             slider.onDragStart = [this]
@@ -2489,7 +3144,7 @@ public:
         followButton.setClickingTogglesState(true);
         followButton.setColour(juce::TextButton::buttonColourId, control);
         followButton.setColour(juce::TextButton::textColourOffId, accent);
-        followButton.setLookAndFeel(&squareLookAndFeel());
+        followButton.setLookAndFeel(&editorLookAndFeel());
         followButton.onClick = [this]
         {
             if (onFollowTextStyleChanged != nullptr)
@@ -2498,7 +3153,7 @@ public:
         addAndMakeVisible(followButton);
 
         closeButton.setButtonText("Close");
-        closeButton.setLookAndFeel(&squareLookAndFeel());
+        closeButton.setLookAndFeel(&editorLookAndFeel());
         closeButton.onClick = [this]
         {
             if (onClose != nullptr)
@@ -2641,12 +3296,21 @@ public:
     void paint(juce::Graphics& g) override
     {
         const auto r = getLocalBounds();
+if (editorUsesNewTheme()) {
+        const auto rf = r.toFloat();
+        g.setColour(klangtheme::color::surface::panel);
+        g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+} else {
         g.setColour(polytheme::menuSurface);
         g.fillRect(r);
         g.setColour(outline);
         g.drawRect(r, 1);
         g.setColour(accent);
         g.fillRect(r.getX(), r.getY(), r.getWidth(), 2);
+}
     }
 
     void resized() override
@@ -2889,8 +3553,13 @@ public:
                 linkFont, linkLabel.getText());
 
             if (textWidth > 0.0f)
+            {
+if (editorUsesNewTheme()) {
+                g.setColour(klangtheme::color::text::labelGray);
+}
                 g.fillRect((float)(linkArea.getX() + linkBorder.getLeft()),
                            (float)linkArea.getBottom() - 1.0f, textWidth, 1.0f);
+            }
 
             // Section title hairlines, matching MacroSixSectionFrame in the
             // Master FX overlay: the rule starts after the caption text and
@@ -2914,7 +3583,11 @@ public:
 
                 if (lineEnd > lineStart)
                 {
+if (editorUsesNewTheme()) {
+                    g.setColour(klangtheme::color::border::hairline);
+} else {
                     g.setColour(outline);
+}
                     g.drawHorizontalLine(
                         bounds.getY() + designtokens::titleRuleOffset,
                         lineStart, lineEnd);
@@ -3019,7 +3692,7 @@ public:
             s.setDoubleClickReturnValue(true, initial);
             s.setValue(initial, juce::dontSendNotification);
             s.setPopupMenuEnabled(false);
-            s.setLookAndFeel(&squareLookAndFeel());
+            s.setLookAndFeel(&editorLookAndFeel());
             panel.addAndMakeVisible(s);
         };
 
@@ -3082,7 +3755,7 @@ public:
         monitorToggle.setColour(juce::TextButton::buttonOnColourId, accent);
         monitorToggle.setColour(juce::TextButton::textColourOffId, dimText);
         monitorToggle.setColour(juce::TextButton::textColourOnId, background);
-        monitorToggle.setLookAndFeel(&squareLookAndFeel());
+        monitorToggle.setLookAndFeel(&editorLookAndFeel());
         monitorToggle.setTooltip(texts.monitorHint);
         interaction::declare(monitorToggle, interaction::Cursor::Hand,
                              interaction::Hover::None);
@@ -3167,23 +3840,25 @@ public:
             button.setColour(juce::TextButton::buttonOnColourId, accent);
             button.setColour(juce::TextButton::textColourOffId, accent);
             button.setColour(juce::TextButton::textColourOnId, background);
-            button.setLookAndFeel(&squareLookAndFeel());
+            button.setLookAndFeel(&editorLookAndFeel());
             interaction::declare(button, interaction::Cursor::Hand,
                                  interaction::Hover::None);
             panel.addAndMakeVisible(button);
         };
 
-        // Order: Dark (default), Terminal, Atari, Inverse. The experimental
+        // Order: Dark (default), Paper, Terminal, Atari. The experimental
         // video theme stays last when compiled in.
         setup(darkButton, texts.dark);
+        setup(paperButton, texts.paper);
         setup(terminalButton, texts.terminal);
         setup(atariButton, texts.atari);
-        setup(inverseButton, texts.inverse);
 #if KLANG_VIDEO_THEME
         setup(videoButton, texts.video);
 #endif
         setup(hideButton, texts.hidden);
         setup(dragButton, texts.dragging);
+        hideButton.setV05SegmentGroup(0, 2, false);
+        dragButton.setV05SegmentGroup(1, 2, false);
         setup(rescanButton, texts.rescan);
         setup(openFolderButton, texts.openFolder);
         setup(loadThemeButton, texts.loadTheme);
@@ -3295,6 +3970,11 @@ public:
             if (onThemeSelected) onThemeSelected(polytheme::themeDark);
         };
         monitorToggle.onClick = [this] { notifyMonitor(); };
+        paperButton.onClick = [this]
+        {
+            hideHighlightPicker();
+            if (onThemeSelected) onThemeSelected(polytheme::themePaper);
+        };
         terminalButton.onClick = [this]
         {
             hideHighlightPicker();
@@ -3304,11 +3984,6 @@ public:
         {
             hideHighlightPicker();
             if (onThemeSelected) onThemeSelected(polytheme::themeAtari);
-        };
-        inverseButton.onClick = [this]
-        {
-            hideHighlightPicker();
-            if (onThemeSelected) onThemeSelected(polytheme::themeInverse);
         };
 #if KLANG_VIDEO_THEME
         videoButton.onClick = [this]
@@ -3482,12 +4157,12 @@ public:
     {
         darkButton.setToggleState(themeIndex == polytheme::themeDark,
                                   juce::dontSendNotification);
+        paperButton.setToggleState(themeIndex == polytheme::themePaper,
+                                   juce::dontSendNotification);
         terminalButton.setToggleState(themeIndex == polytheme::themeTerminal,
                                        juce::dontSendNotification);
         atariButton.setToggleState(themeIndex == polytheme::themeAtari,
                                     juce::dontSendNotification);
-        inverseButton.setToggleState(themeIndex == polytheme::themeInverse,
-                                      juce::dontSendNotification);
 #if KLANG_VIDEO_THEME
         videoButton.setToggleState(themeIndex == polytheme::themeVideo,
                                     juce::dontSendNotification);
@@ -3602,13 +4277,13 @@ public:
             }
         };
         placeTheme(darkButton, false);
+        placeTheme(paperButton, false);
         placeTheme(terminalButton, false);
-        placeTheme(atariButton, false);
 #if KLANG_VIDEO_THEME
-        placeTheme(inverseButton, false);
+        placeTheme(atariButton, false);
         placeTheme(videoButton, true);
 #else
-        placeTheme(inverseButton, true);
+        placeTheme(atariButton, true);
 #endif
 
         body.removeFromTop(14);
@@ -3723,10 +4398,30 @@ public:
         body.removeFromTop(8);
 
         auto numbersRow = body.removeFromTop(30);
+if (editorUsesNewTheme()) {
+        // Compact 2-cell segmented toggle: both cells equal width from the
+        // widest label + padding, left-aligned; the rest of the row stays free.
+        {
+            const auto measureFont = juce::Font(klangfont::options(
+                juce::jmin(designtokens::typography::buttonMax,
+                           (float) numbersRow.getHeight()
+                               * designtokens::typography::heightRatio)));
+            const int labelW = juce::jmax(
+                juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                    measureFont, hideButton.getButtonText())),
+                juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                    measureFont, dragButton.getButtonText())));
+            const int cellWidth = juce::jmin(
+                labelW + 28, juce::jmax(1, numbersRow.getWidth() / 2));
+            hideButton.setBounds(numbersRow.removeFromLeft(cellWidth));
+            dragButton.setBounds(numbersRow.removeFromLeft(cellWidth));
+        }
+} else {
         const int numbersWidth = (numbersRow.getWidth() - gap) / 2;
         hideButton.setBounds(numbersRow.removeFromLeft(numbersWidth));
         numbersRow.removeFromLeft(gap);
         dragButton.setBounds(numbersRow);
+}
 
         body.removeFromTop(10);
         hintLabel.setBounds(body.removeFromTop(18));
@@ -4035,9 +4730,9 @@ private:
     PolyOverlayPanel panel;
     GuiSettingsButton monitorToggle;
     GuiSettingsButton darkButton;
+    GuiSettingsButton paperButton;
     GuiSettingsButton terminalButton;
     GuiSettingsButton atariButton;
-    GuiSettingsButton inverseButton;
 #if KLANG_VIDEO_THEME
     GuiSettingsButton videoButton;
 #endif
@@ -4119,6 +4814,13 @@ public:
             r.getY() + barInset,
             barWidth, barHeight);
 
+if (editorUsesNewTheme()) {
+        // V05 status bar: indicator ink when active, dashed border tone when
+        // inactive, slightly rounded (prototype mod-matrix slot).
+        g.setColour(getToggleState() ? klangtheme::color::indicator::ink
+                                     : klangtheme::color::border::dashed);
+        g.fillRoundedRectangle(bar, 1.0f);
+} else {
         // On/off bars (master FX, mod matrix slots, overlay) use the accent
         // colour; the off state keeps the same hue at reduced alpha.
         if (getToggleState())
@@ -4127,6 +4829,7 @@ public:
             g.setColour(roles::trackFill());
 
         g.fillRect(bar);
+}
     }
 
 private:
@@ -4150,6 +4853,29 @@ public:
         const auto r = getLocalBounds().toFloat().reduced(1.0f);
         const float dashes[] = { 6.0f, 4.0f };
 
+if (editorUsesNewTheme()) {
+        // V05 dashed add slot: rounded dashed outline, 11 px plus icon; the
+        // outline and plus brighten to labelGray on hover.
+        juce::Path outline;
+        outline.addRoundedRectangle(r, klangtheme::geometry::radiusControl);
+        juce::Path dashed;
+        juce::PathStrokeType(1.2f).createDashedStroke(dashed, outline, dashes, 2);
+
+        const auto ink = hovering ? klangtheme::color::text::labelGray
+                                  : klangtheme::color::border::dashed;
+        g.setColour(ink);
+        g.fillPath(dashed);
+
+        const float centreX = r.getCentreX();
+        const float centreY = r.getCentreY();
+        constexpr float arm = 11.0f;
+        constexpr float thickness = 2.0f;
+
+        g.fillRect(centreX - arm * 0.5f, centreY - thickness * 0.5f,
+                   arm, thickness);
+        g.fillRect(centreX - thickness * 0.5f, centreY - arm * 0.5f,
+                   thickness, arm);
+} else {
         // Dimmed palette tone. Goes through the font/line styling so the
         // placeholder follows a custom tint like the rest of the matrix.
         g.setColour(roles::placeholderInk());
@@ -4171,6 +4897,7 @@ public:
                    arm, thickness);
         g.fillRect(centreX - thickness * 0.5f, centreY - arm * 0.5f,
                    thickness, arm);
+}
     }
 
     void mouseUp(const juce::MouseEvent& e) override
@@ -4178,6 +4905,25 @@ public:
         if (e.mouseWasClicked() && onClick != nullptr)
             onClick();
     }
+
+    void mouseEnter(const juce::MouseEvent&) override { setHovering(true); }
+    void mouseExit(const juce::MouseEvent&) override { setHovering(false); }
+    void mouseMove(const juce::MouseEvent&) override
+    {
+        setHovering(contains(getMouseXYRelative()));
+    }
+
+private:
+    void setHovering(bool shouldHover)
+    {
+        if (hovering == shouldHover)
+            return;
+
+        hovering = shouldHover;
+        repaint();
+    }
+
+    bool hovering = false;
 };
 
 // Page index in a section title row. Unlike SectionTitleSwitch the whole row
@@ -4212,7 +4958,10 @@ public:
         if (pageCount < 2)
             return 0.0f;
 
-        const juce::Font font(klangfont::options(designtokens::typography::heading, juce::Font::bold));
+        const juce::Font font = editorUsesNewTheme()
+            ? klangSectionTitleFont()
+            : juce::Font(klangfont::options(designtokens::typography::heading,
+                                            juce::Font::bold));
         float totalWidth = pageGap * (float) (pageCount - 1);
 
         for (int i = 0; i < pageCount; ++i)
@@ -4233,7 +4982,10 @@ public:
         if (pageCount < 2)
             return;
 
-        const juce::Font font(klangfont::options(designtokens::typography::heading, juce::Font::bold));
+        const juce::Font font = editorUsesNewTheme()
+            ? klangSectionTitleFont()
+            : juce::Font(klangfont::options(designtokens::typography::heading,
+                                            juce::Font::bold));
         g.setFont(font);
 
         struct PageGlyphs
@@ -4265,21 +5017,39 @@ public:
 
             {
                 juce::Graphics::ScopedSaveState state(g);
+if (editorUsesNewTheme()) {
+                g.setColour(i == active ? klangtheme::color::text::primaryWhite
+                                        : klangtheme::color::text::mutedGray);
+} else {
                 g.setColour(accent);
+}
                 g.addTransform(juce::AffineTransform::translation(
                     x - page.ink.getX(), dy));
                 page.glyphs.draw(g);
             }
 
             if (i == active)
+            {
+if (editorUsesNewTheme()) {
+                g.setColour(klangtheme::color::text::primaryWhite);
+                g.fillRect(x, (float) getHeight() - 2.0f,
+                           page.ink.getWidth(),
+                           klangtheme::geometry::strokeTabIndicator);
+} else {
                 g.fillRect(x, (float) getHeight() - 2.0f,
                            page.ink.getWidth(), 2.0f);
+}
+            }
 
             x += page.ink.getWidth();
 
             if (i < pageCount - 1)
             {
+if (editorUsesNewTheme()) {
+                g.setColour(klangtheme::color::border::hairline);
+} else {
                 g.setColour(outline);
+}
                 g.drawHorizontalLine(juce::roundToInt(textCentre),
                                      x + 4.0f, x + gap - 4.0f);
                 x += gap;
@@ -4415,8 +5185,10 @@ public:
     // Ink widths of the current titles, measured exactly as in paint().
     std::vector<float> titleInkWidths() const
     {
-        const juce::Font font(klangfont::options(
-            designtokens::typography::heading, juce::Font::bold));
+        const juce::Font font = editorUsesNewTheme()
+            ? klangSectionTitleFont()
+            : juce::Font(klangfont::options(designtokens::typography::heading,
+                                            juce::Font::bold));
         std::vector<float> widths;
 
         for (auto& text : currentTitleTexts())
@@ -4455,9 +5227,14 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        const juce::Font font(klangfont::options(designtokens::typography::heading, juce::Font::bold));
+        const juce::Font font = editorUsesNewTheme()
+            ? klangSectionTitleFont()
+            : juce::Font(klangfont::options(designtokens::typography::heading,
+                                            juce::Font::bold));
         g.setFont(font);
+if (! editorUsesNewTheme()) {
         g.setColour(accent);
+}
 
         struct DrawnTitle
         {
@@ -4491,21 +5268,32 @@ public:
         if (singleTitle)
         {
             juce::Graphics::ScopedSaveState state(g);
+if (editorUsesNewTheme()) {
+            g.setColour(active == 0 ? klangtheme::color::text::primaryWhite
+                                    : klangtheme::color::text::mutedGray);
+}
             g.addTransform(juce::AffineTransform::translation(
                 -titles[0].ink.getX(), dy));
             titles[0].glyphs.draw(g);
             return;
         }
 
+        const float underlineHeight = editorUsesNewTheme()
+            ? klangtheme::geometry::strokeTabIndicator : 2.0f;
+
         auto drawTitle = [&](int index, float targetLeft)
         {
             auto& drawn = titles[(size_t) index];
             juce::Graphics::ScopedSaveState state(g);
+if (editorUsesNewTheme()) {
+            g.setColour(index == active ? klangtheme::color::text::primaryWhite
+                                        : klangtheme::color::text::mutedGray);
+}
             g.addTransform(juce::AffineTransform::translation(
                 targetLeft - drawn.ink.getX(), dy));
             drawn.glyphs.draw(g);
             drawn.underline = { targetLeft, (float)getHeight() - 2.0f,
-                                drawn.ink.getWidth(), 2.0f };
+                                drawn.ink.getWidth(), underlineHeight };
         };
 
         // The outer titles sit on the row edges; a third title is centred in
@@ -4515,7 +5303,11 @@ public:
         for (int i = 0; i < titleCount; ++i)
             drawTitle(i, lefts[(size_t) i]);
 
+if (editorUsesNewTheme()) {
+        g.setColour(klangtheme::color::text::primaryWhite);
+} else {
         g.setColour(accent);
+}
         g.fillRect(titles[(size_t) active].underline);
 
         const float connectorGap = titleCount > 2 ? 5.0f : 8.0f;
@@ -4530,7 +5322,11 @@ public:
             if (lineEnd > lineStart)
             {
                 // The connector points exactly at the middle of the lettering.
+if (editorUsesNewTheme()) {
+                g.setColour(klangtheme::color::border::hairline);
+} else {
                 g.setColour(outline);
+}
                 g.drawHorizontalLine((int)std::round(textCentre), lineStart,
                                      lineEnd);
             }
@@ -4603,11 +5399,42 @@ public:
 
     std::function<bool(int)> isStepEnabled;
     std::function<void(int)> onStepClicked;
+    std::function<juce::String(int)> valueTextForStep;
+
+    // While a sequencer fader is being dragged the running-light row turns
+    // into a value readout under the five faders.
+    void setShowValues(bool shouldShow)
+    {
+        if (showValues == shouldShow)
+            return;
+
+        showValues = shouldShow;
+        repaint();
+    }
 
     void paint(juce::Graphics& g) override
     {
         const int count = 5;
         const int cellWidth = getWidth() / count;
+
+        if (showValues && valueTextForStep != nullptr)
+        {
+            g.setFont(juce::Font(klangfont::options(
+                designtokens::typography::small, juce::Font::bold)));
+
+            for (int i = 0; i < count; ++i)
+            {
+                const juce::Rectangle<int> cell(i * cellWidth, 0, cellWidth,
+                                                getHeight());
+                const bool enabled = isStepEnabled == nullptr || isStepEnabled(i);
+                g.setColour(enabled ? text : dimText);
+                g.drawFittedText(valueTextForStep(i), cell.reduced(1, 0),
+                                 juce::Justification::centred, 1, 0.7f);
+            }
+
+            return;
+        }
+
         const int size = juce::jmin(10, juce::jmax(6, cellWidth - 8));
         const int active = getStep != nullptr ? getStep() : 0;
 
@@ -4653,6 +5480,7 @@ private:
     void timerCallback() override { repaint(); }
 
     std::function<int()> getStep;
+    bool showValues = false;
 };
 
 // Invisible strip over the sequencer faders: dragging the mouse across it
@@ -4666,9 +5494,23 @@ public:
     }
 
     std::function<void(int step, float value)> onPaintValue;
+    std::function<void(bool)> onEditingChanged;
 
-    void mouseDown(const juce::MouseEvent& e) override { paintAt(e.position); }
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        if (onEditingChanged != nullptr)
+            onEditingChanged(true);
+
+        paintAt(e.position);
+    }
+
     void mouseDrag(const juce::MouseEvent& e) override { paintAt(e.position); }
+
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        if (onEditingChanged != nullptr)
+            onEditingChanged(false);
+    }
 
 private:
     void paintAt(juce::Point<float> p)
@@ -4723,7 +5565,7 @@ public:
         box.setColour(juce::ComboBox::textColourId, text);
         box.setColour(juce::ComboBox::outlineColourId, outline);
         box.setColour(juce::ComboBox::arrowColourId, accent);
-        box.setLookAndFeel(&squareLookAndFeel());
+        box.setLookAndFeel(&editorLookAndFeel());
         addAndMakeVisible(box);
 
         setFilterType(0);
@@ -4819,11 +5661,60 @@ class LogoLabel : public juce::Label
 public:
     std::function<void()> onClick;
 
+    // V05 only: draws the red full stop right after the label text. Kept off
+    // by default so other LogoLabels stay untouched.
+    void setShowTitleDot(bool shouldShow)
+    {
+        showTitleDot = shouldShow;
+        repaint();
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        juce::Label::paint(g);
+
+if (editorUsesNewTheme()) {
+        if (! showTitleDot || getText().isEmpty())
+            return;
+
+        const auto font = getFont();
+        const auto justification = getJustificationType();
+        const auto textArea = getBorderSize().subtractedFrom(getLocalBounds());
+        const float textWidth =
+            juce::GlyphArrangement::getStringWidth(font, getText());
+        const float size =
+            font.getHeight() * klangtheme::geometry::headerTitleDotScale;
+
+        float textX = (float) textArea.getX();
+
+        if (justification.testFlags(juce::Justification::horizontallyCentred))
+            textX = (float) textArea.getCentreX() - textWidth * 0.5f;
+        else if (justification.testFlags(juce::Justification::right))
+            textX = (float) textArea.getRight() - textWidth;
+
+        float textTop = (float) textArea.getCentreY() - font.getHeight() * 0.5f;
+
+        if (justification.testFlags(juce::Justification::top))
+            textTop = (float) textArea.getY();
+        else if (justification.testFlags(juce::Justification::bottom))
+            textTop = (float) textArea.getBottom() - font.getHeight();
+
+        const float baseline = textTop + font.getAscent();
+        const juce::Rectangle<float> dot(textX + textWidth + 1.0f,
+                                         baseline - size, size, size);
+        g.setColour(klangtheme::color::accent::red);
+        g.fillRoundedRectangle(dot, juce::jmin(2.0f, size * 0.3f));
+}
+    }
+
     void mouseUp(const juce::MouseEvent& e) override
     {
         if (contains(e.getPosition()) && onClick != nullptr)
             onClick();
     }
+
+private:
+    bool showTitleDot = false;
 };
 
 class FullscreenButton : public FlashTextButton

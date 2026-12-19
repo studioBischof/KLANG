@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "PluginLookAndFeel.h"
 #include "ui/ExplanationTooltip.h"
 #include "ui/PolyWidgets.h"
 
@@ -24,7 +25,12 @@ public:
     void paint(juce::Graphics& g) override
     {
         g.setColour(polytheme::roles::backdropWash());
+if (editorUsesNewTheme()) {
+        g.fillRoundedRectangle(getLocalBounds().toFloat(),
+                               klangtheme::geometry::radiusControl);
+} else {
         g.fillRect(getLocalBounds());
+}
     }
 };
 
@@ -46,6 +52,35 @@ public:
         const auto r = getLocalBounds();
         const bool on = getToggleState();
 
+        const auto font = juce::Font(klangfont::options(
+            juce::jmin(designtokens::typography::buttonMax,
+                       (float)getHeight() * designtokens::typography::heightRatio)));
+
+if (editorUsesNewTheme()) {
+        const auto rf = r.toFloat();
+        g.setColour(down ? klangtheme::color::surface::controlWell
+                               .withMultipliedBrightness(1.02f)
+                         : (on ? klangtheme::segmented::activeFill
+                               : klangtheme::segmented::inactiveFill));
+        g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
+        g.setColour(on ? klangtheme::segmented::activeBorder
+                       : klangtheme::segmented::inactiveBorder);
+        g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusControl,
+                               klangtheme::geometry::strokeHairline);
+
+        if (on && !down)
+        {
+            g.setColour(klangtheme::color::border::bevelTop);
+            g.drawHorizontalLine((int) std::round(rf.getY()) + 1,
+                                 rf.getX() + 1.0f, rf.getRight() - 1.0f);
+        }
+
+        g.setFont(font);
+        g.setColour(on ? klangtheme::segmented::activeText
+                       : klangtheme::segmented::inactiveText);
+        g.drawFittedText(getButtonText(), r.reduced(2, 0),
+                         juce::Justification::centred, 1, 0.7f);
+} else {
         if (down)
         {
             g.setColour(polytheme::roles::pressedWash());
@@ -54,10 +89,6 @@ public:
 
         g.setColour(polytheme::outline);
         g.drawRect(r, 1);
-
-        const auto font = juce::Font(klangfont::options(
-            juce::jmin(designtokens::typography::buttonMax,
-                       (float)getHeight() * designtokens::typography::heightRatio)));
 
         g.setFont(font);
         g.setColour(on ? polytheme::text : polytheme::dimText);
@@ -73,6 +104,35 @@ public:
                 (float)r.getCentreX() - width * 0.5f,
                 (float)r.getBottom() - 5.0f, width, 2.0f));
         }
+}
+    }
+};
+
+// V05 chain direction chevron, drawn above the filled chainFrame card.
+class ChainChevron : public juce::Component
+{
+public:
+    ChainChevron() { setInterceptsMouseClicks(false, false); }
+
+    void paint(juce::Graphics& g) override
+    {
+if (editorUsesNewTheme()) {
+        const auto c = getLocalBounds().toFloat().getCentre();
+        constexpr float halfHeight = 5.0f;
+        constexpr float halfWidth = 3.0f;
+
+        juce::Path chevron;
+        chevron.startNewSubPath(c.x - halfWidth, c.y - halfHeight);
+        chevron.lineTo(c.x + halfWidth, c.y);
+        chevron.lineTo(c.x - halfWidth, c.y + halfHeight);
+
+        g.setColour(klangtheme::color::text::labelGray);
+        g.strokePath(chevron,
+                     juce::PathStrokeType(1.6f, juce::PathStrokeType::curved,
+                                          juce::PathStrokeType::rounded));
+} else {
+        juce::ignoreUnused(g);
+}
     }
 };
 
@@ -189,7 +249,7 @@ public:
         irBox.setColour(juce::ComboBox::textColourId, text);
         irBox.setColour(juce::ComboBox::outlineColourId, outline);
         irBox.setColour(juce::ComboBox::arrowColourId, accent);
-        irBox.setLookAndFeel(&squareLookAndFeel());
+        irBox.setLookAndFeel(&editorLookAndFeel());
 
         if (auto* param = dynamic_cast<juce::AudioParameterChoice*>(
                 state.getParameter("irModel")))
@@ -238,7 +298,7 @@ public:
             button->setColour(juce::TextButton::buttonOnColourId, accent);
             button->setColour(juce::TextButton::textColourOffId, text);
             button->setColour(juce::TextButton::textColourOnId, background);
-            button->setLookAndFeel(&squareLookAndFeel());
+            button->setLookAndFeel(&editorLookAndFeel());
             interaction::declare(*button, interaction::Cursor::Hand,
                                  interaction::Hover::None);
             panel.addAndMakeVisible(*button);
@@ -289,6 +349,9 @@ public:
         // M/S enables the independent Mid/Side dynamics.
         auto setupModeButton = [this](MacroSixPushButton& button, int mode)
         {
+            // V05: vertical segmented group (Stereo top, M/S bottom).
+            button.setV05SegmentGroup(mode, 2, true);
+            // Previous look (used by the Terminal / Inverse / Atari themes).
             button.setDrawsBox(false);
             button.setCalmText(true);
             // The active mode is marked by an inverse fill instead of an
@@ -393,7 +456,7 @@ public:
         closeButton.setColour(juce::TextButton::buttonOnColourId, accent);
         closeButton.setColour(juce::TextButton::textColourOffId, text);
         closeButton.setColour(juce::TextButton::textColourOnId, background);
-        closeButton.setLookAndFeel(&squareLookAndFeel());
+        closeButton.setLookAndFeel(&editorLookAndFeel());
         panel.addAndMakeVisible(closeButton);
         closeButton.onClick = [this]
         {
@@ -407,6 +470,9 @@ public:
         panel.addAndMakeVisible(chainDim);
         lastMasterFxOn = chainMasterSwitch.getToggleState();
         chainDim.setVisible(!lastMasterFxOn);
+
+        panel.addAndMakeVisible(erCompChevron);
+        panel.addAndMakeVisible(compTapeChevron);
 
         // Keep the rate/division knob swap in sync with the sync toggles
         // (also covers automation/preset loads via the button state).
@@ -535,6 +601,8 @@ public:
         chainFrame.setBounds(pad + 126, pad + 40, 320, 32);
         chainDim.setBounds(pad + 126, pad + 40, 320, 32);
         chainDim.toFront(false);
+        erCompChevron.setBounds(pad + 219, pad + 40, 13, 32);
+        compTapeChevron.setBounds(pad + 331, pad + 40, 13, 32);
         chainMasterSwitch.setBounds(pad + 152, pad + 44, 6, 24);
         irToggle.setBounds(pad + 168, pad + 44, 40, 24);
         compToggle.setBounds(pad + 247, pad + 44, 70, 24);
@@ -651,6 +719,13 @@ private:
     // speed box with its two separators.
     void paintPanelDecoration(juce::Graphics& g)
     {
+if (editorUsesNewTheme()) {
+        // V05: cards come from the filled MacroSixSectionFrame children, the
+        // chevrons are ChainChevron children and the Stereo/M-S / IPS boxes are
+        // drawn by the segmented buttons themselves.
+        juce::ignoreUnused(g);
+        return;
+} else {
         constexpr int pad = designtokens::masterFx::pad;
 
         // The complete signal-flow row sits on its own card, like the three
@@ -713,6 +788,7 @@ private:
             g.drawVerticalLine(pad + 431, (float)(pad + 344),
                                (float)(pad + 368));
         }
+}
     }
 
     void timerCallback() override
@@ -918,6 +994,9 @@ private:
 
         auto setupSegment = [this](MacroSixPushButton& button, int displayIndex)
         {
+            // V05: horizontal segmented group (Off / 15 / 30).
+            button.setV05SegmentGroup(displayIndex, 3, false);
+            // Previous look (used by the Terminal / Inverse / Atari themes).
             button.setDrawsBox(false);
             button.setCalmText(true);
             button.setClickingTogglesState(false);
@@ -1130,6 +1209,8 @@ private:
     juce::Label title;
     MacroSixSectionFrame chainFrame;
     ChainDimWash chainDim;
+    ChainChevron erCompChevron;
+    ChainChevron compTapeChevron;
     MacroSixSectionFrame frameEr;
     MacroSixSectionFrame frameComp;
     MacroSixSectionFrame frameTape;

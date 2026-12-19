@@ -1,5 +1,7 @@
 #include "PluginEditor.h"
 
+#include "PluginLookAndFeel.h"
+
 #include "BinaryData.h"
 #include "KlangTutorialsData.h"
 #include "KlangThemesData.h"
@@ -24,9 +26,9 @@ juce::String themeSlotName(int index)
     switch (polytheme::clampTheme(index))
     {
     case polytheme::themeDark:     return "Dark";
+    case polytheme::themePaper:    return "Paper";
     case polytheme::themeTerminal: return "Terminal";
     case polytheme::themeAtari:    return "Atari";
-    case polytheme::themeInverse:  return "Inverse";
     case polytheme::themeVideo:    return "Video";
     default:                       return "Dark";
     }
@@ -440,7 +442,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         showChoiceMenu(box);
     };
     // All buttons (header, LFO, voice hold) use the square look.
-    setLookAndFeel(&squareLookAndFeel());
+    setLookAndFeel(&editorLookAndFeel());
     setResizable(true, true);
     // Allow a compact window; the whole 1220 x 696 layout scales uniformly.
     setResizeLimits(900, 514, 3840, 2400);
@@ -488,12 +490,13 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                                  polyui::interaction::Hover::None);
     titleLabel.setTooltip("Click to change theme");
     registerTooltipKey(titleLabel, "theme");
+    titleLabel.setShowTitleDot(true);
     titleLabel.onClick = [this] { toggleTheme(); };
     content.addAndMakeVisible(titleLabel);
 
-    subtitleLabel.setText("MI OSCs+Surge Filter+FX",
+    subtitleLabel.setText("Mutable Instruments OSCs+Surge Filters+FX",
                           juce::dontSendNotification);
-    subtitleLabel.setFont(juce::Font(klangfont::options(designtokens::typography::subtitle)));
+    subtitleLabel.setFont(juce::Font(klangfont::options(10.5f)));
     subtitleLabel.setColour(juce::Label::textColourId, dimText);
     subtitleLabel.setJustificationType(juce::Justification::centredLeft);
     subtitleLabel.setInterceptsMouseClicks(true, false);
@@ -564,7 +567,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         button.setColour(juce::TextButton::textColourOffId, accent);
         button.setColour(juce::TextButton::textColourOnId, text);
         button.setColour(juce::ComboBox::outlineColourId, outline);
-        button.setLookAndFeel(&squareLookAndFeel());
+        button.setLookAndFeel(&editorLookAndFeel());
         content.addAndMakeVisible(button);
     };
 
@@ -692,9 +695,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         seqFaders[(size_t)i]->setLabelVisible(false);
         seqFaders[(size_t)i]->onDragText = [this](const juce::String& valueText)
         {
-            // Hide the running light while a step shows its value.
+            // While a step is adjusted the running light becomes a value
+            // readout under the five faders.
             if (seqLight != nullptr)
-                seqLight->setAlpha(valueText.isEmpty() ? 1.0f : 0.0f);
+                seqLight->setShowValues(valueText.isNotEmpty());
         };
         content.addAndMakeVisible(*seqFaders[(size_t)i]);
     }
@@ -705,11 +709,27 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         if (auto* param = processor.apvts.getParameter(
                 "seqStep" + juce::String(step + 1)))
             param->setValueNotifyingHost(value);
+
+        if (seqLight != nullptr)
+            seqLight->repaint();
+    };
+    seqStrip->onEditingChanged = [this](bool editing)
+    {
+        if (seqLight != nullptr)
+            seqLight->setShowValues(editing);
     };
     content.addAndMakeVisible(*seqStrip);
 
     seqLight = std::make_unique<SeqStepLight>(
         [this] { return processor.getSeqStep(); });
+    seqLight->valueTextForStep = [this](int step)
+    {
+        if (step >= 0 && step < (int) seqFaders.size()
+            && seqFaders[(size_t) step] != nullptr)
+            return seqFaders[(size_t) step]->getValueText();
+
+        return juce::String();
+    };
     seqLight->isStepEnabled = [this](int step)
     {
         if (auto* param = processor.apvts.getRawParameterValue(
@@ -786,6 +806,36 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     lfo2Section->registerComponent("lfo2ModeButton", &lfo2ModeButton);
     lfo2Section->registerComponent("lfo2SyncButton", &lfo2SyncButton);
     lfo2Section->build(uiSectionFile("lfo2.json"), "lfo2", defaultLfo2Section(332, 6));
+
+    // LFO shape dropdowns get the same < / > step buttons as the oscillator
+    // model row so shapes can be cycled without opening the menu.
+    auto setupLfoShapeSteps = [this](UiSectionBuilder* section,
+                                     const juce::String& paramId)
+    {
+        auto* choice = dynamic_cast<MacroSixChoice*>(
+            section != nullptr ? section->getControlForParameter(paramId)
+                               : nullptr);
+
+        if (choice == nullptr)
+            return;
+
+        choice->setStepCallback([this, paramId](int delta)
+        {
+            auto* param = dynamic_cast<juce::AudioParameterChoice*>(
+                processor.apvts.getParameter(paramId));
+
+            if (param == nullptr || param->choices.isEmpty())
+                return;
+
+            const int count = param->choices.size();
+            const int next =
+                ((param->getIndex() + delta) % count + count) % count;
+            param->setValueNotifyingHost(
+                param->convertTo0to1((float) next));
+        });
+    };
+    setupLfoShapeSteps(lfoSection.get(), "lfoShape");
+    setupLfoShapeSteps(lfo2Section.get(), "lfo2Shape");
 
     // ---- MACRO OSC: family-parameterised body ----
     macroOscSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
@@ -969,32 +1019,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     noiseTiltKnob = std::make_unique<MacroSixKnob>(
         processor.apvts, "noiseTilt", "", MacroSixKnobStyle::Rotary);
     noiseTiltKnob->setLabelVisible(false);
-    noiseTiltKnob->onDragText = [this](const juce::String& valueText)
-    {
-        // The FILTER caption stays hidden (the title row ends are kept
-        // free); the drag value is shown at the NOISE title instead of
-        // over the TRIM title at the old caption position.
-        noiseTiltCaption.setVisible(false);
-        noiseTiltValue.setVisible(false);
-
-        const int model = currentModelIndex();
-        const bool auxAvailable = modelcatalog::hasAuxOscillator(model);
-
-        if (auxAvailable)
-        {
-            // Three titles: AUX OSC (left), NOISE (centre), TRIM (right).
-            noiseTitleSwitch.setPrimaryTextOverride({});
-            noiseTitleSwitch.setSecondaryTextOverride(valueText);
-            noiseTitleSwitch.setTertiaryTextOverride({});
-        }
-        else
-        {
-            // Two titles: NOISE (left), TRIM (right).
-            noiseTitleSwitch.setPrimaryTextOverride(valueText);
-            noiseTitleSwitch.setSecondaryTextOverride({});
-            noiseTitleSwitch.setTertiaryTextOverride({});
-        }
-    };
+    // Value readout appears centred underneath the knob while adjusting, like
+    // the other rotary controls (no title override needed).
+    noiseTiltKnob->setValueBelow(true);
     content.addAndMakeVisible(*noiseTiltKnob);
 
     // Caption for the noise filter rotary, in the same green caption style as
@@ -1108,6 +1135,13 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         stylePushButton(lfoFreeButton);
         stylePushButton(lfoModeButton);
         stylePushButton(lfoSyncButton);
+        // V05: keep clear margins around "Mono LFO" in the three equal boxes.
+        lfoFreeButton.setV05MaxFontHeight(
+            designtokens::typography::buttonMaxLfoRow);
+        lfoModeButton.setV05MaxFontHeight(
+            designtokens::typography::buttonMaxLfoRow);
+        lfoSyncButton.setV05MaxFontHeight(
+            designtokens::typography::buttonMaxLfoRow);
         lfoFreeButton.setClickingTogglesState(true);
         lfoModeButton.setClickingTogglesState(true);
         lfoSyncButton.setClickingTogglesState(true);
@@ -1124,6 +1158,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         stylePushButton(lfo2FreeButton);
         stylePushButton(lfo2ModeButton);
         stylePushButton(lfo2SyncButton);
+        lfo2FreeButton.setV05MaxFontHeight(
+            designtokens::typography::buttonMaxLfoRow);
+        lfo2ModeButton.setV05MaxFontHeight(
+            designtokens::typography::buttonMaxLfoRow);
+        lfo2SyncButton.setV05MaxFontHeight(
+            designtokens::typography::buttonMaxLfoRow);
         lfo2FreeButton.setClickingTogglesState(true);
         lfo2ModeButton.setClickingTogglesState(true);
         lfo2SyncButton.setClickingTogglesState(true);
@@ -1193,7 +1233,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     presetBox.setColour(juce::ComboBox::textColourId, text);
     presetBox.setColour(juce::ComboBox::outlineColourId, outline);
     presetBox.setColour(juce::ComboBox::arrowColourId, accent);
-    presetBox.setLookAndFeel(&squareLookAndFeel());
+    presetBox.setLookAndFeel(&editorLookAndFeel());
     presetBox.setTextWhenNothingSelected("Presets");
     presetBox.setTooltip("Load preset");
     registerDynamicExplanationAnchor(
@@ -1247,6 +1287,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     content.addAndMakeVisible(latchButton);
     latchButton.setClickingTogglesState(true);
     latchButton.setInverseActive(true);
+if (editorUsesNewTheme()) {
+    latchButton.setRedDotWhenActive(true);
+}
 
     killButton.setTooltip("Clear latched notes");
     registerTooltipKey(killButton, "kill");
@@ -1444,7 +1487,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         combo.setColour(juce::ComboBox::textColourId, text);
         combo.setColour(juce::ComboBox::outlineColourId, outline);
         combo.setColour(juce::ComboBox::arrowColourId, accent);
-        combo.setLookAndFeel(&squareLookAndFeel());
+        combo.setLookAndFeel(&editorLookAndFeel());
 
         if (auto* param = dynamic_cast<juce::AudioParameterChoice*>(
                 processor.apvts.getParameter(parameterId)))
@@ -1515,7 +1558,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         amt.setRotaryParameters(juce::MathConstants<float>::pi * 1.2f,
                                 juce::MathConstants<float>::pi * 2.8f,
                                 true);
-        amt.setLookAndFeel(&squareLookAndFeel());
+        amt.setLookAndFeel(&editorLookAndFeel());
         amt.setColour(juce::Slider::backgroundColourId, outline);
         amt.setColour(juce::Slider::trackColourId, roles::trackFill());
         amt.setColour(juce::Slider::thumbColourId, accent);
@@ -2230,7 +2273,19 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
             ? backdropColour.getHue() * 360.0f
             : -1.0f;
 
-    polytheme::applyPalette(currentTheme);
+    const bool wasNewThemeLook = editorUsesNewTheme();
+
+    applyEditorPalette(currentTheme);
+    const bool isNewThemeLook = editorUsesNewTheme();
+
+    // The V05 look applies only to the Dark theme; Terminal, Inverse and Atari
+    // use the previous LookAndFeel (Dark <-> old themes can switch at runtime).
+    refreshEditorLookAndFeel(*this);
+
+    // The V05 envelope/sequencer geometry uses the extra vertical room; relayout
+    // only when the look family actually changes (not on style slider drags).
+    if (wasNewThemeLook != isNewThemeLook)
+        resized();
 
     if (saveToState)
         processor.apvts.state.setProperty("theme", currentTheme, nullptr);
@@ -3279,7 +3334,7 @@ void MacroSixEditor::showPresetContextMenu(int presetId,
         return;
 
     juce::PopupMenu menu;
-    menu.setLookAndFeel(&squareLookAndFeel());
+    menu.setLookAndFeel(&editorLookAndFeel());
     menu.addItem(1, "Rename");
     menu.addItem(2, "Show in Explorer");
     menu.addItem(3, "Delete Preset", ! isTutorialPresetLocation(file));
@@ -3325,7 +3380,7 @@ void MacroSixEditor::showPresetFolderContextMenu(const juce::String& folderKey,
         return;
 
     juce::PopupMenu menu;
-    menu.setLookAndFeel(&squareLookAndFeel());
+    menu.setLookAndFeel(&editorLookAndFeel());
     menu.addItem(1, "Rename", ! isTutorialFolderKey(folderKey));
     menu.addItem(2, "Show in Explorer");
     menu.addItem(3, "Delete Folder", ! isTutorialFolderKey(folderKey));
@@ -3436,12 +3491,10 @@ void MacroSixEditor::showModelMenu()
         modelBrowser->leftHeaderTitle = "MODELS";
         modelBrowser->emptyEntryText = "No models";
         modelBrowser->emptyFolderText = "Empty folder";
-        // Model names are the slightly larger OSC titles (18 pt bold); the
-        // description line below them is 16 pt like every other dropdown
-        // text. Rows are taller because they carry those two lines.
+        // Name and description use the shared dropdown fonts (popupRow);
+        // rows are taller because they carry those two lines.
         modelBrowser->setRowHeightOverride(
             designtokens::presetPopup::twoLineRowH);
-        modelBrowser->setRowFontSizes(18.0f, 16.0f);
         modelBrowser->setMinimumPanelWidth(420);
         modelBrowser->onEntryChosen = [this](int id)
         {
@@ -5743,12 +5796,8 @@ void MacroSixEditor::loadGuiState()
     if (obj == nullptr)
         return;
 
-    // Version 1 stored the old fourth slot (experimental Video) under index 3.
-    // That slot is now Inverse, so discard those old overrides and let the new
-    // Inverse theme use its factory defaults.
     const auto versionValue = obj->getProperty("version");
     const int version = versionValue.isVoid() ? 1 : (int) versionValue;
-    const bool legacyVideoSlot = version < 2;
 
     auto apply = [this, obj](const juce::String& key)
     {
@@ -5758,6 +5807,131 @@ void MacroSixEditor::loadGuiState()
             processor.apvts.state.setProperty(key, value, nullptr);
     };
 
+    if (version < 4)
+    {
+        // Version 4 introduced the Paper theme as slot 1 and moved the old
+        // themes down (Terminal 1 -> 2, Atari 2 -> 3); Inverse (old 3) is gone.
+        // Remap the active theme and every per-theme style / monitor value.
+        static const char* styleNames[] = {
+            "highlightColor", "highlightFollowTextStyle", "textBrightness",
+            "textSaturation", "textTint", "backdropColor",
+            "backdropBrightness", "backdropSaturation", "backdropTint"
+        };
+        static const char* monitorNames[] = {
+            "monitorCurve", "monitorScan", "monitorGlow"
+        };
+        static const char* allNames[] = {
+            "highlightColor", "highlightFollowTextStyle", "textBrightness",
+            "textSaturation", "textTint", "backdropColor",
+            "backdropBrightness", "backdropSaturation", "backdropTint",
+            "monitorCurve", "monitorScan", "monitorGlow"
+        };
+
+        auto& state = processor.apvts.state;
+
+        for (int slot = 0; slot < 5; ++slot)
+            for (const char* name : allNames)
+                state.removeProperty(juce::String(name) + juce::String(slot),
+                                     nullptr);
+
+        // Old slot -> new slot. Old 3 (Inverse / legacy video) is dropped.
+        const int slotMap[5] = { 0, 2, 3, -1, 4 };
+        const bool dropLegacyDarkStyle = version < 3;
+
+        for (int oldSlot = 0; oldSlot < 5; ++oldSlot)
+        {
+            const int newSlot = slotMap[oldSlot];
+
+            if (newSlot < 0)
+                continue;
+
+            const auto oldSuffix = juce::String(oldSlot);
+            const auto newSuffix = juce::String(newSlot);
+
+            if (! (dropLegacyDarkStyle && newSlot == 0))
+            {
+                for (const char* name : styleNames)
+                {
+                    const auto value =
+                        obj->getProperty(juce::String(name) + oldSuffix);
+
+                    if (! value.isVoid())
+                        state.setProperty(juce::String(name) + newSuffix,
+                                          value, nullptr);
+                }
+            }
+
+            for (const char* name : monitorNames)
+            {
+                const auto value =
+                    obj->getProperty(juce::String(name) + oldSuffix);
+
+                if (! value.isVoid())
+                    state.setProperty(juce::String(name) + newSuffix, value,
+                                      nullptr);
+            }
+        }
+
+        const auto oldThemeValue = obj->getProperty("theme");
+
+        if (! oldThemeValue.isVoid())
+        {
+            const int oldTheme = (int) oldThemeValue;
+            int newTheme = 0;
+
+            if (oldTheme == 1)
+                newTheme = polytheme::themeTerminal;
+            else if (oldTheme == 2)
+                newTheme = polytheme::themeAtari;
+            else if (oldTheme == 4 && polytheme::themeCount() > 4)
+                newTheme = polytheme::themeVideo;
+
+            state.setProperty("theme", newTheme, nullptr);
+        }
+
+        apply("numbersMode");
+        apply("monitorOn");
+
+        // Move the legacy per-slot default XML files to their new slot
+        // numbers: old 1 (Terminal) -> 2, old 2 (Atari) -> 3; old 3 (Inverse)
+        // and the Paper slot 1 start without a legacy default file.
+        auto defaultsDir = uiSectionFile("theme-defaults");
+
+        if (defaultsDir.isDirectory())
+        {
+            const auto oldThree = defaultsDir.getChildFile("3.xml");
+
+            if (oldThree.existsAsFile())
+                oldThree.deleteFile();
+
+            const auto oldTwo = defaultsDir.getChildFile("2.xml");
+
+            if (oldTwo.existsAsFile())
+            {
+                const auto dest = defaultsDir.getChildFile("3.xml");
+
+                if (dest.existsAsFile())
+                    dest.deleteFile();
+
+                oldTwo.moveFileTo(dest);
+            }
+
+            const auto oldOne = defaultsDir.getChildFile("1.xml");
+
+            if (oldOne.existsAsFile())
+            {
+                const auto dest = defaultsDir.getChildFile("2.xml");
+
+                if (dest.existsAsFile())
+                    dest.deleteFile();
+
+                oldOne.moveFileTo(dest);
+            }
+        }
+
+        return;
+    }
+
     apply("theme");
     apply("numbersMode");
     apply("monitorOn");
@@ -5765,20 +5939,6 @@ void MacroSixEditor::loadGuiState()
     for (int i = 0; i < polytheme::themeCount(); ++i)
     {
         const auto suffix = juce::String(i);
-
-        if (legacyVideoSlot && i == polytheme::themeInverse)
-        {
-            for (const char* name : { "highlightColor",
-                                      "highlightFollowTextStyle",
-                                      "textBrightness", "textSaturation",
-                                      "textTint", "backdropColor",
-                                      "backdropBrightness", "backdropSaturation",
-                                      "backdropTint", "monitorCurve",
-                                      "monitorScan", "monitorGlow" })
-                processor.apvts.state.removeProperty(juce::String(name) + suffix,
-                                                     nullptr);
-            continue;
-        }
 
         apply("highlightColor" + suffix);
         apply("highlightFollowTextStyle" + suffix);
@@ -5798,7 +5958,7 @@ void MacroSixEditor::loadGuiState()
 void MacroSixEditor::saveGuiState()
 {
     auto* root = new juce::DynamicObject();
-    root->setProperty("version", 2);
+    root->setProperty("version", 4);
     root->setProperty("theme", currentTheme);
     root->setProperty("numbersMode", numbersMode);
     root->setProperty("monitorOn", monitorOn);
@@ -5936,7 +6096,9 @@ std::unique_ptr<juce::XmlElement> MacroSixEditor::createThemeXml(int themeIndex)
     };
 
     auto xml = std::make_unique<juce::XmlElement>("KLANGTheme");
-    xml->setAttribute("version", 1);
+    // Version 2 marks a theme written for the V05 Dark slot; older slot 0
+    // defaults carry the previous dark palette styling.
+    xml->setAttribute("version", themeUsesNewLook(index) ? 2 : 1);
     xml->setAttribute("slot", themeSlotName(index));
     xml->setAttribute(
         "highlightColor",
@@ -6084,8 +6246,15 @@ void MacroSixEditor::resetThemeStyle()
         {
             if (xml->hasTagName("KLANGTheme"))
             {
-                applyThemeXml(index, *xml);
-                return;
+                const int fileVersion = xml->getIntAttribute("version", 1);
+                const bool legacyDarkDefault =
+                    themeUsesNewLook(index) && fileVersion < 2;
+
+                if (! legacyDarkDefault)
+                {
+                    applyThemeXml(index, *xml);
+                    return;
+                }
             }
         }
     }
@@ -6182,7 +6351,12 @@ void MacroSixEditor::setSeqPanelMode(int mode, bool store)
             fader->setVisible(seqOn);
 
     if (seqLight != nullptr)
+    {
         seqLight->setVisible(seqOn);
+
+        if (! seqOn)
+            seqLight->setShowValues(false);
+    }
 
     if (seqStrip != nullptr)
         seqStrip->setVisible(seqOn);
@@ -6217,9 +6391,9 @@ void MacroSixEditor::layoutGlideRow(juce::Rectangle<int> frame)
 
     if (glideTimeKnob != nullptr)
     {
-        // Wider than before so four-digit millisecond values ("2000 ms")
-        // are not clipped in the caption below the circle.
-        glideTimeKnob->setBounds(frame.getX() + 144, buttonY + 1, 52, 40);
+        // Circle up to dropdown height (28 px) and wide enough so four-digit
+        // millisecond values ("2000 ms") are not clipped in the caption below.
+        glideTimeKnob->setBounds(frame.getX() + 144, buttonY - 5, 56, 46);
     }
 }
 
@@ -6244,41 +6418,72 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
     nextModelButton.setBounds(x + w - 26, y, 26, 28);
     y += 32;
 
+    const bool v05 = editorUsesNewTheme();
+
     // Fixed slot: two lines of height are always reserved, so a model change
     // cannot move the controls below. The text wraps to the second line only
     // when it does not fit on one.
     modelDescriptionLabel.setBounds(x, y, w, designtokens::descriptionHeight);
-    y += designtokens::descriptionAdvance - 2;
+
+    if (v05)
+    {
+        // V05: the description is top-aligned inside its two-line slot; start
+        // the first group directly at the slot edge so the free gap under the
+        // text is halved. The reclaimed height is redistributed below.
+        y += designtokens::descriptionHeight;
+    }
+    else
+    {
+        y += designtokens::descriptionAdvance - 2;
+        y += 10;
+    }
 
     const bool threeKnobs = macroFamily == (int)OscFamily::Plaits;
     const int visibleSlots = threeKnobs ? 3 : 2;
-    // Family-tuned group heights so both families land on similar gap
-    // sizes (Braids has one macro group fewer in the same zone). The
-    // first group sits close under the model description (4 px box gap,
-    // like dropdown -> description); the space that frees up goes to the
-    // sliders, which are as tall as the zone allows while the remaining
-    // gaps stay even (~7 px everywhere).
+    // Family-tuned group heights so both families land on similar gap sizes
+    // (Braids has one macro group fewer in the same zone). Inside a group the
+    // title / description / slider grammar stays the same for both families.
     const int sliderHeight = threeKnobs ? 26 : 40;
-    const int titleAdvance = threeKnobs ? 13 : 15;
+    const int titleAdvance = v05 ? 13 : (threeKnobs ? 13 : 15);
     const int descriptionAdvance = threeKnobs ? 16 : 18;
 
     // TUNING stays anchored to the bottom; the macro groups and the NOISE /
-    // AUX OSC group share the zone above it with one even gap after every
-    // group, including the trailing gap before TUNING (the last remainder
-    // pixels go to the earlier gaps).
+    // AUX OSC / TRIM group share the zone above it.
     const int tuningHeight = 80;
     const int tuningTop = bottom - 12 - tuningHeight;
 
     const int groupHeight = titleAdvance + descriptionAdvance + sliderHeight;
-    const int groupCount = visibleSlots + 1;
-    const int zone = juce::jmax(0, tuningTop - y);
-    int gapBase = groupCount > 0
+
+    int gapBase = 0;
+    int gapRemainder = 0;
+    int gapCount = 0;
+
+    if (v05)
+    {
+        // V05: the gap after the model description is fixed to the slot edge
+        // (no extra leading gap); all remaining height is shared equally by
+        // the gaps between the groups and the trailing gap before TUNING.
+        // Remainder pixels go to the trailing gap first, then top-down.
+        const int blockCount = visibleSlots + 1;
+        gapCount = blockCount;
+        const int zone = juce::jmax(0, tuningTop - y);
+        const int slack = zone - blockCount * groupHeight;
+        gapBase = gapCount > 0 ? slack / gapCount : 0;
+        gapRemainder = gapCount > 0 ? slack - gapBase * gapCount : 0;
+    }
+    else
+    {
+        const int groupCount = visibleSlots + 1;
+        const int zone = juce::jmax(0, tuningTop - y);
+        gapBase = groupCount > 0
                       ? (zone - groupCount * groupHeight) / groupCount
                       : 0;
-    int gapRemainder = groupCount > 0
+        gapRemainder = groupCount > 0
                            ? (zone - groupCount * groupHeight)
                                  - gapBase * groupCount
                            : 0;
+    }
+
     if (gapBase < 0)
     {
         gapBase = 0;
@@ -6291,14 +6496,16 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
         return gapBase + extra;
     };
 
-    // Head gap: the first group sits close under the model description
-    // text. The description label reserves two lines (34 px box) but the
-    // text is top-aligned, so most of the box below the text is empty;
-    // pulling the first group up from the description advance point by
-    // these offsets gives a visible glyph gap of ~10 px (Plaits) /
-    // ~12 px (Braids) for two-line descriptions, matching the rhythm of
-    // the gaps between the groups below.
-    y -= threeKnobs ? 11 : 9;
+    auto v05Gap = [&](int gapIndex)
+    {
+        if (gapRemainder <= 0 || gapCount <= 0)
+            return gapBase;
+
+        const int rank = gapIndex == gapCount - 1 ? 0 : gapIndex + 1;
+        return gapBase + (rank < gapRemainder ? 1 : 0);
+    };
+
+    int gapIndex = 0;
 
     for (int slot = 0; slot < 3; ++slot)
     {
@@ -6323,7 +6530,10 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
         if (knob != nullptr)
             knob->setBounds(x, y, w, sliderHeight);
 
-        y += sliderHeight + gapAfter(slot);
+        if (v05)
+            y += sliderHeight + v05Gap(gapIndex++);
+        else
+            y += sliderHeight + gapAfter(slot);
     }
 
     // NOISE / AUX OSC / TRIM is the next group with the same title /
@@ -6355,8 +6565,12 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
     // AUX OSC left / TRIM right with it. The FILTER rotary keeps its
     // reserved space at the right of the (shortened) noise slider; its
     // caption above the knob is dropped so the right-hand title is free.
-    const int titleWidth = w;
-    noiseTitleSwitch.setBounds(x, noiseTop, titleWidth, 13);
+    // The custom title row has no Label border; inset it by the same amount as
+    // the Label-based titles and descriptions above so AUX OSC starts on the
+    // same left edge. The right edge stays on the content edge.
+    const int noiseTitleInset = designtokens::labelTextInsetLeft;
+    const int titleWidth = w - noiseTitleInset;
+    noiseTitleSwitch.setBounds(x + noiseTitleInset, noiseTop, titleWidth, 13);
 
     noiseOscDescription.setBounds(
         x, descriptionTop, (auxMode || trimMode) ? w : noiseSliderWidth, 16);
@@ -6365,7 +6579,7 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
         noiseTiltKnob->setBounds(
             x + w - filterKnobWidth,
             noiseSliderY + (sliderHeight - 28) / 2,
-            filterKnobWidth, 28);
+            filterKnobWidth, 44);
 
     // Right-aligned over the filter knob, sharing the title row of the NOISE
     // / AUX OSC group.
@@ -6404,7 +6618,7 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
     const int contentW = frame.getWidth();
     const int switchW = 6;
     const int switchGap = 4;
-    const int amountW = 24;
+    const int amountW = 28;
     const int amountX = x + contentW - amountW;
     const int sourceX = x + switchW + switchGap;
     const int gapSourceDest = 6;
@@ -6458,8 +6672,10 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
         slotSwitch.setBounds(x, rowY, switchW, 28);
         src.setBounds(sourceX, rowY, dropdownW, 28);
         dst.setBounds(destX, rowY, dropdownW, 28);
-        amt.setBounds(amountX, rowY + 3, amountW, 24);
-        value.setBounds(amountX + amountW - 40, rowY + 30, 40, 12);
+        amt.setBounds(amountX, rowY, amountW, 28);
+        // Centre the value readout under the knob circle (component centre),
+        // not under the right edge of its 28 px cell.
+        value.setBounds(amountX + amountW / 2 - 20, rowY + 30, 40, 12);
     }
 
     // Only the last page can offer another row, and only while it has space.
@@ -6650,10 +6866,15 @@ void MacroSixEditor::resized()
     const int titleWidth = juce::jmax(
         1, juce::roundToInt(juce::GlyphArrangement::getStringWidth(
                titleLabel.getFont(), titleLabel.getText())) + 4);
+    // Leave room for the red V05 full stop right after the logo glyphs.
+    const int titleDotWidth = juce::roundToInt(
+        titleLabel.getFont().getHeight()
+        * klangtheme::geometry::headerTitleDotScale) + 3;
+    const int titleWidthWithDot = titleWidth + titleDotWidth;
     const int subtitleWidth = juce::jmax(
         1, juce::roundToInt(juce::GlyphArrangement::getStringWidth(
                subtitleLabel.getFont(), subtitleLabel.getText())) + 4);
-    titleLabel.setBounds(18, 11, titleWidth, 30);
+    titleLabel.setBounds(18, 11, titleWidthWithDot, 30);
     subtitleLabel.setBounds(20, 40, subtitleWidth, 14);
 
     // No caption: the slider sits at the same height as the header buttons.
@@ -6690,7 +6911,11 @@ void MacroSixEditor::resized()
         constexpr int compWidth = 42;
         constexpr int erWidth = 22;
         constexpr int arrowWidth = 11;
-        constexpr int mixWidth = 24;
+        const bool v05Header = editorUsesNewTheme();
+        const int mixWidth =
+            v05Header ? designtokens::erMixKnobWidthV05 : 24;
+        const int mixHeight =
+            v05Header ? designtokens::erMixKnobHeightV05 : 40;
         // Same bar width and x position as the mod-matrix row switches
         // (12 px content inset, minus the 4 px row offset).
         constexpr int modSwitchInsetX = 8;
@@ -6701,8 +6926,8 @@ void MacroSixEditor::resized()
         masterFxSwitch.setBounds(switchX, fxY, masterWidth, fxHeight);
 
         const int chainX = switchX + masterWidth;
-        constexpr int itemWidth = fxTitleWidth + erWidth + mixWidth + arrowWidth
-                                  + compWidth + arrowWidth + tapeWidth;
+        const int itemWidth = fxTitleWidth + erWidth + mixWidth + arrowWidth
+                              + compWidth + arrowWidth + tapeWidth;
         constexpr int gapCount = 7; // FX:, ER, mix, >, Comp, >, Tape
         const int freeSpace = fxRight - chainX - itemWidth;
         const int gapBase = freeSpace / gapCount;
@@ -6727,7 +6952,9 @@ void MacroSixEditor::resized()
         if (erMixKnob != nullptr)
         {
             // Keep the circle in the chain row; the value appears underneath.
-            erMixKnob->setBounds(x, fxY + 2, mixWidth, 40);
+            erMixKnob->setCompactRotary(v05Header);
+            erMixKnob->setBounds(x, v05Header ? fxY : fxY + 2, mixWidth,
+                                 mixHeight);
         }
         x += mixWidth;
 
@@ -6762,7 +6989,7 @@ void MacroSixEditor::resized()
     // group and the master FX section get room for their full width.
     constexpr int historyButtonWidth = 28;
     constexpr int historyButtonGap = 2;
-    constexpr int historyX = 236;
+    constexpr int historyX = 244;
     undoButton.setBounds(historyX, 18, historyButtonWidth, 28);
     redoButton.setBounds(historyX + historyButtonWidth + historyButtonGap, 18,
                          historyButtonWidth, 28);
@@ -6897,7 +7124,9 @@ void MacroSixEditor::resized()
         const int innerX = ampEnvRect.getX() + designtokens::sectionInsetX;
         const int innerW = ampEnvRect.getWidth() - 2 * designtokens::sectionInsetX;
         const int faderTop = ampEnvRect.getY() + 26;
-        const int faderHeight = 146;
+        const int faderHeight = editorUsesNewTheme()
+                                    ? designtokens::seqFaderHeightV05
+                                    : 146;
         const int cellWidth = innerW / 5;
 
         for (int i = 0; i < 5; ++i)

@@ -747,6 +747,45 @@ int main(int argc, char** argv)
 
         modelBox->showPopup();
 
+        // Optional scroll offset (argv[6]) for verifying scrolled list painting:
+        // scroll the visible column viewport of the opened BrowserPopup.
+        const int scrollY = argc > 6 ? std::atoi(argv[6]) : 0;
+
+        if (scrollY > 0)
+        {
+            polyui::BrowserPopup* popup = nullptr;
+            std::function<void(juce::Component&)> findPopup =
+                [&findPopup, &popup](juce::Component& c)
+            {
+                if (popup != nullptr)
+                    return;
+
+                if (auto* p = dynamic_cast<polyui::BrowserPopup*>(&c))
+                    if (p->isVisible())
+                    {
+                        popup = p;
+                        return;
+                    }
+
+                for (auto* child : c.getChildren())
+                    findPopup(*child);
+            };
+            findPopup(*editor);
+
+            if (popup != nullptr)
+            {
+                for (auto* child : popup->getChildren())
+                {
+                    if (auto* viewport = dynamic_cast<juce::Viewport*>(child))
+                        if (viewport->isVisible() && viewport->getHeight() > 0)
+                        {
+                            viewport->setViewPosition(0, scrollY);
+                            break;
+                        }
+                }
+            }
+        }
+
         const auto image =
             editor->createComponentSnapshot(editor->getLocalBounds());
         const auto outFile =

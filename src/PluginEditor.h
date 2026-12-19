@@ -91,7 +91,12 @@ public:
     void paint(juce::Graphics& g) override
     {
         g.setColour(polytheme::roles::backdropWash());
+if (editorUsesNewTheme()) {
+        g.fillRoundedRectangle(getLocalBounds().toFloat(),
+                               klangtheme::geometry::radiusControl);
+} else {
         g.fillRect(getLocalBounds());
+}
     }
 };
 
@@ -391,7 +396,7 @@ private:
         compAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         tapeAttachment;
-    FlashTextButton settingsButton{ juce::String::fromUTF8(
+    SettingsGearButton settingsButton{ juce::String::fromUTF8(
         "\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2") };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> latchAttachment;
     FlashTextButton undoButton{ "<" };

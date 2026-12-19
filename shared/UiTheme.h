@@ -3,9 +3,14 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "UiFont.h"
+#include "KlangTheme.h"
 
 #include <cmath>
 #include <functional>
+
+#ifndef KLANG_NEW_THEME
+ #define KLANG_NEW_THEME 0
+#endif
 
 // Experimental video background theme. Off by default; see
 // docs/video-theme.md for how to regenerate the frames and enable it.
@@ -417,9 +422,9 @@ inline juce::Colour setBackdropValue(juce::Colour colour, float value)
 // Selectable themes, in display order. The experimental video theme is an
 // optional fifth entry compiled in only when KLANG_VIDEO_THEME is enabled.
 inline constexpr int themeDark = 0;
-inline constexpr int themeTerminal = 1;
-inline constexpr int themeAtari = 2;
-inline constexpr int themeInverse = 3;
+inline constexpr int themePaper = 1;
+inline constexpr int themeTerminal = 2;
+inline constexpr int themeAtari = 3;
 inline constexpr int themeVideo = 4;
 
 inline int themeCount()
@@ -432,40 +437,62 @@ inline int clampTheme(int index)
     return juce::jlimit(0, themeCount() - 1, index);
 }
 
-// Maps a selectable theme to the look-and-feel branch it paints with:
-// dark 0, inverse-style 1 (Terminal, Inverse, Video), light Atari 2.
+// Maps a selectable legacy theme to the look-and-feel branch it paints with:
+// dark/V05 0, inverse-style 1 (Terminal, Video), light Atari 2.
 inline int stylingThemeIndex(int index)
 {
     switch (index)
     {
-    case themeDark:   return 0;
-    case themeAtari:  return 2;
-    default:          return 1;
+    case themeAtari:    return 2;
+    case themeTerminal:
+    case themeVideo:    return 1;
+    default:            return 0;
     }
 }
 
 inline Palette paletteFor(int index)
 {
-    switch (stylingThemeIndex(clampTheme(index)))
+    switch (clampTheme(index))
     {
-    case 1:
-        // Terminal / Inverse / Video: dark ground with light strokes. The
+    case themePaper:
+        // Warm Paper / Architectural.
+        return { klangtheme::paper::bg,
+                 klangtheme::paper::panel,
+                 klangtheme::paper::controlWell,
+                 klangtheme::paper::primaryWhite,
+                 klangtheme::paper::labelGray,
+                 klangtheme::paper::primaryWhite,
+                 klangtheme::paper::hairline };
+    case themeTerminal:
+    case themeVideo:
+        // Terminal / optional Video: dark ground with light strokes. The
         // shared palette differs only in each theme's default styling.
         return { juce::Colour(0xff2a2a2a), juce::Colour(0xff151515),
                  juce::Colour(0xff3a3a3a), juce::Colour(0xfff7f7f7),
                  juce::Colour(0xffa8a8a8), juce::Colour(0xfffdfdfd),
                  juce::Colour(0xffbcbcbc) };
-    case 2:
+    case themeAtari:
         // Atari: light ground with black ink.
         return { juce::Colour(0xffffffff), juce::Colour(0xffffffff),
                  juce::Colour(0xffffffff), juce::Colour(0xff000000),
                  juce::Colour(0xff555555), juce::Colour(0xff000000),
                  juce::Colour(0xff000000) };
     default:
+#if KLANG_NEW_THEME
+        // The V05 theme replaces the old Dark palette.
+        return { klangtheme::base::bg::saturnBlack,
+                 klangtheme::base::surface::panel,
+                 klangtheme::base::surface::controlWell,
+                 klangtheme::base::text::primaryWhite,
+                 klangtheme::base::text::labelGray,
+                 klangtheme::base::text::primaryWhite,
+                 klangtheme::base::border::hairline };
+#else
         return { juce::Colour(0xff1b1d22), juce::Colour(0xff14161a),
                  juce::Colour(0xff2a2e36), juce::Colour(0xffe8ecf2),
                  juce::Colour(0xff8a919e), juce::Colour(0xff6fd6c0),
                  juce::Colour(0xff3a3f4a) };
+#endif
     }
 }
 
@@ -497,7 +524,18 @@ inline ThemeStyleDefaults themeStyleDefaults(int index)
     switch (selected)
     {
     case themeDark:
+#if KLANG_NEW_THEME
+        // V05 Neutral factory styling: the slots already carry the final V05
+        // colours, so brightness 100 % / no tint keeps the factory look.
+        return { 100.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
+                 0.0, 20.0, 15.0, true };
+#else
         return { 126.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
+                 0.0, 20.0, 15.0, true };
+#endif
+    case themePaper:
+        // Warm Paper: slots carry the final Paper colours; neutral styling.
+        return { 100.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
                  0.0, 20.0, 15.0, true };
     case themeTerminal:
         return { 141.0, 100.0, 170.0, -84.0, 25.0, 89.0,
@@ -506,7 +544,7 @@ inline ThemeStyleDefaults themeStyleDefaults(int index)
         return { 100.0, 45.0, -1.0, paletteBackdrop, 35.0, -1.0,
                  0.0, 4.0, 0.0, true };
     default:
-        // Inverse; the optional video theme shares these defaults.
+        // Optional experimental video theme keeps the old inverse styling.
         return { 100.0, 0.0, 69.0, -76.0, 35.0, -1.0,
                  0.0, 12.0, 18.0, true };
     }
@@ -552,6 +590,12 @@ inline juce::Colour themeDefaultBackdropColour(int index)
     const float targetValue = juce::jlimit(
         0.0f, 1.0f, ((float) defaults.backdropBrightness + 100.0f) / 200.0f);
 
+    // No tint and the palette's own brightness: keep the slot exactly as it is
+    // (avoids HSB round-trip noise on near-black / pure-white grounds).
+    if (defaults.backdropTint < 0.0
+        && std::abs(targetValue - colour.getBrightness()) < 0.001f)
+        return colour;
+
     return setBackdropValue(colour, targetValue);
 }
 
@@ -593,9 +637,9 @@ inline juce::Colour colourFromHexString(const juce::String& raw,
 inline void applyPalette(int index)
 {
     const int selected = clampTheme(index);
-    // The video theme is painted with the inverse palette; only the page
-    // background is replaced. Keep activeTheme on the styling index so every
-    // look-and-feel branch that checks for 1/2 keeps working unchanged.
+    // Legacy themes paint with their old styling branch. Keep activeTheme on
+    // the styling index so every look-and-feel branch that checks for 1/2
+    // keeps working unchanged.
     const int styling = stylingThemeIndex(selected);
     const auto p = paletteFor(selected);
     const float baseValue = juce::jmax(0.001f, p.background.getBrightness());
