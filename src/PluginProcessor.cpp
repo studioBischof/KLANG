@@ -8976,7 +8976,7 @@ bool isGlobalUiStateProperty(const juce::Identifier& name)
         return true;
 
     static const char* const bases[] = {
-        "monitorCurve", "monitorScan", "monitorGlow",
+        "monitorCurve", "monitorScan", "monitorGlow", "monitorOn",
         "highlightColor", "highlightFollowTextStyle",
         "textBrightness", "textSaturation", "textTint",
         "backdropColor", "backdropBrightness", "backdropSaturation",

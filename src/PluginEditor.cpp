@@ -1907,7 +1907,8 @@ if (editorUsesNewTheme()) {
         [this](bool on, float curve, float scan, float glow)
         {
             const auto suffix = juce::String(currentTheme);
-            processor.apvts.state.setProperty("monitorOn", on, nullptr);
+            processor.apvts.state.setProperty("monitorOn" + suffix, on,
+                                              nullptr);
             processor.apvts.state.setProperty("monitorCurve" + suffix, curve,
                                               nullptr);
             processor.apvts.state.setProperty("monitorScan" + suffix, scan,
@@ -2516,9 +2517,11 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
     const auto suffix = juce::String(currentTheme);
     const auto defaults = polytheme::themeStyleDefaults(currentTheme);
 
-    // ON/OFF is global for all themes; the curve/scan/glow values stay per
-    // theme. GPU is always the primary path (CPU is the automatic fallback).
-    monitorOn = (bool) processor.apvts.state.getProperty("monitorOn", monitorOn);
+    // Per-theme, like the colour controls: each theme keeps its own CRT look,
+    // including the ON/OFF switch. GPU is always the primary path (CPU is the
+    // automatic fallback).
+    monitorOn = (bool) processor.apvts.state.getProperty("monitorOn" + suffix,
+                                                         defaults.monitorOn);
     monitorCurve = juce::jlimit(
         0.0f, 15.0f,
         (float) (double) processor.apvts.state.getProperty(
@@ -5978,7 +5981,15 @@ void MacroSixEditor::loadGuiState()
         }
 
         apply("numbersMode");
-        apply("monitorOn");
+
+        // Schema 5 moves the CRT monitor ON/OFF switch from one global flag
+        // to per-theme state. The old global value belongs to the classic
+        // Terminal theme; the other themes start with their own default.
+        if (const auto oldMonitor = obj->getProperty("monitorOn");
+            ! oldMonitor.isVoid())
+            state.setProperty(
+                "monitorOn" + juce::String(polytheme::themeTerminal),
+                oldMonitor, nullptr);
 
         // Move the legacy per-slot default XML files to their new slot
         // numbers: old 1 (Terminal) -> 2, old 2 (Atari) -> 3; old 3 (Inverse)
@@ -6022,12 +6033,21 @@ void MacroSixEditor::loadGuiState()
 
     apply("theme");
     apply("numbersMode");
-    apply("monitorOn");
+
+    if (version < 5)
+    {
+        if (const auto oldMonitor = obj->getProperty("monitorOn");
+            ! oldMonitor.isVoid())
+            processor.apvts.state.setProperty(
+                "monitorOn" + juce::String(polytheme::themeTerminal),
+                oldMonitor, nullptr);
+    }
 
     for (int i = 0; i < polytheme::themeCount(); ++i)
     {
         const auto suffix = juce::String(i);
 
+        apply("monitorOn" + suffix);
         apply("highlightColor" + suffix);
         apply("highlightFollowTextStyle" + suffix);
         apply("textBrightness" + suffix);
@@ -6046,10 +6066,9 @@ void MacroSixEditor::loadGuiState()
 void MacroSixEditor::saveGuiState()
 {
     auto* root = new juce::DynamicObject();
-    root->setProperty("version", 4);
+    root->setProperty("version", 5);
     root->setProperty("theme", currentTheme);
     root->setProperty("numbersMode", numbersMode);
-    root->setProperty("monitorOn", monitorOn);
 
     auto read = [this](const juce::String& key, double fallback)
     {
@@ -6090,6 +6109,9 @@ void MacroSixEditor::saveGuiState()
             polytheme::colourToHexString(
                 resolveBackdropColour(processor.apvts.state, i)));
 
+        root->setProperty("monitorOn" + suffix,
+                          (bool) processor.apvts.state.getProperty(
+                              "monitorOn" + suffix, defaults.monitorOn));
         root->setProperty("monitorCurve" + suffix,
                           read("monitorCurve" + suffix,
                                defaults.monitorCurve));
@@ -6207,6 +6229,12 @@ std::unique_ptr<juce::XmlElement> MacroSixEditor::createThemeXml(int themeIndex)
     xml->setAttribute(
         "backdropColor",
         polytheme::colourToHexString(resolveBackdropColour(state, index)));
+    xml->setAttribute("monitorOn",
+                      (bool) state.getProperty(
+                          juce::String("monitorOn") + suffix,
+                          defaults.monitorOn)
+                          ? 1
+                          : 0);
     xml->setAttribute("monitorCurve",
                       readDouble("monitorCurve", defaults.monitorCurve));
     xml->setAttribute("monitorScan",
@@ -6284,6 +6312,12 @@ void MacroSixEditor::applyThemeXml(int themeIndex, const juce::XmlElement& xml)
     state.removeProperty("backdropSaturation" + suffix, nullptr);
     state.removeProperty("backdropTint" + suffix, nullptr);
 
+    state.setProperty(
+        "monitorOn" + suffix,
+        xml.hasAttribute("monitorOn")
+            ? xml.getBoolAttribute("monitorOn", defaults.monitorOn)
+            : defaults.monitorOn,
+        nullptr);
     setDouble("monitorCurve",
               juce::jlimit(0.0, 15.0,
                            readDouble("monitorCurve", defaults.monitorCurve)));
@@ -6355,7 +6389,8 @@ void MacroSixEditor::resetThemeStyle()
                               "textBrightness", "textSaturation", "textTint",
                               "backdropColor", "backdropBrightness",
                               "backdropSaturation", "backdropTint",
-                              "monitorCurve", "monitorScan", "monitorGlow" })
+                              "monitorOn", "monitorCurve", "monitorScan",
+                              "monitorGlow" })
         processor.apvts.state.removeProperty(juce::String(name) + suffix,
                                              nullptr);
 

@@ -306,6 +306,7 @@ beschrieben.
 | Dialog-Titel | `dialogTitle` | 19 bold | modaler Dialog |
 | Dialog-Text | `dialogBody` | 15 | Dialognachricht, Namensfeld |
 | Popup-Zeile | `popupRow` | 16 | alle Dropdown-Menüs (Preset, Filter, OSC-Modell, Choice, IR, Mod) |
+| Popup-Sektion | `popupSection` | 16 bold | Gruppenüberschriften in Dropdown-Menüs (z. B. OSC-Modellgruppen, Großbuchstaben) |
 | Popup-Header | `popupHeader` | 10 bold | Preset-Browser-Spalten |
 
 ### 7.2 Platzierungsregeln
@@ -521,13 +522,17 @@ ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
   `Dokumente/KLANG/Themes` installiert, wenn der Ordner leer ist. Theme-XMLs
   mit `version="2"` kennzeichnen V05-Slots (Dark/Paper); Reset nutzt den
   gespeicherten Slot-Default bzw. fällt auf die Code-Defaults zurück.
-- **`gui-state.json` Schema v4:** Alt-Themes werden migriert (alt Terminal
+- **`gui-state.json` Schema v5:** Schema v4 → v5 moves the CRT monitor
+  on/off switch from one global `monitorOn` flag to per-theme
+  `monitorOn0…4` keys; the old global value migrates to the Terminal slot,
+  other slots use their factory defaults (Dark/Paper/Atari off, Terminal on).
+  Alt-Themes werden migriert (alt Terminal
   1 → 2, alt Atari 2 → 3; alt Inverse/3 verworfen; Paper startet frisch als
   Slot 1). Die aktive Theme-Auswahl wird remapped; per-Theme Style-/Monitor-
   Werte werden auf die neuen Slots umgezogen. Die `theme-defaults`-Dateien
   werden umbenannt: `1.xml` → `2.xml`, `2.xml` → `3.xml`, die alte
   Inverse-Datei (`3.xml`) wird entfernt.
-- **`settings.json` Schema 21** (`guiSettingsSchemaVersion` in
+- **`settings.json` Schema 22** (`guiSettingsSchemaVersion` in
   `shared/ui/PolyWidgets.h`): ältere Dateien werden beim Start migriert.
 - **Inverse entfernt:** weder Theme-Slot noch Palette/Default; alte
   Inverse-Werte werden nicht übernommen.
@@ -738,7 +743,7 @@ Die Tools liegen im Repo-Stand unter `KLANG/tools` (`measure_spacing.py`,
 | T8 | **erledigt** | Overlay-Raster/-Typografie, Popup-Rollen, Settings-Skala 696 |
 | T9 | **erledigt** | `docs/spacing-acceptance.md`; Hover-Policy in VST/CLAP umgesetzt und abgestimmt, Audit Exit 0 (§9.3) |
 | T10 | **erledigt** | Token-Hygiene 16.12.: row*-Tokens real, editorWidth/editorHeight verwendet, columnX abgeleitet, sliderTrackInset/titleRuleY/zeroMarker, 84px-Invariante in spacing_model.py, verify-layout 0–3 + Audit Exit 0 |
-| V05 | **Standard** | V05 Dark als Standard + Warm Paper als Farbschema-Variante umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Terminal/Atari Legacy, Inverse entfernt; gui-state Schema v4, settings Schema 21, Theme-Defaults migriert (§8.5, §16) |
+| V05 | **Standard** | V05 Dark als Standard + Warm Paper als Farbschema-Variante umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Terminal/Atari Legacy, Inverse entfernt; gui-state Schema v5, settings Schema 22, Theme-Defaults migriert (§8.5, §16) |
 
 **Aktueller Ist-Stand:** Die Zielgeometrie aus §5.3 ist erreicht;
 `measure_spacing.py --expect` und `--verify-layout` liefern **Exit 0**.
@@ -794,7 +799,9 @@ abgedunkelt.
 - **Zeilen:** Alle Dropdowns nutzen `popupRow` (16 pt). Einzeilige Menüs
   sind `26 px` hoch. Einträge mit Beschreibung (OSC-Modell) zeigen darunter
   eine **einzeilige** Beschreibung in 16 pt (nicht fett, etwas abgedunkelt);
-  die OSC-Titel darüber sind 18 pt bold. Die zweizeilige Modellzeile ist
+  die OSC-Gruppenüberschriften darüber nutzen `popupSection` (16 pt bold,
+  Großbuchstaben, Tracking `trackingSectionTitle`) und sind damit genauso groß
+  wie die Modelltitel, aber fett gesetzt. Die zweizeilige Modellzeile ist
   dafür `48 px` (`presetPopup::twoLineRowH`) hoch. Zu lange Beschreibungen
   werden mit Ellipse abgeschnitten (kein Umbruch, keine zweite Zeile).
 - **Auswahl:** Im Legacy-Look (Terminal/Atari) nur Zeilen-Wash (`rowHover`)
@@ -997,8 +1004,9 @@ Merkmale festgehalten (Doku-Regel §15).
   neutral (Brightness 100 %, Tint aus). `applyEditorPalette()` setzt die Basis
   über `resetColours()` zurück, stylt die Slots, spiegelt die `polytheme`-Slots
   und synchronisiert `activePalette()` (§8.4).
-- **Persistenz:** `gui-state.json` Schema v4 und `settings.json` Schema 21 mit
-  den Migrationen aus §8.5.
+- **Persistenz:** `gui-state.json` Schema v5 und `settings.json` Schema 22 mit
+  den Migrationen aus §8.5. Das CRT-Monitor-Schalter (`monitorOn0…4`) ist pro
+  Theme gespeichert.
 
 ### 16.2 Header
 
@@ -1136,7 +1144,8 @@ Paletten bleiben unverändert; Inverse entfällt.
   Grund, schwarze Tinte); `stylingThemeIndex()`/`activeTheme` halten die alten
   Styling-Gruppen 0/1/2. Terminal/Atari-Paletten bleiben unverändert.
 - **Defaults:** `themeStyleDefaults()` definiert pro Slot Text-/Backdrop-
-  Styling, Monitor und `highlightFollowTextStyle`; `themeDefaultHighlightColour()`
+  Styling, Theme-Monitor on/off (`monitorOn`), CRT curve/scan/glow und
+`highlightFollowTextStyle`; `themeDefaultHighlightColour()`
   und `themeDefaultBackdropColour()` leiten die Defaults daraus ab.
 - **Popup-/Tooltip-Optik:** Rechteckiger Popup-Rahmen (§14.4), Haken als
   Auswahlmarkierung (§14.1), Tooltip-Karte im Popup-Stil mit

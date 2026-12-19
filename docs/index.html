@@ -6,7 +6,7 @@
 <title>KLANG — Polyphonic macro oscillator synthesizer</title>
 <meta name="description" content="KLANG is a polyphonic macro oscillator synthesizer combining Braids and Plaits DSP with Surge filter models and a master FX chain. VST3 and CLAP for Windows x64.">
 <meta property="og:title" content="KLANG — Polyphonic macro oscillator synthesizer">
-<meta property="og:description" content="Polyphonic Braids and Plaits in one instrument: 108 oscillator models, 16 filter types, master FX chain with convolution IR, M/S compressor and tape stage. VST3 + CLAP.">
+<meta property="og:description" content="Polyphonic Braids and Plaits in one instrument: 108 oscillator models, 16 filter types, master FX chain with convolution IR, compressor and tape stage. VST3 + CLAP.">
 <meta property="og:image" content="https://raw.githubusercontent.com/studioBischof/KLANG/main/docs/screenshot-dark.png">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%230e0f11'/%3E%3Ctext x='8' y='45' font-family='Segoe UI,Arial,sans-serif' font-size='40' font-weight='700' fill='%23eef0f4'%3EK%3C/text%3E%3Crect x='48' y='37' width='9' height='9' rx='1' fill='%23d93b3b'/%3E%3C/svg%3E">
@@ -395,7 +395,7 @@
   /* ---------- Links / Footer ---------- */
   .doc-links {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
   }
 
@@ -475,7 +475,7 @@
       A polyphonic synthesizer built around the Braids and Plaits DSP engines —
       born from the wish for a polyphonic Braids clone, with Plaits added
       alongside it. Surge filter models and a master FX chain with convolution
-      IR, M/S compressor and tape saturation give this single OSC a very organic sound, and the
+      IR, compressor and tape saturation give this single OSC a very organic sound, and the
       CLAP build adds per-voice polyphonic modulation to explore possibilities beyond the internal modulation matrix.
     </p>
     <div class="actions">
@@ -498,32 +498,32 @@
       <article class="card">
         <span class="num">01 / OSCILLATORS</span>
         <h3>108 macro oscillator models</h3>
-        <p>49 Braids models (including SAM1/SAM2 speech from Braids Renaissance) and 59 Plaits models (16 original, 8 Plaits v1.2, 34 Plaits Palette and a stereo String variant), thematically grouped in the model menus and sorted alphabetically within each group. Switch live between the Braids and Plaits engines, with timbre, harmonics, morph and color controls, per-model level calibration and a TRIM control before the filter.</p>
+        <p>Choose between 49 Braids and 59 Plaits models, including the original Plaits engines and the extra Plaits variants. Both engines share TIMBRE, HARMONICS, MORPH and COLOR controls, per-model level calibration and a TRIM control before the filter.</p>
       </article>
       <article class="card">
         <span class="num">02 / FILTERS</span>
         <h3>16 filter models</h3>
-        <p>Surge filter models including OB-Xd Xpander and the 24 dB Cytomic Cascade. The K35 runs with 2× filter oversampling and drive is available as a mod destination.</p>
+        <p>Surge filter models covering the classic LP Vintage Ladder, the full and characterful K35 (with selectable saturation and 2× oversampling) and the clean Cytomic Cascade, plus OB-Xd, diode and Xpander multimode filters.</p>
       </article>
       <article class="card">
         <span class="num">03 / MASTER FX</span>
         <h3>Convolution IR, compressor &amp; tape</h3>
-        <p>Early-reflections convolution IR with four selectable rooms, pre-delay and low cut, a compressor with Stereo (linked) and M/S modes (separate M/S controls, knob Link and Mono check), and a tape stage with saturation, bias and wow/flutter.</p>
+        <p>Early-reflections convolution IR with four selectable rooms, pre-delay and low cut, a compressor with an optional M/S mode, and a tape stage with saturation, bias and wow/flutter.</p>
       </article>
       <article class="card">
         <span class="num">04 / VOICES</span>
         <h3>Up to 24 voices with unison</h3>
-        <p>Round-robin voice allocation, unison spread, detune and equal-power panning, glide/legato, voice hold and latch, plus MIDI pitch bend with adjustable bend range.</p>
+        <p>Up to 24 voices with unison, detune and equal-power panning, glide/legato, voice hold and latch, plus MIDI pitch bend with adjustable bend range. In CLAP, parameters can be modulated per voice by the host (polyphonic modulation).</p>
       </article>
       <article class="card">
         <span class="num">05 / MODULATION</span>
-        <h3>84 mod-matrix destinations</h3>
-        <p>Envelopes, LFOs and a step sequencer feed a unified grouped mod matrix. In CLAP, 62 destinations are per-voice polyphonic targets driven by host modulators.</p>
+        <h3>Three envelopes, three LFOs &amp; a deep mod matrix</h3>
+        <p>Three envelopes, three LFOs and a step sequencer feed an extensive modulation matrix with 84 destinations.</p>
       </article>
       <article class="card">
         <span class="num">06 / THEMES</span>
         <h3>Themes &amp; CRT monitor</h3>
-        <p>V05 Dark and Warm Paper, plus the classic Terminal and Atari themes, with HSB colour picking, XML theme exchange, bundled factory themes, and a GPU CRT monitor effect with CPU fallback.</p>
+        <p>Dark and Warm Paper themes inspired by classic Japanese hi-fi aesthetics, plus the lo-fi retro Terminal and Atari themes. Any theme can be paired with the CRT monitor effect.</p>
       </article>
     </div>
   </section>
@@ -561,10 +561,9 @@
 
   <section class="wrap" id="docs">
     <h2>Documentation</h2>
-    <p class="section-intro">Manual, mod-matrix reference, changelog and source are all in the repository.</p>
+    <p class="section-intro">Manual, changelog and README are all in the repository.</p>
     <div class="doc-links">
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">KLANG Manual<span>All oscillator models, filters, FX chain and panel reference</span></a>
-      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/docs/Clap%2BMod-Matrix-Desitinations.md">Mod-Matrix Reference<span>All 84 modulation destinations and CLAP polyphonic parameters</span></a>
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.6.2</span></a>
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/README.md">README<span>Build instructions, architecture and feature overview</span></a>
     </div>

@@ -169,6 +169,7 @@ inline constexpr float overlayTitle  = 15.0f;  // master FX / settings title
 inline constexpr float dialogTitle   = 19.0f;  // modal dialog title
 inline constexpr float dialogBody    = 15.0f;  // modal dialog text
 inline constexpr float popupRow      = 16.0f;  // dropdown / preset browser row
+inline constexpr float popupSection  = 16.0f;  // group heading inside popup menus (same size as row titles, bold)
 inline constexpr float popupHeader   = 10.0f;  // preset browser column header
 }
 

@@ -2634,13 +2634,13 @@ struct GuiSettingsTexts
     juce::String terminal    { "Terminal" };
     juce::String video       { "Video" };
     juce::String dark        { "Dark" };
-    juce::String monitor     { "MONITOR (GPU)" };
+    juce::String monitor     { "CRT MONITOR (GPU)" };
     juce::String monitorOn   { "On" };
     juce::String monitorOff  { "Off" };
     juce::String curvature   { "CURVATURE" };
     juce::String scanlines   { "SCANLINES" };
     juce::String glow        { "GLOW" };
-    juce::String monitorHint { "CRT look for the whole page." };
+    juce::String monitorHint { "CRT monitor look for the whole page." };
     juce::String textStyle   { "TEXT + LINES + FILLS" };
     juce::String highlight   { "HIGHLIGHT" };
     juce::String highlightColor { "HIGHLIGHT COLOR" };
@@ -2666,7 +2666,7 @@ struct GuiSettingsTexts
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 21;
+inline constexpr int guiSettingsSchemaVersion = 22;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {

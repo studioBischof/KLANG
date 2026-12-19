@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- **CRT monitor is now stored per theme:** the On/Off switch uses
+  `monitorOn0…4` in `gui-state.json` (schema v5) instead of a global flag, so
+  enabling the CRT look in Terminal no longer turns it on in Paper or the other
+  themes. The old global value migrates to Terminal; other themes use their
+  factory defaults. The settings caption is now **CRT MONITOR (GPU)**
+  (`settings.json` schema 22).
+- **OSC model dropdown section headings:** group headings use the new
+  `popupSection` typography token (16 pt bold, uppercase, tracked) — the same
+  size as the model titles themselves.
+
 ## 1.6.2 - 2026-12-19
 
 ### Features

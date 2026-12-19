@@ -801,6 +801,20 @@ private:
             size * uiScale, bold ? juce::Font::bold : juce::Font::plain));
     }
 
+    // Group headings inside dropdowns (for example the OSC model families).
+    // Clearly larger than the row/description text in the V05 look.
+    juce::Font sectionTitleFont() const
+    {
+        if (editorUsesNewTheme())
+            return juce::Font(klangfont::options(
+                designtokens::typography::popupSection * uiScale,
+                juce::Font::bold)
+                .withKerningFactor(
+                    klangtheme::typography::trackingSectionTitle));
+
+        return rowFont(true);
+    }
+
     // The description line below a row title uses the same font size as the
     // title itself, just not bold (and dimmer, see descriptionColour()).
     // Only an explicit override may make it smaller.
@@ -837,8 +851,11 @@ private:
 
             if (row.isSection)
             {
+                const int textWidth = juce::roundToInt(
+                    juce::GlyphArrangement::getStringWidth(
+                        sectionTitleFont(), row.sectionTitle));
                 widest = juce::jmax(
-                    widest, measureLabelWidth(row.sectionTitle, indent));
+                    widest, indent + textWidth + scaled(26));
             }
             else if (row.isFolder && row.folder != nullptr)
             {
@@ -1942,13 +1959,7 @@ if (editorUsesNewTheme()) {
             if (row.isSection)
             {
 if (editorUsesNewTheme()) {
-                const juce::Font sectionFont(
-                    klangfont::options(
-                        designtokens::typography::popupHeader * uiScale,
-                        juce::Font::bold)
-                        .withKerningFactor(
-                            klangtheme::typography::trackingSectionTitle));
-                g.setFont(sectionFont);
+                g.setFont(sectionTitleFont());
                 g.setColour(klangtheme::color::text::primaryWhite);
                 g.drawText(row.sectionTitle,
                            bounds.withTrimmedLeft(indent)

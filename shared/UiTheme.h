@@ -511,6 +511,7 @@ struct ThemeStyleDefaults
     double monitorScan = 25.0;          // percent, 0..100
     double monitorGlow = 0.0;           // percent, 0..50
     bool highlightFollowTextStyle = true;
+    bool monitorOn = false;             // per-theme CRT monitor switch
 };
 
 inline ThemeStyleDefaults themeStyleDefaults(int index)
@@ -528,25 +529,25 @@ inline ThemeStyleDefaults themeStyleDefaults(int index)
         // V05 Neutral factory styling: the slots already carry the final V05
         // colours, so brightness 100 % / no tint keeps the factory look.
         return { 100.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
-                 0.0, 20.0, 15.0, true };
+                 0.0, 20.0, 15.0, true, false };
 #else
         return { 126.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
-                 0.0, 20.0, 15.0, true };
+                 0.0, 20.0, 15.0, true, false };
 #endif
     case themePaper:
         // Warm Paper: slots carry the final Paper colours; neutral styling.
         return { 100.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
-                 0.0, 20.0, 15.0, true };
+                 0.0, 20.0, 15.0, true, false };
     case themeTerminal:
         return { 141.0, 100.0, 170.0, -84.0, 25.0, 89.0,
-                 0.0, 30.0, 25.0, true };
+                 0.0, 30.0, 25.0, true, true };
     case themeAtari:
         return { 100.0, 45.0, -1.0, paletteBackdrop, 35.0, -1.0,
-                 0.0, 4.0, 0.0, true };
+                 0.0, 4.0, 0.0, true, false };
     default:
         // Optional experimental video theme keeps the old inverse styling.
         return { 100.0, 0.0, 69.0, -76.0, 35.0, -1.0,
-                 0.0, 12.0, 18.0, true };
+                 0.0, 12.0, 18.0, true, false };
     }
 }
 

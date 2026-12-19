@@ -47,12 +47,14 @@ preset:
 - All theme slots (`Dark`, `Paper`, `Terminal`, `Atari`, and optionally
   `Video`) keep their own independent settings in
   `Documents/KLANG/ui/gui-state.json` (per-theme keys such as
-  `highlightColor0`, `textTint0`, `backdropColor0`, `monitorCurve0`, …).
+  `highlightColor0`, `textTint0`, `backdropColor0`, `monitorOn0`,
+  `monitorCurve0`, …). The CRT monitor switch is therefore independent per
+  theme too.
 - Presets store the sound only. When saving a preset, all per-theme style keys
   (`highlightColor*`, `highlightFollowTextStyle*`, `textBrightness*`,
   `textSaturation*`, `textTint*`, `backdropColor*`, `backdropBrightness*`,
-  `backdropSaturation*`, `backdropTint*`, `monitorCurve*`, `monitorScan*`,
-  `monitorGlow*`) and the active `theme` key are stripped. Loading a preset
+  `backdropSaturation*`, `backdropTint*`, `monitorOn*`, `monitorCurve*`,
+  `monitorScan*`, `monitorGlow*`) and the active `theme` key are stripped. Loading a preset
   ignores/removes any style keys an older preset file may contain, and the
   current theme and appearance stay unchanged.
 - When the DAW restores a project state, the global GUI style from
@@ -78,8 +80,9 @@ preset:
   highlight to that text styling.
 - **BACKGROUND** - Direct HSB editing of the page background through
   **HUE / BRIGHTNESS / SATURATION** (no colour picker).
-- **MONITOR (GPU)** - CRT look for the whole page: global switch (always
-  labelled **On**), per-theme **CURVATURE**, **SCANLINES** and **GLOW**.
+- **CRT MONITOR (GPU)** - CRT look for the whole page, stored **per theme**:
+  **On** switch (always labelled **On**), **CURVATURE**, **SCANLINES** and
+  **GLOW**.
 - **Load / Save / Reset Theme** - Load a theme XML into the selected slot (it
   becomes the slot's saved default), save the selected slot as
   `<SlotName>.xml` in `Documents/KLANG/Themes`, or restore the slot's saved
@@ -94,17 +97,18 @@ preset:
 ### Theme Slots
 
 The **THEME** row selects the active theme slot. Each slot keeps its own
-independent colour and monitor settings. **Load Theme / Save Theme / Reset
-Theme** below the sliders act on the currently selected slot:
+independent colour and CRT monitor settings (switch, curve, scanlines, glow).
+**Load Theme / Save Theme / Reset Theme** below the sliders act on the
+currently selected slot:
 
 - **Load Theme** opens the OS file dialog in `Documents/KLANG/Themes` and
   loads a `KLANGTheme` XML file into the selected slot. The loaded theme also
   becomes that slot's **saved default** (stored under
   `Documents/KLANG/ui/theme-defaults/`).
 - **Save Theme** writes the selected slot as `<SlotName>.xml`
-  (highlight colour, follow switch, text style, background colour, monitor
-  curve/scan/glow) into `Documents/KLANG/Themes`; it does not change the
-  slot's reset default.
+  (highlight colour, follow switch, text style, background colour, CRT
+  monitor on/off, curve/scan/glow) into `Documents/KLANG/Themes`; it does not
+  change the slot's reset default.
 - **Reset Theme** restores the selected slot to its saved default: if a theme
   XML was loaded into that slot, the loaded theme is restored; otherwise the
   built-in factory default is restored.
@@ -149,13 +153,15 @@ The resulting colour is stored per theme as the backdrop colour and is used
 for the flat page background (and in the Video theme for the page around the
 clip).
 
-### MONITOR (GPU)
+### CRT MONITOR (GPU)
 
 The optional CRT look applies to the whole editor page, overlays included.
-The **On** button switches it on or off globally across themes (its state is
-shown by the toggle styling; the label always reads **On**). **CURVATURE**
-(`0-15%`), **SCANLINES** (`0-100%`) and **GLOW** (`0-50%`) are stored per
-theme and are greyed out while the monitor is off.
+The **On** button switches the CRT monitor on or off **for the currently
+selected theme only** (its state is shown by the toggle styling; the label
+always reads **On**). **CURVATURE** (`0-15%`), **SCANLINES** (`0-100%`) and
+**GLOW** (`0-50%`) are stored per theme as well and are greyed out while the
+CRT monitor is off for that theme. Enabling it in Terminal therefore does not
+change Dark, Paper or Atari.
 
 ### Other Overlay Options
 
