@@ -5680,8 +5680,9 @@ class LogoLabel : public juce::Label
 public:
     std::function<void()> onClick;
 
-    // V05 only: draws the red full stop right after the label text. Kept off
-    // by default so other LogoLabels stay untouched.
+    // Draws the square full stop right after the label text: red in the
+    // V05 themes (Dark/Paper), in the theme accent colour for legacy themes.
+    // Kept off by default so other LogoLabels stay untouched.
     void setShowTitleDot(bool shouldShow)
     {
         showTitleDot = shouldShow;
@@ -5692,7 +5693,6 @@ public:
     {
         juce::Label::paint(g);
 
-if (editorUsesNewTheme()) {
         if (! showTitleDot || getText().isEmpty())
             return;
 
@@ -5721,9 +5721,9 @@ if (editorUsesNewTheme()) {
         const float baseline = textTop + font.getAscent();
         const juce::Rectangle<float> dot(textX + textWidth + 1.0f,
                                          baseline - size, size, size);
-        g.setColour(klangtheme::color::accent::red);
+        g.setColour(editorUsesNewTheme() ? klangtheme::color::accent::red
+                                         : accent);
         g.fillRoundedRectangle(dot, juce::jmin(2.0f, size * 0.3f));
-}
     }
 
     void mouseUp(const juce::MouseEvent& e) override

@@ -1331,9 +1331,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     content.addAndMakeVisible(latchButton);
     latchButton.setClickingTogglesState(true);
     latchButton.setInverseActive(true);
-if (editorUsesNewTheme()) {
+    // V05 themes draw the red recording dot; legacy themes ignore this flag.
     latchButton.setRedDotWhenActive(true);
-}
 
     killButton.setTooltip("Clear latched notes");
     registerTooltipKey(killButton, "kill");
@@ -7005,7 +7004,7 @@ void MacroSixEditor::resized()
     const int titleWidth = juce::jmax(
         1, juce::roundToInt(juce::GlyphArrangement::getStringWidth(
                titleLabel.getFont(), titleLabel.getText())) + 4);
-    // Leave room for the red V05 full stop right after the logo glyphs.
+    // Leave room for the theme-coloured full stop right after the logo glyphs.
     const int titleDotWidth = juce::roundToInt(
         titleLabel.getFont().getHeight()
         * klangtheme::geometry::headerTitleDotScale) + 3;

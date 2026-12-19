@@ -4,6 +4,12 @@
 
 ### Fixes
 
+- **LATCH red dot:** the red recording dot inside the active LATCH button
+  is back in the Dark/Paper themes (it was only enabled at construction time
+  while the new-theme flag was still off).
+- **Legacy theme logo dot:** Terminal, Atari and Video now show the same
+  square full stop after the KLANG logo as Dark/Paper, drawn in the active
+  theme accent colour (`accent`).
 - **Step buttons (`<` / `>` next to dropdowns):** all dropdown navigation
   buttons now use the title-bar preset spacing: dropdown-to-`<` reduced by
   1 px to the 7 px visible title-bar gap, 2 px between `<` and `>` (previously

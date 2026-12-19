@@ -1010,7 +1010,7 @@ Merkmale festgehalten (Doku-Regel §15).
 
 ### 16.2 Header
 
-- **Logo:** „KLANG" mit rotem Vollpunkt (`accent::red`) direkt nach dem Logo;
+- **Logo:** „KLANG" mit Vollpunkt direkt nach dem Logo; in den Dark/Paper-Themes rot (`accent::red`), in den Legacy-Themes (Terminal/Atari/Video) in der jeweiligen Akzentfarbe (`accent`).
   Punktgröße `headerTitleDotScale = 0.24` der Titelfont-Höhe (kleiner als
   früher 0.30), Unterkante bündig auf der Text-Baseline (unterer Rand des G)
   und eng am G. Die Landing Page (`docs/index.html`, `.brand::after` und
