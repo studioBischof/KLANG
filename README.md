@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.6.2** - [`KLANG-1.6.2-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.2/KLANG-1.6.2-win64.zip)
+Latest release: **KLANG 1.6.3** - [`KLANG-1.6.3-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.3/KLANG-1.6.3-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -24,14 +24,14 @@ data is never overwritten.
 
 ## Features
 
-- 106 models: 47 Braids + 59 Plaits (16 original, 8 Plaits v1.2 orange bank,
+- 108 models: 49 Braids + 59 Plaits (16 original, 8 Plaits v1.2 orange bank,
   34 Plaits Palette firmware models, plus the appended String (stereo)
   variant of the original String engine), grouped by family in the model menu.
 - Macro controls: `timbre`, `harmonics`, `morph` (−1…+1), `color` (0…1).
   Braids uses TIMBRE + COLOR, Plaits uses HARMONICS + TIMBRE + MORPH.
-- Noise: `noiseLevel` (0…1) plus `noiseTilt` (0…1, noise filter lowpass
-  cutoff: 1 = fully open white noise, turning down sweeps 20 kHz → 30 Hz at
-  12 dB/oct). Both are modulation-matrix destinations (`Osc/Noise`,
+- Noise: `noiseLevel` (0…1, linear slider) plus `noiseTilt` (0…1, displayed
+  as 0…100 % noise filter lowpass cutoff; new 0 % = old 50 % point ~775 Hz,
+  100 % = fully open white noise, sweeping to 20 kHz at 12 dB/oct). Both are modulation-matrix destinations (`Osc/Noise`,
   `Osc/Noise Filter`) and CLAP polyphonic host parameters (`noiseLevel`,
   `noiseTilt`). On Plaits models with an independent AUX output the title
   switches between **AUX OSC** (default) and **NOISE**; the AUX slider blends

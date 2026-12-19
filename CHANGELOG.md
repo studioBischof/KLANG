@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.3 - 2026-12-19
 
 ### Fixes
 
@@ -147,7 +147,7 @@
 - **Documentation:** `docs/design-system.md` is now the current V05 rulebook
   (Dark standard + Warm Paper variant, legacy Terminal/Atari/Videos, tokens,
   control geometry, spacing, theme migration and acceptance checks). The
-  landing page and `docs/screenshot-dark.png` were refreshed for V05 Dark.
+  landing page and `docs/screenshot-dark.png` were refreshed for the Dark theme.
 
 ## 1.6 - 2026-12-18
 
