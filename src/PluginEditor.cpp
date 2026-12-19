@@ -6547,13 +6547,13 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
 
     int y = top;
 
-    // Same step-button spacing as the FILTER dropdowns (ModelComboBox):
-    // 6 px between dropdown and <, 4 px between < and >, buttons flush
-    // with the section's right edge.
+    // Same visual step-button spacing as the title-bar preset navigation:
+    // dropdown-to-< layout gap 5 px (one pixel tighter than the title-bar
+    // bounds gap to compensate border rasterisation), 2 px between < and >.
     if (modelChoice != nullptr)
-        modelChoice->setBounds(x, y, w - 62, 28);
+        modelChoice->setBounds(x, y, w - 59, 28);
 
-    prevModelButton.setBounds(x + w - 56, y, 26, 28);
+    prevModelButton.setBounds(x + w - 54, y, 26, 28);
     nextModelButton.setBounds(x + w - 26, y, 26, 28);
     y += 32;
 

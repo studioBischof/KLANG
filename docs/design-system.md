@@ -1106,7 +1106,8 @@ Merkmale festgehalten (Doku-Regel §15).
   „Mono LFO" behält das Leerzeichen.
 - **Dropdowns:** Well (`controlWell`), Hairline, Chevron rechts. Die
   LFO-Shape-Dropdowns (LFO1/LFO2/LFO3) haben zusätzlich rechts `<`/`>`-Step-Buttons
-  (wie OSC-Modell/Filter) zum zyklischen Durchschalten.
+  (wie OSC-Modell/Filter/IR) zum zyklischen Durchschalten; alle Step-Paare
+  nutzen den Titelbar-Abstand: Dropdown → `<` wie neben dem Preset-Dropdown, 2 px `<` → `>`.
 - **LFO-Shape-Slider (`LfoCurveSlider`):** breite Nut, drei Shape-Icons (links
   curved down, Mitte linear, rechts curved up) bzw. Pulse-Variante; aktive
   Icons weiß (`primaryWhite`/`textPrimary`), inaktiv `mutedGray`; Handle nur

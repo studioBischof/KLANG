@@ -1246,9 +1246,9 @@ public:
             row = row.removeFromTop(compact ? designtokens::choiceBoxHeightCompact
                                             : designtokens::choiceBoxHeight);
             nextButton.setBounds(row.removeFromRight(26));
-            row.removeFromRight(4);
+            row.removeFromRight(2);
             prevButton.setBounds(row.removeFromRight(26));
-            row.removeFromRight(6);
+            row.removeFromRight(5);
             box.setBounds(row);
         }
     }

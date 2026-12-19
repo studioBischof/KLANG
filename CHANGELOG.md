@@ -4,6 +4,12 @@
 
 ### Fixes
 
+- **Step buttons (`<` / `>` next to dropdowns):** all dropdown navigation
+  buttons now use the title-bar preset spacing: dropdown-to-`<` reduced by
+  1 px to the 7 px visible title-bar gap, 2 px between `<` and `>` (previously
+  4 px for most inline choices and the IR chooser). The dropdowns expand
+  accordingly into the reclaimed pixel.
+
 - **Real-time/performance audit:** the scope no longer holds a permanent
   60 Hz timer next to vblank (60 Hz fallback only before the first vblank and
   when vblank stalls, 2 Hz watchdog while active), caps repaints at ~60 fps

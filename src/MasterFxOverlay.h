@@ -655,8 +655,8 @@ public:
         const int irRowLeft = pad + juce::roundToInt(
             ((float)designtokens::masterFx::colW - preDelayCaptionW) * 0.5f);
         irLabel.setBounds(irRowLeft, pad + 235, 24, 14);
-        irBox.setBounds(irRowLeft + 20, pad + 229, 140, 26);
-        irPrevButton.setBounds(irRowLeft + 164, pad + 229, 28, 26);
+        irBox.setBounds(irRowLeft + 20, pad + 229, 141, 26);
+        irPrevButton.setBounds(irRowLeft + 166, pad + 229, 28, 26);
         irNextButton.setBounds(irRowLeft + 196, pad + 229, 28, 26);
         placeKnob(compAttackMid, 3, 222);
         placeKnob(compReleaseMid, 4, 222);
