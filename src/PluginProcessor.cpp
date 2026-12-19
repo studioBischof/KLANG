@@ -8,11 +8,18 @@
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
 static std::atomic<int> gClapLogCount{ 0 };
 
+static bool clapDebugEnabled()
+{
+    // Resolve the environment once; call sites check this before building any
+    // log strings so the audio callback performs no String/heap work while
+    // debug logging is off.
+    static const bool enabled = std::getenv("KLANG_CLAP_DEBUG") != nullptr;
+    return enabled;
+}
+
 static void clapDebugLog(const juce::String& line)
 {
-    static const bool enabled = std::getenv("KLANG_CLAP_DEBUG") != nullptr;
-
-    if (!enabled)
+    if (!clapDebugEnabled())
         return;
 
     if (gClapLogCount.fetch_add(1, std::memory_order_relaxed) >= 4000)
@@ -2510,6 +2517,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
+
+    // Offline A/B diagnostics: an optional fixed seed makes note/random
+    // sources reproducible across runs. The default (no env variable) keeps
+    // JUCE's normal random seeding unchanged.
+    if (const char* testSeed = std::getenv("KLANG_RANDOM_SEED"))
+    {
+        const auto seed = (juce::int64)std::strtoll(testSeed, nullptr, 10);
+        random.setSeed(seed);
+        dividedLfoRandom.setSeed(seed + 1);
+        lfo3Rng.setSeed(seed + 2);
+        lfo3DividedRng.setSeed(seed + 3);
+    }
+
     {
         // Logarithmic cutoff sweep from 30 Hz (very dark) to 20 kHz (open).
         // Two cascaded one-poles give a 12 dB/oct lowpass.
@@ -4446,6 +4466,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float bendRangeSemitones = juce::jlimit(
         0.0f, 12.0f, cachedParam.p_bendRange->load());
 
+    // Compact per-block plan for the enabled matrix slots. Destination,
+    // amount and source are constant across all voices/chunks of this block,
+    // so the per-voice loop works on compact entries instead of chasing the
+    // physical slot index through four arrays on every iteration.
+    struct ModSlotPlan
+    {
+        int source = 0;
+        int dest = 0;
+        int physical = 0;
+        int sourceIndex = 0;
+        float amount = 0.0f;
+        bool seqNoteDest = false;
+    };
+
     std::array<int, 10> modSource{};
     std::array<int, 10> modDest{};
     std::array<float, 10> modAmount{};
@@ -4496,13 +4530,56 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     // Compact list of enabled slots so disabled slots cost nothing in the
     // per-voice mod-matrix loops.
-    std::array<int, 10> modEnabledSlots{};
+    std::array<ModSlotPlan, 10> modSlots{};
     int modEnabledCount = 0;
+    bool modUsesAmountTargets = false;
 
     for (int m = 0; m < 10; ++m)
-        if (modEnabled[(size_t)m] && modSource[(size_t)m] != 0
-            && modDest[(size_t)m] != 0)
-            modEnabledSlots[(size_t)modEnabledCount++] = m;
+    {
+        if (!modEnabled[(size_t)m] || modSource[(size_t)m] == 0
+            || modDest[(size_t)m] == 0)
+            continue;
+
+        auto& slot = modSlots[(size_t)modEnabledCount++];
+        slot.source = modSource[(size_t)m];
+        slot.dest = modDest[(size_t)m];
+        slot.physical = m;
+        slot.amount = modAmount[(size_t)m];
+        slot.seqNoteDest =
+            slot.source == 8
+            && (slot.dest == kNotesDest || slot.dest == kPitchDest);
+
+        if (slot.dest >= kModAmountDestFirst
+            && slot.dest <= kModAmountDestLast)
+            modUsesAmountTargets = true;
+    }
+
+    // One entry per distinct source used by the enabled slots, so the
+    // per-voice loop evaluates each source exactly once even when ten slots
+    // share one LFO or envelope.
+    std::array<int, 10> modUniqueSources{};
+    int modUniqueSourceCount = 0;
+
+    for (int si = 0; si < modEnabledCount; ++si)
+    {
+        auto& slot = modSlots[(size_t)si];
+        int found = -1;
+
+        for (int ui = 0; ui < modUniqueSourceCount; ++ui)
+            if (modUniqueSources[(size_t)ui] == slot.source)
+            {
+                found = ui;
+                break;
+            }
+
+        if (found < 0)
+        {
+            found = modUniqueSourceCount;
+            modUniqueSources[(size_t)modUniqueSourceCount++] = slot.source;
+        }
+
+        slot.sourceIndex = found;
+    }
 
     // Which LFO products are actually consumed by enabled mod-matrix slots.
     // Unused sources still advance their state, but skip waveform evaluation.
@@ -4518,7 +4595,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     for (int si = 0; si < modEnabledCount; ++si)
     {
-        switch (modSource[(size_t)modEnabledSlots[(size_t)si]])
+        switch (modSlots[(size_t)si].source)
         {
         case 4:  modUsesLfo1 = true; break;
         case 10: modUsesLfo2 = true; break;
@@ -4538,7 +4615,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     for (int si = 0; si < modEnabledCount; ++si)
     {
-        const int dest = modDest[(size_t)modEnabledSlots[(size_t)si]];
+        const int dest = modSlots[(size_t)si].dest;
 
         if (dest >= kEnvDestFirst && dest <= kEnvDestLast)
         {
@@ -6326,15 +6403,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             if (modEnabledCount > 0)
             {
-            std::array<float, 10> sourceValues{};
-            std::array<bool, 10> seqNoteDests{};
+            std::array<float, 10> sourceValues;
+            std::array<float, 10> uniqueSourceValues;
 
-            for (int mi = 0; mi < modEnabledCount; ++mi)
+            for (int ui = 0; ui < modUniqueSourceCount; ++ui)
             {
-                const int m = modEnabledSlots[(size_t)mi];
                 float sourceValue = 0.0f;
 
-                switch (modSource[(size_t)m])
+                switch (modUniqueSources[(size_t)ui])
                 {
                 case 1:     // AT
                     sourceValue = aftertouch;
@@ -6403,36 +6479,46 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     break;
                 }
 
-                sourceValues[(size_t)m] = sourceValue;
-                seqNoteDests[(size_t)m] =
-                    modSource[(size_t)m] == 8
-                    && (modDest[(size_t)m] == kNotesDest
-                        || modDest[(size_t)m] == kPitchDest);
+                uniqueSourceValues[(size_t)ui] = sourceValue;
             }
 
-            std::array<float, 10> amountMod{};
+            for (int mi = 0; mi < modEnabledCount; ++mi)
+                sourceValues[(size_t)mi] =
+                    uniqueSourceValues[(size_t)modSlots[(size_t)mi].sourceIndex];
 
-            for (int ki = 0; ki < modEnabledCount; ++ki)
+            std::array<float, 10> amountMod;
+
+            if (modUsesAmountTargets)
             {
-                const int k = modEnabledSlots[(size_t)ki];
-                const int dest = modDest[(size_t)k];
+                amountMod.fill(0.0f);
 
-                if (dest >= kModAmountDestFirst && dest <= kModAmountDestLast)
-                    amountMod[(size_t)(dest - kModAmountDestFirst)] +=
-                        sourceValues[(size_t)k] * modAmount[(size_t)k];
+                for (int ki = 0; ki < modEnabledCount; ++ki)
+                {
+                    const auto& slot = modSlots[(size_t)ki];
+
+                    if (slot.dest >= kModAmountDestFirst
+                        && slot.dest <= kModAmountDestLast)
+                        amountMod[(size_t)(slot.dest - kModAmountDestFirst)] +=
+                            sourceValues[(size_t)ki] * slot.amount;
+                }
             }
 
             for (int mi = 0; mi < modEnabledCount; ++mi)
             {
-                const int m = modEnabledSlots[(size_t)mi];
+                const auto& slot = modSlots[(size_t)mi];
 
-                if (seqNoteDests[(size_t)m])
+                if (slot.seqNoteDest)
                     continue;
 
-                const float effectiveAmount = juce::jlimit(
-                    -1.0f, 1.0f, modAmount[(size_t)m] + amountMod[(size_t)m]);
-                const float value = sourceValues[(size_t)m] * effectiveAmount;
-                const int dest = modDest[(size_t)m];
+                const float rawAmount =
+                    slot.amount
+                    + (modUsesAmountTargets
+                           ? amountMod[(size_t)slot.physical]
+                           : 0.0f);
+                const float effectiveAmount =
+                    juce::jlimit(-1.0f, 1.0f, rawAmount);
+                const float value = sourceValues[(size_t)mi] * effectiveAmount;
+                const int dest = slot.dest;
 
                 if (dest >= kEnvDestFirst && dest <= kEnvDestLast)
                 {
@@ -8910,11 +8996,14 @@ void MacroSixAudioProcessor::processClapInputEvents()
             }
 
             pushClapKeyNote(e.key, e.noteId);
-            clapDebugLog("NOTE_ON key=" + juce::String(e.key)
-                         + " vel=" + juce::String(e.velocity, 3)
-                         + " noteId=" + juce::String(e.noteId)
-                         + " ch=" + juce::String(e.channel)
-                         + " port=" + juce::String(e.port));
+
+            if (clapDebugEnabled())
+                clapDebugLog("NOTE_ON key=" + juce::String(e.key)
+                             + " vel=" + juce::String(e.velocity, 3)
+                             + " noteId=" + juce::String(e.noteId)
+                             + " ch=" + juce::String(e.channel)
+                             + " port=" + juce::String(e.port));
+
             startNote(e.key, e.velocity, e.noteId, e.channel, e.port);
         }
         else if (e.kind == ClapInputEvent::Kind::NoteOff
@@ -8937,12 +9026,15 @@ void MacroSixAudioProcessor::processClapInputEvents()
             }
 
             keyHeld[(size_t)e.key] = clapKeyNoteCount[(size_t)e.key] > 0;
-            clapDebugLog((e.kind == ClapInputEvent::Kind::NoteOff ? "NOTE_OFF key="
-                                                                  : "NOTE_CHOKE key=")
-                         + juce::String(e.key)
-                         + " noteId=" + juce::String(e.noteId)
-                         + " resolved=" + juce::String(releaseId)
-                         + " ch=" + juce::String(e.channel));
+
+            if (clapDebugEnabled())
+                clapDebugLog(
+                    (e.kind == ClapInputEvent::Kind::NoteOff ? "NOTE_OFF key="
+                                                             : "NOTE_CHOKE key=")
+                    + juce::String(e.key)
+                    + " noteId=" + juce::String(e.noteId)
+                    + " resolved=" + juce::String(releaseId)
+                    + " ch=" + juce::String(e.channel));
 
             // Mirror the MIDI path's note-off rules: latched notes keep
             // sounding after the key is released, and with the sustain
@@ -9029,7 +9121,8 @@ void MacroSixAudioProcessor::applyClapParamMod(const ClapInputEvent& e)
                 v.setPendingClapMod(target, amount);
         }
 
-        if (clapDebugModChanged(e.paramId, e.noteId, e.key, amount))
+        if (clapDebugEnabled()
+            && clapDebugModChanged(e.paramId, e.noteId, e.key, amount))
             clapDebugLog("PARAM_MOD "
                          + juce::String(kTargetNames[target])
                          + " noteId=" + juce::String(e.noteId)
@@ -9065,7 +9158,8 @@ void MacroSixAudioProcessor::applyClapParamMod(const ClapInputEvent& e)
             v.setPendingClapMod(target, amount);
     }
 
-    if (clapDebugModChanged(e.paramId, e.noteId, e.key, amount))
+    if (clapDebugEnabled()
+        && clapDebugModChanged(e.paramId, e.noteId, e.key, amount))
         clapDebugLog("PARAM_MOD "
                      + juce::String(kTargetNames[target])
                      + " noteId=" + juce::String(e.noteId)
@@ -9332,13 +9426,21 @@ int MacroSixAudioProcessor::readScopeSamples(float* dest, int maxSamples) const
     if (count <= 0)
         return 0;
 
-    for (int i = 0; i < count; ++i)
-    {
-        const int index = (write - count + i + kScopeBufferSize) % kScopeBufferSize;
-        const float value =
-            scopeBuffer[(size_t)index].load(std::memory_order_relaxed);
-        dest[i] = std::isfinite(value) ? value : 0.0f;
-    }
+    // Copy the ring in at most two contiguous runs instead of computing a
+    // modulo per sample. The samples are sanitised in pushScopeSample(), so no
+    // per-value isfinite branch is needed here.
+    int start = write - count;
+
+    if (start < 0)
+        start += kScopeBufferSize;
+
+    const int firstRun = juce::jmin(count, kScopeBufferSize - start);
+
+    for (int i = 0; i < firstRun; ++i)
+        dest[i] = scopeBuffer[(size_t)(start + i)].load(std::memory_order_relaxed);
+
+    for (int i = firstRun; i < count; ++i)
+        dest[i] = scopeBuffer[(size_t)(i - firstRun)].load(std::memory_order_relaxed);
 
     return count;
 }

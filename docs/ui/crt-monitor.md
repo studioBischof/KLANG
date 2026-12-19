@@ -59,15 +59,24 @@ Aus- und Wiedereinschalten des MONITOR-Schalters (Neustart).
 
 ### Scope
 
-`shared/ui/ScopeComponent.h` is driven by `VBlankAttachment` (capped at
-~120 fps) with a 60 Hz timer fallback. LFO traces are decimated to about two
-points per horizontal pixel so slow LFO windows (up to 32,000 samples) do not
-build or stroke thousands of path segments per frame. The scope ring buffer
-uses atomic float slots (relaxed loads/stores, release/acquire for the write
-position), so the message thread can read while the audio thread writes
-without locking. The LFO scope window uses the effective rate including the
-scoped voice's rate modulation; a Free-running Poly LFO keeps pushing samples
-even while no note is held.
+`shared/ui/ScopeComponent.h` is driven by `VBlankAttachment`. Repaints are
+capped at about 60 fps by skipping whole display refreshes (60/120/240 Hz
+displays paint every 1st/2nd/4th vblank, keeping even frame spacing); 120 fps
+was dropped because the small scope doubles paint/copy work without visible
+benefit. The 60 Hz timer only runs until the first vblank and takes over again
+if vblank events stop; while vblank is active a 2 Hz watchdog checks for
+stalled events, so no permanent double clock runs. A dirty gate based on an
+atomic sample revision plus mode/source/LFO-index changes skips waveform
+repaints when no new samples arrived (the welcome animation still repaints
+until the first note). LFO traces are decimated to about two points per
+horizontal pixel so slow LFO windows (up to 32,000 samples) do not build or
+stroke thousands of path segments per frame. The scope ring buffer uses atomic
+float slots (relaxed loads/stores, release/acquire for the write position),
+samples are sanitised on the audio side, and the message thread copies the
+ring in at most two contiguous runs without per-sample modulo; the audio
+thread stays lock-free and allocation-free. The LFO scope window uses the
+effective rate including the scoped voice's rate modulation; a Free-running
+Poly LFO keeps pushing samples even while no note is held.
 
 ---
 
@@ -78,7 +87,7 @@ even while no note is held.
 | `shared/ui/MonitorEffectGL.h` | GPU-Pfad, Shader, Hook-Anbindung, Atomics |
 | `shared/ui/MonitorEffect.h` | CPU-Fallback (`ImageEffectFilter`) |
 | `shared/ui/PolyWidgets.h` | `GuiSettingsTexts`, MONITOR-Sektion, Layout |
-| `shared/ui/ScopeComponent.h` | VBlank-getriebener Scope (120-fps-Cap, 60-Hz-Timer-Fallback), LFO-Trace-Dezimierung, atomarer Ringpuffer |
+| `shared/ui/ScopeComponent.h` | VBlank-getriebener Scope (~60-fps-Cap mit ganzen VBlank-Sprüngen, 2-Hz-Watchdog + 60-Hz-Fallback nur ohne VBlank), Dirty-Repaint-Gate (Sample-Revision/Modus/Quelle/Welcome), LFO-Trace-Dezimierung, atomarer Ringpuffer mit segmentweisem Kopieren |
 | `src/PluginEditor.h/.cpp` | `applyMonitorSettings()`, `ensureGpuMonitorEffect()`, 2-s-Fallback, Persistenz |
 | `vendor/JUCE/.../juce_OpenGLContext.h/.cpp` | Postprocess-Hook |
 | `CMakeLists.txt` | Option `KLANG_CRT_GPU`, `juce::juce_opengl` |

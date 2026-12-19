@@ -445,6 +445,15 @@ public:
     {
         return scopeRecordedSource.load(std::memory_order_relaxed);
     }
+
+    // Monotonic change counter for the scope ring buffer. Bumped on every
+    // pushed sample and when the history is reset (source switch), so the
+    // message thread can skip repaints when nothing new arrived without
+    // polling the ring itself.
+    juce::uint64 getScopeRevision() const
+    {
+        return scopeRevision.load(std::memory_order_acquire);
+    }
     float getScopeFrequency() const
     {
         const auto* lfo = apvts.getRawParameterValue("scopeLfo");
@@ -1188,6 +1197,8 @@ private:
     // Number of samples written since the last source switch. The scope must
     // not show data from a different source (or from before the switch).
     std::atomic<int> scopeValidSamples{0};
+    // Only the audio thread bumps this (plain load/store, no locked RMW).
+    std::atomic<juce::uint64> scopeRevision{0};
     std::atomic<int> scopeRecordedSource{-1};
     std::atomic<int> scopeVoice{-1};
     std::atomic<float> scopeFrequency{261.63f};
@@ -1455,7 +1466,10 @@ private:
     void pushScopeSample(float value)
     {
         const int pos = scopeWritePos.load(std::memory_order_relaxed);
-        scopeBuffer[(size_t)pos].store(value, std::memory_order_relaxed);
+        // Sanitise once on the audio side (48 kHz) instead of checking every
+        // sample again in the message-thread copy loop (up to 32k per frame).
+        scopeBuffer[(size_t)pos].store(std::isfinite(value) ? value : 0.0f,
+                                       std::memory_order_relaxed);
         scopeWritePos.store((pos + 1) % kScopeBufferSize,
                             std::memory_order_release);
 
@@ -1463,11 +1477,16 @@ private:
 
         if (valid < kScopeBufferSize)
             scopeValidSamples.store(valid + 1, std::memory_order_release);
+
+        scopeRevision.store(scopeRevision.load(std::memory_order_relaxed) + 1,
+                            std::memory_order_relaxed);
     }
 
     void resetScopeHistory()
     {
         scopeWritePos.store(0, std::memory_order_release);
         scopeValidSamples.store(0, std::memory_order_release);
+        scopeRevision.store(scopeRevision.load(std::memory_order_relaxed) + 1,
+                            std::memory_order_relaxed);
     }
 };

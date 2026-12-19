@@ -2,6 +2,7 @@
 #include "PluginEditor.h"
 #include "IrCatalog.h"
 #include "TutorialOverlay.h"
+#include "ui/ScopeComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_graphics/juce_graphics.h>
@@ -1175,7 +1176,9 @@ int main(int argc, char** argv)
             int shape;
             bool masterFx;
             // 0 = leave Init state, 1 = all 10 mod slots disabled,
-            // 2 = all 10 enabled with amount 0 (loop cost without sound).
+            // 2 = all 10 enabled with amount 0 (loop cost without sound),
+            // 3 = all 10 enabled: LFO1 -> ten different destinations,
+            // 4 = all 10 enabled: LFO1 -> Filter/Cutoff (same source/dest).
             int modMode;
             // Optional tape saturation override; negative keeps the Init state.
             float tapeSat = -1.0f;
@@ -1192,6 +1195,10 @@ int main(int argc, char** argv)
               24, 8, 3, 0, 0, false, 1 },
             { "24v unison8x3 Braids K35-OS noFX modOnZero",
               24, 8, 3, 0, 0, false, 2 },
+            { "24v unison8x3 Braids K35-OS noFX mod10Active mixed",
+              24, 8, 3, 0, 0, false, 3 },
+            { "24v unison8x3 Braids K35-OS noFX mod10Active sameSrcDst",
+              24, 8, 3, 0, 0, false, 4 },
             { "24v unison8x3 Braids Diode noFX",
               24, 8, 3, 4, 0, false, 0 },
             { "24v unison8x3 Plaits K35-OS noFX",
@@ -1244,14 +1251,31 @@ int main(int argc, char** argv)
 
             if (c.modMode != 0)
             {
+                // Choice indices follow the sorted parameter lists:
+                // source 5 = LFO1, destinations 12 = Cutoff, 2 = Fine,
+                // 3 = Timbre, 4 = Color, 6 = Harmonics, 7 = Morph, 8 = Noise,
+                // 13 = Resonance, 25 = Amp/Volume, 26 = Amp/Pan.
+                static constexpr int mixedDests[10] = {
+                    12, 2, 3, 4, 6, 7, 8, 13, 25, 26
+                };
+
                 for (int m = 1; m <= 10; ++m)
                 {
                     const juce::String prefix = "mod" + juce::String(m);
-                    setParam((prefix + "Source").toRawUTF8(), 1.0f);
-                    setParam((prefix + "Dest").toRawUTF8(), 2.0f);
-                    setParam((prefix + "Amount").toRawUTF8(), 0.0f);
+                    const bool active = c.modMode >= 3;
+                    const float source = active ? 5.0f : 1.0f;
+                    const float dest =
+                        active ? (float)(c.modMode == 4
+                                             ? 12
+                                             : mixedDests[m - 1])
+                               : 2.0f;
+                    const float amount = active ? 25.0f : 0.0f;
+
+                    setParam((prefix + "Source").toRawUTF8(), source);
+                    setParam((prefix + "Dest").toRawUTF8(), dest);
+                    setParam((prefix + "Amount").toRawUTF8(), amount);
                     setParam((prefix + "Enabled").toRawUTF8(),
-                             c.modMode == 2 ? 1.0f : 0.0f);
+                             c.modMode == 1 ? 0.0f : 1.0f);
                 }
             }
 
@@ -1323,6 +1347,67 @@ int main(int argc, char** argv)
                       << "peak=" << std::setprecision(4) << peak << "\n";
         }
 
+        return 0;
+    }
+
+    // Scope ring copy benchmark: fills the buffer, then times full 32,768
+    // sample snapshots (the worst case for the LFO scope window).
+    //   KLANGRender --bench-scope [repetitions]
+    if (argc > 1 && juce::String(argv[1]) == "--bench-scope")
+    {
+        const int reps = argc > 2 ? std::max(1, std::atoi(argv[2])) : 1000;
+        auto p = std::make_unique<MacroSixAudioProcessor>();
+        auto set = [&](const char* id, float value)
+        {
+            if (auto* param = p->apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+
+        set("shape", 0.0f);
+        set("ampSustain", 100.0f);
+        set("ampDecay", 0.1f);
+        set("masterFxEnabled", 0.0f);
+        set("voiceCount", 1.0f);
+        set("unison", 1.0f);
+        set("scopeLfo", 0.0f);
+        p->setPlayConfigDetails(0, 2, 48000.0, 512);
+        p->prepareToPlay(48000.0, 512);
+
+        juce::AudioBuffer<float> buffer(2, 512);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+        for (int b = 0; b < 90; ++b)
+        {
+            buffer.clear();
+            p->processBlock(buffer, midi);
+            midi.clear();
+        }
+
+        std::vector<float> dest(32768);
+
+        for (int i = 0; i < 50; ++i)
+            p->readScopeSamples(dest.data(), 32768);
+
+        const double cpu0 = threadCpuCycles();
+        const auto t0 = std::chrono::steady_clock::now();
+        int total = 0;
+
+        for (int i = 0; i < reps; ++i)
+            total += p->readScopeSamples(dest.data(), 32768);
+
+        const auto t1 = std::chrono::steady_clock::now();
+        const double cpu1 = threadCpuCycles();
+        const double usPer =
+            std::chrono::duration<double, std::micro>(t1 - t0).count()
+            / (double)reps;
+        const double cyclesPer = (cpu1 - cpu0) / (double)reps;
+
+        std::cout << std::fixed << std::setprecision(3)
+                  << "scopeCopy samples=" << (reps > 0 ? total / reps : 0)
+                  << " reps=" << reps << " usPerCopy=" << usPer
+                  << " nsPerSample=" << usPer * 1000.0 / 32768.0
+                  << " cyclesPerCopy=" << cyclesPer << "\n";
         return 0;
     }
 
@@ -4402,7 +4487,89 @@ int main(int argc, char** argv)
                   << "envTrig low=" << ampLow << " trig=" << ampTrig << " "
                   << (trigOk ? "ok" : "bad") << "\n";
 
-        return choicesOk && pitchOk && adsrOk && trigOk ? 0 : 1;
+        // Amount modulation (Matrix/MODnAm) and repeated-source slots. Both
+        // paths must keep the exact modulation semantics after the slot
+        // compaction/source cache optimisation.
+        auto renderSlots = [](int source1, int dest1, float amount1,
+                              int source2, int dest2, float amount2)
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            auto setP = [&](const char* id, float value)
+            {
+                if (auto* param = p->apvts.getParameter(id))
+                    param->setValueNotifyingHost(param->convertTo0to1(value));
+            };
+
+            setP("shape", 0.0f);
+            setP("cutoff", 12000.0f);
+            setP("resonance", 0.0f);
+            setP("filterEnvAmount", 0.0f);
+            setP("velocityToCutoff", 0.0f);
+            setP("velocityToAmp", 0.0f);
+            setP("keytrack", 0.0f);
+            setP("ampAttack", 0.002f);
+            setP("ampDecay", 0.1f);
+            setP("ampSustain", 100.0f);
+            setP("ampRelease", 0.02f);
+            setP("masterFxEnabled", 0.0f);
+            setP("voiceCount", 1.0f);
+            setP("unison", 1.0f);
+            setP("mod1Source", (float)source1);
+            setP("mod1Dest", (float)dest1);
+            setP("mod1Amount", amount1);
+            setP("mod2Source", (float)source2);
+            setP("mod2Dest", (float)dest2);
+            setP("mod2Amount", amount2);
+            p->setPlayConfigDetails(0, 2, 48000.0, 256);
+            p->prepareToPlay(48000.0, 256);
+
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)127), 0);
+            double rms = 0.0;
+            int count = 0;
+
+            for (int block = 0; block < 40; ++block)
+            {
+                buffer.clear();
+                p->processBlock(buffer, midi);
+                midi.clear();
+
+                if (block >= 20)
+                {
+                    rms += buffer.getRMSLevel(0, 0, 256);
+                    ++count;
+                }
+            }
+
+            return rms / (double)juce::jmax(1, count);
+        };
+
+        // Choice 18 = Ctrl/+1, choice 25 = Amp/Volume, choice 28 = MOD2Am.
+        const double rmsBase = renderSlots(0, 0, 0.0f, 18, 25, 0.0f);
+        const double rmsAmountMod = renderSlots(18, 28, 50.0f, 18, 25, 0.0f);
+        const double rmsSingle = renderSlots(0, 0, 0.0f, 18, 25, 20.0f);
+        const double rmsSplit = renderSlots(18, 25, 10.0f, 18, 25, 10.0f);
+        const double amountRatio =
+            rmsAmountMod / juce::jmax(1.0e-9, rmsBase);
+        const bool amountModOk =
+            rmsBase > 1.0e-4 && std::abs(amountRatio - 1.5) < 0.15;
+        const bool cacheOk =
+            rmsSingle > 1.0e-4
+            && std::abs(rmsSplit - rmsSingle) <= rmsSingle * 0.01;
+
+        std::cout << "amountMod base=" << rmsBase
+                  << " modded=" << rmsAmountMod
+                  << " ratio=" << amountRatio
+                  << " " << (amountModOk ? "ok" : "bad")
+                  << " sourceCache single=" << rmsSingle
+                  << " split=" << rmsSplit
+                  << " " << (cacheOk ? "ok" : "bad") << "\n";
+
+        return choicesOk && pitchOk && adsrOk && trigOk && amountModOk
+                       && cacheOk
+                   ? 0
+                   : 1;
     }
 
     if (argc > 1 && juce::String(argv[1]) == "--check-theme")
@@ -5634,6 +5801,146 @@ int main(int argc, char** argv)
                   << "\n";
 
         return paramsOk && dspOk ? 0 : 1;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--check-scope-clock")
+    {
+        bool ok = true;
+
+        // 1. Dirty gate: unchanged state must not repaint; a new revision,
+        // mode/LFO/source switch or the welcome animation must.
+        polyui::ScopeRepaintGate gate;
+        ok = ok && gate.update(5, 0, 1, -1, false);
+        ok = ok && !gate.update(5, 0, 1, -1, false);
+        ok = ok && gate.update(6, 0, 1, 0, false);
+        ok = ok && !gate.update(6, 0, 1, 0, false);
+        ok = ok && gate.update(6, 1, 1, 0, false);
+        ok = ok && !gate.update(6, 1, 2, 0, false);
+        ok = ok && gate.update(6, 2, 1, 0, false);
+        ok = ok && gate.update(6, 2, 2, 0, false);
+        ok = ok && gate.update(6, 2, 2, 0, true);
+        ok = ok && !gate.update(6, 2, 2, 0, false);
+        ok = ok && gate.update(6, 2, 2, 1, false);
+
+        // 2. VBlank pacer: target ~60 fps, skip whole vblanks evenly.
+        auto paintsFor = [](double deltaMs, int vblanks)
+        {
+            polyui::ScopeFramePacer pacer;
+            int paints = 0;
+
+            for (int i = 0; i < vblanks; ++i)
+            {
+                pacer.observeVBlank(deltaMs);
+
+                if (pacer.shouldPaintOnVBlank())
+                    ++paints;
+            }
+
+            return paints;
+        };
+
+        const int p60 = paintsFor(1000.0 / 60.0, 60);
+        const int p75 = paintsFor(1000.0 / 75.0, 75);
+        const int p90 = paintsFor(1000.0 / 90.0, 90);
+        const int p120 = paintsFor(1000.0 / 120.0, 120);
+        const int p144 = paintsFor(1000.0 / 144.0, 144);
+        const int p240 = paintsFor(1000.0 / 240.0, 240);
+        const bool pacerOk = p60 == 60 && p75 == 75 && p90 == 90
+                             && p120 == 60 && p144 == 72 && p240 == 60;
+
+        // 3. Processor side: revision only advances on new samples or a
+        // history reset; ring copy stays correct across the wrap point.
+        auto p = std::make_unique<MacroSixAudioProcessor>();
+        auto set = [&](const char* id, float value)
+        {
+            if (auto* param = p->apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+        set("shape", 0.0f);
+        set("ampSustain", 100.0f);
+        set("ampDecay", 0.01f);
+        set("masterFxEnabled", 0.0f);
+        set("voiceCount", 1.0f);
+        set("unison", 1.0f);
+        set("scopeLfo", 0.0f);
+        p->setPlayConfigDetails(0, 2, 48000.0, 512);
+        p->prepareToPlay(48000.0, 512);
+
+        juce::AudioBuffer<float> buffer(2, 512);
+        juce::MidiBuffer midi;
+        const auto revBefore = p->getScopeRevision();
+
+        for (int b = 0; b < 4; ++b)
+        {
+            buffer.clear();
+            p->processBlock(buffer, midi);
+        }
+
+        const auto revIdle = p->getScopeRevision();
+        buffer.clear();
+        p->processBlock(buffer, midi);
+        const bool idleStable =
+            revIdle == revBefore + 1 && p->getScopeRevision() == revIdle;
+
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+        for (int b = 0; b < 4; ++b)
+        {
+            buffer.clear();
+            p->processBlock(buffer, midi);
+            midi.clear();
+        }
+
+        const auto revPlaying = p->getScopeRevision();
+        const bool playingAdvances = revPlaying > revIdle;
+
+        // Run past the ring size so the copy crosses the buffer wrap.
+        for (int b = 0; b < 80; ++b)
+        {
+            buffer.clear();
+            p->processBlock(buffer, midi);
+        }
+
+        std::vector<float> a(32768), b(32768);
+        const int n1 = p->readScopeSamples(a.data(), 32768);
+        const int n2 = p->readScopeSamples(b.data(), 32768);
+        bool same = n1 == n2 && n1 == 32768;
+
+        if (same)
+            for (size_t i = 0; i < a.size(); ++i)
+                if (a[i] != b[i] || !std::isfinite(a[i]))
+                {
+                    same = false;
+                    break;
+                }
+
+        const auto revPreSwitch = p->getScopeRevision();
+        set("scopeLfo", 1.0f);
+        p->setScopeLfoIndex(1);
+        buffer.clear();
+        p->processBlock(buffer, midi);
+        const auto revSwitched = p->getScopeRevision();
+
+        set("scopeLfo", 0.0f);
+        buffer.clear();
+        p->processBlock(buffer, midi);
+        const auto revBack = p->getScopeRevision();
+        const bool resetsAdvance =
+            revSwitched > revPreSwitch && revBack > revSwitched;
+
+        std::cout << "gate=" << (ok ? "ok" : "bad")
+                  << " pacer=" << (pacerOk ? "ok" : "bad")
+                  << " paints=" << p60 << "/" << p75 << "/" << p90 << "/"
+                  << p120 << "/" << p144 << "/" << p240
+                  << " idleStable=" << idleStable
+                  << " playingAdvances=" << playingAdvances
+                  << " ringCount=" << n1 << " sameCopy=" << same
+                  << " resetsAdvance=" << resetsAdvance << "\n";
+
+        return ok && pacerOk && idleStable && playingAdvances && same
+                       && resetsAdvance
+                   ? 0
+                   : 1;
     }
 
     if (argc > 1 && juce::String(argv[1]) == "--check-scope-switch")

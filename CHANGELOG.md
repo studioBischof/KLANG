@@ -4,6 +4,20 @@
 
 ### Fixes
 
+- **Real-time/performance audit:** the scope no longer holds a permanent
+  60 Hz timer next to vblank (60 Hz fallback only before the first vblank and
+  when vblank stalls, 2 Hz watchdog while active), caps repaints at ~60 fps
+  with whole-vblank skipping instead of 120 fps, and only repaints when an
+  atomic sample revision, mode/source/LFO switch or the welcome animation
+  requires it. `readScopeSamples()` copies the ring in two contiguous runs
+  without per-sample modulo/isfinite checks (sanitising on the audio side
+  instead; ~2.4× faster worst-case 32k copy). CLAP debug logging now checks
+  `KLANG_CLAP_DEBUG` before building strings, so the audio callback performs
+  no String/heap work while logging is off. The mod matrix builds a compact
+  enabled-slot plan per block, evaluates each distinct modulation source once
+  per voice/chunk and skips amount modulation bookkeeping when no slot targets
+  `Matrix/MODnAm`; rendering stays bit-identical to 1.6.2. `KLANG_RANDOM_SEED`
+  is an optional offline A/B diagnostic seed (default behaviour unchanged).
 - **CRT monitor is now stored per theme:** the On/Off switch uses
   `monitorOn0…4` in `gui-state.json` (schema v5) instead of a global flag, so
   enabling the CRT look in Terminal no longer turns it on in Paper or the other

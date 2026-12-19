@@ -40,6 +40,82 @@ void setScopeMode(ProcessorType& processor, int mode)
             post->setValueNotifyingHost(mode == 1 ? 1.0f : 0.0f);
 }
 
+// Dirty tracking for the scope waveform. The component only repaints when a
+// new sample arrived (revision changed), the displayed mode/source/LFO index
+// changed, or the welcome animation still needs frames. Kept as a small value
+// type so the repaint gating can be regression-tested without a window.
+struct ScopeRepaintGate
+{
+    juce::uint64 lastRevision = 0;
+    int lastMode = -1;
+    int lastLfoIndex = -1;
+    int lastRecordedSource = -2;
+    bool hasState = false;
+
+    bool update(juce::uint64 revision, int mode, int lfoIndex,
+                int recordedSource, bool welcomeNeedsFrames) noexcept
+    {
+        const bool changed =
+            !hasState || revision != lastRevision || mode != lastMode
+            || recordedSource != lastRecordedSource
+            || (mode >= 2 && lfoIndex != lastLfoIndex)
+            || welcomeNeedsFrames;
+
+        hasState = true;
+        lastRevision = revision;
+        lastMode = mode;
+        lastLfoIndex = lfoIndex;
+        lastRecordedSource = recordedSource;
+        return changed;
+    }
+};
+
+// VBlank pacing: keep an even number of display refreshes per scope frame and
+// aim for about 60 fps. On a 120/240 Hz display this paints every 2nd/4th
+// vblank (even spacing, no micro-stutter); on a 60 Hz display every vblank.
+struct ScopeFramePacer
+{
+    static constexpr int targetFps = 60;
+    static constexpr double targetIntervalMs = 1000.0 / (double)targetFps;
+    static constexpr double watchdogTimeoutMs = 150.0;
+    static constexpr int fallbackHz = 60;
+    static constexpr int watchdogHz = 2;
+
+    double vblankPeriodMs = 0.0;
+    int skip = 1;
+    int phase = 0;
+
+    void observeVBlank(double deltaMs) noexcept
+    {
+        if (!(deltaMs > 0.5 && deltaMs < 50.0))
+            return;
+
+        vblankPeriodMs = vblankPeriodMs <= 0.0
+                             ? deltaMs
+                             : vblankPeriodMs
+                                   + (deltaMs - vblankPeriodMs) * 0.05;
+
+        const int newSkip = juce::jmax(
+            1, (int)std::floor(targetIntervalMs / vblankPeriodMs + 0.25
+                               + 1.0e-9));
+
+        if (newSkip != skip)
+        {
+            skip = newSkip;
+            phase = 0;
+        }
+    }
+
+    bool shouldPaintOnVBlank() noexcept
+    {
+        if (++phase < skip)
+            return false;
+
+        phase = 0;
+        return true;
+    }
+};
+
 template <typename ProcessorType>
 class ScopePathSwitchT : public juce::Component
 {
@@ -116,9 +192,11 @@ public:
         setInterceptsMouseClicks(true, true);
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
         addAndMakeVisible(pathSwitch);
-        // Fallback repaint clock for peers without vblank events; see
-        // handleVBlank()/timerCallback() below.
-        startTimerHz(60);
+        // Start with the 60 Hz fallback until the first vblank arrives; once
+        // vblank is driving the scope the timer drops to a 2 Hz watchdog (see
+        // handleVBlank()/timerCallback() below) instead of waking 60x/s.
+        clockMode = ClockMode::Fallback;
+        startTimerHz(ScopeFramePacer::fallbackHz);
     }
 
     ~ScopeComponentT() override { stopTimer(); }
@@ -470,10 +548,9 @@ private:
     // a paint periodically slips past its vsync slot and the previous
     // frame stays up for an extra slot - a visible micro-stutter roughly
     // once a second. The VBlankAttachment therefore drives repaints in
-    // display phase whenever the peer delivers vblank events; the timer
-    // remains as a fallback for peers that never fire one (headless
-    // snapshots, hosts without vblank support) and takes over again if
-    // vblank events stop arriving.
+    // display phase whenever the peer delivers vblank events. The 60 Hz
+    // timer only runs before the first vblank and when vblank events stop;
+    // while vblank is active a 2 Hz watchdog checks that they still arrive.
     void repaintScope()
     {
         // pathSwitch only changes when the scope mode changes; repainting it
@@ -486,23 +563,50 @@ private:
             pathSwitch.repaint();
         }
 
-        repaint();
+        const int lfoIndex = processor.getScopeLfoIndex();
+        const int recordedSource = processor.getScopeRecordedSource();
+        const bool welcomeFrames = !hasSound && !welcomeDone;
+
+        if (repaintGate.update(processor.getScopeRevision(), mode, lfoIndex,
+                               recordedSource, welcomeFrames))
+            repaint();
+    }
+
+    void startFallbackClock()
+    {
+        if (clockMode != ClockMode::Fallback)
+        {
+            clockMode = ClockMode::Fallback;
+            startTimerHz(ScopeFramePacer::fallbackHz);
+        }
+    }
+
+    void startWatchdogClock()
+    {
+        if (clockMode != ClockMode::Watchdog)
+        {
+            clockMode = ClockMode::Watchdog;
+            startTimerHz(ScopeFramePacer::watchdogHz);
+        }
     }
 
     void handleVBlank()
     {
-        vblankSeen = true;
+        // Vblank has taken over; stop the 60 Hz fallback wakes.
+        startWatchdogClock();
+
         const double now = juce::Time::getMillisecondCounterHiRes();
+        const double delta =
+            vblankSeen && lastVBlankMs > 0.0 ? now - lastVBlankMs : 0.0;
+        vblankSeen = true;
         lastVBlankMs = now;
 
-        // Cap at ~120 fps: on higher-refresh displays a repaint per
-        // vblank would multiply paint cost for no visible gain, and
-        // skipping whole vblanks keeps frame durations at even multiples
-        // of the refresh period.
-        if (now - lastScopeRepaintMs < 7.5)
+        if (delta > 0.0)
+            framePacer.observeVBlank(delta);
+
+        if (!framePacer.shouldPaintOnVBlank())
             return;
 
-        lastScopeRepaintMs = now;
         repaintScope();
     }
 
@@ -510,19 +614,33 @@ private:
     {
         const double now = juce::Time::getMillisecondCounterHiRes();
 
-        if (vblankSeen && now - lastVBlankMs < 100.0)
+        if (vblankSeen
+            && now - lastVBlankMs < ScopeFramePacer::watchdogTimeoutMs)
+        {
+            startWatchdogClock();
             return; // The vblank callback is driving the repaint already.
+        }
 
-        lastScopeRepaintMs = now;
+        // No recent vblank (peers without vblank support, minimised windows
+        // or a stopped callback): take over at 60 Hz again.
+        startFallbackClock();
         repaintScope();
     }
+
+    enum class ClockMode
+    {
+        Fallback,
+        Watchdog
+    };
 
     ScopePathSwitchT<ProcessorType> pathSwitch;
     ProcessorType& processor;
     juce::VBlankAttachment vblankAttachment;
+    ClockMode clockMode = ClockMode::Fallback;
     bool vblankSeen = false;
     double lastVBlankMs = 0.0;
-    double lastScopeRepaintMs = 0.0;
+    ScopeFramePacer framePacer;
+    ScopeRepaintGate repaintGate;
     bool framed = false;
     bool hasSound = false;
     bool welcomeDone = false;
