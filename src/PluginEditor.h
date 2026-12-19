@@ -299,6 +299,17 @@ private:
         lfo2SyncAttachment;
     std::unique_ptr<MacroSixKnob> lfo2DivisionKnob;
     bool lastLfo2Sync = false;
+    MacroSixPushButton lfo3FreeButton{ "Free" };
+    MacroSixPushButton lfo3ModeButton{ "Mono LFO" };
+    MacroSixPushButton lfo3SyncButton{ "Synced" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        lfo3FreeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        lfo3ModeAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        lfo3SyncAttachment;
+    std::unique_ptr<MacroSixKnob> lfo3DivisionKnob;
+    bool lastLfo3Sync = false;
     SectionTitleSwitch lfoTitleSwitch;
     int lfoPanelMode = 0;
     void setLfoPanelMode(int mode, bool store);
@@ -484,6 +495,7 @@ private:
     std::unique_ptr<UiSectionBuilder> ampSection;
     std::unique_ptr<UiSectionBuilder> lfoSection;
     std::unique_ptr<UiSectionBuilder> lfo2Section;
+    std::unique_ptr<UiSectionBuilder> lfo3Section;
     std::unique_ptr<UiSectionBuilder> macroOscSection;
     std::unique_ptr<UiSectionBuilder> modMatrixSection;
     std::unique_ptr<UiSectionBuilder> scopeSection;

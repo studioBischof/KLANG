@@ -343,6 +343,31 @@ inline UiSectionSpec defaultLfo2Section(int height = 328, int curveGap = 4)
     return s;
 }
 
+inline UiSectionSpec defaultLfo3Section(int height = 328, int curveGap = 4)
+{
+    UiSectionSpec s;
+    s.id = "lfo3";
+    s.title = "";
+    s.height = height;
+    s.contentTop = designtokens::contentTop;
+
+    auto add = [&s](UiNodeSpec n) { s.children.push_back(std::move(n)); };
+
+    { UiNodeSpec n; n.type = "choice"; n.parameter = "lfo3Shape"; n.text = "Shape";
+      n.showTitle = true; n.height = designtokens::rowChoiceTitled; n.spaceBefore = 0; add(n); }
+    { UiNodeSpec n; n.type = "curveSwitch"; n.parameter = "lfo3Curve";
+      n.height = 28; n.spaceBefore = curveGap; add(n); }
+    { UiNodeSpec n; n.type = "componentRow";
+      n.parameters = { "lfo3ModeButton", "lfo3SyncButton", "lfo3FreeButton" };
+      n.height = 28; n.spaceBefore = 10; add(n); }
+    { UiNodeSpec n; n.type = "knobRow"; n.parameters = { "lfo3Rate", "lfo3Delay" };
+      n.labels = { "LFO3 Rate", "LFO3 Delay" }; n.height = designtokens::rowKnobs; n.spaceBefore = 14; add(n); }
+    { UiNodeSpec n; n.type = "knobRow"; n.parameters = { "lfo3Fade", "lfo3FadeOut" };
+      n.labels = { "LFO3 Fade In", "LFO3 Fade Out" }; n.height = designtokens::rowKnobs; n.spaceBefore = 10; add(n); }
+
+    return s;
+}
+
 inline UiSectionSpec defaultModMatrixSection(int height = 282)
 {
     UiSectionSpec s;

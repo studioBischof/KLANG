@@ -44,7 +44,8 @@ Jump directly to any destination explanation:
 | [LFO/LFO1Rate](#LFO/LFO1Rate) | [LFO/LFO2Rate](#LFO/LFO2Rate) | [LFO/LFO1Shape](#LFO/LFO1Shape) |
 | [LFO/LFO2Shape](#LFO/LFO2Shape) | [LFO/LFO1Delay](#LFO/LFO1Delay) | [LFO/LFO1Fade](#LFO/LFO1Fade) |
 | [LFO/LFO1FadeOut](#LFO/LFO1FadeOut) | [LFO/LFO2Delay](#LFO/LFO2Delay) | [LFO/LFO2Fade](#LFO/LFO2Fade) |
-| [LFO/LFO2FadeOut](#LFO/LFO2FadeOut) |  |  |
+| [LFO/LFO2FadeOut](#LFO/LFO2FadeOut) | [LFO/LFO3Rate](#LFO/LFO3Rate) | [LFO/LFO3Shape](#LFO/LFO3Shape) |
+| [LFO/LFO3Delay](#LFO/LFO3Delay) | [LFO/LFO3Fade](#LFO/LFO3Fade) | [LFO/LFO3FadeOut](#LFO/LFO3FadeOut) |
 
 **Sequencer Destinations**
 
@@ -158,6 +159,11 @@ VST3 as regular host parameters, but VST3 host modulation is global
 | LFO 2 | `lfo2Fade` | [LFO2 Fade In](#LFO/LFO2Fade) |
 | LFO 2 | `lfo2FadeOut` | [LFO2 Fade Out](#LFO/LFO2FadeOut) |
 | LFO 2 | `lfo2Round` | [LFO2 Shape Rounding](#LFO/LFO2Shape) |
+| LFO 3 | `lfo3Rate` | [LFO3 Rate](#LFO/LFO3Rate) |
+| LFO 3 | `lfo3Delay` | [LFO3 Delay](#LFO/LFO3Delay) |
+| LFO 3 | `lfo3Fade` | [LFO3 Fade In](#LFO/LFO3Fade) |
+| LFO 3 | `lfo3FadeOut` | [LFO3 Fade Out](#LFO/LFO3FadeOut) |
+| LFO 3 | `lfo3Round` | [LFO3 Shape Rounding](#LFO/LFO3Shape) |
 | Sequencer | `seqRange` | [Sequencer Range](#Seq/Range) |
 | Sequencer | `glideTime` | [Glide Time](#Seq/Time) |
 | Sequencer | `seqNotes` | [Seq Notes](#Seq/Notes) |
@@ -844,7 +850,78 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > abrupt LFO cutoffs.
 >
 > **Details:** Matrix destination `LFO/LFO2FadeOut`; CLAP polyphonic target
-> `lfo2FadeOut`; host parameter `LFO2 Fade Out` (`0 … 7.5 s`).
+> `lfo2FadeOut`; host parameter `LFO2 Fade Out` (`0 … 7.5 s`). <a id="lfo/lfo3rate"></a>
+
+---
+
+### LFO/LFO3Rate
+
+> **What:** Modulates the LFO 3 rate.
+>
+> **Effect:** Same as `LFO/LFO1Rate`, but for the third LFO.
+>
+> **Use:** Speeding up or slowing LFO 3 independently of LFO 1 and LFO 2 for
+> layered modulation.
+>
+> **Details:** Host parameter `LFO3 Rate`; range matches LFO 1. <a id="lfo/lfo3shape"></a>
+
+---
+
+### LFO/LFO3Shape
+
+> **What:** Modulates LFO 3 shape rounding.
+>
+> **Effect:** Same shape-rounding behavior as `LFO/LFO1Shape`, applied to LFO 3.
+>
+> **Use:** Independent waveform character changes for the third LFO.
+>
+> **Details:** Host parameter `LFO3 Shape Rounding` (`0 … 1`). <a id="lfo/lfo3delay"></a>
+
+---
+
+### LFO/LFO3Delay
+
+> **What:** Sets the delay time before LFO 3 starts for a voice (`0 … 7.5 s`).
+>
+> **Effect:** After note-on, LFO 3 waits for the delay time before its
+> fade-in/output begins. Polyphonic per voice; global in mono-LFO mode.
+>
+> **Use:** Offsetting the third LFO against the others, delayed tertiary
+> movement, and per-note stagger.
+>
+> **Details:** Matrix destination `LFO/LFO3Delay`; CLAP polyphonic target
+> `lfo3Delay`; host parameter `LFO3 Delay` (`0 … 7.5 s`). Per-voice delay is
+> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo3fade"></a>
+
+---
+
+### LFO/LFO3Fade
+
+> **What:** Sets the fade-in time of LFO 3 (`0 … 7.5 s`).
+>
+> **Effect:** Controls how gradually LFO 3 reaches full output after its
+> delay/departure. Polyphonic per voice; global in mono mode.
+>
+> **Use:** Slowly emerging third-layer modulation, e.g. delayed timbre or pan
+> movement.
+>
+> **Details:** Matrix destination `LFO/LFO3Fade`; CLAP polyphonic target
+> `lfo3Fade`; host parameter `LFO3 Fade In` (`0 … 7.5 s`). <a id="lfo/lfo3fadeout"></a>
+
+---
+
+### LFO/LFO3FadeOut
+
+> **What:** Sets the fade-out time of LFO 3 (`0 … 7.5 s`).
+>
+> **Effect:** Controls how quickly LFO 3 fades toward zero when its fade-out
+> path is triggered. Polyphonic per voice; global in mono mode.
+>
+> **Use:** Smoothly reducing third-layer modulation over a note/release,
+> avoiding abrupt LFO cutoffs.
+>
+> **Details:** Matrix destination `LFO/LFO3FadeOut`; CLAP polyphonic target
+> `lfo3FadeOut`; host parameter `LFO3 Fade Out` (`0 … 7.5 s`).
 
 
 ---

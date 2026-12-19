@@ -800,11 +800,16 @@ abgedunkelt.
 - **Auswahl:** Im Legacy-Look (Terminal/Atari) nur Zeilen-Wash (`rowHover`)
   plus Haken als Markierung; kein linker Accent-Balken, keine untere
   Trennlinie. Im **V05-Standard** (Dark/Paper) ersetzt ein **weißer
-  Markierungsbalken** links (`indicatorInk`) den Haken; er erscheint nur an
-  der aktuell ausgewählten Preset-Zeile (`isCurrentEntry`), nicht bei Hover
-  und nicht an ausgewählten Ordnerzeilen; Einträge/Ordner haben einen weißen
-  Text, inaktive `labelGray`, Abschnittsüberschriften mit Hairline-Unterstreichung
-  (§16.4).
+  Markierungsbalken** links (`indicatorInk`) den Haken. Er sitzt **bündig an
+  der linken Menükante** und markiert den aktuell ausgewählten Eintrag in
+  **allen** Dropdown-Menüs (Preset, Filter, OSC-Modell, Choice, IR,
+  Mod-Matrix). Der Balken verändert das Textlayout der Zeile nicht: Der Text
+  behält die normale Einrückung wie alle anderen Einträge, es gibt keinen
+  zusätzlichen Tick-/Indent-Platz. Beim Preset-Browser erscheint der Balken
+  nur an der aktuell ausgewählten Preset-Zeile (`isCurrentEntry`), nicht bei
+  Hover und nicht an ausgewählten Ordnerzeilen; Einträge/Ordner haben einen
+  weißen Text, inaktive `labelGray`, Abschnittsüberschriften mit
+  Hairline-Unterstreichung (§16.4).
 - **OSC-Haken (Legacy):** Sitzt in der ersten (Namens-)Zeile, nicht über
   die Beschreibungszeile gestreckt; im V05 übernimmt der Markierungsbalken.
 - **Listenränder:** Kein zusätzlicher Abstand oberhalb der ersten oder unterhalb
@@ -818,7 +823,7 @@ abgedunkelt.
   rechten Untermenü-Spalte auftreten kann. `W` bleibt während der Session
   konstant.
 - **Dropdown-Zeile in einer Sektion:** Gehören `<`/`>`-Step-Buttons zum
-  Dropdown (Filter, OSC-Modell, LFO-Shape LFO1/LFO2), zählen sie zur
+  Dropdown (Filter, OSC-Modell, LFO-Shape LFO1/LFO2/LFO3), zählen sie zur
   Referenzbreite dazu.
 - **Maximale Breite:** Ein Menü wird höchstens **doppelt so breit wie seine
   Dropdown-Zeile in der Sektion**; bei Platzmangel im Editor werden beide
@@ -999,7 +1004,10 @@ Merkmale festgehalten (Doku-Regel §15).
 
 - **Logo:** „KLANG" mit rotem Vollpunkt (`accent::red`) direkt nach dem Logo;
   Punktgröße `headerTitleDotScale = 0.24` der Titelfont-Höhe (kleiner als
-  früher 0.30). Weitere rote Akzente nur an Status-Punkten (FX-Status-Badge,
+  früher 0.30), Unterkante bündig auf der Text-Baseline (unterer Rand des G)
+  und eng am G. Die Landing Page (`docs/index.html`, `.brand::after` und
+  `h1::after`) setzt den Punkt genauso unten bündig und mit reduziertem
+  Abstand. Weitere rote Akzente nur an Status-Punkten (FX-Status-Badge,
   LATCH-Punkt), sonst keine roten Flächen.
 - **Untertitel:** „Mutable Instruments OSCs+Surge Filters+FX" in 10.5-px-Font;
   keine Überlappung mit Undo/Redo (History-Block bei `x = 244`).
@@ -1017,7 +1025,7 @@ Merkmale festgehalten (Doku-Regel §15).
   `radiusPanel`, `border::hairline`); weißer Titel mit
   `trackingSectionTitle` plus Hairline-Rule nach dem Titel
   (`MacroSixSectionFrame`). Zwei-Seiten-Titel (z. B. BRAIDS/PLAITS,
-  LFO1/LFO2, ADSR/SEQUENCER) sind gegenüberliegende Tabs mit
+  LFO1/LFO2/LFO3, ADSR/SEQUENCER) sind gegenüberliegende Tabs mit
   `strokeTabIndicator`-Unterstrich und Hairline-Verbindung
   (`SectionTitleSwitch`); aktiv weiß, inaktiv `mutedGray`.
 - **Textkante:** Sektionstitel und Beschreibungen beginnen auf derselben
@@ -1079,7 +1087,7 @@ Merkmale festgehalten (Doku-Regel §15).
   Schrifthöhe `buttonMaxLfoRow = 13`, 28-px-Boxen in gleichmäßigem 200-px-Raster;
   „Mono LFO" behält das Leerzeichen.
 - **Dropdowns:** Well (`controlWell`), Hairline, Chevron rechts. Die
-  LFO-Shape-Dropdowns (LFO1/LFO2) haben zusätzlich rechts `<`/`>`-Step-Buttons
+  LFO-Shape-Dropdowns (LFO1/LFO2/LFO3) haben zusätzlich rechts `<`/`>`-Step-Buttons
   (wie OSC-Modell/Filter) zum zyklischen Durchschalten.
 - **LFO-Shape-Slider (`LfoCurveSlider`):** breite Nut, drei Shape-Icons (links
   curved down, Mitte linear, rechts curved up) bzw. Pulse-Variante; aktive
@@ -1087,10 +1095,12 @@ Merkmale festgehalten (Doku-Regel §15).
   bei aktivem Shape (Sine/Random Smooth blenden das Handle komplett aus);
   transluzenter Runner dimmt das Icon nur leicht dort, wo er darüberliegt.
 - **Preset-/Modell-Browser:** weiße Markierungsleiste links (Farbe
-  `indicatorInk`) nur am aktuell ausgewählten Preset (`isCurrentEntry`), nicht
-  bei Hover und nicht am ausgewählten Ordner; im V05 kein Haken. Panel als
-  abgerundete Karte, Sektionsüberschriften weiß mit Tracking und
-  Hairline-Unterstreichung; Beschreibungen `labelGray`.
+  `indicatorInk`), bündig an der linken Menükante, nur am aktuell ausgewählten
+  Preset (`isCurrentEntry`), nicht bei Hover und nicht am ausgewählten Ordner;
+  im V05 kein Haken. Der markierte Eintrag behält dieselbe Texteinrückung wie
+  alle anderen Zeilen (kein zusätzlicher Indent). Panel als abgerundete Karte,
+  Sektionsüberschriften weiß mit Tracking und Hairline-Unterstreichung;
+  Beschreibungen `labelGray`.
 - **Erklär-Tooltips:** V05-Karte im Well/Hairline-Stil, Titel + Beschreibung,
   2-px-Naht, keine Sprechblase, Breite folgt dem Text, absolute Kappe; immer
   aktiv (§14.6). Code umgesetzt (`ExplanationTooltip.h`, `BrowserPopup.h`).

@@ -437,10 +437,10 @@ public:
     double getScopeSampleRate() const { return currentSampleRate; }
     double getScopeLfoSampleRate() const { return scopeLfoSampleRate.load(); }
     int getScopeLfoIndex() const { return scopeLfoIndex.load(); }
-    void setScopeLfoIndex(int index) { scopeLfoIndex.store(juce::jlimit(1, 2, index)); }
+    void setScopeLfoIndex(int index) { scopeLfoIndex.store(juce::jlimit(1, 3, index)); }
 
     // Source currently stored in the scope buffer: 0 = PRE/POST, 1 = LFO1,
-    // 2 = LFO2, -1 = nothing recorded yet (or history was just cleared).
+    // 2 = LFO2, 3 = LFO3, -1 = nothing recorded yet (or history was cleared).
     int getScopeRecordedSource() const
     {
         return scopeRecordedSource.load(std::memory_order_relaxed);
@@ -450,8 +450,17 @@ public:
         const auto* lfo = apvts.getRawParameterValue("scopeLfo");
 
         if (lfo != nullptr && lfo->load() > 0.5f)
-            return scopeLfoIndex.load() == 2 ? scopeLfo2Rate.load()
-                                             : scopeLfo1Rate.load();
+        {
+            const int index = scopeLfoIndex.load();
+
+            if (index == 2)
+                return scopeLfo2Rate.load();
+
+            if (index == 3)
+                return scopeLfo3Rate.load();
+
+            return scopeLfo1Rate.load();
+        }
 
         return scopeFrequency.load();
     }
@@ -554,8 +563,10 @@ private:
         // shift the phases cleanly.
         double lfoFreeOffset = 0.0;
         double lfo2FreeOffset = 0.0;
+        double lfo3FreeOffset = 0.0;
         double pendingLfoFreeOffset = 0.0;
         double pendingLfo2FreeOffset = 0.0;
+        double pendingLfo3FreeOffset = 0.0;
         bool filterNeedsCoeffs = false;
         // Mirrors coeffMaker's private FirstRun flag so coefficient sharing can
         // verify that two voices start from an identical maker state.
@@ -647,11 +658,24 @@ private:
         float lfo2RandomTarget = 0.0f;
         float lfo2FadeInc = 0.0f;
 
-        // Half/quarter-rate copies of LFO1/LFO2 for the extended mod sources.
+        double lfo3Phase = 0.0;
+        double lfo3PhaseInc = 0.0;
+        float lfo3FadeGain = 0.0f;
+        float lfo3DelayRemaining = 0.0f;
+        float lfo3OutGain = 1.0f;
+        bool lfo3FadingOut = false;
+        float lfo3RandomValue = 0.0f;
+        float lfo3RandomPrevious = 0.0f;
+        float lfo3RandomTarget = 0.0f;
+        float lfo3FadeInc = 0.0f;
+
+        // Half/quarter-rate copies of LFO1/LFO2/LFO3 for the extended mod sources.
         DividedLfoState lfoDiv2;
         DividedLfoState lfoDiv4;
         DividedLfoState lfo2Div2;
         DividedLfoState lfo2Div4;
+        DividedLfoState lfo3Div2;
+        DividedLfoState lfo3Div4;
 
         float panMod = 0.0f;
         float ampGain = 1.0f;
@@ -659,23 +683,30 @@ private:
         // Depth of the modulation sources themselves (0..2, 1 = normal).
         float lfoStrength = 1.0f;
         float lfo2Strength = 1.0f;
+        float lfo3Strength = 1.0f;
         float envAStrength = 1.0f;
         float envFStrength = 1.0f;
         float envXStrength = 1.0f;
 
-        // Rate scaling from the LFO1Ramp / LFO2Ramp destinations.
+        // Rate scaling from the LFO1Ramp / LFO2Ramp / LFO3Ramp destinations.
         float lfoRateScale = 1.0f;
         float lfo2RateScale = 1.0f;
+        float lfo3RateScale = 1.0f;
         float lfoRoundMod = 0.0f;
         float lfo2RoundMod = 0.0f;
+        float lfo3RoundMod = 0.0f;
         float lfoDelayModValue = 0.0f;
         float lfoFadeModValue = 0.0f;
         float lfoFadeOutModValue = 0.0f;
         float lfo2DelayModValue = 0.0f;
         float lfo2FadeModValue = 0.0f;
         float lfo2FadeOutModValue = 0.0f;
+        float lfo3DelayModValue = 0.0f;
+        float lfo3FadeModValue = 0.0f;
+        float lfo3FadeOutModValue = 0.0f;
         float lastLfoDelayMod = 0.0f;
         float lastLfo2DelayMod = 0.0f;
+        float lastLfo3DelayMod = 0.0f;
 
         // Portamento: current pitch in semitones and its ramp to the target.
         float glideNote = 60.0f;
@@ -713,6 +744,7 @@ private:
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> filterNoteSmooth;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> lfoAmpSmooth;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> lfo2AmpSmooth;
+        juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> lfo3AmpSmooth;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> clapDriveSmooth;
         bool filterSmoothInitialized = false;
 
@@ -778,6 +810,11 @@ private:
             CT_GlideTime,
             CT_Spread,
             CT_AuxOscLevel,
+            CT_Lfo3Rate,
+            CT_Lfo3Delay,
+            CT_Lfo3Fade,
+            CT_Lfo3FadeOut,
+            CT_Lfo3Round,
             CT_Count
         };
         static constexpr int kClapTargetCount = (int)CT_Count;
@@ -882,6 +919,18 @@ private:
         float lfo2FadeOut = 0.0f;
         float lfo2OutInc = 1.0f;
 
+        int lfo3Shape = 0;
+        float lfo3Curve = 0.0f;
+        float lfo3Round = 0.0f;
+        float lfo3Amount = 0.0f;
+        float lfo3ToAmp = 0.0f;
+        bool sampleHoldLfo3 = false;
+        bool smoothRandomLfo3 = false;
+        bool lfo3Mono = false;
+        float lfo3Fade = 0.0f;
+        float lfo3FadeOut = 0.0f;
+        float lfo3OutInc = 1.0f;
+
         float sampleRate = 48000.0f;
         bool modUsesLfo1 = false;
         bool modUsesLfo1Div2 = false;
@@ -889,6 +938,9 @@ private:
         bool modUsesLfo2 = false;
         bool modUsesLfo2Div2 = false;
         bool modUsesLfo2Div4 = false;
+        bool modUsesLfo3 = false;
+        bool modUsesLfo3Div2 = false;
+        bool modUsesLfo3Div4 = false;
         int scopeLfoMode = 0;
         bool scopeLfoIsGlobal = false;
         int scopeVoiceIndex = -1;
@@ -901,6 +953,10 @@ private:
         float monoLfo2Octaves = 0.0f;
         float monoLfo2Div2Norm = 0.0f;
         float monoLfo2Div4Norm = 0.0f;
+        float monoLfo3Norm = 0.0f;
+        float monoLfo3Octaves = 0.0f;
+        float monoLfo3Div2Norm = 0.0f;
+        float monoLfo3Div4Norm = 0.0f;
     };
 
     struct VoiceLfoValues
@@ -909,10 +965,14 @@ private:
         float lfoOctaves = 0.0f;
         float lfo2Norm = 0.0f;
         float lfo2Octaves = 0.0f;
+        float lfo3Norm = 0.0f;
+        float lfo3Octaves = 0.0f;
         float lfoDiv2Norm = 0.0f;
         float lfoDiv4Norm = 0.0f;
         float lfo2Div2Norm = 0.0f;
         float lfo2Div4Norm = 0.0f;
+        float lfo3Div2Norm = 0.0f;
+        float lfo3Div4Norm = 0.0f;
     };
 
 #if defined(_MSC_VER)
@@ -1039,6 +1099,7 @@ private:
 
     bool lastLfoFreeState = false;
     bool lastLfo2FreeState = false;
+    bool lastLfo3FreeState = false;
     double globalLfoPhase = 0.0;
     float globalLfoRandom = 0.0f;
     float globalLfoRandomPrevious = 0.0f;
@@ -1061,10 +1122,23 @@ private:
     float globalLfo2RateScale = 1.0f;
     float globalLfo2RoundMod = 0.0f;
 
+    double globalLfo3Phase = 0.0;
+    float globalLfo3Random = 0.0f;
+    float globalLfo3RandomPrevious = 0.0f;
+    float globalLfo3RandomTarget = 0.0f;
+    float globalLfo3FadeGain = 0.0f;
+    float globalLfo3DelayRemaining = 0.0f;
+    float globalLfo3OutGain = 1.0f;
+    bool globalLfo3FadingOut = false;
+    float globalLfo3RateScale = 1.0f;
+    float globalLfo3RoundMod = 0.0f;
+
     DividedLfoState globalLfoDiv2;
     DividedLfoState globalLfoDiv4;
     DividedLfoState globalLfo2Div2;
     DividedLfoState globalLfo2Div4;
+    DividedLfoState globalLfo3Div2;
+    DividedLfoState globalLfo3Div4;
 
     // Tape modulation. The tape stage runs on the master bus, not per voice,
     // so the per-voice mod matrix values are aggregated here once per block
@@ -1099,6 +1173,7 @@ private:
     std::atomic<float> scopeFrequency{261.63f};
     std::atomic<float> scopeLfo1Rate{1.0f};
     std::atomic<float> scopeLfo2Rate{1.0f};
+    std::atomic<float> scopeLfo3Rate{1.0f};
     std::atomic<double> scopeLfoSampleRate{48000.0};
     std::atomic<int> scopeLfoIndex{1};
     std::atomic<float> outputPeak{0.0f};
@@ -1107,6 +1182,10 @@ private:
     // Separate stream for the rate-divided LFO copies so their extra random
     // draws never alter the existing noise/S&H sequences.
     juce::Random dividedLfoRandom;
+    // Isolated random streams for LFO3 so adding it never shifts the existing
+    // LFO1/LFO2, RAND or noise sequences.
+    juce::Random lfo3Rng;
+    juce::Random lfo3DividedRng;
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gainSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> driveGainSmooth;
@@ -1139,7 +1218,8 @@ private:
                        int fillSamples = 0, float unisonPos = 0.0f,
                        int glideFromNote = -1, float unisonGain = 1.0f,
                        double lfoFreeOffset = 0.0,
-                       double lfo2FreeOffset = 0.0);
+                       double lfo2FreeOffset = 0.0,
+                       double lfo3FreeOffset = 0.0);
     void renderEngineBlock(Voice& v);
     void configureVoiceEngine(Voice& v, OscTrigger triggerMode);
     void switchVoiceFamily(Voice& v, int fillSamples);
@@ -1224,6 +1304,19 @@ private:
         std::atomic<float>* p_lfo2Shape = nullptr;
         std::atomic<float>* p_lfo2Sync = nullptr;
         std::atomic<float>* p_lfo2ToAmp = nullptr;
+        std::atomic<float>* p_lfo3Amount = nullptr;
+        std::atomic<float>* p_lfo3Curve = nullptr;
+        std::atomic<float>* p_lfo3Delay = nullptr;
+        std::atomic<float>* p_lfo3Division = nullptr;
+        std::atomic<float>* p_lfo3Fade = nullptr;
+        std::atomic<float>* p_lfo3FadeOut = nullptr;
+        std::atomic<float>* p_lfo3Free = nullptr;
+        std::atomic<float>* p_lfo3Mode = nullptr;
+        std::atomic<float>* p_lfo3Rate = nullptr;
+        std::atomic<float>* p_lfo3Round = nullptr;
+        std::atomic<float>* p_lfo3Shape = nullptr;
+        std::atomic<float>* p_lfo3Sync = nullptr;
+        std::atomic<float>* p_lfo3ToAmp = nullptr;
         std::atomic<float>* p_lfoAmount = nullptr;
         std::atomic<float>* p_lfoCurve = nullptr;
         std::atomic<float>* p_lfoDelay = nullptr;
@@ -1294,6 +1387,7 @@ private:
     // the per-block lookups would otherwise run string-table searches.
     juce::NormalisableRange<float> lfoRateRange;
     juce::NormalisableRange<float> lfo2RateRange;
+    juce::NormalisableRange<float> lfo3RateRange;
     juce::RangedAudioParameter* cachedCutoffParam = nullptr;
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
     juce::NormalisableRange<float> clapFilterAttackRange;

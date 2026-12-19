@@ -291,21 +291,16 @@ public:
         }
         else if (isTicked)
         {
-            // Vertical white bar at the left of the row (instead of the tick),
-            // like the status switch of a mod-matrix row.
+            // Vertical white bar flush with the left popup edge (instead of a
+            // tick); it must not shift the text away from the normal row text
+            // position used by all other items.
             constexpr float barW = 4.0f;
             const float barH = juce::jmin(18.0f, iconArea.getHeight() - 6.0f);
             g.fillRoundedRectangle(
-                juce::Rectangle<float>(iconArea.getX() + 1.0f,
+                juce::Rectangle<float>((float) area.getX(),
                                        iconArea.getCentreY() - barH * 0.5f,
                                        barW, barH),
                 1.0f);
-
-            // Pull the text left: halve the gap between the bar and the row title.
-            const int barRight =
-                juce::roundToInt(iconArea.getX() + 1.0f + barW);
-            const int gap = juce::jmax(0, r.getX() - barRight);
-            r = r.withLeft(r.getX() - gap / 2);
         }
 
         if (hasSubMenu)

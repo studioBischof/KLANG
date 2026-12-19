@@ -117,11 +117,12 @@ inline juce::String formatValue(const juce::String& id, float value,
     if (id.startsWith("compThr") || id.startsWith("compMakeup"))
         return withUnit(fixed(value, 1), "dB");
 
-    if (id == "lfoRate" || id == "lfo2Rate")
+    if (id == "lfoRate" || id == "lfo2Rate" || id == "lfo3Rate")
         return withUnit(fixed(value, 2), "Hz");
 
     if (id == "lfoDelay" || id == "lfoFade" || id == "lfoFadeOut"
         || id == "lfo2Delay" || id == "lfo2Fade" || id == "lfo2FadeOut"
+        || id == "lfo3Delay" || id == "lfo3Fade" || id == "lfo3FadeOut"
         || id == "glideTime")
         return withUnit(fixed(value * 1000.0f, 0), "ms");
 
@@ -205,6 +206,7 @@ inline float parseValue(const juce::String& id, const juce::String& text,
 
     if (id == "lfoDelay" || id == "lfoFade" || id == "lfoFadeOut"
         || id == "lfo2Delay" || id == "lfo2Fade" || id == "lfo2FadeOut"
+        || id == "lfo3Delay" || id == "lfo3Fade" || id == "lfo3FadeOut"
         || id == "glideTime")
         return clamp(value / 1000.0f);
 

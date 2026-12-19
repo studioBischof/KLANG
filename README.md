@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.6.1** - [`KLANG-1.6.1-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.1/KLANG-1.6.1-win64.zip)
+Latest release: **KLANG 1.6.2** - [`KLANG-1.6.2-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.2/KLANG-1.6.2-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -62,8 +62,8 @@ data is never overwritten.
   spread, detune and equal-power panning; glide/legato and voice hold/latch.
   MIDI pitch bend with a dedicated **BEND RANGE** knob (0–12 semitones,
   default 2).
-- **CLAP with polyphonic modulation:** the CLAP build exposes all 79
-  modulation-matrix destinations as host parameters - 57 of them per-voice
+- **CLAP with polyphonic modulation:** the CLAP build exposes all 84
+  modulation-matrix destinations as host parameters - 62 of them per-voice
   (`PER_NOTE_ID`, `PER_KEY`, `PER_CHANNEL`, `PER_PORT`), so modulators from
   the host can modulate individual voices. The VST3 build keeps the same
   matrix global. See `docs/KLANG-Manual.md`, section "CLAP Polyphonic Host
@@ -75,10 +75,10 @@ data is never overwritten.
   evaluation across lockstep voices, envelope-modulation fast path, tape
   and resampler fast paths; around 10–20 % less CPU in 24-voice unison
   benchmarks (48 kHz/512 samples). Details: `docs/r4-klangneutral-plan.md`.
-- Envelopes, Surge filters, LFOs, 10-slot mod matrix and step sequencer from
-  the shared core. 16 filter types, including OB-Xd Xpander and the 24 dB
-  Cytomic Cascade; K35 runs with 2× filter oversampling.
-- **Unified, grouped mod-matrix:** 79 destinations with a per-family mask,
+- Envelopes, Surge filters, three identical LFOs, 10-slot mod matrix and step
+  sequencer from the shared core. 16 filter types, including OB-Xd Xpander and
+  the 24 dB Cytomic Cascade; K35 runs with 2× filter oversampling.
+- **Unified, grouped mod-matrix:** 84 destinations with a per-family mask,
   including envelope ADSR/trigger targets (`Env/Amp Atk` …), `Filter/Drive`
   and the LFO timing targets; Braids-only targets are `Osc/Coarse`,
   `Osc/Color`, Plaits-only are `Osc/Harmonics`, `Osc/Morph`, `Osc/Plaits

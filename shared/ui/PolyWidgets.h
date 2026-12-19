@@ -383,7 +383,8 @@ public:
                 decimals = 0;
                 slider.setShowZeroCentre(true);
             }
-            else if (paramID == "lfoRate" || paramID == "lfo2Rate")
+            else if (paramID == "lfoRate" || paramID == "lfo2Rate"
+                     || paramID == "lfo3Rate")
             {
                 // Fine drag in 0.01 Hz steps; the text formatter shows Hz.
                 decimals = 2;
@@ -436,6 +437,8 @@ public:
             else if (paramID == "lfoDelay" || paramID == "lfoFade"
                      || paramID == "lfoFadeOut" || paramID == "lfo2Delay"
                      || paramID == "lfo2Fade" || paramID == "lfo2FadeOut"
+                     || paramID == "lfo3Delay" || paramID == "lfo3Fade"
+                     || paramID == "lfo3FadeOut"
                      || paramID == "glideTime")
             {
                 // Stored in seconds, displayed as milliseconds.
@@ -1720,7 +1723,9 @@ public:
                    const juce::String& paramID)
         : statePtr(&state), curveParamId(paramID)
     {
-        roundParamId = paramID == "lfo2Curve" ? "lfo2Round" : "lfoRound";
+        roundParamId = paramID == "lfo2Curve" ? "lfo2Round"
+                     : paramID == "lfo3Curve" ? "lfo3Round"
+                                              : "lfoRound";
 
         setSliderStyle(juce::Slider::LinearHorizontal);
         setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
@@ -1728,7 +1733,9 @@ public:
         interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::Drag);
         setInterceptsMouseClicks(true, false);
 
-        const auto shapeID = paramID == "lfo2Curve" ? "lfo2Shape" : "lfoShape";
+        const auto shapeID = paramID == "lfo2Curve" ? "lfo2Shape"
+                           : paramID == "lfo3Curve" ? "lfo3Shape"
+                                                    : "lfoShape";
 
         if (auto* shape =
                 dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(shapeID)))
@@ -5840,7 +5847,7 @@ public:
 
         width = pad * 2 + namePixels + descPixels
                 + juce::roundToInt(8.0f * uiScale)
-                + juce::roundToInt(16.0f * uiScale);   // space for the tick
+                + juce::roundToInt(16.0f * uiScale);   // reserved indicator column
         height = juce::roundToInt(34.0f * uiScale);
     }
 
@@ -5855,21 +5862,22 @@ public:
         const int namePixels = juce::roundToInt(nameWidth * uiScale);
         const bool ticked = (bool) getProperties()["ticked"];
 
-        // Reserve the tick column for every row so all texts align.
+        // Reserve the indicator column for every row so all texts align; the
+        // white indicator bar itself sits flush on the left edge and does not
+        // indent the text.
         const int nameOffset = juce::roundToInt(16.0f * uiScale);
 
         if (ticked)
         {
-            // Same tick shape and colour as the standard combo popups.
-            const auto tick = squareLookAndFeel().getTickShape(1.0f);
-            auto tickArea = juce::Rectangle<float>(
-                8.0f * uiScale,
-                (float) getHeight() * 0.5f - 7.0f * uiScale,
-                15.0f * uiScale,
-                14.0f * uiScale);
-
-            g.setColour(text);
-            g.fillPath(tick, tick.getTransformToScaleToFit(tickArea, true));
+            const float barW = 4.0f * uiScale;
+            const float barH = juce::jmin(18.0f * uiScale,
+                                          (float) getHeight() - 8.0f * uiScale);
+            const auto bar = juce::Rectangle<float>(
+                0.0f, (float) getHeight() * 0.5f - barH * 0.5f, barW, barH);
+            g.setColour(editorUsesNewTheme()
+                            ? klangtheme::color::indicator::ink
+                            : text);
+            g.fillRoundedRectangle(bar, 1.0f * uiScale);
         }
 
         g.setColour(text);

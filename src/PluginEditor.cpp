@@ -807,6 +807,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     lfo2Section->registerComponent("lfo2SyncButton", &lfo2SyncButton);
     lfo2Section->build(uiSectionFile("lfo2.json"), "lfo2", defaultLfo2Section(332, 6));
 
+    lfo3Section = std::make_unique<UiSectionBuilder>(processor.apvts, content);
+    lfo3Section->registerComponent("lfo3FreeButton", &lfo3FreeButton);
+    lfo3Section->registerComponent("lfo3ModeButton", &lfo3ModeButton);
+    lfo3Section->registerComponent("lfo3SyncButton", &lfo3SyncButton);
+    lfo3Section->build(uiSectionFile("lfo3.json"), "lfo3", defaultLfo3Section(332, 6));
+
     // LFO shape dropdowns get the same < / > step buttons as the oscillator
     // model row so shapes can be cycled without opening the menu.
     auto setupLfoShapeSteps = [this](UiSectionBuilder* section,
@@ -836,6 +842,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     };
     setupLfoShapeSteps(lfoSection.get(), "lfoShape");
     setupLfoShapeSteps(lfo2Section.get(), "lfo2Shape");
+    setupLfoShapeSteps(lfo3Section.get(), "lfo3Shape");
 
     // ---- MACRO OSC: family-parameterised body ----
     macroOscSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
@@ -1132,6 +1139,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         registerTooltipKey(lfo2FreeButton, "lfo2Free");
         registerTooltipKey(lfo2ModeButton, "lfo2Mode");
         registerTooltipKey(lfo2SyncButton, "lfo2Sync");
+        registerTooltipKey(lfo3FreeButton, "lfo3Free");
+        registerTooltipKey(lfo3ModeButton, "lfo3Mode");
+        registerTooltipKey(lfo3SyncButton, "lfo3Sync");
         stylePushButton(lfoFreeButton);
         stylePushButton(lfoModeButton);
         stylePushButton(lfoSyncButton);
@@ -1177,6 +1187,28 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
                 processor.apvts, "lfo2Sync", lfo2SyncButton);
 
+        stylePushButton(lfo3FreeButton);
+        stylePushButton(lfo3ModeButton);
+        stylePushButton(lfo3SyncButton);
+        lfo3FreeButton.setV05MaxFontHeight(
+            designtokens::typography::buttonMaxLfoRow);
+        lfo3ModeButton.setV05MaxFontHeight(
+            designtokens::typography::buttonMaxLfoRow);
+        lfo3SyncButton.setV05MaxFontHeight(
+            designtokens::typography::buttonMaxLfoRow);
+        lfo3FreeButton.setClickingTogglesState(true);
+        lfo3ModeButton.setClickingTogglesState(true);
+        lfo3SyncButton.setClickingTogglesState(true);
+        lfo3FreeAttachment =
+            std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+                processor.apvts, "lfo3Free", lfo3FreeButton);
+        lfo3ModeAttachment =
+            std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+                processor.apvts, "lfo3Mode", lfo3ModeButton);
+        lfo3SyncAttachment =
+            std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+                processor.apvts, "lfo3Sync", lfo3SyncButton);
+
         columns[4].push_back(&lfoModeButton);
     }
     // (rate, delay, fade in/out are created by the LFO section builder)
@@ -1205,7 +1237,19 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         lfo2DivisionKnob = std::move(divisionKnob);
     }
 
-    lfoTitleSwitch.setTitles("LFO1", "LFO2");
+    {
+        auto divisionKnob = std::make_unique<MacroSixKnob>(
+            processor.apvts, "lfo3Division", "LFO3 Rate",
+            MacroSixKnobStyle::Rotary);
+        divisionKnob->setValueLabels(juce::StringArray{
+            "128/1", "64/1", "32/1", "16/1", "8/1", "4/1", "2/1", "1/1",
+            "1/2", "1/4", "1/8", "1/16", "1/32", "1/64", "1/128"});
+        divisionKnob->setVisible(false);
+        content.addAndMakeVisible(*divisionKnob);
+        lfo3DivisionKnob = std::move(divisionKnob);
+    }
+
+    lfoTitleSwitch.setTitles("LFO1", "LFO2", "LFO3");
     lfoTitleSwitch.onSelect = [this](int index) { setLfoPanelMode(index, true); };
     content.addAndMakeVisible(lfoTitleSwitch);
 
@@ -1777,6 +1821,22 @@ if (editorUsesNewTheme()) {
     if (lfo2DivisionKnob != nullptr)
         lfo2DivisionKnob->setVisible(lastLfo2Sync);
 
+    const bool lfo3Free =
+        processor.apvts.getRawParameterValue("lfo3Free")->load() > 0.5f;
+    lastLfo3Sync =
+        (int)processor.apvts.getRawParameterValue("lfo3Sync")->load() == 1
+        && !lfo3Free;
+    lfo3SyncButton.setEnabled(!lfo3Free);
+    lfo3SyncButton.setAlpha(lfo3Free ? 0.4f : 1.0f);
+
+    if (auto* rate = lfo3Section != nullptr
+                         ? lfo3Section->getControlForParameter("lfo3Rate")
+                         : nullptr)
+        rate->setVisible(!lastLfo3Sync);
+
+    if (lfo3DivisionKnob != nullptr)
+        lfo3DivisionKnob->setVisible(lastLfo3Sync);
+
     setLfoPanelMode(
         (int)processor.apvts.state.getProperty("lfoPanel", 0), false);
     setEnvPanelMode(
@@ -2087,6 +2147,7 @@ juce::var MacroSixEditor::dumpLayout() const
     add(ampEnvSection);
     add(lfoSection);
     add(lfo2Section);
+    add(lfo3Section);
     add(modMatrixSection);
     add(voicesSection);
     add(voiceHoldSection);
@@ -2595,7 +2656,8 @@ void MacroSixEditor::installControlTooltipsTemplate()
         "erEnabled", "compEnabled", "tapeEnabled", "fxTitle", "glide",
         "glideAlways", "seqSync", "seqSteps", "modAdd", "theme",
         "filterSubtype", "lfoFree", "lfoMode", "lfoSync", "lfo2Free",
-        "lfo2Mode", "lfo2Sync", "seqRange", "seqRate", "seqDivision"
+        "lfo2Mode", "lfo2Sync", "lfo3Free", "lfo3Mode", "lfo3Sync",
+        "seqRange", "seqRate", "seqDivision"
     };
 
     for (auto* key : manualKeys)
@@ -2882,6 +2944,7 @@ int MacroSixEditor::explanationSectionWidthFor(juce::Component* component)
                            ampEnvSection.get(), glideSection.get(),
                            voiceHoldSection.get(), ampSection.get(),
                            lfoSection.get(), lfo2Section.get(),
+                           lfo3Section.get(),
                            macroOscSection.get(), modMatrixSection.get(),
                            scopeSection.get(), filterModsSection.get() })
     {
@@ -2908,7 +2971,8 @@ void MacroSixEditor::applyNumbersMode()
     for (auto* section : { voicesSection.get(), filterSection.get(),
                            filterEnvSection.get(), auxEnvSection.get(),
                            ampEnvSection.get(), voiceHoldSection.get(), ampSection.get(),
-                           lfoSection.get(), lfo2Section.get(), filterModsSection.get(),
+                           lfoSection.get(), lfo2Section.get(), lfo3Section.get(),
+                           filterModsSection.get(),
                            macroOscSection.get() })
         if (section != nullptr)
             for (auto& control : section->getControls())
@@ -2935,6 +2999,9 @@ void MacroSixEditor::applyNumbersMode()
 
     if (lfo2DivisionKnob != nullptr)
         lfo2DivisionKnob->setValuesEnabled(showValues);
+
+    if (lfo3DivisionKnob != nullptr)
+        lfo3DivisionKnob->setValuesEnabled(showValues);
 
     if (seqRangeKnob != nullptr)
         seqRangeKnob->setValuesEnabled(showValues);
@@ -5283,6 +5350,27 @@ void MacroSixEditor::timerCallback()
             lfo2DivisionKnob->setVisible(lfoPanelMode == 1 && lfo2Synced);
     }
 
+    const bool lfo3Free =
+        processor.apvts.getRawParameterValue("lfo3Free")->load() > 0.5f;
+    const bool lfo3Synced =
+        (int)processor.apvts.getRawParameterValue("lfo3Sync")->load() == 1
+        && !lfo3Free;
+    lfo3SyncButton.setEnabled(!lfo3Free);
+    lfo3SyncButton.setAlpha(lfo3Free ? 0.4f : 1.0f);
+
+    if (lfo3Synced != lastLfo3Sync)
+    {
+        lastLfo3Sync = lfo3Synced;
+
+        if (auto* rate = lfo3Section != nullptr
+                             ? lfo3Section->getControlForParameter("lfo3Rate")
+                             : nullptr)
+            rate->setVisible(lfoPanelMode == 2 && !lfo3Synced);
+
+        if (lfo3DivisionKnob != nullptr)
+            lfo3DivisionKnob->setVisible(lfoPanelMode == 2 && lfo3Synced);
+    }
+
     if (synced != lastLfoSync)
     {
         lastLfoSync = synced;
@@ -6277,23 +6365,31 @@ void MacroSixEditor::resetThemeStyle()
 
 void MacroSixEditor::setLfoPanelMode(int mode, bool store)
 {
-    lfoPanelMode = juce::jlimit(0, 1, mode);
+    lfoPanelMode = juce::jlimit(0, 2, mode);
     lfoTitleSwitch.setActiveIndex(lfoPanelMode);
 
     const bool first = lfoPanelMode == 0;
+    const bool second = lfoPanelMode == 1;
+    const bool third = lfoPanelMode == 2;
 
     if (lfoSection != nullptr)
         lfoSection->setVisible(first);
 
     if (lfo2Section != nullptr)
-        lfo2Section->setVisible(!first);
+        lfo2Section->setVisible(second);
+
+    if (lfo3Section != nullptr)
+        lfo3Section->setVisible(third);
 
     lfoFreeButton.setVisible(first);
     lfoModeButton.setVisible(first);
     lfoSyncButton.setVisible(first);
-    lfo2FreeButton.setVisible(!first);
-    lfo2ModeButton.setVisible(!first);
-    lfo2SyncButton.setVisible(!first);
+    lfo2FreeButton.setVisible(second);
+    lfo2ModeButton.setVisible(second);
+    lfo2SyncButton.setVisible(second);
+    lfo3FreeButton.setVisible(third);
+    lfo3ModeButton.setVisible(third);
+    lfo3SyncButton.setVisible(third);
 
     if (auto* rate = lfoSection != nullptr
                          ? lfoSection->getControlForParameter("lfoRate")
@@ -6306,10 +6402,18 @@ void MacroSixEditor::setLfoPanelMode(int mode, bool store)
     if (auto* rate = lfo2Section != nullptr
                          ? lfo2Section->getControlForParameter("lfo2Rate")
                          : nullptr)
-        rate->setVisible(!first && !lastLfo2Sync);
+        rate->setVisible(second && !lastLfo2Sync);
 
     if (lfo2DivisionKnob != nullptr)
-        lfo2DivisionKnob->setVisible(!first && lastLfo2Sync);
+        lfo2DivisionKnob->setVisible(second && lastLfo2Sync);
+
+    if (auto* rate = lfo3Section != nullptr
+                         ? lfo3Section->getControlForParameter("lfo3Rate")
+                         : nullptr)
+        rate->setVisible(third && !lastLfo3Sync);
+
+    if (lfo3DivisionKnob != nullptr)
+        lfo3DivisionKnob->setVisible(third && lastLfo3Sync);
 
     processor.setScopeLfoIndex(lfoPanelMode + 1);
 
@@ -7105,6 +7209,10 @@ void MacroSixEditor::resized()
         lfo2Section->layout(lfoSection->getFrameBounds(),
                             designtokens::contentTop);
 
+    if (lfo3Section != nullptr && lfoSection != nullptr)
+        lfo3Section->layout(lfoSection->getFrameBounds(),
+                            designtokens::contentTop);
+
     if (macroOscSection != nullptr)
         macroOscTitleSwitch.setBounds(
             titleSwitchBounds(macroOscSection->getFrameBounds()));
@@ -7163,6 +7271,11 @@ void MacroSixEditor::resized()
         if (auto* rate = lfo2Section->getControlForParameter("lfo2Rate"))
             if (lfo2DivisionKnob != nullptr)
                 lfo2DivisionKnob->setBounds(rate->getBounds());
+
+    if (lfo3Section != nullptr)
+        if (auto* rate = lfo3Section->getControlForParameter("lfo3Rate"))
+            if (lfo3DivisionKnob != nullptr)
+                lfo3DivisionKnob->setBounds(rate->getBounds());
 }
 
 

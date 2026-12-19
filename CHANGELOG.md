@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.6.2 - 2026-12-19
+
+### Features
+
+- **LFO3:** third LFO with full parity to LFO1/LFO2 (Shape, Curve/Rounding,
+  Poly/Mono, Free, Synced, Rate/Division, Delay, Fade In/Out, Amount, To Amp,
+  scope display). The LFO title switch now shows **LFO1 / LFO2 / LFO3**.
+  Mod-matrix sources `LFO/LFO3`, `LFO/LFO3/2`, `LFO/LFO3/4` and destinations
+  `LFO/LFO3Rate`, `LFO/LFO3Shape`, `LFO/LFO3Delay`, `LFO/LFO3Fade`,
+  `LFO/LFO3FadeOut` are appended without shifting existing choice indices;
+  CLAP exposes `lfo3Rate`, `lfo3Delay`, `lfo3Fade`, `lfo3FadeOut` and
+  `lfo3Round` as per-voice targets. LFO3 uses isolated random streams so the
+  existing LFO1/LFO2/RAND/noise sequences remain unchanged.
+
+### Fixes
+
+- Polyphonic LFO2 and LFO3 now trigger their per-voice Fade Out on note
+  release like LFO1.
+- **V05 dropdown menus:** the white selection marker bar is now flush with the
+  left menu edge in all menus (standard popups, two-column browser menus and
+  the model menu) and no longer shifts or indents the row text. In the model
+  menu the old tick mark was replaced by the same vertical bar.
+
 ## 1.6.1 - 2026-12-19
 
 ### Features

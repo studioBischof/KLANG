@@ -1934,10 +1934,10 @@ if (editorUsesNewTheme()) {
                 && row.folder == selectedFolder;
             // The white indicator bar marks only the currently selected preset
             // (root entry or the matching entry in the right column), never a
-            // hovered/selected folder row.
+            // hovered/selected folder row. It sits flush on the left row edge
+            // and does not change the text indent of the marked row.
             const bool marked = editorUsesNewTheme() && isCurrentEntry;
-            const int indent = (marked ? scaled(15) : scaled(10))
-                               + row.depth * scaled(14);
+            const int indent = scaled(10) + row.depth * scaled(14);
 
             if (row.isSection)
             {
@@ -1992,11 +1992,12 @@ if (editorUsesNewTheme()) {
 
             if (marked)
             {
-                // Vertical indicator bar on the left instead of a tick.
+                // Vertical indicator bar flush with the left edge (instead of
+                // a tick). The text keeps the normal row indent.
                 const float barW = (float) juce::jmax(2, scaled(4));
                 const float barH = (float) juce::jmax(6, scaled(18));
                 const auto bar = juce::Rectangle<float>(
-                    (float) bounds.getX() + (float) scaled(7),
+                    (float) bounds.getX(),
                     (float) bounds.getCentreY() - barH * 0.5f,
                     barW, barH);
                 g.setColour(klangtheme::color::indicator::ink);

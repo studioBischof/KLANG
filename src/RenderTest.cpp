@@ -396,6 +396,7 @@ int main(int argc, char** argv)
         const bool withAudio = argc > 6 ? std::atoi(argv[6]) != 0 : true;
         const bool latchOn = argc > 7 ? std::atoi(argv[7]) != 0 : false;
         const int note = argc > 8 ? std::atoi(argv[8]) : 60;
+        const int lfoPanel = argc > 9 ? std::atoi(argv[9]) : -1;
 
         auto proc = std::make_unique<MacroSixAudioProcessor>();
 
@@ -428,6 +429,10 @@ int main(int argc, char** argv)
             if (auto* latch = proc->apvts.getParameter("latch"))
                 latch->setValueNotifyingHost(
                     latch->convertTo0to1(1.0f));
+
+        if (lfoPanel >= 0)
+            proc->apvts.state.setProperty(
+                "lfoPanel", juce::jlimit(0, 2, lfoPanel), nullptr);
 
         auto editor = std::make_unique<MacroSixEditor>(*proc);
         editor->setSize(width, height);
@@ -1611,7 +1616,8 @@ int main(int argc, char** argv)
                 "plaitsFmAmount", "plaitsTimbreAmount", "plaitsMorphAmount",
                 "auxAttack", "auxDecay", "auxSustain", "auxRelease",
                 "lfoRound", "lfo2Round", "seqRange", "glideTime", "spread",
-                "auxOscLevel"
+                "auxOscLevel",
+                "lfo3Rate", "lfo3Delay", "lfo3Fade", "lfo3FadeOut", "lfo3Round"
             };
 
             for (const auto* id : kTargetIds)
@@ -3341,15 +3347,23 @@ int main(int argc, char** argv)
         const auto sources = sourceParam->getAllValueStrings();
         const auto dests = destParam->getAllValueStrings();
         const bool choicesOk =
-            sources.size() == 19 && sources[16] == "Rand/RAND+"
+            sources.size() == 22 && sources[16] == "Rand/RAND+"
             && sources[17] == "Ctrl/BendW" && sources[18] == "Ctrl/+1"
-            && dests.size() == 79
+            && sources[19] == "LFO/LFO3"
+            && sources[20] == "LFO/LFO3/2"
+            && sources[21] == "LFO/LFO3/4"
+            && dests.size() == 84
             && dests[47] == "Tape/Flut Rate" && dests[48] == "Env/Amp Atk"
             && dests[62] == "Env/Aux Trig"
             && dests[63] == "Osc/Bend Range"
             && dests[66] == "Osc/Level Accent"
             && dests[77] == "Osc/Pan Spread"
-            && dests[78] == "Osc/Aux OSC";
+            && dests[78] == "Osc/Aux OSC"
+            && dests[79] == "LFO/LFO3Rate"
+            && dests[80] == "LFO/LFO3Shape"
+            && dests[81] == "LFO/LFO3Delay"
+            && dests[82] == "LFO/LFO3Fade"
+            && dests[83] == "LFO/LFO3FadeOut";
         std::cout << "choices=" << (choicesOk ? "ok" : "bad")
                   << " sources=" << sources.size() << " dests=" << dests.size()
                   << "\n";
@@ -4220,6 +4234,356 @@ int main(int argc, char** argv)
         return 0;
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--check-lfo3-ui")
+    {
+        const juce::String outName = argc > 2 ? argv[2] : "lfo3_ui.png";
+        const int theme = argc > 3 ? std::atoi(argv[3]) : 0;
+        auto processor = std::make_unique<MacroSixAudioProcessor>();
+        processor->apvts.state.setProperty("theme", theme, nullptr);
+        auto editor = std::make_unique<MacroSixEditor>(*processor);
+        editor->setSize(1220, 696);
+        editor->setVisible(true);
+
+        SectionTitleSwitch* lfoSwitch = nullptr;
+        std::function<void(juce::Component&)> findSwitch = [&](juce::Component& c)
+        {
+            if (auto* s = dynamic_cast<SectionTitleSwitch*>(&c))
+            {
+                const auto texts = s->currentTitleTexts();
+
+                if (texts.size() == 3 && texts[0] == "LFO1"
+                    && texts[1] == "LFO2" && texts[2] == "LFO3")
+                    lfoSwitch = s;
+            }
+
+            for (auto* child : c.getChildren())
+                findSwitch(*child);
+        };
+        findSwitch(*editor);
+
+        bool titlesOk = lfoSwitch != nullptr;
+
+        if (lfoSwitch != nullptr && lfoSwitch->onSelect)
+            lfoSwitch->onSelect(2);
+
+        const auto dump = editor->dumpLayout();
+        bool lfo3Visible = false;
+        bool othersHidden = true;
+        auto* rootObj = dump.getDynamicObject();
+        auto* sections = rootObj != nullptr
+                             ? rootObj->getProperty("sections").getArray()
+                             : nullptr;
+
+        if (sections != nullptr)
+        {
+            for (const auto& entry : *sections)
+            {
+                auto* obj = entry.getDynamicObject();
+
+                if (obj == nullptr)
+                    continue;
+
+                const auto id = obj->getProperty("id").toString();
+                const bool visible = (bool) obj->getProperty("visible");
+
+                if (id == "lfo3" && visible)
+                {
+                    lfo3Visible = true;
+
+                    if (auto* frame =
+                            obj->getProperty("frame").getDynamicObject())
+                    {
+                        if ((int) frame->getProperty("w") <= 0)
+                            lfo3Visible = false;
+                    }
+                }
+                else if ((id == "lfo" || id == "lfo2") && visible)
+                {
+                    othersHidden = false;
+                }
+            }
+        }
+
+        const auto image =
+            editor->createComponentSnapshot(editor->getLocalBounds());
+        const auto outFile =
+            juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        outFile.deleteFile();
+        juce::FileOutputStream stream(outFile);
+
+        if (stream.openedOk())
+            juce::PNGImageFormat().writeImageToStream(image, stream);
+
+        const bool ok = titlesOk && lfo3Visible && othersHidden;
+        std::cout << "titles=" << (titlesOk ? "ok" : "bad")
+                  << " lfo3Visible=" << (lfo3Visible ? "yes" : "no")
+                  << " othersHidden=" << (othersHidden ? "yes" : "no")
+                  << " snapshot=" << outFile.getFullPathName() << "\n";
+        return ok ? 0 : 1;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--check-lfo3")
+    {
+        auto set = [](MacroSixAudioProcessor& p, const char* id, float value)
+        {
+            if (auto* param = p.apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+
+        const char* lfo3Ids[] = {
+            "lfo3Shape", "lfo3Curve", "lfo3Round", "lfo3Rate", "lfo3Sync",
+            "lfo3Free", "lfo3Division", "lfo3Delay", "lfo3Fade",
+            "lfo3FadeOut", "lfo3Amount", "lfo3ToAmp", "lfo3Mode"
+        };
+        bool paramsOk = true;
+
+        for (auto* id : lfo3Ids)
+        {
+            if (processor->apvts.getParameter(id) == nullptr)
+                paramsOk = false;
+
+            auto suffix = juce::String(id).fromFirstOccurrenceOf("lfo3", false, false);
+            auto* expected = processor->apvts.getParameter("lfo2" + suffix);
+
+            if (expected == nullptr)
+                paramsOk = false;
+            else if (auto* actual = processor->apvts.getParameter(id))
+                if (std::abs(actual->getValue() - expected->getValue()) > 1.0e-6f)
+                    paramsOk = false;
+        }
+
+        const auto render = [&](auto&& configure)
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            set(*p, "shape", 0.0f);
+            set(*p, "timbre", -1.0f);
+            set(*p, "color", 0.0f);
+            set(*p, "cutoff", 1200.0f);
+            set(*p, "resonance", 0.0f);
+            set(*p, "filterEnvAmount", 0.0f);
+            set(*p, "velocityToCutoff", 0.0f);
+            set(*p, "velocityToAmp", 0.0f);
+            set(*p, "keytrack", 0.0f);
+            set(*p, "ampAttack", 0.005f);
+            set(*p, "ampDecay", 0.1f);
+            set(*p, "ampSustain", 100.0f);
+            set(*p, "masterFxEnabled", 0.0f);
+            set(*p, "voiceCount", 1.0f);
+            set(*p, "lfo3Shape", 0.0f);
+            set(*p, "lfo3Curve", 0.0f);
+            set(*p, "lfo3Round", 0.0f);
+            set(*p, "lfo3Rate", 2.0f);
+            set(*p, "lfo3Sync", 0.0f);
+            set(*p, "lfo3Free", 0.0f);
+            set(*p, "lfo3Delay", 0.0f);
+            set(*p, "lfo3Fade", 0.0f);
+            set(*p, "lfo3FadeOut", 0.0f);
+            set(*p, "lfo3Amount", 0.0f);
+            set(*p, "lfo3ToAmp", 0.0f);
+            set(*p, "lfo3Mode", 0.0f);
+            set(*p, "lfo2Shape", 0.0f);
+            set(*p, "lfo2Curve", 0.0f);
+            set(*p, "lfo2Round", 0.0f);
+            set(*p, "lfo2Rate", 2.0f);
+            set(*p, "lfo2Sync", 0.0f);
+            set(*p, "lfo2Free", 0.0f);
+            set(*p, "lfo2Delay", 0.0f);
+            set(*p, "lfo2Fade", 0.0f);
+            set(*p, "lfo2FadeOut", 0.0f);
+            set(*p, "lfo2Amount", 0.0f);
+            set(*p, "lfo2ToAmp", 0.0f);
+            set(*p, "lfo2Mode", 0.0f);
+            configure(*p);
+            p->setPlayConfigDetails(0, 2, 48000.0, 256);
+            p->prepareToPlay(48000.0, 256);
+
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+            std::vector<float> result;
+            result.reserve((size_t)(150 * 256));
+
+            for (int block = 0; block < 150; ++block)
+            {
+                buffer.clear();
+                p->processBlock(buffer, midi);
+                midi.clear();
+                const float* data = buffer.getReadPointer(0);
+                result.insert(result.end(), data, data + 256);
+            }
+
+            return result;
+        };
+
+        const auto base = render([](MacroSixAudioProcessor&) {});
+        const auto direct = render([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "lfo3Amount", 100.0f);
+        });
+        const auto directLfo2 = render([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "lfo2Amount", 100.0f);
+        });
+        const auto matrix = render([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "mod1Enabled", 1.0f);
+            set(p, "mod1Source", 19.0f);
+            set(p, "mod1Dest", 12.0f);
+            set(p, "mod1Amount", 100.0f);
+        });
+        const auto matrixLfo2 = render([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "mod1Enabled", 1.0f);
+            set(p, "mod1Source", 6.0f);
+            set(p, "mod1Dest", 12.0f);
+            set(p, "mod1Amount", 100.0f);
+        });
+        const auto rateBase = render([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "lfo3Rate", 0.5f);
+            set(p, "lfo3Amount", 100.0f);
+        });
+        const auto matrixDest = render([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "lfo3Rate", 0.5f);
+            set(p, "lfo3Amount", 100.0f);
+            set(p, "mod1Enabled", 1.0f);
+            set(p, "mod1Source", 18.0f);
+            set(p, "mod1Dest", 79.0f);
+            set(p, "mod1Amount", 100.0f);
+        });
+
+        const auto rmsDiff = [](const std::vector<float>& a,
+                                const std::vector<float>& b)
+        {
+            if (a.size() != b.size() || a.empty())
+                return 1.0f;
+
+            double sum = 0.0;
+
+            for (size_t i = 0; i < a.size(); ++i)
+            {
+                const double d = (double)a[i] - (double)b[i];
+                sum += d * d;
+            }
+
+            return (float)std::sqrt(sum / (double)a.size());
+        };
+
+        float diffBase = rmsDiff(base, direct);
+        float diffParity = rmsDiff(direct, directLfo2);
+        float diffMatrix = rmsDiff(direct, matrix);
+        float diffMatrixL2 = rmsDiff(directLfo2, matrixLfo2);
+        float diffDest = rmsDiff(rateBase, matrixDest);
+        bool dspOk = diffBase > 1.0e-3f && diffParity < 1.0e-4f
+                     && diffMatrix < 1.0e-4f
+                     && diffMatrixL2 < 1.0e-4f
+                     && diffDest > 1.0e-3f;
+
+#if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
+        const auto renderClap = [&](const char* modTarget)
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            set(*p, "shape", 0.0f);
+            set(*p, "timbre", -1.0f);
+            set(*p, "color", 0.0f);
+            set(*p, "cutoff", 1200.0f);
+            set(*p, "resonance", 0.0f);
+            set(*p, "filterEnvAmount", 0.0f);
+            set(*p, "velocityToCutoff", 0.0f);
+            set(*p, "velocityToAmp", 0.0f);
+            set(*p, "keytrack", 0.0f);
+            set(*p, "ampAttack", 0.005f);
+            set(*p, "ampDecay", 0.1f);
+            set(*p, "ampSustain", 100.0f);
+            set(*p, "masterFxEnabled", 0.0f);
+            set(*p, "voiceCount", 1.0f);
+            set(*p, "lfo3Shape", 0.0f);
+            set(*p, "lfo3Rate", 0.5f);
+            set(*p, "lfo3Sync", 0.0f);
+            set(*p, "lfo3Free", 0.0f);
+            set(*p, "lfo3Delay", 0.0f);
+            set(*p, "lfo3Fade", 0.0f);
+            set(*p, "lfo3FadeOut", 0.0f);
+            set(*p, "lfo3Amount", 100.0f);
+            set(*p, "lfo3ToAmp", 0.0f);
+            set(*p, "lfo3Mode", 0.0f);
+            p->setPlayConfigDetails(0, 2, 48000.0, 256);
+            p->prepareToPlay(48000.0, 256);
+
+            if (modTarget != nullptr)
+            {
+                clap_event_param_mod_t modEvent{};
+                modEvent.header.type = CLAP_EVENT_PARAM_MOD;
+                modEvent.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
+                modEvent.header.time = 0;
+                modEvent.header.flags = 0;
+                modEvent.param_id =
+                    (uint32_t) juce::String(modTarget).hashCode();
+                modEvent.note_id = 7;
+                modEvent.port_index = 0;
+                modEvent.channel = 0;
+                modEvent.key = 60;
+                modEvent.amount = 1.0;
+                p->handleDirectEvent(&modEvent.header, 0);
+            }
+
+            clap_event_note_t noteEvent{};
+            noteEvent.header.type = CLAP_EVENT_NOTE_ON;
+            noteEvent.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
+            noteEvent.header.time = 0;
+            noteEvent.header.flags = 0;
+            noteEvent.note_id = 7;
+            noteEvent.port_index = 0;
+            noteEvent.channel = 0;
+            noteEvent.key = 60;
+            noteEvent.velocity = 100.0 / 127.0;
+            p->handleDirectEvent(&noteEvent.header, 0);
+
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            std::vector<float> result;
+            result.reserve((size_t)(150 * 256));
+
+            for (int block = 0; block < 150; ++block)
+            {
+                buffer.clear();
+                p->processBlock(buffer, midi);
+                midi.clear();
+                const float* data = buffer.getReadPointer(0);
+                result.insert(result.end(), data, data + 256);
+            }
+
+            return result;
+        };
+
+        const auto clapBase = renderClap(nullptr);
+        const auto clapRate = renderClap("lfo3Rate");
+        const auto clapDelay = renderClap("lfo3Delay");
+        const float clapRateDiff = rmsDiff(clapBase, clapRate);
+        const float clapDelayDiff = rmsDiff(clapBase, clapDelay);
+        const bool clapOk =
+            clapRateDiff > 1.0e-3f && clapDelayDiff > 1.0e-3f;
+        dspOk = dspOk && clapOk;
+        std::cout << "clapBase=ok diffClapRate=" << clapRateDiff
+                  << " diffClapDelay=" << clapDelayDiff
+                  << " clap=" << (clapOk ? "ok" : "bad") << "\n";
+#endif
+
+        std::cout << "params=" << (paramsOk ? "ok" : "bad")
+                  << " diffBase=" << diffBase
+                  << " diffParity=" << diffParity
+                  << " diffMatrix=" << diffMatrix
+                  << " diffMatrixL2=" << diffMatrixL2
+                  << " diffDest=" << diffDest
+                  << " destGenerated=" << (matrixDest.size() == base.size()
+                                               ? "yes"
+                                               : "no")
+                  << "\n";
+
+        return paramsOk && dspOk ? 0 : 1;
+    }
+
     if (argc > 1 && juce::String(argv[1]) == "--check-scope-switch")
     {
         auto setParam = [&](const char* id, float value)
@@ -4264,13 +4628,19 @@ int main(int argc, char** argv)
         run(1);
         const int lfo2History = history();
 
+        processor->setScopeLfoIndex(3);
+        run(1);
+        const int lfo3History = history();
+
         std::cout << "pre=" << preHistory << " lfo1AfterSwitch=" << lfo1History
                   << " lfo1After20Blocks=" << lfo1Full
-                  << " lfo2AfterSwitch=" << lfo2History << "\n";
+                  << " lfo2AfterSwitch=" << lfo2History
+                  << " lfo3AfterSwitch=" << lfo3History << "\n";
 
         const bool ok = preHistory >= blockSize
                         && lfo1History <= blockSize * 2
-                        && lfo2History <= blockSize * 2;
+                        && lfo2History <= blockSize * 2
+                        && lfo3History <= blockSize * 2;
         return ok ? 0 : 1;
     }
 

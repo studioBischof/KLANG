@@ -177,6 +177,11 @@ lists inside the editor, with scrolling, keyboard navigation and the CRT look
 applied. Right-click context menus (such as in the preset browser) are native
 popups that keep the square editor style.
 
+In the V05 themes (Dark/Paper) the currently selected entry is marked by a
+white vertical bar flush with the left edge of the menu. The marker is added
+next to the normal row layout and does not indent or shift the entry text; all
+rows keep the same text alignment.
+
 Clickable controls (buttons, toggles, dropdowns, the scope) show a pointing
 hand cursor on hover; knobs and sliders keep the drag cursor and do not
 brighten. An open dropdown keeps its row hover highlight. <a id="presets and the preset browser"></a>
@@ -2646,8 +2651,8 @@ so negative values invert their source.
   envelope itself is edited in the [Envelopes](#Envelopes) panel.
 - **Velocity Amount** makes harder notes open the filter more, for expressive
   dynamics; negative values do the opposite.
-- **LFO1 Amount** adds direct LFO1 movement to the cutoff. LFO2 reaches the
-  cutoff through the modulation matrix (`LFO/LFO2` → `Filter/Cutoff`).
+- **LFO1 Amount** adds direct LFO1 movement to the cutoff. LFO2 and LFO3 reach the
+  cutoff through the modulation matrix (`LFO/LFO2` or `LFO/LFO3` → `Filter/Cutoff`).
 - **Filter Mode:** **Poly** gives every voice its own filter, so each note
   has its own cutoff response. **Paraphonic** routes all voices through one
   shared filter (while envelopes and amp stay per voice) — good for mono or
@@ -2766,11 +2771,12 @@ the destination entries).
 
 ## LFOs
 
-KLANG has two identical LFOs, **LFO1** and **LFO2**, switched with the
-**LFO1 / LFO2** title. Their output is bipolar and can drive any modulation
-matrix destination, or go directly to the filter (**LFO1 Amount** in FILTER
-MODS) and the amp (**LFO1 > Amp** in the AMP panel). Typical roles: one LFO
-for vibrato, the other for slow filter movement or tremolo.
+KLANG has three identical LFOs, **LFO1**, **LFO2** and **LFO3**, switched
+with the **LFO1 / LFO2 / LFO3** title. Their output is bipolar and can drive
+any modulation matrix destination, or go directly to the filter (**LFO1
+Amount** in FILTER MODS) and the amp (**LFO1 > Amp** in the AMP panel).
+Typical roles: one LFO for vibrato, another for slow filter movement and a
+third for tremolo or rhythmic movement.
 
 ### Shape, rate and timing
 
@@ -2795,14 +2801,15 @@ for vibrato, the other for slow filter movement or tremolo.
 
 ### Routing
 
-- Directly to the cutoff: **LFO1 Amount** in FILTER MODS; LFO2 uses the
-  matrix (`LFO/LFO2` → `Filter/Cutoff`).
+- Directly to the cutoff: **LFO1 Amount** in FILTER MODS; LFO2 and LFO3 use
+  the matrix (`LFO/LFO2` / `LFO/LFO3` → `Filter/Cutoff`).
 - Directly to the volume: **LFO1 > Amp** in the AMP panel (tremolo/gating);
-  LFO2 via the `LFO2 to Amp` host parameter.
-- Through the matrix: `LFO/LFO1` and `LFO/LFO2` are the full-rate sources;
-  `/2` and `/4` copies run slower with the same shape and fades.
-- The LFOs can also be modulated: `LFO/LFO1Rate` / `LFO/LFO2Rate` change the
-  rate, and `LFO/LFO1Shape` / `LFO/LFO2Shape` bend the curve or rounding.
+  LFO2 via the `LFO2 to Amp` host parameter and LFO3 via `LFO3 to Amp`.
+- Through the matrix: `LFO/LFO1`, `LFO/LFO2` and `LFO/LFO3` are the full-rate
+  sources; their `/2` and `/4` copies run slower with the same shape and fades.
+- The LFOs can also be modulated: `LFO/LFO1Rate` / `LFO/LFO2Rate` /
+  `LFO/LFO3Rate` change the rate, and `LFO/LFO1Shape` / `LFO/LFO2Shape` /
+  `LFO/LFO3Shape` bend the curve or rounding.
 
 **Settings worth trying:**
 
@@ -2882,8 +2889,8 @@ parameter).
   value reverses the response.
 - **LFO1 > Amp** adds the LFO1 level to the voice volume for tremolo:
   a slow sine at `20–40 %` gives gentle tremolo, higher amounts or a pulse
-  shape gate the voice. LFO2 does the same through the `LFO2 to Amp` host
-  parameter.
+  shape gate the voice. LFO2 and LFO3 do the same through the `LFO2 to Amp`
+  and `LFO3 to Amp` host parameters.
 - There is no pan knob here: stereo placement comes from **Pan Spread** in
   the VOICES panel, the `Amp/Pan` matrix destination, or the host **Pan**
   parameter.
@@ -3176,7 +3183,7 @@ line (or clicking the waveform itself) cycles through **PRE / POST / LFO**:
   filter; **POST** is the same voice after the filter. Comparing the two is
   the easiest way to see what cutoff, resonance, drive and the filter envelope
   are doing.
-- **LFO** shows the currently selected LFO tab (LFO1 or LFO2), including its
+- **LFO** shows the currently selected LFO tab (LFO1, LFO2 or LFO3), including its
   delay and fade shaping.
 
 In Poly mode the scope follows the most recently triggered voice. Before the
@@ -3201,7 +3208,7 @@ Sources are grouped by section in the dropdown. In short:
 | `Ctrl/VEL` | Note velocity, per voice |
 | `Ctrl/+1` | Constant unipolar `+1`: with the Amount knob it becomes a manual offset from `-1 … +1` for any destination (e.g. set or lower `Osc/Level Accent`, `Osc/Plaits Decay` or other host-only parameters without a panel knob) |
 | `Env/ENV Amp`, `Env/ENV Filter`, `Env/ENV AUX` | The three envelope levels, each scaled by its **Strength** control |
-| `LFO/LFO1`, `LFO/LFO2` | The two LFOs; `/2` and `/4` copies run at half and quarter rate |
+| `LFO/LFO1`, `LFO/LFO2`, `LFO/LFO3` | The three LFOs; their `/2` and `/4` copies run at half and quarter rate |
 | `Rand/RAND+-`, `Rand/RAND+` | A random value drawn once per note (bipolar or unipolar) |
 | `Seq/SEQ` | Current sequencer step value |
 | `Seq/SEQ T` | Plays transposed notes when routed to `Seq/Notes` or `Seq/Pitch` (see [Sequencer](#Sequencer)) |
@@ -3242,7 +3249,8 @@ Jump directly to any destination explanation:
 | [LFO/LFO1Rate](#LFO/LFO1Rate) | [LFO/LFO2Rate](#LFO/LFO2Rate) | [LFO/LFO1Shape](#LFO/LFO1Shape) |
 | [LFO/LFO2Shape](#LFO/LFO2Shape) | [LFO/LFO1Delay](#LFO/LFO1Delay) | [LFO/LFO1Fade](#LFO/LFO1Fade) |
 | [LFO/LFO1FadeOut](#LFO/LFO1FadeOut) | [LFO/LFO2Delay](#LFO/LFO2Delay) | [LFO/LFO2Fade](#LFO/LFO2Fade) |
-| [LFO/LFO2FadeOut](#LFO/LFO2FadeOut) |  |  |
+| [LFO/LFO2FadeOut](#LFO/LFO2FadeOut) | [LFO/LFO3Rate](#LFO/LFO3Rate) | [LFO/LFO3Shape](#LFO/LFO3Shape) |
+| [LFO/LFO3Delay](#LFO/LFO3Delay) | [LFO/LFO3Fade](#LFO/LFO3Fade) | [LFO/LFO3FadeOut](#LFO/LFO3FadeOut) |
 
 **Sequencer Destinations**
 
@@ -3346,6 +3354,11 @@ VST3 as regular host parameters, but VST3 host modulation is global
 | LFO 2 | `lfo2Fade` | [LFO2 Fade In](#LFO/LFO2Fade) |
 | LFO 2 | `lfo2FadeOut` | [LFO2 Fade Out](#LFO/LFO2FadeOut) |
 | LFO 2 | `lfo2Round` | [LFO2 Shape Rounding](#LFO/LFO2Shape) |
+| LFO 3 | `lfo3Rate` | [LFO3 Rate](#LFO/LFO3Rate) |
+| LFO 3 | `lfo3Delay` | [LFO3 Delay](#LFO/LFO3Delay) |
+| LFO 3 | `lfo3Fade` | [LFO3 Fade In](#LFO/LFO3Fade) |
+| LFO 3 | `lfo3FadeOut` | [LFO3 Fade Out](#LFO/LFO3FadeOut) |
+| LFO 3 | `lfo3Round` | [LFO3 Shape Rounding](#LFO/LFO3Shape) |
 | Sequencer | `seqRange` | [Sequencer Range](#Seq/Range) |
 | Sequencer | `glideTime` | [Glide Time](#Seq/Time) |
 | Sequencer | `seqNotes` | [Seq Notes](#Seq/Notes) |
@@ -4045,7 +4058,80 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > abrupt LFO cutoffs.
 >
 > **Details:** Matrix destination `LFO/LFO2FadeOut`; CLAP polyphonic target
-> `lfo2FadeOut`; host parameter `LFO2 Fade Out` (`0 … 7.5 s`).
+> `lfo2FadeOut`; host parameter `LFO2 Fade Out` (`0 … 7.5 s`). <a id="lfo/lfo3rate"></a>
+
+---
+
+### LFO/LFO3Rate
+
+> **What:** Modulates the LFO 3 rate.
+>
+> **Effect:** Same as `LFO/LFO1Rate`, but for the third LFO.
+>
+> **Use:** Speeding up or slowing LFO 3 independently of LFO 1 and LFO 2 for
+> layered modulation.
+>
+> **Details:** Host parameter `LFO3 Rate`; range matches LFO 1. <a id="lfo/lfo3shape"></a>
+
+---
+
+### LFO/LFO3Shape
+
+> **What:** Modulates LFO 3 shape rounding.
+>
+> **Effect:** Same shape-rounding behavior as `LFO/LFO1Shape`, applied to LFO 3.
+>
+> **Use:** Independent waveform character changes for the third LFO.
+>
+> **Details:** Host parameter `LFO3 Shape Rounding` (`0 … 1`). Like
+> `LFO/LFO1Shape`, the modulation offsets both Rounding and Curve, each
+> clamped to its range. <a id="lfo/lfo3delay"></a>
+
+---
+
+### LFO/LFO3Delay
+
+> **What:** Sets the delay time before LFO 3 starts for a voice (`0 … 7.5 s`).
+>
+> **Effect:** After note-on, LFO 3 waits for the delay time before its
+> fade-in/output begins. Polyphonic per voice; global in mono-LFO mode.
+>
+> **Use:** Offsetting the third LFO against the other two, delayed tertiary
+> movement, and per-note stagger.
+>
+> **Details:** Matrix destination `LFO/LFO3Delay`; CLAP polyphonic target
+> `lfo3Delay`; host parameter `LFO3 Delay` (`0 … 7.5 s`). Per-voice delay is
+> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo3fade"></a>
+
+---
+
+### LFO/LFO3Fade
+
+> **What:** Sets the fade-in time of LFO 3 (`0 … 7.5 s`).
+>
+> **Effect:** Controls how gradually LFO 3 reaches full output after its
+> delay/departure. Polyphonic per voice; global in mono mode.
+>
+> **Use:** Slowly emerging third-layer modulation, e.g. delayed timbre or pan
+> movement.
+>
+> **Details:** Matrix destination `LFO/LFO3Fade`; CLAP polyphonic target
+> `lfo3Fade`; host parameter `LFO3 Fade In` (`0 … 7.5 s`). <a id="lfo/lfo3fadeout"></a>
+
+---
+
+### LFO/LFO3FadeOut
+
+> **What:** Sets the fade-out time of LFO 3 (`0 … 7.5 s`).
+>
+> **Effect:** Controls how quickly LFO 3 fades toward zero when its fade-out
+> path is triggered. Polyphonic per voice; global in mono mode.
+>
+> **Use:** Smoothly reducing third-layer modulation over a note/release,
+> avoiding abrupt LFO cutoffs.
+>
+> **Details:** Matrix destination `LFO/LFO3FadeOut`; CLAP polyphonic target
+> `lfo3FadeOut`; host parameter `LFO3 Fade Out` (`0 … 7.5 s`).
 
 
 ---
