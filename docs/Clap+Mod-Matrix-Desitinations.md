@@ -325,8 +325,8 @@ is the authoritative list of CLAP polyphonic parameters.
 > **What:** Modulates the NOISE slider (noise mix level).
 >
 > **Effect:** Adds or removes noise from the oscillator mix. The noise level
-> control is normalized `0 … 1`; modulation can push it from silent to full
-> noise mix.
+> control is normalized `0 … 1` (shown `0 … 100 %` on the linear NOISE
+> slider); modulation can push it from silent to full noise mix.
 >
 > **Use:** Breath-like attacks, percussive noise bursts synced to an envelope,
 > wind textures with an LFO, and dynamic noisy layers.
@@ -343,20 +343,23 @@ is the authoritative list of CLAP polyphonic parameters.
 
 > **What:** Modulates the FILTER knob next to NOISE (noise lowpass cutoff).
 >
-> **Effect:** Controls a 12 dB/oct lowpass on the added white noise. `1`
-> (`100 %`) is fully open white noise; turning it down sweeps the cutoff
-> logarithmically from 20 kHz down to 30 Hz, making the noise darker and
-> quieter down to a low rumble. There is no bright-boost side.
+> **Effect:** Controls a 12 dB/oct lowpass on the added white noise. `100 %`
+> is fully open white noise; the knob's `0 … 100` display remaps the old open
+> half so the new `0 %` is the old 50 % cutoff point (about 775 Hz). Turning
+> it up sweeps the cutoff logarithmically from there to 20 kHz. There is no
+> bright-boost side.
 >
 > **Use:** Darkening a noise layer from hiss to rumble, shaping breath or wind
 > textures, matching noise colour to note dynamics, and creating evolving
 > darkening sweeps with envelopes or LFOs.
 >
-> **Details:** Shared by both families. The control range is `0 … 1`; the
-> matrix adds a bipolar modulation value to that normalised cutoff position
-> and clamps it to `0 … 1`. In the CLAP build this is also the polyphonic
-> host parameter `noiseTilt` (`0 … 1`, the legacy host parameter ID; display
-> name Noise Filter), including note-addressed per-voice modulation. <a id="osc/detune"></a>
+> **Details:** Shared by both families. The host parameter stores `0.5 … 1.0`
+> (old 50..100 % cutoff) and displays it as `0 … 100 %`; the matrix adds a
+> bipolar modulation value to the cutoff position and clamps it to `0 … 1`, so
+> modulation can still darken below the knob minimum down to 30 Hz. In the
+> CLAP build this is also the polyphonic host parameter `noiseTilt`
+> (`0.5 … 1.0`, the legacy host parameter ID; display name Noise Filter),
+> including note-addressed per-voice modulation. <a id="osc/detune"></a>
 
 ---
 
@@ -704,15 +707,18 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > **What:** Modulates the LFO 1 rate.
 >
 > **Effect:** Moves the LFO 1 rate in its normalized parameter range. In free
-> mode this changes the cycle frequency continuously; in synced mode it shifts
-> the effective rate/division timing according to the LFO implementation.
+> mode this changes the cycle frequency continuously; in synced mode the same
+> mapping applies to the effective synced rate/division timing.
 >
 > **Use:** Accelerating or slowing modulation, envelope-controlled vibrato/filter
 > movement, and rate modulation from a second LFO.
 >
 > **Details:** Host parameter `LFO Rate` spans `0.01 … 50 Hz` with a skewed
-> response centred near `1 Hz`. In mono mode the LFO rate is global; in poly mode
-> it follows the voice. <a id="lfo/lfo2rate"></a>
+> response centred near `1 Hz`. The modulation maps the full range: `+100 %`
+> reaches `50 Hz`, `−100 %` the `0.01 Hz` minimum and `0 %` leaves the current
+> rate unchanged in free and synced mode. In mono mode the LFO rate is global;
+> in poly mode it follows the voice, and a global/mono LFO falls back to its
+> base rate when no voice is active. <a id="lfo/lfo2rate"></a>
 
 ---
 
@@ -771,7 +777,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 >
 > **Details:** Matrix destination `LFO/LFO1Delay`; CLAP polyphonic target
 > `lfoDelay`; host parameter `LFO Delay` (`0 … 7.5 s`). Per-voice delay is
-> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo1fade"></a>
+> applied at note-on; matrix modulation shifts the remaining delay (in mono
+> mode the shared global delay). Free mode ignores the delay and its modulation. <a id="lfo/lfo1fade"></a>
 
 ---
 
@@ -781,7 +788,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 >
 > **Effect:** After the optional delay, the LFO 1 output fades in linearly from
 > zero to full depth over this time. In polyphonic mode the fade is calculated
-> per voice; in mono mode it is global.
+> per voice; in mono mode it is global. Matrix/CLAP modulation follows the same
+> mono/global rule; Free mode ignores the fade.
 >
 > **Use:** Soft modulation entries that grow over a note, gradual vibrato or
 > filter opening, and per-note fade times controlled by velocity or CLAP
@@ -820,7 +828,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 >
 > **Details:** Matrix destination `LFO/LFO2Delay`; CLAP polyphonic target
 > `lfo2Delay`; host parameter `LFO2 Delay` (`0 … 7.5 s`). Per-voice delay is
-> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo2fade"></a>
+> applied at note-on; matrix modulation shifts the remaining delay (in mono
+> mode the shared global delay). Free mode ignores the delay and its modulation. <a id="lfo/lfo2fade"></a>
 
 ---
 
@@ -829,7 +838,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > **What:** Sets the fade-in time of LFO 2 (`0 … 7.5 s`).
 >
 > **Effect:** Controls how gradually LFO 2 reaches full output after its
-> delay/departure. Polyphonic per voice; global in mono mode.
+> delay/departure. Polyphonic per voice; global in mono mode. Modulation
+> follows the global LFO in mono mode; Free ignores the fade.
 >
 > **Use:** Slowly emerging second-layer modulation, e.g. delayed timbre or pan
 > movement.
@@ -844,7 +854,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > **What:** Sets the fade-out time of LFO 2 (`0 … 7.5 s`).
 >
 > **Effect:** Controls how quickly LFO 2 fades toward zero when its fade-out
-> path is triggered. Polyphonic per voice; global in mono mode.
+> path is triggered. Polyphonic per voice; global in mono mode. Modulation
+> follows the global LFO in mono mode; Free ignores it.
 >
 > **Use:** Smoothly reducing secondary modulation over a note/release, avoiding
 > abrupt LFO cutoffs.
@@ -891,7 +902,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 >
 > **Details:** Matrix destination `LFO/LFO3Delay`; CLAP polyphonic target
 > `lfo3Delay`; host parameter `LFO3 Delay` (`0 … 7.5 s`). Per-voice delay is
-> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo3fade"></a>
+> applied at note-on; matrix modulation shifts the remaining delay (in mono
+> mode the shared global delay). Free mode ignores the delay and its modulation. <a id="lfo/lfo3fade"></a>
 
 ---
 
@@ -900,7 +912,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > **What:** Sets the fade-in time of LFO 3 (`0 … 7.5 s`).
 >
 > **Effect:** Controls how gradually LFO 3 reaches full output after its
-> delay/departure. Polyphonic per voice; global in mono mode.
+> delay/departure. Polyphonic per voice; global in mono mode. Modulation
+> follows the global LFO in mono mode; Free ignores the fade.
 >
 > **Use:** Slowly emerging third-layer modulation, e.g. delayed timbre or pan
 > movement.
@@ -915,7 +928,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > **What:** Sets the fade-out time of LFO 3 (`0 … 7.5 s`).
 >
 > **Effect:** Controls how quickly LFO 3 fades toward zero when its fade-out
-> path is triggered. Polyphonic per voice; global in mono mode.
+> path is triggered. Polyphonic per voice; global in mono mode. Modulation
+> follows the global LFO in mono mode; Free ignores it.
 >
 > **Use:** Smoothly reducing third-layer modulation over a note/release,
 > avoiding abrupt LFO cutoffs.

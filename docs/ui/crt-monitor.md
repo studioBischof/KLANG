@@ -59,7 +59,15 @@ Aus- und Wiedereinschalten des MONITOR-Schalters (Neustart).
 
 ### Scope
 
-`shared/ui/ScopeComponent.h` läuft mit `startTimerHz(60)`.
+`shared/ui/ScopeComponent.h` is driven by `VBlankAttachment` (capped at
+~120 fps) with a 60 Hz timer fallback. LFO traces are decimated to about two
+points per horizontal pixel so slow LFO windows (up to 32,000 samples) do not
+build or stroke thousands of path segments per frame. The scope ring buffer
+uses atomic float slots (relaxed loads/stores, release/acquire for the write
+position), so the message thread can read while the audio thread writes
+without locking. The LFO scope window uses the effective rate including the
+scoped voice's rate modulation; a Free-running Poly LFO keeps pushing samples
+even while no note is held.
 
 ---
 
@@ -70,7 +78,7 @@ Aus- und Wiedereinschalten des MONITOR-Schalters (Neustart).
 | `shared/ui/MonitorEffectGL.h` | GPU-Pfad, Shader, Hook-Anbindung, Atomics |
 | `shared/ui/MonitorEffect.h` | CPU-Fallback (`ImageEffectFilter`) |
 | `shared/ui/PolyWidgets.h` | `GuiSettingsTexts`, MONITOR-Sektion, Layout |
-| `shared/ui/ScopeComponent.h` | Scope-Timer 60 Hz |
+| `shared/ui/ScopeComponent.h` | VBlank-getriebener Scope (120-fps-Cap, 60-Hz-Timer-Fallback), LFO-Trace-Dezimierung, atomarer Ringpuffer |
 | `src/PluginEditor.h/.cpp` | `applyMonitorSettings()`, `ensureGpuMonitorEffect()`, 2-s-Fallback, Persistenz |
 | `vendor/JUCE/.../juce_OpenGLContext.h/.cpp` | Postprocess-Hook |
 | `CMakeLists.txt` | Option `KLANG_CRT_GPU`, `juce::juce_opengl` |

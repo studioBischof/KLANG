@@ -275,11 +275,8 @@ public:
             const auto range = p->getNormalisableRange();
             slider.setRange(range.start, range.end, range.interval);
 
-            // The noise range is symmetric-skewed so small amounts around
-            // zero get a much larger part of the travel.
-            if (paramID == "noise")
-                slider.setSkewFactor(range.skew, range.symmetricSkew);
-
+            // Parameter ranges (including any skew) are copied by the
+            // SliderAttachment when it is constructed below.
             decimals = range.interval >= 1.0f ? 0 : (range.end >= 1000.0f ? 1 : 3);
 
             if (paramID == "gain")
@@ -344,9 +341,9 @@ public:
             }
             else if (paramID == "noiseTilt")
             {
-                // 0 = darkest cutoff, 100 = fully open white noise. The open
-                // position is the neutral (bypass) end, so the pointer marker
-                // is dimmed at the far right and bright when filtering.
+                // 0 = new minimum (old 50 % cutoff point), 100 = fully open
+                // white noise. The parameter stores 0.5..1.0 and the full knob
+                // travel maps that old open half onto 0..100 %.
                 slider.setNormalisedDisplay(true);
                 slider.setPercentDecimals(0);
                 decimals = 0;
@@ -1661,7 +1658,11 @@ public:
             g.fillRect(bounds);
         }
 
-        drawCurveIcon(g, bounds.reduced(3, 4).toFloat(), currentIndex, ascending);
+        // All envelope curve icons (Attack, Decay/Release) share the same
+        // slightly dimmed accent so they read at equal brightness.
+        const auto iconColour = accent.darker(0.30f);
+        drawCurveIcon(g, bounds.reduced(3, 4).toFloat(), currentIndex,
+                      ascending, iconColour);
     }
 
     void mouseDown(const juce::MouseEvent&) override
@@ -1762,17 +1763,24 @@ public:
             return;
 
 if (editorUsesNewTheme()) {
+        // Inactive/disabled shapes blend into the panel background; active
+        // shapes use the recessed dropdown/control-well fill (beige in Paper).
+        // The handle is an opaque active-button fill (white in Paper) that
+        // acts like a glass over the beige, while the icons are drawn on top
+        // so they stay visible through the handle.
         const bool active = isEnabled();
-        // Active curve/shape icons stay bright white; only the translucent
-        // handle slightly dims the icon it is currently over.
         const auto iconColour = active ? klangtheme::color::text::primaryWhite
                                        : klangtheme::color::text::mutedGray;
 
-        // Narrow recessed bar.
         const auto frame = r.reduced(0.5f);
-        g.setColour(klangtheme::color::surface::controlWell);
+        const auto frameFill = active ? klangtheme::color::surface::controlWell
+                                      : klangtheme::color::surface::panel;
+        const auto frameBorder = active
+                                     ? klangtheme::segmented::activeBorder
+                                     : klangtheme::color::border::hairline;
+        g.setColour(frameFill);
         g.fillRoundedRectangle(frame, klangtheme::geometry::radiusControl);
-        g.setColour(klangtheme::color::border::hairline);
+        g.setColour(frameBorder);
         g.drawRoundedRectangle(frame, klangtheme::geometry::radiusControl,
                                klangtheme::geometry::strokeHairline);
 
@@ -1783,6 +1791,21 @@ if (editorUsesNewTheme()) {
 
         if (trackRight <= trackLeft)
             return;
+
+        float thumbX = trackLeft;
+        juce::Rectangle<float> box;
+
+        if (active)
+        {
+            const float proportion = (float)((getValue() - getMinimum())
+                                             / juce::jmax(1.0e-9, getMaximum() - getMinimum()));
+            thumbX = trackLeft + proportion * (trackRight - trackLeft);
+            box = juce::Rectangle<float>(handleSize, handleSize)
+                      .withCentre({ thumbX, centreY });
+
+            g.setColour(klangtheme::segmented::activeFill);
+            g.fillRoundedRectangle(box, klangtheme::geometry::radiusControl);
+        }
 
         if (roundMode)
         {
@@ -1817,25 +1840,14 @@ if (editorUsesNewTheme()) {
         if (! active)
             return;
 
-        const float proportion = (float)((getValue() - getMinimum())
-                                         / juce::jmax(1.0e-9, getMaximum() - getMinimum()));
-        const float thumbX = trackLeft + proportion * (trackRight - trackLeft);
-        const auto box = juce::Rectangle<float>(handleSize, handleSize)
-                             .withCentre({ thumbX, centreY });
-
-        g.setColour(klangtheme::color::surface::controlCap.withAlpha(
-            active ? 0.25f : 0.12f));
-        g.fillRoundedRectangle(box, klangtheme::geometry::radiusControl);
-        g.setColour(active ? klangtheme::segmented::activeBorder
-                           : klangtheme::color::border::hairline);
+        g.setColour(klangtheme::segmented::activeBorder);
         g.drawRoundedRectangle(box.reduced(0.5f), klangtheme::geometry::radiusControl,
                                klangtheme::geometry::strokeHairline);
 
         // Short top/bottom edge marks; the middle stays open.
         const float markerLen = box.getHeight() * 0.125f;
         const float markerInset = klangtheme::geometry::strokeHairline;
-        g.setColour(active ? klangtheme::color::text::primaryWhite
-                           : klangtheme::color::text::mutedGray);
+        g.setColour(klangtheme::color::text::primaryWhite);
         g.fillRect(juce::Rectangle<float>(thumbX - 0.5f,
                                           box.getY() + markerInset,
                                           1.0f, markerLen));

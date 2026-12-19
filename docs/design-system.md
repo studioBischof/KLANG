@@ -1,7 +1,7 @@
 # KLANG Design System — Document of Truth
 
 **Status:** verbindlich ab 13.12.2026
-**Stand:** Nachführung 19.12.2026 — V05-Theme „Matte Hardware / Sony Esprit" ist der **Standard (Dark)** und für **Warm Paper** als Farbschema-Variante umgesetzt (s. §16). Terminal und Atari bleiben als Legacy-Themes erhalten (§17); Inverse existiert nicht mehr. Vorherige Nachführung: 16.12.2026 (Token-/Theme-Hygiene, s. §12).
+**Stand:** Nachführung 19.12.2026 — das **Dark-Theme** „Matte Hardware / Sony Esprit" ist der **Standard** und für **Warm Paper** als Farbschema-Variante umgesetzt (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal und Atari bleiben als Legacy-Themes erhalten (§17); Inverse existiert nicht mehr. Vorherige Nachführung: 16.12.2026 (Token-/Theme-Hygiene, s. §12).
 **Geltungsbereich:** KLANG-Haupteditor, gemeinsame UI-Widgets, Overlays
 **Code-Wahrheit:** Zahlen und Tokens in `KLANG/shared/DesignTokens.h` und `shared/KlangTheme.h` (V05-Slots, Geometrie, Typografie); V05-Laufzeitpalette und LookAndFeel in `shared/KlangLookAndFeel.h`; Theme-Slots/Legacy-Rollen und `polytheme` in `shared/UiTheme.h`; Laufzeit-Weiche in `shared/PluginLookAndFeel.h`. Design-Vorlagen: `design/DESIGN_TOKENS_V05.md` (Richtwerte) und `design/DESIGN_COLOURS_WARM_PAPER.md` (Paper-Farben); `preview/KlangThemePreview.cpp` bleibt die Design-Vorschau, ist aber nicht die Laufzeit-Referenz.
 **Layout-Briefing:** `DESIGN-SPACING-BRIEFING.md` (extern, liegt im Schwester-Repo `polyMutable`)
@@ -57,7 +57,7 @@ Ein Screenshot ist nie eine Quelle, sondern ein Beweis.
 
 **Merksatz:** Nicht „dieser Pixel hier“, sondern „diese Kante nach dieser Regel“.
 
-Die Prinzipien P1–P7 sind **übergreifend** und gelten auch für den V05-Standard:
+Die Prinzipien P1–P7 sind **übergreifend** und gelten auch für das Dark-Theme und Paper:
 Container, Tokens, Summen und sichtbare Kanten bleiben die Grundlage. Die
 visuelle Ausprägung (Flächen, Material, Farben) beschreibt für den aktuellen
 Standard §16; Terminal/Atari folgen weiter dem Legacy-Look (§17).
@@ -343,7 +343,7 @@ Realisiert über `setCentreValueVisible`.
 A/D/S/R unter den Envelope-Fadern und PRE/POST/LFO im Scope sind Captions;
 beim Drag ersetzt der Wert das jeweilige Label.
 
-**V05-Zusatz — Wert unter dem Control.** Im V05-Standard erscheinen Werte
+**Dark-Zusatz — Wert unter dem Control.** Im Dark-Theme erscheinen Werte
 standardmäßig unter dem Regler bei Drag (`setValueBelow`), zentriert unter der
 Kreis-/Control-Mitte. Das ergänzt T2/T3 für Controls ohne Caption-Slot (u. a.
 Master-Volume, ER/Mix, noiseTilt, Mod-Matrix-Amount); Details §16.4.
@@ -376,8 +376,8 @@ kein horizontales Stauchen, kein Abschneiden.
 
 (Abbildung `polyMutable/docs/assets/design/06-colour-layers.png` — im KLANG-Repo nicht enthalten)
 
-Der aktuelle Standard ist das **V05-Theme** in zwei Farbschemata: **Dark**
-(Standard) und **Warm Paper**; beide nutzen dieselben V05-Regeln, dieselbe
+Der aktuelle Standard sind das **Dark-Theme** (Slot 0) und **Warm Paper**
+(Slot 1); beide nutzen dieselben Designregeln (intern „V05“), dieselbe
 Geometrie und dieselbe Laufzeitpalette (§16). **Terminal** und **Atari**
 bleiben als Legacy-Themes mit dem bisherigen `polytheme`/`SquareLookAndFeel`-
 Look erhalten (§17); **Inverse** ist entfernt.
@@ -394,7 +394,7 @@ Look erhalten (§17); **Inverse** ist entfernt.
   `activeTheme` hält den alten Styling-Index (Terminal/Video = 1), nicht den
   Slot.
 - `applyEditorPalette(themeIndex)` setzt die Weiche, ruft
-  `klangtheme::resetColours(paperTheme)` (Factory-Basis V05 Dark bzw. Warm
+  `klangtheme::resetColours(paperTheme)` (Factory-Basis Dark bzw. Warm
   Paper), wendet die Settings-Stylings (TEXT + LINES + FILLS, BACKGROUND,
   HIGHLIGHT) auf die `klangtheme`-Farb-Slots an, spiegelt die Slots in
   `polytheme`, ruft `klangtheme::syncActivePaletteFromSlots()` und aktualisiert
@@ -404,7 +404,7 @@ Look erhalten (§17); **Inverse** ist entfernt.
   (`syncActivePaletteFromSlots()`), inkl. `capEdge`, `wellInner`,
   `indicatorInk`, Scope-Farben und Segment-Tokens. Widgets fragen die Palette
   bzw. die Slots an.
-- **Factory-Farben:** V05 Dark in `shared/KlangTheme.h` (`klangtheme::base`);
+- **Factory-Farben:** Dark in `shared/KlangTheme.h` (`klangtheme::base`);
   Warm Paper in `design/DESIGN_COLOURS_WARM_PAPER.md` und
   `klangtheme::paper`. Paper nutzt dieselbe Geometrie und dieselben Regeln wie
   Dark, nur mit den Warm-Paper-Farben.
@@ -415,7 +415,7 @@ Werte in Klammern dienen der Orientierung; Code-Wahrheit sind die Slots in
 `shared/KlangTheme.h` (`base`, `paper`) bzw.
 `design/DESIGN_COLOURS_WARM_PAPER.md`.
 
-| Rolle / Slot | V05 Dark (`base`) | Warm Paper (`paper`) |
+| Rolle / Slot | Dark (`base`) | Warm Paper (`paper`) |
 |---|---|---|
 | Hintergrund (`bg`) | `saturnBlack` `#0E0F11` | `#E5E2DC` |
 | Topbar (`surface.topbar`) | `#15171A` | `#EAE7E1` |
@@ -505,7 +505,7 @@ ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
    `klangtheme::syncActivePaletteFromSlots()` aus den Slots aufgebaut; kein
    Widget hält eigene Farbkopien.
 4. Settings-Styling: TEXT + LINES + FILLS (Brightness/Tint/Saturation sowie
-   HIGHLIGHT) und BACKGROUND wirken auf V05 Dark und Paper; Defaults sind
+   HIGHLIGHT) und BACKGROUND wirken auf Dark und Paper; Defaults sind
    neutral (Brightness 100 %, Tint aus). `applyEditorPalette()` setzt die
    Basis aus `resetColours()`, stylt die Slots, spiegelt die `polytheme`-Slots
    und synchronisiert `activePalette()`.
@@ -743,12 +743,12 @@ Die Tools liegen im Repo-Stand unter `KLANG/tools` (`measure_spacing.py`,
 | T8 | **erledigt** | Overlay-Raster/-Typografie, Popup-Rollen, Settings-Skala 696 |
 | T9 | **erledigt** | `docs/spacing-acceptance.md`; Hover-Policy in VST/CLAP umgesetzt und abgestimmt, Audit Exit 0 (§9.3) |
 | T10 | **erledigt** | Token-Hygiene 16.12.: row*-Tokens real, editorWidth/editorHeight verwendet, columnX abgeleitet, sliderTrackInset/titleRuleY/zeroMarker, 84px-Invariante in spacing_model.py, verify-layout 0–3 + Audit Exit 0 |
-| V05 | **Standard** | V05 Dark als Standard + Warm Paper als Farbschema-Variante umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Terminal/Atari Legacy, Inverse entfernt; gui-state Schema v5, settings Schema 22, Theme-Defaults migriert (§8.5, §16) |
+| V05 | **Standard** | Dark als Standard + Warm Paper als Farbschema-Variante umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Terminal/Atari Legacy, Inverse entfernt; gui-state Schema v5, settings Schema 22, Theme-Defaults migriert (§8.5, §16) |
 
 **Aktueller Ist-Stand:** Die Zielgeometrie aus §5.3 ist erreicht;
 `measure_spacing.py --expect` und `--verify-layout` liefern **Exit 0**.
 Der alte Baseline-Stand (14 Abweichungen) ist abgelöst. Der aktuelle
-UI-Standard ist V05 Dark (§16) mit Paper als Farbschema-Variante; es gibt
+UI-Standard ist Dark (§16) mit Paper als Farbschema-Variante; es gibt
 keinen ausstehenden V05-Prototyp oder Migrationsschritt mehr.
 
 **Einzige offene Designentscheidung:** FILTER MODS behält 84 px Luft. Wenn
@@ -806,7 +806,7 @@ abgedunkelt.
   werden mit Ellipse abgeschnitten (kein Umbruch, keine zweite Zeile).
 - **Auswahl:** Im Legacy-Look (Terminal/Atari) nur Zeilen-Wash (`rowHover`)
   plus Haken als Markierung; kein linker Accent-Balken, keine untere
-  Trennlinie. Im **V05-Standard** (Dark/Paper) ersetzt ein **weißer
+  Trennlinie. Im **Dark-Theme** und **Paper** ersetzt ein **weißer
   Markierungsbalken** links (`indicatorInk`) den Haken. Er sitzt **bündig an
   der linken Menükante** und markiert den aktuell ausgewählten Eintrag in
   **allen** Dropdown-Menüs (Preset, Filter, OSC-Modell, Choice, IR,
@@ -967,13 +967,13 @@ sagt, *wo* sie ist. Die Messung sagt, *ob* sie stimmt.
 
 ---
 
-## 16. V05-Standard — „Matte Hardware / Sony Esprit" (Dark und Warm Paper)
+## 16. Dark-Theme — „Matte Hardware / Sony Esprit" (Dark und Warm Paper)
 
 **Status:** Verbindlicher UI-Standard (Dark = Slot 0) und Farbschema-Variante
-Warm Paper (Slot 1), Stand 19.12.2026. Das V05-Theme ist implementiert und
+Warm Paper (Slot 1), Stand 19.12.2026. Das Dark-Theme ist implementiert und
 abgenommen; es gibt keinen ausstehenden Prototyp/Migrationsschritt mehr.
 Es gilt für Dark und Paper; Terminal/Atari bleiben als Legacy-Themes (§17).
-Wo V05 vom Legacy-Look abweicht, ist das unten bzw. in §8/§14 dokumentiert.
+Wo das Dark-Theme vom Legacy-Look abweicht, ist das unten bzw. in §8/§14 dokumentiert.
 
 **Referenzdateien (Code-Wahrheit):**
 
@@ -1000,7 +1000,7 @@ Merkmale festgehalten (Doku-Regel §15).
   `klangtheme`-Slots synchronisiert (`syncActivePaletteFromSlots()`), inkl.
   `capEdge`, `wellInner`, `indicatorInk`, Scope-Farben und Segment-Tokens.
 - **Settings:** TEXT + LINES + FILLS (Brightness/Tint/Saturation) sowie
-  BACKGROUND und HIGHLIGHT wirken auf V05 Dark und Paper; Defaults sind
+  BACKGROUND und HIGHLIGHT wirken auf Dark und Paper; Defaults sind
   neutral (Brightness 100 %, Tint aus). `applyEditorPalette()` setzt die Basis
   über `resetColours()` zurück, stylt die Slots, spiegelt die `polytheme`-Slots
   und synchronisiert `activePalette()` (§8.4).
@@ -1074,6 +1074,16 @@ Merkmale festgehalten (Doku-Regel §15).
 
 ### 16.4 Controls und Material
 
+- **Envelope-Curve-Icons (`EnvelopeShapeButton`):** alle drei Icons
+  (Attack/Decay/Release) zeichnen mit demselben leicht abgedunkelten Accent
+  (`accent.darker(0.30f)`), damit die steigende Attack-Kurve nicht heller als
+  die fallenden Kurven wirkt.
+- **Noise-Slider / -Filter:** der NOISE-Slider ist linear über `0 … 1`
+  (`0 … 100 %` Mix; erstes Viertel = `0 … 0.25`); der kleine FILTER-Knob
+  (`noiseTilt`) zeigt `0 … 100 %`, wobei die neue `0` der alten 50-%-Position
+  entspricht. Der volle Drehweg deckt die alte offene Hälfte `0.5 … 1.0`
+  (ca. 775 Hz … 20 kHz) ab; Matrix-/CLAP-Modulation bleibt `0 … 1` und kann
+  weiter bis 30 Hz abdunkeln.
 - **Rotary-Knobs:** matter Zylinder, Recess, Kontaktschatten, Pointer
   (`drawRotarySlider` in `KlangLookAndFeel.h`). `polyZeroValue` dimmt den
   Pointer am Neutralwert (z. B. Amp Volume 0 dB; noiseTilt voll offen = 1.0 →
@@ -1100,8 +1110,17 @@ Merkmale festgehalten (Doku-Regel §15).
 - **LFO-Shape-Slider (`LfoCurveSlider`):** breite Nut, drei Shape-Icons (links
   curved down, Mitte linear, rechts curved up) bzw. Pulse-Variante; aktive
   Icons weiß (`primaryWhite`/`textPrimary`), inaktiv `mutedGray`; Handle nur
-  bei aktivem Shape (Sine/Random Smooth blenden das Handle komplett aus);
-  transluzenter Runner dimmt das Icon nur leicht dort, wo er darüberliegt.
+  bei aktivem Shape (Sine/Random Smooth blenden das Handle komplett aus).
+  Inaktive/disabled Shape-Slider liegen auf `surface::panel` (Paper `#EFECE6`);
+  aktive Slider nutzen die Dropdown-/Well-Fläche `surface::controlWell`
+  (Paper beige) mit `segmented::activeBorder`. Der Handle ist eine opake
+  `segmented::activeFill`-Fläche (Paper weiß), die wie ein Sichtglas über dem
+  Beige liegt; die Kurven-Icons werden darüber gezeichnet und bleiben in
+  beiden Zuständen sichtbar.
+- **LFO-Scope:** Trace-Dezimierung auf ca. zwei Punkte pro Pixel, atomarer
+  Ringpuffer für den Audio-/Message-Thread-Zugriff; Free-Poly zeichnet auch
+  ohne gehaltene Note weiter, und das Zeitfenster folgt der effektiven
+  (modulierten) LFO-Rate.
 - **Preset-/Modell-Browser:** weiße Markierungsleiste links (Farbe
   `indicatorInk`), bündig an der linken Menükante, nur am aktuell ausgewählten
   Preset (`isCurrentEntry`), nicht bei Hover und nicht am ausgewählten Ordner;

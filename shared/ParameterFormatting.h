@@ -63,8 +63,9 @@ inline juce::String formatValue(const juce::String& id, float value,
     if (id == "cutoff")
         return withUnit(fixed(value, 0), "Hz");
 
-    // Noise filter cutoff is stored 0..1 (log sweep 30 Hz..20 kHz) and shown
-    // as an open amount: 100 = fully open white noise, 0 = darkest.
+    // Noise filter cutoff is stored 0.5..1 (log sweep ~775 Hz..20 kHz from the
+    // old 50 % point to open) and shown remapped to 0..100 %: the new 0 % is
+    // the old 50 % position, 100 % is fully open.
     if (id == "noiseTilt")
         return fixed(range.convertTo0to1(value) * 100.0f, 0);
 
@@ -184,7 +185,8 @@ inline float parseValue(const juce::String& id, const juce::String& text,
         return clamp(value / 12.0f);
 
     if (id == "noiseTilt")
-        return clamp(value / 100.0f);
+        return clamp(range.convertFrom0to1(
+            juce::jlimit(0.0f, 1.0f, value / 100.0f)));
 
     if (id == "auxOscLevel")
         return clamp(value / 100.0f);

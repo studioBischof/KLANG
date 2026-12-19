@@ -208,7 +208,9 @@ public:
         int window = (int)(period * 3.0);
         window = juce::jlimit(64, lfoMode ? 32000 : 8192, window);
 
-        std::array<float, 32768> data{};
+        // Reuse the member buffer instead of zero-initialising 128 KB on the
+        // message thread for every repaint.
+        auto& data = scopeData;
 
         // Keep enough history for the trigger search, but not more than
         // necessary so the display stays reasonably close to "live".
@@ -315,26 +317,49 @@ public:
             lfoMode ? (plot.getHeight() * 0.45f)
                     : (plot.getHeight() * 0.45f) / juce::jmax(0.05f, peak);
 
-        juce::Path path;
-
         const int available = juce::jlimit(0, sampleSpan + 1, count - trigger);
         const float xStep =
             plot.getWidth() / (float)juce::jmax(1, sampleSpan);
 
-        for (int i = 0; i < available; ++i)
+        // LFO traces can span up to 32,000 samples while the plot is only a
+        // few hundred pixels wide. Plotting one vertex per sample at up to
+        // 120 fps saturates the message thread and starves the audio engine.
+        // Decimate to at most ~2 points per pixel; this keeps the visible
+        // waveform and trigger shape while making paint cost independent of
+        // the LFO period.
+        const int maxPoints =
+            lfoMode ? juce::jmax(64, (int)std::ceil(plot.getWidth()) * 2)
+                    : juce::jmax(1, available);
+        const int step =
+            juce::jmax(1, (available + maxPoints - 1) / maxPoints);
+
+        juce::Path path;
+        path.preallocateSpace((maxPoints + 2) * 3);
+
+        int lastDrawn = -1;
+        const auto addPoint = [&](int sampleOffset)
         {
-            const int index = trigger + i;
-            const float x = plot.getRight() - (float)(available - 1 - i) * xStep;
+            const int index = trigger + sampleOffset;
+            const float x =
+                plot.getRight() - (float)(available - 1 - sampleOffset) * xStep;
             const float y = plot.getCentreY()
                             - juce::jlimit(-peak * 1.2f, peak * 1.2f,
                                            data[(size_t)index])
                                   * displayGain;
 
-            if (i == 0)
+            if (lastDrawn < 0)
                 path.startNewSubPath(x, y);
             else
                 path.lineTo(x, y);
-        }
+
+            lastDrawn = sampleOffset;
+        };
+
+        for (int i = 0; i < available; i += step)
+            addPoint(i);
+
+        if (available > 0 && lastDrawn != available - 1)
+            addPoint(available - 1);
 
         g.setColour(accent);
         g.strokePath(path, juce::PathStrokeType(1.2f));
@@ -451,7 +476,16 @@ private:
     // vblank events stop arriving.
     void repaintScope()
     {
-        pathSwitch.repaint();
+        // pathSwitch only changes when the scope mode changes; repainting it
+        // on every scope frame rebuilds fonts and measures glyphs needlessly.
+        const int mode = scopeModeFor(processor);
+
+        if (mode != lastPathSwitchMode)
+        {
+            lastPathSwitchMode = mode;
+            pathSwitch.repaint();
+        }
+
         repaint();
     }
 
@@ -498,6 +532,8 @@ private:
     juce::String welcomeWord;
     juce::Path welcomeGlyphPath;
     float welcomeGlyphHeight = -1.0f;
+    int lastPathSwitchMode = -1;
+    std::array<float, 32768> scopeData{};
 };
 
 } // namespace polyui

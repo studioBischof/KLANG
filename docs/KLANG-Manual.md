@@ -69,9 +69,9 @@ preset:
 
 ### Settings Sections at a Glance
 
-- **THEME** - Select the active theme slot (`Dark` (V05 standard), `Paper`
+- **THEME** - Select the active theme slot (`Dark` (default), `Paper`
   (Warm Paper), `Terminal`, `Atari`, optionally `Video`). Each slot has its
-  own colour and monitor settings. `Dark` and `Paper` share the V05 look;
+  own colour and monitor settings. `Dark` and `Paper` share the current look;
   `Terminal` and `Atari` keep their classic themes.
 - **TEXT + LINES + FILLS** - **HIGHLIGHT** colour picker (RGB/HEX/HSB) for
   captions, active controls, meters and the KLANG title, plus **HUE /
@@ -183,7 +183,7 @@ lists inside the editor, with scrolling, keyboard navigation and the CRT look
 applied. Right-click context menus (such as in the preset browser) are native
 popups that keep the square editor style.
 
-In the V05 themes (Dark/Paper) the currently selected entry is marked by a
+In the Dark and Paper themes the currently selected entry is marked by a
 white vertical bar flush with the left edge of the menu. The marker is added
 next to the normal row layout and does not indent or shift the entry text; all
 rows keep the same text alignment.
@@ -2269,19 +2269,22 @@ below).
 - **TRIM** is the third option in the clickable title above the noise slider,
   next to **NOISE** and (on Plaits models with an independent AUX output)
   **AUX OSC**: click the title to switch the view to the horizontal TRIM
-  slider, which shows and sets the oscillator input level in dB (`-12 … +12 dB`,
-  `0.1 dB` steps) and marks the model's calibrated `0 dB` reference with a
+  slider, which shows and sets the oscillator input level in dB (`-24 … +24 dB`,
+  `0.1 dB` steps) and marks the common `0 dB` unity reference with a
   centre tick. It is no longer one of the TUNING knobs; the slider is bipolar,
   spans the full width and hides the FILTER knob like AUX OSC does. Each model
-  starts with its calibrated level trim (for example `0 dB` for CSAW, `-8.0 dB`
-  for SUB-, `+6.0 dB` for String (stereo)); switching models loads the
-  calibrated trim of the new model (or the value last set for that model in
-  this session), and manual changes stay within `±12 dB`. It sits in the signal
+  starts with its calibrated level trim (for example `-10.4 dB` for CSAW,
+  `-14.8 dB` for SUB-, `-2.6 dB` for String (stereo)); switching models loads
+  the calibrated trim of the new model (or the value last set for that model in
+  this session), and manual changes stay within `±24 dB`. It sits in the signal
   path after the oscillator, **NOISE** and **AUX OSC** are mixed and before the
   filter, so it changes how hard the filter and its **Drive** stage are driven
   without affecting pitch or cutoff. Double-click resets it to `0 dB`.
 - **Noise** mixes white noise into the signal before the filter, so the
-  filter shapes the noise together with the oscillator.
+  filter shapes the noise together with the oscillator. The slider is linear
+  across `0 … 1` (`0 … 100 %` mix) with `0.001` steps: the first quarter of
+  the travel covers `0 … 0.25`, while the upper ranges step directly toward
+  `1`.
 - **AUX OSC (Plaits):** models whose AUX output is an independent sound
   expose a clickable **AUX OSC | NOISE** title on the noise slider, with
   AUX OSC selected by default. Click the title to switch between
@@ -2304,9 +2307,11 @@ below).
   Swarm blends the sine swarm layer into both stereo channels while the
   spread stays intact.
 - The **FILTER** knob is a lowpass cutoff for that noise (12 dB/oct). `100`
-  is fully open white noise; turning it down logarithmically sweeps the
-  cutoff from 20 kHz down to 30 Hz, making the noise darker and quieter
-  down to low rumble. There is no bright-boost side.
+  is fully open white noise. The knob's `0 … 100` scale remaps the old open
+  half: its new `0` is the old 50 % cutoff point (about 775 Hz), and the full
+  travel sweeps logarithmically from there up to 20 kHz. Matrix modulation
+  can still darken below the new `0` down to 30 Hz. There is no
+  bright-boost side.
 - The controls are modulation-matrix destinations (`Osc/Noise` for the
   NOISE slider, `Osc/Noise Filter` for the FILTER cutoff, and `Osc/Aux OSC`
   for the AUX OSC mix) and, in the CLAP build, per-voice polyphonic host
@@ -2316,11 +2321,13 @@ below).
   adjustable even when Noise is at zero, because a matrix/CLAP modulation of
   Noise Level can still bring noise in.
 
-**Settings worth trying:** for a breathy attack, Noise `5–15 %` with the
-Filter open (`70–100`) and a short amp envelope. For wind and drone textures,
-Noise `30–60 %` with the main filter opened and the noise Filter kept in
+**Settings worth trying:** for a breathy attack, Noise `5-15 %` with the
+Filter open (`80-100`) and a short amp envelope. For wind and drone textures,
+Noise `30-60 %` with the main filter opened and the noise Filter kept in
 slow motion through the matrix (`Osc/Noise Filter`). For a dark rumble under
-the note, keep Noise low and close the noise Filter to around `20–45` so thepitch stays dominant. <a id="filter"></a>
+the note, keep Noise low and turn the noise Filter down toward `0-25` on its
+new scale (matrix modulation can darken further below `0`) so the pitch stays
+dominant. <a id="filter"></a>
 
 ## Filter
 
@@ -2796,14 +2803,19 @@ third for tremolo or rhythmic movement.
   Random Smooth leave it inactive.
 - **Rate** is free in Hz, or **Synced** to host tempo via the division knob.
 - **Free** lets the LFO run continuously, independent of notes and the
-  transport; it ignores Delay and fades. Without Free the LFO restarts with
-  each note.
+  transport; it ignores Delay and fades (including Delay/Fade/FadeOut
+  modulation). Switching Free on while notes are held releases any running
+  delay/fade immediately. Without Free the LFO restarts with each note.
 - **Mono LFO** (off by default = Poly): off means every voice has its own
   LFO restarted at each note-on; on means one shared LFO drives all voices
-  and fades out when the last key is released.
+  and fades out when the last key is released (also via sustain-pedal lift,
+  latch release/kill or all-notes-off). In Mono mode S&H and Random Smooth
+  draw a fresh random value on every note start.
 - **Delay** waits after note-on before the LFO starts, **Fade In** ramps it
   up from zero and **Fade Out** fades it out when a voice or the last key is
-  released. This is how you get vibrato that grows into held notes.
+  released. In Mono mode the controls (and matrix/CLAP modulation of them)
+  drive the shared global LFO. This is how you get vibrato that grows into
+  held notes.
 
 ### Routing
 
@@ -2814,8 +2826,9 @@ third for tremolo or rhythmic movement.
 - Through the matrix: `LFO/LFO1`, `LFO/LFO2` and `LFO/LFO3` are the full-rate
   sources; their `/2` and `/4` copies run slower with the same shape and fades.
 - The LFOs can also be modulated: `LFO/LFO1Rate` / `LFO/LFO2Rate` /
-  `LFO/LFO3Rate` change the rate, and `LFO/LFO1Shape` / `LFO/LFO2Shape` /
-  `LFO/LFO3Shape` bend the curve or rounding.
+  `LFO/LFO3Rate` change the rate, `LFO/LFO1Shape` / `LFO/LFO2Shape` /
+  `LFO/LFO3Shape` bend the curve or rounding, and the Delay/Fade/FadeOut
+  destinations shape their timing (ignored while Free is on).
 
 **Settings worth trying:**
 
@@ -3190,7 +3203,8 @@ line (or clicking the waveform itself) cycles through **PRE / POST / LFO**:
   the easiest way to see what cutoff, resonance, drive and the filter envelope
   are doing.
 - **LFO** shows the currently selected LFO tab (LFO1, LFO2 or LFO3), including its
-  delay and fade shaping.
+  delay and fade shaping. A Free-running Poly LFO keeps drawing without a
+  held note, and the displayed time window follows rate modulation.
 
 In Poly mode the scope follows the most recently triggered voice. Before the
 first note arrives it shows a short greeting once, then stays empty until a
@@ -3545,20 +3559,23 @@ is the authoritative list of CLAP polyphonic parameters.
 
 > **What:** Modulates the FILTER knob next to NOISE (noise lowpass cutoff).
 >
-> **Effect:** Controls a 12 dB/oct lowpass on the added white noise. `1`
-> (`100 %`) is fully open white noise; turning it down sweeps the cutoff
-> logarithmically from 20 kHz down to 30 Hz, making the noise darker and
-> quieter down to a low rumble. There is no bright-boost side.
+> **Effect:** Controls a 12 dB/oct lowpass on the added white noise. `100 %`
+> is fully open white noise; the knob's `0 … 100` display remaps the old open
+> half so the new `0 %` is the old 50 % cutoff point (about 775 Hz). Turning
+> it up sweeps the cutoff logarithmically from there to 20 kHz. There is no
+> bright-boost side.
 >
 > **Use:** Darkening a noise layer from hiss to rumble, shaping breath or wind
 > textures, matching noise colour to note dynamics, and creating evolving
 > darkening sweeps with envelopes or LFOs.
 >
-> **Details:** Shared by both families. The control range is `0 … 1`; the
-> matrix adds a bipolar modulation value to that normalised cutoff position
-> and clamps it to `0 … 1`. In the CLAP build this is also the polyphonic
-> host parameter `noiseTilt` (`0 … 1`, the legacy host parameter ID; display
-> name Noise Filter), including note-addressed per-voice modulation. <a id="osc/detune"></a>
+> **Details:** Shared by both families. The host parameter stores `0.5 … 1.0`
+> (old 50..100 % cutoff) and displays it as `0 … 100 %`; the matrix adds a
+> bipolar modulation value to the cutoff position and clamps it to `0 … 1`, so
+> modulation can still darken below the knob minimum down to 30 Hz. In the
+> CLAP build this is also the polyphonic host parameter `noiseTilt`
+> (`0.5 … 1.0`, the legacy host parameter ID; display name Noise Filter),
+> including note-addressed per-voice modulation. <a id="osc/detune"></a>
 
 ---
 
@@ -3910,18 +3927,19 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > **What:** Modulates the LFO 1 rate.
 >
 > **Effect:** Moves the LFO 1 rate in its normalized parameter range. In free
-> mode this changes the cycle frequency continuously; in synced mode it shifts
-> the effective rate/division timing according to the LFO implementation.
+> mode this changes the cycle frequency continuously; in synced mode the same
+> mapping applies to the effective synced rate/division timing.
 >
 > **Use:** Accelerating or slowing modulation, envelope-controlled vibrato/filter
 > movement, and rate modulation from a second LFO.
 >
 > **Details:** Host parameter `LFO Rate` spans `0.01 … 50 Hz` with a skewed
 > response centred near `1 Hz`. The modulation maps through that full range:
-> `+100 %` reaches `50 Hz`, `−100 %` the `0.01 Hz` minimum, `0 %` leaves the
-> knob value; with tempo sync on, the same offsets scale the synced rate
-> within those bounds. In mono mode the LFO rate is global; in poly mode it
-> follows the voice. See [LFOs](#LFOs). <a id="lfo/lfo2rate"></a>
+> `+100 %` reaches `50 Hz`, `−100 %` the `0.01 Hz` minimum and `0 %` leaves
+> the current rate unchanged (the knob value in free mode, the synced rate
+> with tempo sync on). In mono mode the LFO rate is global; in poly mode it
+> follows the voice, and a global/mono LFO falls back to its base rate when no
+> voice is active. See [LFOs](#LFOs). <a id="lfo/lfo2rate"></a>
 
 ---
 
@@ -3985,7 +4003,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 >
 > **Details:** Matrix destination `LFO/LFO1Delay`; CLAP polyphonic target
 > `lfoDelay`; host parameter `LFO Delay` (`0 … 7.5 s`). Per-voice delay is
-> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo1fade"></a>
+> applied at note-on; matrix modulation shifts the remaining delay (in mono
+> mode the shared global delay). Free mode ignores the delay and its modulation. <a id="lfo/lfo1fade"></a>
 
 ---
 
@@ -3995,7 +4014,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 >
 > **Effect:** After the optional delay, the LFO 1 output fades in linearly from
 > zero to full depth over this time. In polyphonic mode the fade is calculated
-> per voice; in mono mode it is global.
+> per voice; in mono mode it is global. Matrix/CLAP modulation follows the same
+> mono/global rule; Free mode ignores the fade.
 >
 > **Use:** Soft modulation entries that grow over a note, gradual vibrato or
 > filter opening, and per-note fade times controlled by velocity or CLAP
@@ -4012,7 +4032,9 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 >
 > **Effect:** Controls how quickly the LFO 1 output fades back toward zero when
 > the voice/release fade-out is triggered. In polyphonic mode it is evaluated
-> per voice; in mono mode it is global.
+> per voice; in mono mode it is global. In mono mode modulation affects the
+> global fade-out, which also triggers on sustain-pedal lift, latch
+> release/kill, all-notes-off and CLAP note release; Free ignores it.
 >
 > **Use:** Smoothing the end of modulation, thinning out LFO movement as a note
 > decays, and avoiding abrupt modulation changes on release.
@@ -4034,7 +4056,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 >
 > **Details:** Matrix destination `LFO/LFO2Delay`; CLAP polyphonic target
 > `lfo2Delay`; host parameter `LFO2 Delay` (`0 … 7.5 s`). Per-voice delay is
-> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo2fade"></a>
+> applied at note-on; matrix modulation shifts the remaining delay (in mono
+> mode the shared global delay). Free mode ignores the delay and its modulation. <a id="lfo/lfo2fade"></a>
 
 ---
 
@@ -4043,7 +4066,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > **What:** Sets the fade-in time of LFO 2 (`0 … 7.5 s`).
 >
 > **Effect:** Controls how gradually LFO 2 reaches full output after its
-> delay/departure. Polyphonic per voice; global in mono mode.
+> delay/departure. Polyphonic per voice; global in mono mode. Modulation
+> follows the global LFO in mono mode; Free ignores the fade.
 >
 > **Use:** Slowly emerging second-layer modulation, e.g. delayed timbre or pan
 > movement.
@@ -4058,7 +4082,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > **What:** Sets the fade-out time of LFO 2 (`0 … 7.5 s`).
 >
 > **Effect:** Controls how quickly LFO 2 fades toward zero when its fade-out
-> path is triggered. Polyphonic per voice; global in mono mode.
+> path is triggered. Polyphonic per voice; global in mono mode. Modulation
+> follows the global LFO in mono mode; Free ignores it.
 >
 > **Use:** Smoothly reducing secondary modulation over a note/release, avoiding
 > abrupt LFO cutoffs.
@@ -4107,7 +4132,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 >
 > **Details:** Matrix destination `LFO/LFO3Delay`; CLAP polyphonic target
 > `lfo3Delay`; host parameter `LFO3 Delay` (`0 … 7.5 s`). Per-voice delay is
-> applied at note-on; matrix modulation shifts the remaining delay. <a id="lfo/lfo3fade"></a>
+> applied at note-on; matrix modulation shifts the remaining delay (in mono
+> mode the shared global delay). Free mode ignores the delay and its modulation. <a id="lfo/lfo3fade"></a>
 
 ---
 
@@ -4116,7 +4142,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > **What:** Sets the fade-in time of LFO 3 (`0 … 7.5 s`).
 >
 > **Effect:** Controls how gradually LFO 3 reaches full output after its
-> delay/departure. Polyphonic per voice; global in mono mode.
+> delay/departure. Polyphonic per voice; global in mono mode. Modulation
+> follows the global LFO in mono mode; Free ignores the fade.
 >
 > **Use:** Slowly emerging third-layer modulation, e.g. delayed timbre or pan
 > movement.
@@ -4131,7 +4158,8 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > **What:** Sets the fade-out time of LFO 3 (`0 … 7.5 s`).
 >
 > **Effect:** Controls how quickly LFO 3 fades toward zero when its fade-out
-> path is triggered. Polyphonic per voice; global in mono mode.
+> path is triggered. Polyphonic per voice; global in mono mode. Modulation
+> follows the global LFO in mono mode; Free ignores it.
 >
 > **Use:** Smoothly reducing third-layer modulation over a note/release,
 > avoiding abrupt LFO cutoffs.

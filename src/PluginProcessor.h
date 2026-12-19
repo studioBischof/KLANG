@@ -903,9 +903,11 @@ private:
         bool sampleHoldLfo = false;
         bool smoothRandomLfo = false;
         bool lfoMono = false;
+        bool lfoFree = false;
         float lfoFade = 0.0f;
         float lfoFadeOut = 0.0f;
         float lfoOutInc = 1.0f;
+        float lfoBaseExponent = 1.0f;
 
         int lfo2Shape = 0;
         float lfo2Curve = 0.0f;
@@ -915,9 +917,11 @@ private:
         bool sampleHoldLfo2 = false;
         bool smoothRandomLfo2 = false;
         bool lfo2Mono = false;
+        bool lfo2Free = false;
         float lfo2Fade = 0.0f;
         float lfo2FadeOut = 0.0f;
         float lfo2OutInc = 1.0f;
+        float lfo2BaseExponent = 1.0f;
 
         int lfo3Shape = 0;
         float lfo3Curve = 0.0f;
@@ -927,9 +931,11 @@ private:
         bool sampleHoldLfo3 = false;
         bool smoothRandomLfo3 = false;
         bool lfo3Mono = false;
+        bool lfo3Free = false;
         float lfo3Fade = 0.0f;
         float lfo3FadeOut = 0.0f;
         float lfo3OutInc = 1.0f;
+        float lfo3BaseExponent = 1.0f;
 
         float sampleRate = 48000.0f;
         bool modUsesLfo1 = false;
@@ -1110,6 +1116,10 @@ private:
     bool globalLfoFadingOut = false;
     float globalLfoRateScale = 1.0f;
     float globalLfoRoundMod = 0.0f;
+    float globalLfoDelayMod = 0.0f;
+    float globalLfoFadeMod = 0.0f;
+    float globalLfoFadeOutMod = 0.0f;
+    float lastGlobalLfoDelayMod = 0.0f;
 
     double globalLfo2Phase = 0.0;
     float globalLfo2Random = 0.0f;
@@ -1121,6 +1131,10 @@ private:
     bool globalLfo2FadingOut = false;
     float globalLfo2RateScale = 1.0f;
     float globalLfo2RoundMod = 0.0f;
+    float globalLfo2DelayMod = 0.0f;
+    float globalLfo2FadeMod = 0.0f;
+    float globalLfo2FadeOutMod = 0.0f;
+    float lastGlobalLfo2DelayMod = 0.0f;
 
     double globalLfo3Phase = 0.0;
     float globalLfo3Random = 0.0f;
@@ -1132,6 +1146,10 @@ private:
     bool globalLfo3FadingOut = false;
     float globalLfo3RateScale = 1.0f;
     float globalLfo3RoundMod = 0.0f;
+    float globalLfo3DelayMod = 0.0f;
+    float globalLfo3FadeMod = 0.0f;
+    float globalLfo3FadeOutMod = 0.0f;
+    float lastGlobalLfo3DelayMod = 0.0f;
 
     DividedLfoState globalLfoDiv2;
     DividedLfoState globalLfoDiv4;
@@ -1163,7 +1181,9 @@ private:
 
     static constexpr int kScopeBufferSize = 32768;
     std::atomic<juce::uint32> noteOnCount{0};
-    std::array<float, kScopeBufferSize> scopeBuffer{};
+    // Atomic so the message thread can read the ring without locking the audio
+    // thread; ordering is provided by the release/acquire write position.
+    std::array<std::atomic<float>, kScopeBufferSize> scopeBuffer;
     std::atomic<int> scopeWritePos{0};
     // Number of samples written since the last source switch. The scope must
     // not show data from a different source (or from before the switch).
@@ -1214,6 +1234,7 @@ private:
     void stopNote(int midiNote);
     void releaseVoicesForNote(int midiNote, int32_t clapNoteId = -1);
     void releaseSustainedNotes();
+    void maybeTriggerGlobalLfoFadeOut();
     void startVoiceNow(Voice& v, int midiNote, float velocity, bool fadeIn = false,
                        int fillSamples = 0, float unisonPos = 0.0f,
                        int glideFromNote = -1, float unisonGain = 1.0f,
@@ -1434,7 +1455,7 @@ private:
     void pushScopeSample(float value)
     {
         const int pos = scopeWritePos.load(std::memory_order_relaxed);
-        scopeBuffer[(size_t)pos] = value;
+        scopeBuffer[(size_t)pos].store(value, std::memory_order_relaxed);
         scopeWritePos.store((pos + 1) % kScopeBufferSize,
                             std::memory_order_release);
 

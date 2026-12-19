@@ -95,8 +95,8 @@ data is never overwritten.
   Explorer** and **Delete** (with confirmation, into the system trash).
   **Save As** selects the target folder above the name and can create new
   folders; **Open Folder** in Settings opens the user folder `Documents/KLANG`.
-- Themes: **Dark** (default, V05 "Matte Hardware / Sony Esprit"), **Paper**
-  (Warm Paper colour variant with the same V05 rules), **Terminal** and
+- Themes: **Dark** (default, "Matte Hardware / Sony Esprit"), **Paper**
+  (Warm Paper colour variant with the same design rules), **Terminal** and
   **Atari**; experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`.
   Per-theme highlight/background colours via an HSB picker (including a
   **FOLLOW TEXT STYLING** switch); **Load Theme / Save Theme** exchange
@@ -191,7 +191,7 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 - `docs/development-de.md` — development notes
 - `docs/video-theme.md` — experimental video theme
 - `docs/font-option.md` — optional custom UI font
-- `docs/design-system.md` - current V05 Dark/Warm Paper design rules, layout, controls and legacy theme notes
+- `docs/design-system.md` - current Dark/Warm Paper design rules, layout, controls and legacy theme notes
 - `docs/ui/crt-monitor.md` - CRT monitor effect (GPU postprocess, CPU fallback)
 - `docs/Clap+Mod-Matrix-Desitinations.md` - English reference for all modulation-matrix destinations
 - `docs/KLANG-Manual.md` - combined manual: all Braids/Plaits oscillator modes, CLAP polyphonic parameters, filter classes, master FX chain and modulation-matrix destinations

@@ -205,44 +205,45 @@ constexpr std::array<float, count> kModelTrimDb = {
     // ZHPF, VOSM, VOWL, VFOF, HARM, FM, FBFM, WTFM, PLUK, BOWD, BLOW, FLUT,
     // BELL, DRUM, KICK, CYMB, SNAR, WTBL, WMAP, WLIN, WTx4, NOIS, TWNQ,
     // CLKN, CLOU, PRTC, QPSK, SAM1, SAM2.
-    // Measured with tools/osc_level_check.cpp (3 s per render, pitch 60,
-    // 0.25/0.5/0.75 macro grid, periodic retrigger for PLUK..SNAR and
-    // SAM1/SAM2; Braids family median RMS@0.5 = -8.21 dBFS). Positive values
-    // lift quiet models, negative values attenuate hot models or restore at
-    // least 1 dB peak headroom. Models that are both quiet and peak-limited
-    // stay near 0 dB or are only trimmed for headroom.
+    // Calibrated against the Init preset's chord response (master FX chain
+    // bypassed) together with the raw oscillator level grid:
+    // - Init chord test: 3-note sustained chord / 4-chord progression RMS and
+    //   peak measured with oscTrim applied before the filter; every model is
+    //   capped at <= -18 dBFS chord RMS and <= -6 dBFS peak.
+    // - Raw grid level safety: tools/osc_level_check.cpp (pitch 60,
+    //   0.25/0.5/0.75 macro grid) caps median RMS at <= -14 dBFS and peak at
+    //   <= -4 dBFS. This keeps percussive and Init-macro-quiet models from
+    //   being falsely boosted because the Init settings suppress them.
+    // Positive values lift quiet models; negative values attenuate hot
+    // models. Values are in dB; the oscTrim control spans -24 .. +24 dB.
     // CSAW .. //x3
-    0.0f, -7.0f, 0.0f, -1.0f, -1.0f, -8.0f, -0.5f, 0.0f, 0.0f, -3.5f,
+    -10.4f, -13.0f, -11.2f, -13.6f, -14.4f, -14.8f, -13.1f, -14.1f, -8.9f, -11.0f,
     // -_x3 .. ZBPF
-    -8.0f, -3.5f, -5.0f, 5.0f, -1.0f, -3.5f, 0.0f, -1.0f, -0.5f, -1.0f,
+    -15.6f, -11.2f, -13.0f, -4.1f, -7.9f, -11.3f, -11.2f, -19.4f, -17.0f, -13.9f,
     // ZHPF .. BOWD
-    -1.0f, 0.0f, -0.5f, 5.0f, -0.5f, -5.0f, -5.0f, -4.5f, -1.0f, -0.5f,
+    -10.7f, -20.9f, -10.2f, -2.5f, -14.2f, -14.7f, -14.7f, -14.7f, -4.0f, -3.2f,
     // BLOW .. WTx4
-    3.5f, -0.5f, 2.5f, 0.5f, -1.0f, 0.0f, -1.0f, -1.0f, -3.5f, -1.0f,
+    -2.9f, -8.9f, -3.0f, -2.7f, -4.0f, -2.8f, -4.0f, -8.6f, -14.6f, -10.2f,
     // NOIS .. SAM2
-    0.0f, 1.5f, -1.0f, -3.5f, -1.0f, -1.0f, -5.0f, -0.5f, -0.5f,
+    -4.8f, -2.4f, -5.7f, -9.5f, -5.6f, -3.7f, -14.6f, -11.2f, -6.0f,
 
     // Plaits 49..107: Classic VA, Waveshaping, 2-Op FM, Formant, Harmonic,
     // Wavetable, Chords, Speech, Swarm, Noise, Particle, String, Modal,
     // Bass Drum, Snare, Hi-Hat, VA + VCF, Phase Distortion, 6-Op FM A/B/C,
     // Wave Terrain, String Machine, Chiptune, Palette engines (Rubato Labs,
     // community), appended String (stereo).
-    // Measured with tools/osc_level_check.cpp. The Braids family sits around
-    // -7 dBFS RMS; these trims bring the Plaits models towards a common base
-    // level so the filter/amp drive does not have to compensate. Positive
-    // values lift quiet models, negative values attenuate overly loud ones;
-    // values are capped so measured peaks stay at least 1 dB below full scale.
+    // Same combined Init-chord + raw-grid calibration as Braids above.
     // Classic VA / Waveshaping / 2-Op FM
-    0.5f, 0.4f, 0.0f,
+    -5.0f, -9.3f, -10.2f,
     // Formant / Harmonic / Wavetable / Chords / Speech
-    3.1f, 1.9f, 4.8f, 2.0f, 3.9f,
+    -4.0f, -8.4f, -6.1f, -10.3f, -4.2f,
     // Swarm / Noise / Particle
-    0.0f, 0.0f, 0.6f,
+    -4.8f, -4.0f, -4.6f,
     // String / Modal / Bass Drum / Snare / Hi-Hat
-    6.0f, 1.0f, 5.2f, 0.0f, 3.0f,
+    -6.3f, -5.0f, -7.2f, -4.0f, -7.0f,
     // Plaits v1.2: VA + VCF / Phase Distortion / 6-Op FM A,B,C /
     // Wave Terrain / String Machine / Chiptune
-    -2.5f, -5.5f, -5.5f, 0.0f, -0.5f, -3.0f, 8.5f, -5.0f,
+    -5.1f, -11.8f, -13.6f, -2.9f, -4.4f, -14.4f, -4.5f, -10.7f,
     // Plaits Palette engines (Rubato Labs, community):
     // Natural Speech, Glisson, GENDY, Scanned, Pulsar, Loopback, Lockstep,
     // Tapfield, Phase Weave, Sideband Bank, Undertow, Reed Pipe,
@@ -251,16 +252,10 @@ constexpr std::array<float, count> kModelTrimDb = {
     // Scale Stack, Wavetable Diatonic Chord, Wavetable Scale Stack,
     // Analog Clap, Analog Percussion, Freshets Formant, Acid,
     // BubbleTime, ZxPhase48k, ZxPulse48k, Supersaw Chords, String (stereo).
-    4.5f, 5.0f, -1.0f, 2.0f, 0.0f, 6.5f, 4.5f, 4.5f, 7.0f, 2.0f,
-    2.5f, 3.0f, 5.0f, 3.0f, -3.0f, 0.5f, 2.0f, 9.5f, 2.0f, 2.0f,
-    2.0f, -0.5f, 0.5f, 1.0f, -1.0f, -1.0f, 2.0f, 2.0f, -3.0f, 3.0f,
-    5.0f, 2.0f, 2.0f, 5.0f,
-    // String (stereo): differs from String because the stereo engine spreads
-    // the three strings across L/R; calibrated on the stereo path
-    // (renderBlockStereo) with tools/osc_level_check.cpp. The trim sits
-    // 1.5 dB above the measured peak-safe value on purpose: the model stays
-    // peak-limited but should not feel quiet next to the others.
-    6.0f
+    -3.8f, -8.6f, -8.5f, -6.0f, -2.5f, -7.4f, -5.2f, -6.4f, -5.3f, -8.1f,
+    -7.6f, -5.0f, -4.3f, -7.3f, -9.0f, -3.3f, -2.7f, -4.3f, -6.0f, -5.6f,
+    -6.0f, -3.9f, -2.9f, -2.1f, -4.0f, -4.0f, -6.0f, -5.5f, -4.0f, -4.9f,
+    -4.7f, -6.0f, -6.0f, -3.2f, -2.6f
 };
 
 } // namespace

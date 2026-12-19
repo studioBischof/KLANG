@@ -13,6 +13,55 @@
 - **OSC model dropdown section headings:** group headings use the new
   `popupSection` typography token (16 pt bold, uppercase, tracked) — the same
   size as the model titles themselves.
+- **LFO scope CPU/crackle fix:** the scope trace is now decimated to at most
+  about two points per horizontal pixel in LFO mode, the scratch buffer is a
+  reused member instead of a 128 KB stack zero-init per repaint, and the
+  PRE/POST/LFO labels only repaint when the mode changes. This removes the
+  message-thread saturation (and resulting audio dropouts) when the scope
+  displays slow LFO waveforms; the fix applies to all themes.
+- **Model level calibration:** default `oscTrim` values for all 108 Braids and
+  Plaits models were recalibrated from the Init preset chord test (master FX
+  chain bypassed, sustained 3-note chord + 4-chord progression) combined with
+  the raw oscillator level grid. New caps: Init chord RMS `-18 dBFS`, Init
+  chord peak `-6 dBFS`, raw grid median RMS `-14 dBFS`, raw grid peak
+  `-4 dBFS`. Percussive and Init-macro-quiet models were verified with the raw
+  grid/neutral-filter tests so they are not falsely boosted. `oscTrim` range is
+  now `±24 dB` (defaults stay within `-20.9 … -1.0 dB`).
+- **Paper theme LFO shape slider:** inactive/disabled shape sliders now blend
+  into the panel background (`surface::panel`, `#EFECE6`); active sliders use
+  the recessed dropdown/control-well fill (`surface::controlWell`, beige in
+  Paper). The handle is an opaque active fill (white in Paper) drawn beneath
+  the icons, so it acts like a glass over the beige while the curve icons
+  remain visible through it.
+- **Noise slider scaling:** `noiseLevel` uses the linear middle ground
+  between the old square-root mapping and the temporary quadratic mapping:
+  the first quarter of the slider travel covers `0 … 0.25` (`0 … 25 %` mix),
+  giving finer low-end control than before without compressing the first
+  quarter too much. Stored preset values stay unchanged.
+- **Noise filter scaling:** the `FILTER` knob next to the noise slider shows
+  `0 … 100 %`, but its new `0 %` is the old 50 % cutoff point (about 775 Hz):
+  the stored `noiseTilt` range is the old open half `0.5 … 1.0` (20 kHz at
+  `100 %`) and the full knob travel maps that span onto the display. Matrix/CLAP
+  modulation still clamps to `0 … 1` and can darken below the knob minimum to
+  30 Hz; older preset values below 0.5 clamp to the new `0 %`.
+- **Envelope curve icon contrast:** all envelope curve icons (Attack,
+  Decay and Release) now use the same slightly dimmed accent (`accent`
+  darkened 30 %) so they read at equal brightness across every ADSR row.
+- **Dark theme naming:** the new dark theme is called simply **Dark** (no
+  “V05” prefix) in the editor, manual, README, design docs and landing-page
+  caption; internal code/token identifiers keep their historical `V05` names.
+- **LFO fixes:** Free mode now fully ignores Delay/Fade/FadeOut including
+  matrix/CLAP modulation and no longer freezes when `LFO/LFOxDelay` is
+  modulated; mono S&H/Smooth-Random LFOs reseed on every note start; global
+  mono LFO Delay/Fade/FadeOut modulation is applied; global mono fade-out
+  also triggers on sustain-pedal release, latch release/kill, all-notes-off
+  and CLAP note-off with note id; synced LFO rate modulation now reaches the
+  50 Hz / 0.01 Hz endpoints and 0 % keeps the synced rate; stale global LFO
+  modulation resets once no voice is active; the scope ring buffer is
+  thread-safe without locking the audio thread; free poly LFO scopes keep
+  running without a held note and the LFO scope window follows the effective
+  modulated rate. Also fixed the MIDI all-notes-off/all-sound-off branch
+  being shadowed by the generic controller handler.
 
 ## 1.6.2 - 2026-12-19
 

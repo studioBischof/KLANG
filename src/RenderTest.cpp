@@ -2221,13 +2221,15 @@ int main(int argc, char** argv)
             return file;
         };
 
-        // (a) Fresh state: CSAW with trim 0.0.
+        // (a) Fresh state: CSAW with its calibrated trim.
         auto p = std::make_unique<MacroSixAudioProcessor>();
         p->apvts.state.removeProperty("uiLastBraidsModel", nullptr);
         p->apvts.state.removeProperty("uiLastPlaitsModel", nullptr);
         auto editor =
             std::unique_ptr<juce::AudioProcessorEditor>(p->createEditor());
-        check("fresh_csaw", shapeValue(*p) == 0 && approx(trimValue(*p), 0.0f));
+        check("fresh_csaw",
+              shapeValue(*p) == 0
+                  && approx(trimValue(*p), modelcatalog::modelTrimDb(0)));
 
         auto feenstaub = findPreset("presets/Plaits/Feenstaub.xml");
         auto* macro = dynamic_cast<MacroSixEditor*>(editor.get());
@@ -2308,7 +2310,7 @@ int main(int argc, char** argv)
 
         std::vector<std::function<void()>> steps;
 
-        // (b) Acid (global 102) picks up its calibrated trim (3.0 dB).
+        // (b) Acid (global 102) picks up its calibrated trim.
         steps.push_back([&] { setParam(*p, "shape", 102.0f); });
         steps.push_back([&]
         {
@@ -2322,7 +2324,8 @@ int main(int argc, char** argv)
         steps.push_back([&]
         {
             check("string_stereo_calibration",
-                  shapeValue(*p) == 107 && approx(trimValue(*p), 6.0f));
+                  shapeValue(*p) == 107
+                      && approx(trimValue(*p), modelcatalog::modelTrimDb(107)));
             setParam(*p, "shape", 102.0f);
         });
         steps.push_back([&]
@@ -2333,7 +2336,8 @@ int main(int argc, char** argv)
         steps.push_back([&]
         {
             check("sam1_calibration",
-                  shapeValue(*p) == 47 && approx(trimValue(*p), -0.5f));
+                  shapeValue(*p) == 47
+                      && approx(trimValue(*p), modelcatalog::modelTrimDb(47)));
 
             // (d) Feenstaub has no oscTrim: Harmonic (53) gets its calibration.
             macro->loadPresetFromFile(feenstaub);
@@ -2359,7 +2363,8 @@ int main(int argc, char** argv)
         steps.push_back([&] { setParam(*p, "shape", 102.0f); });
         steps.push_back([&]
         {
-            check("preset_memory_overwritten", approx(trimValue(*p), 3.0f));
+            check("preset_memory_overwritten",
+                  approx(trimValue(*p), modelcatalog::modelTrimDb(102)));
 
             // Preset saver writes the absolute trim value of the knob.
             setParam(*p, "oscTrim", 5.5f);
@@ -2988,6 +2993,862 @@ int main(int argc, char** argv)
                   << " freePolyPanCorrelation=" << freeCorrelation
                   << " triggeredPolyPanCorrelation=" << triggeredCorrelation
                   << " result=" << (ok ? "ok" : "bad") << "\n";
+        return ok ? 0 : 1;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--check-noise-params")
+    {
+        auto approx = [](float a, float b)
+        {
+            return std::abs(a - b) < 0.002f;
+        };
+        auto p = std::make_unique<MacroSixAudioProcessor>();
+        auto* noiseLevel = p->apvts.getParameter("noiseLevel");
+        auto* noiseTilt = p->apvts.getParameter("noiseTilt");
+        bool ok = noiseLevel != nullptr && noiseTilt != nullptr;
+        float levelQuarter = 0.0f, tiltMin = 0.0f, tiltMid = 0.0f, tiltMax = 0.0f;
+        float tiltFrom50 = 0.0f, levelFromText = 0.0f;
+        juce::String tiltMinText, tiltMidText, tiltMaxText;
+
+        if (ok)
+        {
+            const auto lr = noiseLevel->getNormalisableRange();
+            const auto tr = noiseTilt->getNormalisableRange();
+            ok = approx(lr.start, 0.0f) && approx(lr.end, 1.0f)
+                 && approx(lr.skew, 1.0f)
+                 && approx(tr.start, 0.5f) && approx(tr.end, 1.0f)
+                 && approx(tr.skew, 1.0f);
+            levelQuarter = noiseLevel->convertFrom0to1(0.25f);
+            tiltMin = noiseTilt->convertFrom0to1(0.0f);
+            tiltMid = noiseTilt->convertFrom0to1(0.5f);
+            tiltMax = noiseTilt->convertFrom0to1(1.0f);
+            tiltMinText = noiseTilt->getText(0.0f, 0);
+            tiltMidText = noiseTilt->getText(0.5f, 0);
+            tiltMaxText = noiseTilt->getText(1.0f, 0);
+            tiltFrom50 = noiseTilt->getValueForText("50");
+            levelFromText = noiseLevel->getValueForText("0.25");
+            ok = ok && approx(levelQuarter, 0.25f)
+                 && approx(tiltMin, 0.5f) && approx(tiltMid, 0.75f)
+                 && approx(tiltMax, 1.0f)
+                 && tiltMinText == "0" && tiltMidText == "50"
+                 && tiltMaxText == "100"
+                 && approx(tiltFrom50, 0.5f) && approx(levelFromText, 0.25f);
+        }
+
+        std::cout << "noiseLevelQuarter=" << levelQuarter
+                  << " noiseTiltMinMidMax=" << tiltMin << "/" << tiltMid
+                  << "/" << tiltMax
+                  << " tiltText=" << tiltMinText << "/" << tiltMidText
+                  << "/" << tiltMaxText
+                  << " tiltFrom50=" << tiltFrom50
+                  << " levelFrom025=" << levelFromText
+                  << " result=" << (ok ? "ok" : "bad") << "\n";
+        return ok ? 0 : 1;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--check-lfo-fixes")
+    {
+        auto set = [](MacroSixAudioProcessor& p, const char* id, float value)
+        {
+            if (auto* param = p.apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+
+        auto choiceIndex = [](MacroSixAudioProcessor& p, const char* id,
+                              const char* label) -> float
+        {
+            if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+                    p.apvts.getParameter(id)))
+            {
+                const auto strings = choice->getAllValueStrings();
+
+                for (int i = 0; i < strings.size(); ++i)
+                    if (strings[i] == juce::String(label))
+                        return (float)i;
+            }
+
+            return -1.0f;
+        };
+
+        auto build = [&](auto&& configure)
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            set(*p, "shape", 0.0f);
+            set(*p, "timbre", 0.0f);
+            set(*p, "color", 0.0f);
+            set(*p, "morph", 0.0f);
+            set(*p, "cutoff", 12000.0f);
+            set(*p, "resonance", 0.0f);
+            set(*p, "drive", 0.0f);
+            set(*p, "filterEnvAmount", 0.0f);
+            set(*p, "velocityToCutoff", 0.0f);
+            set(*p, "velocityToAmp", 0.0f);
+            set(*p, "keytrack", 0.0f);
+            set(*p, "noiseLevel", 0.0f);
+            set(*p, "ampAttack", 0.001f);
+            set(*p, "ampDecay", 0.1f);
+            set(*p, "ampSustain", 100.0f);
+            set(*p, "ampRelease", 0.02f);
+            set(*p, "masterFxEnabled", 0.0f);
+            set(*p, "voiceCount", 1.0f);
+            set(*p, "unison", 1.0f);
+            set(*p, "spread", 0.0f);
+            set(*p, "detune", 0.0f);
+            set(*p, "oscTrigger", 1.0f);
+            set(*p, "latch", 0.0f);
+            set(*p, "latchKill", 0.0f);
+            set(*p, "scopeLfo", 0.0f);
+            set(*p, "scopePost", 0.0f);
+
+            const char* lfoBases[3] = { "lfo", "lfo2", "lfo3" };
+
+            for (auto* base : lfoBases)
+            {
+                const juce::String prefix(base);
+                set(*p, (prefix + "Shape").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Curve").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Round").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Rate").toRawUTF8(), 1.0f);
+                set(*p, (prefix + "Sync").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Free").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Mode").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Delay").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Fade").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "FadeOut").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Amount").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "ToAmp").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Division").toRawUTF8(), 9.0f);
+            }
+
+            for (int m = 1; m <= 10; ++m)
+            {
+                const juce::String prefix =
+                    juce::String("mod") + juce::String(m);
+                set(*p, (prefix + "Source").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Dest").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Amount").toRawUTF8(), 0.0f);
+                set(*p, (prefix + "Enabled").toRawUTF8(), 0.0f);
+            }
+
+            p->setScopeLfoIndex(1);
+            configure(*p);
+            p->setPlayConfigDetails(0, 2, 48000.0, 256);
+            p->prepareToPlay(48000.0, 256);
+            return p;
+        };
+
+        auto renderNote = [](MacroSixAudioProcessor& p, int blocks, int note)
+        {
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            std::vector<float> out;
+            out.reserve((size_t)blocks * 256);
+
+            for (int b = 0; b < blocks; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(
+                        juce::MidiMessage::noteOn(1, note, (juce::uint8)100),
+                        0);
+
+                buffer.clear();
+                p.processBlock(buffer, midi);
+                const float* data = buffer.getReadPointer(0);
+                out.insert(out.end(), data, data + 256);
+            }
+
+            return out;
+        };
+
+        auto rmsOf = [](const std::vector<float>& v)
+        {
+            if (v.empty())
+                return 0.0;
+
+            double sum = 0.0;
+
+            for (float x : v)
+                sum += (double)x * (double)x;
+
+            return std::sqrt(sum / (double)v.size());
+        };
+
+        auto waveDiff = [](const std::vector<float>& a,
+                           const std::vector<float>& b)
+        {
+            if (a.size() != b.size() || a.empty())
+                return 1.0;
+
+            double sum = 0.0;
+
+            for (size_t i = 0; i < a.size(); ++i)
+            {
+                const double d = (double)a[i] - (double)b[i];
+                sum += d * d;
+            }
+
+            return std::sqrt(sum / (double)a.size());
+        };
+
+        auto readScope = [](MacroSixAudioProcessor& p, int maxSamples)
+        {
+            std::vector<float> v((size_t)maxSamples);
+            const int n = p.readScopeSamples(v.data(), maxSamples);
+            v.resize((size_t)juce::jmax(0, n));
+            return v;
+        };
+
+        auto maxAbsTail = [](const std::vector<float>& v, int tail)
+        {
+            float result = 0.0f;
+            const int start =
+                juce::jmax(0, (int)v.size() - juce::jmax(0, tail));
+
+            for (int i = start; i < (int)v.size(); ++i)
+                result = juce::jmax(result, std::abs(v[i]));
+
+            return result;
+        };
+
+        auto scopeRange = [](const std::vector<float>& v)
+        {
+            if (v.empty())
+                return 0.0f;
+
+            float lo = v.front();
+            float hi = v.front();
+
+            for (float x : v)
+            {
+                lo = juce::jmin(lo, x);
+                hi = juce::jmax(hi, x);
+            }
+
+            return hi - lo;
+        };
+
+        // 1) Free ignores Delay/Fade/FadeOut matrix modulation.
+        auto freeBase = build([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "lfoFree", 1.0f);
+            set(p, "lfoMode", 0.0f);
+            set(p, "lfoShape", 0.0f);
+            set(p, "lfoRate", 2.0f);
+            set(p, "mod1Source", choiceIndex(p, "mod1Source", "LFO/LFO1"));
+            set(p, "mod1Dest", choiceIndex(p, "mod1Dest", "Amp/Pan"));
+            set(p, "mod1Amount", 100.0f);
+            set(p, "mod1Enabled", 1.0f);
+        });
+        auto freeMod = build([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "lfoFree", 1.0f);
+            set(p, "lfoMode", 0.0f);
+            set(p, "lfoShape", 0.0f);
+            set(p, "lfoRate", 2.0f);
+            set(p, "mod1Source", choiceIndex(p, "mod1Source", "LFO/LFO1"));
+            set(p, "mod1Dest", choiceIndex(p, "mod1Dest", "Amp/Pan"));
+            set(p, "mod1Amount", 100.0f);
+            set(p, "mod1Enabled", 1.0f);
+            set(p, "mod2Source", choiceIndex(p, "mod2Source", "Ctrl/+1"));
+            set(p, "mod2Dest", choiceIndex(p, "mod2Dest", "LFO/LFO1Delay"));
+            set(p, "mod2Amount", 50.0f);
+            set(p, "mod2Enabled", 1.0f);
+            set(p, "mod3Source", choiceIndex(p, "mod3Source", "Ctrl/+1"));
+            set(p, "mod3Dest", choiceIndex(p, "mod3Dest", "LFO/LFO1Fade"));
+            set(p, "mod3Amount", 50.0f);
+            set(p, "mod3Enabled", 1.0f);
+            set(p, "mod4Source", choiceIndex(p, "mod4Source", "Ctrl/+1"));
+            set(p, "mod4Dest", choiceIndex(p, "mod4Dest", "LFO/LFO1FadeOut"));
+            set(p, "mod4Amount", 50.0f);
+            set(p, "mod4Enabled", 1.0f);
+        });
+        const auto freeBaseAudio = renderNote(*freeBase, 40, 60);
+        const auto freeModAudio = renderNote(*freeMod, 40, 60);
+        const float freeModDiff = waveDiff(freeBaseAudio, freeModAudio);
+        const bool freeModOk =
+            rmsOf(freeBaseAudio) > 1.0e-4f && freeModDiff < 1.0e-4f;
+
+        // 2) Mono S&H reseeds its random value on every note start.
+        auto monoSH = build([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "lfoShape", 5.0f);
+            set(p, "lfoMode", 1.0f);
+            set(p, "lfoRate", 0.2f);
+            set(p, "ampRelease", 0.005f);
+            set(p, "mod1Source", choiceIndex(p, "mod1Source", "LFO/LFO1"));
+            set(p, "mod1Dest", choiceIndex(p, "mod1Dest", "Amp/Volume"));
+            set(p, "mod1Amount", 50.0f);
+            set(p, "mod1Enabled", 1.0f);
+        });
+        double minNoteRms = 1.0e9;
+        double maxNoteRms = 0.0;
+
+        for (int n = 0; n < 4; ++n)
+        {
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            double sum = 0.0;
+            int count = 0;
+
+            for (int b = 0; b < 12; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(
+                        juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+                buffer.clear();
+                monoSH->processBlock(buffer, midi);
+
+                if (b >= 2)
+                {
+                    const float* data = buffer.getReadPointer(0);
+
+                    for (int i = 0; i < 256; ++i)
+                        sum += (double)data[i] * (double)data[i];
+
+                    count += 256;
+                }
+            }
+
+            for (int b = 0; b < 40; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(juce::MidiMessage::noteOff(1, 60), 0);
+
+                buffer.clear();
+                monoSH->processBlock(buffer, midi);
+            }
+
+            const double r = count > 0 ? std::sqrt(sum / (double)count) : 0.0;
+            minNoteRms = juce::jmin(minNoteRms, r);
+            maxNoteRms = juce::jmax(maxNoteRms, r);
+        }
+
+        const bool monoShOk =
+            maxNoteRms > 1.0e-4
+            && (maxNoteRms - minNoteRms) > maxNoteRms * 0.01;
+
+        // 3) Global mono LFO fade-out triggers on all-notes-off, sustain
+        // release and latch release, but not while a note is still held.
+        auto makeScopeMono = [&](auto&& configure)
+        {
+            return build([&](MacroSixAudioProcessor& p)
+            {
+                set(p, "lfoMode", 1.0f);
+                set(p, "lfoFree", 0.0f);
+                set(p, "lfoShape", 0.0f);
+                set(p, "lfoRate", 4.0f);
+                set(p, "lfoDelay", 0.0f);
+                set(p, "lfoFade", 0.0f);
+                set(p, "lfoFadeOut", 0.05f);
+                set(p, "scopeLfo", 1.0f);
+                configure(p);
+            });
+        };
+
+        auto allOff = makeScopeMono([](MacroSixAudioProcessor&) {});
+        bool allOffOk = false;
+        {
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+
+            for (int b = 0; b < 40; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(
+                        juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+                buffer.clear();
+                allOff->processBlock(buffer, midi);
+            }
+
+            const float pre = maxAbsTail(readScope(*allOff, 32768), 300);
+
+            for (int b = 0; b < 45; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(juce::MidiMessage::allNotesOff(1), 0);
+
+                buffer.clear();
+                allOff->processBlock(buffer, midi);
+            }
+
+            const float post = maxAbsTail(readScope(*allOff, 32768), 500);
+            allOffOk = pre > 0.5f && post < 0.02f;
+            std::cout << "allOff pre=" << pre << " post=" << post
+                      << " " << (allOffOk ? "ok" : "bad") << "\n";
+        }
+
+        bool sustainOk = false;
+        {
+            auto p = makeScopeMono([](MacroSixAudioProcessor&) {});
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+
+            for (int b = 0; b < 30; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(
+                        juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+                buffer.clear();
+                p->processBlock(buffer, midi);
+            }
+
+            for (int b = 0; b < 35; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                {
+                    midi.addEvent(
+                        juce::MidiMessage::controllerEvent(1, 64, 127), 0);
+                    midi.addEvent(juce::MidiMessage::noteOff(1, 60), 1);
+                }
+
+                buffer.clear();
+                p->processBlock(buffer, midi);
+            }
+
+            const float held = maxAbsTail(readScope(*p, 32768), 300);
+
+            for (int b = 0; b < 45; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(
+                        juce::MidiMessage::controllerEvent(1, 64, 0), 0);
+
+                buffer.clear();
+                p->processBlock(buffer, midi);
+            }
+
+            const float after = maxAbsTail(readScope(*p, 32768), 500);
+            sustainOk = held > 0.5f && after < 0.02f;
+            std::cout << "sustain held=" << held << " after=" << after
+                      << " " << (sustainOk ? "ok" : "bad") << "\n";
+        }
+
+        bool latchOk = false;
+        {
+            auto p = makeScopeMono([&](MacroSixAudioProcessor& a)
+            {
+                set(a, "latch", 1.0f);
+            });
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+
+            for (int b = 0; b < 20; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(
+                        juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+                buffer.clear();
+                p->processBlock(buffer, midi);
+            }
+
+            for (int b = 0; b < 20; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(juce::MidiMessage::noteOff(1, 60), 0);
+
+                buffer.clear();
+                p->processBlock(buffer, midi);
+            }
+
+            const float held = maxAbsTail(readScope(*p, 32768), 300);
+            set(*p, "latch", 0.0f);
+
+            for (int b = 0; b < 45; ++b)
+            {
+                midi.clear();
+                buffer.clear();
+                p->processBlock(buffer, midi);
+            }
+
+            const float after = maxAbsTail(readScope(*p, 32768), 500);
+            latchOk = held > 0.5f && after < 0.02f;
+            std::cout << "latch held=" << held << " after=" << after
+                      << " " << (latchOk ? "ok" : "bad") << "\n";
+        }
+
+        // 4) Synced LFO rate modulation reaches the endpoints of the rate
+        // range; 0 % keeps the synced rate and the scope uses the effective
+        // rate including the scope voice's rate scale.
+        auto scopeFrequencyWith = [&](bool mono, bool sync, float rateKnob,
+                                      float amount)
+        {
+            auto p = build([&](MacroSixAudioProcessor& a)
+            {
+                set(a, "lfoMode", mono ? 1.0f : 0.0f);
+                set(a, "lfoFree", 0.0f);
+                set(a, "lfoShape", 0.0f);
+                set(a, "lfoRate", rateKnob);
+                set(a, "lfoSync", sync ? 1.0f : 0.0f);
+                set(a, "lfoDivision", 9.0f);
+                set(a, "scopeLfo", 1.0f);
+
+                if (amount != 0.0f)
+                {
+                    set(a, "mod1Source",
+                        choiceIndex(a, "mod1Source", "Ctrl/+1"));
+                    set(a, "mod1Dest",
+                        choiceIndex(a, "mod1Dest", "LFO/LFO1Rate"));
+                    set(a, "mod1Amount", amount);
+                    set(a, "mod1Enabled", 1.0f);
+                }
+            });
+
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+
+            for (int b = 0; b < 16; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(
+                        juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+                buffer.clear();
+                p->processBlock(buffer, midi);
+            }
+
+            return p->getScopeFrequency();
+        };
+
+        auto nearFreq = [](float actual, float expected)
+        {
+            return std::abs(actual - expected)
+                   <= juce::jmax(0.002f, expected * 0.03f);
+        };
+
+        const float syncZero = scopeFrequencyWith(true, true, 8.0f, 0.0f);
+        const float syncPlus = scopeFrequencyWith(true, true, 8.0f, 100.0f);
+        const float syncMinus = scopeFrequencyWith(true, true, 8.0f, -100.0f);
+        const float syncHalf = scopeFrequencyWith(true, true, 8.0f, -30.0f);
+        const float polyScopePlus =
+            scopeFrequencyWith(false, false, 2.0f, 100.0f);
+        const float polyScopeBase =
+            scopeFrequencyWith(false, false, 2.0f, 0.0f);
+
+        juce::NormalisableRange<float> rateRange(0.01f, 50.0f, 0.001f);
+        rateRange.setSkewForCentre(1.0f);
+        const float expectedHalf = rateRange.convertFrom0to1(
+            juce::jlimit(0.0f, 1.0f,
+                         juce::jlimit(0.0f, 1.0f,
+                                      rateRange.convertTo0to1(2.0f))
+                             - 0.3f));
+
+        const bool syncOk =
+            nearFreq(syncZero, 2.0f) && nearFreq(syncPlus, 50.0f)
+            && nearFreq(syncMinus, 0.01f) && nearFreq(syncHalf, expectedHalf);
+        const bool polyScopeOk =
+            nearFreq(polyScopeBase, 2.0f) && nearFreq(polyScopePlus, 50.0f);
+        std::cout << "sync zero=" << syncZero << " plus=" << syncPlus
+                  << " minus=" << syncMinus << " half=" << syncHalf
+                  << " expectedHalf=" << expectedHalf
+                  << " " << (syncOk ? "ok" : "bad") << "\n";
+        std::cout << "polyScope base=" << polyScopeBase
+                  << " plus=" << polyScopePlus
+                  << " " << (polyScopeOk ? "ok" : "bad") << "\n";
+
+        // 5) Mono LFO Delay/Fade/FadeOut modulation is applied to the global
+        // LFO.
+        auto makeMonoMod = [&](auto&& configure)
+        {
+            return build([&](MacroSixAudioProcessor& p)
+            {
+                set(p, "lfoMode", 1.0f);
+                set(p, "lfoFree", 0.0f);
+                set(p, "lfoShape", 0.0f);
+                set(p, "lfoRate", 4.0f);
+                set(p, "lfoDelay", 0.0f);
+                set(p, "lfoFade", 0.5f);
+                set(p, "lfoFadeOut", 0.0f);
+                set(p, "mod1Source",
+                    choiceIndex(p, "mod1Source", "LFO/LFO1"));
+                set(p, "mod1Dest",
+                    choiceIndex(p, "mod1Dest", "Amp/Volume"));
+                set(p, "mod1Amount", 80.0f);
+                set(p, "mod1Enabled", 1.0f);
+                configure(p);
+            });
+        };
+
+        auto monoBase = makeMonoMod([](MacroSixAudioProcessor&) {});
+        auto monoDelayMod = makeMonoMod([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "mod2Source", choiceIndex(p, "mod2Source", "Ctrl/+1"));
+            set(p, "mod2Dest", choiceIndex(p, "mod2Dest", "LFO/LFO1Delay"));
+            set(p, "mod2Amount", 50.0f);
+            set(p, "mod2Enabled", 1.0f);
+        });
+        auto monoFadeMod = makeMonoMod([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "mod2Source", choiceIndex(p, "mod2Source", "Ctrl/+1"));
+            set(p, "mod2Dest", choiceIndex(p, "mod2Dest", "LFO/LFO1Fade"));
+            set(p, "mod2Amount", 50.0f);
+            set(p, "mod2Enabled", 1.0f);
+        });
+        const auto monoBaseAudio = renderNote(*monoBase, 80, 60);
+        const auto monoDelayAudio = renderNote(*monoDelayMod, 80, 60);
+        const auto monoFadeAudio = renderNote(*monoFadeMod, 80, 60);
+        const float monoDelayDiff = waveDiff(monoBaseAudio, monoDelayAudio);
+        const float monoFadeDiff = waveDiff(monoBaseAudio, monoFadeAudio);
+        const bool monoModOk =
+            monoDelayDiff > 1.0e-3f && monoFadeDiff > 1.0e-3f;
+
+        auto makeMonoFadeOutScope = [&](auto&& configure)
+        {
+            return build([&](MacroSixAudioProcessor& p)
+            {
+                set(p, "lfoMode", 1.0f);
+                set(p, "lfoFree", 0.0f);
+                set(p, "lfoShape", 0.0f);
+                set(p, "lfoRate", 4.0f);
+                set(p, "lfoDelay", 0.0f);
+                set(p, "lfoFade", 0.0f);
+                set(p, "lfoFadeOut", 0.0f);
+                set(p, "scopeLfo", 1.0f);
+                configure(p);
+            });
+        };
+        auto fadeOutBase = makeMonoFadeOutScope([](MacroSixAudioProcessor&) {});
+        auto fadeOutMod = makeMonoFadeOutScope([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "mod1Source",
+                choiceIndex(p, "mod1Source", "Ctrl/+1"));
+            set(p, "mod1Dest",
+                choiceIndex(p, "mod1Dest", "LFO/LFO1FadeOut"));
+            set(p, "mod1Amount", 20.0f);
+            set(p, "mod1Enabled", 1.0f);
+        });
+
+        auto runFadeOutScope = [&](MacroSixAudioProcessor& p)
+        {
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+
+            for (int b = 0; b < 10; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(
+                        juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+                buffer.clear();
+                p.processBlock(buffer, midi);
+            }
+
+            for (int b = 0; b < 25; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(juce::MidiMessage::noteOff(1, 60), 0);
+
+                buffer.clear();
+                p.processBlock(buffer, midi);
+            }
+
+            return maxAbsTail(readScope(p, 32768), 300);
+        };
+
+        const float fadeOutBaseTail = runFadeOutScope(*fadeOutBase);
+        const float fadeOutModTail = runFadeOutScope(*fadeOutMod);
+        const bool monoFadeOutOk =
+            fadeOutBaseTail < 0.02f && fadeOutModTail > 0.3f;
+
+        // 6) Global mod states reset once no voice is active, so a free mono
+        // LFO returns to its base rate.
+        auto staleMod = build([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "lfoMode", 1.0f);
+            set(p, "lfoFree", 1.0f);
+            set(p, "lfoShape", 0.0f);
+            set(p, "lfoRate", 2.0f);
+            set(p, "lfoDelay", 0.0f);
+            set(p, "lfoFade", 0.0f);
+            set(p, "lfoFadeOut", 0.0f);
+            set(p, "ampRelease", 0.005f);
+            set(p, "scopeLfo", 1.0f);
+            set(p, "mod1Source", choiceIndex(p, "mod1Source", "Ctrl/+1"));
+            set(p, "mod1Dest", choiceIndex(p, "mod1Dest", "LFO/LFO1Rate"));
+            set(p, "mod1Amount", 100.0f);
+            set(p, "mod1Enabled", 1.0f);
+        });
+
+        juce::AudioBuffer<float> staleBuffer(2, 256);
+        juce::MidiBuffer staleMidi;
+
+        for (int b = 0; b < 20; ++b)
+        {
+            staleMidi.clear();
+
+            if (b == 0)
+                staleMidi.addEvent(
+                    juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+            staleBuffer.clear();
+            staleMod->processBlock(staleBuffer, staleMidi);
+        }
+
+        const float activeFreq = staleMod->getScopeFrequency();
+
+        for (int b = 0; b < 120; ++b)
+        {
+            staleMidi.clear();
+
+            if (b == 0)
+                staleMidi.addEvent(juce::MidiMessage::noteOff(1, 60), 0);
+
+            staleBuffer.clear();
+            staleMod->processBlock(staleBuffer, staleMidi);
+        }
+
+        const float idleFreq = staleMod->getScopeFrequency();
+        const bool staleOk =
+            nearFreq(activeFreq, 50.0f) && nearFreq(idleFreq, 2.0f);
+        std::cout << "stale active=" << activeFreq << " idle=" << idleFreq
+                  << " " << (staleOk ? "ok" : "bad") << "\n";
+
+        // 7) Free poly LFO keeps the scope running without a held note;
+        // non-free poly still waits for a voice.
+        auto freePolyScope = build([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "lfoMode", 0.0f);
+            set(p, "lfoFree", 1.0f);
+            set(p, "lfoShape", 0.0f);
+            set(p, "lfoRate", 2.0f);
+            set(p, "scopeLfo", 1.0f);
+        });
+        auto gatedPolyScope = build([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "lfoMode", 0.0f);
+            set(p, "lfoFree", 0.0f);
+            set(p, "lfoShape", 0.0f);
+            set(p, "lfoRate", 2.0f);
+            set(p, "scopeLfo", 1.0f);
+        });
+        {
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer empty;
+
+            for (int b = 0; b < 30; ++b)
+            {
+                buffer.clear();
+                freePolyScope->processBlock(buffer, empty);
+            }
+        }
+        {
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer empty;
+
+            for (int b = 0; b < 30; ++b)
+            {
+                buffer.clear();
+                gatedPolyScope->processBlock(buffer, empty);
+            }
+        }
+        const auto freePolySamples = readScope(*freePolyScope, 32768);
+        const auto gatedPolySamples = readScope(*gatedPolyScope, 32768);
+        const float freePolyRange = scopeRange(freePolySamples);
+        const bool freePolyScopeOk =
+            freePolySamples.size() >= 200 && freePolyRange > 0.2f
+            && gatedPolySamples.empty();
+
+        // 8) Scope ring buffer wrap-around read stays finite and complete.
+        auto ringProcessor = build([&](MacroSixAudioProcessor& p)
+        {
+            set(p, "scopeLfo", 0.0f);
+            set(p, "scopePost", 0.0f);
+        });
+        {
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+
+            for (int b = 0; b < 200; ++b)
+            {
+                midi.clear();
+
+                if (b == 0)
+                    midi.addEvent(
+                        juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+                buffer.clear();
+                ringProcessor->processBlock(buffer, midi);
+            }
+        }
+        std::vector<float> ringFull(32768);
+        const int ringCount =
+            ringProcessor->readScopeSamples(ringFull.data(), 32768);
+        bool ringFinite = true;
+        float ringPeak = 0.0f;
+
+        for (int i = 0; i < ringCount; ++i)
+        {
+            if (! std::isfinite(ringFull[(size_t)i]))
+                ringFinite = false;
+            ringPeak = juce::jmax(ringPeak, std::abs(ringFull[(size_t)i]));
+        }
+
+        std::vector<float> ringSmall(1024);
+        const int ringSmallCount =
+            ringProcessor->readScopeSamples(ringSmall.data(), 1024);
+        bool ringSmallFinite = true;
+
+        for (int i = 0; i < ringSmallCount; ++i)
+            if (! std::isfinite(ringSmall[(size_t)i]))
+                ringSmallFinite = false;
+
+        const bool ringOk =
+            ringCount == 32768 && ringFinite && ringPeak > 1.0e-4f
+            && ringSmallCount == 1024 && ringSmallFinite;
+
+        std::cout << "freeDelay diff=" << freeModDiff
+                  << " " << (freeModOk ? "ok" : "bad") << "\n";
+        std::cout << "monoSH minRms=" << minNoteRms
+                  << " maxRms=" << maxNoteRms
+                  << " " << (monoShOk ? "ok" : "bad") << "\n";
+        std::cout << "monoMod delayDiff=" << monoDelayDiff
+                  << " fadeDiff=" << monoFadeDiff
+                  << " " << (monoModOk ? "ok" : "bad") << "\n";
+        std::cout << "monoFadeOut baseTail=" << fadeOutBaseTail
+                  << " modTail=" << fadeOutModTail
+                  << " " << (monoFadeOutOk ? "ok" : "bad") << "\n";
+        std::cout << "freePolyScope count=" << freePolySamples.size()
+                  << " range=" << freePolyRange
+                  << " gatedCount=" << gatedPolySamples.size()
+                  << " " << (freePolyScopeOk ? "ok" : "bad") << "\n";
+        std::cout << "ring count=" << ringCount << " peak=" << ringPeak
+                  << " small=" << ringSmallCount
+                  << " " << (ringOk ? "ok" : "bad") << "\n";
+
+        const bool ok = freeModOk && monoShOk && allOffOk && sustainOk
+                        && latchOk && syncOk && polyScopeOk && monoModOk
+                        && monoFadeOutOk && staleOk && freePolyScopeOk
+                        && ringOk;
+        std::cout << "result=" << (ok ? "ok" : "bad") << "\n";
         return ok ? 0 : 1;
     }
 
@@ -4320,6 +5181,197 @@ int main(int argc, char** argv)
                   << " othersHidden=" << (othersHidden ? "yes" : "no")
                   << " snapshot=" << outFile.getFullPathName() << "\n";
         return ok ? 0 : 1;
+    }
+
+    // Measures all Braids/Plaits models in the Init preset with the master FX
+    // chain switched off, playing a sustained chord and a short chord
+    // progression. Output is tab-separated for later level calibration.
+    if (argc > 1 && juce::String(argv[1]) == "--measure-init-chords")
+    {
+        const auto initFile = juce::File::getCurrentWorkingDirectory()
+                                  .getChildFile("presets/Init.xml");
+        auto initXml = juce::XmlDocument::parse(initFile);
+
+        if (initXml == nullptr)
+        {
+            std::cerr << "Init preset not found: "
+                      << initFile.getFullPathName() << "\n";
+            return 2;
+        }
+
+        const auto initState = juce::ValueTree::fromXml(*initXml);
+        const bool neutralFilter =
+            argc > 2 && juce::String(argv[2]) == "neutral";
+        constexpr double sr = 48000.0;
+        constexpr int bs = 256;
+
+        auto setParam = [](MacroSixAudioProcessor& p, const char* id,
+                           float value)
+        {
+            if (auto* param = p.apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+
+        struct NoteEvent
+        {
+            double time;
+            bool on;
+            int note;
+        };
+
+        auto renderEvents = [&](MacroSixAudioProcessor& p,
+                                std::vector<NoteEvent> events,
+                                double totalSeconds, double measureFrom,
+                                double measureTo, double& rmsDb,
+                                double& peakDb)
+        {
+            std::sort(events.begin(), events.end(),
+                      [](const NoteEvent& a, const NoteEvent& b)
+                      { return a.time < b.time; });
+
+            juce::AudioBuffer<float> buffer(2, bs);
+            juce::MidiBuffer midi;
+            size_t nextEvent = 0;
+            const long long totalSamples =
+                (long long)std::llround(totalSeconds * sr);
+            const long long fromSample =
+                (long long)std::llround(measureFrom * sr);
+            const long long toSample =
+                (long long)std::llround(measureTo * sr);
+            long long sampleIndex = 0;
+            double sumSq = 0.0;
+            double peak = 0.0;
+            long long count = 0;
+
+            while (sampleIndex < totalSamples)
+            {
+                buffer.clear();
+                midi.clear();
+
+                while (nextEvent < events.size()
+                       && events[nextEvent].time
+                              < (double)(sampleIndex + bs) / sr)
+                {
+                    const int offset = juce::jlimit(
+                        0, bs - 1,
+                        (int)std::llround(events[nextEvent].time * sr)
+                            - (int)sampleIndex);
+                    midi.addEvent(
+                        events[nextEvent].on
+                            ? juce::MidiMessage::noteOn(
+                                  1, events[nextEvent].note,
+                                  (juce::uint8)100)
+                            : juce::MidiMessage::noteOff(
+                                  1, events[nextEvent].note),
+                        offset);
+                    ++nextEvent;
+                }
+
+                p.processBlock(buffer, midi);
+
+                const auto* left = buffer.getReadPointer(0);
+                const auto* right = buffer.getReadPointer(1);
+
+                for (int i = 0; i < bs; ++i)
+                {
+                    const long long sample = sampleIndex + i;
+
+                    if (sample >= fromSample && sample < toSample)
+                    {
+                        const double l = left[i];
+                        const double r = right[i];
+                        sumSq += 0.5 * (l * l + r * r);
+                        ++count;
+                    }
+
+                    const double absL = std::abs((double)left[i]);
+                    const double absR = std::abs((double)right[i]);
+                    peak = std::max(peak, std::max(absL, absR));
+                }
+
+                sampleIndex += bs;
+            }
+
+            const double rms =
+                count > 0 ? std::sqrt(sumSq / (double)count) : 0.0;
+            rmsDb = rms > 1.0e-12 ? 20.0 * std::log10(rms) : -120.0;
+            peakDb = peak > 1.0e-12 ? 20.0 * std::log10(peak) : -120.0;
+        };
+
+        std::cout << "model\tfamily\tname\tchordRms\tchordPeak\tprogRms\tprogPeak\n";
+
+        for (int model = 0; model < modelcatalog::count; ++model)
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            auto state = initState.createCopy();
+            p->loadPresetState(state, "Init", "Init");
+            setParam(*p, "masterFxEnabled", 0.0f);
+            setParam(*p, "shape", (float)model);
+            setParam(*p, "oscTrim", modelcatalog::modelTrimDb(model));
+
+            if (neutralFilter)
+            {
+                setParam(*p, "cutoff", 20000.0f);
+                setParam(*p, "resonance", 0.0f);
+                setParam(*p, "drive", 0.0f);
+                setParam(*p, "filterEnvAmount", 0.0f);
+                setParam(*p, "velocityToCutoff", 0.0f);
+                setParam(*p, "keytrack", 0.0f);
+            }
+
+            p->setPlayConfigDetails(0, 2, sr, bs);
+            p->prepareToPlay(sr, bs);
+
+            double chordRms = -120.0, chordPeak = -120.0;
+            std::vector<NoteEvent> chordEvents;
+
+            for (int note : { 60, 64, 67 })
+                chordEvents.push_back({ 0.0, true, note });
+
+            for (int note : { 60, 64, 67 })
+                chordEvents.push_back({ 1.6, false, note });
+
+            renderEvents(*p, chordEvents, 1.75, 0.9, 1.55, chordRms,
+                         chordPeak);
+
+            p->prepareToPlay(sr, bs);
+
+            const std::array<std::array<int, 3>, 4> progression{ {
+                { { 60, 64, 67 } }, // C major
+                { { 57, 60, 64 } }, // A minor
+                { { 53, 57, 60 } }, // F major
+                { { 55, 59, 62 } }, // G major
+            } };
+            std::vector<NoteEvent> progEvents;
+            constexpr double chordLength = 0.7;
+            constexpr double gap = 0.15;
+
+            for (size_t c = 0; c < progression.size(); ++c)
+            {
+                const double start = (double)c * (chordLength + gap);
+
+                for (int note : progression[c])
+                {
+                    progEvents.push_back({ start, true, note });
+                    progEvents.push_back(
+                        { start + chordLength, false, note });
+                }
+            }
+
+            double progRms = -120.0, progPeak = -120.0;
+            renderEvents(*p, progEvents, 4.9, 0.0, 4.9, progRms, progPeak);
+
+            const auto& info = modelcatalog::at(model);
+            std::cout << model << '\t'
+                      << (model < modelcatalog::plaitsBase ? "Braids"
+                                                           : "Plaits")
+                      << '\t' << (info.name != nullptr ? info.name : "")
+                      << '\t' << std::fixed << std::setprecision(2)
+                      << chordRms << '\t' << chordPeak << '\t' << progRms
+                      << '\t' << progPeak << '\n';
+        }
+
+        return 0;
     }
 
     if (argc > 1 && juce::String(argv[1]) == "--check-lfo3")
