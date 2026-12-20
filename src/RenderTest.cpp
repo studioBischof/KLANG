@@ -5470,7 +5470,8 @@ int main(int argc, char** argv)
 
     if (argc > 1 && juce::String(argv[1]) == "--check-lfo3-ui")
     {
-        const juce::String outName = argc > 2 ? argv[2] : "lfo3_ui.png";
+        const juce::String outName = argc > 2 ? argv[2] : "klang-lfo3-ui.png";
+        const bool explicitOutPath = argc > 2;
         const int theme = argc > 3 ? std::atoi(argv[3]) : 0;
         auto processor = std::make_unique<MacroSixAudioProcessor>();
         processor->apvts.state.setProperty("theme", theme, nullptr);
@@ -5540,8 +5541,16 @@ int main(int argc, char** argv)
 
         const auto image =
             editor->createComponentSnapshot(editor->getLocalBounds());
-        const auto outFile =
-            juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        // Default snapshot goes to the temp folder so running the headless
+        // pipeline never leaves files in the working tree.
+        const auto outFile = explicitOutPath
+                                 ? (juce::File::isAbsolutePath(outName)
+                                        ? juce::File(outName)
+                                        : juce::File::getCurrentWorkingDirectory()
+                                              .getChildFile(outName))
+                                 : juce::File::getSpecialLocation(
+                                       juce::File::tempDirectory)
+                                       .getChildFile(outName);
         outFile.deleteFile();
         juce::FileOutputStream stream(outFile);
 
