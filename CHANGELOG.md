@@ -11,6 +11,9 @@
   visible. The selected row keeps its indicator bar.
 - **Subtitle:** KLANG's header subtitle is now **"MI inspired polyphonic
   Synthesizer"** (editor, README, design documentation and landing page).
+- **Screenshots:** `docs/screenshot-dark.png` and `docs/screenshot-light.png`
+  (README, landing page and release archive) were refreshed with the new
+  subtitle.
 
 ## 1.6.5 - 2026-12-20
 
