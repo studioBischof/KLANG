@@ -161,6 +161,10 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 
 ### Development workflow (agents and humans)
 
+- **Headless verification pipeline:** `pwsh tools/run-checks.ps1` builds
+  `KLANGRender` and runs the 33 gate checks plus the deterministic nulltest
+  (`tools/reference-hashes.json`). Audio safety (0-latency ceiling, DC/subsonic
+  guard): `docs/audio-safety.md`.
 - **Close the plugin in the host before rebuilding**, then reopen it. Otherwise
   the host keeps the old DLL and the browser lists duplicate entries.
 - **Screenshots must not steal focus:** never raise a window just to capture it.

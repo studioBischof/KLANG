@@ -316,12 +316,17 @@ Im Repo `C:\Users\bjoern\Documents\OpenCode\KLANG`:
 
 Wichtige Checks mit `build\KLANGRender_artefacts\Release\KLANGRender.exe`:
 
+- **Komplette Pipeline:** `pwsh tools\run-checks.ps1` (33 Gate-Checks + 11
+  Nulltest-Hashes; `-SkipBuild` für vorhandenes Binary)
+- `--check-audio-safety` (Audio-Safety-Gate, 222 Fälle; `quick` für kleine Matrix)
 - `--check-aux-osc`
 - `--check-internal-spread`
 - `--check-modmatrix`
 - `--osc-switch-test`
 - `--check-default`
 - `--aux-drag-snapshot out.png preset.xml 0.5` (AUX-Titelprozentwert)
+
+Details zu Schutzstufen und Schwellen: `docs/audio-safety.md`.
 
 Host-Test-Workflow:
 
@@ -334,9 +339,9 @@ Deploy-Ordner (`../VST3`, `../Clap`) enthalten ausschließlich Plugin-Bundles.
 
 ## 4. Bekannte Stolpersteine
 
-- `--check-title-values` und `--check-numbers-mode` liefern im aktuellen Stand
-  Exit-Code 1 (`title or knob not found` bzw. `shown=yes` trotz Exit 1). Das war
-  nicht Teil der 1.6-Abnahme; vor Nutzung kurz prüfen, ob die Helfer veraltet sind.
+- `--check-title-values`, `--check-numbers-mode` und `--check-value-label` sind
+  repariert (an die dynamischen Makro-Titel bzw. das aktuelle Zahlen-Modus-
+  Verhalten angepasst) und laufen als Gate-Checks in `run-checks.ps1` mit.
 - Der Tag `v1.6` und das Release-Asset wurden mehrfach per Force-Update
   aktualisiert. Nach neuen Fixes jeweils `--force` und Asset neu hochladen.
 - GPU-/CRT-Rendering und Screenshots: siehe Regeln in `AGENTS.md` (kein Fokusklau,

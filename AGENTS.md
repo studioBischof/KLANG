@@ -92,6 +92,20 @@ Mehrfacheinträge.
 - **Build bleibt Pflicht** für Code-, DSP-, UI-Layout- und neue
   Parameter-/Schema-Änderungen.
 
+## Verifikations-Pipeline (headless)
+
+- Vor Abschluss von Code-/DSP-/UI-Änderungen: `pwsh tools/run-checks.ps1` laufen
+  lassen (baut `KLANGRender`, 33 Gate-Checks, Nulltest-Hashes). Erwartet:
+  `run-checks: pass=33 fail=0 known-fail=0 nulltest=11/11`.
+- **Audio-Safety ist Gate:** `KLANGRender --check-audio-safety` (222 Fälle).
+  Details zu Schutzstufen, Schwellen und Matrix: `docs/audio-safety.md`.
+  Schwellen nicht anheben, um einen Fehler zu verstecken.
+- **Referenz-Hashes:** `tools/reference-hashes.json` nur bei beabsichtigten
+  Klangänderungen und mit Freigabe per `run-checks.ps1 -UpdateReferenceHashes`
+  aktualisieren.
+- Pipeline-Teilchecks separat: `-SkipBuild`, `-Quick`, `-SafetyOnly`,
+  `-SkipNulltest`.
+
 ## Host-Tests
 
 - Bitwig-Tools (`tools.bitwig.*`) für Gerät einfügen/entfernen und Fenster
