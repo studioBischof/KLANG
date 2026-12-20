@@ -150,7 +150,7 @@ Breite der linken Spalte zu verändern.
 
 Alle Farben werden beim Zeichnen aus den `polytheme`-Globals gelesen
 (`background`, `control`, `text`, `dimText`, `accent`, `outline`). Ein
-Theme-Wechsel benötigt daher nur `applyTheme()` → `repaint()`; Dark, Paper
+Theme-Wechsel benötigt daher nur `applyTheme()` → `repaint()`; Dark, Cream
 und das optionale Video folgen automatisch.
 
 ## Save As mit Ordnerwahl

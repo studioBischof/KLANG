@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.5 - 2026-12-20
+
+### Changes
+
+- **Paper theme renamed to Cream:** the second theme is now labelled
+  **Cream** in GUI OPTIONS, theme slot names, the manual, README, design
+  documentation and the landing page. Internal theme identifiers and the
+  `paper` settings key stay unchanged for compatibility; the GUI settings
+  schema is bumped to 23 so existing `settings.json` files pick up the new
+  label automatically.
+
 ## 1.6.4 - 2026-12-20
 
 ### Changes

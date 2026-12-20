@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.6.4** - [`KLANG-1.6.4-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.4/KLANG-1.6.4-win64.zip)
+Latest release: **KLANG 1.6.5** - [`KLANG-1.6.5-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.5/KLANG-1.6.5-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -95,8 +95,8 @@ data is never overwritten.
   Explorer** and **Delete** (with confirmation, into the system trash).
   **Save As** selects the target folder above the name and can create new
   folders; **Open Folder** in Settings opens the user folder `Documents/KLANG`.
-- Themes: **Dark** (default, "Matte Hardware / Sony Esprit") and **Paper**
-  (Warm Paper colour variant with the same design rules). The optional
+- Themes: **Dark** (default, "Matte Hardware / Sony Esprit") and **Cream**
+  (Cream colour variant with the same design rules). The optional
   experimental **Video** background and theme customization UI (style
   columns, highlight picker, Load/Save/Reset Theme) are internal build
   options (`-DKLANG_VIDEO_THEME=ON`, `-DKLANG_THEME_CUSTOMIZATION=ON`), both
@@ -191,7 +191,7 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 - `docs/development-de.md` — development notes
 - `docs/video-theme.md` — experimental video theme
 - `docs/font-option.md` — optional custom UI font
-- `docs/design-system.md` - current Dark/Warm Paper design rules, layout, controls and legacy theme notes
+- `docs/design-system.md` - current Dark/Cream design rules, layout, controls and legacy theme notes
 - `docs/ui/crt-monitor.md` - CRT monitor effect (GPU postprocess, CPU fallback)
 - `docs/Clap+Mod-Matrix-Desitinations.md` - English reference for all modulation-matrix destinations
 - `docs/KLANG-Manual.md` - combined manual: all Braids/Plaits oscillator modes, CLAP polyphonic parameters, filter classes, master FX chain and modulation-matrix destinations

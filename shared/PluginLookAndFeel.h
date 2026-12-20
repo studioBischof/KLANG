@@ -79,7 +79,7 @@ inline void refreshEditorLookAndFeel(juce::Component& component)
 // and BACKGROUND) are applied to the klangtheme slots: text/line/fill slots
 // run through the same tint/brightness styling as the old themes, while
 // BACKGROUND replaces the page ground. The factory slots of the active base
-// (V05 Dark or Warm Paper) are restored on every call before the user styling
+// (V05 Dark or Cream) are restored on every call before the user styling
 // is applied, so switching to Terminal / Atari starts from their old palettes
 // untouched.
 inline void applyEditorPalette(int themeIndex)

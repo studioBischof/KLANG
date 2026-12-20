@@ -4,7 +4,7 @@ Das optionale GUI-Theme **"Video"** (Theme-Index 2) legt einen stummen,
 vor- und rückwärts laufenden Filmclip hinter die Oberfläche. Es ist derzeit
 **deaktiviert**: Der Button fehlt, der Frame-Blob wird nicht in den Build
 eingebettet, und der Theme-Zyklus umfasst die beiden Standard-Themes
-(Dark, Paper).
+(Dark, Cream).
 
 Der Code bleibt vollständig im Repository, damit das Feature später wieder
 aktiviert oder weiterentwickelt werden kann.

@@ -26,7 +26,7 @@ juce::String themeSlotName(int index)
     switch (polytheme::clampTheme(index))
     {
     case polytheme::themeDark:     return "Dark";
-    case polytheme::themePaper:    return "Paper";
+    case polytheme::themePaper:    return "Cream";
     case polytheme::themeVideo:    return "Video";
     default:                       return "Dark";
     }

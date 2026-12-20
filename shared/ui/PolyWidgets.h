@@ -2660,7 +2660,7 @@ struct GuiSettingsTexts
     juce::String theme       { "THEME" };
     juce::String valueLabels { "VALUE LABELS" };
     juce::String hint        { "Values still appear while holding shift or the right mouse button." };
-    juce::String paper       { "Paper" };
+    juce::String paper       { "Cream" };
     juce::String video       { "Video" };
     juce::String dark        { "Dark" };
     juce::String monitor     { "CRT MONITOR (GPU)" };
@@ -2695,7 +2695,7 @@ struct GuiSettingsTexts
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 22;
+inline constexpr int guiSettingsSchemaVersion = 23;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {

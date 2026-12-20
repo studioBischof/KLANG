@@ -74,7 +74,7 @@ void applyPreviewPalette(int variant)
         p.segmented.activeBorder = juce::Colour(0xffBFC4CD);
         p.segmented.activeText = juce::Colour(0xff1B1D21);
     }
-    else if (variant == 2) // Warm Paper
+    else if (variant == 2) // Cream
     {
         p.bg = juce::Colour(0xffE5E2DC);
         p.topbar = juce::Colour(0xffEAE7E1);
@@ -96,7 +96,7 @@ void applyPreviewPalette(int variant)
         p.knobPointer = p.textPrimary;
         p.knobPointerDim = p.textMuted;
         p.indicatorInk = juce::Colour(0xff6B665D);
-        // Warm Paper: inverted (light) scope with dark trace.
+        // Cream: inverted (light) scope with dark trace.
         p.scopeBg = juce::Colour(0xffF6F4EF);
         p.scopeGrid = p.hairline;
         p.scopeTrace = p.textPrimary;
@@ -141,6 +141,41 @@ void applyPreviewPalette(int variant)
         p.segmented.activeFill = juce::Colour(0xff26292E);
         p.segmented.activeBorder = juce::Colour(0xff3E434C);
         p.segmented.activeText = juce::Colour(0xffEEF0F4);
+    }
+    else if (variant == 4) // Cream HiFi
+    {
+        p.bg = juce::Colour(0xffECE3D2);
+        p.topbar = juce::Colour(0xffF1E9DA);
+        p.panel = juce::Colour(0xffF6EFE1);
+        p.hairline = juce::Colour(0xffD5C6AC);
+        p.controlWell = juce::Colour(0xffDFD1B8);
+        p.controlCap = juce::Colour(0xffFCF8EF);
+        p.capEdge = juce::Colour(0xffC7B594);
+        p.contactShadow = juce::Colour(0x2E000000);
+        p.wellInner = juce::Colour(0xffB7A382);
+        p.bevelTop = juce::Colour(0x80FFFFFF);
+        p.dashed = juce::Colour(0xffA69270);
+        p.textPrimary = juce::Colour(0xff2A231B);
+        p.textLabel = juce::Colour(0xff4A3E2F);
+        p.textMuted = juce::Colour(0xff7A6A55);
+        p.tickScale = juce::Colour(0xffBFAD8E);
+        p.accentRed = juce::Colour(0xffC65A1E);
+        p.accentRedMuted = juce::Colour(0x40C65A1E);
+        p.knobPointer = p.textPrimary;
+        p.knobPointerDim = p.textMuted;
+        p.indicatorInk = p.textLabel;
+        p.knobBodyBevel = juce::Colour(0xff3A2F23);
+        // Cream HiFi: smoked-glass scope with a warm amber trace.
+        p.scopeBg = juce::Colour(0xff201A14);
+        p.scopeGrid = juce::Colour(0xff3B2F22);
+        p.scopeTrace = juce::Colour(0xffF2C879);
+        p.segmented.bed = p.controlWell;
+        p.segmented.inactiveFill = juce::Colour(0xffDFD1B8);
+        p.segmented.inactiveBorder = juce::Colour(0xffD5C6AC);
+        p.segmented.inactiveText = juce::Colour(0xff7A6A55);
+        p.segmented.activeFill = juce::Colour(0xffFCF8EF);
+        p.segmented.activeBorder = juce::Colour(0xffC7B594);
+        p.segmented.activeText = juce::Colour(0xff2A231B);
     }
 
     activePalette() = p;
@@ -2712,10 +2747,11 @@ public:
     {
         addAndMakeVisible(canvas);
 
-        static const char* names[4] = { "V05 Dark", "Brushed Silver",
-                                        "Warm Paper", "Precision Putty" };
+        static const char* names[5] = { "V05 Dark", "Brushed Silver",
+                                        "Cream", "Precision Putty",
+                                        "Cream HiFi" };
 
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 5; ++i)
         {
             buttons[(size_t) i].setButtonText(names[i]);
             buttons[(size_t) i].setLookAndFeel(&klangLookAndFeel());
@@ -2735,11 +2771,11 @@ public:
 
     void setVariant(int index)
     {
-        currentVariant = juce::jlimit(0, 3, index);
+        currentVariant = juce::jlimit(0, 4, index);
         applyPreviewPalette(currentVariant);
         klangLookAndFeel().applyPaletteColours();
 
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 5; ++i)
         {
             buttons[(size_t) i].setToggleState(i == currentVariant,
                                                 juce::dontSendNotification);
@@ -2772,7 +2808,7 @@ public:
 
 private:
     PreviewCanvas canvas;
-    std::array<juce::TextButton, 4> buttons;
+    std::array<juce::TextButton, 5> buttons;
     int currentVariant = 0;
 };
 
@@ -2790,7 +2826,7 @@ public:
         setUsingNativeTitleBar(true);
         setContentOwned(new PreviewRoot(), true);
         setResizable(true, false);
-        setResizeLimits(600, 360 + PreviewRoot::toolbarHeight, 2664, 1600);
+        setResizeLimits(600, 360 + PreviewRoot::toolbarHeight, 2720, 1600);
         centreWithSize(PreviewCanvas::designWidth,
                        PreviewCanvas::designHeight + PreviewRoot::toolbarHeight);
         setVisible(true);
@@ -2820,10 +2856,11 @@ public:
                                             ? args[snapIndex + 1]
                                             : juce::String("klang_preview");
 
-            static const char* suffixes[4] = { "_v05.png", "_silver.png",
-                                               "_warm.png", "_putty.png" };
+            static const char* suffixes[5] = { "_v05.png", "_silver.png",
+                                               "_warm.png", "_putty.png",
+                                               "_cream_hifi.png" };
 
-            for (int i = 0; i < 4; ++i)
+            for (int i = 0; i < 5; ++i)
             {
                 applyPreviewPalette(i);
                 klangLookAndFeel().applyPaletteColours();

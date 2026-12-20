@@ -81,7 +81,7 @@ inline const juce::Colour activeText     { 0xffeef0f4 };
 }
 } // namespace base
 
-// "Paper" (Warm Paper / Architectural) factory palette, from
+// "Paper" (Cream / Architectural) factory palette, from
 // design/DESIGN_COLOURS_WARM_PAPER.md.
 namespace paper
 {
@@ -307,7 +307,7 @@ inline juce::Colour activeBorder   = base::segmented::activeBorder;
 inline juce::Colour activeText     = base::segmented::activeText;
 }
 
-// Restores the factory colour slots (V05 Dark, or Warm Paper when paper is
+// Restores the factory colour slots (V05 Dark, or Cream when paper is
 // true). Called before the user styling from the Settings theme controls
 // (TEXT + LINES + FILLS / BACKGROUND) is applied.
 inline void resetColours(bool paperTheme = false)

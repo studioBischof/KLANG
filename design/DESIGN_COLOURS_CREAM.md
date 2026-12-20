@@ -1,4 +1,4 @@
-# Warm Paper / Architectural — Farbdokument
+# Cream / Architectural — Farbdokument
 
 Stand: 19.12.2026 · Nur Farben (keine Geometrie, keine Typografie).
 Referenz: `preview/KlangThemePreview.cpp` (`applyPreviewPalette(2)`), Palette-Felder aus

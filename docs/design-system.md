@@ -1,9 +1,9 @@
 # KLANG Design System — Document of Truth
 
 **Status:** verbindlich ab 13.12.2026
-**Stand:** Nachführung 19.12.2026 — das **Dark-Theme** „Matte Hardware / Sony Esprit" ist der **Standard** und für **Warm Paper** als Farbschema-Variante umgesetzt (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal, Atari und Inverse existieren nicht mehr; nur der optionale interne Video-Hintergrund nutzt noch den Legacy-Look (§17). Vorherige Nachführung: 16.12.2026 (Token-/Theme-Hygiene, s. §12).
+**Stand:** Nachführung 19.12.2026 — das **Dark-Theme** „Matte Hardware / Sony Esprit" ist der **Standard** und für **Cream** als Farbschema-Variante umgesetzt (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal, Atari und Inverse existieren nicht mehr; nur der optionale interne Video-Hintergrund nutzt noch den Legacy-Look (§17). Vorherige Nachführung: 16.12.2026 (Token-/Theme-Hygiene, s. §12).
 **Geltungsbereich:** KLANG-Haupteditor, gemeinsame UI-Widgets, Overlays
-**Code-Wahrheit:** Zahlen und Tokens in `KLANG/shared/DesignTokens.h` und `shared/KlangTheme.h` (V05-Slots, Geometrie, Typografie); V05-Laufzeitpalette und LookAndFeel in `shared/KlangLookAndFeel.h`; Theme-Slots/Legacy-Rollen und `polytheme` in `shared/UiTheme.h`; Laufzeit-Weiche in `shared/PluginLookAndFeel.h`. Design-Vorlagen: `design/DESIGN_TOKENS_V05.md` (Richtwerte) und `design/DESIGN_COLOURS_WARM_PAPER.md` (Paper-Farben); `preview/KlangThemePreview.cpp` bleibt die Design-Vorschau, ist aber nicht die Laufzeit-Referenz.
+**Code-Wahrheit:** Zahlen und Tokens in `KLANG/shared/DesignTokens.h` und `shared/KlangTheme.h` (V05-Slots, Geometrie, Typografie); V05-Laufzeitpalette und LookAndFeel in `shared/KlangLookAndFeel.h`; Theme-Slots/Legacy-Rollen und `polytheme` in `shared/UiTheme.h`; Laufzeit-Weiche in `shared/PluginLookAndFeel.h`. Design-Vorlagen: `design/DESIGN_TOKENS_V05.md` (Richtwerte) und `design/DESIGN_COLOURS_CREAM.md` (Cream-Farben); `preview/KlangThemePreview.cpp` bleibt die Design-Vorschau, ist aber nicht die Laufzeit-Referenz.
 **Layout-Briefing:** `DESIGN-SPACING-BRIEFING.md` (extern, liegt im Schwester-Repo `polyMutable`)
 
 Dieses Dokument beschreibt die **Regeln**, nach denen KLANG aussieht und sich
@@ -57,7 +57,7 @@ Ein Screenshot ist nie eine Quelle, sondern ein Beweis.
 
 **Merksatz:** Nicht „dieser Pixel hier“, sondern „diese Kante nach dieser Regel“.
 
-Die Prinzipien P1–P7 sind **übergreifend** und gelten auch für das Dark-Theme und Paper:
+Die Prinzipien P1–P7 sind **übergreifend** und gelten auch für das Dark-Theme und Cream:
 Container, Tokens, Summen und sichtbare Kanten bleiben die Grundlage. Die
 visuelle Ausprägung (Flächen, Material, Farben) beschreibt für den aktuellen
 Standard §16; der optionale Video-Hintergrund folgt weiter dem Legacy-Look (§17).
@@ -254,7 +254,7 @@ Die Row-Tokens stehen in `DesignTokens.h` und werden in den C++-Fallback-Specs
 `componentRow`-Nodehöhen in `UiLayout.h` sowie Nodehöhen in `ui/*.json`
 bleiben Datenliterale und müssen zu den Tokens passen.
 
-**V05-Abweichungen:** Im V05-Look (Dark und Paper) gelten zusätzlich die
+**V05-Abweichungen:** Im V05-Look (Dark und Cream) gelten zusätzlich die
 V05-Tokens aus §16.3 (u. a. `vSliderRowExtraV05`, `vSliderRowTopTrimV05`,
 `vSliderChoiceGapV05`, `seqFaderHeightV05`, `knobLabelHeightV05`,
 `knobVerticalInsetYV05`, `erMixKnobWidthV05`, `erMixKnobHeightV05`,
@@ -376,24 +376,24 @@ kein horizontales Stauchen, kein Abschneiden.
 
 (Abbildung `polyMutable/docs/assets/design/06-colour-layers.png` — im KLANG-Repo nicht enthalten)
 
-Der aktuelle Standard sind das **Dark-Theme** (Slot 0) und **Warm Paper**
+Der aktuelle Standard sind das **Dark-Theme** (Slot 0) und **Cream**
 (Slot 1); beide nutzen dieselben Designregeln (intern „V05“), dieselbe
 Geometrie und dieselbe Laufzeitpalette (§16). **Atari**, **Terminal** und **Inverse** sind entfernt; nur der optionale interne Video-Hintergrund nutzt noch
 `polytheme`/`SquareLookAndFeel` (§17).
 
 ### 8.1 Theme-Slots, Reihenfolge und Laufzeit-Weiche
 
-- Auswählbare Slots in GUI OPTIONS: **Dark (0, Standard)** und **Paper (1)**;
+- Auswählbare Slots in GUI OPTIONS: **Dark (0, Standard)** und **Cream (1)**;
   optional **Video (2)** nur mit `KLANG_VIDEO_THEME` (interner Build-Option).
   Terminal, Atari und Inverse existieren nicht mehr.
-- V05 (LookAndFeel und Regeln) gilt für **Dark und Paper**; nur das optionale
+- V05 (LookAndFeel und Regeln) gilt für **Dark und Cream**; nur das optionale
   Video nutzt weiter das alte `SquareLookAndFeel`/Layout.
 - Die Laufzeit-Weiche ist `editorUsesNewTheme()` / `editorNewLookActive()` in
   `shared/PluginLookAndFeel.h` — **nicht** `polytheme::activeTheme`, denn
   `activeTheme` hält den alten Styling-Index (Video = 1), nicht den Slot.
 - `applyEditorPalette(themeIndex)` setzt die Weiche, ruft
   `klangtheme::resetColours(paperTheme)` (Factory-Basis Dark bzw. Warm
-  Paper), wendet die Settings-Stylings (TEXT + LINES + FILLS, BACKGROUND,
+  Cream), wendet die Settings-Stylings (TEXT + LINES + FILLS, BACKGROUND,
   HIGHLIGHT) auf die `klangtheme`-Farb-Slots an, spiegelt die Slots in
   `polytheme`, ruft `klangtheme::syncActivePaletteFromSlots()` und aktualisiert
   das LookAndFeel (`refreshEditorLookAndFeel`).
@@ -403,17 +403,17 @@ Geometrie und dieselbe Laufzeitpalette (§16). **Atari**, **Terminal** und **Inv
   `indicatorInk`, Scope-Farben und Segment-Tokens. Widgets fragen die Palette
   bzw. die Slots an.
 - **Factory-Farben:** Dark in `shared/KlangTheme.h` (`klangtheme::base`);
-  Warm Paper in `design/DESIGN_COLOURS_WARM_PAPER.md` und
-  `klangtheme::paper`. Paper nutzt dieselbe Geometrie und dieselben Regeln wie
-  Dark, nur mit den Warm-Paper-Farben.
+  Cream in `design/DESIGN_COLOURS_CREAM.md` und
+  `klangtheme::paper`. Cream nutzt dieselbe Geometrie und dieselben Regeln wie
+  Dark, nur mit den Cream-Farben.
 
-### 8.2 V05-Farbrollen (Dark und Warm Paper)
+### 8.2 V05-Farbrollen (Dark und Cream)
 
 Werte in Klammern dienen der Orientierung; Code-Wahrheit sind die Slots in
 `shared/KlangTheme.h` (`base`, `paper`) bzw.
-`design/DESIGN_COLOURS_WARM_PAPER.md`.
+`design/DESIGN_COLOURS_CREAM.md`.
 
-| Rolle / Slot | Dark (`base`) | Warm Paper (`paper`) |
+| Rolle / Slot | Dark (`base`) | Cream (`paper`) |
 |---|---|---|
 | Hintergrund (`bg`) | `saturnBlack` `#0E0F11` | `#E5E2DC` |
 | Topbar (`surface.topbar`) | `#15171A` | `#EAE7E1` |
@@ -503,7 +503,7 @@ ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
    `klangtheme::syncActivePaletteFromSlots()` aus den Slots aufgebaut; kein
    Widget hält eigene Farbkopien.
 4. Settings-Styling: TEXT + LINES + FILLS (Brightness/Tint/Saturation sowie
-   HIGHLIGHT) und BACKGROUND wirken auf Dark und Paper; Defaults sind
+   HIGHLIGHT) und BACKGROUND wirken auf Dark und Cream; Defaults sind
    neutral (Brightness 100 %, Tint aus). `applyEditorPalette()` setzt die
    Basis aus `resetColours()`, stylt die Slots, spiegelt die `polytheme`-Slots
    und synchronisiert `activePalette()`.
@@ -514,21 +514,21 @@ ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
 ### 8.5 Theme-Dateien, Settings und Migration
 
 - **Factory-Defaults** stehen in `themeStyleDefaults()` (`UiTheme.h`) — für
-  Dark/Paper neutral (Brightness 100 %, Tint aus); Theme-XMLs in `themes/`
+  Dark/Cream neutral (Brightness 100 %, Tint aus); Theme-XMLs in `themes/`
   sind **Lade-Presets**, keine Factory-Defaults. Sie werden als
   `KlangThemes`-Zip eingebettet und beim ersten Start in
   `Dokumente/KLANG/Themes` installiert, wenn der Ordner leer ist. Theme-XMLs
-  mit `version="2"` kennzeichnen V05-Slots (Dark/Paper); Reset nutzt den
+  mit `version="2"` kennzeichnen V05-Slots (Dark/Cream); Reset nutzt den
   gespeicherten Slot-Default bzw. fällt auf die Code-Defaults zurück.
 - **`gui-state.json` Schema v8:** Schema v4 → v5 führt den CRT-Monitor-Schalter pro Theme
-  ein (`monitorOn*`); alte globale Werte werden verworfen, Dark/Paper starten
+  ein (`monitorOn*`); alte globale Werte werden verworfen, Dark/Cream starten
   mit ihren Defaults. Alt-Terminal/Atari/Inverse werden bei den Migrationen
   verworfen; das optionale Video rückt auf Slot 2. Schema v6 setzt den
-  Paper-Highlight-Default von `#211F1C` auf `#6D6962` um, Schema v7 verwirft
+  Cream-Highlight-Default von `#211F1C` auf `#6D6962` um, Schema v7 verwirft
   Atari, Schema v8 verwirft Terminal und verschiebt Video 3 → 2 samt
   `theme-defaults`-Dateien (`1.xml`/`2.xml`/`3.xml` entfallen, `4.xml` →
   `2.xml`).
-- **`settings.json` Schema 22** (`guiSettingsSchemaVersion` in
+- **`settings.json` Schema 23** (`guiSettingsSchemaVersion` in
   `shared/ui/PolyWidgets.h`): ältere Dateien werden beim Start migriert.
 - **Atari entfernt:** weder Theme-Slot noch Palette/Default; alte
   Atari-Werte werden bei der Schema-v7-Migration verworfen. **Inverse
@@ -690,7 +690,7 @@ $cmake = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 
 # Reproduzierbare Snapshots (sichert gui-state.json)
 pwsh C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\render-snapshots.ps1
-# oder direkt: Theme-Snapshot mit explizitem Slot (0 Dark, 1 Paper; optional 2 Video)
+# oder direkt: Theme-Snapshot mit explizitem Slot (0 Dark, 1 Cream; optional 2 Video)
 & "$klang\build\KLANGRender_artefacts\Release\KLANGRender.exe" `
   --theme-snapshot out.png 0
 & "$klang\build\KLANGRender_artefacts\Release\KLANGRender.exe" `
@@ -741,12 +741,12 @@ Die Tools liegen im Repo-Stand unter `KLANG/tools` (`measure_spacing.py`,
 | T8 | **erledigt** | Overlay-Raster/-Typografie, Popup-Rollen, Settings-Skala 696 |
 | T9 | **erledigt** | `docs/spacing-acceptance.md`; Hover-Policy in VST/CLAP umgesetzt und abgestimmt, Audit Exit 0 (§9.3) |
 | T10 | **erledigt** | Token-Hygiene 16.12.: row*-Tokens real, editorWidth/editorHeight verwendet, columnX abgeleitet, sliderTrackInset/titleRuleY/zeroMarker, 84px-Invariante in spacing_model.py, verify-layout 0–3 + Audit Exit 0 |
-| V05 | **Standard** | Dark als Standard + Warm Paper als Farbschema-Variante umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Atari/Terminal/Inverse entfernt; gui-state Schema v8, settings Schema 22, Theme-Defaults migriert (§8.5, §16) |
+| V05 | **Standard** | Dark als Standard + Cream als Farbschema-Variante umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Atari/Terminal/Inverse entfernt; gui-state Schema v8, settings Schema 23, Theme-Defaults migriert (§8.5, §16) |
 
 **Aktueller Ist-Stand:** Die Zielgeometrie aus §5.3 ist erreicht;
 `measure_spacing.py --expect` und `--verify-layout` liefern **Exit 0**.
 Der alte Baseline-Stand (14 Abweichungen) ist abgelöst. Der aktuelle
-UI-Standard ist Dark (§16) mit Paper als Farbschema-Variante; es gibt
+UI-Standard ist Dark (§16) mit Cream als Farbschema-Variante; es gibt
 keinen ausstehenden V05-Prototyp oder Migrationsschritt mehr.
 
 **Einzige offene Designentscheidung:** FILTER MODS behält 84 px Luft. Wenn
@@ -806,7 +806,7 @@ abgedunkelt.
   Zeile).
 - **Auswahl:** Im Legacy-Look (optional Video) nur Zeilen-Wash (`rowHover`)
   plus Haken als Markierung; kein linker Accent-Balken, keine untere
-  Trennlinie. Im **Dark-Theme** und **Paper** ersetzt ein **weißer
+  Trennlinie. Im **Dark-Theme** und **Cream** ersetzt ein **weißer
   Markierungsbalken** links (`indicatorInk`) den Haken. Er sitzt **bündig an
   der linken Menükante** und markiert den aktuell ausgewählten Eintrag in
   **allen** Dropdown-Menüs (Preset, Filter, OSC-Modell, Choice, IR,
@@ -875,7 +875,7 @@ abgedunkelt.
 ### 14.4 Rahmen, Schatten und Scrollbar
 
 - **Rahmen:** Legacy (optional Video): einheitlich 1-px-`outline` rundum. V05
-  (Dark/Paper): abgerundete Panel-Karte (`surface::panel`, Hairline,
+  (Dark/Cream): abgerundete Panel-Karte (`surface::panel`, Hairline,
   `radiusControl`) mit engem Kontaktschatten nur unten (`fader::contactShadow`).
   Kein dickerer schwarzer Accent-Strich oben, kein dickerer linker Rand, keine
   zusätzliche untere Trennlinie an der Auswahl.
@@ -976,19 +976,19 @@ sagt, *wo* sie ist. Die Messung sagt, *ob* sie stimmt.
 
 ---
 
-## 16. Dark-Theme — „Matte Hardware / Sony Esprit" (Dark und Warm Paper)
+## 16. Dark-Theme — „Matte Hardware / Sony Esprit" (Dark und Cream)
 
 **Status:** Verbindlicher UI-Standard (Dark = Slot 0) und Farbschema-Variante
-Warm Paper (Slot 1), Stand 19.12.2026. Das Dark-Theme ist implementiert und
+Cream (Slot 1), Stand 19.12.2026. Das Dark-Theme ist implementiert und
 abgenommen; es gibt keinen ausstehenden Prototyp/Migrationsschritt mehr.
-Es gilt für Dark und Paper; nur das optionale Video nutzt den Legacy-Look (§17).
+Es gilt für Dark und Cream; nur das optionale Video nutzt den Legacy-Look (§17).
 Wo das Dark-Theme vom Legacy-Look abweicht, ist das unten bzw. in §8/§14 dokumentiert.
 
 **Referenzdateien (Code-Wahrheit):**
 
 | Ebene | Datei | Inhalt |
 |---|---|---|
-| Design-Richtwerte | `design/DESIGN_TOKENS_V05.md`, `design/DESIGN_COLOURS_WARM_PAPER.md` | Slots, Material, Gradienten, Paper-Farben |
+| Design-Richtwerte | `design/DESIGN_TOKENS_V05.md`, `design/DESIGN_COLOURS_CREAM.md` | Slots, Material, Gradienten, Cream-Farben |
 | Theme-Slots | `shared/KlangTheme.h` | `klangtheme::base`/`paper`/`color`, `geometry`, `typography`, `fader`, `knob`, `segmented`, `scope`, `gradient` |
 | LookAndFeel/Palette | `shared/KlangLookAndFeel.h` | `Palette`/`activePalette()`, Popup-Radius/-Maskierung, Buttons, ComboBox, Rotary, LinearSlider |
 | Laufzeit-Weiche | `shared/PluginLookAndFeel.h` | `editorUsesNewTheme()` / `editorNewLookActive()`, `applyEditorPalette()` |
@@ -1000,27 +1000,27 @@ Merkmale festgehalten (Doku-Regel §15).
 
 ### 16.1 Theme-System und Laufzeit
 
-- **Slots/Reihenfolge:** Dark (Standard) und Paper; optional Video (Slot 2)
+- **Slots/Reihenfolge:** Dark (Standard) und Cream; optional Video (Slot 2)
   nur mit `KLANG_VIDEO_THEME`. Terminal, Atari und Inverse sind entfernt (§8.1).
-- **Weiche:** V05 gilt für Dark und Paper über `editorUsesNewTheme()` /
+- **Weiche:** V05 gilt für Dark und Cream über `editorUsesNewTheme()` /
   `editorNewLookActive()` (nicht `polytheme::activeTheme`; nur das optionale Video nutzt
   Styling-Index 1). Video nutzt `SquareLookAndFeel`.
 - **Laufzeitpalette:** `klangtheme::Palette`/`activePalette()` wird aus den
   `klangtheme`-Slots synchronisiert (`syncActivePaletteFromSlots()`), inkl.
   `capEdge`, `wellInner`, `indicatorInk`, Scope-Farben und Segment-Tokens.
-- **Settings:** Standardmäßig zeigt GUI OPTIONS nur den **Dark/Paper-Toggle**,
+- **Settings:** Standardmäßig zeigt GUI OPTIONS nur den **Dark/Cream-Toggle**,
   VALUE LABELS und USER FOLDER. Die Theme-Anpassung (TEXT + LINES + FILLS,
   BACKGROUND, CRT MONITOR, HIGHLIGHT-Picker sowie Load/Save/Reset Theme) ist
   eine interne Build-Option `KLANG_THEME_CUSTOMIZATION` (Default OFF, wie
   `KLANG_VIDEO_THEME`); bei ON erscheinen die drei Spalten und Aktionen wie
   zuvor. `applyEditorPalette()`/`resetColours()` bleiben unverändert aktiv.
-- **Persistenz:** `gui-state.json` Schema v8 und `settings.json` Schema 22 mit
+- **Persistenz:** `gui-state.json` Schema v8 und `settings.json` Schema 23 mit
   den Migrationen aus §8.5. Das CRT-Monitor-Schalter (`monitorOn0.2`) ist pro
   Theme gespeichert.
 
 ### 16.2 Header
 
-- **Logo:** „KLANG" mit Vollpunkt direkt nach dem Logo; in den Dark/Paper-Themes rot (`accent::red`), im Legacy-Theme (optional Video) in der jeweiligen Akzentfarbe (`accent`).
+- **Logo:** „KLANG" mit Vollpunkt direkt nach dem Logo; in den Dark/Cream-Themes rot (`accent::red`), im Legacy-Theme (optional Video) in der jeweiligen Akzentfarbe (`accent`).
   Punktgröße `headerTitleDotScale = 0.24` der Titelfont-Höhe (kleiner als
   früher 0.30), Unterkante bündig auf der Text-Baseline (unterer Rand des G)
   und eng am G. Die Landing Page (`docs/index.html`, `.brand::after` und
@@ -1040,7 +1040,7 @@ Merkmale festgehalten (Doku-Regel §15).
 ### 16.3 Sektionen und Layout
 
 - **Overlay-Untergrund (V05):** Das Master-FX-Overlay-Panel nutzt denselben
-  Seiten-Grund (`bg::saturnBlack`, Paper `#E5E2DC`) wie der Haupteditor und
+  Seiten-Grund (`bg::saturnBlack`, Cream `#E5E2DC`) wie der Haupteditor und
   GUI OPTIONS; die Sektionskarten bleiben erhabene `surface::panel`-Karten.
   Ein dunklerer Overlay-Boden (`overlayFloorColour`) gilt nur noch im
   Legacy-Look.
@@ -1101,7 +1101,7 @@ Merkmale festgehalten (Doku-Regel §15).
   (Attack/Decay/Release) zeichnen mit derselben Farbe. Im Dark-/Legacy-Look
   ist das der leicht abgedunkelte Accent (`accent.darker(0.30f)`), damit die
   steigende Attack-Kurve nicht heller als die fallenden Kurven wirkt; im
-  Paper-Look das hellere Grau `#9F9A91` (`paper::envelopeShape`).
+  Cream-Look das hellere Grau `#9F9A91` (`paper::envelopeShape`).
 - **Noise-Slider / -Filter:** der NOISE-Slider ist linear über `0 … 1`
   (`0 … 100 %` Mix; erstes Viertel = `0 … 0.25`); der kleine FILTER-Knob
   (`noiseTilt`) zeigt `0 … 100 %`, wobei die neue `0` der alten 50-%-Position
@@ -1122,7 +1122,7 @@ Merkmale festgehalten (Doku-Regel §15).
   AMP-Knob-Zeile erhält dafür 8 px Zusatzhöhe (`knobRingRowExtraV05`), damit
   der Volume-Ring Platz hat. Header-Mix-Knob kompakt (siehe §16.2).
 - **Zentrierte (bipolare) Slider:** durchgehende Mittellinie in der Farbe der
-  kleinen Tick-Striche (`tickScale`, in Paper `#D4D0C7`); nur der Tick genau
+  kleinen Tick-Striche (`tickScale`, in Cream `#D4D0C7`); nur der Tick genau
   unter der Linie entfällt. Liegt die Markierung nicht in der Mitte (z. B.
   Master Volume: 0 dB rechts der Mitte), bleiben die mittleren Ticks sichtbar.
 - **Sequencer-Lauflicht:** die fünf Schritt-Kästchen sind leicht abgerundet
@@ -1130,7 +1130,7 @@ Merkmale festgehalten (Doku-Regel §15).
   KLANG-Logo.
 - **Fader:** horizontale/vertikale Nuten, aktiver Fill, matte Kappe;
   V05-vertikale Caps 22×9 px (`capVerticalAcrossV05`, `capVerticalAlongV05`),
-  horizontale Caps 10×18; Kontaktschatten Paper 12 %, Dark 45 %.
+  horizontale Caps 10×18; Kontaktschatten Cream 12 %, Dark 45 %.
 - **Value-Readouts:** standardmäßig Wert unter dem Regler bei Drag
   (`setValueBelow`), zentriert unter der Kreis-/Control-Mitte. Mod-Matrix-
   Amount-Value ist auf die Knopfmitte zentriert (`amountX + amountW/2 - 20`),
@@ -1142,7 +1142,7 @@ Merkmale festgehalten (Doku-Regel §15).
   LFO-Zeile („Mono LFO" / „Synced" / „Free") nutzt die einheitliche maximale
   Schrifthöhe `buttonMaxLfoRow = 13`, 28-px-Boxen in gleichmäßigem 200-px-Raster;
   „Mono LFO" behält das Leerzeichen.
-- **GUI OPTIONS:** Der Dark/Paper-Toggle ist ein zusammenhängender
+- **GUI OPTIONS:** Der Dark/Cream-Toggle ist ein zusammenhängender
   Segmented-Control (keine Lücke zwischen den Zellen, außen abgerundet,
   Trennlinie/Bevel wie bei VALUE LABELS). Toggle und Buttons werden **nicht**
   über die volle Panelbreite gezogen, sondern inhaltsbreit berechnet und
@@ -1158,10 +1158,10 @@ Merkmale festgehalten (Doku-Regel §15).
   curved down, Mitte linear, rechts curved up) bzw. Pulse-Variante; aktive
   Icons weiß (`primaryWhite`/`textPrimary`), inaktiv `mutedGray`; Handle nur
   bei aktivem Shape (Sine/Random Smooth blenden das Handle komplett aus).
-  Inaktive/disabled Shape-Slider liegen auf `surface::panel` (Paper `#EFECE6`);
+  Inaktive/disabled Shape-Slider liegen auf `surface::panel` (Cream `#EFECE6`);
   aktive Slider nutzen die Dropdown-/Well-Fläche `surface::controlWell`
-  (Paper beige) mit `segmented::activeBorder`. Der Handle ist eine opake
-  `segmented::activeFill`-Fläche (Paper weiß), die wie ein Sichtglas über dem
+  (Cream beige) mit `segmented::activeBorder`. Der Handle ist eine opake
+  `segmented::activeFill`-Fläche (Cream weiß), die wie ein Sichtglas über dem
   Beige liegt; die Kurven-Icons werden darüber gezeichnet und bleiben in
   beiden Zuständen sichtbar.
 - **LFO-Scope:** Trace-Dezimierung auf ca. zwei Punkte pro Pixel, atomarer
@@ -1184,13 +1184,13 @@ Merkmale festgehalten (Doku-Regel §15).
 
 ### 16.5 Farbe und Rollen
 
-Die vollständigen Dark-/Paper-Paletten stehen in §8.2. `indicatorInk` wird
+Die vollständigen Dark-/Cream-Paletten stehen in §8.2. `indicatorInk` wird
 für Meter-Inhalt, Status-/Auswahlbalken und die äußeren Volume-/Sat-Ringe
-genutzt (Dark `primaryWhite`, Paper `primaryWhite`/`#6D6962`). Legacy-Video-Palette bleibt unverändert; Terminal, Atari und Inverse entfallen.
+genutzt (Dark `primaryWhite`, Cream `primaryWhite`/`#6D6962`). Legacy-Video-Palette bleibt unverändert; Terminal, Atari und Inverse entfallen.
 
 ### 16.6 Prüfung und Abnahme
 
-- `KLANGRender --theme-snapshot <out.png> <slot>` (0 Dark, 1 Paper, optional 2 Video), `--preset-snapshot`, `--dump-layout`, `--verify-layout`.
+- `KLANGRender --theme-snapshot <out.png> <slot>` (0 Dark, 1 Cream, optional 2 Video), `--preset-snapshot`, `--dump-layout`, `--verify-layout`.
 - `gui-state.json` bei Snapshot-Tests sichern und zurückstellen (§11).
 - Echte Builds über CMake-Targets `KLANG_VST3` / `KLANGRender`; Deploy nach
   `../VST3` (VST im Host vorher schließen).

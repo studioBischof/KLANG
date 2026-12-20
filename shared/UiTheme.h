@@ -451,7 +451,7 @@ inline Palette paletteFor(int index)
     switch (clampTheme(index))
     {
     case themePaper:
-        // Warm Paper / Architectural.
+        // Cream / Architectural.
         return { klangtheme::paper::bg,
                  klangtheme::paper::panel,
                  klangtheme::paper::controlWell,
@@ -524,7 +524,7 @@ inline ThemeStyleDefaults themeStyleDefaults(int index)
                  0.0, 20.0, 15.0, true, false };
 #endif
     case themePaper:
-        // Warm Paper: slots carry the final Paper colours; neutral styling.
+        // Cream: slots carry the final Paper colours; neutral styling.
         return { 100.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
                  0.0, 20.0, 15.0, true, false };
     default:

@@ -38,14 +38,14 @@ Each reference entry follows the same structure:
 
 Open **GUI OPTIONS** from the title bar (the small gear button, or click the
 **KLANG** title to cycle themes) to change the look of the editor. KLANG has
-two themes: **Dark** (default) and **Warm Paper**.
+two themes: **Dark** (default) and **Cream**.
 
 ### Storage and Preset Independence
 
 Theme and appearance are **user-global GUI settings**, not part of the sound
 preset:
 
-- **Dark** and **Paper** keep their own independent settings in
+- **Dark** and **Cream** keep their own independent settings in
   `Documents/KLANG/ui/gui-state.json` (per-theme keys such as
   `highlightColor0`, `textTint0`, `backdropColor0`, `monitorOn0`,
   `monitorCurve0`, ...).
@@ -62,7 +62,7 @@ preset:
 
 ### Settings Sections at a Glance
 
-- **THEME** - Switch between the **Dark** (default) and **Paper** (Warm Paper)
+- **THEME** - Switch between the **Dark** (default) and **Cream**
   themes. Each theme keeps its own independent colour and monitor settings.
 - **VALUE LABELS** - Switch value popups between **Hidden** and **While Dragging**.
 - **USER FOLDER** - **Rescan Folder** refreshes presets, tooltip texts,
@@ -106,7 +106,7 @@ parameter edits and preset switches. Loading a preset is one undoable step:
 description and tutorial link, and **Redo** switches forward again. Loading a
 DAW project state still starts a fresh history.
 
-Clicking directly on the **KLANG** title or subtitle switches between Dark and Paper;
+Clicking directly on the **KLANG** title or subtitle switches between Dark and Cream;
 double-clicking the empty title-bar space to the right of the text toggles
 the fullscreen/maximized editor size.
 
