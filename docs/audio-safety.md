@@ -32,7 +32,7 @@ kein Gehörschutz. Das Soft Ceiling bei −0.1 dBFS ersetzt ihn.
 
 ## Prüfung: `KLANGRender --check-audio-safety [quick]`
 
-Rendert eine deterministische Matrix (223 Fälle, ~7 s; `quick`: kleinere Matrix):
+Rendert eine deterministische Matrix (225 Fälle, ~7 s; `quick`: kleinere Matrix):
 
 - **A** alle Modelle bei 48 kHz, `resonance=100 %`, `drive=100 %`, Note C7, Master-FX aus
 - **B** alle 16 Filtertypen × 6 repräsentative Modelle
@@ -44,6 +44,11 @@ Rendert eine deterministische Matrix (223 Fälle, ~7 s; `quick`: kleinere Matrix
   `ampVolume=2`, Tape Drive/Sat 1, In/Out +20/+45 dB, Master-Volume −11.7 dB —
   die Note muss durchgehend hörbar bleiben (Tail-RMS ≥ 0.01, kein Kollaps in
   Stille) und alle Grenzwerte einhalten
+- **G** Parameter-Sweep-Fuzz (2–2,5 s gehaltene Note, blockweise Automation):
+  - **G1** Cutoff/Resonance/Drive/Timbre/Harmonics/Morph/Filtertyp +
+    Mod-Matrix/LFO-Rate
+  - **G2** zusätzlich Master-FX-Parameter (Compressor, Tape, IR, Amp-Volume,
+    Master-Volume) im Wechsel
 
 Bewertete Invarianten (Exit 1 bei Verletzung):
 

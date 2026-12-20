@@ -6383,6 +6383,7 @@ int main(int argc, char** argv)
             double maxRms100 = 0.0;
             double rmsOverall = 0.0;
             double tailRms = 0.0;
+            double tailMinRms = 0.0;
             bool sustained = false;
             double maxDc = 0.0;
             double firstChunkDc = 0.0;
@@ -6531,7 +6532,7 @@ int main(int argc, char** argv)
 
         auto runCase = [&](const juce::String& label, int model, double sr,
                            int filterType, bool hotFx, bool idle,
-                           bool tooLoud = false) -> CaseMetrics
+                           bool tooLoud = false, int sweepMode = 0) -> CaseMetrics
         {
             CaseMetrics m;
             m.label = label;
@@ -6557,7 +6558,60 @@ int main(int argc, char** argv)
                 set(("mod" + juce::String(i) + "Enabled").toRawUTF8(),
                     0.0f);
 
-            if (tooLoud)
+            if (sweepMode != 0)
+            {
+                // Parameter-sweep fuzz: a held note with fast block-wise
+                // automation over filter, oscillator and master-FX controls.
+                set("filterType", 0.0f);
+                set("cutoff", 1200.0f);
+                set("resonance", 0.4f);
+                set("drive", 20.0f);
+                set("timbre", 0.0f);
+                set("harmonics", 0.0f);
+                set("morph", 0.0f);
+                set("noiseLevel", 0.0f);
+                set("keytrack", 0.0f);
+                set("velocityToAmp", 1.0f);
+                set("velocityToCutoff", 0.0f);
+                set("ampAttack", 0.001f);
+                set("ampDecay", 0.1f);
+                set("ampSustain", 100.0f);
+                set("ampRelease", 0.05f);
+                set("filterEnvAmount", 0.0f);
+                set("voiceCount", 8.0f);
+                set("unison", 1.0f);
+                set("gain", -6.0f);
+
+                if (sweepMode == 1)
+                {
+                    set("masterFxEnabled", 0.0f);
+                    set("unison", 2.0f);
+                    set("detune", 8.0f);
+                    set("spread", 0.5f);
+                    set("lfoRate", 2.0f);
+                    set("lfoShape", 0.0f);
+                    set("mod1Source", 5.0f); // LFO1
+                    set("mod1Dest", 12.0f);  // Filter/Cutoff
+                    set("mod1Enabled", 1.0f);
+                }
+                else
+                {
+                    set("masterFxEnabled", 1.0f);
+                    set("irEnabled", 1.0f);
+                    set("compEnabled", 1.0f);
+                    set("tapeEnabled", 1.0f);
+                    set("compThrMid", -15.0f);
+                    set("compRatioMid", 4.0f);
+                    set("compMakeupMid", 0.0f);
+                    set("tapeDrive", 0.5f);
+                    set("tapeSaturation", 0.4f);
+                    set("tapeBias", 0.2f);
+                    set("tapeInGain", 0.0f);
+                    set("tapeOutGain", 15.0f);
+                    set("ampVolume", 1.0f);
+                }
+            }
+            else if (tooLoud)
             {
                 // Exact signal path of the user's "Too Loud" preset: Vintage
                 // Ladder Type 1 + drive 24 + ampVolume 2 + tape drive/sat 1,
@@ -6627,7 +6681,9 @@ int main(int argc, char** argv)
             p->setPlayConfigDetails(0, 2, sr, bs);
             p->prepareToPlay(sr, bs);
 
-            const double seconds = tooLoud ? 1.0 : (idle ? 0.5 : 0.3);
+            const double seconds = sweepMode == 1 ? 2.0
+                                   : sweepMode == 2 ? 2.5
+                                   : (tooLoud ? 1.0 : (idle ? 0.5 : 0.3));
             const int totalBlocks =
                 (int) std::ceil(seconds * sr / (double) bs);
             const int totalSamples = totalBlocks * bs;
@@ -6642,8 +6698,64 @@ int main(int argc, char** argv)
                                                         (juce::uint8) 127),
                               0);
 
+            const double twoPi = 6.283185307179586;
+            auto tri = [&](double freq, double phase, double t)
+            {
+                return std::sin(twoPi * freq * t + phase);
+            };
+
             for (int b = 0; b < totalBlocks; ++b)
             {
+                if (sweepMode != 0)
+                {
+                    const double t = (double) b * (double) bs / sr;
+
+                    // Shared filter/macro sweep.
+                    const double cutoffNorm = 0.5 + 0.5 * tri(0.7, 0.0, t);
+                    set("cutoff", (float) (20.0 * std::pow(1000.0,
+                                                           cutoffNorm)));
+                    set("resonance", (float) (0.5 + 0.5 * tri(1.1, 0.7, t)));
+                    set("drive", (float) (50.0 + 50.0 * tri(0.9, 1.3, t)));
+                    set("timbre", (float) tri(0.6, 0.0, t));
+                    set("harmonics", (float) tri(0.45, 2.0, t));
+                    set("morph", (float) tri(0.8, 4.0, t));
+                    set("filterType",
+                        (float) (((int) std::floor(t / 0.12)) % 16));
+
+                    if (sweepMode == 1)
+                    {
+                        set("mod1Amount",
+                            (float) (50.0 * tri(0.5, 0.3, t)));
+                        set("lfoRate",
+                            (float) (1.0 + 4.0
+                                     * (0.5 + 0.5 * tri(0.4, 0.0, t))));
+                    }
+                    else
+                    {
+                        const double unit = 0.5 + 0.5 * tri(0.35, 0.0, t);
+                        const double unit2 = 0.5 + 0.5 * tri(0.53, 1.1, t);
+                        set("compThrMid",
+                            (float) (-30.0 + 30.0 * unit));
+                        set("compRatioMid",
+                            (float) (1.0 + 9.0 * unit2));
+                        set("compMakeupMid",
+                            (float) (-12.0 + 36.0 * unit));
+                        set("tapeInGain",
+                            (float) (-20.0 + 40.0 * unit2));
+                        set("tapeOutGain",
+                            (float) (15.0 + 30.0 * unit));
+                        set("tapeDrive",
+                            (float) (0.2 + 0.8 * unit2));
+                        set("tapeSaturation",
+                            (float) unit);
+                        set("tapeBias",
+                            (float) unit2);
+                        set("ampVolume",
+                            (float) (2.0 * unit));
+                        set("gain", (float) (-12.0 + 12.0 * unit2));
+                    }
+                }
+
                 buffer.clear();
                 p->processBlock(buffer, midi);
                 midi.clear();
@@ -6656,6 +6768,7 @@ int main(int argc, char** argv)
             m.filterResets = p->getSafetyFilterResetCount();
             m.clampHits = p->getSafetyClampCount();
             m.sustained = tooLoud;
+            m.tailMinRms = 0.01;
 
             analyzeBuffer(full, sr, m);
             return m;
@@ -6721,6 +6834,15 @@ int main(int argc, char** argv)
         results.push_back(runCase("F tooLoud tape+ladder", 0, 48000.0, 1,
                                   false, false, true));
 
+        // G: parameter-sweep fuzz (block-wise automation while a note holds).
+        if (! quickMode)
+        {
+            results.push_back(runCase("G1 sweep osc/filter", 0, 48000.0, 0,
+                                      false, false, false, 1));
+            results.push_back(runCase("G2 sweep fx/filter", 0, 48000.0, 0,
+                                      false, false, false, 2));
+        }
+
         // E: idle output without any note must be silent.
         const CaseMetrics idleCase =
             runCase("E idle model=0 hotFx", 0, 48000.0, 0, true, true);
@@ -6763,9 +6885,10 @@ int main(int argc, char** argv)
                 // for the whole hold: a numerically dead stage (e.g. a
                 // latching/frozen solver) must not silently pass the
                 // upper-bound checks just because its output is zero.
-                if (m.sustained && m.tailRms < 0.01)
+                if (m.sustained && m.tailRms < m.tailMinRms)
                     bad.push_back("sustained output tail rms="
-                                  + juce::String(m.tailRms, 6));
+                                  + juce::String(m.tailRms, 6)
+                                  + " < " + juce::String(m.tailMinRms, 3));
 
                 if (m.peak > kMaxPeak)
                     bad.push_back("peak=" + juce::String(m.peak, 4)

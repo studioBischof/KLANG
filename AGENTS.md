@@ -97,9 +97,12 @@ Mehrfacheinträge.
 - Vor Abschluss von Code-/DSP-/UI-Änderungen: `pwsh tools/run-checks.ps1` laufen
   lassen (baut `KLANGRender`, 33 Gate-Checks, Nulltest-Hashes). Erwartet:
   `run-checks: pass=33 fail=0 known-fail=0 nulltest=11/11`.
-- **Audio-Safety ist Gate:** `KLANGRender --check-audio-safety` (223 Fälle).
+- **Audio-Safety ist Gate:** `KLANGRender --check-audio-safety` (225 Fälle).
   Details zu Schutzstufen, Schwellen und Matrix: `docs/audio-safety.md`.
   Schwellen nicht anheben, um einen Fehler zu verstecken.
+- **Pre-push-Hook:** `.githooks/pre-push` (aktiv über lokales
+  `core.hooksPath=.githooks`) startet vor jedem Push `tools/run-checks.ps1`.
+  Bypass nur bewusst mit `git push --no-verify`.
 - **Referenz-Hashes:** `tools/reference-hashes.json` nur bei beabsichtigten
   Klangänderungen und mit Freigabe per `run-checks.ps1 -UpdateReferenceHashes`
   aktualisieren.

@@ -1,0 +1,17 @@
+#!/bin/sh
+# KLANG pre-push hook: run the headless verification pipeline before pushing.
+# Bypass deliberately with: git push --no-verify
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+if ! command -v pwsh >/dev/null 2>&1; then
+    echo "pre-push: pwsh not found - skipping run-checks" >&2
+    exit 0
+fi
+
+if ! pwsh -NoProfile -ExecutionPolicy Bypass -File tools/run-checks.ps1; then
+    echo "pre-push: run-checks.ps1 failed - push aborted (bypass: git push --no-verify)" >&2
+    exit 1
+fi
+
+exit 0
