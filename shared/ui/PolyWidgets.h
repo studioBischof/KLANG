@@ -3878,6 +3878,12 @@ if (editorUsesNewTheme()) {
         setup(paperButton, texts.paper);
 #if KLANG_VIDEO_THEME
         setup(videoButton, texts.video);
+        darkButton.setV05SegmentGroup(0, 3, false);
+        paperButton.setV05SegmentGroup(1, 3, false);
+        videoButton.setV05SegmentGroup(2, 3, false);
+#else
+        darkButton.setV05SegmentGroup(0, 2, false);
+        paperButton.setV05SegmentGroup(1, 2, false);
 #endif
         setup(hideButton, texts.hidden);
         setup(dragButton, texts.dragging);
@@ -4312,29 +4318,35 @@ if (editorUsesNewTheme()) {
 
         auto themeRow = body.removeFromTop(30);
         constexpr int gap = 10;
-#if KLANG_VIDEO_THEME
-        const int themeWidth = (themeRow.getWidth() - gap * 2) / 3;
-#else
-        const int themeWidth = (themeRow.getWidth() - gap) / 2;
-#endif
-        auto placeTheme = [&](juce::TextButton& button, bool last)
+        const auto buttonFont = juce::Font(klangfont::options(
+            juce::jmin(designtokens::typography::buttonMax,
+                       (float) themeRow.getHeight()
+                           * designtokens::typography::heightRatio)));
+        const auto textWidth = [&buttonFont](const juce::String& text)
         {
-            if (last)
-            {
-                button.setBounds(themeRow);
-            }
-            else
-            {
-                button.setBounds(themeRow.removeFromLeft(themeWidth));
-                themeRow.removeFromLeft(gap);
-            }
+            return juce::roundToInt(
+                juce::GlyphArrangement::getStringWidth(buttonFont, text));
         };
-        placeTheme(darkButton, false);
+        int themeLabelW = juce::jmax(textWidth(darkButton.getButtonText()),
+                                     textWidth(paperButton.getButtonText()));
 #if KLANG_VIDEO_THEME
-        placeTheme(paperButton, false);
-        placeTheme(videoButton, true);
+        themeLabelW = juce::jmax(themeLabelW,
+                                 textWidth(videoButton.getButtonText()));
+        const int themeCells = 3;
 #else
-        placeTheme(paperButton, true);
+        const int themeCells = 2;
+#endif
+        const int themeWidth = juce::jmin(
+            juce::jmax(themeLabelW + 40, 104),
+            juce::jmax(1, themeRow.getWidth() / themeCells));
+        auto placeTheme = [&](juce::TextButton& button)
+        {
+            button.setBounds(themeRow.removeFromLeft(themeWidth));
+        };
+        placeTheme(darkButton);
+        placeTheme(paperButton);
+#if KLANG_VIDEO_THEME
+        placeTheme(videoButton);
 #endif
 
 #if KLANG_THEME_CUSTOMIZATION
@@ -4486,10 +4498,15 @@ if (editorUsesNewTheme()) {
         body.removeFromTop(8);
 
         auto folderRow = body.removeFromTop(30);
-        const int folderWidth = (folderRow.getWidth() - gap) / 2;
+        const int folderLabelW = juce::jmax(
+            textWidth(rescanButton.getButtonText()),
+            textWidth(openFolderButton.getButtonText()));
+        const int folderWidth = juce::jmin(
+            juce::jmax(folderLabelW + 40, 120),
+            juce::jmax(1, (folderRow.getWidth() - gap) / 2));
         rescanButton.setBounds(folderRow.removeFromLeft(folderWidth));
         folderRow.removeFromLeft(gap);
-        openFolderButton.setBounds(folderRow);
+        openFolderButton.setBounds(folderRow.removeFromLeft(folderWidth));
 
         body.removeFromTop(10);
         auto aboutRow = body.removeFromTop(40);

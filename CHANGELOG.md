@@ -4,6 +4,11 @@
 
 ### Fixes
 
+- **GUI OPTIONS layout:** the Dark/Paper toggle is a joined segmented control,
+  and the theme toggle, VALUE LABELS and USER FOLDER buttons are compact,
+  content-sized and left-aligned instead of spanning the full panel width.
+  The overlay relayouts after a theme switch so the compact layout applies
+  immediately.
 - **Terminal theme removed:** only **Dark** and **Warm Paper** remain selectable
   in the theme toggle; Terminal palette/defaults and its factory theme XMLs
   (plus stale Inverse presets) were removed. Saved Terminal selections fall

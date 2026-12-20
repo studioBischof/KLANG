@@ -2400,6 +2400,8 @@ void MacroSixEditor::applyTheme()
             polytheme::themeDefaultBackdropColour(currentTheme));
         settingsOverlay->setMonitorState(monitorOn, monitorCurve, monitorScan,
                                          monitorGlow);
+        // Theme switches can change the compact/segmented button layout.
+        settingsOverlay->resized();
         settingsOverlay->repaint();
     }
 
