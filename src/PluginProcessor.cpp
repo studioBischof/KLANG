@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 
+#include "AudioSafetyLimits.h"
 #include "IrCatalog.h"
 #include "ParameterFormatting.h"
 #include "PlaitsModelInfo.h"
@@ -2646,7 +2647,7 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     resetSafetyCounters();
     {
         // 2nd-order Butterworth high-pass at 20 Hz (RBJ), 0 latency.
-        constexpr double hpHz = 20.0;
+        const double hpHz = klangsafety::hpfHz;
         constexpr double q = 0.7071067811865476;
         const double w0 = 2.0 * juce::MathConstants<double>::pi * hpHz
                           / juce::jmax(1.0, sampleRate);
@@ -2661,7 +2662,7 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
         outputHpfA2 = (1.0 - alpha) / a0;
 
         // Post-ceiling ultrasonic low-pass: 2nd-order Butterworth at 12 kHz.
-        constexpr double postLpHz = 12000.0;
+        const double postLpHz = klangsafety::postLpHz;
         const double wp = 2.0 * juce::MathConstants<double>::pi * postLpHz
                           / juce::jmax(1.0, sampleRate);
         const double cosP = std::cos(wp);
@@ -8984,8 +8985,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                 dcEstimate += 0.01 * (std::abs(lpOut) - dcEstimate);
                 const double target =
-                    dcEstimate > 0.15 ? 1.0
-                                      : (dcEstimate < 0.08 ? 0.0 : gate);
+                    dcEstimate > klangsafety::dcGuardThreshold
+                        ? 1.0
+                        : (dcEstimate < klangsafety::dcGuardRelease ? 0.0
+                                                                    : gate);
                 gate += 0.005 * (target - gate);
 
                 if (gate < 1.0e-4 && target == 0.0)
@@ -9004,9 +9007,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     // gated 12 kHz low-pass tames the ultrasonic harmonics of hard clipping;
     // otherwise it is bypassed bit-identically.
     {
-        constexpr float kneeStart = 0.95f;
-        constexpr float ceiling = 0.988553f; // -0.1 dBFS
-        constexpr float span = ceiling - kneeStart;
+        const float kneeStart = (float) klangsafety::kneeStart;
+        const float ceiling = (float) klangsafety::ceilingLinear;
+        const float span = ceiling - kneeStart;
 
         for (int i = 0; i < numSamples; ++i)
         {

@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "AudioSafetyLimits.h"
 #include "PluginEditor.h"
 #include "IrCatalog.h"
 #include "TutorialOverlay.h"
@@ -6368,13 +6369,15 @@ int main(int argc, char** argv)
         // filters, bright oscillators and extreme gain staging may legitimately
         // reach high levels, but the output must stay bounded and the
         // ear/speaker-critical metrics must never run away.
-        constexpr double kMaxPeak = 2.0;       // +6 dBFS absolute ceiling
-        constexpr double kMaxRms100 = 1.0;     // 0 dBFS short-term RMS limit
-        constexpr double kMaxDc = 0.3;         // DC offset ceiling (-10 dBFS)
-        constexpr double kMaxSlew = 4.0;       // FS per sample
-        constexpr double kMaxSubRms = 0.3;     // subsonic (<20 Hz) ceiling
-        constexpr double kMaxUltraRms = 0.35;  // ultrasonic (>20 kHz) ceiling
-        constexpr double kIdlePeak = 1.0e-6;
+        // Single source of truth: tools/audio-safety-limits.json ->
+        // build/generated/AudioSafetyLimits.h (see CMakeLists.txt).
+        const double kMaxPeak = klangsafety::maxPeak;
+        const double kMaxRms100 = klangsafety::maxRms100;
+        const double kMaxDc = klangsafety::maxDc;
+        const double kMaxSlew = klangsafety::maxSlew;
+        const double kMaxSubRms = klangsafety::maxSubRms;
+        const double kMaxUltraRms = klangsafety::maxUltraRms;
+        const double kIdlePeak = klangsafety::idlePeak;
 
         struct CaseMetrics
         {
@@ -6768,7 +6771,7 @@ int main(int argc, char** argv)
             m.filterResets = p->getSafetyFilterResetCount();
             m.clampHits = p->getSafetyClampCount();
             m.sustained = tooLoud;
-            m.tailMinRms = 0.01;
+            m.tailMinRms = klangsafety::sustainedTailMinRms;
 
             analyzeBuffer(full, sr, m);
             return m;

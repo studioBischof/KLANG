@@ -203,6 +203,20 @@ foreach ($argsList in $quarantine) {
     }
 }
 
+# --- Docs sync: generated safety-limits block must match the JSON source ----
+if (-not $SafetyOnly) {
+    $docSyncScript = Join-Path $repo 'tools\sync-safety-docs.ps1'
+    $docOut = & pwsh -NoProfile -ExecutionPolicy Bypass -File $docSyncScript -Check 2>&1
+    if ($LASTEXITCODE -eq 0) {
+        $pass++
+    } else {
+        $fail++
+        $failures.Add('docs-safety-sync')
+        Write-Host 'FAIL docs-safety-sync'
+        $docOut | Select-Object -Last 10 | ForEach-Object { Write-Host "    $_" }
+    }
+}
+
 # --- Nulltest: deterministic renders compared by SHA-256 -------------------
 $nullPass = 0
 $nullFail = 0

@@ -742,7 +742,7 @@ Die Tools liegen im Repo-Stand unter `KLANG/tools` (`measure_spacing.py`,
 | T4 | **erledigt** | Spaltenplan, Zielhöhen, gemeinsame Unterkante 678 |
 | T5 | **erledigt** | Schema 54, JSON ohne Rahmenhöhe, Altlasten |
 | T8 | **erledigt** | Overlay-Raster/-Typografie, Popup-Rollen, Settings-Skala 696 |
-| T9 | **erledigt** | `docs/spacing-acceptance.md`; Hover-Policy in VST/CLAP umgesetzt und abgestimmt, Audit Exit 0 (§9.3) |
+| T9 | **erledigt** | `docs/archive/spacing-acceptance-2026-12-13.md`; Hover-Policy in VST/CLAP umgesetzt und abgestimmt, Audit Exit 0 (§9.3) |
 | T10 | **erledigt** | Token-Hygiene 16.12.: row*-Tokens real, editorWidth/editorHeight verwendet, columnX abgeleitet, sliderTrackInset/titleRuleY/zeroMarker, 84px-Invariante in spacing_model.py, verify-layout 0–3 + Audit Exit 0 |
 | V05 | **Standard** | Dark als Standard + Cream als Farbschema-Variante umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Atari/Terminal/Inverse entfernt; gui-state Schema v8, settings Schema 23, Theme-Defaults migriert (§8.5, §16) |
 
@@ -761,7 +761,7 @@ keine Höhenänderung. Die 84 px sind seit 16.12.2026 per Invariante in
 und wurde vom Nutzer in den letzten Sessions im laufenden Editor abgestimmt.
 Sie lässt sich nicht über statische Snapshots abnehmen; der Nachweis läuft
 über den Interaktions-Audit (§9.3, Exit 0). Das Abnahmeprotokoll liegt unter
-`docs/spacing-acceptance.md`.
+`docs/archive/spacing-acceptance-2026-12-13.md`.
 
 ---
 

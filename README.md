@@ -113,7 +113,7 @@ data is never overwritten.
 | `KLANG_CRT_GPU` | `ON` | GPU CRT monitor post-process; OFF falls back to the CPU effect. |
 | `KLANG_AVX2` | `OFF` | Build Release with `/arch:AVX2` (requires an AVX2-capable CPU). |
 | `KLANG_CLAP_PROTOTYPE` | `OFF` | Build the CLAP artefact with per-voice polyphonic modulation (the release CLAP is built with this ON). Requires a `vendor/clap-juce-extensions` clone, see Build. |
-| `KLANG_RUN_CHECKS_AFTER_BUILD` | `ON` | Windows only: after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (35 checks + nulltest + benchmark, ~29 s). Needs `pwsh` 7; disable with `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. |
+| `KLANG_RUN_CHECKS_AFTER_BUILD` | `ON` | Windows only: after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (35 KLANGRender checks + doc sync + nulltest + benchmark, ~30 s). Needs `pwsh` 7; disable with `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. |
 
 All options are compile-time switches. With `OFF` the build is unchanged.
 
@@ -163,10 +163,10 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 ### Development workflow (agents and humans)
 
 - **Headless verification pipeline:** `pwsh tools/run-checks.ps1` builds
-  `KLANGRender` and runs the 35 gate checks, the deterministic nulltest
-  (`tools/reference-hashes.json`) and an advisory benchmark
-  (`tools/bench-baseline.json`). Audio safety (0-latency ceiling, DC/subsonic
-  guard): `docs/audio-safety.md`.
+  `KLANGRender` and runs 35 gate checks + docs-safety sync, the deterministic
+  nulltest (`tools/reference-hashes.json`) and an advisory benchmark
+  (`tools/bench-baseline.json`). Audio safety stages and single-source limits
+  (`tools/audio-safety-limits.json`): `docs/audio-safety.md`.
 - **Close the plugin in the host before rebuilding**, then reopen it. Otherwise
   the host keeps the old DLL and the browser lists duplicate entries.
 - **Screenshots must not steal focus:** never raise a window just to capture it.
@@ -191,18 +191,20 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 
 ## Documentation
 
-- `docs/merge-status.md` — architecture and merge decisions
+- `NEXT-SESSION.md` — current handoff: state, verification duties, commands, next steps
+- `docs/audio-safety.md` — audio safety stages, single-source limits, 225-case matrix, failure policy
+- `docs/design-system.md` — current Dark/Cream design rules, layout, controls and legacy theme notes
 - `docs/preset-browser.md` — preset browser internals and tag extension
 - `docs/filter-oversampling-ab.md` — filter oversampling A/B measurements
-- `docs/development-de.md` — development notes
+- `docs/performance-optimization.md` — performance notes and measurements
+- `docs/r4-klangneutral-plan.md` — historical plan/results for sound-neutral R4 optimization
 - `docs/video-theme.md` — experimental video theme
 - `docs/font-option.md` — optional custom UI font
-- `docs/design-system.md` - current Dark/Cream design rules, layout, controls and legacy theme notes
-- `docs/ui/crt-monitor.md` - CRT monitor effect (GPU postprocess, CPU fallback)
-- `docs/Clap+Mod-Matrix-Desitinations.md` - English reference for all modulation-matrix destinations
-- `docs/KLANG-Manual.md` - combined manual: all Braids/Plaits oscillator modes, CLAP polyphonic parameters, filter classes, master FX chain and modulation-matrix destinations
-- `docs/current-status.md` - current project state (CLAP worktree, UI themes, preset XML, performance, builds)
-- `docs/r4-klangneutral-plan.md` - implementation plan for sound-neutral R4 optimization
+- `docs/ports.md` — macOS/Linux port notes (x86_64/SSE2 requirement)
+- `docs/ui/crt-monitor.md` — CRT monitor effect (GPU postprocess, CPU fallback)
+- `docs/Clap+Mod-Matrix-Desitinations.md` — English reference for all modulation-matrix destinations
+- `docs/KLANG-Manual.md` — combined manual: all Braids/Plaits oscillator modes, CLAP polyphonic parameters, filter classes, master FX chain and modulation-matrix destinations
+- `docs/archive/` — historical, unmaintained snapshots (legacy development notes, old status/merge/spacing records)
 - Release builds stage both `KLANG-Manual.md` and `Clap+Mod-Matrix-Desitinations.md` next to the VST3 artefact and in the shared `VST3` folder.
 
 ## Credits

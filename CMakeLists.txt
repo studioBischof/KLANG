@@ -53,6 +53,36 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Single source of truth for the audio-safety limits and protection-stage
+# constants. tools/audio-safety-limits.json is read here, generated into
+# build/generated/AudioSafetyLimits.h, and also checked against the docs table
+# by tools/sync-safety-docs.ps1.
+set(KLANG_SAFETY_LIMITS_FILE
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools/audio-safety-limits.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+             "${KLANG_SAFETY_LIMITS_FILE}")
+file(READ "${KLANG_SAFETY_LIMITS_FILE}" KLANG_SAFETY_JSON)
+string(JSON KLANG_SAFETY_HPF_HZ GET "${KLANG_SAFETY_JSON}" outputStage hpfHz)
+string(JSON KLANG_SAFETY_POST_LP_HZ GET "${KLANG_SAFETY_JSON}" outputStage postLpHz)
+string(JSON KLANG_SAFETY_KNEE_START GET "${KLANG_SAFETY_JSON}" outputStage kneeStart)
+string(JSON KLANG_SAFETY_CEILING_LINEAR GET "${KLANG_SAFETY_JSON}" outputStage ceilingLinear)
+string(JSON KLANG_SAFETY_DC_GUARD_THRESHOLD GET "${KLANG_SAFETY_JSON}" outputStage dcGuardThreshold)
+string(JSON KLANG_SAFETY_DC_GUARD_RELEASE GET "${KLANG_SAFETY_JSON}" outputStage dcGuardRelease)
+string(JSON KLANG_SAFETY_MAX_PEAK GET "${KLANG_SAFETY_JSON}" checks maxPeak)
+string(JSON KLANG_SAFETY_MAX_RMS100 GET "${KLANG_SAFETY_JSON}" checks maxRms100)
+string(JSON KLANG_SAFETY_MAX_DC GET "${KLANG_SAFETY_JSON}" checks maxDc)
+string(JSON KLANG_SAFETY_MAX_SLEW GET "${KLANG_SAFETY_JSON}" checks maxSlew)
+string(JSON KLANG_SAFETY_MAX_SUB_RMS GET "${KLANG_SAFETY_JSON}" checks maxSubRms)
+string(JSON KLANG_SAFETY_MAX_ULTRA_RMS GET "${KLANG_SAFETY_JSON}" checks maxUltraRms)
+string(JSON KLANG_SAFETY_IDLE_PEAK GET "${KLANG_SAFETY_JSON}" checks idlePeak)
+string(JSON KLANG_SAFETY_SUSTAINED_TAIL_MIN_RMS GET "${KLANG_SAFETY_JSON}" checks sustainedTailMinRms)
+set(KLANG_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+file(MAKE_DIRECTORY "${KLANG_GENERATED_DIR}")
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools/AudioSafetyLimits.h.in"
+    "${KLANG_GENERATED_DIR}/AudioSafetyLimits.h"
+    @ONLY)
+
 if (MSVC)
     add_compile_options(/Zc:__cplusplus)
     # Function-level linking enables incremental LTCG for Release builds.
@@ -247,6 +277,7 @@ target_sources(KLANG PRIVATE
 
 target_include_directories(KLANG PRIVATE
     src
+    ${KLANG_GENERATED_DIR}
     ${POLY_SHARED_DIR}
     vendor/eurorack
     vendor/sst-filters/include
@@ -356,6 +387,7 @@ target_sources(KLANGRender PRIVATE
 
 target_include_directories(KLANGRender PRIVATE
     src
+    ${KLANG_GENERATED_DIR}
     ${POLY_SHARED_DIR}
     vendor/eurorack
     vendor/sst-filters/include

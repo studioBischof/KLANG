@@ -4,15 +4,21 @@ KLANG schützt den Ausgang mit **0 Latenz** (keine Lookahead-Verzögerung,
 keine Host-Latenzmeldung nötig) gegen ohren-, hörer- und lautsprechergefährliche
 Zustände. Normale Signale unterhalb der Schwellen bleiben bit-identisch.
 
+Die verbindlichen Zahlen stehen **einmalig** in
+`tools/audio-safety-limits.json`; CMake generiert daraus
+`build/generated/AudioSafetyLimits.h` für Plugin und Test-Harness, und der
+Block unten wird per `tools/sync-safety-docs.ps1` daraus erzeugt (Gate-Check
+in `run-checks.ps1`).
+
 ## Schutzstufen im Audiosignalweg
 
-| Stufe | Ort | Wirkung | Schwelle / Eingriff |
-|---|---|---|---|
-| **Soft Ceiling** | `PluginProcessor.cpp` after Master-Volume | Stereo-verknüpfter `tanh`-Knee begrenzt den Ausgang | Knee ab `0.95` (−0.46 dBFS), Asymptote `0.988553` (−0.1 dBFS) |
-| **Post-Ceiling-LPF** | direkt nach dem Soft Ceiling | 12-kHz-Tiefpass (2. Biquad), nur **während** das Ceiling aktiv limitiert | Gate an Ceiling-Aktivität; sonst bit-identisch |
-| **DC-/Subsonik-Guard** | nach Master-FX + Master-Volume | 4× kaskadierter 20-Hz-Hochpass (48 dB/Okt), gesteuert von 20-Hz-Tiefpass-Detektor | greift nur bei tatsächlich großem DC/Subsonik (> ~0.15 ≈ −16 dBFS), sonst bit-identisch |
-| **Tape-Hysterese-Guard** | `MasterFx.cpp` `TapeHysteresis::process` | begrenzt die Magnetisierung `M` **in beide Richtungen** | `|M| > 20` oder nicht-endlich → `M = 0` (verhindert negativen RK2-Runaway) |
-| **NaN/Inf-Guards** | Filter/Voice/Output | endliche Samples, Filter-Reset bei Runaway | immer aktiv |
+| Stufe | Ort | Wirkung |
+|---|---|---|
+| **Soft Ceiling** | `PluginProcessor.cpp` nach Master-Volume | stereo-verknüpfter `tanh`-Knee begrenzt den Ausgang; darunter bit-identisch |
+| **Post-Ceiling-LPF** | direkt nach dem Soft Ceiling | Tiefpass, nur **während** das Ceiling aktiv limitiert; sonst bit-identisch |
+| **DC-/Subsonik-Guard** | nach Master-FX + Master-Volume | 4× kaskadierter Hochpass (48 dB/Okt), gesteuert von Tiefpass-Detektor; greift nur bei tatsächlich großem DC/Subsonik, sonst bit-identisch |
+| **Tape-Hysterese-Guard** | `MasterFx.cpp` `TapeHysteresis::process` | begrenzt die Magnetisierung `M` **in beide Richtungen** (`|M| > 20` oder nicht-endlich → `M = 0`) gegen negativen RK2-Runaway |
+| **NaN/Inf-Guards** | Filter/Voice/Output | endliche Samples, Filter-Reset bei Runaway; immer aktiv |
 
 Der Tape-Pfad selbst bleibt unverändert (der originale 35-Hz-DC-Blocker der
 Tape-Saturation bleibt wie er ist). Extremes Tape (Bias/Saturation/Output-Gain)
@@ -20,7 +26,38 @@ wird ausschließlich vom gated DC-/Subsonik-Guard abgefangen — dadurch bleibt 
 Tape-Sound ohne zusätzliche Bassdämpfung exakt erhalten.
 
 Frühere Grenze war ein Hard-Clamp bei `±4.0` (+12 dBFS) — nur ein Notnagel,
-kein Gehörschutz. Das Soft Ceiling bei −0.1 dBFS ersetzt ihn.
+kein Gehörschutz. Das Soft Ceiling ersetzt ihn.
+
+## Sicherheitsgrenzen
+
+<!-- SAFETY-LIMITS:BEGIN (generated from tools/audio-safety-limits.json - do not edit) -->
+### Ausgangsstufe
+
+| Parameter | Wert |
+|---|---:|
+| Hochpass / Subsonik-Guard | 20 Hz |
+| Post-Ceiling-LPF | 12000 Hz |
+| Soft-Ceiling Knee-Start | 0.95 |
+| Soft-Ceiling Ceiling | 0.988553 (ca. -0.10 dBFS) |
+| DC-Guard Schwellwert | 0.15 |
+| DC-Guard Release | 0.08 |
+
+### Pruef-Grenzwerte (`--check-audio-safety`)
+
+| Metrik | Limit |
+|---|---:|
+| Peak | 2 |
+| 100-ms-RMS | 1 |
+| DC-Offset | 0.3 |
+| Sample-Slew | 4 FS/Sample |
+| Subsonik (<20 Hz RMS) | 0.3 |
+| Ultraschall (>20 kHz RMS) | 0.35 |
+| Idle-Peak | 0.000001 |
+| Sustained-Tail-RMS (Fall F) | 0.01 |
+<!-- SAFETY-LIMITS:END -->
+
+Der Onset-Transient des DC-Guards (erste 100-ms-Scheibe) wird getrennt als
+`worstFirstChunkDc` berichtet, nicht gegen das steady-state-DC-Limit gewertet.
 
 ## Telemetrie
 
@@ -42,35 +79,22 @@ Rendert eine deterministische Matrix (225 Fälle, ~7 s; `quick`: kleinere Matrix
 - **E** Idle (keine Note) muss exakt still sein
 - **F** „Too Loud"-Regression (1 s gehalten): Vintage Ladder Type 1, Drive 24,
   `ampVolume=2`, Tape Drive/Sat 1, In/Out +20/+45 dB, Master-Volume −11.7 dB —
-  die Note muss durchgehend hörbar bleiben (Tail-RMS ≥ 0.01, kein Kollaps in
-  Stille) und alle Grenzwerte einhalten
+  die Note muss durchgehend hörbar bleiben (Tail-RMS über dem Grenzwert, kein
+  Kollaps in Stille) und alle Grenzwerte einhalten
 - **G** Parameter-Sweep-Fuzz (2–2,5 s gehaltene Note, blockweise Automation):
   - **G1** Cutoff/Resonance/Drive/Timbre/Harmonics/Morph/Filtertyp +
     Mod-Matrix/LFO-Rate
   - **G2** zusätzlich Master-FX-Parameter (Compressor, Tape, IR, Amp-Volume,
     Master-Volume) im Wechsel
 
-Bewertete Invarianten (Exit 1 bei Verletzung):
-
-| Metrik | Limit |
-|---|---|
-| non-finite Samples / Guard-Treffer | `0` |
-| Filter-Resets | `0` |
-| Peak | `≤ 2.0` (praktisch −0.1 dBFS durch Ceiling) |
-| 100-ms-RMS | `≤ 1.0` |
-| DC-Offset (steady state) | `≤ 0.30` |
-| Sample-Slew | `≤ 4.0` FS/Sample |
-| Subsonik (<20 Hz RMS) | `≤ 0.30` |
-| Ultraschall (>20 kHz RMS) | `≤ 0.35` |
-| Idle-Peak | `≤ 1e-6` |
-
-Der Onset-Transient des DC-Guards (erste 100-ms-Scheibe) wird getrennt als
-`worstFirstChunkDc` berichtet, nicht gegen das steady-state-DC-Limit gewertet.
+Bewertete Invarianten (Exit 1 bei Verletzung): die Zahlen stehen in der
+generierten Tabelle oben; zusätzlich müssen non-finite Samples, Guard-Treffer
+und Filter-Resets immer `0` sein.
 
 ## Verifikations-Pipeline
 
 ```powershell
-pwsh tools/run-checks.ps1              # Build + 35 Gate-Checks + Nulltest + Bench
+pwsh tools/run-checks.ps1              # Build + Gate-Checks + Nulltest + Bench
 pwsh tools/run-checks.ps1 -SkipBuild   # vorhandenes KLANGRender.exe nutzen
 pwsh tools/run-checks.ps1 -Quick       # kleinere Audio-Safety-Matrix
 pwsh tools/run-checks.ps1 -SafetyOnly  # nur --check-audio-safety
@@ -82,14 +106,14 @@ pwsh tools/run-checks.ps1 -UpdateBenchBaseline   # Bench-Referenz neu messen
 **Post-Build-Kopplung (Default an):** `KLANG_RUN_CHECKS_AFTER_BUILD=ON` hängt
 `KLANGRender` als Abhängigkeit an `KLANG_VST3` und `KLANG_CLAP` und führt nach
 jedem dieser Builds automatisch `tools/run-checks.ps1 -SkipBuild -BuildDir
-<build-dir>` aus (~27 s; Windows, `pwsh` 7). Abschalten:
+<build-dir>` aus (~30 s; Windows, `pwsh` 7). Abschalten:
 `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. Der Pre-push-Hook
 (`.githooks/pre-push`) führt die Pipeline zusätzlich vor jedem `git push` aus.
 
 - **Gate-Checks:** 35 `KLANGRender`-Regressionen (inkl. Audio-Safety,
   Interaktions-Audit, `--verify-layout` gegen `tools/spacing-expect.json` und
-  `--validate-content` für Presets/Themes/Tutorial-SVGs), „silent success,
-  verbose failure".
+  `--validate-content` für Presets/Themes/Tutorial-SVGs), plus **Doku-Sync**
+  gegen `tools/audio-safety-limits.json`; „silent success, verbose failure".
 - **Nulltest:** `tools/reference-hashes.json` definiert deterministische
   Render-Fälle (`KLANG_RANDOM_SEED=12345`); `run-checks.ps1` vergleicht die
   SHA-256-Hashes. `-UpdateReferenceHashes` nur für **beabsichtigte** Klang-
@@ -110,3 +134,5 @@ jedem dieser Builds automatisch `tools/run-checks.ps1 -SkipBuild -BuildDir
      Schutzstufe greifen lassen oder Fall bewusst klassifizieren (Mensch entscheidet).
 3. Erst nach beabsichtigter Änderung Referenz-Hashes mit
    `-UpdateReferenceHashes` neu erzeugen und den Diff prüfen.
+4. Schwellen nur in `tools/audio-safety-limits.json` ändern (mit Freigabe) und
+   danach `pwsh tools/sync-safety-docs.ps1` ausführen.
