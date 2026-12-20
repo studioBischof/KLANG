@@ -1,7 +1,7 @@
 # KLANG Design System — Document of Truth
 
 **Status:** verbindlich ab 13.12.2026
-**Stand:** Nachführung 19.12.2026 — das **Dark-Theme** „Matte Hardware / Sony Esprit" ist der **Standard** und für **Cream** als Farbschema-Variante umgesetzt (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal, Atari und Inverse existieren nicht mehr; nur der optionale interne Video-Hintergrund nutzt noch den Legacy-Look (§17). Vorherige Nachführung: 16.12.2026 (Token-/Theme-Hygiene, s. §12).
+**Stand:** Nachführung 20.12.2026 — das **Dark-Theme** „Matte Hardware / Sony Esprit" ist der **Standard** und für **Cream** als Farbschema-Variante umgesetzt (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal, Atari und Inverse existieren nicht mehr; nur der optionale interne Video-Hintergrund nutzt noch den Legacy-Look (§17). Vorherige Nachführung: 19.12.2026 (Cream-Umbenennung, Stereo-Compressor, Tape-Auto-Gain/Overlay, s. §16), 16.12.2026 (Token-/Theme-Hygiene, s. §12).
 **Geltungsbereich:** KLANG-Haupteditor, gemeinsame UI-Widgets, Overlays
 **Code-Wahrheit:** Zahlen und Tokens in `KLANG/shared/DesignTokens.h` und `shared/KlangTheme.h` (V05-Slots, Geometrie, Typografie); V05-Laufzeitpalette und LookAndFeel in `shared/KlangLookAndFeel.h`; Theme-Slots/Legacy-Rollen und `polytheme` in `shared/UiTheme.h`; Laufzeit-Weiche in `shared/PluginLookAndFeel.h`. Design-Vorlagen: `design/DESIGN_TOKENS_V05.md` (Richtwerte) und `design/DESIGN_COLOURS_CREAM.md` (Cream-Farben); `preview/KlangThemePreview.cpp` bleibt die Design-Vorschau, ist aber nicht die Laufzeit-Referenz.
 **Layout-Briefing:** `DESIGN-SPACING-BRIEFING.md` (extern, liegt im Schwester-Repo `polyMutable`)
@@ -441,10 +441,13 @@ Werte in Klammern dienen der Orientierung; Code-Wahrheit sind die Slots in
 | KnobPointer (`Palette::knobPointer`) | = TextPrimary `#EEF0F4` | = TextPrimary `#6D6962` |
 | KnobPointerDim (`Palette::knobPointerDim`) | = TextMuted `#626770` | `#ADA8A0` |
 | IndicatorInk (`indicator.ink`) | = TextPrimary `#EEF0F4` | = TextPrimary `#6D6962` |
+| Listen-Zeile Hover/Auswahl (`list.rowHighlight`) | `#2A2E35` (heller als Panel) | `#D8D4CC` (dunkler als Panel) |
 | KnobBodyBevel (`knob::bodyBevel`) | `#32363E` | `#32363E` (V05-Default) |
 
 `indicatorInk` wird für Meter-Inhalt, Status-/Auswahlbalken und die äußeren
-Volume-/Sat-Ringe genutzt.
+Volume-/Sat-Ringe genutzt. `list::rowHighlight` färbt Listenzeilen in offenen
+Dropdowns und nativen Popup-Menüs: im Dark-Theme heller, in Cream dunkler als
+das Panel, damit die aktive/gehoverte Zeile in beiden Themes klar sichtbar ist.
 
 ### 8.3 Abgeleitete Rollen des Legacy-Systems (`polytheme::roles`)
 
@@ -806,8 +809,11 @@ abgedunkelt.
   Zeile).
 - **Auswahl:** Im Legacy-Look (optional Video) nur Zeilen-Wash (`rowHover`)
   plus Haken als Markierung; kein linker Accent-Balken, keine untere
-  Trennlinie. Im **Dark-Theme** und **Cream** ersetzt ein **weißer
-  Markierungsbalken** links (`indicatorInk`) den Haken. Er sitzt **bündig an
+  Trennlinie. Im **Dark-Theme** und **Cream** ersetzt ein
+  **Markierungsbalken** links (`indicatorInk`) den Haken. Die Zeilenfläche für
+  die aktuell ausgewählte, die Tastatur-markierte und die gehoverte Zeile
+  nutzt `list::rowHighlight` (Dark heller, Cream dunkler als das Panel); die
+  ausgewählte Zeile trägt zusätzlich den Balken. Er sitzt **bündig an
   der linken Menükante** und markiert den aktuell ausgewählten Eintrag in
   **allen** Dropdown-Menüs (Preset, Filter, OSC-Modell, Choice, IR,
   Mod-Matrix). Geometrie zeilenabgeleitet: 4 px breit, 2 px Radius, 2 px
@@ -1052,6 +1058,23 @@ Merkmale festgehalten (Doku-Regel §15).
   (`chainPadX = 12`, `chainGap = 8`); sichtbare Kanten (Caption-Tinte,
   Rahmenstrich, Meter) halten `topRowGap = 16` zueinander, Master-Caption →
   Meter `meterGap = 8`. Alle Token in `masterFx::*` (`DesignTokens.h`).
+- **Overlay-Größe und Karten (Stereo-only):** Das Master-FX-Overlay ist
+  `620 × 588` (`masterFx::panelW/panelH`); ER und COMP stehen als zwei
+  3-Spalten-Karten nebeneinander (je 276 px, `groupGap = 20`), Tape darunter
+  (572 px). Die frühere M/S/Side-Spalte und der 84-px-`midSideGap` sind
+  entfallen (Token bleibt ungenutzt). Der **Close**-Button sitzt in einer
+  Footer-Zeile unterhalb des Tape-Frames, rechtsbündig.
+- **COMP (Stereo):** Drei Spalten mit Thresh/Ratio/Makeup und
+  Attack/Release; kein Stereo/M/S-Toggle, kein Link, kein Solo, kein Mono.
+  Der **Auto Gain**-Button (`CompSoloButton`, 76 × 28) sitzt in der früheren
+  Mid-Solo-Zelle unter Makeup und graut das Makeup-Knob aus, solange er aktiv
+  ist.
+- **TAPE:** Reihenfolge `Input → Saturation → Drive → Bias → IPS Speed →
+  Output`; **Auto Gain** sitzt unter Saturation (76 × 24). Input, Drive und
+  Bias sind ausgegraut, solange `Saturation = 0` ist. Die kleinen
+  **Sync**-Buttons (28 × 18) sitzen rechtsmittig neben den Wow-Rate- und
+  Flutter-Rate-Knobs (7 px Abstand zum Knob-Recess), nicht mehr in der
+  Mittelzeile.
 - **Karten:** Sektionen sind abgerundete Panel-Karten (`surface::panel`,
   `radiusPanel`, `border::hairline`); weißer Titel mit
   `trackingSectionTitle` plus Hairline-Rule nach dem Titel

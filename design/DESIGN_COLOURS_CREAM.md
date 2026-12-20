@@ -1,6 +1,6 @@
 # Cream / Architectural — Farbdokument
 
-Stand: 19.12.2026 · Nur Farben (keine Geometrie, keine Typografie).
+Stand: 20.12.2026 · Nur Farben (keine Geometrie, keine Typografie).
 Referenz: `preview/KlangThemePreview.cpp` (`applyPreviewPalette(2)`), Palette-Felder aus
 `shared/KlangLookAndFeel.h` (`klangtheme::Palette`).
 
@@ -54,6 +54,7 @@ Referenz: `preview/KlangThemePreview.cpp` (`applyPreviewPalette(2)`), Palette-Fe
 | Aktiv Fill | `segmented.activeFill` | `#F6F4EF` |
 | Aktiv Border | `segmented.activeBorder` | `#C2BDB3` |
 | Aktiv Text | `segmented.activeText` | `#6D6962` |
+| Listen-Zeile Hover/Auswahl | `list.rowHighlight` | `#D8D4CC` (dunkler als Panel `#EFECE6`) |
 
 ## Kurzreferenz (copy/paste)
 
@@ -89,4 +90,5 @@ seg.inactiveText   #9A958C
 seg.activeFill     #F6F4EF
 seg.activeBorder   #C2BDB3
 seg.activeText     #6D6962
+list.rowHighlight  #D8D4CC
 ```
