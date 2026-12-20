@@ -2811,6 +2811,11 @@ The master FX chain processes the complete voice mix in this order:
 
 **Amp Volume → Early Reflections IR → Compressor (Stereo / M/S) → Tape → Master Volume**
 
+The overlay's top row starts with the same **<** / **>** **UNDO** / **REDO**
+buttons as the title bar, followed by Amp Volume, the ER/COMP/TAPE chain,
+Master Volume and the level meter, so changes made in the overlay can be
+undone and redone directly there.
+
 The **Master FX** switch bypasses the chain; each stage also has its own
 switch (`ER`, `COMP`, `TAPE`). The output meter reads the final post-master
 level. Factory presets include the chain with the master switch on (only
@@ -3030,8 +3035,9 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > loop width: `0` (default) is clean/minimal hysteresis, `0.5` is a moderate
 > tape character, and `1` is the widest loop with the most hysteresis
 > coloration (quality loss). `Tape Input Gain` feeds the stage; `Tape Output Gain` (default
-> `+15 dB`) compensates the hysteresis model's level loss and is part of the
-> sound design. `Tape Speed` (`Off`, `30 IPS`, `15 IPS`) switches the loss
+> `+15 dB`; knob/host display relative to that null, `-30 … +30 dB`)
+> compensates the hysteresis model's level loss and is part of the sound
+> design. `Tape Speed` (`Off`, `30 IPS`, `15 IPS`) switches the loss
 > filter/head-bump and brightness shelf: `Off` bypasses speed colouration,
 > `15 IPS` is darker/more vintage, `30 IPS` brighter and more extended.
 >

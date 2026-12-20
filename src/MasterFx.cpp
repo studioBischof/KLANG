@@ -1425,7 +1425,7 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
 
     // Output gain after the tone shelf (ChowTape's "Output Gain").
     const double outGainDb =
-        (double)juce::jlimit(-5.0f, 35.0f,
+        (double)juce::jlimit(-15.0f, 45.0f,
                              readParam(apvts, "tapeOutGain", 15.0f)
                                  + tapeOutGainMod);
     const double outGain = juce::Decibels::decibelsToGain(outGainDb);

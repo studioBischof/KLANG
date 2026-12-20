@@ -2005,6 +2005,16 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             masterFxOverlay->setVisible(false);
     };
     masterFxOverlay->onShowIrMenu = [this] { showIrMenu(); };
+    masterFxOverlay->onHistoryStep = [this](bool redo)
+    {
+        requestHistoryStep(redo);
+    };
+    masterFxOverlay->canHistoryStep = [this](bool redo)
+    {
+        auto* um = processor.apvts.undoManager;
+        return um != nullptr && (redo ? um->canRedo() : um->canUndo());
+    };
+    masterFxOverlay->refreshHistoryButtons(true);
     addChildComponent(*masterFxOverlay);
     masterFxOverlay->setVisible(false);
 
@@ -2408,6 +2418,7 @@ void MacroSixEditor::applyTheme()
     if (masterFxOverlay != nullptr)
     {
         styleComponentForTheme(*masterFxOverlay);
+        masterFxOverlay->refreshHistoryButtons(true);
         masterFxOverlay->repaint();
     }
 

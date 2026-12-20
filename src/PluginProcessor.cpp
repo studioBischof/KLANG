@@ -2417,7 +2417,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"tapeOutGain", 1}, "Tape Output Gain",
-        juce::NormalisableRange<float>(-5.0f, 35.0f, 0.5f), 15.0f));
+        juce::NormalisableRange<float>(-15.0f, 45.0f, 0.5f), 15.0f));
 
     // Wow/flutter modulation (0 = off).
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(

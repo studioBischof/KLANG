@@ -118,6 +118,12 @@ inline constexpr int colW = 92;
 inline constexpr int groupGap = 20;
 inline constexpr int midSideGap = 84;  // room for the centred LINK control
 inline constexpr int cellH = 54;
+// Top row (Undo/Redo, Amp Volume, chain, Master Volume, meter): packed left
+// with visible-edge gaps; the rest of the panel width stays free (R3 start).
+inline constexpr int topRowGap = 16;   // between top-row groups / history block
+inline constexpr int chainPadX = 12;   // chain frame inner horizontal padding
+inline constexpr int chainGap = 8;     // between chain switch, stages, chevrons
+inline constexpr int meterGap = 8;     // master knob caption -> level meter
 }
 
 // V05 Dark header FX chain: the ER mix knob fills the bar height.

@@ -308,14 +308,15 @@ public:
             {
                 // Tape input/output gains are dB values as well. The tape
                 // output's neutral point is +15 dB (the stage compensates its
-                // own level loss there), so the control ranges 20 dB around it.
+                // own level loss there), so the control ranges 30 dB around it
+                // on both sides.
                 decimals = 1;
                 slider.setValueSuffix(" dB");
 
                 if (paramID == "tapeOutGain")
                 {
                     // Display is relative to the +15 dB null: the centre shows
-                    // 0 dB, the ends read -20 / +20 dB.
+                    // 0 dB, the ends read -30 / +30 dB.
                     centreValue = 15.0;
                     slider.setDisplayOffset(-15.0);
                 }
@@ -2310,7 +2311,12 @@ public:
 
     juce::Colour getFloorColour() const
     {
-        return darkenedFloor ? overlayFloorColour() : background;
+        // V05: an overlay panel uses the same page ground as the main editor
+        // and GUI OPTIONS so its section cards read like the rest of the
+        // synth. Only the legacy themes keep the darker modal floor.
+        return darkenedFloor && ! editorUsesNewTheme()
+                   ? overlayFloorColour()
+                   : background;
     }
 
     void paint(juce::Graphics& g) override

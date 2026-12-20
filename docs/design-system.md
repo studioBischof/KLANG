@@ -1039,6 +1039,19 @@ Merkmale festgehalten (Doku-Regel §15).
 
 ### 16.3 Sektionen und Layout
 
+- **Overlay-Untergrund (V05):** Das Master-FX-Overlay-Panel nutzt denselben
+  Seiten-Grund (`bg::saturnBlack`, Paper `#E5E2DC`) wie der Haupteditor und
+  GUI OPTIONS; die Sektionskarten bleiben erhabene `surface::panel`-Karten.
+  Ein dunklerer Overlay-Boden (`overlayFloorColour`) gilt nur noch im
+  Legacy-Look.
+- **Overlay obere Zeile:** Linksbündig gepackt nach R3 (`start`, Restluft
+  bleibt rechts). Reihenfolge: **UNDO/REDO** (`<`/`>`-Buttons mit
+  `UNDO`/`REDO`-Micro-Caption wie in der Titelbar), **Amp Volume**, die
+  Chain-Box mit Schalter + `ER`/`COMP`/`TAPE` + Chevrons, **Master Volume**,
+  **Levelmeter**. Die Chain-Box schrumpft auf ihren natürlichen Inhalt
+  (`chainPadX = 12`, `chainGap = 8`); sichtbare Kanten (Caption-Tinte,
+  Rahmenstrich, Meter) halten `topRowGap = 16` zueinander, Master-Caption →
+  Meter `meterGap = 8`. Alle Token in `masterFx::*` (`DesignTokens.h`).
 - **Karten:** Sektionen sind abgerundete Panel-Karten (`surface::panel`,
   `radiusPanel`, `border::hairline`); weißer Titel mit
   `trackingSectionTitle` plus Hairline-Rule nach dem Titel

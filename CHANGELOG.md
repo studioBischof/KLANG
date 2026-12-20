@@ -4,6 +4,18 @@
 
 ### Fixes
 
+- **Tape Output gain range:** the tape stage's Output control now spans
+  `-30 … +30 dB` around its `+15 dB` null (internal `-15 … +45 dB`, same
+  0.5 dB steps and display offset), so heavily driven Drive/Saturation
+  settings can be trimmed down far enough. Existing presets keep their levels.
+- **Master FX overlay top row:** the top row is packed left with visible-edge
+  gaps instead of spread across the panel: Undo/Redo buttons (mirroring the
+  title bar with UNDO/REDO captions), Amp Volume, a naturally sized
+  ER/COMP/TAPE chain box, Master Volume and the level meter.
+- **Master FX overlay background:** the V05 overlay panel now uses the same
+  page ground as the main editor and GUI OPTIONS (Warm Paper `#E5E2DC`, Dark
+  `#0E0F11`) instead of the darker legacy overlay floor, so its section cards
+  read like the rest of the synth.
 - **Hover explanations (Master FX overlay):** tooltips now dismiss
   immediately when the pointer leaves the anchor (transform-safe hit test for
   the scaled overlay panel) or when clicking anywhere else, auto-hide after

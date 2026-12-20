@@ -33,7 +33,7 @@ Der Eindruck „zu mild“ kommt nicht von engeren Reglergrenzen, sondern von
 | **Saturation** | `0 … 1`, Default `0.5` | `0 … 1`, Default `0.25` | **KLANG-Default ist deutlich milder**; `0` schaltet die Hysterese in KLANG komplett auf Bypass |
 | **Bias** | `0 … 1`, Default `0.5`; **0 = weiteste Schleife**, 1 = engste | `0 … 1`, Default `0.0`; **0 = engste/clean**, 1 = weiteste | **Bedeutung invertiert!** KLANG `0.5` entspricht ChowTape `0.5`; KLANG `0.0` entspricht ChowTape `1.0` |
 | **Input Gain** | `−30 … +6 dB`, Default `0 dB` | `−20 … +20 dB`, Default `0 dB` | KLANG kann positiv **weiter** aussteuern |
-| **Output Gain** | `−30 … +30 dB`, Default `0 dB` | `−5 … +35 dB`, Default `+15 dB` | KLANG tickt hier anders (Presets nutzen oft `+4 … +15 dB`) |
+| **Output Gain** | `−30 … +30 dB`, Default `0 dB` | `−15 … +45 dB` (Anzeige `−30 … +30 dB`), Default `+15 dB` | KLANG tickt hier anders (Presets nutzen oft `+4 … +15 dB`); Anzeige relativ zum +15-dB-Nullpunkt |
 
 ChowTape selbst startet also mit **Drive 0.5 / Saturation 0.5 / Bias 0.5**
 (mittlere Sättigung, mittlere Schleifenbreite), während die KLANG-Factory-

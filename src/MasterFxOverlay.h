@@ -449,6 +449,46 @@ public:
 
         setupIpsSpeed(state);
 
+        // Undo/Redo at the far left of the top row, mirroring the title bar's
+        // chevron buttons with UNDO/REDO micro captions.
+        auto setupHistoryButton = [this](FlashTextButton& button,
+                                         const juce::String& tip)
+        {
+            button.setTooltip(tip);
+            button.setColour(juce::TextButton::buttonColourId, control);
+            button.setColour(juce::TextButton::buttonOnColourId, accent);
+            button.setColour(juce::TextButton::textColourOffId, accent);
+            button.setColour(juce::TextButton::textColourOnId, background);
+            button.setLookAndFeel(&editorLookAndFeel());
+            panel.addAndMakeVisible(button);
+        };
+        setupHistoryButton(undoButton, "Undo");
+        setupHistoryButton(redoButton, "Redo");
+        undoButton.onClick = [this]
+        {
+            if (onHistoryStep != nullptr)
+                onHistoryStep(false);
+        };
+        redoButton.onClick = [this]
+        {
+            if (onHistoryStep != nullptr)
+                onHistoryStep(true);
+        };
+
+        auto setupHistoryCaption = [this](juce::Label& label,
+                                          const juce::String& caption)
+        {
+            label.setText(caption, juce::dontSendNotification);
+            label.setFont(juce::Font(
+                klangfont::options(designtokens::typography::micro)));
+            label.setColour(juce::Label::textColourId, roles::accentStrong());
+            label.setJustificationType(juce::Justification::centred);
+            label.setInterceptsMouseClicks(false, false);
+            panel.addAndMakeVisible(label);
+        };
+        setupHistoryCaption(undoCaption, "UNDO");
+        setupHistoryCaption(redoCaption, "REDO");
+
         closeButton.setButtonText("Close");
         closeButton.setClickingTogglesState(false);
         closeButton.setTooltip("Close the master FX panel");
@@ -486,10 +526,40 @@ public:
         updateCompMonoButton();
         startTimerHz(30);
         updateSyncVisibility();
+        refreshHistoryButtons(true);
     }
 
     std::function<void()> onClose;
     std::function<void()> onShowIrMenu;
+    // Undo/Redo go through the editor's history step so preset switches keep
+    // the same fade/sync path as the title-bar buttons.
+    std::function<void(bool)> onHistoryStep;
+    std::function<bool(bool)> canHistoryStep;
+
+    void refreshHistoryButtons(bool force = false)
+    {
+        const bool canUndo =
+            canHistoryStep != nullptr && canHistoryStep(false);
+        const bool canRedo =
+            canHistoryStep != nullptr && canHistoryStep(true);
+
+        if (! force && canUndo == lastCanUndo && canRedo == lastCanRedo)
+            return;
+
+        lastCanUndo = canUndo;
+        lastCanRedo = canRedo;
+
+        undoButton.setEnabled(canUndo);
+        redoButton.setEnabled(canRedo);
+        undoButton.setColour(juce::TextButton::textColourOffId,
+                             canUndo ? accent : dimText);
+        redoButton.setColour(juce::TextButton::textColourOffId,
+                             canRedo ? accent : dimText);
+        undoCaption.setColour(juce::Label::textColourId,
+                              roles::accentStrong());
+        redoCaption.setColour(juce::Label::textColourId,
+                              roles::accentStrong());
+    }
 
     juce::Rectangle<int> irComboAreaIn(const juce::Component& owner) const
     {
@@ -593,22 +663,96 @@ public:
         // Title.
         title.setBounds(pad, pad, 420, 24);
 
-        // Row A: signal flow. The chain sits in one box, exactly like the
-        // master FX group on the main page, directly between the two volume
-        // knobs. No direction triangles — the panel paints small chevrons
-        // between the stage words instead.
-        placeKnob(ampVolume, 0, 36);
-        chainFrame.setBounds(pad + 126, pad + 40, 320, 32);
-        chainDim.setBounds(pad + 126, pad + 40, 320, 32);
+        // Row A: Undo/Redo, signal flow, master volume and meter. The row is
+        // packed left with visible-edge gaps (R3 start); the remaining panel
+        // width stays free instead of spreading the controls over the panel.
+        constexpr int historyButtonW = 28;
+        constexpr int historyButtonH = 28;
+        constexpr int historyButtonGap = 2;
+        constexpr int historyCaptionH = 12;
+        const int historyBlockW =
+            historyButtonW * 2 + historyButtonGap;
+        const int topRowY = pad + 36;
+        const int topRowControlY = pad + 42; // centred on the knobs
+
+        undoButton.setBounds(pad, topRowControlY, historyButtonW,
+                             historyButtonH);
+        redoButton.setBounds(pad + historyButtonW + historyButtonGap,
+                             topRowControlY, historyButtonW, historyButtonH);
+        undoCaption.setBounds(undoButton.getX(),
+                              topRowControlY + historyButtonH + 2,
+                              historyButtonW, historyCaptionH);
+        redoCaption.setBounds(redoButton.getX(),
+                              topRowControlY + historyButtonH + 2,
+                              historyButtonW, historyCaptionH);
+
+        auto knobVisibleWidth = [](MacroSixKnob* knob, int cellWidth)
+        {
+            const int captionW =
+                knob != nullptr ? knob->getCaptionPreferredWidth() : 0;
+            return juce::jmin(cellWidth, juce::jmax(44, captionW));
+        };
+
+        constexpr int knobCellW = designtokens::masterFx::colW;
+        constexpr int topRowGap = designtokens::masterFx::topRowGap;
+        int x = pad + historyBlockW + topRowGap;
+
+        const int ampVisibleW = knobVisibleWidth(ampVolume, knobCellW);
+        const int ampX = x - (knobCellW - ampVisibleW) / 2;
+
+        if (ampVolume != nullptr)
+            ampVolume->setBounds(ampX, topRowY, knobCellW,
+                                 designtokens::masterFx::cellH);
+
+        const int ampVisibleRight = ampX + (knobCellW + ampVisibleW) / 2;
+
+        constexpr int chainSwitchW = 6;
+        constexpr int chainErW = 40;
+        constexpr int chainCompW = 70;
+        constexpr int chainTapeW = 62;
+        constexpr int chainChevronW = 13;
+        constexpr int chainGap = designtokens::masterFx::chainGap;
+        constexpr int chainPadX = designtokens::masterFx::chainPadX;
+        constexpr int chainW = chainPadX + chainSwitchW + chainGap + chainErW
+                               + chainGap + chainChevronW + chainGap
+                               + chainCompW + chainGap + chainChevronW
+                               + chainGap + chainTapeW + chainPadX;
+        const int chainX = ampVisibleRight + topRowGap;
+
+        chainFrame.setBounds(chainX, pad + 40, chainW, 32);
+        chainDim.setBounds(chainX, pad + 40, chainW, 32);
         chainDim.toFront(false);
-        erCompChevron.setBounds(pad + 219, pad + 40, 13, 32);
-        compTapeChevron.setBounds(pad + 331, pad + 40, 13, 32);
-        chainMasterSwitch.setBounds(pad + 152, pad + 44, 6, 24);
-        irToggle.setBounds(pad + 168, pad + 44, 40, 24);
-        compToggle.setBounds(pad + 247, pad + 44, 70, 24);
-        tapeToggle.setBounds(pad + 358, pad + 44, 62, 24);
-        meter.setBounds(pad + 580, pad + 42, 14, 28);
-        placeKnob(masterVolume, 5, 36);
+
+        int chainItemX = chainX + chainPadX;
+        chainMasterSwitch.setBounds(chainItemX, pad + 44, chainSwitchW, 24);
+        chainItemX += chainSwitchW + chainGap;
+        irToggle.setBounds(chainItemX, pad + 44, chainErW, 24);
+        chainItemX += chainErW + chainGap;
+        erCompChevron.setBounds(chainItemX, pad + 40, chainChevronW, 32);
+        chainItemX += chainChevronW + chainGap;
+        compToggle.setBounds(chainItemX, pad + 44, chainCompW, 24);
+        chainItemX += chainCompW + chainGap;
+        compTapeChevron.setBounds(chainItemX, pad + 40, chainChevronW, 32);
+        chainItemX += chainChevronW + chainGap;
+        tapeToggle.setBounds(chainItemX, pad + 44, chainTapeW, 24);
+
+        const int masterVisibleW =
+            knobVisibleWidth(masterVolume, knobCellW);
+        const int masterX = chainX + chainW + topRowGap
+                            - (knobCellW - masterVisibleW) / 2;
+
+        if (masterVolume != nullptr)
+            masterVolume->setBounds(masterX, topRowY, knobCellW,
+                                    designtokens::masterFx::cellH);
+
+        const int masterVisibleRight =
+            masterX + (knobCellW + masterVisibleW) / 2;
+        const int meterX =
+            masterVisibleRight + designtokens::masterFx::meterGap;
+        constexpr int meterW = 14;
+        constexpr int meterH = 28;
+        meter.setBounds(meterX, pad + 42, meterW, meterH);
+        topRowRight = meterX + meterW;
 
         // Row B: ER / comp mid / comp side, inside the two upper frames.
         frameEr.setBounds(pad, pad + 114, 276, 174);
@@ -736,12 +880,14 @@ if (editorUsesNewTheme()) {
         constexpr int pad = designtokens::masterFx::pad;
 
         // The complete signal-flow row sits on its own card, like the three
-        // section cards below it. Body-local (0,30) to (604,96): 6 px above the
-        // knob circles, 6 px below the caption cells, 10 px right of the meter.
+        // section cards below it. 6 px above the knob circles, 6 px below the
+        // caption cells and 10 px right of the meter.
+        const int cardWidth =
+            (topRowRight > pad ? topRowRight + 10 : pad + 604) - pad;
         g.setColour(background);
-        g.fillRect(pad, pad + 30, 604, 66);
+        g.fillRect(pad, pad + 30, cardWidth, 66);
         g.setColour(outline);
-        g.drawRect(pad, pad + 30, 604, 66, 1);
+        g.drawRect(pad, pad + 30, cardWidth, 66, 1);
 
         // The section cards keep the normal page tone; the panel around them
         // is slightly darker (PolyOverlayPanel::setDarkenedFloor), so the
@@ -771,8 +917,8 @@ if (editorUsesNewTheme()) {
                                        juce::PathStrokeType::rounded));
         };
 
-        drawChevron((float)(pad + 225.5));
-        drawChevron((float)(pad + 337.5));
+        drawChevron((float) erCompChevron.getBounds().getCentreX());
+        drawChevron((float) compTapeChevron.getBounds().getCentreX());
 
         // Stereo / M/S mode box in the compressor centre gap.
         const juce::Rectangle<int> compModeBox(pad + 586, pad + 149, 56, 44);
@@ -800,6 +946,8 @@ if (editorUsesNewTheme()) {
 
     void timerCallback() override
     {
+        refreshHistoryButtons();
+
         const bool wowSync = wowSyncToggle.getToggleState();
         const bool flutterSync = flutterSyncToggle.getToggleState();
 
@@ -1311,7 +1459,14 @@ if (editorUsesNewTheme()) {
     std::function<int()> compMonoSource;
     std::function<void(int)> onCompMonoChanged;
     juce::Rectangle<int> visiblePanelBounds;
+    int topRowRight = 0;
+    bool lastCanUndo = false;
+    bool lastCanRedo = false;
 
+    FlashTextButton undoButton{ "<" };
+    FlashTextButton redoButton{ ">" };
+    juce::Label undoCaption;
+    juce::Label redoCaption;
     FlashTextButton closeButton;
 };
 
