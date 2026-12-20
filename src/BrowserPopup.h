@@ -1997,7 +1997,7 @@ if (editorUsesNewTheme()) {
 if (editorUsesNewTheme()) {
             if (marked || highlighted || hovered)
             {
-                g.setColour(klangtheme::segmented::activeFill);
+                g.setColour(klangtheme::activePalette().rowHighlight);
                 g.fillRect(bounds);
             }
 

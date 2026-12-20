@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.6 - 2026-12-20
+
+### Fixes
+
+- **Cream dropdown hover/selection:** list rows in dropdowns (preset, model
+  and filter browsers) and native popup menus now use a dedicated
+  `list::rowHighlight` colour: lighter on hover/selection in Dark, darker in
+  Cream (`#D8D4CC` on the `#EFECE6` panel) so the active row is clearly
+  visible. The selected row keeps its indicator bar.
+
 ## 1.6.5 - 2026-12-20
 
 ### Changes

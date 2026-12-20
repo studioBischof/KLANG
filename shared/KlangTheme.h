@@ -79,6 +79,8 @@ inline const juce::Colour activeFill     { 0xff2a2e35 };
 inline const juce::Colour activeBorder   { 0xff3e434c };
 inline const juce::Colour activeText     { 0xffeef0f4 };
 }
+// List rows in dropdowns: Dark gets lighter on hover/selection, Cream darker.
+namespace list { inline const juce::Colour rowHighlight { 0xff2a2e35 }; }
 } // namespace base
 
 // "Paper" (Cream / Architectural) factory palette, from
@@ -115,6 +117,7 @@ inline const juce::Colour segInactiveText   { 0xff9A958C };
 inline const juce::Colour segActiveFill     { 0xffF6F4EF };
 inline const juce::Colour segActiveBorder   { 0xffC2BDB3 };
 inline const juce::Colour segActiveText     { 0xff6D6962 };
+namespace list { inline const juce::Colour rowHighlight { 0xffD8D4CC }; }
 } // namespace paper
 
 namespace color
@@ -307,6 +310,9 @@ inline juce::Colour activeBorder   = base::segmented::activeBorder;
 inline juce::Colour activeText     = base::segmented::activeText;
 }
 
+// List rows in dropdowns (darker in Cream, lighter in Dark).
+namespace list { inline juce::Colour rowHighlight = base::list::rowHighlight; }
+
 // Restores the factory colour slots (V05 Dark, or Cream when paper is
 // true). Called before the user styling from the Settings theme controls
 // (TEXT + LINES + FILLS / BACKGROUND) is applied.
@@ -343,6 +349,7 @@ inline void resetColours(bool paperTheme = false)
         segmented::activeFill = paper::segActiveFill;
         segmented::activeBorder = paper::segActiveBorder;
         segmented::activeText = paper::segActiveText;
+        list::rowHighlight = paper::list::rowHighlight;
         return;
     }
 
@@ -375,6 +382,7 @@ inline void resetColours(bool paperTheme = false)
     segmented::activeFill = base::segmented::activeFill;
     segmented::activeBorder = base::segmented::activeBorder;
     segmented::activeText = base::segmented::activeText;
+    list::rowHighlight = base::list::rowHighlight;
 }
 
 } // namespace klangtheme

@@ -110,6 +110,7 @@ struct Palette
     juce::Colour knobPointerDim = color::text::knobPointerDim;
     juce::Colour indicatorInk = color::indicator::ink;
     juce::Colour knobBodyBevel = knob::bodyBevel;
+    juce::Colour rowHighlight = list::rowHighlight;
 };
 
 inline Palette& activePalette()
@@ -162,7 +163,7 @@ public:
 
         setColour(juce::PopupMenu::backgroundColourId, p.panel);
         setColour(juce::PopupMenu::textColourId, p.textPrimary);
-        setColour(juce::PopupMenu::highlightedBackgroundColourId, p.segmented.activeFill);
+        setColour(juce::PopupMenu::highlightedBackgroundColourId, p.rowHighlight);
         setColour(juce::PopupMenu::highlightedTextColourId, p.segmented.activeText);
     }
 

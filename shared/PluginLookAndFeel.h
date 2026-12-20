@@ -124,6 +124,7 @@ inline void applyEditorPalette(int themeIndex)
         segmented::activeFill     = style(segmented::activeFill);
         segmented::activeBorder   = style(segmented::activeBorder);
         segmented::activeText     = style(segmented::activeText);
+        list::rowHighlight        = style(list::rowHighlight);
 
         // Components that still read the shared polytheme palette/roles use
         // the same styled values while a V05 theme is active.
