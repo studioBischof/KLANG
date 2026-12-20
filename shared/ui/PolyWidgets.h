@@ -1659,8 +1659,14 @@ public:
         }
 
         // All envelope curve icons (Attack, Decay/Release) share the same
-        // slightly dimmed accent so they read at equal brightness.
-        const auto iconColour = accent.darker(0.30f);
+        // colour. On the Paper look the accent is already the soft grey ink
+        // (#6D6962), so use it directly; dark/legacy themes keep the slightly
+        // dimmed accent so the icons read at equal brightness.
+        const bool paperLook =
+            editorUsesNewTheme()
+            && klangtheme::color::surface::panel.getPerceivedBrightness() > 0.5f;
+        const auto iconColour = paperLook ? klangtheme::paper::envelopeShape
+                                           : accent.darker(0.30f);
         drawCurveIcon(g, bounds.reduced(3, 4).toFloat(), currentIndex,
                       ascending, iconColour);
     }
@@ -2641,7 +2647,6 @@ struct GuiSettingsTexts
     juce::String theme       { "THEME" };
     juce::String valueLabels { "VALUE LABELS" };
     juce::String hint        { "Values still appear while holding shift or the right mouse button." };
-    juce::String atari       { "Atari" };
     juce::String paper       { "Paper" };
     juce::String terminal    { "Terminal" };
     juce::String video       { "Video" };
@@ -2688,7 +2693,6 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("theme", t.theme);
     root->setProperty("valueLabels", t.valueLabels);
     root->setProperty("hint", t.hint);
-    root->setProperty("atari", t.atari);
     root->setProperty("paper", t.paper);
     root->setProperty("terminal", t.terminal);
     root->setProperty("video", t.video);
@@ -2762,7 +2766,6 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("theme", texts.theme);
         take("valueLabels", texts.valueLabels);
         take("hint", texts.hint);
-        take("atari", texts.atari);
         take("paper", texts.paper);
         take("terminal", texts.terminal);
         take("video", texts.video);
@@ -3865,12 +3868,11 @@ if (editorUsesNewTheme()) {
             panel.addAndMakeVisible(button);
         };
 
-        // Order: Dark (default), Paper, Terminal, Atari. The experimental
-        // video theme stays last when compiled in.
+        // Order: Dark (default), Paper, Terminal. The experimental video
+        // theme stays last when compiled in.
         setup(darkButton, texts.dark);
         setup(paperButton, texts.paper);
         setup(terminalButton, texts.terminal);
-        setup(atariButton, texts.atari);
 #if KLANG_VIDEO_THEME
         setup(videoButton, texts.video);
 #endif
@@ -3998,11 +4000,6 @@ if (editorUsesNewTheme()) {
         {
             hideHighlightPicker();
             if (onThemeSelected) onThemeSelected(polytheme::themeTerminal);
-        };
-        atariButton.onClick = [this]
-        {
-            hideHighlightPicker();
-            if (onThemeSelected) onThemeSelected(polytheme::themeAtari);
         };
 #if KLANG_VIDEO_THEME
         videoButton.onClick = [this]
@@ -4180,8 +4177,6 @@ if (editorUsesNewTheme()) {
                                    juce::dontSendNotification);
         terminalButton.setToggleState(themeIndex == polytheme::themeTerminal,
                                        juce::dontSendNotification);
-        atariButton.setToggleState(themeIndex == polytheme::themeAtari,
-                                    juce::dontSendNotification);
 #if KLANG_VIDEO_THEME
         videoButton.setToggleState(themeIndex == polytheme::themeVideo,
                                     juce::dontSendNotification);
@@ -4279,9 +4274,9 @@ if (editorUsesNewTheme()) {
         auto themeRow = body.removeFromTop(30);
         constexpr int gap = 10;
 #if KLANG_VIDEO_THEME
-        const int themeWidth = (themeRow.getWidth() - gap * 4) / 5;
-#else
         const int themeWidth = (themeRow.getWidth() - gap * 3) / 4;
+#else
+        const int themeWidth = (themeRow.getWidth() - gap * 2) / 3;
 #endif
         auto placeTheme = [&](juce::TextButton& button, bool last)
         {
@@ -4297,12 +4292,11 @@ if (editorUsesNewTheme()) {
         };
         placeTheme(darkButton, false);
         placeTheme(paperButton, false);
-        placeTheme(terminalButton, false);
 #if KLANG_VIDEO_THEME
-        placeTheme(atariButton, false);
+        placeTheme(terminalButton, false);
         placeTheme(videoButton, true);
 #else
-        placeTheme(atariButton, true);
+        placeTheme(terminalButton, true);
 #endif
 
         body.removeFromTop(14);
@@ -4751,7 +4745,6 @@ private:
     GuiSettingsButton darkButton;
     GuiSettingsButton paperButton;
     GuiSettingsButton terminalButton;
-    GuiSettingsButton atariButton;
 #if KLANG_VIDEO_THEME
     GuiSettingsButton videoButton;
 #endif
@@ -5456,12 +5449,15 @@ public:
 
         const int size = juce::jmin(10, juce::jmax(6, cellWidth - 8));
         const int active = getStep != nullptr ? getStep() : 0;
+        // Same softly rounded corner as the KLANG logo full stop.
+        const float radius = juce::jmin(2.0f, (float) size * 0.3f);
 
         for (int i = 0; i < count; ++i)
         {
             juce::Rectangle<int> cell(i * cellWidth, 0, cellWidth, getHeight());
             auto box = juce::Rectangle<int>(0, 0, size, size).withCentre(
                 cell.getCentre());
+            const auto rounded = box.toFloat();
 
             const bool enabled =
                 isStepEnabled == nullptr || isStepEnabled(i);
@@ -5471,17 +5467,17 @@ public:
                 // Skipped step: pale grey on the light panel, a darker grey on
                 // the dark ones so it stays below the active accent.
                 g.setColour(roles::stepOffFill());
-                g.fillRect(box);
+                g.fillRoundedRectangle(rounded, radius);
             }
             else if (i == active)
             {
                 g.setColour(accent);
-                g.fillRect(box);
+                g.fillRoundedRectangle(rounded, radius);
             }
             else
             {
                 g.setColour(outline);
-                g.drawRect(box, 1);
+                g.drawRoundedRectangle(rounded.reduced(0.5f), radius, 1.0f);
             }
         }
     }

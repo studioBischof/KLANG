@@ -44,8 +44,8 @@ Open **GUI OPTIONS** from the title bar (the small `•••` button, or click 
 Theme and appearance are **user-global GUI settings**, not part of the sound
 preset:
 
-- All theme slots (`Dark`, `Paper`, `Terminal`, `Atari`, and optionally
-  `Video`) keep their own independent settings in
+- All theme slots (`Dark`, `Paper`, `Terminal`, and optionally `Video`) keep
+  their own independent settings in
   `Documents/KLANG/ui/gui-state.json` (per-theme keys such as
   `highlightColor0`, `textTint0`, `backdropColor0`, `monitorOn0`,
   `monitorCurve0`, …). The CRT monitor switch is therefore independent per
@@ -70,9 +70,9 @@ preset:
 ### Settings Sections at a Glance
 
 - **THEME** - Select the active theme slot (`Dark` (default), `Paper`
-  (Warm Paper), `Terminal`, `Atari`, optionally `Video`). Each slot has its
-  own colour and monitor settings. `Dark` and `Paper` share the current look;
-  `Terminal` and `Atari` keep their classic themes.
+  (Warm Paper), `Terminal`, optionally `Video`). Each slot has its own colour
+  and monitor settings. `Dark` and `Paper` share the current look; `Terminal`
+  keeps its classic theme.
 - **TEXT + LINES + FILLS** - **HIGHLIGHT** colour picker (RGB/HEX/HSB) for
   captions, active controls, meters and the KLANG title, plus **HUE /
   BRIGHTNESS / SATURATION** for normal/dim text, outlines and control/panel
@@ -161,7 +161,7 @@ selected theme only** (its state is shown by the toggle styling; the label
 always reads **On**). **CURVATURE** (`0-15%`), **SCANLINES** (`0-100%`) and
 **GLOW** (`0-50%`) are stored per theme as well and are greyed out while the
 CRT monitor is off for that theme. Enabling it in Terminal therefore does not
-change Dark, Paper or Atari.
+change Dark, Paper or Terminal.
 
 ### Other Overlay Options
 

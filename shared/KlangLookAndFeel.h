@@ -107,7 +107,7 @@ struct Palette
 
     juce::Colour contactShadow = fader::contactShadow;
     juce::Colour knobPointer = color::text::primaryWhite;
-    juce::Colour knobPointerDim = color::text::mutedGray;
+    juce::Colour knobPointerDim = color::text::knobPointerDim;
     juce::Colour indicatorInk = color::indicator::ink;
     juce::Colour knobBodyBevel = knob::bodyBevel;
 };
@@ -502,8 +502,6 @@ public:
         const float tickLenBase =
             (fader::tickLengthMin + fader::tickLengthMax) * 0.5f;
         constexpr int numTicks = 11;
-        const auto markerColour =
-            slider.findColour(juce::Slider::textBoxTextColourId).withAlpha(0.8f);
 
         // Shared horizontal cap dimensions: the vertical fader cap is the same
         // cap rotated by 90 degrees (height along track = horizontal width,
@@ -569,6 +567,11 @@ public:
 
                     for (int t = 0; t < numTicks; ++t)
                     {
+                        // Bipolar sliders replace the centre ticks with the
+                        // full-height marker line below.
+                        if (showMarker && t == numTicks / 2)
+                            continue;
+
                         const float tx = trackLeft
                             + (float) t / (float) (numTicks - 1)
                                   * (trackRight - trackLeft);
@@ -582,15 +585,15 @@ public:
                 }
             }
 
-            // Zero-centre / marker line (bipolar sliders only), kept inside
-            // the bounds.
+            // Zero-centre / marker line (bipolar sliders only), in the same
+            // colour as the tick marks and kept inside the bounds.
             if (showMarker)
             {
                 const float mx = juce::jlimit(bounds.getX(),
                                               juce::jmax(bounds.getX(),
                                                          bounds.getRight() - 1.0f),
                                               markerPos);
-                g.setColour(markerColour);
+                g.setColour(activePalette().tickScale);
                 g.fillRect(mx, bounds.getY(), 1.0f, bounds.getHeight());
             }
 
@@ -673,6 +676,11 @@ public:
 
                     for (int t = 0; t < numTicks; ++t)
                     {
+                        // Bipolar sliders replace the centre ticks with the
+                        // full-height marker line below.
+                        if (showMarker && t == numTicks / 2)
+                            continue;
+
                         const float ty = trackTop
                             + (float) t / (float) (numTicks - 1)
                                   * (trackBottom - trackTop);
@@ -686,15 +694,15 @@ public:
                 }
             }
 
-            // Zero-centre / marker line (bipolar sliders only), kept inside
-            // the bounds.
+            // Zero-centre / marker line (bipolar sliders only), in the same
+            // colour as the tick marks and kept inside the bounds.
             if (showMarker)
             {
                 const float my = juce::jlimit(bounds.getY(),
                                               juce::jmax(bounds.getY(),
                                                          bounds.getBottom() - 1.0f),
                                               markerPos);
-                g.setColour(markerColour);
+                g.setColour(activePalette().tickScale);
                 g.fillRect(bounds.getX(), my, bounds.getWidth(), 1.0f);
             }
 

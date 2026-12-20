@@ -3,8 +3,8 @@
 Das optionale GUI-Theme **"Video"** (Theme-Index 4) legt einen stummen,
 vor- und rückwärts laufenden Filmclip hinter die Oberfläche. Es ist derzeit
 **deaktiviert**: Der Button fehlt, der Frame-Blob wird nicht in den Build
-eingebettet, und der Theme-Zyklus umfasst die vier Standard-Themes (Dark,
-Terminal, Atari, Inverse).
+eingebettet, und der Theme-Zyklus umfasst die drei Standard-Themes (Dark,
+Paper, Terminal).
 
 Der Code bleibt vollständig im Repository, damit das Feature später wieder
 aktiviert oder weiterentwickelt werden kann.
@@ -61,7 +61,7 @@ Ohne `-DKLANG_VIDEO_THEME=ON` wird weder der Blob eingebunden noch
   Fenstergröße und beschneidet den Überstand.
 - **Hintergrund-Stil:** Die BACKGROUND-Regler (Hue, Sättigung, Helligkeit)
   wirken auf Video **und** flache Theme-Hintergründe. Die Helligkeit ist ein
-  absoluter Wert: 100 % = weiß (Atari), −100 % = schwarz; pro Theme wird der
+  absoluter Wert: 100 % = weiß , −100 % = schwarz; pro Theme wird der
   Slider auf die Helligkeit der jeweiligen Hintergrundfarbe gesetzt und separat
   gespeichert. Defaults: Sättigung 35 %, Tint Off; Doppelklick setzt zurück.
 - **Text + Lines + Fills:** Der linke Block steuert Schrift, Linien und die

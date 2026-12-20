@@ -6,7 +6,7 @@ the values the spacing spec talks about: column x/width, outer margins,
 section heights, vertical gaps and the bottom edge of every column.
 
 It is theme-agnostic: the frame colour is discovered from the image, so Dark,
-Inverse and Atari snapshots can be measured with the same command.
+Terminal and optional Video snapshots can be measured with the same command.
 
 Usage:
     python tools/measure_spacing.py snapshot.png

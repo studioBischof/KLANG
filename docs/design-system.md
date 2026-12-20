@@ -1,7 +1,7 @@
 # KLANG Design System — Document of Truth
 
 **Status:** verbindlich ab 13.12.2026
-**Stand:** Nachführung 19.12.2026 — das **Dark-Theme** „Matte Hardware / Sony Esprit" ist der **Standard** und für **Warm Paper** als Farbschema-Variante umgesetzt (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal und Atari bleiben als Legacy-Themes erhalten (§17); Inverse existiert nicht mehr. Vorherige Nachführung: 16.12.2026 (Token-/Theme-Hygiene, s. §12).
+**Stand:** Nachführung 19.12.2026 — das **Dark-Theme** „Matte Hardware / Sony Esprit" ist der **Standard** und für **Warm Paper** als Farbschema-Variante umgesetzt (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal bleibt als Legacy-Theme erhalten (§17); Atari und Inverse existieren nicht mehr. Vorherige Nachführung: 16.12.2026 (Token-/Theme-Hygiene, s. §12).
 **Geltungsbereich:** KLANG-Haupteditor, gemeinsame UI-Widgets, Overlays
 **Code-Wahrheit:** Zahlen und Tokens in `KLANG/shared/DesignTokens.h` und `shared/KlangTheme.h` (V05-Slots, Geometrie, Typografie); V05-Laufzeitpalette und LookAndFeel in `shared/KlangLookAndFeel.h`; Theme-Slots/Legacy-Rollen und `polytheme` in `shared/UiTheme.h`; Laufzeit-Weiche in `shared/PluginLookAndFeel.h`. Design-Vorlagen: `design/DESIGN_TOKENS_V05.md` (Richtwerte) und `design/DESIGN_COLOURS_WARM_PAPER.md` (Paper-Farben); `preview/KlangThemePreview.cpp` bleibt die Design-Vorschau, ist aber nicht die Laufzeit-Referenz.
 **Layout-Briefing:** `DESIGN-SPACING-BRIEFING.md` (extern, liegt im Schwester-Repo `polyMutable`)
@@ -33,7 +33,7 @@ Dieses Dokument beantwortet drei Fragen:
 | Regeln | `docs/design-system.md` (dieses Dokument) | Prinzipien, Vokabular, Platzierung |
 | Zahlen | `KLANG/shared/DesignTokens.h`, `KLANG/shared/KlangTheme.h` | Abstände, Höhen, Typografie; V05-Geometrie/Slots |
 | Farben (V05) | `KLANG/shared/KlangTheme.h` (`base`, `paper`, `color`), `KLANG/shared/KlangLookAndFeel.h` (`Palette`, `activePalette()`) | V05-Farbslots + Laufzeitpalette |
-| Farben (Legacy) | `KLANG/shared/UiTheme.h` (`polytheme::roles`, `paletteFor`, `themeStyleDefaults`) | Terminal/Atari (+ optional Video) |
+| Farben (Legacy) | `KLANG/shared/UiTheme.h` (`polytheme::roles`, `paletteFor`, `themeStyleDefaults`) | Terminal (+ optional Video) |
 | Inhalt | `ui/*.json` | Sektionen, Nodes, Reihenfolge (keine Rahmenhöhe) |
 | Abnahme | `KLANG/tools/measure_spacing.py`, `KLANG/tools/spacing_model.py` (identische Kopien in `polyMutable/tools`, synchron halten), `KLANGRender --verify-layout`, `--theme-snapshot`, `--preset-snapshot`, `--dump-layout` | Ist/Soll |
 
@@ -60,7 +60,7 @@ Ein Screenshot ist nie eine Quelle, sondern ein Beweis.
 Die Prinzipien P1–P7 sind **übergreifend** und gelten auch für das Dark-Theme und Paper:
 Container, Tokens, Summen und sichtbare Kanten bleiben die Grundlage. Die
 visuelle Ausprägung (Flächen, Material, Farben) beschreibt für den aktuellen
-Standard §16; Terminal/Atari folgen weiter dem Legacy-Look (§17).
+Standard §16; Terminal folgt weiter dem Legacy-Look (§17).
 
 ---
 
@@ -378,16 +378,15 @@ kein horizontales Stauchen, kein Abschneiden.
 
 Der aktuelle Standard sind das **Dark-Theme** (Slot 0) und **Warm Paper**
 (Slot 1); beide nutzen dieselben Designregeln (intern „V05“), dieselbe
-Geometrie und dieselbe Laufzeitpalette (§16). **Terminal** und **Atari**
-bleiben als Legacy-Themes mit dem bisherigen `polytheme`/`SquareLookAndFeel`-
+Geometrie und dieselbe Laufzeitpalette (§16). **Terminal** bleibt als Legacy-Theme mit dem bisherigen `polytheme`/`SquareLookAndFeel`-
 Look erhalten (§17); **Inverse** ist entfernt.
 
 ### 8.1 Theme-Slots, Reihenfolge und Laufzeit-Weiche
 
 - Auswählbare Slots in GUI OPTIONS: **Dark (0, Standard)**, **Paper (1)**,
-  **Terminal (2)**, **Atari (3)**; optional **Video (4)** nur mit
+  **Terminal (2)**; optional **Video (3)** nur mit
   `KLANG_VIDEO_THEME`. Ein Inverse-Slot existiert nicht mehr.
-- V05 (LookAndFeel und Regeln) gilt für **Dark und Paper**. Terminal/Atari
+- V05 (LookAndFeel und Regeln) gilt für **Dark und Paper**. Terminal
   (und optional Video) nutzen weiter das alte `SquareLookAndFeel`/Layout.
 - Die Laufzeit-Weiche ist `editorUsesNewTheme()` / `editorNewLookActive()` in
   `shared/PluginLookAndFeel.h` — **nicht** `polytheme::activeTheme`, denn
@@ -427,22 +426,22 @@ Werte in Klammern dienen der Orientierung; Code-Wahrheit sind die Slots in
 | BevelTop (`border.bevelTop`) | `#343840` @ 45 % | `#FFFFFF` @ 50 % |
 | WellInner (`border.wellInner`) | `#090A0C` | `#B7B1A6` |
 | Dashed (`border.dashed`) | `#3A3E45` | `#9D978C` |
-| TextPrimary (`text.primaryWhite`) | `#EEF0F4` | `#211F1C` |
-| TextLabel (`text.labelGray`) | `#989DA6` | `#4A463F` |
-| TextMuted (`text.mutedGray`) | `#626770` | `#6B665D` |
+| TextPrimary (`text.primaryWhite`) | `#EEF0F4` | `#6D6962` |
+| TextLabel (`text.labelGray`) | `#989DA6` | `#6D6962` |
+| TextMuted (`text.mutedGray`) | `#626770` | `#9A958C` |
 | TickScale (`tick.scale`) | `#454952` | `#B8B2A7` |
 | AccentRed (`accent.red`) | `#D93B3B` | `#C8372D` |
 | AccentRedMuted (`accent.redMuted`) | `#D93B3B` @ 25 % | `#C8372D` @ 25 % |
 | ScopeBg (`scope.bg`) | `#060708` | `#F6F4EF` |
 | ScopeGrid (`scope.gridZero`) | `#1A1D22` | `#CFCAC0` |
-| ScopeTrace (`scope.trace`) | `#EEF0F4` | `#211F1C` |
+| ScopeTrace (`scope.trace`) | `#EEF0F4` | `#6D6962` |
 | Segmented bed | `#111215` | `#D8D4CC` |
-| Segmented inactive Fill/Border/Text | `#111215` / `#2A2D32` / `#989DA6` | `#D8D4CC` / `#CFCAC0` / `#6B665D` |
-| Segmented active Fill/Border/Text | `#2A2E35` / `#3E434C` / `#EEF0F4` | `#F6F4EF` / `#C2BDB3` / `#211F1C` |
+| Segmented inactive Fill/Border/Text | `#111215` / `#2A2D32` / `#989DA6` | `#D8D4CC` / `#CFCAC0` / `#9A958C` |
+| Segmented active Fill/Border/Text | `#2A2E35` / `#3E434C` / `#EEF0F4` | `#F6F4EF` / `#C2BDB3` / `#6D6962` |
 | ContactShadow (`fader.contactShadow`) | `#000000` @ 45 % | `#000000` @ 12 % |
-| KnobPointer (`Palette::knobPointer`) | = TextPrimary `#EEF0F4` | = TextPrimary `#211F1C` |
-| KnobPointerDim (`Palette::knobPointerDim`) | = TextMuted `#626770` | = TextMuted `#6B665D` |
-| IndicatorInk (`indicator.ink`) | = TextPrimary `#EEF0F4` | = TextMuted `#6B665D` |
+| KnobPointer (`Palette::knobPointer`) | = TextPrimary `#EEF0F4` | = TextPrimary `#6D6962` |
+| KnobPointerDim (`Palette::knobPointerDim`) | = TextMuted `#626770` | `#ADA8A0` |
+| IndicatorInk (`indicator.ink`) | = TextPrimary `#EEF0F4` | = TextPrimary `#6D6962` |
 | KnobBodyBevel (`knob::bodyBevel`) | `#32363E` | `#32363E` (V05-Default) |
 
 `indicatorInk` wird für Meter-Inhalt, Status-/Auswahlbalken und die äußeren
@@ -451,7 +450,7 @@ Volume-/Sat-Ringe genutzt.
 ### 8.3 Abgeleitete Rollen des Legacy-Systems (`polytheme::roles`)
 
 Diese Rollen stammen aus dem Legacy-`polytheme`-System (`shared/UiTheme.h`)
-und gelten für Terminal/Atari (+ optional Video) sowie für gemeinsame
+und gelten für Terminal (+ optional Video) sowie für gemeinsame
 Widget-Pfade außerhalb des V05-Branches. Im V05-Look kommen Farben aus den
 `klangtheme`-Slots bzw. `activePalette()`.
 
@@ -493,7 +492,7 @@ ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
    (`KlangTheme.h` `base`/`paper`/Material-Slots, `UiTheme.h` `paletteFor`/
    `roles`/`themeStyleDefaults`). In V05-Pfaden gibt es keinen
    `activeTheme`-Branch.
-2. **Legacy-Painting** (Terminal/Atari/optional Video) nutzt weiter
+2. **Legacy-Painting** (Terminal/optional Video) nutzt weiter
    `polytheme::roles`. Roh-Hex in Painting-Code nur als dokumentierte Ausnahme;
    `withAlpha` nur in `roles` bzw. den dokumentierten Ausnahmen (u. a.
    `src/VideoBackdrop.h`, `src/BrowserPopup.h`,
@@ -510,7 +509,7 @@ ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
    Basis aus `resetColours()`, stylt die Slots, spiegelt die `polytheme`-Slots
    und synchronisiert `activePalette()`.
 5. Paletten-Gruppen des Legacy-Systems (0 V05/alt Dark, 1 Terminal/Video,
-   2 Atari) und die Legacy-Paletten bleiben unverändert; Inverse entfällt.
+   und die Legacy-Paletten bleiben unverändert; Atari und Inverse entfallen.
 6. Ein neues Grau ist ein Bug, keine Lösung.
 
 ### 8.5 Theme-Dateien, Settings und Migration
@@ -522,20 +521,24 @@ ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
   `Dokumente/KLANG/Themes` installiert, wenn der Ordner leer ist. Theme-XMLs
   mit `version="2"` kennzeichnen V05-Slots (Dark/Paper); Reset nutzt den
   gespeicherten Slot-Default bzw. fällt auf die Code-Defaults zurück.
-- **`gui-state.json` Schema v5:** Schema v4 → v5 moves the CRT monitor
-  on/off switch from one global `monitorOn` flag to per-theme
-  `monitorOn0…4` keys; the old global value migrates to the Terminal slot,
-  other slots use their factory defaults (Dark/Paper/Atari off, Terminal on).
-  Alt-Themes werden migriert (alt Terminal
-  1 → 2, alt Atari 2 → 3; alt Inverse/3 verworfen; Paper startet frisch als
-  Slot 1). Die aktive Theme-Auswahl wird remapped; per-Theme Style-/Monitor-
-  Werte werden auf die neuen Slots umgezogen. Die `theme-defaults`-Dateien
-  werden umbenannt: `1.xml` → `2.xml`, `2.xml` → `3.xml`, die alte
-  Inverse-Datei (`3.xml`) wird entfernt.
+- **`gui-state.json` Schema v7:** Schema v4 → v5 moves the CRT monitor
+  on/off switch from one global `monitorOn` flag to per-theme keys
+  (`monitorOn0.3`); the old global value migrates to the Terminal slot, other
+  slots use their factory defaults (Dark/Paper/Video off, Terminal on). Old
+  themes werden migriert (alt Terminal 1 → 2; alt Atari/Inverse verworfen;
+  alt Video 4 → 3; Paper startet frisch als Slot 1), aktive Theme-Auswahl
+  und per-Theme Style-/Monitor-Werte werden auf die neuen Slots umgezogen.
+  Schema v6 setzt den gespeicherten Paper-Highlight-Default von `#211F1C` auf
+  `#6D6962` um, solange er dem alten Factory-Wert entspricht. Schema v7
+  entfernt Atari: Slot 3 (Atari) wird verworfen, das optionale Video-Theme
+  rückt von Slot 4 auf 3, aktive Atari-Auswahl fällt auf Dark zurück; alte
+  `theme-defaults/3.xml` (Atari) wird gelöscht, `4.xml` (Video) rückt auf 3.
 - **`settings.json` Schema 22** (`guiSettingsSchemaVersion` in
   `shared/ui/PolyWidgets.h`): ältere Dateien werden beim Start migriert.
-- **Inverse entfernt:** weder Theme-Slot noch Palette/Default; alte
-  Inverse-Werte werden nicht übernommen.
+- **Atari entfernt:** weder Theme-Slot noch Palette/Default; alte
+  Atari-Werte werden bei der Schema-v7-Migration verworfen. **Inverse
+  entfernt:** weder Theme-Slot noch Palette/Default; alte Inverse-Werte werden
+  nicht übernommen.
 
 ---
 
@@ -692,7 +695,7 @@ $cmake = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\Comm
 
 # Reproduzierbare Snapshots (sichert gui-state.json)
 pwsh C:\Users\bjoern\Documents\OpenCode\polyMutable\tools\render-snapshots.ps1
-# oder direkt: Theme-Snapshot mit explizitem Slot (0 Dark, 1 Paper, 2 Terminal, 3 Atari)
+# oder direkt: Theme-Snapshot mit explizitem Slot (0 Dark, 1 Paper, 2 Terminal; optional 3 Video)
 & "$klang\build\KLANGRender_artefacts\Release\KLANGRender.exe" `
   --theme-snapshot out.png 0
 & "$klang\build\KLANGRender_artefacts\Release\KLANGRender.exe" `
@@ -743,7 +746,7 @@ Die Tools liegen im Repo-Stand unter `KLANG/tools` (`measure_spacing.py`,
 | T8 | **erledigt** | Overlay-Raster/-Typografie, Popup-Rollen, Settings-Skala 696 |
 | T9 | **erledigt** | `docs/spacing-acceptance.md`; Hover-Policy in VST/CLAP umgesetzt und abgestimmt, Audit Exit 0 (§9.3) |
 | T10 | **erledigt** | Token-Hygiene 16.12.: row*-Tokens real, editorWidth/editorHeight verwendet, columnX abgeleitet, sliderTrackInset/titleRuleY/zeroMarker, 84px-Invariante in spacing_model.py, verify-layout 0–3 + Audit Exit 0 |
-| V05 | **Standard** | Dark als Standard + Warm Paper als Farbschema-Variante umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Terminal/Atari Legacy, Inverse entfernt; gui-state Schema v5, settings Schema 22, Theme-Defaults migriert (§8.5, §16) |
+| V05 | **Standard** | Dark als Standard + Warm Paper als Farbschema-Variante umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Terminal Legacy, Atari/Inverse entfernt; gui-state Schema v7, settings Schema 22, Theme-Defaults migriert (§8.5, §16) |
 
 **Aktueller Ist-Stand:** Die Zielgeometrie aus §5.3 ist erreicht;
 `measure_spacing.py --expect` und `--verify-layout` liefern **Exit 0**.
@@ -804,7 +807,7 @@ abgedunkelt.
   wie die Modelltitel, aber fett gesetzt. Die zweizeilige Modellzeile ist
   dafür `48 px` (`presetPopup::twoLineRowH`) hoch. Zu lange Beschreibungen
   werden mit Ellipse abgeschnitten (kein Umbruch, keine zweite Zeile).
-- **Auswahl:** Im Legacy-Look (Terminal/Atari) nur Zeilen-Wash (`rowHover`)
+- **Auswahl:** Im Legacy-Look (Terminal) nur Zeilen-Wash (`rowHover`)
   plus Haken als Markierung; kein linker Accent-Balken, keine untere
   Trennlinie. Im **Dark-Theme** und **Paper** ersetzt ein **weißer
   Markierungsbalken** links (`indicatorInk`) den Haken. Er sitzt **bündig an
@@ -872,7 +875,7 @@ abgedunkelt.
 
 ### 14.4 Rahmen, Schatten und Scrollbar
 
-- **Rahmen:** Legacy (Terminal/Atari): einheitlich 1-px-`outline` rundum. V05
+- **Rahmen:** Legacy (Terminal): einheitlich 1-px-`outline` rundum. V05
   (Dark/Paper): abgerundete Panel-Karte (`surface::panel`, Hairline,
   `radiusControl`) mit engem Kontaktschatten nur unten (`fader::contactShadow`).
   Kein dickerer schwarzer Accent-Strich oben, kein dickerer linker Rand, keine
@@ -881,7 +884,7 @@ abgedunkelt.
   rechter/oberer Kante des ersten Listenelements); V05 nutzt den engen
   Kontaktschatten rund um die Karte.
 - **Scrollbar:** Legacy eckig, Dicke `max(8, 10·s)`, Kanal `scrollTrack`,
-  Kontrast-Daumen `scrollThumb` (hell auf dunklen Themes, dunkel auf Atari;
+  Kontrast-Daumen `scrollThumb` (hell auf dunklen Themes;
   Ruhe 90 %, Hover/Drag 100 %). V05: 4-px-Kapsel, Kanal `controlWell`, Daumen
   `labelGray`.
 
@@ -972,7 +975,7 @@ sagt, *wo* sie ist. Die Messung sagt, *ob* sie stimmt.
 **Status:** Verbindlicher UI-Standard (Dark = Slot 0) und Farbschema-Variante
 Warm Paper (Slot 1), Stand 19.12.2026. Das Dark-Theme ist implementiert und
 abgenommen; es gibt keinen ausstehenden Prototyp/Migrationsschritt mehr.
-Es gilt für Dark und Paper; Terminal/Atari bleiben als Legacy-Themes (§17).
+Es gilt für Dark und Paper; Terminal bleiben als Legacy-Themes (§17).
 Wo das Dark-Theme vom Legacy-Look abweicht, ist das unten bzw. in §8/§14 dokumentiert.
 
 **Referenzdateien (Code-Wahrheit):**
@@ -991,11 +994,11 @@ Merkmale festgehalten (Doku-Regel §15).
 
 ### 16.1 Theme-System und Laufzeit
 
-- **Slots/Reihenfolge:** Dark (Standard), Paper, Terminal, Atari; optional
-  Video nur mit `KLANG_VIDEO_THEME`. Inverse ist entfernt (§8.1).
+- **Slots/Reihenfolge:** Dark (Standard), Paper, Terminal; optional Video
+  (Slot 3) nur mit `KLANG_VIDEO_THEME`. Atari und Inverse sind entfernt (§8.1).
 - **Weiche:** V05 gilt für Dark und Paper über `editorUsesNewTheme()` /
   `editorNewLookActive()` (nicht `polytheme::activeTheme`, da Terminal intern
-  Styling-Index 1 nutzt). Terminal/Atari/Video nutzen `SquareLookAndFeel`.
+  Styling-Index 1 nutzt). Terminal/Video nutzen `SquareLookAndFeel`.
 - **Laufzeitpalette:** `klangtheme::Palette`/`activePalette()` wird aus den
   `klangtheme`-Slots synchronisiert (`syncActivePaletteFromSlots()`), inkl.
   `capEdge`, `wellInner`, `indicatorInk`, Scope-Farben und Segment-Tokens.
@@ -1004,13 +1007,13 @@ Merkmale festgehalten (Doku-Regel §15).
   neutral (Brightness 100 %, Tint aus). `applyEditorPalette()` setzt die Basis
   über `resetColours()` zurück, stylt die Slots, spiegelt die `polytheme`-Slots
   und synchronisiert `activePalette()` (§8.4).
-- **Persistenz:** `gui-state.json` Schema v5 und `settings.json` Schema 22 mit
+- **Persistenz:** `gui-state.json` Schema v7 und `settings.json` Schema 22 mit
   den Migrationen aus §8.5. Das CRT-Monitor-Schalter (`monitorOn0…4`) ist pro
   Theme gespeichert.
 
 ### 16.2 Header
 
-- **Logo:** „KLANG" mit Vollpunkt direkt nach dem Logo; in den Dark/Paper-Themes rot (`accent::red`), in den Legacy-Themes (Terminal/Atari/Video) in der jeweiligen Akzentfarbe (`accent`).
+- **Logo:** „KLANG" mit Vollpunkt direkt nach dem Logo; in den Dark/Paper-Themes rot (`accent::red`), in den Legacy-Themes (Terminal/Video) in der jeweiligen Akzentfarbe (`accent`).
   Punktgröße `headerTitleDotScale = 0.24` der Titelfont-Höhe (kleiner als
   früher 0.30), Unterkante bündig auf der Text-Baseline (unterer Rand des G)
   und eng am G. Die Landing Page (`docs/index.html`, `.brand::after` und
@@ -1075,9 +1078,10 @@ Merkmale festgehalten (Doku-Regel §15).
 ### 16.4 Controls und Material
 
 - **Envelope-Curve-Icons (`EnvelopeShapeButton`):** alle drei Icons
-  (Attack/Decay/Release) zeichnen mit demselben leicht abgedunkelten Accent
-  (`accent.darker(0.30f)`), damit die steigende Attack-Kurve nicht heller als
-  die fallenden Kurven wirkt.
+  (Attack/Decay/Release) zeichnen mit derselben Farbe. Im Dark-/Legacy-Look
+  ist das der leicht abgedunkelte Accent (`accent.darker(0.30f)`), damit die
+  steigende Attack-Kurve nicht heller als die fallenden Kurven wirkt; im
+  Paper-Look das hellere Grau `#9F9A91` (`paper::envelopeShape`).
 - **Noise-Slider / -Filter:** der NOISE-Slider ist linear über `0 … 1`
   (`0 … 100 %` Mix; erstes Viertel = `0 … 0.25`); der kleine FILTER-Knob
   (`noiseTilt`) zeigt `0 … 100 %`, wobei die neue `0` der alten 50-%-Position
@@ -1090,6 +1094,12 @@ Merkmale festgehalten (Doku-Regel §15).
   Pointer ganz rechts grau; Filter zugedreht → hell). Farben aus
   `knobPointer`/`knobPointerDim`/`indicatorInk` der Palette. Header-Mix-Knob
   kompakt (siehe §16.2).
+- **Zentrierte (bipolare) Slider:** durchgehende Mittellinie in der Farbe der
+  kleinen Tick-Striche (`tickScale`, in Paper `#D4D0C7`); die mittleren
+  Tick-Striche entfallen dort.
+- **Sequencer-Lauflicht:** die fünf Schritt-Kästchen sind leicht abgerundet
+  (Radius `min(2 px, 30 % der Größe)`), analog zum Punkt hinter dem
+  KLANG-Logo.
 - **Fader:** horizontale/vertikale Nuten, aktiver Fill, matte Kappe;
   V05-vertikale Caps 22×9 px (`capVerticalAcrossV05`, `capVerticalAlongV05`),
   horizontale Caps 10×18; Kontaktschatten Paper 12 %, Dark 45 %.
@@ -1137,13 +1147,13 @@ Merkmale festgehalten (Doku-Regel §15).
 
 Die vollständigen Dark-/Paper-Paletten stehen in §8.2. `indicatorInk` wird
 für Meter-Inhalt, Status-/Auswahlbalken und die äußeren Volume-/Sat-Ringe
-genutzt (Dark `primaryWhite`, Paper `mutedGray`). Legacy-Terminal/Atari-
+genutzt (Dark `primaryWhite`, Paper `primaryWhite`/`#6D6962`). Legacy-Terminal-
 Paletten bleiben unverändert; Inverse entfällt.
 
 ### 16.6 Prüfung und Abnahme
 
 - `KLANGRender --theme-snapshot <out.png> <slot>` (0 Dark, 1 Paper, 2 Terminal,
-  3 Atari), `--preset-snapshot`, `--dump-layout`, `--verify-layout`.
+  optional 3 Video), `--preset-snapshot`, `--dump-layout`, `--verify-layout`.
 - `gui-state.json` bei Snapshot-Tests sichern und zurückstellen (§11).
 - Echte Builds über CMake-Targets `KLANG_VST3` / `KLANGRender`; Deploy nach
   `../VST3` (VST im Host vorher schließen).
@@ -1153,16 +1163,15 @@ Paletten bleiben unverändert; Inverse entfällt.
 
 ---
 
-## 17. Legacy-Themes (Terminal, Atari, optional Video)
+## 17. Legacy-Themes (Terminal, optional Video)
 
-- **Geltung:** Terminal (Slot 2), Atari (Slot 3) und das optionale Video-Theme
-  (Slot 4, nur mit `KLANG_VIDEO_THEME`) behalten den bisherigen
+- **Geltung:** Terminal (Slot 2) und das optionale Video-Theme (Slot 3, nur
+  mit `KLANG_VIDEO_THEME`) behalten den bisherigen
   `polytheme`/`UiTheme`-Look mit `SquareLookAndFeel`, eckigen Rahmen und den
   alten Popup-/Hover-Regeln. V05-Regeln (§16) gelten für sie nicht.
 - **Paletten:** `paletteFor()` liefert die Graustufen-Palette für
-  Terminal/Video (dunkler Grund, helle Tinte) und die Atari-Palette (weißer
-  Grund, schwarze Tinte); `stylingThemeIndex()`/`activeTheme` halten die alten
-  Styling-Gruppen 0/1/2. Terminal/Atari-Paletten bleiben unverändert.
+  Terminal/Video (dunkler Grund, helle Tinte); `stylingThemeIndex()`/`activeTheme`
+  halten die Styling-Gruppen 0/1. Die Terminal-Palette bleibt unverändert.
 - **Defaults:** `themeStyleDefaults()` definiert pro Slot Text-/Backdrop-
   Styling, Theme-Monitor on/off (`monitorOn`), CRT curve/scan/glow und
 `highlightFollowTextStyle`; `themeDefaultHighlightColour()`

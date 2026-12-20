@@ -21,7 +21,7 @@ Preset-Overlays.
 | `GLOW` | Bloom um helle Pixel (0–50 %). |
 
 **Startwerte pro Theme:** Dark `0 / 20 / 15`, Terminal `0 / 30 / 25`,
-Atari `0 / 4 / 0`, Inverse `0 / 12 / 18` (jeweils `CURVATURE / SCANLINES /
+Inverse `0 / 12 / 18` (jeweils `CURVATURE / SCANLINES /
 GLOW`). Die drei Regler gelten **pro Theme**; der MONITOR-Schalter ist global
 (Standard an, Label fest `On`).
 Gespeichert wird in `<Dokumente>/KLANG/ui/gui-state.json` (`monitorOn`,
@@ -164,7 +164,7 @@ Gemessen im Host (Bitwig 6.1, Windows, 1543×917 physisch):
 Weitere Checks:
 
 - `CURVATURE=0, SCANLINES=0, GLOW=0` → Bild 1:1 scharf, keine Y-Flip-Fehler.
-- Bezel-Farbe pro Theme: Dark `(36,39,45)`, Atari `(179,179,179)` bei
+- Bezel-Farbe pro Theme: Dark `(36,39,45)` bei
   Hintergrund `(24,25,30)` bzw. `(221,223,223)`.
 - MONITOR-Schalter aus (Toggle `On` deaktiviert) → Hook inaktiv,
   Software-Pfad unverändert.

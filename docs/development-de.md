@@ -516,7 +516,7 @@ Eine Datei pro Sektion: `voices`, `filter`, `filterEnv`, `auxEnv`, `ampEnv`,
 `glide`, `lfo`, `lfo2`, `voiceHold`, `amp`, `macroOsc`, `modMatrix`,
 `filterMods`, `scope`. Dazu kommt
 `settings.json` mit den Texten des Optionen-Dialogs (`title`, `theme`,
-`valueLabels`, `hint`, `atari`, `inverse`, `video`, `dark`, `textStyle`,
+`valueLabels`, `hint`, `terminal`, `paper`, `video`, `dark`, `textStyle`,
 `backdrop`, `brightness`, `saturation`, `hue`, `followTextStyle`, `themeHint`,
 `loadTheme`, `saveTheme`, `reset`, `hidden`, `dragging`, `folder`, `rescan`,
 `openFolder`, `close`);

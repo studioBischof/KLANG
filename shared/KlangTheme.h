@@ -95,24 +95,26 @@ inline const juce::Colour capEdge      { 0xffC2BDB3 };
 inline const juce::Colour bevelTop     { 0x80FFFFFF };
 inline const juce::Colour wellInner    { 0xffB7B1A6 };
 inline const juce::Colour dashed       { 0xff9D978C };
-inline const juce::Colour primaryWhite { 0xff211F1C };
-inline const juce::Colour labelGray    { 0xff4A463F };
-inline const juce::Colour mutedGray    { 0xff6B665D };
+inline const juce::Colour primaryWhite { 0xff6D6962 };
+inline const juce::Colour labelGray    { 0xff6D6962 };
+inline const juce::Colour mutedGray    { 0xff9A958C };
+inline const juce::Colour knobPointerDim { 0xffADA8A0 };
 inline const juce::Colour tickScale    { 0xffB8B2A7 };
 inline const juce::Colour accentRed    { 0xffC8372D };
 inline const juce::Colour accentRedMuted { 0x40C8372D };
 inline const juce::Colour scopeBg      { 0xffF6F4EF };
 inline const juce::Colour scopeGrid    { 0xffCFCAC0 };
-inline const juce::Colour scopeTrace   { 0xff211F1C };
-inline const juce::Colour indicatorInk { 0xff6B665D };
+inline const juce::Colour scopeTrace   { 0xff6D6962 };
+inline const juce::Colour indicatorInk { 0xff6D6962 };
+inline const juce::Colour envelopeShape { 0xff9F9A91 };
 inline const juce::Colour contactShadow { 0x1F000000 };
 inline const juce::Colour segBed            { 0xffD8D4CC };
 inline const juce::Colour segInactiveFill   { 0xffD8D4CC };
 inline const juce::Colour segInactiveBorder { 0xffCFCAC0 };
-inline const juce::Colour segInactiveText   { 0xff6B665D };
+inline const juce::Colour segInactiveText   { 0xff9A958C };
 inline const juce::Colour segActiveFill     { 0xffF6F4EF };
 inline const juce::Colour segActiveBorder   { 0xffC2BDB3 };
-inline const juce::Colour segActiveText     { 0xff211F1C };
+inline const juce::Colour segActiveText     { 0xff6D6962 };
 } // namespace paper
 
 namespace color
@@ -147,6 +149,7 @@ namespace text
 inline juce::Colour primaryWhite = base::text::primaryWhite; // active titles, values, active tabs, pointer
 inline juce::Colour labelGray    = base::text::labelGray; // parameter labels, secondary text
 inline juce::Colour mutedGray    = base::text::mutedGray; // inactive tabs, help text
+inline juce::Colour knobPointerDim = base::text::mutedGray; // dimmed zero-position knob pointer
 }
 
 // color.tick.scale — fader & header scale ticks.
@@ -318,6 +321,7 @@ inline void resetColours(bool paperTheme = false)
         color::text::primaryWhite = paper::primaryWhite;
         color::text::labelGray = paper::labelGray;
         color::text::mutedGray = paper::mutedGray;
+        color::text::knobPointerDim = paper::knobPointerDim;
         color::tick::scale = paper::tickScale;
         color::accent::red = paper::accentRed;
         color::accent::redMuted = paper::accentRedMuted;
@@ -349,6 +353,7 @@ inline void resetColours(bool paperTheme = false)
     color::text::primaryWhite = base::text::primaryWhite;
     color::text::labelGray = base::text::labelGray;
     color::text::mutedGray = base::text::mutedGray;
+    color::text::knobPointerDim = base::text::mutedGray;
     color::tick::scale = base::tick::scale;
     color::accent::red = base::accent::red;
     color::accent::redMuted = base::accent::redMuted;

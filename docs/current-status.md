@@ -73,9 +73,8 @@ Dateien: `shared/UiTheme.h`, `shared/ui/PolyWidgets.h`, `src/PluginEditor.cpp`,
     Saturation-Regler (pro Theme, Default **an**): an = Highlight durchläuft
     dieselbe Hue/Brightness-Stilisierung wie Texte, Linien und Flächen; aus =
     Highlight bleibt exakt die gewählte Farbe.
-  - Wachstums-/Reset-Defaults pro Theme: Dark `#84FFE5`, Terminal `#00FFD5`,
-    Atari `#000000`, Inverse `#FDFDFD` (entsprechen den bisherigen effektiven
-    Akzentfarben).
+  - Wachstums-/Reset-Defaults pro Theme: Dark `#84FFE5`, Terminal `#00FFD5`
+    (entsprechen den bisherigen effektiven Akzentfarben).
 - **Background:**
   - Die Background-Farbe wird ausschließlich über **HUE / BRIGHTNESS /
     SATURATION** gewählt; der COLOR-Picker ist entfernt.
@@ -106,9 +105,9 @@ Dateien: `shared/UiTheme.h`, `shared/ui/PolyWidgets.h`, `src/PluginEditor.cpp`,
   Themes werden nicht überschrieben). Sie sind eingebettete Lade-Presets
   (Slots Dark bzw. Inverse), **keine** Factory-Defaults; die Factory-Defaults
   stehen in `themeStyleDefaults()` in `shared/UiTheme.h`, und nur die beiden
-  `*_Standard`-Dateien stimmen damit überein. Für Terminal und Atari gibt es
-  derzeit keine Factory-XMLs; Reset Theme fällt dort auf die Code-Defaults
-  zurück.
+  `*_Standard`-Dateien stimmen damit überein. Für Terminal (und optional
+  Video) gibt es derzeit keine Factory-XMLs; Reset Theme fällt dort auf die
+  Code-Defaults zurück.
 - **Reset Theme** ohne geladenen Slot-Default entfernt `highlightColor*`,
   `highlightFollowTextStyle*` und `backdropColor*` (Fallback auf die
   eingebauten Factory-Defaults).

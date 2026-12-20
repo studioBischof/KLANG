@@ -420,16 +420,15 @@ inline juce::Colour setBackdropValue(juce::Colour colour, float value)
 }
 
 // Selectable themes, in display order. The experimental video theme is an
-// optional fifth entry compiled in only when KLANG_VIDEO_THEME is enabled.
+// optional fourth entry compiled in only when KLANG_VIDEO_THEME is enabled.
 inline constexpr int themeDark = 0;
 inline constexpr int themePaper = 1;
 inline constexpr int themeTerminal = 2;
-inline constexpr int themeAtari = 3;
-inline constexpr int themeVideo = 4;
+inline constexpr int themeVideo = 3;
 
 inline int themeCount()
 {
-    return KLANG_VIDEO_THEME ? 5 : 4;
+    return KLANG_VIDEO_THEME ? 4 : 3;
 }
 
 inline int clampTheme(int index)
@@ -438,12 +437,11 @@ inline int clampTheme(int index)
 }
 
 // Maps a selectable legacy theme to the look-and-feel branch it paints with:
-// dark/V05 0, inverse-style 1 (Terminal, Video), light Atari 2.
+// dark/V05 0, inverse-style 1 (Terminal, Video).
 inline int stylingThemeIndex(int index)
 {
     switch (index)
     {
-    case themeAtari:    return 2;
     case themeTerminal:
     case themeVideo:    return 1;
     default:            return 0;
@@ -471,12 +469,6 @@ inline Palette paletteFor(int index)
                  juce::Colour(0xff3a3a3a), juce::Colour(0xfff7f7f7),
                  juce::Colour(0xffa8a8a8), juce::Colour(0xfffdfdfd),
                  juce::Colour(0xffbcbcbc) };
-    case themeAtari:
-        // Atari: light ground with black ink.
-        return { juce::Colour(0xffffffff), juce::Colour(0xffffffff),
-                 juce::Colour(0xffffffff), juce::Colour(0xff000000),
-                 juce::Colour(0xff555555), juce::Colour(0xff000000),
-                 juce::Colour(0xff000000) };
     default:
 #if KLANG_NEW_THEME
         // The V05 theme replaces the old Dark palette.
@@ -541,9 +533,6 @@ inline ThemeStyleDefaults themeStyleDefaults(int index)
     case themeTerminal:
         return { 141.0, 100.0, 170.0, -84.0, 25.0, 89.0,
                  0.0, 30.0, 25.0, true, true };
-    case themeAtari:
-        return { 100.0, 45.0, -1.0, paletteBackdrop, 35.0, -1.0,
-                 0.0, 4.0, 0.0, true, false };
     default:
         // Optional experimental video theme keeps the old inverse styling.
         return { 100.0, 0.0, 69.0, -76.0, 35.0, -1.0,

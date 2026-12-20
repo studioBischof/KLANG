@@ -4,10 +4,26 @@
 
 ### Fixes
 
+- **Centred sliders:** the full-height centre marker line stays, now drawn
+  in the same colour as the small tick marks (`tickScale`); the two small
+  centre ticks are omitted on bipolar sliders.
+- **Sequencer running light:** the five step boxes now have softly rounded
+  corners like the KLANG logo full stop.
+- **Atari theme removed:** the theme selector now offers Dark, Paper and
+  Terminal (plus optional Video as slot 3 when built with `KLANG_VIDEO_THEME`).
+  The Atari palette/defaults and its factory theme XML were removed; saved
+  Atari selections fall back to Dark and optional Video slot 4 moves to 3
+  (gui-state schema 7, including old theme-default XML cleanup).
+- **Paper palette:** all near-black Paper ink (text, active states, knob
+  pointers, scope trace, indicator ink, segmented active text) is now the warm
+  grey `#6D6962`; muted elements (unselected section titles, segmented
+  inactive text) are paler `#9A958C`, dimmed zero-position knob pointers are
+  fainter still (`#ADA8A0`), and the ADSR curve shapes use `#9F9A91`. Existing
+  Paper highlight defaults migrate from `#211F1C` (gui-state schema 6).
 - **LATCH red dot:** the red recording dot inside the active LATCH button
   is back in the Dark/Paper themes (it was only enabled at construction time
   while the new-theme flag was still off).
-- **Legacy theme logo dot:** Terminal, Atari and Video now show the same
+- **Legacy theme logo dot:** Terminal and Video now show the same
   square full stop after the KLANG logo as Dark/Paper, drawn in the active
   theme accent colour (`accent`).
 - **Step buttons (`<` / `>` next to dropdowns):** all dropdown navigation

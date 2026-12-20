@@ -96,8 +96,8 @@ data is never overwritten.
   **Save As** selects the target folder above the name and can create new
   folders; **Open Folder** in Settings opens the user folder `Documents/KLANG`.
 - Themes: **Dark** (default, "Matte Hardware / Sony Esprit"), **Paper**
-  (Warm Paper colour variant with the same design rules), **Terminal** and
-  **Atari**; experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`.
+  (Warm Paper colour variant with the same design rules) and **Terminal**;
+  experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`.
   Per-theme highlight/background colours via an HSB picker (including a
   **FOLLOW TEXT STYLING** switch); **Load Theme / Save Theme** exchange
   `KLANGTheme` XML files and **Reset Theme** restores the loaded theme.
