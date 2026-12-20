@@ -14,6 +14,7 @@ Usage (from anywhere):
   pwsh tools/run-checks.ps1 -SafetyOnly  # only --check-audio-safety
   pwsh tools/run-checks.ps1 -SkipNulltest
   pwsh tools/run-checks.ps1 -UpdateReferenceHashes   # rewrite the manifest
+  pwsh tools/run-checks.ps1 -SkipBuild -BuildDir build-clap
 
 The nulltest stage renders the deterministic cases in
 tools/reference-hashes.json and compares their SHA-256 against the stored
@@ -28,7 +29,8 @@ param(
     [switch]$SafetyOnly,
     [switch]$IncludeBench,
     [switch]$SkipNulltest,
-    [switch]$UpdateReferenceHashes
+    [switch]$UpdateReferenceHashes,
+    [string]$BuildDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,7 +38,15 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 
-$exe = Join-Path $repo 'build\KLANGRender_artefacts\Release\KLANGRender.exe'
+if ([string]::IsNullOrWhiteSpace($BuildDir)) {
+    $buildRoot = Join-Path $repo 'build'
+} elseif ([System.IO.Path]::IsPathRooted($BuildDir)) {
+    $buildRoot = $BuildDir
+} else {
+    $buildRoot = Join-Path $repo $BuildDir
+}
+
+$exe = Join-Path $buildRoot 'KLANGRender_artefacts\Release\KLANGRender.exe'
 
 # CMake lookup: PATH first, then the Visual Studio 18 bundled path used by
 # the project docs.
@@ -56,9 +66,9 @@ if (-not $SkipBuild) {
     }
 
     Write-Host 'run-checks: building KLANGRender ...'
-    & $cmake --build build --config Release --target KLANGRender --parallel 8 *> $null
+    & $cmake --build $buildRoot --config Release --target KLANGRender --parallel 8 *> $null
     if ($LASTEXITCODE -ne 0) {
-        & $cmake --build build --config Release --target KLANGRender --parallel 8
+        & $cmake --build $buildRoot --config Release --target KLANGRender --parallel 8
         Write-Host 'run-checks: BUILD FAILED'
         exit 1
     }

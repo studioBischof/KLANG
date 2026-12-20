@@ -35,6 +35,13 @@ option(KLANG_AVX2 "Build Release with /arch:AVX2 on MSVC x64" OFF)
 # The default VST3/Standalone build is unchanged.
 option(KLANG_CLAP_PROTOTYPE "Build the CLAP (polyphonic modulation)" OFF)
 
+# Run the headless verification pipeline (tools/run-checks.ps1) automatically
+# after every VST3/CLAP build. Windows only; needs PowerShell 7 (pwsh). The
+# KLANGRender target is built as a dependency of KLANG_VST3 / KLANG_CLAP so
+# the checks always test the freshly built code. Disable with
+# -DKLANG_RUN_CHECKS_AFTER_BUILD=OFF.
+option(KLANG_RUN_CHECKS_AFTER_BUILD "Run tools/run-checks.ps1 after VST3/CLAP builds" ON)
+
 # Shared UI code. KLANG ships one plain copy under shared/; the sibling
 # polyMutable/shared folder is only a development fallback.
 set(POLY_SHARED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shared")
@@ -393,6 +400,44 @@ if (KLANG_CLAP_PROTOTYPE)
     target_compile_definitions(KLANGRender PRIVATE KLANG_CLAP_PROTOTYPE=1)
     if (TARGET clap_juce_extensions)
         target_link_libraries(KLANGRender PRIVATE clap_juce_extensions)
+    endif()
+endif()
+
+# Post-build verification coupling: after a successful KLANG_VST3 or
+# KLANG_CLAP build, run the headless check suite (33 checks + nulltest) against
+# the KLANGRender binary built alongside. KLANGRender is a dependency of both
+# targets, so it is always up to date without a nested CMake call.
+if (WIN32 AND KLANG_RUN_CHECKS_AFTER_BUILD)
+    find_program(KLANG_PWSH_EXECUTABLE NAMES pwsh pwsh.exe)
+
+    if (KLANG_PWSH_EXECUTABLE)
+        set(KLANG_RUN_CHECKS_SCRIPT
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/run-checks.ps1")
+
+        if (TARGET KLANG_VST3)
+            add_dependencies(KLANG_VST3 KLANGRender)
+            add_custom_command(TARGET KLANG_VST3 POST_BUILD
+                COMMAND "${KLANG_PWSH_EXECUTABLE}" -NoProfile
+                        -ExecutionPolicy Bypass
+                        -File "${KLANG_RUN_CHECKS_SCRIPT}"
+                        -SkipBuild -BuildDir "${CMAKE_BINARY_DIR}"
+                COMMENT "Running KLANG verification pipeline (run-checks.ps1)"
+                VERBATIM)
+        endif()
+
+        if (TARGET KLANG_CLAP)
+            add_dependencies(KLANG_CLAP KLANGRender)
+            add_custom_command(TARGET KLANG_CLAP POST_BUILD
+                COMMAND "${KLANG_PWSH_EXECUTABLE}" -NoProfile
+                        -ExecutionPolicy Bypass
+                        -File "${KLANG_RUN_CHECKS_SCRIPT}"
+                        -SkipBuild -BuildDir "${CMAKE_BINARY_DIR}"
+                COMMENT "Running KLANG verification pipeline (run-checks.ps1, CLAP)"
+                VERBATIM)
+        endif()
+    else()
+        message(STATUS
+            "KLANG_RUN_CHECKS_AFTER_BUILD: pwsh not found - post-build checks disabled")
     endif()
 endif()
 

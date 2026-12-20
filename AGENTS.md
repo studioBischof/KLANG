@@ -103,6 +103,10 @@ Mehrfacheinträge.
 - **Pre-push-Hook:** `.githooks/pre-push` (aktiv über lokales
   `core.hooksPath=.githooks`) startet vor jedem Push `tools/run-checks.ps1`.
   Bypass nur bewusst mit `git push --no-verify`.
+- **Post-Build-Kopplung:** `KLANG_RUN_CHECKS_AFTER_BUILD` (Default `ON`) baut
+  `KLANGRender` als Abhängigkeit von `KLANG_VST3`/`KLANG_CLAP` und startet
+  danach automatisch `run-checks.ps1 -SkipBuild -BuildDir <build-dir>` (~27 s).
+  Abschalten mit `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`.
 - **Referenz-Hashes:** `tools/reference-hashes.json` nur bei beabsichtigten
   Klangänderungen und mit Freigabe per `run-checks.ps1 -UpdateReferenceHashes`
   aktualisieren.

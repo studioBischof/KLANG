@@ -113,6 +113,7 @@ data is never overwritten.
 | `KLANG_CRT_GPU` | `ON` | GPU CRT monitor post-process; OFF falls back to the CPU effect. |
 | `KLANG_AVX2` | `OFF` | Build Release with `/arch:AVX2` (requires an AVX2-capable CPU). |
 | `KLANG_CLAP_PROTOTYPE` | `OFF` | Build the CLAP artefact with per-voice polyphonic modulation (the release CLAP is built with this ON). Requires a `vendor/clap-juce-extensions` clone, see Build. |
+| `KLANG_RUN_CHECKS_AFTER_BUILD` | `ON` | Windows only: after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (33 checks + nulltest, ~27 s). Needs `pwsh` 7; disable with `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. |
 
 All options are compile-time switches. With `OFF` the build is unchanged.
 

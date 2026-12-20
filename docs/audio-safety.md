@@ -74,7 +74,15 @@ pwsh tools/run-checks.ps1              # Build + 33 Gate-Checks + Nulltest
 pwsh tools/run-checks.ps1 -SkipBuild   # vorhandenes KLANGRender.exe nutzen
 pwsh tools/run-checks.ps1 -Quick       # kleinere Audio-Safety-Matrix
 pwsh tools/run-checks.ps1 -SafetyOnly  # nur --check-audio-safety
+pwsh tools/run-checks.ps1 -SkipBuild -BuildDir build-clap   # CLAP-Build prüfen
 ```
+
+**Post-Build-Kopplung (Default an):** `KLANG_RUN_CHECKS_AFTER_BUILD=ON` hängt
+`KLANGRender` als Abhängigkeit an `KLANG_VST3` und `KLANG_CLAP` und führt nach
+jedem dieser Builds automatisch `tools/run-checks.ps1 -SkipBuild -BuildDir
+<build-dir>` aus (~27 s; Windows, `pwsh` 7). Abschalten:
+`-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. Der Pre-push-Hook
+(`.githooks/pre-push`) führt die Pipeline zusätzlich vor jedem `git push` aus.
 
 - **Gate-Checks:** 33 `KLANGRender`-Regressionen (inkl. Audio-Safety und
   Interaktions-Audit), „silent success, verbose failure".
