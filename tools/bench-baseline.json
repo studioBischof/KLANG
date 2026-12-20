@@ -1,0 +1,76 @@
+{
+  "blockSize": 512,
+  "secondsPerCase": 0.5,
+  "cases": {
+    "1v  Braids K35-OS noFX": {
+      "minUs": 125.5,
+      "medianUs": 204.7,
+      "cycles": 565634
+    },
+    "24v unison8x3 Braids Diode noFX": {
+      "minUs": 969.3,
+      "medianUs": 1010.6,
+      "cycles": 3812090
+    },
+    "24v unison8x3 Braids K35-OS FX": {
+      "minUs": 1898.9,
+      "medianUs": 2110.4,
+      "cycles": 7862187
+    },
+    "24v unison8x3 Braids K35-OS FX tapeSat0": {
+      "minUs": 1444.6,
+      "medianUs": 1550.0,
+      "cycles": 5642200
+    },
+    "24v unison8x3 Braids K35-OS noFX": {
+      "minUs": 1251.7,
+      "medianUs": 1918.0,
+      "cycles": 6038775
+    },
+    "24v unison8x3 Braids K35-OS noFX mod10Active mixed": {
+      "minUs": 1256.6,
+      "medianUs": 1517.5,
+      "cycles": 5685949
+    },
+    "24v unison8x3 Braids K35-OS noFX mod10Active sameSrcDst": {
+      "minUs": 1257.8,
+      "medianUs": 1314.3,
+      "cycles": 4839611
+    },
+    "24v unison8x3 Braids K35-OS noFX modOff": {
+      "minUs": 1228.9,
+      "medianUs": 1533.4,
+      "cycles": 5314720
+    },
+    "24v unison8x3 Braids K35-OS noFX modOnZero": {
+      "minUs": 1288.6,
+      "medianUs": 1679.6,
+      "cycles": 6009841
+    },
+    "24v unison8x3 Plaits K35-OS noFX": {
+      "minUs": 1547.3,
+      "medianUs": 1635.8,
+      "cycles": 5873347
+    },
+    "6v  unison6 Braids K35-OS noFX": {
+      "minUs": 350.1,
+      "medianUs": 368.3,
+      "cycles": 1445625
+    },
+    "idle FX default": {
+      "minUs": 451.6,
+      "medianUs": 460.6,
+      "cycles": 1545165
+    },
+    "idle FX tapeSat0": {
+      "minUs": 224.1,
+      "medianUs": 266.6,
+      "cycles": 785239
+    },
+    "idle noFX": {
+      "minUs": 46.4,
+      "medianUs": 114.8,
+      "cycles": 315108
+    }
+  }
+}

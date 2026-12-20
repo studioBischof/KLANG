@@ -15,10 +15,14 @@ Usage (from anywhere):
   pwsh tools/run-checks.ps1 -SkipNulltest
   pwsh tools/run-checks.ps1 -UpdateReferenceHashes   # rewrite the manifest
   pwsh tools/run-checks.ps1 -SkipBuild -BuildDir build-clap
+  pwsh tools/run-checks.ps1 -SkipBench               # skip advisory benchmark
+  pwsh tools/run-checks.ps1 -UpdateBenchBaseline     # rewrite bench baseline
 
 The nulltest stage renders the deterministic cases in
 tools/reference-hashes.json and compares their SHA-256 against the stored
 hashes. Use -UpdateReferenceHashes only for intentional sound changes.
+The benchmark stage is advisory: it warns above 1.35x baseline and fails
+only on a gross regression above 2.0x (tools/bench-baseline.json).
 
 Checks listed in $quarantine are known to fail in the current tree and are
 reported as KNOWN-FAIL without gating the run (currently empty).
@@ -27,7 +31,9 @@ param(
     [switch]$SkipBuild,
     [switch]$Quick,
     [switch]$SafetyOnly,
-    [switch]$IncludeBench,
+    [switch]$SkipBench,
+    [switch]$UpdateBenchBaseline,
+    [double]$BenchSeconds = 0.5,
     [switch]$SkipNulltest,
     [switch]$UpdateReferenceHashes,
     [string]$BuildDir = ''
@@ -79,6 +85,21 @@ if (-not (Test-Path $exe)) {
     exit 2
 }
 
+# Global user-state guard: no check may permanently change the user's GUI
+# state (e.g. ui/gui-state.json). Backed up before the checks and restored
+# before the script exits.
+$guiStateFile = Join-Path $env:USERPROFILE 'Documents\KLANG\ui\gui-state.json'
+$hadGuiState = Test-Path $guiStateFile
+$savedGuiState = if ($hadGuiState) { [System.IO.File]::ReadAllBytes($guiStateFile) } else { $null }
+
+function Restore-KlangGuiState {
+    if ($hadGuiState) {
+        [System.IO.File]::WriteAllBytes($guiStateFile, $savedGuiState)
+    } elseif (Test-Path $guiStateFile) {
+        Remove-Item -Force $guiStateFile -ErrorAction SilentlyContinue
+    }
+}
+
 if ($Quick) {
     $safetyArgs = @('--check-audio-safety', 'quick')
 } else {
@@ -124,7 +145,8 @@ if ($SafetyOnly) {
         '--osc-switch-test',
         '--check-comp-modes',
         '--check-tape-autogain',
-        '--audit-interaction'
+        '--audit-interaction',
+        '--validate-content'
     )
 
     foreach ($line in $gateLines) {
@@ -132,10 +154,6 @@ if ($SafetyOnly) {
     }
 
     $gates.Add($safetyArgs)
-
-    if ($IncludeBench) {
-        $gates.Add(@('--bench', '2', '512'))
-    }
 }
 
 # Known-broken checks: executed and reported, but do not gate the run.
@@ -290,15 +308,111 @@ if (-not $SafetyOnly -and -not $SkipNulltest) {
     }
 }
 
+# --- Benchmark: advisory performance report --------------------------------
+$benchWarn = 0
+$benchFail = 0
+$benchRan = $false
+$benchSummary = ''
+
+if (-not $SafetyOnly -and -not $SkipBench) {
+    $benchRan = $true
+    $baselinePath = Join-Path $repo 'tools\bench-baseline.json'
+    $benchOut = & $exe --bench ([string]$BenchSeconds) 512 2>&1
+    $entries = @{}
+    $lastLabel = $null
+
+    foreach ($line in $benchOut) {
+        $s = [string]$line
+        $m = [regex]::Match($s,
+            '^\s{4}mean=([0-9.]+)us cycles=([0-9]+) min=([0-9.]+)us median=([0-9.]+)us')
+        if ($m.Success -and $lastLabel) {
+            $entries[$lastLabel] = @{
+                min = [double]$m.Groups[3].Value
+                median = [double]$m.Groups[4].Value
+                cycles = [double]$m.Groups[2].Value
+            }
+            $lastLabel = $null
+            continue
+        }
+
+        if ($s -match '^\s{2}(\S.*)$') {
+            $lastLabel = $Matches[1].Trim()
+        }
+    }
+
+    if ($UpdateBenchBaseline) {
+        $doc = [ordered]@{
+            blockSize = 512
+            secondsPerCase = $BenchSeconds
+            cases = [ordered]@{}
+        }
+        foreach ($k in ($entries.Keys | Sort-Object)) {
+            $doc.cases[$k] = [ordered]@{
+                minUs = $entries[$k].min
+                medianUs = $entries[$k].median
+                cycles = [int64]$entries[$k].cycles
+            }
+        }
+        $doc | ConvertTo-Json -Depth 6 | Set-Content -Path $baselinePath -Encoding utf8
+        Write-Host "bench: updated $($entries.Count) cases -> $baselinePath"
+        $benchSummary = 'updated'
+    } elseif (-not (Test-Path $baselinePath)) {
+        Write-Host "WARN bench: baseline missing ($baselinePath); use -UpdateBenchBaseline"
+        $benchSummary = 'no-baseline'
+    } else {
+        $base = Get-Content -Raw $baselinePath | ConvertFrom-Json
+        $baseProps = @($base.cases.PSObject.Properties)
+        $worstRatio = 0.0
+        $worstLabel = ''
+        $compared = 0
+
+        foreach ($k in ($entries.Keys | Sort-Object)) {
+            $prop = $baseProps | Where-Object { $_.Name -ceq $k } | Select-Object -First 1
+            if (-not $prop) { continue }
+            $baseMin = [double]$prop.Value.minUs
+            if ($baseMin -le 0) { continue }
+
+            $ratio = $entries[$k].min / $baseMin
+            $compared++
+
+            if ($ratio -gt $worstRatio) {
+                $worstRatio = $ratio
+                $worstLabel = $k
+            }
+
+            if ($ratio -gt 2.0) {
+                $benchFail++
+                $failures.Add("bench:$k")
+                Write-Host ("FAIL bench: {0} min={1:n1}us baseline={2:n1}us ({3:n2}x)" -f $k, $entries[$k].min, $baseMin, $ratio)
+            } elseif ($ratio -gt 1.35) {
+                $benchWarn++
+                Write-Host ("WARN bench: {0} min={1:n1}us baseline={2:n1}us ({3:n2}x)" -f $k, $entries[$k].min, $baseMin, $ratio)
+            }
+        }
+
+        $benchSummary = ("{0}/{1} worst={2:n2}x" -f $compared, $entries.Count, $worstRatio)
+        if ($worstLabel) { $benchSummary += " ($worstLabel)" }
+    }
+}
+
+Restore-KlangGuiState
+
 $sw.Stop()
 
 if ($nullTestRan -and -not $UpdateReferenceHashes) {
     $fail += $nullFail
 }
+if ($benchRan -and -not $UpdateBenchBaseline) {
+    $fail += $benchFail
+}
 
 $summary = "run-checks: pass={0} fail={1} known-fail={2}" -f $pass, $fail, $knownFail
 if ($nullTestRan -and -not $UpdateReferenceHashes) {
     $summary += " nulltest=$nullPass/$($nullPass + $nullFail)"
+}
+if ($benchRan -and -not $UpdateBenchBaseline) {
+    $summary += " bench=$benchSummary"
+    if ($benchWarn -gt 0) { $summary += " warns=$benchWarn" }
 }
 $summary += (" elapsed={0:n1}s" -f $sw.Elapsed.TotalSeconds)
 Write-Host $summary

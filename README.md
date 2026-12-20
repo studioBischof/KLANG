@@ -113,7 +113,7 @@ data is never overwritten.
 | `KLANG_CRT_GPU` | `ON` | GPU CRT monitor post-process; OFF falls back to the CPU effect. |
 | `KLANG_AVX2` | `OFF` | Build Release with `/arch:AVX2` (requires an AVX2-capable CPU). |
 | `KLANG_CLAP_PROTOTYPE` | `OFF` | Build the CLAP artefact with per-voice polyphonic modulation (the release CLAP is built with this ON). Requires a `vendor/clap-juce-extensions` clone, see Build. |
-| `KLANG_RUN_CHECKS_AFTER_BUILD` | `ON` | Windows only: after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (33 checks + nulltest, ~27 s). Needs `pwsh` 7; disable with `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. |
+| `KLANG_RUN_CHECKS_AFTER_BUILD` | `ON` | Windows only: after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (35 checks + nulltest + benchmark, ~29 s). Needs `pwsh` 7; disable with `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. |
 
 All options are compile-time switches. With `OFF` the build is unchanged.
 
@@ -163,8 +163,9 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 ### Development workflow (agents and humans)
 
 - **Headless verification pipeline:** `pwsh tools/run-checks.ps1` builds
-  `KLANGRender` and runs the 33 gate checks plus the deterministic nulltest
-  (`tools/reference-hashes.json`). Audio safety (0-latency ceiling, DC/subsonic
+  `KLANGRender` and runs the 35 gate checks, the deterministic nulltest
+  (`tools/reference-hashes.json`) and an advisory benchmark
+  (`tools/bench-baseline.json`). Audio safety (0-latency ceiling, DC/subsonic
   guard): `docs/audio-safety.md`.
 - **Close the plugin in the host before rebuilding**, then reopen it. Otherwise
   the host keeps the old DLL and the browser lists duplicate entries.

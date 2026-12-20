@@ -6974,6 +6974,155 @@ int main(int argc, char** argv)
         return violations == 0 ? 0 : 1;
     }
 
+    // Content validation: checks the factory content in presets/, themes/ and
+    // docs/tutorials/ for well-formed XML, resolvable model IDs and shape
+    // indices in range.
+    // Usage: KLANGRender --validate-content
+    if (argc > 1 && juce::String(argv[1]) == "--validate-content")
+    {
+        const auto root = juce::File::getCurrentWorkingDirectory();
+        int errors = 0;
+        int presetCount = 0;
+        int themeCount = 0;
+        int svgCount = 0;
+        int modelIdCount = 0;
+
+        auto fail = [&errors](const juce::String& text)
+        {
+            std::cout << "  - " << text << "\n";
+            ++errors;
+        };
+
+        auto rel = [&root](const juce::File& file)
+        {
+            return file.getRelativePathFrom(root);
+        };
+
+        auto validatePreset = [&](const juce::File& file)
+        {
+            auto xml = juce::XmlDocument::parse(file);
+
+            if (xml == nullptr)
+            {
+                fail("invalid XML: " + rel(file));
+                return;
+            }
+
+            if (xml->getTagName() != "PARAMETERS")
+            {
+                fail("root tag is not PARAMETERS: " + rel(file));
+                return;
+            }
+
+            bool foundShape = false;
+
+            for (auto* child : xml->getChildIterator())
+            {
+                if (! child->hasTagName("PARAM"))
+                {
+                    fail("unexpected child tag <" + child->getTagName()
+                         + ">: " + rel(file));
+                    continue;
+                }
+
+                if (child->getStringAttribute("id") != "shape")
+                    continue;
+
+                foundShape = true;
+                const auto modelId = child->getStringAttribute("modelId");
+
+                if (modelId.isNotEmpty())
+                {
+                    ++modelIdCount;
+
+                    if (modelcatalog::indexOfStableId(modelId.toRawUTF8()) < 0)
+                        fail("unknown modelId '" + modelId + "' in " + rel(file));
+                }
+                else
+                {
+                    const int index =
+                        (int) child->getDoubleAttribute("value", -1.0);
+
+                    if (index < 0 || index >= modelcatalog::count)
+                        fail("shape index " + juce::String(index)
+                             + " out of range in " + rel(file));
+                }
+            }
+
+            if (! foundShape)
+                fail("missing shape PARAM in " + rel(file));
+        };
+
+        const auto presetsDir = root.getChildFile("presets");
+
+        if (! presetsDir.isDirectory())
+        {
+            fail("presets directory missing");
+        }
+        else
+        {
+            juce::Array<juce::File> files;
+            presetsDir.findChildFiles(files, juce::File::findFiles, true,
+                                      "*.xml");
+
+            for (const auto& file : files)
+            {
+                ++presetCount;
+                validatePreset(file);
+            }
+        }
+
+        const auto themesDir = root.getChildFile("themes");
+
+        if (! themesDir.isDirectory())
+        {
+            fail("themes directory missing");
+        }
+        else
+        {
+            juce::Array<juce::File> files;
+            themesDir.findChildFiles(files, juce::File::findFiles, false,
+                                      "*.xml");
+
+            for (const auto& file : files)
+            {
+                ++themeCount;
+
+                if (juce::XmlDocument::parse(file) == nullptr)
+                    fail("invalid XML: " + rel(file));
+            }
+        }
+
+        const auto tutorialsDir = root.getChildFile("docs").getChildFile(
+            "tutorials");
+
+        if (tutorialsDir.isDirectory())
+        {
+            juce::Array<juce::File> files;
+            tutorialsDir.findChildFiles(files, juce::File::findFiles, false,
+                                        "*.svg");
+
+            for (const auto& file : files)
+            {
+                ++svgCount;
+
+                if (juce::XmlDocument::parse(file) == nullptr)
+                    fail("invalid SVG XML: " + rel(file));
+            }
+        }
+
+        std::cout << "content: presets=" << presetCount
+                  << " themes=" << themeCount
+                  << " tutorialSvgs=" << svgCount
+                  << " modelIds=" << modelIdCount
+                  << " errors=" << errors << "\n";
+
+        if (errors == 0)
+            std::cout << "content validation OK\n";
+
+        return errors == 0 ? 0 : 1;
+    }
+
     processor->setPlayConfigDetails(0, 2, sampleRate, blockSize);
     processor->prepareToPlay(sampleRate, blockSize);
 

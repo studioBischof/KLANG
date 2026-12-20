@@ -70,11 +70,13 @@ Der Onset-Transient des DC-Guards (erste 100-ms-Scheibe) wird getrennt als
 ## Verifikations-Pipeline
 
 ```powershell
-pwsh tools/run-checks.ps1              # Build + 33 Gate-Checks + Nulltest
+pwsh tools/run-checks.ps1              # Build + 35 Gate-Checks + Nulltest + Bench
 pwsh tools/run-checks.ps1 -SkipBuild   # vorhandenes KLANGRender.exe nutzen
 pwsh tools/run-checks.ps1 -Quick       # kleinere Audio-Safety-Matrix
 pwsh tools/run-checks.ps1 -SafetyOnly  # nur --check-audio-safety
 pwsh tools/run-checks.ps1 -SkipBuild -BuildDir build-clap   # CLAP-Build prüfen
+pwsh tools/run-checks.ps1 -SkipBench   # Benchmark-Bericht überspringen
+pwsh tools/run-checks.ps1 -UpdateBenchBaseline   # Bench-Referenz neu messen
 ```
 
 **Post-Build-Kopplung (Default an):** `KLANG_RUN_CHECKS_AFTER_BUILD=ON` hängt
@@ -84,12 +86,18 @@ jedem dieser Builds automatisch `tools/run-checks.ps1 -SkipBuild -BuildDir
 `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. Der Pre-push-Hook
 (`.githooks/pre-push`) führt die Pipeline zusätzlich vor jedem `git push` aus.
 
-- **Gate-Checks:** 33 `KLANGRender`-Regressionen (inkl. Audio-Safety und
-  Interaktions-Audit), „silent success, verbose failure".
+- **Gate-Checks:** 35 `KLANGRender`-Regressionen (inkl. Audio-Safety,
+  Interaktions-Audit, `--verify-layout` gegen `tools/spacing-expect.json` und
+  `--validate-content` für Presets/Themes/Tutorial-SVGs), „silent success,
+  verbose failure".
 - **Nulltest:** `tools/reference-hashes.json` definiert deterministische
   Render-Fälle (`KLANG_RANDOM_SEED=12345`); `run-checks.ps1` vergleicht die
   SHA-256-Hashes. `-UpdateReferenceHashes` nur für **beabsichtigte** Klang-
   änderungen und nur mit Freigabe.
+- **Benchmark (advisory):** `--bench 0.5 512` gegen `tools/bench-baseline.json`;
+  Warnung >1,35×, Fehler nur bei grober Regression >2,0× der Min-Zeit.
+- **User-Ordner-Schutz:** `run-checks.ps1` sichert `Documents/KLANG/ui/
+  gui-state.json` vor dem Lauf und stellt es danach wieder her.
 - Keine Quarantäne mehr: alle früheren Altlast-Checks (`--check-title-values`,
   `--check-numbers-mode`, `--check-value-label`) sind repariert und gaten mit.
 

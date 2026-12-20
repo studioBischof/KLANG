@@ -95,8 +95,9 @@ Mehrfacheinträge.
 ## Verifikations-Pipeline (headless)
 
 - Vor Abschluss von Code-/DSP-/UI-Änderungen: `pwsh tools/run-checks.ps1` laufen
-  lassen (baut `KLANGRender`, 33 Gate-Checks, Nulltest-Hashes). Erwartet:
-  `run-checks: pass=33 fail=0 known-fail=0 nulltest=11/11`.
+  lassen (baut `KLANGRender`, 35 Gate-Checks inkl. Layout- und Content-
+  Validierung, Nulltest-Hashes, advisory Benchmark). Erwartet:
+  `run-checks: pass=35 fail=0 known-fail=0 nulltest=11/11 bench=14/14 ...`.
 - **Audio-Safety ist Gate:** `KLANGRender --check-audio-safety` (225 Fälle).
   Details zu Schutzstufen, Schwellen und Matrix: `docs/audio-safety.md`.
   Schwellen nicht anheben, um einen Fehler zu verstecken.
@@ -110,8 +111,12 @@ Mehrfacheinträge.
 - **Referenz-Hashes:** `tools/reference-hashes.json` nur bei beabsichtigten
   Klangänderungen und mit Freigabe per `run-checks.ps1 -UpdateReferenceHashes`
   aktualisieren.
+- **Benchmark:** advisory gegen `tools/bench-baseline.json` (Warnung >1,35×,
+  Fehler >2,0× Min-Zeit); `-SkipBench`, `-UpdateBenchBaseline`.
+- **Layout/Content:** `tools/spacing-expect.json` + `--verify-layout`,
+  `--validate-content` (Presets/Themes/Tutorial-SVGs) sind Gate-Checks.
 - Pipeline-Teilchecks separat: `-SkipBuild`, `-Quick`, `-SafetyOnly`,
-  `-SkipNulltest`.
+  `-SkipNulltest`, `-SkipBench`, `-BuildDir`.
 
 ## Host-Tests
 

@@ -1,0 +1,35 @@
+{
+  "_comment": "Verbindliche Zielgeometrie des KLANG-Haupteditors (1220x696, Themes 0/1/2). Erzeugt aus DESIGN-SPACING-BRIEFING.md, Abschnitt 7. Pruefen mit: python tools/measure_spacing.py snapshot.png --expect tools/spacing-expect.json",
+  "editor": [1220, 696],
+  "contentTop": 64,
+  "columnBottom": 678,
+  "sectionGap": 16,
+  "outerMargin": { "left": 18, "right": 18 },
+  "columns": [
+    {
+      "x": 18, "width": 224, "bottom": 678,
+      "sections": ["macroOsc", "scope"],
+      "heights": [436, 162]
+    },
+    {
+      "x": 258, "width": 224, "bottom": 678,
+      "sections": ["filter", "filterMods"],
+      "heights": [290, 308]
+    },
+    {
+      "x": 498, "width": 224, "bottom": 678,
+      "sections": ["filterEnv", "ampEnv"],
+      "heights": [299, 299]
+    },
+    {
+      "x": 738, "width": 224, "bottom": 678,
+      "sections": ["lfo", "modMatrix"],
+      "heights": [316, 282]
+    },
+    {
+      "x": 978, "width": 224, "bottom": 678,
+      "sections": ["voices", "voiceHold", "glide", "amp"],
+      "heights": [290, 74, 86, 116]
+    }
+  ]
+}
