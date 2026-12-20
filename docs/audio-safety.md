@@ -10,9 +10,13 @@ Zustände. Normale Signale unterhalb der Schwellen bleiben bit-identisch.
 |---|---|---|---|
 | **Soft Ceiling** | `PluginProcessor.cpp` after Master-Volume | Stereo-verknüpfter `tanh`-Knee begrenzt den Ausgang | Knee ab `0.95` (−0.46 dBFS), Asymptote `0.988553` (−0.1 dBFS) |
 | **Post-Ceiling-LPF** | direkt nach dem Soft Ceiling | 12-kHz-Tiefpass (2. Biquad), nur **während** das Ceiling aktiv limitiert | Gate an Ceiling-Aktivität; sonst bit-identisch |
-| **DC-/Subsonik-Guard** | nach Master-FX + Master-Volume | 2× 20-Hz-Hochpass (24 dB/Okt), gesteuert von 20-Hz-Tiefpass-Detektor | greift nur bei tatsächlich großem DC/Subsonik (> ~0.15 ≈ −16 dBFS), sonst bit-identisch |
-| **Tape-Ausgangs-DC-Blocker** | `MasterFx.cpp` im Tape-Wet-Pfad nach Output-Gain | 2× 20-Hz-One-Pole (12 dB/Okt) entfernt Gleichanteil aus extremer Saturation/Bias | immer aktiv im Tape-Wet-Pfad (Tape-Stage wird bei deaktiviertem Tape ausgeblendet) |
+| **DC-/Subsonik-Guard** | nach Master-FX + Master-Volume | 2× kaskadierter 20-Hz-Hochpass (24 dB/Okt), gesteuert von 20-Hz-Tiefpass-Detektor | greift nur bei tatsächlich großem DC/Subsonik (> ~0.15 ≈ −16 dBFS), sonst bit-identisch |
 | **NaN/Inf-Guards** | Filter/Voice/Output | endliche Samples, Filter-Reset bei Runaway | immer aktiv |
+
+Der Tape-Pfad selbst bleibt unverändert (der originale 35-Hz-DC-Blocker der
+Tape-Saturation bleibt wie er ist). Extremes Tape (Bias/Saturation/Output-Gain)
+wird ausschließlich vom gated DC-/Subsonik-Guard abgefangen — dadurch bleibt der
+Tape-Sound ohne zusätzliche Bassdämpfung exakt erhalten.
 
 Frühere Grenze war ein Hard-Clamp bei `±4.0` (+12 dBFS) — nur ein Notnagel,
 kein Gehörschutz. Das Soft Ceiling bei −0.1 dBFS ersetzt ihn.

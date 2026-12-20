@@ -249,13 +249,6 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     dcBlockState[0] = 0.0;
     dcBlockState[1] = 0.0;
 
-    tapeOutDcCoeff = 1.0 - std::exp(-juce::MathConstants<double>::twoPi * 20.0
-                                    / juce::jmax(1.0, sampleRate));
-    tapeOutDcState[0] = 0.0;
-    tapeOutDcState[1] = 0.0;
-    tapeOutDcState2[0] = 0.0;
-    tapeOutDcState2[1] = 0.0;
-
     tapeLossFadeLength = juce::jmax(1024, maximumBlockSize);
     tapeLossFadeBuffer.setSize(2, tapeLossFadeLength, false, true, false);
     tapeLossFadeBuffer.clear();
@@ -442,10 +435,6 @@ void MasterFxChain::reset()
 
     dcBlockState[0] = 0.0;
     dcBlockState[1] = 0.0;
-    tapeOutDcState[0] = 0.0;
-    tapeOutDcState[1] = 0.0;
-    tapeOutDcState2[0] = 0.0;
-    tapeOutDcState2[1] = 0.0;
     compMakeupMidSmooth.setCurrentAndTargetValue(juce::jlimit(
         -12.0f, 24.0f, readParam(apvts, "compMakeupMid", 1.1f)));
     compAutoGainWasActive = false;
@@ -1521,25 +1510,6 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     }
 
     buffer.makeCopyOf(tapeDoubleBuffer, true); // double -> float
-
-    // DC blocker after the tape output gain: keeps the wet path zero-mean
-    // even at extreme saturation/bias/output-gain settings.
-    for (int ch = 0; ch < juce::jmin(2, buffer.getNumChannels()); ++ch)
-    {
-        auto* samples = buffer.getWritePointer(ch);
-        double& state = tapeOutDcState[ch];
-
-        double& state2 = tapeOutDcState2[ch];
-
-        for (int i = 0; i < numSamples; ++i)
-        {
-            const double x = (double) samples[i];
-            state += tapeOutDcCoeff * (x - state);
-            const double y1 = x - state;
-            state2 += tapeOutDcCoeff * (y1 - state2);
-            samples[i] = (float) (y1 - state2);
-        }
-    }
 
     // --- Wow/flutter delay (native rate, float) ---
     const int delayCapacity = delayBuffer.getNumSamples();

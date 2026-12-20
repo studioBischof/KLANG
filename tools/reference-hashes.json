@@ -6,7 +6,7 @@
       "args": [],
       "cwd": "temp",
       "output": "klang_render.wav",
-      "sha256": "2704b74eb6e0838c2bc64d0da2cee1d13a30112b66d629fde4ae8dd40be966ab"
+      "sha256": "ac7c4f253a0d1f8b09c5788aed656b8237ec9e897551ccb8cd8e45bcfdfa22f5"
     },
     {
       "name": "init_mono",
@@ -17,7 +17,7 @@
         "60",
         "1"
       ],
-      "sha256": "17a23414d0b6832f8f298aba40f1e65130152330a8ba3718209ae6999587b539"
+      "sha256": "59c389a8af1fbeb36fefd22a7c90bb0fb9bd3d644cdbfa3197f7435b15248878"
     },
     {
       "name": "init_chord",
@@ -28,7 +28,7 @@
         "60",
         "3"
       ],
-      "sha256": "10ffc534969b8f8c826701b744a1d910c912c3ad8a88c4d9bead911b2ce63617"
+      "sha256": "52f28599400f897d9feceb6ec862e20aa3e79c840da8448d789625e8dca29d76"
     },
     {
       "name": "feenstaub",
@@ -39,7 +39,7 @@
         "60",
         "1"
       ],
-      "sha256": "c7ebbaabcd91e87f2f460cde5c8f9d49bbde098cab58f0dc4d08787d50f2d6be"
+      "sha256": "f8eddb3cccdee535434070ee1c5905ad37f3bc5df3ff7f4cf92258c6d7e0dbd8"
     },
     {
       "name": "rings",
@@ -50,7 +50,7 @@
         "60",
         "1"
       ],
-      "sha256": "25a8a66fff604579d548b4894390a312619c700aa47e5caa935a6173b9a5d5e1"
+      "sha256": "02ab677b06915c4e7271975388504a42712071d7e5b9bd5f895e15944481d7fd"
     },
     {
       "name": "feierabend_poly",
@@ -61,7 +61,7 @@
         "60",
         "1"
       ],
-      "sha256": "aaeea75ccfad2b81eb0eee280dfd8cdd0f1e74dc4c0c042ba66c9295ab04f004"
+      "sha256": "3991702ff2d769c09422aede4cd6562d53f0f9f54ef7a60d771b60f973fc9a6f"
     },
     {
       "name": "masterfx_mono",
@@ -95,7 +95,7 @@
         "{out}",
         "60"
       ],
-      "sha256": "aaeea75ccfad2b81eb0eee280dfd8cdd0f1e74dc4c0c042ba66c9295ab04f004"
+      "sha256": "3991702ff2d769c09422aede4cd6562d53f0f9f54ef7a60d771b60f973fc9a6f"
     },
     {
       "name": "idle_default",
@@ -103,7 +103,7 @@
         "--idle-render",
         "{out}"
       ],
-      "sha256": "cc29b03a25b0bebeca4f88baf0542678e1eee4d05df975796e4599c5b06bc17a"
+      "sha256": "14a32b2e6e3838630fc22694138e3e94897d261ee3d8c3c9ffab0f35ded5e3c3"
     },
     {
       "name": "idle_no_bypass",
@@ -114,7 +114,7 @@
       "env": {
         "KLANG_NO_IDLE_BYPASS": "1"
       },
-      "sha256": "cc29b03a25b0bebeca4f88baf0542678e1eee4d05df975796e4599c5b06bc17a"
+      "sha256": "14a32b2e6e3838630fc22694138e3e94897d261ee3d8c3c9ffab0f35ded5e3c3"
     }
   ]
 }

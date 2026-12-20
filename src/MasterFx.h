@@ -361,13 +361,6 @@ private:
     double dcBlockCoeff = 0.0;
     double dcBlockState[2] = { 0.0, 0.0 };
 
-    // Output DC blocker after the tape output-gain stage (per channel):
-    // extreme saturation/bias/out-gain combinations can leave a constant
-    // offset that the 35 Hz blocker before the gain stage cannot remove.
-    double tapeOutDcCoeff = 0.0;
-    double tapeOutDcState[2] = { 0.0, 0.0 };
-    double tapeOutDcState2[2] = { 0.0, 0.0 };
-
     // Tape speed loss filter (ChowTape port, native rate, after hysteresis).
     // tapeLossActive selects the state that currently drives the output; a
     // speed change builds the other state and crossfades over
