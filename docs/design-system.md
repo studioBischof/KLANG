@@ -1033,7 +1033,7 @@ Merkmale festgehalten (Doku-Regel §15).
   `h1::after`) setzt den Punkt genauso unten bündig und mit reduziertem
   Abstand. Weitere rote Akzente nur an Status-Punkten (FX-Status-Badge,
   LATCH-Punkt), sonst keine roten Flächen.
-- **Untertitel:** „Mutable Instruments OSCs+Surge Filters+FX" in 10.5-px-Font;
+- **Untertitel:** „MI inspired polyphonic Synthesizer" in 10.5-px-Font;
   keine Überlappung mit Undo/Redo (History-Block bei `x = 244`).
 - **FX-Chain-Leiste, Master-Volume, Meter, Settings-Zahnrad:** wie V05
   (`layout` in `PluginEditor.cpp`).

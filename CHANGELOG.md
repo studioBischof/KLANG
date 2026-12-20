@@ -9,6 +9,8 @@
   `list::rowHighlight` colour: lighter on hover/selection in Dark, darker in
   Cream (`#D8D4CC` on the `#EFECE6` panel) so the active row is clearly
   visible. The selected row keeps its indicator bar.
+- **Subtitle:** KLANG's header subtitle is now **"MI inspired polyphonic
+  Synthesizer"** (editor, README, design documentation and landing page).
 
 ## 1.6.5 - 2026-12-20
 

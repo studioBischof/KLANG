@@ -492,7 +492,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     titleLabel.onClick = [this] { toggleTheme(); };
     content.addAndMakeVisible(titleLabel);
 
-    subtitleLabel.setText("Mutable Instruments OSCs+Surge Filters+FX",
+    subtitleLabel.setText("MI inspired polyphonic Synthesizer",
                           juce::dontSendNotification);
     subtitleLabel.setFont(juce::Font(klangfont::options(10.5f)));
     subtitleLabel.setColour(juce::Label::textColourId, dimText);
