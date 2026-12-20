@@ -10,7 +10,8 @@ Zustände. Normale Signale unterhalb der Schwellen bleiben bit-identisch.
 |---|---|---|---|
 | **Soft Ceiling** | `PluginProcessor.cpp` after Master-Volume | Stereo-verknüpfter `tanh`-Knee begrenzt den Ausgang | Knee ab `0.95` (−0.46 dBFS), Asymptote `0.988553` (−0.1 dBFS) |
 | **Post-Ceiling-LPF** | direkt nach dem Soft Ceiling | 12-kHz-Tiefpass (2. Biquad), nur **während** das Ceiling aktiv limitiert | Gate an Ceiling-Aktivität; sonst bit-identisch |
-| **DC-/Subsonik-Guard** | nach Master-FX + Master-Volume | 2× kaskadierter 20-Hz-Hochpass (24 dB/Okt), gesteuert von 20-Hz-Tiefpass-Detektor | greift nur bei tatsächlich großem DC/Subsonik (> ~0.15 ≈ −16 dBFS), sonst bit-identisch |
+| **DC-/Subsonik-Guard** | nach Master-FX + Master-Volume | 4× kaskadierter 20-Hz-Hochpass (48 dB/Okt), gesteuert von 20-Hz-Tiefpass-Detektor | greift nur bei tatsächlich großem DC/Subsonik (> ~0.15 ≈ −16 dBFS), sonst bit-identisch |
+| **Tape-Hysterese-Guard** | `MasterFx.cpp` `TapeHysteresis::process` | begrenzt die Magnetisierung `M` **in beide Richtungen** | `|M| > 20` oder nicht-endlich → `M = 0` (verhindert negativen RK2-Runaway) |
 | **NaN/Inf-Guards** | Filter/Voice/Output | endliche Samples, Filter-Reset bei Runaway | immer aktiv |
 
 Der Tape-Pfad selbst bleibt unverändert (der originale 35-Hz-DC-Blocker der
@@ -31,7 +32,7 @@ kein Gehörschutz. Das Soft Ceiling bei −0.1 dBFS ersetzt ihn.
 
 ## Prüfung: `KLANGRender --check-audio-safety [quick]`
 
-Rendert eine deterministische Matrix (222 Fälle, ~7 s; `quick`: kleinere Matrix):
+Rendert eine deterministische Matrix (223 Fälle, ~7 s; `quick`: kleinere Matrix):
 
 - **A** alle Modelle bei 48 kHz, `resonance=100 %`, `drive=100 %`, Note C7, Master-FX aus
 - **B** alle 16 Filtertypen × 6 repräsentative Modelle
@@ -39,6 +40,10 @@ Rendert eine deterministische Matrix (222 Fälle, ~7 s; `quick`: kleinere Matrix
   Out +45 dB, Drive/Sat/Bias 1, `ampVolume=2`, Master-Volume +12 dB)
 - **D** Sample-Rate-Matrix 44.1 / 96 / 192 kHz
 - **E** Idle (keine Note) muss exakt still sein
+- **F** „Too Loud"-Regression (1 s gehalten): Vintage Ladder Type 1, Drive 24,
+  `ampVolume=2`, Tape Drive/Sat 1, In/Out +20/+45 dB, Master-Volume −11.7 dB —
+  die Note muss durchgehend hörbar bleiben (Tail-RMS ≥ 0.01, kein Kollaps in
+  Stille) und alle Grenzwerte einhalten
 
 Bewertete Invarianten (Exit 1 bei Verletzung):
 

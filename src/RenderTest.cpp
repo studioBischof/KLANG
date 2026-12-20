@@ -1625,6 +1625,9 @@ int main(int argc, char** argv)
 
         writer.reset();
         std::cout << "Wrote " << outFile.getFullPathName() << "\n";
+        std::cout << "guards nonFinite=" << processor->getSafetyNonFiniteCount()
+                  << " filterReset=" << processor->getSafetyFilterResetCount()
+                  << " ceilingHits=" << processor->getSafetyClampCount() << "\n";
         return 0;
     }
 
@@ -6369,6 +6372,9 @@ int main(int argc, char** argv)
             juce::String label;
             double peak = 0.0;
             double maxRms100 = 0.0;
+            double rmsOverall = 0.0;
+            double tailRms = 0.0;
+            bool sustained = false;
             double maxDc = 0.0;
             double firstChunkDc = 0.0;
             double maxSlew = 0.0;
@@ -6387,6 +6393,8 @@ int main(int argc, char** argv)
             const int chans = buf.getNumChannels();
             const int win = juce::jmax(1, (int) std::llround(sr * 0.1));
             const double ultraCut = juce::jmin(20000.0, sr * 0.45);
+            double totalSq = 0.0;
+            int totalCount = 0;
 
             for (int ch = 0; ch < chans; ++ch)
             {
@@ -6404,6 +6412,8 @@ int main(int argc, char** argv)
 
                     const double v = (double) x[i];
                     m.peak = juce::jmax(m.peak, std::abs(v));
+                    totalSq += v * v;
+                    ++totalCount;
 
                     if (i > 0)
                         m.maxSlew = juce::jmax(m.maxSlew, std::abs(v - prev));
@@ -6478,10 +6488,41 @@ int main(int argc, char** argv)
                     m.ultraRms = juce::jmax(m.ultraRms,
                                             bandRms(ultraCut, true));
             }
+
+            m.rmsOverall = totalCount > 0
+                               ? std::sqrt(totalSq / (double) totalCount)
+                               : 0.0;
+
+            // RMS of the final 100 ms (held-note regression: must still be
+            // sounding, not collapsed to silence).
+            double tailSq = 0.0;
+            int tailCount = 0;
+            const int tailStart = juce::jmax(0, n - win);
+
+            for (int ch = 0; ch < chans; ++ch)
+            {
+                const float* x = buf.getReadPointer(ch);
+
+                for (int i = tailStart; i < n; ++i)
+                {
+                    const double v = (double) x[i];
+
+                    if (std::isfinite(v))
+                    {
+                        tailSq += v * v;
+                        ++tailCount;
+                    }
+                }
+            }
+
+            m.tailRms = tailCount > 0
+                            ? std::sqrt(tailSq / (double) tailCount)
+                            : 0.0;
         };
 
         auto runCase = [&](const juce::String& label, int model, double sr,
-                           int filterType, bool hotFx, bool idle) -> CaseMetrics
+                           int filterType, bool hotFx, bool idle,
+                           bool tooLoud = false) -> CaseMetrics
         {
             CaseMetrics m;
             m.label = label;
@@ -6507,7 +6548,50 @@ int main(int argc, char** argv)
                 set(("mod" + juce::String(i) + "Enabled").toRawUTF8(),
                     0.0f);
 
-            if (hotFx)
+            if (tooLoud)
+            {
+                // Exact signal path of the user's "Too Loud" preset: Vintage
+                // Ladder Type 1 + drive 24 + ampVolume 2 + tape drive/sat 1,
+                // in/out +20/+45 dB, master volume -11.7 dB. Regression for
+                // the negative runaway of the tape hysteresis solver.
+                set("filterType", 1.0f);
+                set("ladderSubtype", 0.0f);
+                set("drive", 24.0f);
+                set("timbre", -1.0f);
+                set("cutoff", 103.7730865f);
+                set("resonance", 0.0f);
+                set("filterSubtype", 2.0f);
+                set("filterEnvAmount", 0.5600000619888306f);
+                set("filterAttack", 0.1290477216243744f);
+                set("filterDecay", 0.6647432446479797f);
+                set("filterSustain", 20.0f);
+                set("filterRelease", 1.073198080062866f);
+                set("ampAttack", 0.179999977350235f);
+                set("ampDecay", 1.025562286376953f);
+                set("ampRelease", 2.360672235488892f);
+                set("ampSustain", 100.0f);
+                set("velocityToAmp", 0.0f);
+                set("velocityToCutoff", 0.2700001001358032f);
+                set("keytrack", 1.0f);
+                set("ampVolume", 2.0f);
+                set("masterFxEnabled", 1.0f);
+                set("irEnabled", 0.0f);
+                set("compEnabled", 0.0f);
+                set("tapeEnabled", 1.0f);
+                set("tapeDrive", 0.9999999403953552f);
+                set("tapeSaturation", 1.0f);
+                set("tapeBias", 0.0f);
+                set("tapeInGain", 20.0f);
+                set("tapeOutGain", 45.0f);
+                set("gain", -11.70000076293945f);
+                set("lfoAmount", -2.0f);
+                set("lfoToAmp", 2.0f);
+                set("lfoFade", 2.679999828338623f);
+                set("lfoFadeOut", 2.700000047683716f);
+                set("lfoRate", 1.092000007629395f);
+                set("lfoShape", 0.0f);
+            }
+            else if (hotFx)
             {
                 // Every gain stage at its legal maximum.
                 set("masterFxEnabled", 1.0f);
@@ -6534,7 +6618,7 @@ int main(int argc, char** argv)
             p->setPlayConfigDetails(0, 2, sr, bs);
             p->prepareToPlay(sr, bs);
 
-            const double seconds = idle ? 0.5 : 0.3;
+            const double seconds = tooLoud ? 1.0 : (idle ? 0.5 : 0.3);
             const int totalBlocks =
                 (int) std::ceil(seconds * sr / (double) bs);
             const int totalSamples = totalBlocks * bs;
@@ -6562,6 +6646,7 @@ int main(int argc, char** argv)
             m.guardNonFinite = p->getSafetyNonFiniteCount();
             m.filterResets = p->getSafetyFilterResetCount();
             m.clampHits = p->getSafetyClampCount();
+            m.sustained = tooLoud;
 
             analyzeBuffer(full, sr, m);
             return m;
@@ -6623,6 +6708,10 @@ int main(int argc, char** argv)
             }
         }
 
+        // F: "Too Loud" regression (extreme tape + Vintage Ladder Type 1).
+        results.push_back(runCase("F tooLoud tape+ladder", 0, 48000.0, 1,
+                                  false, false, true));
+
         // E: idle output without any note must be silent.
         const CaseMetrics idleCase =
             runCase("E idle model=0 hotFx", 0, 48000.0, 0, true, true);
@@ -6661,6 +6750,14 @@ int main(int argc, char** argv)
             }
             else
             {
+                // The sustained "Too Loud" regression case must keep sounding
+                // for the whole hold: a numerically dead stage (e.g. a
+                // latching/frozen solver) must not silently pass the
+                // upper-bound checks just because its output is zero.
+                if (m.sustained && m.tailRms < 0.01)
+                    bad.push_back("sustained output tail rms="
+                                  + juce::String(m.tailRms, 6));
+
                 if (m.peak > kMaxPeak)
                     bad.push_back("peak=" + juce::String(m.peak, 4)
                                   + " > " + juce::String(kMaxPeak, 2));

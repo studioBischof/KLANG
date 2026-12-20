@@ -1259,6 +1259,8 @@ private:
     // level-invariant relations stay bit-identical.
     std::array<OutputSafetyHpfState, 2> outputSafetyHpf {};
     std::array<OutputSafetyHpfState, 2> outputSafetyHpf2 {};
+    std::array<OutputSafetyHpfState, 2> outputSafetyHpf3 {};
+    std::array<OutputSafetyHpfState, 2> outputSafetyHpf4 {};
     std::array<OutputSafetyHpfState, 2> outputSafetyLp {};
     double outputLpB0 = 0.0, outputLpB1 = 0.0, outputLpB2 = 0.0;
     double outputHpfDcEstimate[2] = { 0.0, 0.0 };

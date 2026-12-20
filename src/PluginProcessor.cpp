@@ -2687,6 +2687,12 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
         for (auto& state : outputSafetyHpf2)
             state = OutputSafetyHpfState{};
 
+        for (auto& state : outputSafetyHpf3)
+            state = OutputSafetyHpfState{};
+
+        for (auto& state : outputSafetyHpf4)
+            state = OutputSafetyHpfState{};
+
         for (auto& state : outputSafetyLp)
             state = OutputSafetyHpfState{};
 
@@ -8922,6 +8928,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             auto* samples = buffer.getWritePointer(ch);
             auto& hpf = outputSafetyHpf[(size_t) ch];
             auto& hpf2 = outputSafetyHpf2[(size_t) ch];
+            auto& hpf3 = outputSafetyHpf3[(size_t) ch];
+            auto& hpf4 = outputSafetyHpf4[(size_t) ch];
             auto& lp = outputSafetyLp[(size_t) ch];
             double& dcEstimate = outputHpfDcEstimate[ch];
             double& gate = outputHpfGate[ch];
@@ -8937,16 +8945,34 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 hpf.y2 = hpf.y1;
                 hpf.y1 = hp1;
 
-                // Second identical 20 Hz stage: 24 dB/oct subsonic roll-off
-                // while the guard is engaged (gate 0 bypasses both).
-                const double hp =
+                // Cascaded identical 20 Hz stages: 48 dB/oct subsonic
+                // roll-off while the guard is engaged (gate 0 bypasses all).
+                const double hp2 =
                     outputHpfB0 * hp1 + outputHpfB1 * hpf2.x1
                     + outputHpfB2 * hpf2.x2
                     - outputHpfA1 * hpf2.y1 - outputHpfA2 * hpf2.y2;
                 hpf2.x2 = hpf2.x1;
                 hpf2.x1 = hp1;
                 hpf2.y2 = hpf2.y1;
-                hpf2.y1 = hp;
+                hpf2.y1 = hp2;
+
+                const double hp3out =
+                    outputHpfB0 * hp2 + outputHpfB1 * hpf3.x1
+                    + outputHpfB2 * hpf3.x2
+                    - outputHpfA1 * hpf3.y1 - outputHpfA2 * hpf3.y2;
+                hpf3.x2 = hpf3.x1;
+                hpf3.x1 = hp2;
+                hpf3.y2 = hpf3.y1;
+                hpf3.y1 = hp3out;
+
+                const double hp =
+                    outputHpfB0 * hp3out + outputHpfB1 * hpf4.x1
+                    + outputHpfB2 * hpf4.x2
+                    - outputHpfA1 * hpf4.y1 - outputHpfA2 * hpf4.y2;
+                hpf4.x2 = hpf4.x1;
+                hpf4.x1 = hp3out;
+                hpf4.y2 = hpf4.y1;
+                hpf4.y1 = hp;
 
                 const double lpOut =
                     outputLpB0 * x + outputLpB1 * lp.x1 + outputLpB2 * lp.x2

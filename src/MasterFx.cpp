@@ -2165,9 +2165,9 @@ double MasterFxChain::TapeHysteresis::process(double H)
 
     double M = M_n1 + k2;
 
-    // Check for instability; the explicit solver can run away on extreme
-    // inputs even though the field is clipped by the caller.
-    if (!std::isfinite(M) || M > 20.0)
+    // Check for instability in both directions; the explicit solver can run
+    // away on extreme inputs even though the field is clipped by the caller.
+    if (!std::isfinite(M) || std::abs(M) > 20.0)
         M = 0.0;
 
     M_n1 = M;
