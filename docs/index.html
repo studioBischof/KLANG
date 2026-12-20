@@ -229,6 +229,24 @@
     height: auto;
     border-radius: var(--radius-control);
     border: 1px solid var(--line);
+    cursor: pointer;
+  }
+
+  .shot img:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 3px;
+  }
+
+  .shot-caption-text {
+    white-space: nowrap;
+  }
+
+  /* Reserve room for the longer theme name so neither the caption nor the
+     toggle shifts when switching between Dark and Paper. */
+  .shot-theme-name {
+    display: inline-block;
+    width: 8.5em;
+    text-align: left;
   }
 
   .shot figcaption {
@@ -257,7 +275,9 @@
     appearance: none;
     border: 0;
     margin: 0;
-    padding: 4px 10px;
+    width: 68px;
+    padding: 4px 0;
+    text-align: center;
     background: transparent;
     color: var(--label);
     font-family: var(--mono);
@@ -520,9 +540,9 @@
   </section>
 
   <figure class="shot wrap">
-    <img src="screenshot-dark.png?v=b002aa6" width="1524" height="868" alt="KLANG synthesizer interface in the Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
+    <img src="screenshot-dark.png?v=b002aa6" width="1524" height="868" role="button" tabindex="0" draggable="false" title="Click to switch between Dark and Paper theme" alt="KLANG synthesizer interface in the Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
     <figcaption>
-      <span>KLANG v1.6.3 - <span id="shot-theme-name">Dark theme</span></span>
+      <span class="shot-caption-text">KLANG v1.6.3 - <span id="shot-theme-name" class="shot-theme-name">Dark theme</span></span>
       <span class="theme-switch" role="group" aria-label="Screenshot theme">
         <button type="button" class="theme-switch-btn is-active" data-theme="dark" aria-pressed="true">Dark</button>
         <button type="button" class="theme-switch-btn" data-theme="paper" aria-pressed="false">Paper</button>
@@ -639,13 +659,17 @@
     }
   };
 
+  let currentTheme = 'dark';
+
   function selectTheme(theme) {
-    const next = themes[theme] || themes.dark;
+    const key = themes[theme] ? theme : 'dark';
+    const next = themes[key];
+    currentTheme = key;
     img.src = next.src;
     img.alt = next.alt;
     if (label) label.textContent = next.label;
     buttons.forEach(button => {
-      const active = button.dataset.theme === theme;
+      const active = button.dataset.theme === key;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
@@ -653,6 +677,16 @@
 
   buttons.forEach(button => {
     button.addEventListener('click', () => selectTheme(button.dataset.theme));
+  });
+
+  img.addEventListener('click', () => {
+    selectTheme(currentTheme === 'dark' ? 'paper' : 'dark');
+  });
+  img.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      selectTheme(currentTheme === 'dark' ? 'paper' : 'dark');
+    }
   });
 })();
 </script>
