@@ -226,6 +226,11 @@ inline juce::Rectangle<int> placeExplanationTipBelowOrAbove(
 // Register with addAnchor(). The provider is queried when the tip opens,
 // so texts can be filled in later without rewiring.
 //
+// The tip dismisses immediately when the pointer leaves the anchor area or
+// when any mouse button is clicked anywhere in the parent; it also hides on
+// its own after explanationHoverVisibleMs so a long explanation can never
+// keep covering adjacent controls while the pointer rests on the anchor.
+//
 // Registered anchors should have their native JUCE tooltip cleared by the
 // caller (see MacroSixEditor::registerExplanationAnchor), otherwise the
 // native tooltip window would show the same text a second time.
@@ -238,11 +243,15 @@ public:
     {
         parent.addAndMakeVisible(tip);
         tip.setVisible(false);
+        // Deep listener on the whole parent: moving onto another control or
+        // clicking anywhere (not only on the anchor) dismisses the tip.
+        parent.addMouseListener(this, true);
     }
 
     ~HoverExplanationTipController() override
     {
         stopTimer();
+        parent.removeMouseListener(this);
 
         for (auto& entry : entries)
             if (entry.anchor != nullptr)
@@ -298,6 +307,27 @@ public:
 
         if (auto* anchor = findAnchor(e.eventComponent))
         {
+            // After a click or auto-dismiss the tip stays hidden until the
+            // pointer actually leaves the anchor and re-enters it.
+            if (suppressedAnchor != nullptr)
+            {
+                if (suppressedAnchor == anchor)
+                    return;
+
+                suppressedAnchor = nullptr;
+            }
+
+            if (currentAnchor == anchor)
+            {
+                // Re-entering a child of the same anchor must not restart the
+                // hover delay while the tip is already showing.
+                if (! tip.isVisible() && ! isTimerRunning())
+                    startTimer(designtokens::presetPopup::explanationHoverDelayMs);
+
+                return;
+            }
+
+            hideTip();
             currentAnchor = anchor;
             startTimer(designtokens::presetPopup::explanationHoverDelayMs);
         }
@@ -305,26 +335,67 @@ public:
 
     void mouseExit(const juce::MouseEvent& e) override
     {
+        const auto screenPos = e.getScreenPosition().toFloat();
+        clearSuppressedWhenAwayFrom(screenPos);
+
         if (currentAnchor != nullptr
-            && ! currentAnchor->getScreenBounds().contains(e.getScreenPosition()))
+            && ! isScreenPointOverCurrentAnchor(screenPos))
             hideTip();
     }
 
     void mouseMove(const juce::MouseEvent& e) override
     {
+        const auto screenPos = e.getScreenPosition().toFloat();
+        clearSuppressedWhenAwayFrom(screenPos);
+
         if (currentAnchor != nullptr
-            && ! currentAnchor->getScreenBounds().contains(e.getScreenPosition()))
+            && ! isScreenPointOverCurrentAnchor(screenPos))
             hideTip();
     }
 
     void mouseDown(const juce::MouseEvent&) override
     {
-        // Opening the dropdown (or any click) dismisses the hover tip; the
-        // open list takes over with the mode-B explanation card.
-        hideTip();
+        // Opening the dropdown (or any click anywhere in the parent) dismisses
+        // the hover tip; the open list takes over with the mode-B card.
+        dismissCurrentAnchor();
     }
 
 private:
+    // Transform-safe hit test: convert the screen position into the anchor's
+    // local space so scaled parents (the Master FX panel uses a scale
+    // transform) do not report a stale screen rectangle.
+    static bool isScreenPointOverAnchor(const juce::Component* anchor,
+                                        juce::Point<float> screenPos)
+    {
+        if (anchor == nullptr)
+            return false;
+
+        const auto local = anchor->getLocalPoint(nullptr, screenPos);
+        return anchor->getLocalBounds().toFloat().contains(local);
+    }
+
+    bool isScreenPointOverCurrentAnchor(juce::Point<float> screenPos) const
+    {
+        return isScreenPointOverAnchor(currentAnchor.getComponent(),
+                                       screenPos);
+    }
+
+    void dismissCurrentAnchor()
+    {
+        if (currentAnchor != nullptr)
+            suppressedAnchor = currentAnchor;
+
+        hideTip();
+    }
+
+    void clearSuppressedWhenAwayFrom(juce::Point<float> screenPos)
+    {
+        if (suppressedAnchor != nullptr
+            && ! isScreenPointOverAnchor(suppressedAnchor.getComponent(),
+                                         screenPos))
+            suppressedAnchor = nullptr;
+    }
+
     struct Entry
     {
         juce::Component::SafePointer<juce::Component> anchor;
@@ -364,8 +435,32 @@ private:
     {
         stopTimer();
 
-        if (! enabled || currentAnchor == nullptr)
+        if (! enabled)
             return;
+
+        if (tip.isVisible())
+        {
+            // Maximum on-screen time elapsed: dismiss so the card cannot
+            // block the controls under it; it only returns after the pointer
+            // leaves and enters the anchor again.
+            dismissCurrentAnchor();
+            return;
+        }
+
+        if (currentAnchor == nullptr)
+            return;
+
+        // The pointer may have left without a final move event (e.g. the host
+        // took focus during the hover delay): never show a stale tip.
+        const auto pointer = juce::Desktop::getInstance()
+                                 .getMainMouseSource()
+                                 .getScreenPosition();
+
+        if (! isScreenPointOverCurrentAnchor(pointer))
+        {
+            hideTip();
+            return;
+        }
 
         const juce::String text = textFor(currentAnchor);
 
@@ -411,12 +506,14 @@ if (! editorUsesNewTheme()) {
             anchorRect, width, height, parent.getLocalBounds(), gap));
         tip.setVisible(true);
         tip.toFront(false);
+        startTimer(designtokens::presetPopup::explanationHoverVisibleMs);
     }
 
     juce::Component& parent;
     ExplanationTip tip;
     std::vector<Entry> entries;
     juce::Component::SafePointer<juce::Component> currentAnchor;
+    juce::Component::SafePointer<juce::Component> suppressedAnchor;
     bool enabled = true;
     float fontScale = 1.0f;
 };

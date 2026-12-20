@@ -4,6 +4,11 @@
 
 ### Fixes
 
+- **Hover explanations (Master FX overlay):** tooltips now dismiss
+  immediately when the pointer leaves the anchor (transform-safe hit test for
+  the scaled overlay panel) or when clicking anywhere else, auto-hide after
+  4 seconds, and reset when the overlay closes instead of lingering over the
+  knobs.
 - **OSC model dropdown rows:** two-line model rows are now 44 px high with
   compact 20 px name/description line boxes (2 px padding top/bottom) instead
   of a wide gap. The selected-row marker bar is a row-derived capsule (2 px

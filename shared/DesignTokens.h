@@ -145,6 +145,9 @@ inline constexpr int explanationCardW = 240;
 inline constexpr int explanationGap = 2;
 inline constexpr int explanationHoverGap = 3;
 inline constexpr int explanationHoverDelayMs = 500;
+// Maximum time a hover explanation stays on screen while the pointer rests on
+// its anchor. It dismisses earlier on pointer leave or any click.
+inline constexpr int explanationHoverVisibleMs = 4000;
 }
 
 // ---- Typography -----------------------------------------------------------

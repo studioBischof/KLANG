@@ -935,6 +935,13 @@ abgedunkelt.
 - **Textquelle Modus B:** `BrowserEntry::description`; ein gesetzter
   `BrowserPopup::onEntryExplanation`-Provider überschreibt sie. Leerer Text
   = keine Karte.
+- **Schließen:** Die Hover-Erklärung verschwindet sofort, sobald der Zeiger
+  den Ankerbereich verlässt (auch bei skalierten Parents, z. B. dem Master-FX-
+  Overlay) oder irgendwo im Parent geklickt wird. Zusätzlich blendet sie sich
+  nach `explanationHoverVisibleMs` (4 s) selbst aus, damit lange Texte keine
+  Regler dauerhaft verdecken; ein erneutes Zeigen braucht neues Einfahren in
+  den Anker. Wird das Overlay/Fenster versteckt, wird ein offener Tip
+  zurückgesetzt.
 - **Immer aktiv:** Erklär-Tooltips sind fest eingeschaltet und haben keinen
   Schalter mehr in GUI OPTIONS; alte `explanationsOn`-Werte werden ignoriert.
 - **Komponente:** `shared/ui/ExplanationTooltip.h` (`ExplanationTip`,

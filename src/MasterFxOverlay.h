@@ -708,6 +708,13 @@ public:
         closeButton.setBounds(pad + 836, pad + 472, 100, 28);
     }
 
+    void visibilityChanged() override
+    {
+        // Never restore a stale hover explanation when the overlay reopens.
+        if (! isVisible())
+            hoverTips.hideTip();
+    }
+
     void mouseDown(const juce::MouseEvent& e) override
     {
         if (!visiblePanelBounds.contains(e.getPosition()) && onClose != nullptr)
