@@ -2809,7 +2809,7 @@ harder, and correct the final level with Master. <a id="master fx chain"></a>
 
 The master FX chain processes the complete voice mix in this order:
 
-**Amp Volume → Early Reflections IR → Compressor (Stereo / M/S) → Tape → Master Volume**
+**Amp Volume → Early Reflections IR → Compressor (Stereo) → Tape → Master Volume**
 
 The **Master FX** switch bypasses the chain; each stage also has its own
 switch (`ER`, `COMP`, `TAPE`). The output meter reads the final post-master
@@ -2880,144 +2880,93 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 >
 > **Effect:** Adds depth, room reflection and stereo width without the long
 > tail of a reverb. `IR Mix` is an equal-power dry/wet crossfade capped at
-> `50 %`; `IR Pre-Delay` (`0 … 50 ms`, default `15 ms`) separates the direct
+> `25 %`; `IR Pre-Delay` (`0 … 50 ms`, default `15 ms`) separates the direct
 > sound from the reflections and changes the perceived room size; `IR Low
 > Cut` (`20 … 1000 Hz`, default `53 Hz`) keeps the room out of the bass so the
 > low end stays tight.
 >
 > **Use:** `5–12 %` mix for subtle glue and space behind pads/basses;
-> `20–30 %` for an audible small-room character on plucks and leads;
-> `35–50 %` for a washed, doubled texture.
+> `15–25 %` for an audible small-room character on plucks and leads, or for a
+> washed, doubled texture at the top of the range.
 >
 > **Details / settings to try:**
 > - **Studio B (all-round):** Mix `8–12 %`, Pre-Delay `15–20 ms`, Low
 >   Cut `80–120 Hz`.
-> - **Studio A (pads/leads):** Mix `15–25 %`, Pre-Delay `20–35 ms`, Low Cut
+> - **Studio A (pads/leads):** Mix `15–20 %`, Pre-Delay `20–35 ms`, Low Cut
 >   `100–200 Hz`.
-> - **Small Wooden (vintage/lo-fi, plucks):** Mix `15-25 %`, Pre-Delay
+> - **Small Wooden (vintage/lo-fi, plucks):** Mix `15-20 %`, Pre-Delay
 >   `10-25 ms`, Low Cut `120-300 Hz`.
-> - **Small Tiled (snare, noise, stabs):** Mix `12-22 %`, Pre-Delay
+> - **Small Tiled (snare, noise, stabs):** Mix `12-20 %`, Pre-Delay
 >   `15-30 ms`, Low Cut `120-250 Hz`.
-> - **Studio C (tight, dark):** Mix `12-25 %`, Pre-Delay `10-25 ms`, Low Cut
+> - **Studio C (tight, dark):** Mix `12-20 %`, Pre-Delay `10-25 ms`, Low Cut
 >   `80-200 Hz`.
 > - **Bass-friendly room:** keep Low Cut `30–60 Hz` and Mix below `15 %` so
 >   sub-bass stays dry and solid.
-> - **Lo-fi/thin wash:** Low Cut `250–600 Hz` and Mix `25–40 %`.
+> - **Lo-fi/thin wash:** Low Cut `250–600 Hz` and Mix `20–25 %`.
 > - Increase Pre-Delay to `35–50 ms` for a more distant/expanded image; lower
 >   it for an intimate close-room feeling. The stage is fully skipped when
 >   `IR Mix = 0` or the IR is off.
 
-### Compressor (Stereo / M/S)
+### Compressor (Stereo)
 
-> **What:** Feed-back compressor with two topologies, selected by the
-> vertical **Stereo / M/S** toggle in the centre gap between the control
-> columns. Both modes share the `COMP` stage switch and the first (left)
-> control pair: Threshold, Ratio, Attack, Release and Makeup.
+> **What:** Stereo-linked feed-back compressor: one detector on
+> `max(|L|, |R|)` and one shared gain for both channels, i.e. a normal stereo
+> compressor. The stereo image stays stable while the overall level moves.
 >
-> **Stereo mode (default):** one stereo-linked detector (`max(|L|, |R|)`) and
-> one shared gain for both channels, i.e. a normal stereo compressor. The
-> stereo image stays stable while the overall level moves; the Side controls
-> and the M/S Solo buttons are greyed out and ignored.
+> **Controls:** Threshold, Ratio, Attack, Release, Makeup. `Ratio = 1`
+> switches compression off in practice. The detector uses the
+> already-compressed signal, so the response is program-dependent: transients
+> are hugged rather than hard-clipped, and sustained material drifts into more
+> gain reduction. A fixed 20 Hz highpass keeps sub energy out of the detector.
 >
-> **M/S mode:** independent Mid/Side feed-back compressor. Mid is derived from
-> `L + R`, Side from `L - R`, both compressed separately and recombined. The
-> second (right) control pair becomes active and gives the Side channel its
-> own threshold, ratio, attack, release and makeup. Because the two detectors
-> work independently, the relative Mid/Side balance can move over time: this
-> mode is a creative width effect, not a transparent bus compressor.
+> **Auto Gain:** the **Auto Gain** button is a runtime-only one-shot assistant
+> for dialling in the compressor. While it is active, changing Threshold,
+> Ratio, Attack or Release measures the required Makeup gain once over a short
+> window and writes it into the Makeup parameter; the value then stays fixed
+> until the controls change again. Input level changes alone do not alter it.
+> While Auto Gain is active the Makeup knob is greyed out; switch Auto Gain
+> off to edit the value manually. Auto Gain is not stored in presets (the
+> resulting Makeup value is).
 >
-> **Solo monitoring (M/S only):** **Mid Solo** and **Side Solo** below the
-> two Makeup knobs monitor only the Mid (centre, both channels) or Side
-> (difference, anti-phase L/R) channel of the compressor, so one half can be
-> adjusted in isolation. Click the active Solo button again to return to the
-> full Mid + Side view; solo is runtime monitoring and is not stored in
-> presets.
+> **Effect:** a normal linked stereo bus compressor for gentle glue, density,
+> punch and peak control before the tape stage. It acts on the sum of the dry
+> signal and the early reflections with one shared gain, so the stereo width
+> stays constant and the mono fold-down stays predictable.
 >
-> **Link (M/S only):** the **Link** button below the mode toggle couples the
-> two control pairs (threshold, ratio, attack, release and makeup) for local
-> editing: dragging either knob moves its partner by the same delta while
-> keeping the current offset. It is **only a control link, not a dynamics
-> link**: the Mid and Side detectors and gains stay independent. Enabling
-> Link changes no parameter values; host automation stays per-parameter, and
-> Link is runtime-only (not stored in presets). In Stereo mode the button is
-> greyed out.
+> **Not a separation tool:** The compressor shapes dynamics, density and punch;
+> it does not create separation or clarity between parts or partials. Clarity
+> comes from arrangement, model/filter/EQ choices and avoiding frequency
+> masking. More compression can even make the balance less stable or collapse
+> in mono, so do not use the compressor as a substitute for frequency carving
+> or as a "separation" trick.
 >
-> **Mono check:** the **Mono** button below Link folds the master FX chain
-> output to mono so stereo compatibility can be checked at the end of the
-> chain. Mono monitoring is runtime-only (not stored in presets), works in
-> both modes and also while the compressor is bypassed; Side Solo plus Mono
-> cancels to silence, as expected.
+> **Defaults:** threshold `-15.9 dB`, ratio `5.1`, attack `20.8 ms`, release
+> `601 ms`, makeup `+1.1 dB`; Auto Gain off.
 >
-> **Effect:** In Stereo mode the compressor behaves like a normal linked
-> stereo compressor and is suited to gentle glue, density and peak control
-> before the tape stage. In M/S mode the Mid compressor shapes the centre
-> (body, punch, sustain) while the Side compressor shapes width and ambience;
-> more Mid compression / less Side compression opens the image, while more
-> Side compression / less Mid compression focuses the centre and tightens
-> width, with the width potentially changing dynamically. Because the
-> detector uses the already-compressed signal, the response is
-> program-dependent: transients are hugged rather than hard-clipped, and
-> sustained material drifts into more gain reduction. A 20 Hz highpass keeps
-> sub energy out of the detector.
->
-> **Not a separation tool:** The compressor shapes dynamics, density, punch
-> and (in M/S mode) stereo width; it does not create separation or clarity
-> between parts or partials. Clarity comes from arrangement, model/filter/EQ
-> choices and avoiding frequency masking. More compression or wider M/S
-> settings can even make the balance less stable or collapse in mono, so do
-> not use the compressor as a substitute for frequency carving or as a
-> "separation" trick.
->
-> **Defaults:** Mode `Stereo`. Shared (left) pair: threshold `-15.9 dB`,
-> ratio `5.1`, attack `20.8 ms`, release `601 ms`, makeup `+1.1 dB`. Side
-> pair (stored for M/S mode): threshold `-20.3 dB`, ratio `3.0`, attack
-> `15.8 ms`, release `805 ms`, makeup `0 dB`. Presets saved before the
-> Stereo/M/S switch open in M/S mode so they keep their original sound.
->
-> **Threshold reference / gain staging:** The two modes use different
-> detector references, so equal Threshold values do not produce equal gain
-> reduction. Stereo detects `max(|L|, |R|)` (0 dBFS = full-scale single
-> channel). M/S detects `Mid = L + R` and `Side = L - R` without `/2`; for
-> centred material (`L = R`) the Mid detector is up to `+6 dB` hotter than the
-> Stereo L/R detector (e.g. `L = R = 0.5` gives `Mid = 1.0`), while Side
-> normally sits below Mid for a conventional stereo width. Mid and Side
-> thresholds are therefore not directly comparable either. Switching from
-> Stereo to M/S with unchanged values usually compresses more on the centre;
-> adjust Threshold after switching. The unity encode/decode (`/2` on the
-> merge) prevents an overall level boost.
+> **Threshold reference / gain staging:** the detector reads
+> `max(|L|, |R|)` (0 dBFS = full-scale single channel), so centred material
+> (`L = R`) sits at the same level as either channel.
 >
 > **Beginner walkthrough:** Load the factory preset `Tutorial/1 MasterFX Lab Mono`
 > and follow the step-by-step
 > [Master FX Chain Tutorial](Master-FX-Chain-Tutorial.md) to hear how the
 > Early Reflections, the compressor and Tape shape a mono source. Then
 > load `Tutorial/2 MasterFX Lab Stereo` for the
-> [Stereo Master tutorial](Master-FX-Chain-Tutorial-Stereo.md): ER alone and
-> COMP alone are subtle on an already-stereo sound, but together they open a
-> large room. Dedicated Early Reflections, Compressor and Tape walkthroughs
-> follow in Parts 3-5 of the tutorial series; the Compressor tutorial covers
-> the Stereo/M/S switch, Link and Mono check.
+> [Stereo Master tutorial](Master-FX-Chain-Tutorial-Stereo.md). Dedicated
+> Early Reflections, Compressor and Tape walkthroughs follow in Parts 3-5 of
+> the tutorial series; the Compressor tutorial covers Auto Gain.
 >
-> **Use:** Stereo mode for transparent level control, glue and density before
-> tape with a stable stereo image. M/S mode for deliberate width shaping and
-> movement: more Mid compression / less Side compression opens the stereo
-> image; more Side compression / less Mid compression focuses the centre and
-> tightens width. Check the result with Mono and both Solo buttons.
+> **Use:** gentle glue, density and peak control before tape with a stable
+> stereo image; use Auto Gain while dialling in threshold/ratio/attack/release
+> to hear only the punch/dynamics change.
 >
 > **Details / settings to try:**
-> - **Gentle glue (Stereo):** ratio `2-3`, threshold just touching peaks,
->   attack `20-40 ms`, release `150-400 ms`, makeup `+1-2 dB`.
-> - **Punchy centre (Stereo):** attack `5-15 ms`, release `80-150 ms`, ratio
->   `4-6`, modest makeup.
-> - **M/S gentle glue:** Mid ratio `2-3`, threshold just touching peaks,
->   attack `20-40 ms`, release `150-400 ms`, makeup `+1-2 dB`; Side ratio
->   `1.5-2.5`, threshold `4-6 dB` higher than mid.
-> - **Wide and open (M/S):** Mid threshold lower/higher ratio, Side threshold
->   higher/lower ratio and Side makeup `+1-3 dB`; verify in Mono.
-> - **Mono/focused (M/S):** Lower Side threshold or raise Side ratio, reduce
->   Side makeup; the Mid channel becomes dominant.
-> - **Lo-fi squash (M/S):** High Mid ratio (`6-10`) and low threshold on Mid,
->   faster attack, slow release; use makeup to restore level and tape
->   afterward for colour.
+> - **Gentle glue:** ratio `2-3`, threshold just touching peaks, attack
+>   `20-40 ms`, release `150-400 ms`, makeup `+1-2 dB`.
+> - **Punchy:** attack `5-15 ms`, release `80-150 ms`, ratio `4-6`, modest
+>   makeup.
+> - **Lo-fi squash:** high ratio (`6-10`) and low threshold, faster attack,
+>   slow release; use makeup to restore level and tape afterward for colour.
 
 ### Tape
 
@@ -3025,11 +2974,14 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > saturation, speed-dependent loss filter and 6 dB/7 kHz brilliance shelf
 > (when a speed is selected), plus a modulated-delay wow/flutter section.
 >
-> **Effect:** `Tape Drive` and `Tape Saturation` are not the same control:
-> Drive pushes the signal harder into the hysteresis curve, while Saturation
-> sets the saturation magnetisation and how soft/lossy the magnetic medium
-> compresses. At `Saturation = 0` the hysteresis and DC blocker are bypassed,
-> but loss/wow/flutter/output gain still apply. `Bias` sets the hysteresis
+> **Effect:** `Tape Drive` (`0.2 … 1`, default `0.5`) and `Tape Saturation`
+> are not the same control: Drive pushes the signal harder into the hysteresis
+> curve, while Saturation sets the saturation magnetisation and how soft/lossy
+> the magnetic medium compresses. Drive is gain-normalised, so changing it
+> changes the saturation character/amount rather than the level. At
+> `Saturation = 0` the hysteresis and DC blocker are bypassed and Drive/Bias
+> are greyed out, but loss/wow/flutter/output gain still apply. `Bias` sets
+> the hysteresis
 > loop width: `0` (default) is clean/minimal hysteresis, `0.5` is a moderate
 > tape character, and `1` is the widest loop with the most hysteresis
 > coloration (quality loss). `Tape Input Gain` (`-20 … +20 dB`, default
@@ -3039,6 +2991,15 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > display, `+15 dB` internally). `Tape Speed` (`Off`, `30 IPS`, `15 IPS`) switches the loss
 > filter/head-bump and brightness shelf: `Off` bypasses speed colouration,
 > `15 IPS` is darker/more vintage, `30 IPS` brighter and more extended.
+>
+> **Auto Gain:** the **Auto Gain** button under Saturation is a runtime-only
+> one-shot assistant for dialling in the tape stage. While it is active,
+> changing Drive, Saturation, Bias, Input or Speed measures the required
+> output gain once over a short window and writes it into `Tape Output Gain`;
+> the value then stays fixed until the controls change again. Input level
+> changes alone do not alter it. While Auto Gain is active the Output knob is
+> greyed out; switch Auto Gain off to edit the value manually. Auto Gain is
+> not stored in presets (the resulting Output value is).
 >
 > **Wow / Flutter:** `Wow Depth` and `Wow Rate` (`0.05–5 Hz`) produce slow
 > pitch drift; `Flutter Depth` and `Flutter Rate` add faster shimmer.
@@ -3056,7 +3017,7 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 >   `0` (clean default), In `0 dB`, Out at `0 dB` on the knob/host display
 >   (the `+15 dB` internal null), speed `Off` for no loss colour.
 > - **Hot/compressed:** Drive `0.7–0.9`, Saturation `0.1–0.2`, Input `+3 dB`,
->   trim Output to match.
+>   trim Output to match, or enable Auto Gain.
 > - **Dark old tape:** Saturation `0.6–0.8`, Bias `0.62`, Speed `15 IPS` (or
 >   `30 IPS` for a brighter variant with more top-end extension).
 > - **Lo-fi motion:** Wow `0.15–0.3`, Flutter `0.15–0.2`, Variance `0.2–0.4`,
@@ -3075,11 +3036,11 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 |---|---|
 | Dry and honest | Master FX off, or all stages on with IR Mix `0`, Tape Saturation `0`, Comp ratio `1` |
 | Glue + depth without obvious effect | Amp `1.0`, Studio B, IR `8 %`, pre-delay `18 ms`, low cut `80 Hz`, comp defaults, tape defaults |
-| Wide and open | Studio A, Mid threshold `-18`, Side threshold `-24`, Side makeup `+1 dB`, IR `20 %` |
-| Snare/clap or rhythmic stabs | Small Tiled, IR `15-22 %`, pre-delay `15-25 ms`, low cut `150 Hz` |
+| Wide and open | Studio A, IR `20 %`, pre-delay `20-35 ms`, comp ratio `2-3`, threshold just touching peaks, makeup `+1-2 dB` |
+| Snare/clap or rhythmic stabs | Small Tiled, IR `15-20 %`, pre-delay `15-25 ms`, low cut `150 Hz` |
 | Vintage/lo-fi plucks | Small Wooden, IR `15–25 %`, pre-delay `10–20 ms`, low cut `200 Hz` |
 | Old tape / lo-fi | Speed `15 IPS`, Saturation `0.65`, Bias `0.62`, Wow `0.2`, Flutter `0.2`, Variance `0.3` |
-| Drifting ambient | Studio A, Wow `0.25`, Variance `0.4`, Drift `0.3`, Wow sync on, IR `30 %`, slow comp attack <a id="scope"></a> |
+| Drifting ambient | Studio A, Wow `0.25`, Variance `0.4`, Drift `0.3`, Wow sync on, IR `20–25 %`, slow comp attack <a id="scope"></a> |
 
 ---
 

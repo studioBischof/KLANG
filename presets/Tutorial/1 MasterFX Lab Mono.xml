@@ -7,7 +7,7 @@
             monitorOn="1" monitorCurve0="0.0" monitorScan0="20.0" monitorGlow0="15.0"
             monitorCurve1="0.0" monitorScan1="30.0" monitorGlow1="25.0" monitorCurve2="0.0"
             monitorScan2="4.0" monitorGlow2="0.0" monitorCurve3="0.0" monitorScan3="12.0"
-            monitorGlow3="18.0" uiLastBraidsModel="1" description="Part 1 - Mono Master: Master FX Chain overview on a dry mono source. Starts with ER, Compressor and Tape off; switch them on one by one and hear how ER creates stereo, the M/S compressor adds punch and Tape adds saturation.">
+            monitorGlow3="18.0" uiLastBraidsModel="1" description="Part 1 - Mono Master: Master FX Chain overview on a dry mono source. Starts with ER, Compressor and Tape off; switch them on one by one and hear how ER creates stereo, the stereo compressor adds punch and Tape adds saturation." tapeDriveGainComp="1">
   <PARAM id="shape" value="1" modelId="braids/triangle-saw"/>
   <PARAM id="tuning" value="-1.1666667"/>
   <PARAM id="timbre" value="-0.2999999523162842"/>
@@ -49,16 +49,11 @@
   <PARAM id="tapeEnabled" value="0.0"/>
   <PARAM id="irMix" value="8.0"/>
   <PARAM id="irModel" value="3.0"/>
-  <PARAM id="compThrMid" value="-20.59999847412109"/>
+  <PARAM id="compThrMid" value="-26.6"/>
   <PARAM id="compRatioMid" value="2.300000190734863"/>
   <PARAM id="compAttackMid" value="36.90000152587891"/>
   <PARAM id="compReleaseMid" value="250.0"/>
   <PARAM id="compMakeupMid" value="4.200000762939453"/>
-  <PARAM id="compThrSide" value="-25.10000038146973"/>
-  <PARAM id="compRatioSide" value="4.100000381469727"/>
-  <PARAM id="compAttackSide" value="19.89999961853027"/>
-  <PARAM id="compReleaseSide" value="263.0"/>
-  <PARAM id="compMakeupSide" value="3.800000190734863"/>
   <PARAM id="seqRate" value="2"/>
   <PARAM id="seqRange" value="4.0"/>
   <PARAM id="seqSync" value="1"/>
@@ -191,7 +186,7 @@
   <PARAM id="tapeSaturation" value="0.5600000023841858"/>
   <PARAM id="tapeBias" value="0.5"/>
   <PARAM id="tapeInGain" value="0.0"/>
-  <PARAM id="tapeOutGain" value="4.0"/>
+  <PARAM id="tapeOutGain" value="11.92"/>
   <PARAM id="wowDepth" value="0.0"/>
   <PARAM id="wowRate" value="1.0"/>
   <PARAM id="flutterDepth" value="0.0"/>

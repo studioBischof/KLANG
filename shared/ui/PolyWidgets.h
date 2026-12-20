@@ -422,7 +422,7 @@ public:
             }
             else if (paramID == "irMix")
             {
-                decimals = 0;
+                decimals = 1;
                 slider.setValueSuffix(" %");
             }
             else if (paramID == "tapeBias" || paramID == "tapeSaturation"

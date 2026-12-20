@@ -11,7 +11,7 @@
 // Master effect chain that sits between the voice mix and the final master
 // volume:
 //
-//   amp (clean input gain) -> IR (convolution) -> comp (mid/side) -> tape
+//   amp (clean input gain) -> IR (convolution) -> comp (stereo) -> tape
 //
 // Every stage except the amp gain can be bypassed through its enable parameter.
 // The class reads its values directly from the AudioProcessorValueTreeState, so
@@ -25,34 +25,48 @@ public:
     void prepare(double sampleRate, int samplesPerBlock);
     void reset();
 
-    // Temporary monitoring mode for the M/S compressor: 0 = full Mid+Side,
-    // 1 = Mid solo (centre only), 2 = Side solo. Runtime-only; not stored in
-    // presets or host state.
-    void setCompressorSoloMode(int mode) noexcept
-    {
-        compSoloMode.store(juce::jlimit(0, 2, mode),
-                           std::memory_order_relaxed);
-    }
-    int getCompressorSoloMode() const noexcept
-    {
-        return compSoloMode.load(std::memory_order_relaxed);
-    }
-
-    // Temporary mono monitoring for the master FX output: folds the chain
-    // output to mono so mono compatibility can be checked in place. Runtime-
-    // only; not stored in presets or host state.
-    void setCompressorMonoMonitoring(bool enabled) noexcept
-    {
-        compMonoMonitoring.store(enabled, std::memory_order_relaxed);
-    }
-    bool getCompressorMonoMonitoring() const noexcept
-    {
-        return compMonoMonitoring.load(std::memory_order_relaxed);
-    }
-
     // Host transport tempo, used by the synced wow/flutter rates. Values
     // outside the musical range are clamped.
     void setHostTempo(double bpm) { hostBpm = juce::jlimit(20.0, 300.0, bpm); }
+
+    // Runtime-only Auto Gain assistants. While active, a change of the
+    // relevant stage controls starts a short one-shot measurement; the
+    // resulting gain is handed to the editor once (consume...), which writes
+    // it into the normal Makeup/Output parameter. Input level changes alone
+    // never retrigger the measurement.
+    void setCompressorAutoGain(bool enabled) noexcept
+    {
+        compAutoGainRequested.store(enabled, std::memory_order_relaxed);
+    }
+    bool getCompressorAutoGain() const noexcept
+    {
+        return compAutoGainRequested.load(std::memory_order_relaxed);
+    }
+    bool consumeCompressorAutoGainValue(float& valueDb) noexcept
+    {
+        if (! compAutoGainValueReady.exchange(false, std::memory_order_acq_rel))
+            return false;
+
+        valueDb = compAutoGainValue.load(std::memory_order_relaxed);
+        return true;
+    }
+
+    void setTapeAutoGain(bool enabled) noexcept
+    {
+        tapeAutoGainRequested.store(enabled, std::memory_order_relaxed);
+    }
+    bool getTapeAutoGain() const noexcept
+    {
+        return tapeAutoGainRequested.load(std::memory_order_relaxed);
+    }
+    bool consumeTapeAutoGainValue(float& valueDb) noexcept
+    {
+        if (! tapeAutoGainValueReady.exchange(false, std::memory_order_acq_rel))
+            return false;
+
+        valueDb = tapeAutoGainValue.load(std::memory_order_relaxed);
+        return true;
+    }
 
     // Additive modulation from the mod matrix. The processor aggregates the
     // per-voice values once per block and forwards them here; they are applied
@@ -167,8 +181,6 @@ private:
     void processAmp(juce::AudioBuffer<float>& buffer, int numSamples);
     void processIr(juce::AudioBuffer<float>& buffer, int numSamples, bool enabled);
     void processCompressor(juce::AudioBuffer<float>& buffer, int numSamples);
-    void applyCompressorMonoMonitoring(juce::AudioBuffer<float>& buffer,
-                                       int numSamples);
     void processTape(juce::AudioBuffer<float>& buffer, int numSamples,
                      bool enabled);
 
@@ -210,14 +222,24 @@ private:
     double ampDcBlockState[2] = { 0.0, 0.0 };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> irMixSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compMakeupMidSmooth;
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compMakeupSideSmooth;
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compSoloMidSmooth;
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compSoloSideSmooth;
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compModeSmooth;
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compMonoSmooth;
-    std::atomic<int> compSoloMode { 0 };
-    std::atomic<bool> compMonoMonitoring { false };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compEnableSmooth;
+
+    // Runtime-only compressor Auto Gain assistant: one-shot measurement
+    // triggered by control changes, latched until the controls change again.
+    std::atomic<bool> compAutoGainRequested { false };
+    std::atomic<bool> compAutoGainValueReady { false };
+    std::atomic<float> compAutoGainValue { 0.0f };
+    bool compAutoGainWasActive = false;
+    bool compAutoPrevEnabled = false;
+    float compAutoPrevThr = 0.0f;
+    float compAutoPrevRatio = 0.0f;
+    float compAutoPrevAttack = 0.0f;
+    float compAutoPrevRelease = 0.0f;
+    bool compAutoMeasuring = false;
+    int compAutoSettleRemaining = 0;
+    int compAutoMeasureSamples = 0;
+    double compAutoInPower = 0.0;
+    double compAutoCompPower = 0.0;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tapeDriveSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tapeSatSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tapeBiasSmooth;
@@ -232,6 +254,24 @@ private:
     // toggling the stage does not click.
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> tapeEnableSmooth;
     juce::AudioBuffer<float> tapeDryBuffer;
+
+    // Runtime-only tape Auto Gain assistant: one-shot measurement triggered by
+    // control changes, latched until the controls change again.
+    std::atomic<bool> tapeAutoGainRequested { false };
+    std::atomic<bool> tapeAutoGainValueReady { false };
+    std::atomic<float> tapeAutoGainValue { 0.0f };
+    bool tapeAutoGainWasActive = false;
+    bool tapeAutoPrevEnabled = false;
+    float tapeAutoPrevDrive = 0.0f;
+    float tapeAutoPrevSat = 0.0f;
+    float tapeAutoPrevBias = 0.0f;
+    float tapeAutoPrevInGain = 0.0f;
+    int tapeAutoPrevSpeed = 0;
+    bool tapeAutoMeasuring = false;
+    int tapeAutoSettleRemaining = 0;
+    int tapeAutoMeasureSamples = 0;
+    double tapeAutoInPower = 0.0;
+    double tapeAutoPreOutPower = 0.0;
 
     // Additive mod-matrix modulation for the tape block (updated per block).
     float tapeDriveMod = 0.0f;
@@ -332,8 +372,6 @@ private:
     int tapeSpeedMode = 1; // 0 = Off, 1 = 30 ips, 2 = 15 ips
     juce::AudioBuffer<double> tapeLossFadeBuffer;
 
-    Compressor compMid;
-    Compressor compSide;
     // Stereo-mode compressor state: one L/R-linked detector and one shared
     // gain for both channels.
     Compressor compStereo;

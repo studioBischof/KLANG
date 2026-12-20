@@ -6,7 +6,7 @@
             monitorCurve3="6.0" monitorScan3="0.0" monitorGlow3="0.0" uiLastBraidsModel="3"
             ladderOrder="2" lfoShapeOrder="2" envModeOrder="3" oscTriggerOrder="2"
             filterTypeOrder="2" harmonicsOrder="2" timbreOrder="2" bipolarDefaultsFixed="2"
-            irMixOrder="2">
+            irMixOrder="2" tapeDriveGainComp="1">
   <PARAM id="shape" value="3" modelId="braids/fold"/>
   <PARAM id="timbre" value="0.0"/>
   <PARAM id="color" value="0.385"/>
@@ -122,19 +122,14 @@
   <PARAM id="compEnabled" value="1"/>
   <PARAM id="tapeEnabled" value="1"/>
   <PARAM id="masterFxEnabled" value="1"/>
-  <PARAM id="irMix" value="26"/>
+  <PARAM id="irMix" value="25"/>
   <PARAM id="irPreDelay" value="15"/>
   <PARAM id="irLowCut" value="180"/>
-  <PARAM id="compThrMid" value="-20"/>
+  <PARAM id="compThrMid" value="-26"/>
   <PARAM id="compRatioMid" value="2"/>
   <PARAM id="compAttackMid" value="15"/>
   <PARAM id="compReleaseMid" value="600"/>
-  <PARAM id="compThrSide" value="-16"/>
-  <PARAM id="compRatioSide" value="3"/>
-  <PARAM id="compAttackSide" value="12"/>
-  <PARAM id="compReleaseSide" value="400"/>
   <PARAM id="compMakeupMid" value="9.2000007629394531"/>
-  <PARAM id="compMakeupSide" value="0"/>
   <PARAM id="tapeDrive" value="0.2"/>
   <PARAM id="tapeSaturation" value="0.25"/>
   <PARAM id="tapeBias" value="0.5"/>

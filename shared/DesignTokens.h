@@ -111,12 +111,12 @@ inline constexpr int seqFaderHeightV05   = 165;
 // ---- Overlays: own grids, shared vocabulary -------------------------------
 namespace masterFx
 {
-inline constexpr int panelW = 984;
-inline constexpr int panelH = 548;
+inline constexpr int panelW = 620;
+inline constexpr int panelH = 588;
 inline constexpr int pad = 24;
 inline constexpr int colW = 92;
 inline constexpr int groupGap = 20;
-inline constexpr int midSideGap = 84;  // room for the centred LINK control
+inline constexpr int midSideGap = 84;  // legacy token (no M/S columns)
 inline constexpr int cellH = 54;
 // Top row (Undo/Redo, Amp Volume, chain, Master Volume, meter): packed left
 // with visible-edge gaps; the rest of the panel width stays free (R3 start).

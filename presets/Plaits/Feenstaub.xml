@@ -6,7 +6,7 @@
             timbreOrder="2" bipolarDefaultsFixed="2" irMixOrder="2" monitorOn="1"
             monitorCurve0="0.0" monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0"
             monitorScan1="30.0" monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="4.0"
-            monitorGlow2="0.0" monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0">
+            monitorGlow2="0.0" monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0" tapeDriveGainComp="1">
   <PARAM id="ampAttack" value="0.179999977350235"/>
   <PARAM id="ampDecay" value="1.0255622863769529"/>
   <PARAM id="ampRelease" value="6.3923134803771973"/>
@@ -134,24 +134,19 @@
   <PARAM id="compEnabled" value="0"/>
   <PARAM id="tapeEnabled" value="1"/>
   <PARAM id="masterFxEnabled" value="1"/>
-  <PARAM id="irMix" value="35.5"/>
+  <PARAM id="irMix" value="25"/>
   <PARAM id="irPreDelay" value="15"/>
   <PARAM id="irLowCut" value="52.999996185302727"/>
-  <PARAM id="compThrMid" value="-15.89999961853027"/>
+  <PARAM id="compThrMid" value="-21.9"/>
   <PARAM id="compRatioMid" value="5.0999999046325684"/>
   <PARAM id="compAttackMid" value="20.80000114440918"/>
   <PARAM id="compReleaseMid" value="601"/>
-  <PARAM id="compThrSide" value="-20.29999923706055"/>
-  <PARAM id="compRatioSide" value="3"/>
-  <PARAM id="compAttackSide" value="15.80000019073486"/>
-  <PARAM id="compReleaseSide" value="805"/>
   <PARAM id="compMakeupMid" value="1.100000381469727"/>
-  <PARAM id="compMakeupSide" value="0"/>
   <PARAM id="tapeDrive" value="0.5"/>
   <PARAM id="tapeSaturation" value="0.25"/>
   <PARAM id="tapeBias" value="0.5"/>
   <PARAM id="tapeInGain" value="0"/>
-  <PARAM id="tapeOutGain" value="15"/>
+  <PARAM id="tapeOutGain" value="22.92"/>
   <PARAM id="wowDepth" value="0"/>
   <PARAM id="wowRate" value="1"/>
   <PARAM id="flutterDepth" value="0"/>

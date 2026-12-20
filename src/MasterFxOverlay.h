@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <memory>
@@ -34,7 +35,7 @@ if (editorUsesNewTheme()) {
     }
 };
 
-// Compact square Solo button used under the compressor makeup knobs.
+// Compact toggle button used for Auto Gain in the compressor row.
 class CompSoloButton : public juce::Button
 {
 public:
@@ -148,16 +149,16 @@ class MasterFxOverlay : public juce::Component, private juce::Timer
 public:
     MasterFxOverlay(juce::AudioProcessorValueTreeState& state,
                     std::function<float()> peakSource,
-                    std::function<int()> soloSource = {},
-                    std::function<void(int)> soloSink = {},
-                    std::function<int()> monoSource = {},
-                    std::function<void(int)> monoSink = {})
+                    std::function<int()> compAutoGainSource = {},
+                    std::function<void(int)> compAutoGainSink = {},
+                    std::function<int()> tapeAutoGainSource = {},
+                    std::function<void(int)> tapeAutoGainSink = {})
         : hoverTips(*this), meter(std::move(peakSource))
     {
-        compSoloSource = std::move(soloSource);
-        onCompSoloChanged = std::move(soloSink);
-        compMonoSource = std::move(monoSource);
-        onCompMonoChanged = std::move(monoSink);
+        this->compAutoGainSource = std::move(compAutoGainSource);
+        onCompAutoGainChanged = std::move(compAutoGainSink);
+        this->tapeAutoGainSource = std::move(tapeAutoGainSource);
+        onTapeAutoGainChanged = std::move(tapeAutoGainSink);
 
         addAndMakeVisible(panel);
         panel.setDarkenedFloor(true);
@@ -213,6 +214,8 @@ public:
         tapeToggle.setCalmText(true);
         wowSyncToggle.setCalmText(true);
         flutterSyncToggle.setCalmText(true);
+        wowSyncToggle.setV05MaxFontHeight(9.0f);
+        flutterSyncToggle.setV05MaxFontHeight(9.0f);
 
         irToggle.setDrawsBox(false);
         compToggle.setDrawsBox(false);
@@ -231,10 +234,6 @@ public:
         irLabel.setFont(juce::Font(klangfont::options(
             designtokens::typography::heading, juce::Font::bold)));
         setupCaption(ipsCaption, "IPS SPEED");
-
-        // The compressor frame carries its own MID / SIDE sub-captions.
-        setupCaption(compMidCaption, "MID");
-        setupCaption(compSideCaption, "SIDE");
 
         setupCaption(wowCaption, "WOW");
         setupCaption(flutterCaption, "FLUTTER");
@@ -314,112 +313,51 @@ public:
         irMix = addKnob(state, "irMix", "Mix");
         ampVolume = addKnob(state, "ampVolume", "Amp Volume");
         masterVolume = addKnob(state, "gain", "Master Volume");
+        tapeSaturationValue = state.getRawParameterValue("tapeSaturation");
 
-        compThrMid = addKnob(state, "compThrMid", "Mid Thresh");
-        compRatioMid = addKnob(state, "compRatioMid", "Mid Ratio");
-        compAttackMid = addKnob(state, "compAttackMid", "Mid Attack");
-        compReleaseMid = addKnob(state, "compReleaseMid", "Mid Release");
+        compThrMid = addKnob(state, "compThrMid", "Thresh");
+        compRatioMid = addKnob(state, "compRatioMid", "Ratio");
+        compAttackMid = addKnob(state, "compAttackMid", "Attack");
+        compReleaseMid = addKnob(state, "compReleaseMid", "Release");
+        compMakeupMid = addKnob(state, "compMakeupMid", "Makeup");
 
-        compThrSide = addKnob(state, "compThrSide", "Side Thresh");
-        compRatioSide = addKnob(state, "compRatioSide", "Side Ratio");
-        compAttackSide = addKnob(state, "compAttackSide", "Side Attack");
-        compReleaseSide = addKnob(state, "compReleaseSide", "Side Release");
-
-        compMakeupMid = addKnob(state, "compMakeupMid", "Mid Makeup");
-        compMakeupSide = addKnob(state, "compMakeupSide", "Side Makeup");
-
-        // Solo monitoring under the two makeup knobs: solo Mid or Side for
-        // quick level/character checks, then click again to return to full
-        // Mid+Side monitoring. Runtime-only (not stored in presets).
-        auto setupSoloButton = [this](CompSoloButton& button,
-                                      const juce::String& tip)
-        {
-            button.setTooltip(tip);
-            panel.addAndMakeVisible(button);
-        };
-        setupSoloButton(compSoloMid,
-                        "Solo the Mid channel (click again for Mid + Side)");
-        setupSoloButton(compSoloSide,
-                        "Solo the Side channel (click again for Mid + Side)");
-        compSoloMid.onClick = [this] { toggleCompSolo(1); };
-        compSoloSide.onClick = [this] { toggleCompSolo(2); };
-
-        // Stereo / M/S mode toggle: two stacked segments in the centre gap
-        // between the MID and SIDE columns. Stereo uses one linked detector;
-        // M/S enables the independent Mid/Side dynamics.
-        auto setupModeButton = [this](MacroSixPushButton& button, int mode)
-        {
-            // V05: vertical segmented group (Stereo top, M/S bottom).
-            button.setV05SegmentGroup(mode, 2, true);
-            // Previous look (used by the Terminal / Inverse / Atari themes).
-            button.setDrawsBox(false);
-            button.setCalmText(true);
-            // The active mode is marked by an inverse fill instead of an
-            // underline: the Stereo/M/S choice steers the whole compressor
-            // routing, so it should stand out at a glance.
-            button.setInverseActive(true);
-            button.setClickingTogglesState(false);
-            panel.addAndMakeVisible(button);
-            button.onClick = [this, mode]
-            {
-                if (compModeAttachment != nullptr)
-                    compModeAttachment->setValueAsCompleteGesture((float) mode);
-            };
-        };
-        setupModeButton(compModeStereo, 0);
-        setupModeButton(compModeMs, 1);
-
-        // UI-only Link between the Mid and Side control pairs. Dragging either
-        // knob moves its partner by the same delta while preserving the
-        // current offset; enabling it never changes a parameter value, and
-        // host automation stays per-parameter. It is only a control link, not
-        // a dynamics link, and is available in M/S mode only. Runtime-only
-        // (not stored in presets), like the Solo monitoring buttons.
-        compLinkButton.setCalmText(true);
-        compLinkButton.setDrawsBox(true);
-        compLinkButton.setClickingTogglesState(true);
-        panel.addAndMakeVisible(compLinkButton);
-        compLinkButton.onClick = [this]
-        {
-            compLinkEnabled = compLinkButton.getToggleState();
-            panel.repaint();
-        };
-        setupCompLink(state);
-
-        // Mono check under Link: runtime-only monitoring that folds the
-        // master FX chain output to mono.
-        panel.addAndMakeVisible(compMonoButton);
-        compMonoButton.onClick = [this] { toggleCompMono(); };
+        // Auto Gain: runtime-only one-shot assistant. While active, a change of
+        // the compressor controls measures the required Makeup value once and
+        // writes it into the Makeup parameter (the knob is greyed meanwhile).
+        compAutoGainButton.setTooltip(
+            "Auto Gain: set Makeup once for the current compressor settings "
+            "(one-shot, holds until controls change)");
+        panel.addAndMakeVisible(compAutoGainButton);
+        compAutoGainButton.onClick = [this] { toggleCompAutoGain(); };
 
         hoverTips.addAnchor(
-            &compLinkButton,
-            "Knob link only: dragging one Mid/Side control moves its partner; "
-            "the audio detectors stay independent.");
-        hoverTips.addAnchor(
-            &compModeStereo,
-            "Stereo mode: one linked detector (max(|L|, |R|)) and shared gain "
-            "for the whole stereo signal (normal stereo compressor). "
-            "Threshold refers to L/R peaks; centred material sits up to 6 dB "
-            "lower here than at the M/S Mid detector (L + R).");
-        hoverTips.addAnchor(
-            &compModeMs,
-            "M/S mode: independent Mid (L + R) and Side (L - R) dynamics for "
-            "creative width processing. The Mid detector is up to 6 dB hotter "
-            "on centred material than Stereo's L/R detector, so the same "
-            "Threshold value reduces more; Side is not directly comparable "
-            "to Mid either.");
-        hoverTips.addAnchor(
-            &compMonoButton,
-            "Mono check: fold the master FX output to mono (monitoring only, "
-            "not saved).");
-
-        setupCompMode(state);
+            &compAutoGainButton,
+            "Auto Gain: while active, changing Threshold, Ratio, Attack or "
+            "Release measures the required Makeup once and writes it into "
+            "the Makeup knob. The value then stays fixed until the controls "
+            "change again; input level changes do not affect it.");
 
         tapeDrive = addKnob(state, "tapeDrive", "Drive");
         tapeSaturation = addKnob(state, "tapeSaturation", "Saturation");
         tapeBias = addKnob(state, "tapeBias", "Bias");
         tapeInGain = addKnob(state, "tapeInGain", "Input");
         tapeOutGain = addKnob(state, "tapeOutGain", "Output");
+
+        // Tape Auto Gain under Saturation: runtime-only one-shot assistant.
+        // Changing Drive/Saturation/Bias/Input measures the required Output
+        // value once and writes it into the Output parameter.
+        tapeAutoGainButton.setTooltip(
+            "Auto Gain: set Output once for the current tape settings "
+            "(one-shot, holds until controls change)");
+        panel.addAndMakeVisible(tapeAutoGainButton);
+        tapeAutoGainButton.onClick = [this] { toggleTapeAutoGain(); };
+
+        hoverTips.addAnchor(
+            &tapeAutoGainButton,
+            "Tape Auto Gain: while active, changing Drive, Saturation, Bias, "
+            "Input or Speed measures the required Output gain once and writes "
+            "it into the Output knob. The value then stays fixed until the "
+            "controls change again; input level changes do not affect it.");
 
         wowDepth = addKnob(state, "wowDepth", "Wow Depth");
         wowRate = addKnob(state, "wowRate", "Wow Rate");
@@ -442,7 +380,7 @@ public:
 
         // Subtle grey-body highlights (see SquareLookAndFeel::drawRotarySlider).
         for (auto* knob : { ampVolume, masterVolume, irMix, compMakeupMid,
-                            compMakeupSide, tapeInGain, tapeOutGain, wowDepth,
+                            tapeInGain, tapeOutGain, wowDepth,
                             flutterDepth })
             if (knob != nullptr)
                 knob->setHighlighted(true);
@@ -520,10 +458,17 @@ public:
         // visibility is correct even when a preset loads with sync already on.
         lastWowSync = wowSyncToggle.getToggleState();
         lastFlutterSync = flutterSyncToggle.getToggleState();
-        lastCompSoloMode = compSoloSource ? compSoloSource() : 0;
-        updateCompSoloButtons();
-        lastCompMono = compMonoSource ? compMonoSource() : 0;
-        updateCompMonoButton();
+        lastCompAutoGain = compAutoGainSource ? compAutoGainSource() != 0 : false;
+        updateCompAutoGainButton();
+        updateCompAutoGainUi();
+        lastTapeAutoGain = tapeAutoGainSource ? tapeAutoGainSource() != 0 : false;
+        updateTapeAutoGainButton();
+        updateTapeAutoGainUi();
+        lastTapeHysteresisEnabled = tapeSaturationValue == nullptr
+                                    || tapeSaturationValue->load() > 1.0e-6f;
+        setCompKnobEnabled(tapeInGain, lastTapeHysteresisEnabled);
+        setCompKnobEnabled(tapeDrive, lastTapeHysteresisEnabled);
+        setCompKnobEnabled(tapeBias, lastTapeHysteresisEnabled);
         startTimerHz(30);
         updateSyncVisibility();
         refreshHistoryButtons(true);
@@ -638,13 +583,11 @@ public:
                                juce::roundToInt((float)virtWidth * scale),
                                juce::roundToInt((float)virtHeight * scale) };
 
-        // Body-local column grid: 9 columns in 3 groups. The MID/SIDE gap is
-        // wider to hold the centred LINK control; ER/COMP keep the normal gap.
+        // Body-local column grid: 6 columns in 2 groups (ER and COMP).
         auto colX = [](int index)
         {
             return index * designtokens::masterFx::colW
-                   + (index >= 3 ? designtokens::masterFx::groupGap : 0)
-                   + (index >= 6 ? designtokens::masterFx::midSideGap : 0);
+                   + (index >= 3 ? designtokens::masterFx::groupGap : 0);
         };
 
         auto cell = [colX, pad](int column, int rowY)
@@ -754,27 +697,11 @@ public:
         meter.setBounds(meterX, pad + 42, meterW, meterH);
         topRowRight = meterX + meterW;
 
-        // Row B: ER / comp mid / comp side, inside the two upper frames.
+        // Row B: ER and stereo compressor, inside the two upper frames.
+        constexpr int contentW = 572;
         frameEr.setBounds(pad, pad + 114, 276, 174);
-        frameComp.setBounds(pad + 296, pad + 114, 636, 174);
-        frameTape.setBounds(pad, pad + 312, 572, 188);
-
-        // Centre column between MID and SIDE (84 px gap): a vertical
-        // Stereo / M/S toggle, then Link, then Mono. Mono shares the exact
-        // row and height of the Mid Solo button (row C, y=235..263).
-        constexpr int compCentreX = 586;
-        constexpr int compCentreWidth = 56;
-        compModeStereo.setBounds(pad + compCentreX, pad + 149,
-                                 compCentreWidth, 22);
-        compModeMs.setBounds(pad + compCentreX, pad + 171,
-                             compCentreWidth, 22);
-        compLinkButton.setBounds(pad + compCentreX, pad + 201,
-                                 compCentreWidth, 24);
-        compMonoButton.setBounds(pad + compCentreX, pad + 235,
-                                 compCentreWidth, 28);
-
-        compMidCaption.setBounds(pad + 306, pad + 138, 276, 14);
-        compSideCaption.setBounds(pad + 666, pad + 138, 276, 14);
+        frameComp.setBounds(pad + 296, pad + 114, 276, 174);
+        frameTape.setBounds(pad, pad + 312, contentW, 188);
 
         placeKnob(irPreDelay, 0, 160);
         placeKnob(irLowCut, 1, 160);
@@ -782,9 +709,6 @@ public:
         placeKnob(compThrMid, 3, 160);
         placeKnob(compRatioMid, 4, 160);
         placeKnob(compMakeupMid, 5, 160);
-        placeKnob(compThrSide, 6, 160);
-        placeKnob(compRatioSide, 7, 160);
-        placeKnob(compMakeupSide, 8, 160);
 
         // Row C: IR dropdown with < > step buttons + attack/release. The
         // row starts where the PRE DELAY caption text above begins: the
@@ -804,21 +728,26 @@ public:
         irNextButton.setBounds(irRowLeft + 196, pad + 229, 28, 26);
         placeKnob(compAttackMid, 3, 222);
         placeKnob(compReleaseMid, 4, 222);
-        placeKnob(compAttackSide, 6, 222);
-        placeKnob(compReleaseSide, 7, 222);
-        compSoloMid.setBounds(cell(5, 222).reduced(8, 13));
-        compSoloSide.setBounds(cell(8, 222).reduced(8, 13));
+
+        // The freed Mid-Solo cell now holds the Auto Gain toggle.
+        compAutoGainButton.setBounds(cell(5, 222).reduced(8, 13));
 
         // Row D: tape. No group separation inside the tape section: Drive sits
         // directly on the 92 px grid after Saturation (276 instead of col3's
         // 296), and the IPS box plus Output follow 20 px to the left.
+        // Tape row: Input feeds the model; Saturation is the hysteresis master
+        // (0 = bypassed), followed by Drive and Bias, which only matter while
+        // Saturation is active.
         placeKnob(tapeInGain, 0, 336);
-        placeKnob(tapeBias, 1, 336);
-        placeKnob(tapeSaturation, 2, 336);
-        if (tapeDrive != nullptr)
-            tapeDrive->setBounds(pad + 276, pad + 336, 92, 54);
+        placeKnob(tapeSaturation, 1, 336);
+        placeKnob(tapeDrive, 2, 336);
+        if (tapeBias != nullptr)
+            tapeBias->setBounds(pad + 276, pad + 336, 92, 54);
         if (tapeOutGain != nullptr)
             tapeOutGain->setBounds(pad + 460, pad + 336, 92, 54);
+
+        // Tape Auto Gain sits under Saturation, between the two tape rows.
+        tapeAutoGainButton.setBounds(pad + 100, pad + 400, 76, 24);
 
         // IPS speed: one box with three segments, separators drawn by the
         // panel between the segments. The box follows the compact tape row.
@@ -829,10 +758,8 @@ public:
 
         // Row E: wow / flutter. Same rule: Drift directly after Variance, and
         // the whole flutter group follows 20 px to the left.
-        wowCaption.setBounds(pad + 10, pad + 406, 358, 20);
+        wowCaption.setBounds(pad + 10, pad + 406, 170, 20);
         flutterCaption.setBounds(pad + 368, pad + 406, 184, 20);
-        wowSyncToggle.setBounds(pad + 114, pad + 406, 48, 20);
-        flutterSyncToggle.setBounds(pad + 482, pad + 406, 48, 20);
 
         placeKnob(wowDepth, 0, 434);
         placeKnob(wowRate, 1, 434);
@@ -847,9 +774,18 @@ public:
         if (flutterDivision != nullptr)
             flutterDivision->setBounds(pad + 460, pad + 434, 92, 54);
 
-        // Bottom-aligned with the Tape frame so the panel needs no empty band
-        // underneath (panelH ends one pad below the Tape frame).
-        closeButton.setBounds(pad + 836, pad + 472, 100, 28);
+        // Small Sync buttons sit right of the knob circle, vertically centred
+        // on it, with a 7 px gap to the knob recess (same feel as the IR
+        // dropdown's step buttons).
+        wowSyncToggle.setBounds(pad + 164, pad + 445, 28, 18);
+        flutterSyncToggle.setBounds(pad + 532, pad + 445, 28, 18);
+        wowSyncToggle.toFront(false);
+        flutterSyncToggle.toFront(false);
+
+        // Close sits in a footer row below the Tape frame, right-aligned with
+        // the sections. The panel height includes this footer.
+        closeButton.setBounds(pad + contentW - 100,
+                              pad + 312 + 188 + 12, 100, 28);
     }
 
     void visibilityChanged() override
@@ -894,7 +830,7 @@ if (editorUsesNewTheme()) {
         // framed sections read as raised panels.
         g.setColour(background);
         g.fillRect(pad, pad + 114, 276, 174);
-        g.fillRect(pad + 296, pad + 114, 636, 174);
+        g.fillRect(pad + 296, pad + 114, 276, 174);
         g.fillRect(pad, pad + 312, 572, 188);
 
         // Chain direction chevrons between ER/COMP and COMP/TAPE, centred in
@@ -919,15 +855,6 @@ if (editorUsesNewTheme()) {
 
         drawChevron((float) erCompChevron.getBounds().getCentreX());
         drawChevron((float) compTapeChevron.getBounds().getCentreX());
-
-        // Stereo / M/S mode box in the compressor centre gap.
-        const juce::Rectangle<int> compModeBox(pad + 586, pad + 149, 56, 44);
-        g.setColour(background);
-        g.fillRect(compModeBox);
-        g.setColour(outline);
-        g.drawRect(compModeBox, 1);
-        g.drawHorizontalLine(pad + 171, (float)(pad + 586),
-                             (float)(pad + 642));
 
         if (ipsAvailable)
         {
@@ -967,153 +894,98 @@ if (editorUsesNewTheme()) {
             chainDim.setVisible(!masterFxOn);
         }
 
-        const int soloMode = compSoloSource ? compSoloSource()
-                                            : lastCompSoloMode;
+        const bool autoGainOn = compAutoGainSource
+            ? compAutoGainSource() != 0
+            : lastCompAutoGain;
 
-        if (soloMode != lastCompSoloMode)
+        if (autoGainOn != lastCompAutoGain)
         {
-            lastCompSoloMode = soloMode;
-            updateCompSoloButtons();
+            lastCompAutoGain = autoGainOn;
+            updateCompAutoGainButton();
+            updateCompAutoGainUi();
         }
 
-        const int monoMode = compMonoSource ? compMonoSource() : lastCompMono;
+        const bool tapeAutoGainOn = tapeAutoGainSource
+            ? tapeAutoGainSource() != 0
+            : lastTapeAutoGain;
 
-        if (monoMode != lastCompMono)
+        if (tapeAutoGainOn != lastTapeAutoGain)
         {
-            lastCompMono = monoMode;
-            updateCompMonoButton();
+            lastTapeAutoGain = tapeAutoGainOn;
+            updateTapeAutoGainButton();
+            updateTapeAutoGainUi();
+        }
+
+        const bool tapeHysteresisEnabled = tapeSaturationValue == nullptr
+                                           || tapeSaturationValue->load() > 1.0e-6f;
+
+        if (tapeHysteresisEnabled != lastTapeHysteresisEnabled)
+        {
+            lastTapeHysteresisEnabled = tapeHysteresisEnabled;
+            setCompKnobEnabled(tapeInGain, tapeHysteresisEnabled);
+            setCompKnobEnabled(tapeDrive, tapeHysteresisEnabled);
+            setCompKnobEnabled(tapeBias, tapeHysteresisEnabled);
         }
     }
 
-    void toggleCompSolo(int mode)
+    void toggleCompAutoGain()
     {
-        const int current = compSoloSource ? compSoloSource()
-                                           : lastCompSoloMode;
-        const int next = current == mode ? 0 : mode;
-        lastCompSoloMode = next;
-
-        if (onCompSoloChanged != nullptr)
-            onCompSoloChanged(next);
-
-        updateCompSoloButtons();
-    }
-
-    void updateCompSoloButtons()
-    {
-        compSoloMid.setToggleState(lastCompSoloMode == 1,
-                                   juce::dontSendNotification);
-        compSoloSide.setToggleState(lastCompSoloMode == 2,
-                                    juce::dontSendNotification);
-    }
-
-    void toggleCompMono()
-    {
-        const int current = compMonoSource ? compMonoSource() : lastCompMono;
+        const int current = compAutoGainSource
+            ? compAutoGainSource()
+            : (lastCompAutoGain ? 1 : 0);
         const int next = current == 0 ? 1 : 0;
-        lastCompMono = next;
+        lastCompAutoGain = next != 0;
 
-        if (onCompMonoChanged != nullptr)
-            onCompMonoChanged(next);
+        if (onCompAutoGainChanged != nullptr)
+            onCompAutoGainChanged(next);
 
-        updateCompMonoButton();
+        updateCompAutoGainButton();
+        updateCompAutoGainUi();
     }
 
-    void updateCompMonoButton()
+    void toggleTapeAutoGain()
     {
-        compMonoButton.setToggleState(lastCompMono != 0,
-                                      juce::dontSendNotification);
+        const int current = tapeAutoGainSource
+            ? tapeAutoGainSource()
+            : (lastTapeAutoGain ? 1 : 0);
+        const int next = current == 0 ? 1 : 0;
+        lastTapeAutoGain = next != 0;
+
+        if (onTapeAutoGainChanged != nullptr)
+            onTapeAutoGainChanged(next);
+
+        updateTapeAutoGainButton();
+        updateTapeAutoGainUi();
+    }
+
+    void updateCompAutoGainButton()
+    {
+        compAutoGainButton.setToggleState(lastCompAutoGain,
+                                          juce::dontSendNotification);
+    }
+
+    void updateTapeAutoGainButton()
+    {
+        tapeAutoGainButton.setToggleState(lastTapeAutoGain,
+                                          juce::dontSendNotification);
+    }
+
+    void updateCompAutoGainUi()
+    {
+        // While the assistant is active it writes Makeup; grey the knob out.
+        setCompKnobEnabled(compMakeupMid, ! lastCompAutoGain);
+    }
+
+    void updateTapeAutoGainUi()
+    {
+        // While the assistant is active it writes Output; grey the knob out.
+        setCompKnobEnabled(tapeOutGain, ! lastTapeAutoGain);
     }
 
     static void setCompKnobEnabled(MacroSixKnob* knob, bool shouldEnable)
     {
         if (knob != nullptr)
             knob->setControlEnabled(shouldEnable);
-    }
-
-    void updateCompModeLabels(bool msMode)
-    {
-        compMidCaption.setText(msMode ? "MID" : "STEREO",
-                               juce::dontSendNotification);
-
-        auto setTitle = [msMode](MacroSixKnob* knob, const char* midText,
-                                 const char* stereoText)
-        {
-            if (knob != nullptr)
-                knob->setTitleText(msMode ? midText : stereoText);
-        };
-
-        setTitle(compThrMid, "Mid Thresh", "Thresh");
-        setTitle(compRatioMid, "Mid Ratio", "Ratio");
-        setTitle(compAttackMid, "Mid Attack", "Attack");
-        setTitle(compReleaseMid, "Mid Release", "Release");
-        setTitle(compMakeupMid, "Mid Makeup", "Makeup");
-    }
-
-    void applyCompMode(int mode)
-    {
-        currentCompMode = juce::jlimit(0, 1, mode);
-        const bool msMode = currentCompMode == 1;
-
-        compModeStereo.setToggleState(! msMode, juce::dontSendNotification);
-        compModeMs.setToggleState(msMode, juce::dontSendNotification);
-
-        // Stereo mode uses the first control pair and greys out the Side
-        // controls, the Side caption and the M/S-only monitoring buttons.
-        setCompKnobEnabled(compThrSide, msMode);
-        setCompKnobEnabled(compRatioSide, msMode);
-        setCompKnobEnabled(compAttackSide, msMode);
-        setCompKnobEnabled(compReleaseSide, msMode);
-        setCompKnobEnabled(compMakeupSide, msMode);
-        compSideCaption.setAlpha(msMode ? 1.0f : 0.35f);
-        compSoloMid.setEnabled(msMode);
-        compSoloMid.setAlpha(msMode ? 1.0f : 0.35f);
-        compSoloSide.setEnabled(msMode);
-        compSoloSide.setAlpha(msMode ? 1.0f : 0.35f);
-
-        compLinkButton.setEnabled(msMode);
-        compLinkButton.setAlpha(msMode ? 1.0f : 0.35f);
-
-        if (! msMode)
-        {
-            compLinkButton.setToggleState(false, juce::dontSendNotification);
-            compLinkEnabled = false;
-
-            if (lastCompSoloMode != 0)
-            {
-                lastCompSoloMode = 0;
-
-                if (onCompSoloChanged != nullptr)
-                    onCompSoloChanged(0);
-
-                updateCompSoloButtons();
-            }
-        }
-
-        updateCompModeLabels(msMode);
-        panel.repaint();
-    }
-
-    void setupCompMode(juce::AudioProcessorValueTreeState& state)
-    {
-        auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(
-            state.getParameter("compMode"));
-
-        if (ranged == nullptr)
-        {
-            compModeStereo.setVisible(false);
-            compModeMs.setVisible(false);
-            applyCompMode(0);
-            return;
-        }
-
-        compModeAttachment = std::make_unique<juce::ParameterAttachment>(
-            *ranged,
-            [this](float value)
-            {
-                applyCompMode(juce::roundToInt(value));
-            },
-            state.undoManager);
-        compModeAttachment->sendInitialUpdate();
     }
 
     void updateSyncVisibility()
@@ -1198,132 +1070,6 @@ if (editorUsesNewTheme()) {
         tapeSpeedAttachment->sendInitialUpdate();
     }
 
-    void setupCompLink(juce::AudioProcessorValueTreeState& state)
-    {
-        struct Entry
-        {
-            MacroSixKnob* mid;
-            MacroSixKnob* side;
-            const char* midId;
-            const char* sideId;
-        };
-
-        const std::array<Entry, 5> entries { {
-            { compThrMid, compThrSide, "compThrMid", "compThrSide" },
-            { compRatioMid, compRatioSide, "compRatioMid", "compRatioSide" },
-            { compAttackMid, compAttackSide, "compAttackMid", "compAttackSide" },
-            { compReleaseMid, compReleaseSide, "compReleaseMid", "compReleaseSide" },
-            { compMakeupMid, compMakeupSide, "compMakeupMid", "compMakeupSide" }
-        } };
-
-        for (size_t i = 0; i < entries.size(); ++i)
-        {
-            const auto& entry = entries[i];
-            auto& pair = compLinkPairs[i];
-            pair.midKnob = entry.mid;
-            pair.sideKnob = entry.side;
-            pair.midParam = dynamic_cast<juce::RangedAudioParameter*>(
-                state.getParameter(entry.midId));
-            pair.sideParam = dynamic_cast<juce::RangedAudioParameter*>(
-                state.getParameter(entry.sideId));
-            pair.midValue = state.getRawParameterValue(entry.midId);
-            pair.sideValue = state.getRawParameterValue(entry.sideId);
-
-            if (pair.midKnob == nullptr || pair.sideKnob == nullptr
-                || pair.midParam == nullptr || pair.sideParam == nullptr
-                || pair.midValue == nullptr || pair.sideValue == nullptr)
-                continue;
-
-            const int index = (int)i;
-            pair.midKnob->onUserValueChange =
-                [this, index](double previousValue, double newValue)
-                {
-                    handleCompLinkChange(index, true, previousValue, newValue);
-                };
-            pair.sideKnob->onUserValueChange =
-                [this, index](double previousValue, double newValue)
-                {
-                    handleCompLinkChange(index, false, previousValue, newValue);
-                };
-        }
-    }
-
-    static void setLinkedParamValue(juce::RangedAudioParameter* param,
-                                    const juce::NormalisableRange<float>& range,
-                                    double value)
-    {
-        if (param == nullptr)
-            return;
-
-        const float clamped =
-            juce::jlimit(range.start, range.end, (float)value);
-        const float snapped = range.snapToLegalValue(clamped);
-        const float normalised = param->convertTo0to1(snapped);
-
-        if (std::abs(param->getValue() - normalised) > 1.0e-7f)
-            param->setValueNotifyingHost(normalised);
-    }
-
-    void handleCompLinkChange(int pairIndex, bool midIsSource,
-                              double previousSourceValue,
-                              double newSourceValue)
-    {
-        if (! compLinkEnabled || applyingCompLink)
-            return;
-
-        if (! juce::isPositiveAndBelow(pairIndex,
-                                       (int)compLinkPairs.size()))
-            return;
-
-        auto& pair = compLinkPairs[(size_t)pairIndex];
-        auto* sourceParam = midIsSource ? pair.midParam : pair.sideParam;
-        auto* targetParam = midIsSource ? pair.sideParam : pair.midParam;
-        auto* targetRaw = midIsSource ? pair.sideValue : pair.midValue;
-
-        if (sourceParam == nullptr || targetParam == nullptr
-            || targetRaw == nullptr)
-            return;
-
-        double delta = newSourceValue - previousSourceValue;
-
-        if (delta == 0.0)
-            return;
-
-        const auto sourceRange = sourceParam->getNormalisableRange();
-        const auto targetRange = targetParam->getNormalisableRange();
-        const double sourceStart = (double)sourceRange.start;
-        const double sourceEnd = (double)sourceRange.end;
-        const double targetStart = (double)targetRange.start;
-        const double targetEnd = (double)targetRange.end;
-        const double targetCurrent = (double)targetRaw->load();
-
-        // Move the partner by the same delta and keep the current offset.
-        // Limit the delta so neither knob leaves its range.
-        if (delta > 0.0)
-        {
-            delta = juce::jmin(delta, targetEnd - targetCurrent);
-            delta = juce::jmin(delta, sourceEnd - previousSourceValue);
-        }
-        else
-        {
-            delta = juce::jmax(delta, targetStart - targetCurrent);
-            delta = juce::jmax(delta, sourceStart - previousSourceValue);
-        }
-
-        const double sourceTarget = previousSourceValue + delta;
-        const double targetTarget = targetCurrent + delta;
-
-        const juce::ScopedValueSetter<bool> guard(applyingCompLink, true);
-
-        // If the partner reached its limit first, pull the source back too so
-        // the offset stays intact up to the edge.
-        if (std::abs(sourceTarget - newSourceValue) > 1.0e-6)
-            setLinkedParamValue(sourceParam, sourceRange, sourceTarget);
-
-        if (std::abs(targetTarget - targetCurrent) > 1.0e-6)
-            setLinkedParamValue(targetParam, targetRange, targetTarget);
-    }
-
     MacroSixKnob* addKnob(juce::AudioProcessorValueTreeState& state,
                           const juce::String& paramID,
                           const juce::String& labelText)
@@ -1369,8 +1115,6 @@ if (editorUsesNewTheme()) {
     MacroSixSectionFrame frameEr;
     MacroSixSectionFrame frameComp;
     MacroSixSectionFrame frameTape;
-    juce::Label compMidCaption;
-    juce::Label compSideCaption;
     juce::Label wowCaption;
     juce::Label flutterCaption;
     juce::Label irLabel;
@@ -1386,14 +1130,8 @@ if (editorUsesNewTheme()) {
     MacroSixPushButton irToggle{ "ER" };
     MacroSixPushButton compToggle{ "COMP" };
     MacroSixPushButton tapeToggle{ "TAPE" };
-    MacroSixPushButton compModeStereo{ "Stereo" };
-    MacroSixPushButton compModeMs{ "M/S" };
-    MacroSixPushButton compLinkButton{ "Link" };
-    CompSoloButton compSoloMid{ "Mid Solo" };
-    CompSoloButton compSoloSide{ "Side Solo" };
-    CompSoloButton compMonoButton{ "Mono" };
-    std::unique_ptr<juce::ParameterAttachment> compModeAttachment;
-    int currentCompMode = 0;
+    CompSoloButton compAutoGainButton{ "Auto Gain" };
+    CompSoloButton tapeAutoGainButton{ "Auto Gain" };
     ModSlotSwitch chainMasterSwitch;
     MacroSixPushButton wowSyncToggle{ "Sync" };
     MacroSixPushButton flutterSyncToggle{ "Sync" };
@@ -1416,12 +1154,7 @@ if (editorUsesNewTheme()) {
     MacroSixKnob* compRatioMid = nullptr;
     MacroSixKnob* compAttackMid = nullptr;
     MacroSixKnob* compReleaseMid = nullptr;
-    MacroSixKnob* compThrSide = nullptr;
-    MacroSixKnob* compRatioSide = nullptr;
-    MacroSixKnob* compAttackSide = nullptr;
-    MacroSixKnob* compReleaseSide = nullptr;
     MacroSixKnob* compMakeupMid = nullptr;
-    MacroSixKnob* compMakeupSide = nullptr;
     MacroSixKnob* tapeDrive = nullptr;
     MacroSixKnob* tapeSaturation = nullptr;
     MacroSixKnob* tapeBias = nullptr;
@@ -1436,28 +1169,17 @@ if (editorUsesNewTheme()) {
     MacroSixKnob* flutterRate = nullptr;
     MacroSixKnob* flutterDivision = nullptr;
 
-    struct CompLinkPair
-    {
-        MacroSixKnob* midKnob = nullptr;
-        MacroSixKnob* sideKnob = nullptr;
-        juce::RangedAudioParameter* midParam = nullptr;
-        juce::RangedAudioParameter* sideParam = nullptr;
-        std::atomic<float>* midValue = nullptr;
-        std::atomic<float>* sideValue = nullptr;
-    };
-    std::array<CompLinkPair, 5> compLinkPairs{};
-    bool compLinkEnabled = false;
-    bool applyingCompLink = false;
-
     bool lastWowSync = false;
     bool lastFlutterSync = false;
     bool lastMasterFxOn = true;
-    int lastCompSoloMode = 0;
-    int lastCompMono = 0;
-    std::function<int()> compSoloSource;
-    std::function<void(int)> onCompSoloChanged;
-    std::function<int()> compMonoSource;
-    std::function<void(int)> onCompMonoChanged;
+    bool lastCompAutoGain = false;
+    bool lastTapeAutoGain = false;
+    bool lastTapeHysteresisEnabled = true;
+    std::atomic<float>* tapeSaturationValue = nullptr;
+    std::function<int()> compAutoGainSource;
+    std::function<void(int)> onCompAutoGainChanged;
+    std::function<int()> tapeAutoGainSource;
+    std::function<void(int)> onTapeAutoGainChanged;
     juce::Rectangle<int> visiblePanelBounds;
     int topRowRight = 0;
     bool lastCanUndo = false;

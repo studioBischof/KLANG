@@ -2,13 +2,12 @@
 
 Dieses Dokument fasst zwei Aspekte der **Early-Reflections-Stufe (ER)** in
 KLANG zusammen: was das **Pre-Delay** klanglich bringt und wann der
-**Low Cut / Hochpass** sinnvoll ist. Es ergänzt
-[M-S-Kompressor-Sinn.md](M-S-Kompressor-Sinn.md) und den Abschnitt
+**Low Cut / Hochpass** sinnvoll ist. Es ergänzt den Abschnitt
 „Early Reflections IR“ im [KLANG-Manual](KLANG-Manual.md).
 
 Die ER sitzt in der festen Kette:
 
-**Amp → Early Reflections → Kompressor (Stereo / M/S) → Tape → Master**
+**Amp → Early Reflections → Kompressor (Stereo) → Tape → Master**
 
 ---
 
@@ -50,9 +49,9 @@ hinten / Raum ist größer“. Deshalb gilt: **großer offener Raum (Studio A)
 eher 20–35 ms, intime/enge Räume (Studio C, Small Wooden, Small Tiled) eher
 10–25 ms**; für Glue/Substanz (Studio B) 15–20 ms.
 
-**3. Wie es mit dem Kompressor (Stereo / M/S) zusammenwirkt**
-Die folgenden Side-/Makeup-Details gelten für den M/S-Modus; im
-Stereo-Modus regelt ein gemeinsamer L/R-Gain beide Kanäle.
+**3. Wie es mit dem Kompressor (Stereo) zusammenwirkt**
+Der Kompressor regelt mit einem gemeinsamen L/R-Gain beide Kanäle; die
+Stereo-Breite bleibt dabei stabil.
 
 Das Pre-Delay legt fest, *wann* die Reflexionen beim Kompressor-Detektor
 ankommen:
@@ -63,10 +62,6 @@ ankommen:
   erholt, bevor der Raum kommt → der ER-Raum blüht natürlich auf.
 - Ist das **Release länger**, wird der Raum nach dem Anschlag mit
   heruntergedrückt → Pumpen/Saugen.
-- Da das Pre-Delay den Side-Anteil zeitlich nach hinten schiebt, kann ein
-  schneller Side-Attack die Spitzen des Direktsignals bearbeiten, während die
-  verzögerten Side-Reflexionen danach noch sauber durch das Side-Makeup
-  angehoben werden.
 
 **4. Zeitliche Nebenwirkung**
 Das Pre-Delay verlängert die gesamte ER-Ausgabe um den eingestellten Wert
@@ -145,10 +140,10 @@ Typische Bereiche:
 ### Zusammen mit Kompressor und Mix
 
 - **Mix hoch + Low Cut hoch** ist eine typische Kombination für „viel Raum,
-  aber kein Bass-Matsch“ – z. B. Studio A mit Mix 20–30 %, Pre-Delay
+  aber kein Bass-Matsch“ – z. B. Studio A mit Mix 20–25 %, Pre-Delay
   20–35 ms, Low Cut 150 Hz.
 - **Mix niedrig + Low Cut moderat** (Default 53–120 Hz) ist der Allround-Glue.
-- Prüfen mit **ER aus/an** und ggf. **Side Solo**: Wandert beim Einschalten
+- Prüfen mit **ER aus/an** und **COMP an/aus**: Wandert beim Einschalten
   der Bass oder wird er nur räumlich? Wenn der Bass wandert oder wummert → Low
   Cut höher. Wenn der Raum insgesamt zu dünn wird → Low Cut tiefer.
 - Da der Filter nur 12 dB/Okt flieht, ist der Wert eine Eckfrequenz, keine

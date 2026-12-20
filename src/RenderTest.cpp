@@ -1949,63 +1949,28 @@ int main(int argc, char** argv)
             ++errors;
         };
 
-        auto* modeParam = dynamic_cast<juce::AudioParameterChoice*>(
-            processor->apvts.getParameter("compMode"));
+        if (processor->apvts.getParameter("compMode") != nullptr)
+            fail("legacy compMode parameter still present");
 
-        if (modeParam == nullptr)
-        {
-            fail("compMode parameter missing");
-            return 1;
-        }
+        for (const char* id : { "compThrSide", "compRatioSide",
+                                "compAttackSide", "compReleaseSide",
+                                "compMakeupSide" })
+            if (processor->apvts.getParameter(id) != nullptr)
+                fail(juce::String("legacy parameter still present: ") + id);
 
-        const juce::StringArray expectedChoices{ "Stereo", "M/S" };
-
-        if (modeParam->choices != expectedChoices)
-            fail("compMode choices: " + modeParam->choices.joinIntoString("|"));
-
-        if (auto* rangedMode = dynamic_cast<juce::RangedAudioParameter*>(
-                modeParam);
-            rangedMode == nullptr
-            || juce::roundToInt(rangedMode->convertFrom0to1(
-                   rangedMode->getDefaultValue())) != 0)
-            fail("compMode default is not Stereo");
-
-        // Old presets/states without compMode must open in M/S so they keep
-        // their original sound. prepareState handles that migration.
-        auto legacyState = processor->apvts.copyState();
-
-        for (int i = legacyState.getNumChildren() - 1; i >= 0; --i)
-        {
-            auto child = legacyState.getChild(i);
-
-            if (child.hasType("PARAM")
-                && child.getProperty("id").toString() == "compMode")
-                legacyState.removeChild(i, nullptr);
-        }
-
-        auto mergedLegacy = processor->prepareState(legacyState);
-        float legacyMode = -1.0f;
-
-        for (int i = 0; i < mergedLegacy.getNumChildren(); ++i)
-        {
-            auto child = mergedLegacy.getChild(i);
-
-            if (child.hasType("PARAM")
-                && child.getProperty("id").toString() == "compMode")
-                legacyMode = (float) child.getProperty("value");
-        }
-
-        if (std::abs(legacyMode - 1.0f) > 1.0e-6f)
-            fail("legacy state without compMode did not default to M/S");
+        for (const char* id : { "compAutoGain", "tapeAutoGain" })
+            if (processor->apvts.getParameter(id) != nullptr)
+                fail(juce::String("Auto Gain should be runtime-only: ") + id);
 
         struct StereoRender
         {
             std::vector<float> left;
             std::vector<float> right;
+            int autoGainWrites = 0;
         };
 
-        const auto render = [](int mode, bool compEnabled, float sideMakeup,
-                               bool monoMonitoring)
+        const auto render = [](bool compEnabled, bool autoGain,
+                               float makeupDb)
         {
             auto proc = std::make_unique<MacroSixAudioProcessor>();
             auto set = [&](const char* id, float value)
@@ -2019,17 +1984,11 @@ int main(int argc, char** argv)
             set("irEnabled", 0.0f);
             set("tapeEnabled", 0.0f);
             set("compEnabled", compEnabled ? 1.0f : 0.0f);
-            set("compMode", (float) mode);
             set("compThrMid", -30.0f);
             set("compRatioMid", 8.0f);
             set("compAttackMid", 1.0f);
             set("compReleaseMid", 100.0f);
-            set("compMakeupMid", 0.0f);
-            set("compThrSide", -30.0f);
-            set("compRatioSide", 8.0f);
-            set("compAttackSide", 1.0f);
-            set("compReleaseSide", 100.0f);
-            set("compMakeupSide", sideMakeup);
+            set("compMakeupMid", makeupDb);
             set("gain", 0.0f);
             set("ampVolume", 1.0f);
             set("voiceCount", 2.0f);
@@ -2053,9 +2012,9 @@ int main(int argc, char** argv)
             for (int m = 1; m <= 10; ++m)
                 set(("mod" + juce::String(m) + "Enabled").toRawUTF8(), 0.0f);
 
-            proc->setCompressorMonoMonitoring(monoMonitoring);
             proc->setPlayConfigDetails(0, 2, sampleRate, blockSize);
             proc->prepareToPlay(sampleRate, blockSize);
+            proc->setCompressorAutoGain(autoGain);
 
             juce::AudioBuffer<float> buffer(2, blockSize);
             juce::MidiBuffer midi;
@@ -2063,7 +2022,7 @@ int main(int argc, char** argv)
                           0);
 
             StereoRender result;
-            const int blocks = 64;
+            const int blocks = 200;
             result.left.reserve((size_t) blocks * (size_t) blockSize);
             result.right.reserve((size_t) blocks * (size_t) blockSize);
 
@@ -2072,6 +2031,17 @@ int main(int argc, char** argv)
                 buffer.clear();
                 proc->processBlock(buffer, midi);
                 midi.clear();
+
+                float autoGainDb = 0.0f;
+
+                if (proc->consumeCompressorAutoGainValue(autoGainDb))
+                {
+                    if (auto* param =
+                            proc->apvts.getParameter("compMakeupMid"))
+                        param->setValueNotifyingHost(param->convertTo0to1(
+                            juce::jlimit(-12.0f, 24.0f, autoGainDb)));
+                    ++result.autoGainWrites;
+                }
 
                 for (int i = 0; i < blockSize; ++i)
                 {
@@ -2083,72 +2053,92 @@ int main(int argc, char** argv)
             return result;
         };
 
-        const auto dry = render(0, false, 0.0f, false);
-        const auto stereo = render(0, true, 0.0f, false);
-        const auto stereoWildSide = render(0, true, 24.0f, false);
-        const auto ms = render(1, true, 0.0f, false);
-        const auto msWildSide = render(1, true, 12.0f, false);
-        const auto stereoMono = render(0, true, 0.0f, true);
+        const auto dry = render(false, false, 0.0f);
+        const auto compManual = render(true, false, 0.0f);
+        const auto compAuto = render(true, true, 0.0f);
+        const auto compAutoMakeup = render(true, true, 12.0f);
 
-        double dryRms = 0.0, drySideRms = 0.0, stereoRms = 0.0;
-        double ratioErr = 0.0, ratioRef = 0.0;
-        double sideDifferent = 0.0;
-        double msSideDifferent = 0.0;
-        double monoDiff = 0.0;
-        double stereoMaxDiff = 0.0;
-
-        // Skip the first 0.1 s to let all smoothers settle.
-        const size_t start = sampleRate * 0.1;
+        const size_t start = (size_t) (sampleRate * 1.0);
         const size_t n = dry.left.size();
 
-        for (size_t i = start; i < n; ++i)
+        auto stereoRms = [start, n](const StereoRender& r)
         {
-            const double dl = dry.left[i], dr = dry.right[i];
-            const double sl = stereo.left[i], sr = stereo.right[i];
-            const double ml = ms.left[i], mr = ms.right[i];
-            const double mlw = msWildSide.left[i], mrw = msWildSide.right[i];
-            const double wl = stereoWildSide.left[i];
-            const double wr = stereoWildSide.right[i];
-            const double col = stereoMono.left[i];
-            const double cor = stereoMono.right[i];
+            double sum = 0.0;
 
-            dryRms += dl * dl + dr * dr;
-            drySideRms += (dl - dr) * (dl - dr);
-            stereoRms += sl * sl + sr * sr;
+            for (size_t i = start; i < n; ++i)
+                sum += (double) r.left[i] * r.left[i]
+                       + (double) r.right[i] * r.right[i];
 
-            // In Stereo mode one shared gain multiplies both channels, so
-            // L_and_R must keep the same ratio as the dry signal
-            // (Lw * Rd - Rw * Ld == 0).
-            const double cross = sl * dr - sr * dl;
-            ratioErr += cross * cross;
-            ratioRef += (sl * dr) * (sl * dr) + (sr * dl) * (sr * dl);
+            const size_t count = n > start ? n - start : 1;
+            return std::sqrt(sum / (double) (count * 2));
+        };
 
-            sideDifferent += (sl - wl) * (sl - wl)
-                             + (sr - wr) * (sr - wr);
-            stereoMaxDiff = juce::jmax(stereoMaxDiff,
-                                       (double) std::abs(sl - wl));
-            msSideDifferent += (ml - mlw) * (ml - mlw)
-                               + (mr - mrw) * (mr - mrw);
-            monoDiff = juce::jmax(monoDiff,
-                                  (double) std::abs(col - cor));
-        }
+        auto sideRms = [start, n](const StereoRender& r)
+        {
+            double sum = 0.0;
 
-        const size_t count = n > start ? n - start : 1;
-        dryRms = std::sqrt(dryRms / (double) (count * 2));
-        drySideRms = std::sqrt(drySideRms / (double) count);
-        stereoRms = std::sqrt(stereoRms / (double) (count * 2));
-        sideDifferent = std::sqrt(sideDifferent / (double) count);
-        msSideDifferent = std::sqrt(msSideDifferent / (double) count);
+            for (size_t i = start; i < n; ++i)
+            {
+                const double d = (double) r.left[i] - r.right[i];
+                sum += d * d;
+            }
+
+            const size_t count = n > start ? n - start : 1;
+            return std::sqrt(sum / (double) count);
+        };
+
+        auto diffRms = [start, n](const StereoRender& a, const StereoRender& b)
+        {
+            double sum = 0.0;
+
+            for (size_t i = start; i < n; ++i)
+            {
+                const double dl = (double) a.left[i] - b.left[i];
+                const double dr = (double) a.right[i] - b.right[i];
+                sum += dl * dl + dr * dr;
+            }
+
+            const size_t count = n > start ? n - start : 1;
+            return std::sqrt(sum / (double) (count * 2));
+        };
+
+        auto ratioError = [start, n](const StereoRender& dryRef,
+                                     const StereoRender& wet,
+                                     double& ref)
+        {
+            double err = 0.0;
+            ref = 0.0;
+
+            for (size_t i = start; i < n; ++i)
+            {
+                const double dl = dryRef.left[i], dr = dryRef.right[i];
+                const double wl = wet.left[i], wr = wet.right[i];
+                const double cross = wl * dr - wr * dl;
+                err += cross * cross;
+                ref += (wl * dr) * (wl * dr) + (wr * dl) * (wr * dl);
+            }
+
+            return err;
+        };
+
+        const double dryRms = stereoRms(dry);
+        const double drySideRms = sideRms(dry);
+        const double manualRms = stereoRms(compManual);
+        const double autoRms = stereoRms(compAuto);
+        double manualRatioRef = 0.0, autoRatioRef = 0.0;
+        const double manualRatioErr =
+            ratioError(dry, compManual, manualRatioRef);
+        const double autoRatioErr = ratioError(dry, compAuto, autoRatioRef);
+        const double autoMakeupDiff = diffRms(compAuto, compAutoMakeup);
 
         std::cout << std::fixed << std::setprecision(8)
                   << "dryRms=" << dryRms << " drySideRms=" << drySideRms
-                  << " stereoRms=" << stereoRms
-                  << " ratioErr=" << ratioErr
-                  << " ratioRef=" << ratioRef
-                  << " stereoWildSideRms=" << sideDifferent
-                  << " stereoWildSideMax=" << stereoMaxDiff
-                  << " msWildSideRms=" << msSideDifferent
-                  << " monoMaxDiff=" << monoDiff << "\n";
+                  << " manualRms=" << manualRms << " autoRms=" << autoRms
+                  << " manualRatioErr=" << manualRatioErr
+                  << " manualRatioRef=" << manualRatioRef
+                  << " autoRatioErr=" << autoRatioErr
+                  << " autoRatioRef=" << autoRatioRef
+                  << " autoMakeupDiff=" << autoMakeupDiff << "\n";
 
         if (dryRms < 1.0e-5)
             fail("dry render is silent");
@@ -2156,23 +2146,190 @@ int main(int argc, char** argv)
         if (drySideRms < 1.0e-4)
             fail("test source has no stereo content");
 
-        if (!(stereoRms < dryRms * 0.95))
-            fail("Stereo compressor did not reduce level");
+        if (! (manualRms < dryRms * 0.95))
+            fail("compressor did not reduce level");
 
-        if (ratioRef > 0.0 && ratioErr / ratioRef > 1.0e-6)
-            fail("Stereo mode changed the L/R ratio (shared gain expected)");
+        if (! (autoRms > dryRms * 0.85 && autoRms < dryRms * 1.15))
+            fail("Auto Gain did not restore the input level");
 
-        if (stereoMaxDiff > 1.0e-7)
-            fail("Stereo mode output changed with Side parameters");
+        if (manualRatioRef > 0.0
+            && manualRatioErr / manualRatioRef > 1.0e-6)
+            fail("compressor changed the L/R ratio (shared gain expected)");
 
-        if (!(msSideDifferent > 1.0e-4))
-            fail("M/S mode ignored the Side makeup control");
+        if (autoRatioRef > 0.0 && autoRatioErr / autoRatioRef > 1.0e-6)
+            fail("Auto Gain changed the L/R ratio (shared gain expected)");
 
-        if (monoDiff > 1.0e-5)
-            fail("Mono monitoring did not fold the output to mono");
+        if (autoMakeupDiff > dryRms * 1.0e-4)
+            fail("Auto Gain did not override the Makeup knob");
 
-        std::cout << (errors == 0 ? "comp modes OK\n"
-                                  : "comp modes FAILED\n");
+        if (compAuto.autoGainWrites != 1
+            || compAutoMakeup.autoGainWrites != 1)
+            fail("Auto Gain did not write exactly one Makeup value");
+
+        std::cout << (errors == 0 ? "comp check OK\n"
+                                  : "comp check FAILED\n");
+        return errors == 0 ? 0 : 1;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--check-tape-autogain")
+    {
+        int errors = 0;
+        auto fail = [&errors](const juce::String& text)
+        {
+            std::cout << "  - " << text << "\n";
+            ++errors;
+        };
+
+        struct Render
+        {
+            std::vector<float> left;
+            std::vector<float> right;
+            int autoGainWrites = 0;
+        };
+
+        const auto render = [](bool tapeEnabled, bool autoGain,
+                               float saturation, float outGainDb)
+        {
+            auto proc = std::make_unique<MacroSixAudioProcessor>();
+            auto set = [&](const char* id, float value)
+            {
+                if (auto* param = proc->apvts.getParameter(id))
+                    param->setValueNotifyingHost(
+                        param->convertTo0to1(value));
+            };
+
+            set("masterFxEnabled", 1.0f);
+            set("irEnabled", 0.0f);
+            set("compEnabled", 0.0f);
+            set("tapeEnabled", tapeEnabled ? 1.0f : 0.0f);
+            set("tapeDrive", 0.7f);
+            set("tapeSaturation", saturation);
+            set("tapeBias", 0.3f);
+            set("tapeInGain", 0.0f);
+            set("tapeOutGain", outGainDb);
+            set("gain", 0.0f);
+            set("ampVolume", 1.0f);
+            set("voiceCount", 2.0f);
+            set("unison", 2.0f);
+            set("spread", 100.0f);
+            set("detune", 15.0f);
+            set("shape", 0.0f);
+            set("cutoff", 12000.0f);
+            set("resonance", 0.0f);
+            set("filterType", 0.0f);
+            set("filterEnvAmount", 0.0f);
+            set("velocityToCutoff", 0.0f);
+            set("velocityToAmp", 0.0f);
+            set("keytrack", 0.0f);
+            set("noiseLevel", 0.0f);
+            set("ampAttack", 0.001f);
+            set("ampDecay", 0.1f);
+            set("ampSustain", 100.0f);
+            set("ampRelease", 0.05f);
+
+            for (int m = 1; m <= 10; ++m)
+                set(("mod" + juce::String(m) + "Enabled").toRawUTF8(), 0.0f);
+
+            proc->setPlayConfigDetails(0, 2, sampleRate, blockSize);
+            proc->prepareToPlay(sampleRate, blockSize);
+            proc->setTapeAutoGain(autoGain);
+
+            juce::AudioBuffer<float> buffer(2, blockSize);
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100),
+                          0);
+
+            Render result;
+            const int blocks = 220;
+            result.left.reserve((size_t) blocks * (size_t) blockSize);
+            result.right.reserve((size_t) blocks * (size_t) blockSize);
+
+            for (int b = 0; b < blocks; ++b)
+            {
+                buffer.clear();
+                proc->processBlock(buffer, midi);
+                midi.clear();
+
+                float autoGainDb = 0.0f;
+
+                if (proc->consumeTapeAutoGainValue(autoGainDb))
+                {
+                    if (auto* param = proc->apvts.getParameter("tapeOutGain"))
+                        param->setValueNotifyingHost(param->convertTo0to1(
+                            juce::jlimit(-15.0f, 45.0f, autoGainDb)));
+                    ++result.autoGainWrites;
+                }
+
+                for (int i = 0; i < blockSize; ++i)
+                {
+                    result.left.push_back(buffer.getSample(0, i));
+                    result.right.push_back(buffer.getSample(1, i));
+                }
+            }
+
+            return result;
+        };
+
+        const auto dry = render(false, false, 0.8f, 15.0f);
+        const auto manual = render(true, false, 0.8f, 15.0f);
+        const auto autoGain = render(true, true, 0.8f, 15.0f);
+        const auto autoGainOtherOut = render(true, true, 0.8f, 0.0f);
+
+        const size_t start = (size_t) (sampleRate * 1.2);
+        const size_t n = dry.left.size();
+
+        auto rms = [start, n](const Render& r)
+        {
+            double sum = 0.0;
+
+            for (size_t i = start; i < n; ++i)
+                sum += (double) r.left[i] * r.left[i]
+                       + (double) r.right[i] * r.right[i];
+
+            const size_t count = n > start ? n - start : 1;
+            return std::sqrt(sum / (double) (count * 2));
+        };
+
+        auto diffRms = [start, n](const Render& a, const Render& b)
+        {
+            double sum = 0.0;
+
+            for (size_t i = start; i < n; ++i)
+            {
+                const double dl = (double) a.left[i] - b.left[i];
+                const double dr = (double) a.right[i] - b.right[i];
+                sum += dl * dl + dr * dr;
+            }
+
+            const size_t count = n > start ? n - start : 1;
+            return std::sqrt(sum / (double) (count * 2));
+        };
+
+        const double dryRms = rms(dry);
+        const double manualRms = rms(manual);
+        const double autoRms = rms(autoGain);
+        const double outOverrideDiff = diffRms(autoGain, autoGainOtherOut);
+
+        std::cout << std::fixed << std::setprecision(8)
+                  << "tapeDryRms=" << dryRms << " tapeManualRms=" << manualRms
+                  << " tapeAutoRms=" << autoRms
+                  << " tapeOutOverrideDiff=" << outOverrideDiff << "\n";
+
+        if (dryRms < 1.0e-5)
+            fail("dry render is silent");
+
+        if (! (autoRms > dryRms * 0.8 && autoRms < dryRms * 1.25))
+            fail("Tape Auto Gain did not restore the input level");
+
+        if (outOverrideDiff > dryRms * 2.0e-3)
+            fail("Tape Auto Gain did not override the Output knob");
+
+        if (autoGain.autoGainWrites != 1
+            || autoGainOtherOut.autoGainWrites != 1)
+            fail("Tape Auto Gain did not write exactly one Output value");
+
+        std::cout << (errors == 0 ? "tape auto gain OK\n"
+                                  : "tape auto gain FAILED\n");
         return errors == 0 ? 0 : 1;
     }
 
@@ -2727,7 +2884,7 @@ int main(int argc, char** argv)
 
         for (int ir = 0; ir < klangir::presetCount; ++ir)
         {
-            wet.push_back(render(ir, 50.0f));
+            wet.push_back(render(ir, 25.0f));
             const double wetRms = rms(wet.back());
             const double d = diffRms(dry, wet.back());
             const bool ok = wetRms > 1.0e-5 && d > dryRms * 0.01;
@@ -6046,15 +6203,6 @@ int main(int argc, char** argv)
         // The editor opens the master FX overlay when the state carries
         // masterFxOpen, so preset it just like a restored session would.
         processor->apvts.state.setProperty("masterFxOpen", true, nullptr);
-
-        // Optional third argument selects the compressor mode for the
-        // snapshot (0 = Stereo, 1 = M/S).
-        if (argc > 3)
-        {
-            if (auto* mode = processor->apvts.getParameter("compMode"))
-                mode->setValueNotifyingHost(mode->convertTo0to1(
-                    (float) juce::jlimit(0, 1, std::atoi(argv[3]))));
-        }
 
         auto editor = std::unique_ptr<juce::AudioProcessorEditor>(processor->createEditor());
         editor->setSize(1220, 696);

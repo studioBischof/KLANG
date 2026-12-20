@@ -1990,13 +1990,15 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     masterFxOverlay = std::make_unique<MasterFxOverlay>(
         processor.apvts,
         [this] { return processor.peekOutputPeak(); },
-        [this] { return processor.getCompressorSoloMode(); },
-        [this](int mode) { processor.setCompressorSoloMode(mode); },
-        [this] { return processor.getCompressorMonoMonitoring() ? 1 : 0; },
-        [this](int on) { processor.setCompressorMonoMonitoring(on != 0); });
+        [this] { return processor.getCompressorAutoGain() ? 1 : 0; },
+        [this](int on) { processor.setCompressorAutoGain(on != 0); },
+        [this] { return processor.getTapeAutoGain() ? 1 : 0; },
+        [this](int on) { processor.setTapeAutoGain(on != 0); });
     masterFxOverlay->onClose = [this]
     {
         processor.apvts.state.setProperty("masterFxOpen", false, nullptr);
+        processor.setCompressorAutoGain(false);
+        processor.setTapeAutoGain(false);
 
         if (irBrowser != nullptr && irBrowser->isVisible())
             irBrowser->close();
@@ -2117,6 +2119,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
 MacroSixEditor::~MacroSixEditor()
 {
+    processor.setCompressorAutoGain(false);
+    processor.setTapeAutoGain(false);
+
     if (ModelComboBox::globalHookOwner == this)
     {
         ModelComboBox::globalPopupHook = nullptr;
@@ -4605,6 +4610,7 @@ void MacroSixEditor::writePreset(const juce::File& file,
     state.setProperty("timbreOrder", 2, nullptr);
     state.setProperty("bipolarDefaultsFixed", 2, nullptr);
     state.setProperty("irMixOrder", 2, nullptr);
+    state.setProperty("tapeDriveGainComp", 1, nullptr);
     state.setProperty("preset", presetKey(file), nullptr);
     // Presets must not carry the theme; it is part of the plugin/DAW state.
     state.removeProperty("theme", nullptr);
@@ -5293,6 +5299,27 @@ void MacroSixEditor::updateMasterFxDim()
 
 void MacroSixEditor::timerCallback()
 {
+    // Apply the one-shot Auto Gain results to the normal Makeup/Output
+    // parameters on the message thread. The audio thread only publishes the
+    // measured value once per control change.
+    {
+        float autoGainDb = 0.0f;
+
+        if (processor.consumeCompressorAutoGainValue(autoGainDb))
+        {
+            if (auto* param = processor.apvts.getParameter("compMakeupMid"))
+                param->setValueNotifyingHost(param->convertTo0to1(
+                    juce::jlimit(-12.0f, 24.0f, autoGainDb)));
+        }
+
+        if (processor.consumeTapeAutoGainValue(autoGainDb))
+        {
+            if (auto* param = processor.apvts.getParameter("tapeOutGain"))
+                param->setValueNotifyingHost(param->convertTo0to1(
+                    juce::jlimit(-15.0f, 45.0f, autoGainDb)));
+        }
+    }
+
 #if KLANG_CRT_GPU
     // GPU is the default. Only start the fallback countdown once the window is
     // actually on screen, otherwise the context has no chance to come up.

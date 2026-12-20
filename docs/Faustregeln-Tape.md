@@ -29,7 +29,7 @@ Der Eindruck „zu mild“ kommt nicht von engeren Reglergrenzen, sondern von
 
 | Regler | ChowTape | KLANG | Anmerkung |
 |---|---|---|---|
-| **Drive** | `0 … 1`, Default `0.5` | `0 … 1`, Default `0.5` (Init-Preset: `0.2`) | identisch |
+| **Drive** | `0 … 1`, Default `0.5` | `0.2 … 1`, Default `0.5` (Init-Preset: `0.2`) | KLANG floor at 0.2 keeps the signal audible |
 | **Saturation** | `0 … 1`, Default `0.5` | `0 … 1`, Default `0.25` | **KLANG-Default ist deutlich milder**; `0` schaltet die Hysterese in KLANG komplett auf Bypass |
 | **Bias** | `0 … 1`, Default `0.5`; **0 = weiteste Schleife**, 1 = engste | `0 … 1`, Default `0.0`; **0 = engste/clean**, 1 = weiteste | **Bedeutung invertiert!** KLANG `0.5` entspricht ChowTape `0.5`; KLANG `0.0` entspricht ChowTape `1.0` |
 | **Input Gain** | `−30 … +6 dB`, Default `0 dB` | `−20 … +20 dB`, Default `0 dB` | KLANG kann positiv **weiter** aussteuern |

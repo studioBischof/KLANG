@@ -1,21 +1,72 @@
 # Changelog
 
+## 1.6.4 - 2026-12-20
+
+### Changes
+
+- **Compressor is stereo-only:** the M/S mode, Side controls, Stereo/M/S
+  toggle, Link, Mid/Side Solo and the Mono check were removed. The compressor
+  is now a normal stereo-linked bus compressor (one detector on
+  `max(|L|, |R|)`, one shared gain). Parameter IDs for the shared controls
+  (`compThrMid`, `compRatioMid`, `compAttackMid`, `compReleaseMid`,
+  `compMakeupMid`) are kept so existing presets still load; obsolete
+  `compMode` and Side parameters are ignored. Existing M/S preset thresholds
+  were adjusted by about -3 dB (stereo sources) or -6 dB (centred sources) to
+  approximate the previous amount of compression in Stereo mode.
+- **Compressor Auto Gain helper:** a runtime-only **Auto Gain** button in the
+  freed Mid-Solo cell. While active, changing Threshold, Ratio, Attack or
+  Release measures the required Makeup once over a short window and writes it
+  into the Makeup knob; the value then stays fixed until the controls change
+  again. Input level changes do not retrigger it. The Makeup knob is greyed
+  out while Auto Gain is active; the resulting Makeup value is stored in the
+  preset, the Auto Gain state is not.
+- **Early Reflections Mix range:** `IR Mix` now spans `0 … 25 %` (was
+  `0 … 50 %`), giving twice the knob resolution for the useful range. Older
+  values above 25 % are clamped to 25 % on load and in the factory presets.
+- **Tape Drive is gain-normalised:** Drive now changes only the saturation
+  curve/character, not the level, even without Auto Gain. Its range starts at
+  `0.2` (was `0`) so the signal no longer fades out at minimum Drive. Old
+  states/presets are compensated once by shifting `Tape Output Gain`; factory
+  presets carry a `tapeDriveGainComp` marker.
+- **Tape Auto Gain helper:** a runtime-only **Auto Gain** button under
+  Saturation writes the required `Tape Output Gain` once when Drive,
+  Saturation, Bias, Input or Speed change, then holds until the controls
+  change again. The Output knob is greyed out while active; the resulting
+  Output value is stored in the preset.
+- **Tape layout:** controls now read `Input → Saturation → Drive → Bias →
+  IPS Speed → Output`. Input Gain, Drive and Bias are greyed out while
+  `Saturation = 0` (hysteresis bypassed). The small **Sync** buttons sit
+  right of the Wow Rate and Flutter Rate knobs, vertically centred on the
+  knob circles with a 7 px gap.
+- **Master FX overlay:** the panel is now only as wide as the two upper
+  sections (ER and stereo COMP, 3 columns each); the Close button sits in a
+  footer row below the Tape frame and the panel height grew to fit it.
+- **Tutorials and docs:** compressor tutorial, mono/stereo Master FX Chain
+  tutorials, manual, README, landing page and factory preset descriptions
+  were updated for the stereo compressor, Auto Gain helpers, the 25 % IR Mix
+  range and the new Tape controls.
+
+### Fixes
+
+- **Tape Output gain range:** the tape stage's Output control spans
+  `-30 … +30 dB` around its `+15 dB` null (internal `-15 … +45 dB`, same
+  0.5 dB steps and display offset), so heavily driven Drive/Saturation
+  settings can be trimmed down far enough.
+- **Master FX overlay top row:** packed left with visible-edge gaps:
+  Undo/Redo buttons (mirroring the title bar with UNDO/REDO captions), Amp
+  Volume, a naturally sized ER/COMP/TAPE chain box, Master Volume and the
+  level meter.
+- **Master FX overlay background:** the V05 overlay panel uses the same page
+  ground as the main editor and GUI OPTIONS (Warm Paper `#E5E2DC`, Dark
+  `#0E0F11`) instead of the darker legacy overlay floor.
+- **Centre-readout knob pointers:** the inner end of the rotary pointer is
+  pulled 1 px outward on knobs with a centred value readout, so a minus sign
+  does not touch the marker.
+
 ## 1.6.3 - 2026-12-19
 
 ### Fixes
 
-- **Tape Output gain range:** the tape stage's Output control now spans
-  `-30 … +30 dB` around its `+15 dB` null (internal `-15 … +45 dB`, same
-  0.5 dB steps and display offset), so heavily driven Drive/Saturation
-  settings can be trimmed down far enough. Existing presets keep their levels.
-- **Master FX overlay top row:** the top row is packed left with visible-edge
-  gaps instead of spread across the panel: Undo/Redo buttons (mirroring the
-  title bar with UNDO/REDO captions), Amp Volume, a naturally sized
-  ER/COMP/TAPE chain box, Master Volume and the level meter.
-- **Master FX overlay background:** the V05 overlay panel now uses the same
-  page ground as the main editor and GUI OPTIONS (Warm Paper `#E5E2DC`, Dark
-  `#0E0F11`) instead of the darker legacy overlay floor, so its section cards
-  read like the rest of the synth.
 - **Hover explanations (Master FX overlay):** tooltips now dismiss
   immediately when the pointer leaves the anchor (transform-safe hit test for
   the scaled overlay panel) or when clicking anywhere else, auto-hide after

@@ -38,7 +38,7 @@ MSVC 2026. **Version 1.0.5**.
 
 ## Änderungen 1.0
 
-- **Master FX** (`src/MasterFx.cpp/.h`): IR-Faltung, Mid/Side-Kompressor und
+- **Master FX** (`src/MasterFx.cpp/.h`): IR-Faltung, Stereo-Kompressor und
   Tape-Stufe (Hysterese, 30/15-IPS-Loss-Filter, Wow/Flutter) mit eigenem
   **MASTER FX CHAIN**-Overlay, Stage-Schaltern und Master-Bypass.
 - **10-Slot-Mod-Matrix**: Quellen `ENV Amp`, `ENV Filter`, `ENV AUX`,
@@ -107,7 +107,7 @@ MSVC 2026. **Version 1.0.5**.
 
 - [x] Projektgerüst: CMake + JUCE 8.0.15, VST3 + Standalone
 - [x] Plaits-DSP (48 kHz / 24-Sample-Blöcke) eingebunden
-- [x] Master FX: IR-Faltung, Mid/Side-Kompressor, Tape mit Wow/Flutter,
+- [x] Master FX: IR-Faltung, Stereo-Kompressor, Tape mit Wow/Flutter,
       Stage-Schalter, Master-Bypass und eigenes Overlay
 - [x] 16 Plaits-Modelle (Classic VA bis Hi-Hat) mit Harmonics/Timbre/Morph
 - [x] 1-24 Stimmen (Default 12), Unison 1-8 mit Detune 0-100 Cent,
@@ -462,11 +462,12 @@ CLAP oder KLANGRender. Sie werden im User-Ordner `Documents/KLANG/` gepflegt.
   (0,01–50 Hz bei 0…100 %); die Auswahllisten erscheinen als nach Sektion
   gruppierte, alphabetisch sortierte Untermenüs
 - Master FX: AMP Volume (0-2, Default 1), IR Model (Small Tiled / Small
-  Wooden / Studio A / Studio B / Studio C, Default Studio B), IR Mix (0-50 %,
+  Wooden / Studio A / Studio B / Studio C, Default Studio B), IR Mix (0-25 %,
   Default 10 %), IR Pre-Delay (0-50 ms, Default 15 ms), IR Low Cut (20-1000
-  Hz, Default 53 Hz); Compressor Mid/Side mit Threshold (-30…0 dB), Ratio (1-10),
-  Attack (1-100 ms), Release (10-1000 ms) und Makeup (-12…+24 dB);
-  Tape Drive/Saturation/Bias (0-1), Tape In (-20…+20 dB), Tape Out
+  Hz, Default 53 Hz); Stereo-Kompressor mit Threshold (-30…0 dB), Ratio (1-10),
+  Attack (1-100 ms), Release (10-1000 ms) und Makeup (-12…+24 dB) sowie
+  Laufzeit-Auto-Gain; Tape Drive (0.2-1, gain-normalisiert)/Saturation/Bias
+  (0-1), Tape In (-20…+20 dB), Tape Out
   (-15…+45 dB intern; Anzeige/Regler -30…+30 dB um den +15-dB-Nullpunkt),
   Wow/Flutter Depth/Rate, Wow Variance/Drift, Wow/Flutter Sync und Tape
   Speed (Off/30 IPS/15 IPS)

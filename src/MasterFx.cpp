@@ -191,7 +191,7 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
 
     tapeDriveSmooth.reset(sampleRate, 0.02);
     tapeDriveSmooth.setCurrentAndTargetValue(
-        juce::jlimit(0.0f, 1.0f, readParam(apvts, "tapeDrive", 0.2f)));
+        juce::jlimit(0.2f, 1.0f, readParam(apvts, "tapeDrive", 0.2f)));
     tapeSatSmooth.reset(sampleRate, 0.02);
     tapeSatSmooth.setCurrentAndTargetValue(
         juce::jlimit(0.0f, 1.0f, readParam(apvts, "tapeSaturation", 0.25f)));
@@ -287,31 +287,21 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     irLowCutFilter[0] = juce::dsp::IIR::Filter<float>();
     irLowCutFilter[1] = juce::dsp::IIR::Filter<float>();
 
-    compMid.prepare(sampleRate);
-    compSide.prepare(sampleRate);
     compStereo.prepare(sampleRate);
     wasCompEnabled = false;
 
     compMakeupMidSmooth.reset(sampleRate, 0.02);
     compMakeupMidSmooth.setCurrentAndTargetValue(juce::jlimit(
         -12.0f, 24.0f, readParam(apvts, "compMakeupMid", 1.1f)));
-    compMakeupSideSmooth.reset(sampleRate, 0.02);
-    compMakeupSideSmooth.setCurrentAndTargetValue(juce::jlimit(
-        -12.0f, 24.0f, readParam(apvts, "compMakeupSide", 0.0f)));
-    compSoloMidSmooth.reset(sampleRate, 0.02);
-    compSoloSideSmooth.reset(sampleRate, 0.02);
-    const int initialSolo = compSoloMode.load(std::memory_order_relaxed);
-    compSoloMidSmooth.setCurrentAndTargetValue(initialSolo == 1 ? 1.0f : 0.0f);
-    compSoloSideSmooth.setCurrentAndTargetValue(initialSolo == 2 ? 1.0f : 0.0f);
-
-    compModeSmooth.reset(sampleRate, 0.02);
-    const bool initialMsMode =
-        juce::jlimit(0, 1, juce::roundToInt(readParam(apvts, "compMode", 0.0f)))
-        == 1;
-    compModeSmooth.setCurrentAndTargetValue(initialMsMode ? 1.0f : 0.0f);
-    compMonoSmooth.reset(sampleRate, 0.02);
-    compMonoSmooth.setCurrentAndTargetValue(
-        compMonoMonitoring.load(std::memory_order_relaxed) ? 1.0f : 0.0f);
+    compAutoGainWasActive = false;
+    compAutoPrevEnabled = false;
+    compAutoPrevThr = compAutoPrevRatio = 0.0f;
+    compAutoPrevAttack = compAutoPrevRelease = 0.0f;
+    compAutoMeasuring = false;
+    compAutoSettleRemaining = 0;
+    compAutoMeasureSamples = 0;
+    compAutoInPower = 0.0;
+    compAutoCompPower = 0.0;
 
     compEnableSmooth.reset(sampleRate, 0.02);
     const bool compActive = readBool(apvts, "compEnabled", true)
@@ -324,6 +314,16 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
                 && readBool(apvts, "masterFxEnabled", true)
             ? 1.0f
             : 0.0f);
+    tapeAutoGainWasActive = false;
+    tapeAutoPrevEnabled = false;
+    tapeAutoPrevDrive = tapeAutoPrevSat = tapeAutoPrevBias = 0.0f;
+    tapeAutoPrevInGain = 0.0f;
+    tapeAutoPrevSpeed = 0;
+    tapeAutoMeasuring = false;
+    tapeAutoSettleRemaining = 0;
+    tapeAutoMeasureSamples = 0;
+    tapeAutoInPower = 0.0;
+    tapeAutoPreOutPower = 0.0;
 
     tapeSatWetSmooth.reset(sampleRate, 0.01);
     const float initialSat =
@@ -369,8 +369,6 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
 void MasterFxChain::reset()
 {
     convolution.reset();
-    compMid.reset();
-    compSide.reset();
     compStereo.reset();
 
     idleSilentSamples = 0;
@@ -439,20 +437,15 @@ void MasterFxChain::reset()
     dcBlockState[1] = 0.0;
     compMakeupMidSmooth.setCurrentAndTargetValue(juce::jlimit(
         -12.0f, 24.0f, readParam(apvts, "compMakeupMid", 1.1f)));
-    compMakeupSideSmooth.setCurrentAndTargetValue(juce::jlimit(
-        -12.0f, 24.0f, readParam(apvts, "compMakeupSide", 0.0f)));
-    const int resetSolo = compSoloMode.load(std::memory_order_relaxed);
-    compSoloMidSmooth.setCurrentAndTargetValue(resetSolo == 1 ? 1.0f : 0.0f);
-    compSoloSideSmooth.setCurrentAndTargetValue(resetSolo == 2 ? 1.0f : 0.0f);
-    compModeSmooth.reset(currentSampleRate, 0.02);
-    compModeSmooth.setCurrentAndTargetValue(
-        juce::jlimit(0, 1, juce::roundToInt(readParam(apvts, "compMode", 0.0f)))
-                == 1
-            ? 1.0f
-            : 0.0f);
-    compMonoSmooth.reset(currentSampleRate, 0.02);
-    compMonoSmooth.setCurrentAndTargetValue(
-        compMonoMonitoring.load(std::memory_order_relaxed) ? 1.0f : 0.0f);
+    compAutoGainWasActive = false;
+    compAutoPrevEnabled = false;
+    compAutoPrevThr = compAutoPrevRatio = 0.0f;
+    compAutoPrevAttack = compAutoPrevRelease = 0.0f;
+    compAutoMeasuring = false;
+    compAutoSettleRemaining = 0;
+    compAutoMeasureSamples = 0;
+    compAutoInPower = 0.0;
+    compAutoCompPower = 0.0;
     compEnableSmooth.reset(currentSampleRate, 0.02);
     compEnableSmooth.setCurrentAndTargetValue(
         readBool(apvts, "compEnabled", true)
@@ -465,6 +458,16 @@ void MasterFxChain::reset()
                 && readBool(apvts, "masterFxEnabled", true)
             ? 1.0f
             : 0.0f);
+    tapeAutoGainWasActive = false;
+    tapeAutoPrevEnabled = false;
+    tapeAutoPrevDrive = tapeAutoPrevSat = tapeAutoPrevBias = 0.0f;
+    tapeAutoPrevInGain = 0.0f;
+    tapeAutoPrevSpeed = 0;
+    tapeAutoMeasuring = false;
+    tapeAutoSettleRemaining = 0;
+    tapeAutoMeasureSamples = 0;
+    tapeAutoInPower = 0.0;
+    tapeAutoPreOutPower = 0.0;
     wasCompEnabled = false;
 }
 
@@ -590,11 +593,6 @@ void MasterFxChain::process(juce::AudioBuffer<float>& buffer, int numSamples)
     else
         processTape(buffer, numSamples, tapeOn);
 
-    // Mono check is applied to the final master FX output so it also works
-    // while the compressor stage is bypassed and no later stage can widen
-    // the signal again.
-    applyCompressorMonoMonitoring(buffer, numSamples);
-
     // Last line of defence for every stage.
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
     {
@@ -690,8 +688,8 @@ void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
 {
     const float target = enabled
                              ? juce::jlimit(
-                                   0.0f, 1.0f,
-                                   readParam(apvts, "irMix", 10.0f) * 0.01f)
+                                   0.0f, 25.0f,
+                                   readParam(apvts, "irMix", 10.0f)) * 0.01f
                              : 0.0f;
 
     irMixSmooth.setTargetValue(target);
@@ -828,8 +826,8 @@ void MasterFxChain::advanceIrSilence(juce::AudioBuffer<float>& buffer,
     // skipped.
     const float target = enabled
                              ? juce::jlimit(
-                                   0.0f, 1.0f,
-                                   readParam(apvts, "irMix", 10.0f) * 0.01f)
+                                   0.0f, 25.0f,
+                                   readParam(apvts, "irMix", 10.0f)) * 0.01f
                              : 0.0f;
 
     irMixSmooth.setTargetValue(target);
@@ -886,69 +884,72 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
 {
     const bool enabled = readBool(apvts, "compEnabled", true)
                          && readBool(apvts, "masterFxEnabled", true);
+    const bool autoGainActive = getCompressorAutoGain();
 
     compEnableSmooth.setTargetValue(enabled ? 1.0f : 0.0f);
 
     // Parameters are updated even while bypassed so the detector stays warm
     // and the next enable does not jump.
-    const float thrMid =
+    const float thr =
         juce::jlimit(-30.0f, 0.0f, readParam(apvts, "compThrMid", -15.9f));
-    const float ratioMid =
+    const float ratio =
         juce::jlimit(1.0f, 10.0f, readParam(apvts, "compRatioMid", 5.1f));
-    const float attackMid =
+    const float attack =
         juce::jlimit(1.0f, 100.0f, readParam(apvts, "compAttackMid", 20.8f));
-    const float releaseMid = juce::jlimit(
+    const float release = juce::jlimit(
         10.0f, 1000.0f, readParam(apvts, "compReleaseMid", 601.0f));
 
-    compMid.setParameters(thrMid, ratioMid, attackMid, releaseMid);
-    // Stereo mode uses the left (Mid) control pair as a normal stereo-linked
-    // compressor: one detector, one shared gain.
-    compStereo.setParameters(thrMid, ratioMid, attackMid, releaseMid);
-    compSide.setParameters(
-        juce::jlimit(-30.0f, 0.0f, readParam(apvts, "compThrSide", -20.3f)),
-        juce::jlimit(1.0f, 10.0f, readParam(apvts, "compRatioSide", 3.0f)),
-        juce::jlimit(1.0f, 100.0f, readParam(apvts, "compAttackSide", 15.8f)),
-        juce::jlimit(10.0f, 1000.0f,
-                     readParam(apvts, "compReleaseSide", 805.0f)));
+    compStereo.setParameters(thr, ratio, attack, release);
 
     if (enabled && !wasCompEnabled)
-    {
-        compMid.reset();
-        compSide.reset();
         compStereo.reset();
-    }
 
     wasCompEnabled = enabled;
 
-    const float makeupMidDb =
+    const float makeupDb =
         juce::jlimit(-12.0f, 24.0f, readParam(apvts, "compMakeupMid", 1.1f));
-    const float makeupSideDb =
-        juce::jlimit(-12.0f, 24.0f, readParam(apvts, "compMakeupSide", 0.0f));
+    compMakeupMidSmooth.setTargetValue(makeupDb);
 
-    compMakeupMidSmooth.setTargetValue(makeupMidDb);
-    compMakeupSideSmooth.setTargetValue(makeupSideDb);
+    // One-shot Auto Gain: while the assistant is active, a change of the
+    // compressor controls starts a short measurement window. Input level
+    // changes alone never retrigger it; the result is handed to the editor
+    // once and then held in the normal Makeup parameter.
+    const bool controlsChanged =
+        thr != compAutoPrevThr || ratio != compAutoPrevRatio
+        || attack != compAutoPrevAttack || release != compAutoPrevRelease
+        || enabled != compAutoPrevEnabled;
 
-    const int modeIndex =
-        juce::jlimit(0, 1, juce::roundToInt(readParam(apvts, "compMode", 0.0f)));
-    const bool msMode = modeIndex == 1;
-    compModeSmooth.setTargetValue(msMode ? 1.0f : 0.0f);
+    if (autoGainActive && enabled
+        && (! compAutoGainWasActive || controlsChanged))
+    {
+        compAutoMeasuring = true;
+        compAutoSettleRemaining =
+            (int)std::lround(0.10 * currentSampleRate);
+        compAutoMeasureSamples = 0;
+        compAutoInPower = 0.0;
+        compAutoCompPower = 0.0;
+    }
 
-    // Solo monitoring only applies to the M/S path; switching to Stereo
-    // fades it out smoothly.
-    const int soloMode = compSoloMode.load(std::memory_order_relaxed);
-    compSoloMidSmooth.setTargetValue(
-        msMode && soloMode == 1 ? 1.0f : 0.0f);
-    compSoloSideSmooth.setTargetValue(
-        msMode && soloMode == 2 ? 1.0f : 0.0f);
+    if (! autoGainActive || ! enabled)
+    {
+        compAutoMeasuring = false;
+        compAutoSettleRemaining = 0;
+        compAutoMeasureSamples = 0;
+        compAutoInPower = 0.0;
+        compAutoCompPower = 0.0;
+    }
 
-    if (!enabled && compEnableSmooth.getCurrentValue() < 1.0e-4f)
+    compAutoGainWasActive = autoGainActive;
+    compAutoPrevThr = thr;
+    compAutoPrevRatio = ratio;
+    compAutoPrevAttack = attack;
+    compAutoPrevRelease = release;
+    compAutoPrevEnabled = enabled;
+
+    if (! enabled && compEnableSmooth.getCurrentValue() < 1.0e-4f)
     {
         compEnableSmooth.skip(numSamples);
         compMakeupMidSmooth.skip(numSamples);
-        compMakeupSideSmooth.skip(numSamples);
-        compSoloMidSmooth.skip(numSamples);
-        compSoloSideSmooth.skip(numSamples);
-        compModeSmooth.skip(numSamples);
         return;
     }
 
@@ -956,29 +957,17 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     auto* left = buffer.getWritePointer(0);
     auto* right = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
 
-    // The makeup gains only change while their smoothers move. In the
-    // settled case the dB -> gain conversion runs once per block instead of
-    // twice per sample; a settled getNextValue() returns the target without
-    // touching the smoother state, so the value is identical either way.
-    const bool makeupMidMoving = compMakeupMidSmooth.isSmoothing();
-    const bool makeupSideMoving = compMakeupSideSmooth.isSmoothing();
-    const float makeupMidSettled = makeupMidMoving
+    const bool makeupMoving = compMakeupMidSmooth.isSmoothing();
+    const float makeupSettled = makeupMoving
         ? 1.0f
         : juce::Decibels::decibelsToGain(
               compMakeupMidSmooth.getNextValue());
-    const float makeupSideSettled = makeupSideMoving
-        ? 1.0f
-        : juce::Decibels::decibelsToGain(
-              compMakeupSideSmooth.getNextValue());
-    const bool soloMidMoving = compSoloMidSmooth.isSmoothing();
-    const bool soloSideMoving = compSoloSideSmooth.isSmoothing();
-    const float soloMidSettled =
-        soloMidMoving ? 0.0f : compSoloMidSmooth.getNextValue();
-    const float soloSideSettled =
-        soloSideMoving ? 0.0f : compSoloSideSmooth.getNextValue();
-    const bool modeMoving = compModeSmooth.isSmoothing();
-    const float modeSettled =
-        modeMoving ? 0.0f : compModeSmooth.getNextValue();
+
+    const bool measuring = autoGainActive && compAutoMeasuring;
+    int settleThisBlock = measuring ? compAutoSettleRemaining : 0;
+    int measureCount = 0;
+    double inPowerSum = 0.0;
+    double compPowerSum = 0.0;
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -986,123 +975,75 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
         const float r = right != nullptr ? right[i] : l;
 
         const float e = compEnableSmooth.getNextValue();
-
-        const float makeupMid = makeupMidMoving
+        const float makeup = makeupMoving
             ? juce::Decibels::decibelsToGain(
                   compMakeupMidSmooth.getNextValue())
-            : makeupMidSettled;
-        const float makeupSide = makeupSideMoving
-            ? juce::Decibels::decibelsToGain(
-                  compMakeupSideSmooth.getNextValue())
-            : makeupSideSettled;
+            : makeupSettled;
 
-        // Stereo mode: one linked detector on L/R, one shared gain for both
-        // channels. The stereo width stays constant; only the level moves.
+        // One linked detector on L/R, one shared gain for both channels. The
+        // stereo width stays constant; only the level moves.
         const float stereoDetector = juce::jmax(std::abs(l), std::abs(r));
         const float stereoGain = compStereo.processGain(stereoDetector);
-        const float stereoWetL = l * stereoGain * makeupMid;
-        const float stereoWetR = r * stereoGain * makeupMid;
+
+        if (measuring)
+        {
+            if (settleThisBlock > 0)
+                --settleThisBlock;
+            else
+            {
+                const double in = (double) l * l + (double) r * r;
+                const double comp =
+                    (double) (l * stereoGain) * (l * stereoGain)
+                    + (double) (r * stereoGain) * (r * stereoGain);
+                inPowerSum += in;
+                compPowerSum += comp;
+                ++measureCount;
+            }
+        }
+
+        const float stereoWetL = l * stereoGain * makeup;
+        const float stereoWetR = r * stereoGain * makeup;
         const float stereoL = l + (stereoWetL - l) * e;
         const float stereoR = r + (stereoWetR - r) * e;
 
-        // M/S mode: independent Mid and Side feedback compressors.
-        const float mid = l + r;
-        const float side = l - r;
-
-        const float midP = compMid.process(mid) * makeupMid;
-        const float sideP = compSide.process(side) * makeupSide;
-
-        // Crossfade between dry and compressed mid/side. At e = 0 the output
-        // is exactly the dry signal, which removes the hard-bypass click.
-        const float midOut = mid + (midP - mid) * e;
-        const float sideOut = side + (sideP - side) * e;
-
-        // BYOD's merger halved here; the splitter itself used no /2.
-        const float fullL = (midOut + sideOut) * 0.5f;
-        const float fullR = (midOut - sideOut) * 0.5f;
-
-        const float soloMid = soloMidMoving
-            ? compSoloMidSmooth.getNextValue()
-            : soloMidSettled;
-        const float soloSide = soloSideMoving
-            ? compSoloSideSmooth.getNextValue()
-            : soloSideSettled;
-
-        float msOutL = fullL;
-        float msOutR = fullR;
-
-        if (soloMid > 0.0f || soloSide > 0.0f)
-        {
-            // Mid solo: centre only, mono on both channels.
-            // Side solo: difference only, inverted on the right so the
-            // isolated Side component stays a true Side signal.
-            const float midOnlyL = midOut * 0.5f;
-            const float sideOnlyL = sideOut * 0.5f;
-            const float sideOnlyR = -sideOnlyL;
-            const float fullGain =
-                juce::jlimit(0.0f, 1.0f, 1.0f - soloMid - soloSide);
-
-            msOutL = fullL * fullGain + midOnlyL * soloMid
-                     + sideOnlyL * soloSide;
-            msOutR = fullR * fullGain + midOnlyL * soloMid
-                     + sideOnlyR * soloSide;
-        }
-
-        const float modeMix = modeMoving
-            ? compModeSmooth.getNextValue()
-            : modeSettled;
-        float outL = stereoL + (msOutL - stereoL) * modeMix;
-        float outR = stereoR + (msOutR - stereoR) * modeMix;
-
-        left[i] = std::isfinite(outL) ? outL : 0.0f;
+        left[i] = std::isfinite(stereoL) ? stereoL : 0.0f;
 
         if (right != nullptr)
-            right[i] = std::isfinite(outR) ? outR : 0.0f;
-    }
-}
-
-void MasterFxChain::applyCompressorMonoMonitoring(
-    juce::AudioBuffer<float>& buffer, int numSamples)
-{
-    const bool monoMonitoring =
-        compMonoMonitoring.load(std::memory_order_relaxed);
-    compMonoSmooth.setTargetValue(monoMonitoring ? 1.0f : 0.0f);
-
-    const int numChannels = buffer.getNumChannels();
-
-    if (numChannels < 2)
-    {
-        compMonoSmooth.skip(numSamples);
-        return;
+            right[i] = std::isfinite(stereoR) ? stereoR : 0.0f;
     }
 
-    const bool moving = compMonoSmooth.isSmoothing();
-
-    if (!moving && compMonoSmooth.getCurrentValue() <= 1.0e-6f)
-        return;
-
-    auto* left = buffer.getWritePointer(0);
-    auto* right = buffer.getWritePointer(1);
-    const float settled = moving ? 0.0f : compMonoSmooth.getNextValue();
-
-    for (int i = 0; i < numSamples; ++i)
+    if (measuring)
     {
-        const float monoMix =
-            moving ? compMonoSmooth.getNextValue() : settled;
+        compAutoSettleRemaining = settleThisBlock;
+        compAutoMeasureSamples += measureCount;
+        compAutoInPower += inPowerSum;
+        compAutoCompPower += compPowerSum;
 
-        if (monoMix > 0.0f)
+        const int minSamples =
+            (int)std::lround(0.25 * currentSampleRate);
+        const double energyThreshold =
+            1.0e-7 * (double) juce::jmax(1, compAutoMeasureSamples);
+
+        if (compAutoSettleRemaining <= 0
+            && compAutoMeasureSamples >= minSamples
+            && compAutoInPower > energyThreshold
+            && compAutoCompPower > 1.0e-12)
         {
-            const float mono = (left[i] + right[i]) * 0.5f;
-            left[i] += (mono - left[i]) * monoMix;
-            right[i] += (mono - right[i]) * monoMix;
+            const float targetDb = juce::jlimit(
+                -12.0f, 24.0f,
+                (float) (10.0 * std::log10(compAutoInPower
+                                            / compAutoCompPower)));
+            compAutoGainValue.store(targetDb, std::memory_order_relaxed);
+            compAutoGainValueReady.store(true, std::memory_order_release);
+            compAutoMeasuring = false;
         }
     }
 }
-
 void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples,
                                 bool enabled)
 {
     tapeEnableSmooth.setTargetValue(enabled ? 1.0f : 0.0f);
+    const bool tapeAutoGainActive = getTapeAutoGain();
     const bool wantProcess = enabled || tapeEnableSmooth.getCurrentValue() > 1.0e-4f;
 
     if (!wantProcess)
@@ -1110,6 +1051,9 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
         // Fully faded out: keep the smoother in step and drop the stale state.
         tapeEnableSmooth.skip(numSamples);
         tapeStageRunning = false;
+        tapeAutoGainWasActive = tapeAutoGainActive;
+        tapeAutoPrevEnabled = false;
+        tapeAutoMeasuring = false;
         return;
     }
 
@@ -1145,7 +1089,7 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     tapeDryBuffer.makeCopyOf(buffer);
 
     const float driveTarget =
-        juce::jlimit(0.0f, 1.0f,
+        juce::jlimit(0.2f, 1.0f,
                      readParam(apvts, "tapeDrive", 0.2f) + tapeDriveMod);
     const float satTarget =
         juce::jlimit(0.0f, 1.0f,
@@ -1159,6 +1103,49 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     tapeBiasSmooth.setTargetValue(biasTarget);
     tapeSatWetSmooth.setTargetValue(satTarget <= 1.0e-6f ? 0.0f : 1.0f);
     tapeDcBlockSmooth.setTargetValue(satTarget <= 1.0e-6f ? 0.0f : 1.0f);
+
+    // One-shot Tape Auto Gain: detect changes of the tape controls (raw knob
+    // values, not modulation) and (re)start a short measurement window. Input
+    // level changes alone never retrigger; the result is handed to the editor
+    // once and then held in the normal Output parameter.
+    const float rawDrive = readParam(apvts, "tapeDrive", 0.2f);
+    const float rawSat = readParam(apvts, "tapeSaturation", 0.25f);
+    const float rawBias = readParam(apvts, "tapeBias", 0.0f);
+    const float rawInGain = readParam(apvts, "tapeInGain", 0.0f);
+    const int rawSpeed = juce::jlimit(
+        0, 2, juce::roundToInt(readParam(apvts, "tapeSpeed", 0.0f)));
+    const bool controlsChanged =
+        rawDrive != tapeAutoPrevDrive || rawSat != tapeAutoPrevSat
+        || rawBias != tapeAutoPrevBias || rawInGain != tapeAutoPrevInGain
+        || rawSpeed != tapeAutoPrevSpeed || enabled != tapeAutoPrevEnabled;
+
+    if (tapeAutoGainActive && enabled
+        && (! tapeAutoGainWasActive || controlsChanged))
+    {
+        tapeAutoMeasuring = true;
+        tapeAutoSettleRemaining =
+            (int)std::lround(0.10 * currentSampleRate);
+        tapeAutoMeasureSamples = 0;
+        tapeAutoInPower = 0.0;
+        tapeAutoPreOutPower = 0.0;
+    }
+
+    if (! tapeAutoGainActive || ! enabled)
+    {
+        tapeAutoMeasuring = false;
+        tapeAutoSettleRemaining = 0;
+        tapeAutoMeasureSamples = 0;
+        tapeAutoInPower = 0.0;
+        tapeAutoPreOutPower = 0.0;
+    }
+
+    tapeAutoGainWasActive = tapeAutoGainActive;
+    tapeAutoPrevDrive = rawDrive;
+    tapeAutoPrevSat = rawSat;
+    tapeAutoPrevBias = rawBias;
+    tapeAutoPrevInGain = rawInGain;
+    tapeAutoPrevSpeed = rawSpeed;
+    tapeAutoPrevEnabled = enabled;
 
     const float wowDepthTarget =
         juce::jlimit(0.0f, 1.0f,
@@ -1215,10 +1202,17 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     for (auto& hyst : tapeHyst)
         hyst.cook(drive, sat, width);
 
+    // Normalize the model's small-signal gain to the 0.2 Drive reference so
+    // Drive changes only the saturation curve, not the output level.
+    constexpr double driveGainReference = 0.01 + 6.0 * 0.2;
+    const double driveGain =
+        driveGainReference / juce::jmax(1.0e-6, 0.01 + 6.0 * drive);
+
     // Makeup gain offsets the model's level loss, which depends on drive,
     // saturation and bias.
     const double makeup =
-        (1.0 + 0.6 * width) / juce::jmax(1.0e-6, tapeHyst[0].M_s);
+        (1.0 + 0.6 * width) / juce::jmax(1.0e-6, tapeHyst[0].M_s)
+        * driveGain;
 
     // Dry-path gain matching the model's small-signal gain plus makeup, so
     // the saturation bypass does not jump in level.
@@ -1430,22 +1424,38 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
                                  + tapeOutGainMod);
     const double outGain = juce::Decibels::decibelsToGain(outGainDb);
 
+    const bool measuring = tapeAutoGainActive && tapeAutoMeasuring;
+    int settleThisBlock = measuring ? tapeAutoSettleRemaining : 0;
+    int measureCount = 0;
+    double inPowerSum = 0.0;
+    double preOutPowerSum = 0.0;
+
     {
         const int toneChannels = juce::jmin(2, numChannels);
         double* tonePtr[2] { nullptr, nullptr };
+        const float* inPtr[2] { nullptr, nullptr };
 
         for (int ch = 0; ch < toneChannels; ++ch)
+        {
             tonePtr[ch] = tapeDoubleBuffer.getWritePointer(ch);
+            inPtr[ch] = tapeDryBuffer.getReadPointer(ch);
+        }
 
         for (int i = 0; i < numSamples; ++i)
         {
             const double toneAmount = (double)tapeToneSmooth.getNextValue();
             const double dcAmount = (double)tapeDcBlockSmooth.getNextValue();
 
+            const bool countThisSample = measuring && settleThisBlock <= 0;
+
+            if (measuring && settleThisBlock > 0)
+                --settleThisBlock;
+
             for (int ch = 0; ch < toneChannels; ++ch)
             {
                 const int procCh = juce::jmin(ch, 1);
                 double y = tonePtr[ch][i];
+                const double in = (double)inPtr[ch][i];
 
                 // 35 Hz one-pole high-pass after the hysteresis stage. It is
                 // only needed for the model's DC, so bypass it with the
@@ -1457,8 +1467,45 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
 
                 const double toned = tapeToneFilter[procCh].processSample(y);
                 y += (toned - y) * toneAmount;
+
+                if (countThisSample)
+                {
+                    inPowerSum += in * in;
+                    preOutPowerSum += y * y;
+                }
+
                 tonePtr[ch][i] = y * outGain;
             }
+
+            if (countThisSample)
+                ++measureCount;
+        }
+    }
+
+    if (measuring)
+    {
+        tapeAutoSettleRemaining = settleThisBlock;
+        tapeAutoMeasureSamples += measureCount;
+        tapeAutoInPower += inPowerSum;
+        tapeAutoPreOutPower += preOutPowerSum;
+
+        const int minSamples =
+            (int)std::lround(0.25 * currentSampleRate);
+        const double energyThreshold =
+            1.0e-7 * (double)juce::jmax(1, tapeAutoMeasureSamples);
+
+        if (tapeAutoSettleRemaining <= 0
+            && tapeAutoMeasureSamples >= minSamples
+            && tapeAutoInPower > energyThreshold
+            && tapeAutoPreOutPower > 1.0e-12)
+        {
+            const float targetDb = juce::jlimit(
+                -15.0f, 45.0f,
+                (float)(10.0 * std::log10(tapeAutoInPower
+                                           / tapeAutoPreOutPower)));
+            tapeAutoGainValue.store(targetDb, std::memory_order_relaxed);
+            tapeAutoGainValueReady.store(true, std::memory_order_release);
+            tapeAutoMeasuring = false;
         }
     }
 
@@ -1605,13 +1652,14 @@ void MasterFxChain::advanceTapeSilence(juce::AudioBuffer<float>& buffer,
     {
         // Fully faded out: keep the smoother in step and drop the stale state.
         tapeEnableSmooth.skip(numSamples);
+        tapeAutoMeasuring = false;
         tapeStageRunning = false;
         return;
     }
 
     // Block-level parameter targets, in processTape's order.
     const float driveTarget = juce::jlimit(
-        0.0f, 1.0f,
+        0.2f, 1.0f,
         readParam(apvts, "tapeDrive", 0.2f) + tapeDriveMod);
     const float satTarget = juce::jlimit(
         0.0f, 1.0f,

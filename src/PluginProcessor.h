@@ -478,24 +478,31 @@ public:
     // overlay); the main meter keeps using consumeOutputPeak().
     float peekOutputPeak() const { return outputPeak.load(std::memory_order_relaxed); }
 
-    // Runtime-only compressor solo monitoring (0 = full, 1 = Mid, 2 = Side).
-    void setCompressorSoloMode(int mode)
+    // Runtime-only Auto Gain assistants: the editor toggles them and polls the
+    // one-shot values to write them into the normal Makeup/Output parameters.
+    void setCompressorAutoGain(bool enabled)
     {
-        masterFx.setCompressorSoloMode(mode);
+        masterFx.setCompressorAutoGain(enabled);
     }
-    int getCompressorSoloMode() const
+    bool getCompressorAutoGain() const
     {
-        return masterFx.getCompressorSoloMode();
+        return masterFx.getCompressorAutoGain();
     }
-
-    // Runtime-only compressor mono fold-down monitoring.
-    void setCompressorMonoMonitoring(bool enabled)
+    bool consumeCompressorAutoGainValue(float& valueDb)
     {
-        masterFx.setCompressorMonoMonitoring(enabled);
+        return masterFx.consumeCompressorAutoGainValue(valueDb);
     }
-    bool getCompressorMonoMonitoring() const
+    void setTapeAutoGain(bool enabled)
     {
-        return masterFx.getCompressorMonoMonitoring();
+        masterFx.setTapeAutoGain(enabled);
+    }
+    bool getTapeAutoGain() const
+    {
+        return masterFx.getTapeAutoGain();
+    }
+    bool consumeTapeAutoGainValue(float& valueDb)
+    {
+        return masterFx.consumeTapeAutoGainValue(valueDb);
     }
 
     juce::UndoManager undoManager;

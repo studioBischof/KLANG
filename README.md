@@ -1,8 +1,8 @@
 # KLANG
 
-**Macro oscillator instrument** — Braids and Plaits DSP in one plugin,
-with Surge filter models and a master FX chain with early reflections IR, M/S
-compressor and tape saturation. Ships as **VST3** and as **CLAP** with
+**Macro oscillator instrument** - Braids and Plaits DSP in one plugin,
+with Surge filter models and a master FX chain with early reflections IR,
+stereo compressor and tape saturation. Ships as **VST3** and as **CLAP** with
 per-voice polyphonic modulation.
 
 
@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.6.3** - [`KLANG-1.6.3-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.3/KLANG-1.6.3-win64.zip)
+Latest release: **KLANG 1.6.4** - [`KLANG-1.6.4-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.4/KLANG-1.6.4-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -39,20 +39,20 @@ data is never overwritten.
   `Osc/Aux OSC`).
 - **Master FX chain:** convolution IR with five selectable early-reflection /
   room presets (Small Tiled, Small Wooden, Studio A, Studio B, Studio C;
-  pre-delay, low cut, mix), compressor with Stereo (linked detector) and M/S
-  modes (separate Mid/Side threshold, ratio, attack, release and makeup; knob
-  Link and Mono check), and a tape stage (drive, saturation, bias,
-  in/out gain, wow/flutter with
-  sync, IPS 15/30). Dedicated overlay, per-stage toggles in the title bar and
-  a master bypass.
+  pre-delay, low cut, mix `0-25 %`), a stereo-linked compressor (threshold,
+  ratio, attack, release, makeup and a runtime Auto Gain helper that writes
+  Makeup once for the current settings), and a tape stage (drive, saturation,
+  bias, in/out gain, wow/flutter with sync, IPS 15/30, gain-normalised Drive
+  and a runtime Tape Auto Gain helper). Dedicated overlay, per-stage toggles
+  in the title bar and a master bypass.
 - **Interactive tutorials:** tutorial presets open a floating, draggable and
   dockable Markdown window beside the synth (theme-aware SVG diagrams,
   click-to-enlarge images, clickable table of contents). The numbered
   **Tutorial** preset folder starts with `1 MasterFX Lab Mono` (Part 1 - Mono
   Master, Master FX Chain overview on a dry mono source) and
   `2 MasterFX Lab Stereo` (Part 2 - Stereo Master, an already-stereo Chords
-  sound where Early Reflections and the compressor together open a wide
-  room); Parts 3-5 cover Early Reflections, Compressor and Tape in detail.
+  sound where Early Reflections and the stereo compressor add depth, glue and
+  punch); Parts 3-5 cover Early Reflections, Compressor and Tape in detail.
   Tutorial presets are read-only (Save is disabled; Save As to a new preset
   detaches the tutorial link). Markdown tutorials and images live in
   `Documents/KLANG/Tutorials` and can be edited and reloaded with **Rescan

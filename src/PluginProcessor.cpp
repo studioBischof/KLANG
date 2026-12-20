@@ -2333,12 +2333,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::ParameterID{"irModel", 1}, "IR Model",
         klangir::presetNames(), klangir::defaultPresetIndex));
 
-    // IR. The mix is capped at 50 % wet so the useful range (against Bitwig's
-    // un-normalised IR the plugin already reaches ~30 % wet at value 12) gets
-    // the full knob travel. Defaults: 10 % mix, 15 ms pre-delay, 180 Hz low cut.
+    // IR. The mix is capped at 25 % wet: that is the full useful range in
+    // practice (above it the dry sound gets washed out), so the knob's whole
+    // travel gives finer control over the amount of room. Defaults: 10 % mix,
+    // 15 ms pre-delay, 53 Hz low cut.
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"irMix", 1}, "IR Mix",
-        juce::NormalisableRange<float>(0.0f, 50.0f, 0.5f), 10.0f));
+        juce::NormalisableRange<float>(0.0f, 25.0f, 0.5f), 10.0f));
 
     // IR wet-path shaping (pre-delay in ms, low cut in Hz).
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
@@ -2350,58 +2351,36 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"irLowCut", 1}, "IR Low Cut", irLowCutRange, 53.0f));
 
-    // Compressor (mid/side).
+    // Stereo compressor. The parameter IDs keep their historical "Mid"
+    // suffix so existing presets continue to load; the controls themselves
+    // are a normal stereo-linked compressor now (no Mid/Side mode).
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
-        juce::ParameterID{"compThrMid", 1}, "Comp Mid Threshold",
+        juce::ParameterID{"compThrMid", 1}, "Comp Threshold",
         juce::NormalisableRange<float>(-30.0f, 0.0f, 0.1f), -15.9f));
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
-        juce::ParameterID{"compRatioMid", 1}, "Comp Mid Ratio",
+        juce::ParameterID{"compRatioMid", 1}, "Comp Ratio",
         juce::NormalisableRange<float>(1.0f, 10.0f, 0.1f), 5.1f));
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
-        juce::ParameterID{"compAttackMid", 1}, "Comp Mid Attack",
+        juce::ParameterID{"compAttackMid", 1}, "Comp Attack",
         juce::NormalisableRange<float>(1.0f, 100.0f, 0.1f), 20.8f));
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
-        juce::ParameterID{"compReleaseMid", 1}, "Comp Mid Release",
+        juce::ParameterID{"compReleaseMid", 1}, "Comp Release",
         juce::NormalisableRange<float>(10.0f, 1000.0f, 1.0f), 601.0f));
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
-        juce::ParameterID{"compThrSide", 1}, "Comp Side Threshold",
-        juce::NormalisableRange<float>(-30.0f, 0.0f, 0.1f), -20.3f));
-
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
-        juce::ParameterID{"compRatioSide", 1}, "Comp Side Ratio",
-        juce::NormalisableRange<float>(1.0f, 10.0f, 0.1f), 3.0f));
-
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
-        juce::ParameterID{"compAttackSide", 1}, "Comp Side Attack",
-        juce::NormalisableRange<float>(1.0f, 100.0f, 0.1f), 15.8f));
-
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
-        juce::ParameterID{"compReleaseSide", 1}, "Comp Side Release",
-        juce::NormalisableRange<float>(10.0f, 1000.0f, 1.0f), 805.0f));
-
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
-        juce::ParameterID{"compMakeupMid", 1}, "Comp Mid Makeup",
+        juce::ParameterID{"compMakeupMid", 1}, "Comp Makeup",
         juce::NormalisableRange<float>(-12.0f, 24.0f, 0.1f), 1.1f));
 
-    layout.add(std::make_unique<polyparam::PolyFloatParameter>(
-        juce::ParameterID{"compMakeupSide", 1}, "Comp Side Makeup",
-        juce::NormalisableRange<float>(-12.0f, 24.0f, 0.1f), 0.0f));
-
-    // Compressor topology. Stereo = one linked detector and shared gain for
-    // the whole stereo signal (normal stereo compressor). M/S = independent
-    // Mid and Side dynamics, the creative width-processing mode.
-    layout.add(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{"compMode", 1}, "Comp Mode",
-        juce::StringArray{"Stereo", "M/S"}, 0));
+    // (Auto Gain is a runtime-only assistant that writes this Makeup value;
+    // it is not a stored parameter.)
 
     // Tape.
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"tapeDrive", 1}, "Tape Drive",
-        juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.5f));
+        juce::NormalisableRange<float>(0.2f, 1.0f, 0.01f), 0.5f));
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"tapeSaturation", 1}, "Tape Saturation",
@@ -2418,6 +2397,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"tapeOutGain", 1}, "Tape Output Gain",
         juce::NormalisableRange<float>(-15.0f, 45.0f, 0.5f), 15.0f));
+
+    // (Tape Auto Gain is a runtime-only assistant that writes this Output
+    // value; it is not a stored parameter.)
 
     // Wow/flutter modulation (0 = off).
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
@@ -9464,6 +9446,7 @@ void MacroSixAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
     apvts.state.setProperty("timbreOrder", 2, nullptr);
     apvts.state.setProperty("bipolarDefaultsFixed", 2, nullptr);
     apvts.state.setProperty("irMixOrder", 2, nullptr);
+    apvts.state.setProperty("tapeDriveGainComp", 1, nullptr);
 
     // Keep the stable model id next to the numeric shape value in host states
     // as well: after a model switch following a preset load, a stale modelId
@@ -9543,6 +9526,25 @@ juce::ValueTree MacroSixAudioProcessor::prepareState(const juce::ValueTree& stat
         }
     }
 
+    // Older presets may carry an IR Mix above the current 25 % ceiling (the
+    // parameter used to range to 50 %) or a Tape Drive below the new 0.2
+    // floor. Clamp those stored values so the state matches the new ranges.
+    for (int i = 0; i < merged.getNumChildren(); ++i)
+    {
+        auto child = merged.getChild(i);
+
+        if (! child.hasType("PARAM"))
+            continue;
+
+        const auto id = child.getProperty("id").toString();
+        const double value = (double) child.getProperty("value");
+
+        if (id == "irMix" && value > 25.0)
+            child.setProperty("value", 25.0, nullptr);
+        else if (id == "tapeDrive" && value < 0.2)
+            child.setProperty("value", 0.2, nullptr);
+    }
+
     for (auto* param : getParameters())
     {
         auto* withId = dynamic_cast<juce::AudioProcessorParameterWithID*>(param);
@@ -9555,14 +9557,8 @@ juce::ValueTree MacroSixAudioProcessor::prepareState(const juce::ValueTree& stat
                 juce::ValueTree child("PARAM");
                 child.setProperty("id", withId->paramID, nullptr);
 
-                // States and presets from before the Stereo/M-S switch were
-                // made with independent Mid/Side dynamics. Keep their sound
-                // by defaulting a missing compMode to M/S (1), while fresh
-                // states use the Stereo default from the parameter layout.
                 float defaultValue =
-                    withId->paramID == "compMode"
-                        ? 1.0f
-                        : ranged->convertFrom0to1(ranged->getDefaultValue());
+                    ranged->convertFrom0to1(ranged->getDefaultValue());
 
                 if (withId->paramID == "oscTrim")
                     defaultValue = modelcatalog::modelTrimDb(shapeIndex);
@@ -9573,6 +9569,47 @@ juce::ValueTree MacroSixAudioProcessor::prepareState(const juce::ValueTree& stat
         }
     }
 
+    // Tape Drive gain normalization (Drive now changes saturation only).
+    // Old states compensated Drive through the model's small-signal gain;
+    // shift their stored Output Gain once so the old sound stays
+    // level-matched. New states carry the marker and skip this.
+    if ((int) state.getProperty("tapeDriveGainComp", 0) == 0)
+    {
+        juce::ValueTree driveChild;
+        juce::ValueTree outChild;
+
+        for (int i = 0; i < merged.getNumChildren(); ++i)
+        {
+            auto child = merged.getChild(i);
+
+            if (! child.hasType("PARAM"))
+                continue;
+
+            const auto id = child.getProperty("id").toString();
+
+            if (id == "tapeDrive")
+                driveChild = child;
+            else if (id == "tapeOutGain")
+                outChild = child;
+        }
+
+        const double drive = juce::jlimit(
+            0.2, 1.0, (double) driveChild.getProperty("value", 0.5));
+        const double kOld = 0.01 + 6.0 * drive;
+        const double kRef = 0.01 + 6.0 * 0.2;
+
+        if (outChild.isValid() && kOld > 0.0)
+        {
+            const double outGain =
+                (double) outChild.getProperty("value", 15.0);
+            const double deltaDb = 20.0 * std::log10(kOld / kRef);
+            outChild.setProperty(
+                "value", juce::jlimit(-15.0, 45.0, outGain + deltaDb),
+                nullptr);
+        }
+    }
+
+    merged.setProperty("tapeDriveGainComp", 1, nullptr);
     return merged;
 }
 

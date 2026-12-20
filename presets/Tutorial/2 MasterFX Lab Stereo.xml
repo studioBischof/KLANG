@@ -7,8 +7,8 @@
             monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0" monitorScan1="30.0"
             monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="4.0" monitorGlow2="0.0"
             monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0" uiLastBraidsModel="1"
-            description="Part 2 - Stereo Master: Master FX Chain on an already-stereo synth sound (Plaits Chords, Unison 3, Pan Spread 0.36). Starts with ER, Compressor and Tape all off; add them one by one: ER alone is subtle, COMP alone is subtle, ER + COMP together let the Side compressor lift the room signal dramatically, and Tape adds distortion and saturation to complete the chain."
-            uiLastPlaitsModel="55">
+            description="Part 2 - Stereo Master: Master FX Chain on an already-stereo synth sound (Plaits Chords, Unison 3, Pan Spread 0.36). Starts with ER, Compressor and Tape all off; add them one by one: ER alone adds subtle depth, COMP alone adds density and punch, ER + COMP together glue the room to the sound, and Tape adds distortion and saturation to complete the chain."
+            uiLastPlaitsModel="55" tapeDriveGainComp="1">
   <PARAM id="shape" value="55.0" modelId="plaits/chords"/>
   <PARAM id="tuning" value="0.0"/>
   <PARAM id="timbre" value="-0.2979999780654907"/>
@@ -50,16 +50,11 @@
   <PARAM id="tapeEnabled" value="0.0"/>
   <PARAM id="irMix" value="8.5"/>
   <PARAM id="irModel" value="4.0"/>
-  <PARAM id="compThrMid" value="-23.20000076293945"/>
+  <PARAM id="compThrMid" value="-26.2"/>
   <PARAM id="compRatioMid" value="5.5"/>
   <PARAM id="compAttackMid" value="23.30000114440918"/>
   <PARAM id="compReleaseMid" value="164.0"/>
   <PARAM id="compMakeupMid" value="5.0"/>
-  <PARAM id="compThrSide" value="-18.39999961853027"/>
-  <PARAM id="compRatioSide" value="2.800000190734863"/>
-  <PARAM id="compAttackSide" value="1.0"/>
-  <PARAM id="compReleaseSide" value="258.0"/>
-  <PARAM id="compMakeupSide" value="10.80000114440918"/>
   <PARAM id="seqRate" value="2"/>
   <PARAM id="seqRange" value="5.0"/>
   <PARAM id="seqSync" value="1"/>
@@ -192,7 +187,7 @@
   <PARAM id="tapeSaturation" value="0.8899999856948853"/>
   <PARAM id="tapeBias" value="0.8700000047683716"/>
   <PARAM id="tapeInGain" value="0.0"/>
-  <PARAM id="tapeOutGain" value="-3.5"/>
+  <PARAM id="tapeOutGain" value="7.21"/>
   <PARAM id="wowDepth" value="0.0"/>
   <PARAM id="wowRate" value="1.0"/>
   <PARAM id="flutterDepth" value="1.0"/>

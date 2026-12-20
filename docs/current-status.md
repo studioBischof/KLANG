@@ -45,7 +45,7 @@ Performance-Optimierungen. Basis-Commit vor diesem Stand: `0219057`.
   - OSC-Modes: Index aller 47 Braids- und 58 Plaits-Modes mit Sprunglinks und
     je einem Eintrag **What / Effect / Use / Details**.
   - CLAP-Parameterreferenz, Filterklassen mit Klangcharakter, Master-FX-Kette
-    (IR, M/S-Compressor, Tape inkl. Einstellungen) und alle 79
+    (IR, Stereo-Kompressor, Tape inkl. Einstellungen) und alle 79
     Modulationsmatrix-Ziele.
   - Interne Sprunglinks sind Markdown-Überschriften-Anker (Obsidian-kompatibel,
     prozentkodiert, Slashes literal). Direkt vor jeder verlinkten Überschrift
