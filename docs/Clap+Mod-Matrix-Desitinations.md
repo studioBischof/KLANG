@@ -1247,7 +1247,8 @@ voice processing pass and applied to the master FX chain. <a id="tape/drive"></a
 >
 > **Use:** Compensating or animating the output level of driven tape passages.
 >
-> **Details:** Host parameter `Tape Output Gain`. <a id="tape/wow depth"></a>
+> **Details:** Host parameter `Tape Output Gain` (display `-30 … +30 dB`
+> around the `+15 dB` null). <a id="tape/wow depth"></a>
 
 ---
 

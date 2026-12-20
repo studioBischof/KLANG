@@ -51,7 +51,8 @@ sichtbar zupackt. Das erklärt den milden Eindruck sehr gut.
   Compression, Chew/Degrade). Deren Klangfärbung und Pegel-Gain-Staging fehlen
   in der KLANG-Tape-Stufe — es gibt nur Hysterese, Speed-Loss, 7-kHz-Shelf und
   Wow/Flutter.
-- **KLANGs Tape-Output-Default `+15 dB`** kann den Eindruck verwischen: Die
+- **KLANGs Tape-Output-Default `+15 dB`** (Regler-/Host-Anzeige `0 dB`)
+  kann den Eindruck verwischen: Die
   Stufe macht insgesamt lauter, und ohne Pegelabgleich klingt „mehr Output“
   nicht automatisch nach „mehr Sättigung“.
 - **Das Manual ist an einer Stelle irreführend:** Bei „Hot/compressed“ steht

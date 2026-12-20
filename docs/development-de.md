@@ -467,8 +467,9 @@ CLAP oder KLANGRender. Sie werden im User-Ordner `Documents/KLANG/` gepflegt.
   Hz, Default 53 Hz); Compressor Mid/Side mit Threshold (-30…0 dB), Ratio (1-10),
   Attack (1-100 ms), Release (10-1000 ms) und Makeup (-12…+24 dB);
   Tape Drive/Saturation/Bias (0-1), Tape In (-20…+20 dB), Tape Out
-  (-5…+35 dB), Wow/Flutter Depth/Rate, Wow Variance/Drift, Wow/Flutter Sync
-  und Tape Speed (Off/30 IPS/15 IPS)
+  (-15…+45 dB intern; Anzeige/Regler -30…+30 dB um den +15-dB-Nullpunkt),
+  Wow/Flutter Depth/Rate, Wow Variance/Drift, Wow/Flutter Sync und Tape
+  Speed (Off/30 IPS/15 IPS)
 - SEQ T: löst nur bei den Zielen Notes oder Pitch eigene Noten aus; die
   Step-Werte steuern die Pitch-Offsets (±24 Halbtöne bei Amount 100 %), die
   zuletzt gespielte Taste ist der Root (ohne Taste C4). Auf anderen Zielen

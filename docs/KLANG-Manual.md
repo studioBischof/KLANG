@@ -2811,11 +2811,6 @@ The master FX chain processes the complete voice mix in this order:
 
 **Amp Volume → Early Reflections IR → Compressor (Stereo / M/S) → Tape → Master Volume**
 
-The overlay's top row starts with the same **<** / **>** **UNDO** / **REDO**
-buttons as the title bar, followed by Amp Volume, the ER/COMP/TAPE chain,
-Master Volume and the level meter, so changes made in the overlay can be
-undone and redone directly there.
-
 The **Master FX** switch bypasses the chain; each stage also has its own
 switch (`ER`, `COMP`, `TAPE`). The output meter reads the final post-master
 level. Factory presets include the chain with the master switch on (only
@@ -2828,7 +2823,10 @@ In the title bar, the switch left of **ER / COMP / TAPE** toggles the whole
 chain (**Master FX**), and each word toggles its own stage (early reflections,
 compressor, tape). Clicking **FX:** opens the **MASTER FX CHAIN** overlay with
 the same switches and every knob of the chain; the overlay switches mirror
-the title-bar ones.
+the title-bar ones. The overlay's top row starts with the same **<** / **>**
+**UNDO** / **REDO** buttons as the title bar, followed by Amp Volume, the
+ER/COMP/TAPE chain, Master Volume and the level meter, so changes made in the
+overlay can be undone and redone directly there.
 
 While the Master FX switch is off, the whole chain is dimmed and nothing is
 processed. A stage that is switched off is skipped entirely (the IR stage is
@@ -3034,10 +3032,11 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > but loss/wow/flutter/output gain still apply. `Bias` sets the hysteresis
 > loop width: `0` (default) is clean/minimal hysteresis, `0.5` is a moderate
 > tape character, and `1` is the widest loop with the most hysteresis
-> coloration (quality loss). `Tape Input Gain` feeds the stage; `Tape Output Gain` (default
-> `+15 dB`; knob/host display relative to that null, `-30 … +30 dB`)
-> compensates the hysteresis model's level loss and is part of the sound
-> design. `Tape Speed` (`Off`, `30 IPS`, `15 IPS`) switches the loss
+> coloration (quality loss). `Tape Input Gain` (`-20 … +20 dB`, default
+> `0 dB`) feeds the stage; `Tape Output Gain` compensates the hysteresis
+> model's level loss and is part of the sound design. Its knob and host
+> display show `-30 … +30 dB` around the `+15 dB` null (default `0 dB` on the
+> display, `+15 dB` internally). `Tape Speed` (`Off`, `30 IPS`, `15 IPS`) switches the loss
 > filter/head-bump and brightness shelf: `Off` bypasses speed colouration,
 > `15 IPS` is darker/more vintage, `30 IPS` brighter and more extended.
 >
@@ -3054,8 +3053,8 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 >
 > **Details / settings to try:**
 > - **Light tape colour (defaults):** Drive `0.5`, Saturation `0.25`, Bias
->   `0` (clean default), In `0 dB`, Out around `+15 dB`, speed `Off` for no
->   loss colour.
+>   `0` (clean default), In `0 dB`, Out at `0 dB` on the knob/host display
+>   (the `+15 dB` internal null), speed `Off` for no loss colour.
 > - **Hot/compressed:** Drive `0.7–0.9`, Saturation `0.1–0.2`, Input `+3 dB`,
 >   trim Output to match.
 > - **Dark old tape:** Saturation `0.6–0.8`, Bias `0.62`, Speed `15 IPS` (or
@@ -4377,7 +4376,8 @@ voice processing pass and applied to the master FX chain. <a id="tape/drive"></a
 >
 > **Use:** Compensating or animating the output level of driven tape passages.
 >
-> **Details:** Host parameter `Tape Output Gain`. <a id="tape/wow depth"></a>
+> **Details:** Host parameter `Tape Output Gain` (display `-30 … +30 dB`
+> around the `+15 dB` null). <a id="tape/wow depth"></a>
 
 ---
 
