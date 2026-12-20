@@ -65,7 +65,7 @@ if (KLANG_SANITIZE_ADDRESS OR KLANG_SANITIZE_UNDEFINED)
     endif()
 
     if (_klang_san_flags)
-        if (MSVC)
+        if (MSVC AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
             foreach(_san IN LISTS _klang_san_flags)
                 # MSVC: /fsanitize=address is a cl.exe option and injects the
                 # ASan runtime dependency; link.exe does not understand it.
@@ -77,6 +77,7 @@ if (KLANG_SANITIZE_ADDRESS OR KLANG_SANITIZE_UNDEFINED)
                 add_link_options(/DEBUG)
             endif()
         else()
+            # Clang/clang-cl/GCC: -fsanitize=... (address and/or undefined).
             string(REPLACE ";" "," _klang_san_csv "${_klang_san_flags}")
             add_compile_options(-fsanitize=${_klang_san_csv} -fno-omit-frame-pointer)
             add_link_options(-fsanitize=${_klang_san_csv})
