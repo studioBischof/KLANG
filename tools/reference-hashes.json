@@ -1,0 +1,120 @@
+{
+  "seed": 12345,
+  "cases": [
+    {
+      "name": "default_render",
+      "args": [],
+      "cwd": "temp",
+      "output": "klang_render.wav",
+      "sha256": "2704b74eb6e0838c2bc64d0da2cee1d13a30112b66d629fde4ae8dd40be966ab"
+    },
+    {
+      "name": "init_mono",
+      "args": [
+        "--preset-render",
+        "presets/Init.xml",
+        "{out}",
+        "60",
+        "1"
+      ],
+      "sha256": "17a23414d0b6832f8f298aba40f1e65130152330a8ba3718209ae6999587b539"
+    },
+    {
+      "name": "init_chord",
+      "args": [
+        "--preset-render",
+        "presets/Init.xml",
+        "{out}",
+        "60",
+        "3"
+      ],
+      "sha256": "10ffc534969b8f8c826701b744a1d910c912c3ad8a88c4d9bead911b2ce63617"
+    },
+    {
+      "name": "feenstaub",
+      "args": [
+        "--preset-render",
+        "presets/Plaits/Feenstaub.xml",
+        "{out}",
+        "60",
+        "1"
+      ],
+      "sha256": "c7ebbaabcd91e87f2f460cde5c8f9d49bbde098cab58f0dc4d08787d50f2d6be"
+    },
+    {
+      "name": "rings",
+      "args": [
+        "--preset-render",
+        "presets/Braids/Rings.xml",
+        "{out}",
+        "60",
+        "1"
+      ],
+      "sha256": "25a8a66fff604579d548b4894390a312619c700aa47e5caa935a6173b9a5d5e1"
+    },
+    {
+      "name": "feierabend_poly",
+      "args": [
+        "--preset-render",
+        "presets/Braids/Feierabend Poly.xml",
+        "{out}",
+        "60",
+        "1"
+      ],
+      "sha256": "aaeea75ccfad2b81eb0eee280dfd8cdd0f1e74dc4c0c042ba66c9295ab04f004"
+    },
+    {
+      "name": "masterfx_mono",
+      "args": [
+        "--preset-render",
+        "presets/Tutorial/1 MasterFX Lab Mono.xml",
+        "{out}",
+        "60",
+        "1"
+      ],
+      "sha256": "fdd7b16cf31f6d3405e31ac34b4f048288f3c2daaf7da7e7b816f305535689e4"
+    },
+    {
+      "name": "masterfx_stereo",
+      "args": [
+        "--preset-render",
+        "presets/Tutorial/2 MasterFX Lab Stereo.xml",
+        "{out}",
+        "60",
+        "1"
+      ],
+      "sha256": "9bb8ae6103200eb44f869e47343e6ecc579b25ea6ce4c6ff9f3d42ee17d1ea05"
+    },
+    {
+      "name": "lfo_check",
+      "args": [
+        "--lfo-check",
+        "presets/Braids/Feierabend Poly.xml",
+        "512",
+        "2.0",
+        "{out}",
+        "60"
+      ],
+      "sha256": "aaeea75ccfad2b81eb0eee280dfd8cdd0f1e74dc4c0c042ba66c9295ab04f004"
+    },
+    {
+      "name": "idle_default",
+      "args": [
+        "--idle-render",
+        "{out}"
+      ],
+      "sha256": "cc29b03a25b0bebeca4f88baf0542678e1eee4d05df975796e4599c5b06bc17a"
+    },
+    {
+      "name": "idle_no_bypass",
+      "args": [
+        "--idle-render",
+        "{out}"
+      ],
+      "env": {
+        "KLANG_NO_IDLE_BYPASS": "1"
+      },
+      "sha256": "cc29b03a25b0bebeca4f88baf0542678e1eee4d05df975796e4599c5b06bc17a"
+    }
+  ]
+}
