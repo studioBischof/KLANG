@@ -100,6 +100,9 @@ inline constexpr int curveVerticalTrim = 14;
 // higher under the title so the free space above and below the faders is halved.
 inline constexpr int vSliderRowTopTrimV05 = 6;
 inline constexpr int vSliderRowExtraV05  = 12;
+// Extra row height for the AMP knob row so the Amp Volume ring has clearance
+// while its knob keeps the standard 44 px diameter.
+inline constexpr int knobRingRowExtraV05 = 8;
 inline constexpr int vSliderChoiceGapV05 = 2;
 // V05 Dark sequencer: taller step faders; the step light and sync/range/rate
 // controls move down with them.

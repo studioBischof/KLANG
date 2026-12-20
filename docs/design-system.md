@@ -1092,8 +1092,12 @@ Merkmale festgehalten (Doku-Regel §15).
   (`drawRotarySlider` in `KlangLookAndFeel.h`). `polyZeroValue` dimmt den
   Pointer am Neutralwert (z. B. Amp Volume 0 dB; noiseTilt voll offen = 1.0 →
   Pointer ganz rechts grau; Filter zugedreht → hell). Farben aus
-  `knobPointer`/`knobPointerDim`/`indicatorInk` der Palette. Header-Mix-Knob
-  kompakt (siehe §16.2).
+  `knobPointer`/`knobPointerDim`/`indicatorInk` der Palette. Äußerer Volume-/
+  Saturations-Ring mit Abstand `knob::outerRingGap = 3 px` zum Recess
+  (`Ringradius = Kreisradius + outerRingMax + outerRingGap`). Standard-Regler
+  bleiben bei 44 px Durchmesser (`klangStandardRotaryDiameter`); die
+  AMP-Knob-Zeile erhält dafür 8 px Zusatzhöhe (`knobRingRowExtraV05`), damit
+  der Volume-Ring Platz hat. Header-Mix-Knob kompakt (siehe §16.2).
 - **Zentrierte (bipolare) Slider:** durchgehende Mittellinie in der Farbe der
   kleinen Tick-Striche (`tickScale`, in Paper `#D4D0C7`); die mittleren
   Tick-Striche entfallen dort.

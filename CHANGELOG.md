@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- **Volume outer ring:** the saturation ring around the Amp Volume knob sits
+  farther from the knob (`knob::outerRingGap = 3 px`) instead of hugging its
+  edge. The AMP knob row gets 8 px extra height (`knobRingRowExtraV05`) so
+  the ring has clearance while the Volume knob keeps the same 44 px diameter
+  as Vel > Amp and LFO1 > Amp.
+
 ## 1.6.3 - 2026-12-19
 
 ### Fixes

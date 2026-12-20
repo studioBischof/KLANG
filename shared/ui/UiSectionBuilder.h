@@ -136,6 +136,13 @@ public:
 
             const bool v05FaderRow =
                 editorUsesNewTheme() && node.type == "vSliderRow";
+            bool ringRow = false;
+
+            if (editorUsesNewTheme() && node.type == "knobRow")
+                for (const auto& parameter : node.parameters)
+                    if (parameter == "ampVolume")
+                        ringRow = true;
+
             const int nodeTop =
                 y - (v05FaderRow ? designtokens::vSliderRowTopTrimV05 : 0);
             const int nodeHeight =
@@ -143,7 +150,7 @@ public:
                 + (v05FaderRow
                        ? designtokens::vSliderRowExtraV05
                              + designtokens::vSliderRowTopTrimV05
-                       : 0);
+                       : (ringRow ? designtokens::knobRingRowExtraV05 : 0));
 
             if (i < nodeBounds.size())
                 nodeBounds[i] = { x, nodeTop, width, nodeHeight };

@@ -249,6 +249,9 @@ inline constexpr float minMiniPx          = 24.0f;
 // material.knob — matte cylinder body, 1px outer bevel, minimal top bevel.
 inline constexpr float outerRingMin    = 1.5f;
 inline constexpr float outerRingMax    = 2.0f;
+// Clearance between the knob recess edge and the outer volume/saturation
+// ring, so the ring sits visibly outside the knob instead of hugging it.
+inline constexpr float outerRingGap    = 3.0f;
 inline constexpr float pointerThickness = 1.5f;
 inline constexpr float pointerReach    = 0.45f; // rim to ~45% radius
 // Header FX-chain mix knob: outer recess keeps the same 4 px top/bottom gap

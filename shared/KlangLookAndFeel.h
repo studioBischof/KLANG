@@ -765,12 +765,18 @@ public:
             ? 8.0f
             : (compactRotary
                    ? knob::outerRingMax + knob::headerMixBarGap
-                   : (knob::outerRingMax + 1.0f + (hasSatRing ? 1.5f : 0.0f)));
+                   : (knob::outerRingMax + 1.0f
+                      + (hasSatRing ? knob::outerRingGap + 1.0f : 0.0f)));
         const float available = juce::jmin(bounds.getWidth(), bounds.getHeight())
                                 - 2.0f * padding;
         // Never exceed the component bounds: recess + contact shadow stay
         // fully visible even on small knobs (no forced minimum overshoot).
-        const float diameter = juce::jmax(1.0f, available);
+        const float standardDiameter =
+            (float) slider.getProperties()["klangStandardRotaryDiameter"];
+        float diameter = juce::jmax(1.0f, available);
+
+        if (standardDiameter > 0.0f)
+            diameter = juce::jmin(diameter, standardDiameter);
         if (diameter <= 0.0f)
             return;
 
@@ -826,7 +832,8 @@ public:
             if (sweep > 0.001f)
             {
                 const float ringRadius = circle.getWidth() * 0.5f
-                                         + knob::outerRingMax + 1.5f;
+                                         + knob::outerRingMax
+                                         + knob::outerRingGap;
                 constexpr int segments = 48;
                 const auto ink = activePalette().indicatorInk;
 
@@ -874,7 +881,8 @@ public:
                     const float arcStart = angleAt(tStart);
                     const float arcEnd = angleAt(tEnd);
                     const float ringRadius = circle.getWidth() * 0.5f
-                                             + knob::outerRingMax + 1.5f;
+                                             + knob::outerRingMax
+                                             + knob::outerRingGap;
                     const auto ringInk = activePalette().indicatorInk;
                     const auto ringFade = ringInk.withAlpha(0.0f);
 

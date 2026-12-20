@@ -248,6 +248,9 @@ public:
             slider.setRotaryParameters(juce::MathConstants<float>::pi * 1.2f,
                                        juce::MathConstants<float>::pi * 2.8f,
                                        true);
+            // Standard rotary diameter; rows with extra ring clearance keep the
+            // same knob size as ordinary knob rows.
+            slider.getProperties().set("klangStandardRotaryDiameter", 44.0f);
         }
         else
         {
