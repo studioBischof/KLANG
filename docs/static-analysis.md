@@ -31,7 +31,10 @@ Alle laufen in eigenen Build-Verzeichnissen; der Release-Build bleibt unberuehrt
 - Aufruf: `pwsh tools/run-static-analysis.ps1 -Mode asan` konfiguriert
   `build-asan`, baut `KLANGRender` und fuehrt `--unit-tests`,
   `--validate-content` und `--check-audio-safety quick` aus; Logs unter
-  `build-asan/asan-build.log` und `build-asan/asan-run.log`.
+  `build-asan/asan-build.log` und `build-asan/asan-run.log`. Das Skript sucht
+  die MSVC-ASan-Runtime (`clang_rt.asan_dynamic-x86_64.dll`) im
+  Visual-Studio-Tools-Verzeichnis und legt sie fuer die Smoke-Checks in den
+  `PATH`. Verifiziert: Build und Smoke-Checks laufen mit ASan gruen.
 - Fuer einen vollstaendigen Sanitizer-Lauf kann anschliessend
   `build-asan/KLANGRender_artefacts/Release/KLANGRender.exe --check-audio-safety`
   bzw. `pwsh tools/run-checks.ps1 -SkipBuild -BuildDir build-asan -SkipBench`

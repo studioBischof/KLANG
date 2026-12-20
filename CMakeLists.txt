@@ -67,9 +67,15 @@ if (KLANG_SANITIZE_ADDRESS OR KLANG_SANITIZE_UNDEFINED)
     if (_klang_san_flags)
         if (MSVC)
             foreach(_san IN LISTS _klang_san_flags)
+                # MSVC: /fsanitize=address is a cl.exe option and injects the
+                # ASan runtime dependency; link.exe does not understand it.
                 add_compile_options(/fsanitize=${_san})
-                add_link_options(/fsanitize=${_san})
             endforeach()
+
+            if (KLANG_SANITIZE_ADDRESS)
+                # Better ASan stack traces in Release (LNK4302 hint).
+                add_link_options(/DEBUG)
+            endif()
         else()
             string(REPLACE ";" "," _klang_san_csv "${_klang_san_flags}")
             add_compile_options(-fsanitize=${_klang_san_csv} -fno-omit-frame-pointer)

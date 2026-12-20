@@ -127,6 +127,22 @@ function Invoke-MsvcAnalyze {
     }
 }
 
+function Find-AsanRuntimeDir {
+    $roots = @()
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (Test-Path $vswhere) {
+        $inst = & $vswhere -latest -products * -property installationPath 2>$null
+        if ($inst) { $roots += (Join-Path $inst 'VC\Tools\MSVC') }
+    }
+    $roots += 'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC'
+    foreach ($root in $roots) {
+        if (-not (Test-Path $root)) { continue }
+        $dll = Get-ChildItem $root -Recurse -Filter 'clang_rt.asan_dynamic-x86_64.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($dll) { return $dll.Directory.FullName }
+    }
+    return $null
+}
+
 function Invoke-Asan {
     if (-not $cmake) {
         Write-Host 'static-analysis[asan]: SKIP - cmake not found'
@@ -172,14 +188,30 @@ function Invoke-Asan {
     )
     $runOutput = @()
     $runFailed = $false
-    foreach ($argsList in $checks) {
-        $name = $argsList -join ' '
-        $out = & $exe @argsList 2>&1
-        $c = $LASTEXITCODE
-        $runOutput += "[$name] exit=$c"
-        $runOutput += $out
-        if ($c -ne 0) { $runFailed = $true }
+
+    # MSVC ASan binaries import clang_rt.asan_dynamic-x86_64.dll from the
+    # Visual Studio tools directory; add it to PATH for the smoke checks.
+    $asanDir = Find-AsanRuntimeDir
+    $prevPath = $env:PATH
+    if ($asanDir) {
+        $env:PATH = "$asanDir;$env:PATH"
+    } else {
+        Write-Host 'static-analysis[asan]: WARN - ASan runtime DLL directory not found; relying on PATH'
     }
+
+    try {
+        foreach ($argsList in $checks) {
+            $name = $argsList -join ' '
+            $out = & $exe @argsList 2>&1
+            $c = $LASTEXITCODE
+            $runOutput += "[$name] exit=$c"
+            $runOutput += $out
+            if ($c -ne 0) { $runFailed = $true }
+        }
+    } finally {
+        $env:PATH = $prevPath
+    }
+
     $runOutput | Set-Content -Path $runLog -Encoding utf8
     Write-Host "static-analysis[asan]: smoke checks $(if($runFailed){'FAILED'}else{'OK'}) (log=$runLog)"
     if ($runFailed) { $script:failed = $true }
