@@ -17,6 +17,10 @@
 #include "../UiFont.h"
 #include "UiInteraction.h"
 
+#ifndef KLANG_THEME_CUSTOMIZATION
+ #define KLANG_THEME_CUSTOMIZATION 0
+#endif
+
 namespace polyui
 {
 using namespace polytheme;
@@ -2651,7 +2655,6 @@ struct GuiSettingsTexts
     juce::String valueLabels { "VALUE LABELS" };
     juce::String hint        { "Values still appear while holding shift or the right mouse button." };
     juce::String paper       { "Paper" };
-    juce::String terminal    { "Terminal" };
     juce::String video       { "Video" };
     juce::String dark        { "Dark" };
     juce::String monitor     { "CRT MONITOR (GPU)" };
@@ -2697,7 +2700,6 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("valueLabels", t.valueLabels);
     root->setProperty("hint", t.hint);
     root->setProperty("paper", t.paper);
-    root->setProperty("terminal", t.terminal);
     root->setProperty("video", t.video);
     root->setProperty("dark", t.dark);
     root->setProperty("monitor", t.monitor);
@@ -2770,7 +2772,6 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("valueLabels", texts.valueLabels);
         take("hint", texts.hint);
         take("paper", texts.paper);
-        take("terminal", texts.terminal);
         take("video", texts.video);
         take("dark", texts.dark);
         take("monitor", texts.monitor);
@@ -3871,11 +3872,10 @@ if (editorUsesNewTheme()) {
             panel.addAndMakeVisible(button);
         };
 
-        // Order: Dark (default), Paper, Terminal. The experimental video
-        // theme stays last when compiled in.
+        // Order: Dark (default), Paper. The experimental video theme stays
+        // last when compiled in.
         setup(darkButton, texts.dark);
         setup(paperButton, texts.paper);
-        setup(terminalButton, texts.terminal);
 #if KLANG_VIDEO_THEME
         setup(videoButton, texts.video);
 #endif
@@ -3999,11 +3999,6 @@ if (editorUsesNewTheme()) {
             hideHighlightPicker();
             if (onThemeSelected) onThemeSelected(polytheme::themePaper);
         };
-        terminalButton.onClick = [this]
-        {
-            hideHighlightPicker();
-            if (onThemeSelected) onThemeSelected(polytheme::themeTerminal);
-        };
 #if KLANG_VIDEO_THEME
         videoButton.onClick = [this]
         {
@@ -4014,6 +4009,42 @@ if (editorUsesNewTheme()) {
         hideButton.onClick = [this] { if (onNumbersModeSelected) onNumbersModeSelected(0); };
         dragButton.onClick = [this] { if (onNumbersModeSelected) onNumbersModeSelected(1); };
         closeButton.onClick = [this] { if (onClose) onClose(); };
+
+#if ! KLANG_THEME_CUSTOMIZATION
+        // Theme customization is an internal build option: hide the style
+        // columns, highlight picker and load/save/reset row by default.
+        for (auto* component :
+             { static_cast<juce::Component*>(&textStyleCaption),
+               static_cast<juce::Component*>(&highlightCaption),
+               static_cast<juce::Component*>(&highlightButton),
+               static_cast<juce::Component*>(&brightnessCaption),
+               static_cast<juce::Component*>(&brightnessSlider),
+               static_cast<juce::Component*>(&tintCaption),
+               static_cast<juce::Component*>(&tintSlider),
+               static_cast<juce::Component*>(&textSaturationCaption),
+               static_cast<juce::Component*>(&textSaturationSlider),
+               static_cast<juce::Component*>(&backdropCaption),
+               static_cast<juce::Component*>(&backdropBrightnessCaption),
+               static_cast<juce::Component*>(&backdropBrightnessSlider),
+               static_cast<juce::Component*>(&backdropTintCaption),
+               static_cast<juce::Component*>(&backdropTintSlider),
+               static_cast<juce::Component*>(&backdropSaturationCaption),
+               static_cast<juce::Component*>(&backdropSaturationSlider),
+               static_cast<juce::Component*>(&monitorCaption),
+               static_cast<juce::Component*>(&monitorToggle),
+               static_cast<juce::Component*>(&curveCaption),
+               static_cast<juce::Component*>(&curveSlider),
+               static_cast<juce::Component*>(&scanCaption),
+               static_cast<juce::Component*>(&scanSlider),
+               static_cast<juce::Component*>(&glowCaption),
+               static_cast<juce::Component*>(&glowSlider),
+               static_cast<juce::Component*>(&styleHintLabel),
+               static_cast<juce::Component*>(&loadThemeButton),
+               static_cast<juce::Component*>(&saveThemeButton),
+               static_cast<juce::Component*>(&resetStyleButton),
+               static_cast<juce::Component*>(&highlightPicker) })
+            component->setVisible(false);
+#endif
     }
 
     std::function<void(int)> onThemeSelected;
@@ -4178,8 +4209,6 @@ if (editorUsesNewTheme()) {
                                   juce::dontSendNotification);
         paperButton.setToggleState(themeIndex == polytheme::themePaper,
                                    juce::dontSendNotification);
-        terminalButton.setToggleState(themeIndex == polytheme::themeTerminal,
-                                       juce::dontSendNotification);
 #if KLANG_VIDEO_THEME
         videoButton.setToggleState(themeIndex == polytheme::themeVideo,
                                     juce::dontSendNotification);
@@ -4249,8 +4278,15 @@ if (editorUsesNewTheme()) {
                 ? 14 + 6 + creditRows * creditLineHeight
                       + (creditRows > 0 ? (creditRows - 1) * creditLineGap : 0)
                 : 0;
+#if KLANG_THEME_CUSTOMIZATION
+        constexpr float baseHeight = 550.0f;
+        constexpr float creditsBase = 558.0f;
+#else
+        constexpr float baseHeight = 348.0f;
+        constexpr float creditsBase = 356.0f;
+#endif
         const float virtHeight =
-            creditsVisible ? (float)(558 + creditsHeight) : 550.0f;
+            creditsVisible ? (float)(creditsBase + creditsHeight) : baseHeight;
 
         // Same scale factor as the main page (1220 x 696), so the overlay
         // grows and shrinks exactly with the editor content.
@@ -4277,9 +4313,9 @@ if (editorUsesNewTheme()) {
         auto themeRow = body.removeFromTop(30);
         constexpr int gap = 10;
 #if KLANG_VIDEO_THEME
-        const int themeWidth = (themeRow.getWidth() - gap * 3) / 4;
-#else
         const int themeWidth = (themeRow.getWidth() - gap * 2) / 3;
+#else
+        const int themeWidth = (themeRow.getWidth() - gap) / 2;
 #endif
         auto placeTheme = [&](juce::TextButton& button, bool last)
         {
@@ -4294,14 +4330,14 @@ if (editorUsesNewTheme()) {
             }
         };
         placeTheme(darkButton, false);
-        placeTheme(paperButton, false);
 #if KLANG_VIDEO_THEME
-        placeTheme(terminalButton, false);
+        placeTheme(paperButton, false);
         placeTheme(videoButton, true);
 #else
-        placeTheme(terminalButton, true);
+        placeTheme(paperButton, true);
 #endif
 
+#if KLANG_THEME_CUSTOMIZATION
         body.removeFromTop(14);
 
         // Title row is 30 px high so the MONITOR button can use the standard
@@ -4410,6 +4446,9 @@ if (editorUsesNewTheme()) {
         styleHintLabel.setBounds(styleHintRow);
 
         body.removeFromTop(10);
+#else
+        body.removeFromTop(18);
+#endif
         numbersCaption.setBounds(body.removeFromTop(14));
         body.removeFromTop(8);
 
@@ -4747,7 +4786,6 @@ private:
     GuiSettingsButton monitorToggle;
     GuiSettingsButton darkButton;
     GuiSettingsButton paperButton;
-    GuiSettingsButton terminalButton;
 #if KLANG_VIDEO_THEME
     GuiSettingsButton videoButton;
 #endif

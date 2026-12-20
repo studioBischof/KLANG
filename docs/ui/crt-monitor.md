@@ -20,9 +20,8 @@ Preset-Overlays.
 | `SCANLINES` | Tiefe der horizontalen Scanlines (0–100 %). |
 | `GLOW` | Bloom um helle Pixel (0–50 %). |
 
-**Startwerte pro Theme:** Dark `0 / 20 / 15`, Terminal `0 / 30 / 25`,
-Inverse `0 / 12 / 18` (jeweils `CURVATURE / SCANLINES /
-GLOW`). Die drei Regler gelten **pro Theme**; der MONITOR-Schalter ist global
+**Startwerte pro Theme:** Dark `0 / 20 / 15`, Paper `0 / 20 / 15`
+(jeweils `CURVATURE / SCANLINES / GLOW`). Die drei Regler gelten **pro Theme**; der MONITOR-Schalter ist global
 (Standard an, Label fest `On`).
 Gespeichert wird in `<Dokumente>/KLANG/ui/gui-state.json` (`monitorOn`,
 `monitorCurve<N>`, `monitorScan<N>`, `monitorGlow<N>`), nicht im Preset.

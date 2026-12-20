@@ -7,6 +7,11 @@ project(KLANG VERSION 1.6.3 LANGUAGES C CXX)
 # tools/pack-theme-video.ps1.
 option(KLANG_VIDEO_THEME "Build the experimental video background theme" OFF)
 
+# Optional theme customization UI in GUI OPTIONS (style columns, highlight
+# picker, load/save/reset theme). Internal option, off by default like the
+# video background theme.
+option(KLANG_THEME_CUSTOMIZATION "Show theme style controls and theme file actions in GUI OPTIONS" OFF)
+
 # Optional custom UI font (JetBrains Mono). Off by default; when OFF the UI is
 # pixel-identical to the previous default font. See docs/font-option.md.
 option(KLANG_CUSTOM_FONT "Use a custom UI font (JetBrains Mono)" OFF)
@@ -247,6 +252,7 @@ target_compile_definitions(KLANG PRIVATE
     KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
     KLANG_NEW_THEME=$<BOOL:${KLANG_NEW_THEME}>
     KLANG_CRT_GPU=$<BOOL:${KLANG_CRT_GPU}>
+    KLANG_THEME_CUSTOMIZATION=$<BOOL:${KLANG_THEME_CUSTOMIZATION}>
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
@@ -354,6 +360,7 @@ target_compile_definitions(KLANGRender PRIVATE
     KLANG_VIDEO_THEME=$<BOOL:${KLANG_VIDEO_THEME}>
     KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
     KLANG_NEW_THEME=$<BOOL:${KLANG_NEW_THEME}>
+    KLANG_THEME_CUSTOMIZATION=$<BOOL:${KLANG_THEME_CUSTOMIZATION}>
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_REPORT_APP_USAGE=0

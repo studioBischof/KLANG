@@ -4,6 +4,18 @@
 
 ### Fixes
 
+- **Terminal theme removed:** only **Dark** and **Warm Paper** remain selectable
+  in the theme toggle; Terminal palette/defaults and its factory theme XMLs
+  (plus stale Inverse presets) were removed. Saved Terminal selections fall
+  back to Dark; optional Video moves from slot 3 to 2 (gui-state schema 8,
+  including old theme-default XML cleanup).
+- **Theme customization is now an internal build option:** the three theme
+  style columns (TEXT + LINES + FILLS, BACKGROUND, CRT MONITOR), highlight
+  picker and Load/Save/Reset Theme row are hidden in standard builds and
+  enabled with `-DKLANG_THEME_CUSTOMIZATION=ON`, like `-DKLANG_VIDEO_THEME=ON`.
+  GUI OPTIONS keeps the Dark/Paper theme toggle, VALUE LABELS and USER FOLDER.
+- **Landing page:** screenshot caption now has a Dark/Paper toggle switching
+  between the two themed screenshots; copy reflects the two themes.
 - **Master Volume slider ticks:** the middle ticks stay visible because
   only the tick directly under the full-height marker line is omitted; the
   0 dB line on Master Volume sits right of centre.

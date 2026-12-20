@@ -232,6 +232,11 @@
   }
 
   .shot figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
     padding: 12px 4px 2px;
     font-size: 0.74rem;
     letter-spacing: 0.06em;
@@ -239,6 +244,34 @@
     text-align: center;
     text-transform: uppercase;
   }
+
+  .theme-switch {
+    display: inline-flex;
+    overflow: hidden;
+    background: var(--control);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+  }
+
+  .theme-switch-btn {
+    appearance: none;
+    border: 0;
+    margin: 0;
+    padding: 4px 10px;
+    background: transparent;
+    color: var(--label);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .theme-switch-btn + .theme-switch-btn { border-left: 1px solid var(--line); }
+  .theme-switch-btn:hover { color: var(--text); }
+  .theme-switch-btn.is-active { background: var(--text); color: var(--bg); font-weight: 600; }
+  .theme-switch-btn:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
 
   /* ---------- Sections ---------- */
   section { padding: 70px 0 0; }
@@ -487,13 +520,19 @@
   </section>
 
   <figure class="shot wrap">
-    <img src="screenshot-dark.png?v=3d4708f2" width="1524" height="868" alt="KLANG synthesizer interface in the default dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
-    <figcaption>KLANG v1.6.3 - Dark theme</figcaption>
+    <img src="screenshot-dark.png?v=b002aa6" width="1524" height="868" alt="KLANG synthesizer interface in the Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
+    <figcaption>
+      <span>KLANG v1.6.3 - <span id="shot-theme-name">Dark theme</span></span>
+      <span class="theme-switch" role="group" aria-label="Screenshot theme">
+        <button type="button" class="theme-switch-btn is-active" data-theme="dark" aria-pressed="true">Dark</button>
+        <button type="button" class="theme-switch-btn" data-theme="paper" aria-pressed="false">Paper</button>
+      </span>
+    </figcaption>
   </figure>
 
   <section class="wrap" id="features">
     <h2>Features</h2>
-    <p class="section-intro">Everything in one panel: oscillators, filters, modulation and master effects, with a two-column preset browser and themeable CRT monitor.</p>
+    <p class="section-intro">Everything in one panel: oscillators, filters, modulation and master effects, with a two-column preset browser and the Dark and Warm Paper themes.</p>
     <div class="features">
       <article class="card">
         <span class="num">01 / OSCILLATORS</span>
@@ -522,8 +561,8 @@
       </article>
       <article class="card">
         <span class="num">06 / THEMES</span>
-        <h3>Themes &amp; CRT monitor</h3>
-        <p>Dark and Warm Paper themes inspired by classic Japanese hi-fi aesthetics, plus the lo-fi retro Terminal theme. Any theme can be paired with the CRT monitor effect.</p>
+        <h3>Dark &amp; Warm Paper themes</h3>
+        <p>Two themes inspired by classic Japanese hi-fi aesthetics. Switch between Dark and Warm Paper right in the screenshot above, or via the theme toggle in the plugin settings.</p>
       </article>
     </div>
   </section>
@@ -579,6 +618,44 @@
     <a href="https://github.com/studioBischof/KLANG/blob/main/LICENSE">License</a>
   </nav>
 </footer>
+
+<script>
+(() => {
+  const img = document.querySelector('.shot img');
+  const label = document.getElementById('shot-theme-name');
+  const buttons = Array.from(document.querySelectorAll('.theme-switch-btn'));
+  if (!img || buttons.length === 0) return;
+
+  const themes = {
+    dark: {
+      src: 'screenshot-dark.png?v=b002aa6',
+      label: 'Dark theme',
+      alt: 'KLANG synthesizer interface in the Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
+    },
+    paper: {
+      src: 'screenshot-light.png?v=b002aa6',
+      label: 'Paper theme',
+      alt: 'KLANG synthesizer interface in the Warm Paper theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
+    }
+  };
+
+  function selectTheme(theme) {
+    const next = themes[theme] || themes.dark;
+    img.src = next.src;
+    img.alt = next.alt;
+    if (label) label.textContent = next.label;
+    buttons.forEach(button => {
+      const active = button.dataset.theme === theme;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  buttons.forEach(button => {
+    button.addEventListener('click', () => selectTheme(button.dataset.theme));
+  });
+})();
+</script>
 
 </body>
 </html>

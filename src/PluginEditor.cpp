@@ -27,7 +27,6 @@ juce::String themeSlotName(int index)
     {
     case polytheme::themeDark:     return "Dark";
     case polytheme::themePaper:    return "Paper";
-    case polytheme::themeTerminal: return "Terminal";
     case polytheme::themeVideo:    return "Video";
     default:                       return "Dark";
     }
@@ -5898,9 +5897,10 @@ void MacroSixEditor::loadGuiState()
 
     if (version < 4)
     {
-        // Version 4 introduced the Paper theme as slot 1 and moved the old
-        // themes down (Terminal 1 -> 2); Atari and Inverse were removed by
-        // later schemas. Remap the active theme and every per-theme value.
+        // Version 4 introduced the Paper theme as slot 1; Terminal, Atari and
+        // Inverse were removed by later schemas, leaving only the optional
+        // Video theme (old slot 4 -> new slot 2). Remap the active theme and
+        // every per-theme value.
         static const char* styleNames[] = {
             "highlightColor", "highlightFollowTextStyle", "textBrightness",
             "textSaturation", "textTint", "backdropColor",
@@ -5923,8 +5923,12 @@ void MacroSixEditor::loadGuiState()
                 state.removeProperty(juce::String(name) + juce::String(slot),
                                      nullptr);
 
-        // Old slot -> new slot. Old 2 (Atari) and old 3 (Inverse) are dropped.
-        const int slotMap[5] = { 0, 2, -1, -1, 3 };
+        // Old slot -> new slot. Old 1 (Terminal), old 2 (Atari) and old 3
+        // (Inverse) are dropped; Video only survives when compiled in.
+        const int videoSlot =
+            polytheme::themeCount() > polytheme::themeVideo ? polytheme::themeVideo
+                                                            : -1;
+        const int slotMap[5] = { 0, -1, -1, -1, videoSlot };
         const bool dropLegacyDarkStyle = version < 3;
 
         for (int oldSlot = 0; oldSlot < 5; ++oldSlot)
@@ -5968,10 +5972,8 @@ void MacroSixEditor::loadGuiState()
             const int oldTheme = (int) oldThemeValue;
             int newTheme = 0;
 
-            if (oldTheme == 1)
-                newTheme = polytheme::themeTerminal;
-            else if (oldTheme == 4
-                     && polytheme::themeCount() > polytheme::themeVideo)
+            if (oldTheme == 4
+                && polytheme::themeCount() > polytheme::themeVideo)
                 newTheme = polytheme::themeVideo;
 
             state.setProperty("theme", newTheme, nullptr);
@@ -5979,23 +5981,18 @@ void MacroSixEditor::loadGuiState()
 
         apply("numbersMode");
 
-        // Schema 5 moves the CRT monitor ON/OFF switch from one global flag
-        // to per-theme state. The old global value belongs to the classic
-        // Terminal theme; the other themes start with their own default.
-        if (const auto oldMonitor = obj->getProperty("monitorOn");
-            ! oldMonitor.isVoid())
-            state.setProperty(
-                "monitorOn" + juce::String(polytheme::themeTerminal),
-                oldMonitor, nullptr);
+        // The old global CRT monitor flag belonged to the classic Terminal
+        // theme, which no longer exists; the remaining themes start with their
+        // own defaults.
 
-        // Move the legacy per-slot default XML files to their new slot
-        // numbers: old 1 (Terminal) -> 2, old 4 (Video) -> 3; old 2 (Atari)
-        // and old 3 (Inverse) are dropped. Paper starts fresh.
+        // Move the legacy per-slot default XML files: only old Video (slot 4)
+        // survives as the optional new slot 2; old Terminal/Atari/Inverse
+        // defaults (1.xml, 2.xml, 3.xml) are dropped. Paper starts fresh.
         auto defaultsDir = uiSectionFile("theme-defaults");
 
         if (defaultsDir.isDirectory())
         {
-            for (const char* obsolete : { "3.xml", "2.xml" })
+            for (const char* obsolete : { "1.xml", "2.xml", "3.xml" })
             {
                 const auto file = defaultsDir.getChildFile(obsolete);
 
@@ -6003,15 +6000,10 @@ void MacroSixEditor::loadGuiState()
                     file.deleteFile();
             }
 
-            const auto oldOne = defaultsDir.getChildFile("1.xml");
-
-            if (oldOne.existsAsFile())
-                oldOne.moveFileTo(defaultsDir.getChildFile("2.xml"));
-
             const auto oldFour = defaultsDir.getChildFile("4.xml");
 
             if (oldFour.existsAsFile())
-                oldFour.moveFileTo(defaultsDir.getChildFile("3.xml"));
+                oldFour.moveFileTo(defaultsDir.getChildFile("2.xml"));
         }
 
         return;
@@ -6019,15 +6011,6 @@ void MacroSixEditor::loadGuiState()
 
     apply("theme");
     apply("numbersMode");
-
-    if (version < 5)
-    {
-        if (const auto oldMonitor = obj->getProperty("monitorOn");
-            ! oldMonitor.isVoid())
-            processor.apvts.state.setProperty(
-                "monitorOn" + juce::String(polytheme::themeTerminal),
-                oldMonitor, nullptr);
-    }
 
     for (int i = 0; i < polytheme::themeCount(); ++i)
     {
@@ -6120,12 +6103,72 @@ void MacroSixEditor::loadGuiState()
             }
         }
     }
+
+    if (version < 8)
+    {
+        // Schema 8 removes the Terminal theme: old slot 2 is dropped and the
+        // optional Video slot moves from 3 to 2. An active Terminal choice
+        // falls back to Dark; an active Video choice follows the new slot (or
+        // Dark when the video theme is not compiled in).
+        static const char* names[] = {
+            "highlightColor", "highlightFollowTextStyle", "textBrightness",
+            "textSaturation", "textTint", "backdropColor",
+            "backdropBrightness", "backdropSaturation", "backdropTint",
+            "monitorOn", "monitorCurve", "monitorScan", "monitorGlow"
+        };
+        auto& state = processor.apvts.state;
+
+        for (const char* name : names)
+        {
+            const auto base = juce::String(name);
+            state.removeProperty(base + "2", nullptr);
+            state.removeProperty(base + "3", nullptr);
+
+            const auto oldVideo = obj->getProperty(base + "3");
+
+            if (! oldVideo.isVoid())
+                state.setProperty(base + "2", oldVideo, nullptr);
+        }
+
+        const int oldTheme = (int) state.getProperty("theme", 0);
+
+        if (oldTheme == 2)
+            state.setProperty("theme", 0, nullptr);
+        else if (oldTheme == 3)
+            state.setProperty(
+                "theme",
+                polytheme::themeCount() > polytheme::themeVideo
+                    ? polytheme::themeVideo : 0,
+                nullptr);
+
+        auto defaultsDir = uiSectionFile("theme-defaults");
+
+        if (defaultsDir.isDirectory())
+        {
+            const auto oldTerminal = defaultsDir.getChildFile("2.xml");
+
+            if (oldTerminal.existsAsFile())
+                oldTerminal.deleteFile();
+
+            const auto oldVideo = defaultsDir.getChildFile("3.xml");
+
+            if (oldVideo.existsAsFile())
+            {
+                const auto dest = defaultsDir.getChildFile("2.xml");
+
+                if (dest.existsAsFile())
+                    dest.deleteFile();
+
+                oldVideo.moveFileTo(dest);
+            }
+        }
+    }
 }
 
 void MacroSixEditor::saveGuiState()
 {
     auto* root = new juce::DynamicObject();
-    root->setProperty("version", 7);
+    root->setProperty("version", 8);
     root->setProperty("theme", currentTheme);
     root->setProperty("numbersMode", numbersMode);
 

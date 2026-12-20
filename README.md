@@ -95,20 +95,20 @@ data is never overwritten.
   Explorer** and **Delete** (with confirmation, into the system trash).
   **Save As** selects the target folder above the name and can create new
   folders; **Open Folder** in Settings opens the user folder `Documents/KLANG`.
-- Themes: **Dark** (default, "Matte Hardware / Sony Esprit"), **Paper**
-  (Warm Paper colour variant with the same design rules) and **Terminal**;
-  experimental **Video** when built with `-DKLANG_VIDEO_THEME=ON`.
-  Per-theme highlight/background colours via an HSB picker (including a
-  **FOLLOW TEXT STYLING** switch); **Load Theme / Save Theme** exchange
-  `KLANGTheme` XML files and **Reset Theme** restores the loaded theme.
-  The bundled factory themes in `themes/*.xml` are embedded and installed
-  into `Documents/KLANG/Themes` when that folder is empty.
+- Themes: **Dark** (default, "Matte Hardware / Sony Esprit") and **Paper**
+  (Warm Paper colour variant with the same design rules). The optional
+  experimental **Video** background and theme customization UI (style
+  columns, highlight picker, Load/Save/Reset Theme) are internal build
+  options (`-DKLANG_VIDEO_THEME=ON`, `-DKLANG_THEME_CUSTOMIZATION=ON`), both
+  off by default. The bundled factory themes in `themes/*.xml` are embedded
+  and installed into `Documents/KLANG/Themes` when that folder is empty.
 
 ## Options
 
 | Option | Default | Description |
 |---|---|---|
-| `KLANG_VIDEO_THEME` | `OFF` | Experimental video background theme (optional fifth theme). See `docs/video-theme.md`. |
+| `KLANG_VIDEO_THEME` | `OFF` | Experimental video background theme (optional third theme). See `docs/video-theme.md`. |
+| `KLANG_THEME_CUSTOMIZATION` | `OFF` | Show the internal theme style columns, highlight picker and theme load/save/reset in GUI OPTIONS. |
 | `KLANG_CUSTOM_FONT` | `OFF` | Use JetBrains Mono for all UI text. See `docs/font-option.md`. |
 | `KLANG_CRT_GPU` | `ON` | GPU CRT monitor post-process; OFF falls back to the CPU effect. |
 | `KLANG_AVX2` | `OFF` | Build Release with `/arch:AVX2` (requires an AVX2-capable CPU). |

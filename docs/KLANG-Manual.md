@@ -36,161 +36,46 @@ Each reference entry follows the same structure:
 
 ## Theme and Appearance
 
-Open **GUI OPTIONS** from the title bar (the small `•••` button, or click the
-**KLANG** title to cycle themes) to change the look of the editor.
+Open **GUI OPTIONS** from the title bar (the small gear button, or click the
+**KLANG** title to cycle themes) to change the look of the editor. KLANG has
+two themes: **Dark** (default) and **Warm Paper**.
 
 ### Storage and Preset Independence
 
 Theme and appearance are **user-global GUI settings**, not part of the sound
 preset:
 
-- All theme slots (`Dark`, `Paper`, `Terminal`, and optionally `Video`) keep
-  their own independent settings in
+- **Dark** and **Paper** keep their own independent settings in
   `Documents/KLANG/ui/gui-state.json` (per-theme keys such as
   `highlightColor0`, `textTint0`, `backdropColor0`, `monitorOn0`,
-  `monitorCurve0`, …). The CRT monitor switch is therefore independent per
-  theme too.
+  `monitorCurve0`, ...).
 - Presets store the sound only. When saving a preset, all per-theme style keys
   (`highlightColor*`, `highlightFollowTextStyle*`, `textBrightness*`,
   `textSaturation*`, `textTint*`, `backdropColor*`, `backdropBrightness*`,
   `backdropSaturation*`, `backdropTint*`, `monitorOn*`, `monitorCurve*`,
-  `monitorScan*`, `monitorGlow*`) and the active `theme` key are stripped. Loading a preset
-  ignores/removes any style keys an older preset file may contain, and the
-  current theme and appearance stay unchanged.
+  `monitorScan*`, `monitorGlow*`) and the active `theme` key are stripped.
+  Loading a preset ignores/removes any style keys an older preset file may
+  contain, and the current theme and appearance stay unchanged.
 - When the DAW restores a project state, the global GUI style from
   `gui-state.json` wins as well, so the look does not jump between projects
   just because a preset was saved with a different theme.
-- **Load Theme / Save Theme** exchange one slot as a standalone
-  `KLANGTheme` XML file in `Documents/KLANG/Themes`; that XML is independent
-  of the sound preset too. A theme loaded into a slot is also remembered as
-  that slot's reset default in `Documents/KLANG/ui/theme-defaults/`, so
-  **Reset Theme** returns to the loaded theme; a slot without a loaded theme
-  resets to its built-in factory default.
 
 ### Settings Sections at a Glance
 
-- **THEME** - Select the active theme slot (`Dark` (default), `Paper`
-  (Warm Paper), `Terminal`, optionally `Video`). Each slot has its own colour
-  and monitor settings. `Dark` and `Paper` share the current look; `Terminal`
-  keeps its classic theme.
-- **TEXT + LINES + FILLS** - **HIGHLIGHT** colour picker (RGB/HEX/HSB) for
-  captions, active controls, meters and the KLANG title, plus **HUE /
-  BRIGHTNESS / SATURATION** for normal/dim text, outlines and control/panel
-  fills. **FOLLOW TEXT STYLING** (in the Highlight picker) couples the
-  highlight to that text styling.
-- **BACKGROUND** - Direct HSB editing of the page background through
-  **HUE / BRIGHTNESS / SATURATION** (no colour picker).
-- **CRT MONITOR (GPU)** - CRT look for the whole page, stored **per theme**:
-  **On** switch (always labelled **On**), **CURVATURE**, **SCANLINES** and
-  **GLOW**.
-- **Load / Save / Reset Theme** - Load a theme XML into the selected slot (it
-  becomes the slot's saved default), save the selected slot as
-  `<SlotName>.xml` in `Documents/KLANG/Themes`, or restore the slot's saved
-  default (loaded theme, else built-in factory default).
+- **THEME** - Switch between the **Dark** (default) and **Paper** (Warm Paper)
+  themes. Each theme keeps its own independent colour and monitor settings.
 - **VALUE LABELS** - Switch value popups between **Hidden** and **While Dragging**.
 - **USER FOLDER** - **Rescan Folder** refreshes presets, tooltip texts,
-  tutorials and UI/theme style from `Documents/KLANG`; **Open Folder** opens
+  tutorials and UI/theme state from `Documents/KLANG`; **Open Folder** opens
   the user folder `Documents/KLANG` (Presets, Tutorials, Themes, ui).
 - **Footer** - Version, project link, open-source credits and **Close** for
   the overlay.
 
-### Theme Slots
-
-The **THEME** row selects the active theme slot. Each slot keeps its own
-independent colour and CRT monitor settings (switch, curve, scanlines, glow).
-**Load Theme / Save Theme / Reset Theme** below the sliders act on the
-currently selected slot:
-
-- **Load Theme** opens the OS file dialog in `Documents/KLANG/Themes` and
-  loads a `KLANGTheme` XML file into the selected slot. The loaded theme also
-  becomes that slot's **saved default** (stored under
-  `Documents/KLANG/ui/theme-defaults/`).
-- **Save Theme** writes the selected slot as `<SlotName>.xml`
-  (highlight colour, follow switch, text style, background colour, CRT
-  monitor on/off, curve/scan/glow) into `Documents/KLANG/Themes`; it does not
-  change the slot's reset default.
-- **Reset Theme** restores the selected slot to its saved default: if a theme
-  XML was loaded into that slot, the loaded theme is restored; otherwise the
-  built-in factory default is restored.
-
-### TEXT + LINES + FILLS
-
-This section styles the typography, outlines, fills and the highlight colour:
-
-- **HIGHLIGHT** is the base colour for captions, active controls, meters, the
-  **KLANG** title and other accent elements. Click the swatch/hex field to open
-  the colour picker with **R/G/B** (`0-255`), **HEX** (`#RRGGBB`) and HSB
-  sliders **HUE** (`0-360°`), **BRIGHTNESS** (`0-100%`) and **SATURATION**
-  (`0-100%`). The picker remembers the last hue when a colour becomes black or
-  grey.
-- **FOLLOW TEXT STYLING** (inside the Highlight Color picker, under
-  SATURATION; default on) decides whether the highlight colour follows the
-  text styling below. On: the highlight runs through the same
-  HUE/BRIGHTNESS/SATURATION transform as text, lines and fills. Off: the
-  picked highlight colour is used exactly as selected.
-- **HUE** (`Off` or `0-360°`) changes the colour hue of normal text, dim
-  text, outlines and the fills of buttons, knobs and panels. `Off` keeps the
-  palette's own hues. When a hue is active, **SATURATION** (`0-100%`) sets the
-  saturation of those recoloured elements (`0%` neutral grey).
-- **BRIGHTNESS** (`40-160%`) scales the brightness of text, lines and fills
-  relative to the palette value, so you can dim or lift the whole UI without
-  changing the background.
-- The **KLANG** title uses the highlight colour, while the subtitle and normal
-  labels follow the text styling.
-
-### BACKGROUND
-
-The page background is edited directly in HSB with **HUE / BRIGHTNESS /
-SATURATION** (there is no separate colour picker):
-
-- **HUE** (`0-360°`) chooses the background hue.
-- **BRIGHTNESS** (`-100` to `+100%`) sets the absolute background value
-  (`-100%` black, `0%` half brightness, `+100%` white).
-- **SATURATION** (`0-100%`) sets the background saturation (`0%` neutral
-  grey).
-
-The resulting colour is stored per theme as the backdrop colour and is used
-for the flat page background (and in the Video theme for the page around the
-clip).
-
-### CRT MONITOR (GPU)
-
-The optional CRT look applies to the whole editor page, overlays included.
-The **On** button switches the CRT monitor on or off **for the currently
-selected theme only** (its state is shown by the toggle styling; the label
-always reads **On**). **CURVATURE** (`0-15%`), **SCANLINES** (`0-100%`) and
-**GLOW** (`0-50%`) are stored per theme as well and are greyed out while the
-CRT monitor is off for that theme. Enabling it in Terminal therefore does not
-change Dark, Paper or Terminal.
-
-### Other Overlay Options
-
-**VALUE LABELS** switches between **Hidden** and **While Dragging** value
-popups for the knobs and sliders. **USER FOLDER** provides **Rescan Folder**
-and **Open Folder** for the user folder `Documents/KLANG` (which holds
-`Presets`, `Tutorials`, `Themes` and `ui`). Rescan Folder reloads
-`Documents/KLANG/Tooltips.json`, the UI/theme state from `ui/`, refreshes the
-preset list, reloads the currently selected preset if its XML file changed and
-refreshes a visible tutorial from `Documents/KLANG/Tutorials` (text and
-images), so live-data edits do not need a plugin rebuild. Open Folder opens
-the `Documents/KLANG` folder itself in the file manager.
-
-### Dropdowns and Hover Feedback
-
-All list dropdowns (presets, filter type, oscillator model, mod-matrix
-source/destination, IR and the other choice menus) open as theme-coloured
-lists inside the editor, with scrolling, keyboard navigation and the CRT look
-applied. Right-click context menus (such as in the preset browser) are native
-popups that keep the square editor style.
-
-In the Dark and Paper themes the currently selected entry is marked by a
-white vertical bar flush with the left edge of the menu. The marker is added
-next to the normal row layout and does not indent or shift the entry text; all
-rows keep the same text alignment.
-
-Clickable controls (buttons, toggles, dropdowns, the scope) show a pointing
-hand cursor on hover; knobs and sliders keep the drag cursor and do not
-brighten. An open dropdown keeps its row hover highlight. <a id="presets and the preset browser"></a>
+Custom theme styling (colour and CRT controls), theme load/save/reset and
+theme XML exchange are internal build options (like the optional video
+background); they are not shown in standard builds. Theme state files in
+`Documents/KLANG/Themes` and `Documents/KLANG/ui/theme-defaults/` are kept
+when present.
 
 ## Presets and the Preset Browser
 
@@ -221,7 +106,7 @@ parameter edits and preset switches. Loading a preset is one undoable step:
 description and tutorial link, and **Redo** switches forward again. Loading a
 DAW project state still starts a fresh history.
 
-Clicking directly on the **KLANG** title or subtitle switches the theme;
+Clicking directly on the **KLANG** title or subtitle switches between Dark and Paper;
 double-clicking the empty title-bar space to the right of the text toggles
 the fullscreen/maximized editor size.
 

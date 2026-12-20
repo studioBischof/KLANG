@@ -420,15 +420,14 @@ inline juce::Colour setBackdropValue(juce::Colour colour, float value)
 }
 
 // Selectable themes, in display order. The experimental video theme is an
-// optional fourth entry compiled in only when KLANG_VIDEO_THEME is enabled.
+// optional third entry compiled in only when KLANG_VIDEO_THEME is enabled.
 inline constexpr int themeDark = 0;
 inline constexpr int themePaper = 1;
-inline constexpr int themeTerminal = 2;
-inline constexpr int themeVideo = 3;
+inline constexpr int themeVideo = 2;
 
 inline int themeCount()
 {
-    return KLANG_VIDEO_THEME ? 4 : 3;
+    return KLANG_VIDEO_THEME ? 3 : 2;
 }
 
 inline int clampTheme(int index)
@@ -436,13 +435,12 @@ inline int clampTheme(int index)
     return juce::jlimit(0, themeCount() - 1, index);
 }
 
-// Maps a selectable legacy theme to the look-and-feel branch it paints with:
-// dark/V05 0, inverse-style 1 (Terminal, Video).
+// Maps the optional legacy video theme to the look-and-feel branch it paints
+// with: dark/V05 0, inverse-style 1 (Video).
 inline int stylingThemeIndex(int index)
 {
     switch (index)
     {
-    case themeTerminal:
     case themeVideo:    return 1;
     default:            return 0;
     }
@@ -461,10 +459,9 @@ inline Palette paletteFor(int index)
                  klangtheme::paper::labelGray,
                  klangtheme::paper::primaryWhite,
                  klangtheme::paper::hairline };
-    case themeTerminal:
     case themeVideo:
-        // Terminal / optional Video: dark ground with light strokes. The
-        // shared palette differs only in each theme's default styling.
+        // Optional experimental Video: inverse palette with dark ground and
+        // light strokes.
         return { juce::Colour(0xff2a2a2a), juce::Colour(0xff151515),
                  juce::Colour(0xff3a3a3a), juce::Colour(0xfff7f7f7),
                  juce::Colour(0xffa8a8a8), juce::Colour(0xfffdfdfd),
@@ -530,9 +527,6 @@ inline ThemeStyleDefaults themeStyleDefaults(int index)
         // Warm Paper: slots carry the final Paper colours; neutral styling.
         return { 100.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
                  0.0, 20.0, 15.0, true, false };
-    case themeTerminal:
-        return { 141.0, 100.0, 170.0, -84.0, 25.0, 89.0,
-                 0.0, 30.0, 25.0, true, true };
     default:
         // Optional experimental video theme keeps the old inverse styling.
         return { 100.0, 0.0, 69.0, -76.0, 35.0, -1.0,
