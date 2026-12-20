@@ -528,11 +528,6 @@ ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
   Atari, Schema v8 verwirft Terminal und verschiebt Video 3 → 2 samt
   `theme-defaults`-Dateien (`1.xml`/`2.xml`/`3.xml` entfallen, `4.xml` →
   `2.xml`).
-  Schema v6 setzt den gespeicherten Paper-Highlight-Default von `#211F1C` auf
-  `#6D6962` um, solange er dem alten Factory-Wert entspricht. Schema v7
-  entfernt Atari: Slot 3 (Atari) wird verworfen, das optionale Video-Theme
-  rückt von Slot 4 auf 3, aktive Atari-Auswahl fällt auf Dark zurück; alte
-  `theme-defaults/3.xml` (Atari) wird gelöscht, `4.xml` (Video) rückt auf 3.
 - **`settings.json` Schema 22** (`guiSettingsSchemaVersion` in
   `shared/ui/PolyWidgets.h`): ältere Dateien werden beim Start migriert.
 - **Atari entfernt:** weder Theme-Slot noch Palette/Default; alte
@@ -1013,7 +1008,7 @@ Merkmale festgehalten (Doku-Regel §15).
   `KLANG_VIDEO_THEME`); bei ON erscheinen die drei Spalten und Aktionen wie
   zuvor. `applyEditorPalette()`/`resetColours()` bleiben unverändert aktiv.
 - **Persistenz:** `gui-state.json` Schema v8 und `settings.json` Schema 22 mit
-  den Migrationen aus §8.5. Das CRT-Monitor-Schalter (`monitorOn0…4`) ist pro
+  den Migrationen aus §8.5. Das CRT-Monitor-Schalter (`monitorOn0.2`) ist pro
   Theme gespeichert.
 
 ### 16.2 Header
@@ -1124,6 +1119,14 @@ Merkmale festgehalten (Doku-Regel §15).
   LFO-Zeile („Mono LFO" / „Synced" / „Free") nutzt die einheitliche maximale
   Schrifthöhe `buttonMaxLfoRow = 13`, 28-px-Boxen in gleichmäßigem 200-px-Raster;
   „Mono LFO" behält das Leerzeichen.
+- **GUI OPTIONS:** Der Dark/Paper-Toggle ist ein zusammenhängender
+  Segmented-Control (keine Lücke zwischen den Zellen, außen abgerundet,
+  Trennlinie/Bevel wie bei VALUE LABELS). Toggle und Buttons werden **nicht**
+  über die volle Panelbreite gezogen, sondern inhaltsbreit berechnet und
+  linksbündig gesetzt: Theme-Toggle `max(Labelbreite + 40, 104)` pro Zelle,
+  VALUE LABELS `Labelbreite + 28`, USER FOLDER `max(Labelbreite + 40, 120)`.
+  Das Overlay ist im Standard kompakt (`348 px`, mit Credits `356 px +
+  Credits-Höhe`) und wird nach jedem Theme-Wechsel neu layoutet.
 - **Dropdowns:** Well (`controlWell`), Hairline, Chevron rechts. Die
   LFO-Shape-Dropdowns (LFO1/LFO2/LFO3) haben zusätzlich rechts `<`/`>`-Step-Buttons
   (wie OSC-Modell/Filter/IR) zum zyklischen Durchschalten; alle Step-Paare
@@ -1142,13 +1145,16 @@ Merkmale festgehalten (Doku-Regel §15).
   Ringpuffer für den Audio-/Message-Thread-Zugriff; Free-Poly zeichnet auch
   ohne gehaltene Note weiter, und das Zeitfenster folgt der effektiven
   (modulierten) LFO-Rate.
-- **Preset-/Modell-Browser:** weiße Markierungsleiste links (Farbe
+- **Preset-/Modell-Browser:** weiße Markierungs-Kapsel links (Farbe
   `indicatorInk`), bündig an der linken Menükante, nur am aktuell ausgewählten
   Preset (`isCurrentEntry`), nicht bei Hover und nicht am ausgewählten Ordner;
-  im V05 kein Haken. Der markierte Eintrag behält dieselbe Texteinrückung wie
-  alle anderen Zeilen (kein zusätzlicher Indent). Panel als abgerundete Karte,
-  Sektionsüberschriften weiß mit Tracking und Hairline-Unterstreichung;
-  Beschreibungen `labelGray`.
+  im V05 kein Haken. Kapsel zeilenabgeleitet: 4 px breit, 2 px Radius, 2 px
+  Einzug oben/unten (22 px bei 26-px-Zeilen, 40 px bei 44-px-Modellzeilen). Der
+  markierte Eintrag behält dieselbe Texteinrückung wie alle anderen Zeilen
+  (kein zusätzlicher Indent). OSC-Modellzeilen sind 44 px hoch mit zwei
+  20-px-Zeilenboxen (Name + Beschreibung, 2 px Rand oben/unten) und kompaktem
+  Abstand. Panel als abgerundete Karte, Sektionsüberschriften weiß mit
+  Tracking und Hairline-Unterstreichung; Beschreibungen `labelGray`.
 - **Erklär-Tooltips:** V05-Karte im Well/Hairline-Stil, Titel + Beschreibung,
   2-px-Naht, keine Sprechblase, Breite folgt dem Text, absolute Kappe; immer
   aktiv (§14.6). Code umgesetzt (`ExplanationTooltip.h`, `BrowserPopup.h`).
