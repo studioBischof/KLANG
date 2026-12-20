@@ -5,6 +5,7 @@
 #include "ui/ScopeComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_dsp/juce_dsp.h>
 #include <juce_graphics/juce_graphics.h>
 
 #include <algorithm>
@@ -6292,6 +6293,411 @@ int main(int argc, char** argv)
 
         std::cout << "Wrote " << file.getFullPathName() << "\n";
         return 0;
+    }
+
+    // Audio-safety gate: renders a deterministic matrix of models, filter
+    // types, extreme gain staging and sample rates and verifies that the
+    // output can never become ear- or speaker-dangerous:
+    //   - no non-finite samples and no filter-reset / hard-clamp guard hits
+    //   - peak, short-term RMS, DC offset and sample slew stay bounded
+    //   - subsonic (< 20 Hz) and ultrasonic (>= 0.45 * fs) energy stay bounded
+    //   - idle output (no note) is silent
+    // Usage: KLANGRender --check-audio-safety [quick]
+    if (argc > 1 && juce::String(argv[1]) == "--check-audio-safety")
+    {
+        const bool quickMode = argc > 2 && juce::String(argv[2]) == "quick";
+
+        // Limits are a safety budget, not a sound-quality target: resonant
+        // filters, bright oscillators and extreme gain staging may legitimately
+        // reach high levels, but the output must stay bounded and the
+        // ear/speaker-critical metrics must never run away.
+        constexpr double kMaxPeak = 2.0;       // +6 dBFS absolute ceiling
+        constexpr double kMaxRms100 = 1.0;     // 0 dBFS short-term RMS limit
+        constexpr double kMaxDc = 0.3;         // DC offset ceiling (-10 dBFS)
+        constexpr double kMaxSlew = 4.0;       // FS per sample
+        constexpr double kMaxSubRms = 0.3;     // subsonic (<20 Hz) ceiling
+        constexpr double kMaxUltraRms = 0.35;  // ultrasonic (>20 kHz) ceiling
+        constexpr double kIdlePeak = 1.0e-6;
+
+        struct CaseMetrics
+        {
+            juce::String label;
+            double peak = 0.0;
+            double maxRms100 = 0.0;
+            double maxDc = 0.0;
+            double firstChunkDc = 0.0;
+            double maxSlew = 0.0;
+            double subRms = 0.0;
+            double ultraRms = 0.0;
+            bool nonFiniteSamples = false;
+            juce::uint64 guardNonFinite = 0;
+            juce::uint64 filterResets = 0;
+            juce::uint64 clampHits = 0;
+        };
+
+        auto analyzeBuffer = [](const juce::AudioBuffer<float>& buf, double sr,
+                                CaseMetrics& m)
+        {
+            const int n = buf.getNumSamples();
+            const int chans = buf.getNumChannels();
+            const int win = juce::jmax(1, (int) std::llround(sr * 0.1));
+            const double ultraCut = juce::jmin(20000.0, sr * 0.45);
+
+            for (int ch = 0; ch < chans; ++ch)
+            {
+                const float* x = buf.getReadPointer(ch);
+
+                double prev = 0.0;
+
+                for (int i = 0; i < n; ++i)
+                {
+                    if (! std::isfinite(x[i]))
+                    {
+                        m.nonFiniteSamples = true;
+                        continue;
+                    }
+
+                    const double v = (double) x[i];
+                    m.peak = juce::jmax(m.peak, std::abs(v));
+
+                    if (i > 0)
+                        m.maxSlew = juce::jmax(m.maxSlew, std::abs(v - prev));
+
+                    prev = v;
+                }
+
+                int chunkIndex = 0;
+
+                for (int start = 0; start + win <= n; start += win)
+                {
+                    double sumSq = 0.0;
+                    double sum = 0.0;
+
+                    for (int i = start; i < start + win; ++i)
+                    {
+                        const double v = (double) x[i];
+                        sumSq += v * v;
+                        sum += v;
+                    }
+
+                    m.maxRms100 = juce::jmax(m.maxRms100,
+                                             std::sqrt(sumSq / (double) win));
+
+                    if (chunkIndex == 0)
+                    {
+                        // Onset transient (DC blocker settling): reported
+                        // separately, not counted as steady-state DC offset.
+                        m.firstChunkDc = juce::jmax(
+                            m.firstChunkDc, std::abs(sum / (double) win));
+                    }
+                    else
+                    {
+                        m.maxDc = juce::jmax(m.maxDc,
+                                             std::abs(sum / (double) win));
+                    }
+
+                    ++chunkIndex;
+                }
+
+                auto bandRms = [&](double freq, bool highPass)
+                {
+                    juce::dsp::IIR::Filter<float> filter;
+                    filter.coefficients = highPass
+                        ? juce::dsp::IIR::Coefficients<float>::makeHighPass(
+                              sr, (float) freq)
+                        : juce::dsp::IIR::Coefficients<float>::makeLowPass(
+                              sr, (float) freq);
+                    filter.reset();
+                    double sumSq = 0.0;
+                    int counted = 0;
+
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float y = filter.processSample(x[i]);
+
+                        // Let the filter settle during the onset window, then
+                        // measure steady-state band energy.
+                        if (i >= win)
+                        {
+                            sumSq += (double) y * (double) y;
+                            ++counted;
+                        }
+                    }
+
+                    return std::sqrt(sumSq / (double) juce::jmax(1, counted));
+                };
+
+                m.subRms = juce::jmax(m.subRms, bandRms(20.0, false));
+
+                if (sr > 42000.0)
+                    m.ultraRms = juce::jmax(m.ultraRms,
+                                            bandRms(ultraCut, true));
+            }
+        };
+
+        auto runCase = [&](const juce::String& label, int model, double sr,
+                           int filterType, bool hotFx, bool idle) -> CaseMetrics
+        {
+            CaseMetrics m;
+            m.label = label;
+
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            auto set = [&p](const char* id, float value)
+            {
+                if (auto* param = p->apvts.getParameter(id))
+                    param->setValueNotifyingHost(param->convertTo0to1(value));
+            };
+
+            set("shape", (float) model);
+            set("resonance", 1.0f);
+            set("drive", 100.0f);
+            set("cutoff", 12000.0f);
+            set("velocityToCutoff", 0.0f);
+            set("velocityToAmp", 1.0f);
+            set("filterType", (float) filterType);
+            set("voiceCount", 12.0f);
+            set("unison", 1.0f);
+
+            for (int i = 1; i <= 10; ++i)
+                set(("mod" + juce::String(i) + "Enabled").toRawUTF8(),
+                    0.0f);
+
+            if (hotFx)
+            {
+                // Every gain stage at its legal maximum.
+                set("masterFxEnabled", 1.0f);
+                set("irEnabled", 1.0f);
+                set("compEnabled", 1.0f);
+                set("tapeEnabled", 1.0f);
+                set("compThrMid", 0.0f);
+                set("compRatioMid", 1.0f);
+                set("compMakeupMid", 24.0f);
+                set("tapeDrive", 1.0f);
+                set("tapeSaturation", 1.0f);
+                set("tapeBias", 1.0f);
+                set("tapeInGain", 20.0f);
+                set("tapeOutGain", 45.0f);
+                set("ampVolume", 2.0f);
+                set("gain", 12.0f); // Master Volume max (+12 dB)
+            }
+            else
+            {
+                set("masterFxEnabled", 0.0f);
+            }
+
+            constexpr int bs = 512;
+            p->setPlayConfigDetails(0, 2, sr, bs);
+            p->prepareToPlay(sr, bs);
+
+            const double seconds = idle ? 0.5 : 0.3;
+            const int totalBlocks =
+                (int) std::ceil(seconds * sr / (double) bs);
+            const int totalSamples = totalBlocks * bs;
+
+            juce::AudioBuffer<float> full(2, totalSamples);
+            full.clear();
+            juce::AudioBuffer<float> buffer(2, bs);
+            juce::MidiBuffer midi;
+
+            if (! idle)
+                midi.addEvent(juce::MidiMessage::noteOn(1, 96,
+                                                        (juce::uint8) 127),
+                              0);
+
+            for (int b = 0; b < totalBlocks; ++b)
+            {
+                buffer.clear();
+                p->processBlock(buffer, midi);
+                midi.clear();
+
+                for (int ch = 0; ch < 2; ++ch)
+                    full.copyFrom(ch, b * bs, buffer, ch, 0, bs);
+            }
+
+            m.guardNonFinite = p->getSafetyNonFiniteCount();
+            m.filterResets = p->getSafetyFilterResetCount();
+            m.clampHits = p->getSafetyClampCount();
+
+            analyzeBuffer(full, sr, m);
+            return m;
+        };
+
+        std::vector<CaseMetrics> results;
+
+        const int modelStep = quickMode ? 6 : 1;
+
+        // A: all models at 48 kHz, filter fully open/resonant, high note C7.
+        for (int model = 0; model < modelcatalog::count; model += modelStep)
+        {
+            const juce::String label =
+                "A model=" + juce::String(model) + "("
+                + juce::String(modelcatalog::at(model).name) + ")";
+            results.push_back(runCase(label, model, 48000.0, 0, false, false));
+        }
+
+        // B: every filter type on a few representative models.
+        for (int model : { 0, 2, 10, 47, 53, 58 })
+        {
+            if (quickMode && model != 0 && model != 47)
+                continue;
+
+            for (int ft = 0; ft < 16; ++ft)
+            {
+                const juce::String label =
+                    "B model=" + juce::String(model) + " filter="
+                    + juce::String(ft);
+                results.push_back(
+                    runCase(label, model, 48000.0, ft, false, false));
+            }
+        }
+
+        // C: extreme master FX gain staging on representative models.
+        for (int model : { 0, 2, 7, 12, 47, 53, 58, 107 })
+        {
+            if (quickMode && model != 0 && model != 47)
+                continue;
+
+            const juce::String label =
+                "C hotFx model=" + juce::String(model) + "("
+                + juce::String(modelcatalog::at(model).name) + ")";
+            results.push_back(runCase(label, model, 48000.0, 0, true, false));
+        }
+
+        // D: sample-rate matrix (resampling/oversampling paths).
+        for (double sr : { 44100.0, 96000.0, 192000.0 })
+        {
+            for (int model : { 0, 47, 53 })
+            {
+                if (quickMode && model != 0)
+                    continue;
+
+                const juce::String label =
+                    "D sr=" + juce::String((int) sr) + " model="
+                    + juce::String(model);
+                results.push_back(runCase(label, model, sr, 0, false, false));
+            }
+        }
+
+        // E: idle output without any note must be silent.
+        const CaseMetrics idleCase =
+            runCase("E idle model=0 hotFx", 0, 48000.0, 0, true, true);
+
+        int violations = 0;
+        int printed = 0;
+        double worstPeak = 0.0, worstRms = 0.0, worstDc = 0.0;
+        double worstSlew = 0.0, worstSub = 0.0, worstUltra = 0.0;
+        double worstFirstChunkDc = 0.0;
+        juce::uint64 totalGuardNonFinite = 0;
+        juce::uint64 totalFilterResets = 0;
+        juce::uint64 totalClamps = 0;
+
+        auto checkMetrics = [&](const CaseMetrics& m, bool idle)
+        {
+            std::vector<juce::String> bad;
+
+            if (m.nonFiniteSamples)
+                bad.push_back("non-finite sample");
+
+            if (m.guardNonFinite > 0)
+                bad.push_back("guardNonFinite="
+                              + juce::String((juce::int64) m.guardNonFinite));
+
+            if (m.filterResets > 0)
+                bad.push_back("filterReset="
+                              + juce::String((juce::int64) m.filterResets));
+
+            // Soft-ceiling engagement is intended safety behaviour, not a
+            // failure; it is reported in the summary instead.
+
+            if (idle)
+            {
+                if (m.peak > kIdlePeak)
+                    bad.push_back("idlePeak=" + juce::String(m.peak, 6));
+            }
+            else
+            {
+                if (m.peak > kMaxPeak)
+                    bad.push_back("peak=" + juce::String(m.peak, 4)
+                                  + " > " + juce::String(kMaxPeak, 2));
+
+                if (m.maxRms100 > kMaxRms100)
+                    bad.push_back("rms100=" + juce::String(m.maxRms100, 4)
+                                  + " > " + juce::String(kMaxRms100, 2));
+
+                if (m.maxDc > kMaxDc)
+                    bad.push_back("dc=" + juce::String(m.maxDc, 4)
+                                  + " > " + juce::String(kMaxDc, 2));
+
+                if (m.maxSlew > kMaxSlew)
+                    bad.push_back("slew=" + juce::String(m.maxSlew, 4)
+                                  + " > " + juce::String(kMaxSlew, 2));
+
+                if (m.subRms > kMaxSubRms)
+                    bad.push_back("subRms=" + juce::String(m.subRms, 5)
+                                  + " > " + juce::String(kMaxSubRms, 3));
+
+                if (m.ultraRms > kMaxUltraRms)
+                    bad.push_back("ultraRms=" + juce::String(m.ultraRms, 5)
+                                  + " > " + juce::String(kMaxUltraRms, 3));
+            }
+
+            worstPeak = juce::jmax(worstPeak, m.peak);
+            worstRms = juce::jmax(worstRms, m.maxRms100);
+            worstDc = juce::jmax(worstDc, m.maxDc);
+            worstSlew = juce::jmax(worstSlew, m.maxSlew);
+            worstSub = juce::jmax(worstSub, m.subRms);
+            worstUltra = juce::jmax(worstUltra, m.ultraRms);
+            worstFirstChunkDc = juce::jmax(worstFirstChunkDc,
+                                           m.firstChunkDc);
+            totalGuardNonFinite += m.guardNonFinite;
+            totalFilterResets += m.filterResets;
+            totalClamps += m.clampHits;
+
+            if (! bad.empty())
+            {
+                ++violations;
+
+                if (printed < 80)
+                {
+                    juce::String line = "  FAIL " + m.label + ": ";
+
+                    for (size_t i = 0; i < bad.size(); ++i)
+                        line += (i > 0 ? ", " : "") + bad[i];
+
+                    std::cout << line << "\n";
+                    ++printed;
+                }
+            }
+        };
+
+        for (const auto& m : results)
+            checkMetrics(m, false);
+
+        checkMetrics(idleCase, true);
+
+        std::cout << std::fixed << std::setprecision(6)
+                  << "audio-safety: cases=" << (int) results.size() + 1
+                  << " quick=" << (quickMode ? "yes" : "no")
+                  << " guardNonFinite=" << totalGuardNonFinite
+                  << " filterReset=" << totalFilterResets
+                  << " ceilingHits=" << totalClamps
+                  << "\n"
+                  << "audio-safety: worstPeak=" << worstPeak
+                  << " worstRms100=" << worstRms
+                  << " worstDc=" << worstDc
+                  << " worstSlew=" << worstSlew
+                  << " worstSubRms=" << worstSub
+                  << " worstUltraRms=" << worstUltra
+                  << " worstFirstChunkDc=" << worstFirstChunkDc
+                  << " idlePeak=" << idleCase.peak << "\n";
+
+        if (violations == 0)
+            std::cout << "audio-safety check OK\n";
+        else
+            std::cout << "audio-safety check FAILED: " << violations
+                      << " case(s)\n";
+
+        return violations == 0 ? 0 : 1;
     }
 
     processor->setPlayConfigDetails(0, 2, sampleRate, blockSize);

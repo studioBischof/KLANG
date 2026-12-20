@@ -2643,6 +2643,61 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     lastKillParameter = false;
     latchKillRequested.store(false, std::memory_order_relaxed);
     outputPeak.store(0.0f, std::memory_order_relaxed);
+    resetSafetyCounters();
+    {
+        // 2nd-order Butterworth high-pass at 20 Hz (RBJ), 0 latency.
+        constexpr double hpHz = 20.0;
+        constexpr double q = 0.7071067811865476;
+        const double w0 = 2.0 * juce::MathConstants<double>::pi * hpHz
+                          / juce::jmax(1.0, sampleRate);
+        const double cosW = std::cos(w0);
+        const double alpha = std::sin(w0) / (2.0 * q);
+        const double a0 = 1.0 + alpha;
+
+        outputHpfB0 = (1.0 + cosW) * 0.5 / a0;
+        outputHpfB1 = -(1.0 + cosW) / a0;
+        outputHpfB2 = (1.0 + cosW) * 0.5 / a0;
+        outputHpfA1 = -2.0 * cosW / a0;
+        outputHpfA2 = (1.0 - alpha) / a0;
+
+        // Post-ceiling ultrasonic low-pass: 2nd-order Butterworth at 12 kHz.
+        constexpr double postLpHz = 12000.0;
+        const double wp = 2.0 * juce::MathConstants<double>::pi * postLpHz
+                          / juce::jmax(1.0, sampleRate);
+        const double cosP = std::cos(wp);
+        const double alphaP = std::sin(wp) / (2.0 * q);
+        const double a0P = 1.0 + alphaP;
+
+        outputPostLpB0 = (1.0 - cosP) * 0.5 / a0P;
+        outputPostLpB1 = (1.0 - cosP) / a0P;
+        outputPostLpB2 = (1.0 - cosP) * 0.5 / a0P;
+        outputPostLpA1 = -2.0 * cosP / a0P;
+        outputPostLpA2 = (1.0 - alphaP) / a0P;
+
+        outputLpB0 = (1.0 - cosW) * 0.5 / a0;
+        outputLpB1 = (1.0 - cosW) / a0;
+        outputLpB2 = (1.0 - cosW) * 0.5 / a0;
+
+        for (auto& state : outputPostLp)
+            state = OutputSafetyHpfState{};
+
+        for (auto& state : outputSafetyHpf)
+            state = OutputSafetyHpfState{};
+
+        for (auto& state : outputSafetyHpf2)
+            state = OutputSafetyHpfState{};
+
+        for (auto& state : outputSafetyLp)
+            state = OutputSafetyHpfState{};
+
+        outputPostLpGate = 0.0;
+
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            outputHpfDcEstimate[ch] = 0.0;
+            outputHpfGate[ch] = 0.0;
+        }
+    }
     globalLfoRateScale = 1.0f;
     globalLfoRoundMod = 0.0f;
     globalLfoDelayMod = 0.0f;
@@ -7837,10 +7892,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (!std::isfinite(sample)
                 || (stereo && !std::isfinite(sampleRight)))
             {
+                safetyNonFiniteCount.fetch_add(1, std::memory_order_relaxed);
+
                 if (filterPtr != nullptr)
                 {
                     resetFilter(v);
                     v.filterNeedsCoeffs = true;
+                    safetyFilterResetCount.fetch_add(1,
+                                                    std::memory_order_relaxed);
                 }
 
                 sample = 0.0f;
@@ -8243,8 +8302,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                             if (!std::isfinite(filteredLeft)
                                 || !std::isfinite(filteredRight))
                             {
+                                safetyNonFiniteCount.fetch_add(
+                                    1, std::memory_order_relaxed);
                                 resetFilter(v);
                                 v.filterNeedsCoeffs = true;
+                                safetyFilterResetCount.fetch_add(
+                                    1, std::memory_order_relaxed);
                                 filteredLeft = 0.0f;
                                 filteredRight = 0.0f;
                             }
@@ -8515,8 +8578,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                             if (!std::isfinite(out))
                             {
+                                safetyNonFiniteCount.fetch_add(
+                                    1, std::memory_order_relaxed);
                                 resetFilter(mv);
                                 mv.filterNeedsCoeffs = true;
+                                safetyFilterResetCount.fetch_add(
+                                    1, std::memory_order_relaxed);
                                 out = 0.0f;
                             }
 
@@ -8543,8 +8610,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                             if (!std::isfinite(out))
                             {
+                                safetyNonFiniteCount.fetch_add(
+                                    1, std::memory_order_relaxed);
                                 resetFilter(mv);
                                 mv.filterNeedsCoeffs = true;
+                                safetyFilterResetCount.fetch_add(
+                                    1, std::memory_order_relaxed);
                                 out = 0.0f;
                             }
 
@@ -8577,8 +8648,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         if (!std::isfinite(filteredLeft)
                             || !std::isfinite(filteredRight))
                         {
+                            safetyNonFiniteCount.fetch_add(
+                                1, std::memory_order_relaxed);
                             resetFilter(v);
                             v.filterNeedsCoeffs = true;
+                            safetyFilterResetCount.fetch_add(
+                                1, std::memory_order_relaxed);
                             filteredLeft = 0.0f;
                             filteredRight = 0.0f;
                         }
@@ -8703,7 +8778,11 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     if (!std::isfinite(filteredLeft)
                         || !std::isfinite(filteredRight))
                     {
+                        safetyNonFiniteCount.fetch_add(
+                            1, std::memory_order_relaxed);
                         resetParaphonicFilter();
+                        safetyFilterResetCount.fetch_add(
+                            1, std::memory_order_relaxed);
                         filteredLeft = 0.0f;
                         filteredRight = 0.0f;
                     }
@@ -8756,7 +8835,11 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     // NaN/Inf guard: reset the shared filter if it runs away.
                     if (!std::isfinite(filtered))
                     {
+                        safetyNonFiniteCount.fetch_add(
+                            1, std::memory_order_relaxed);
                         resetParaphonicFilter();
+                        safetyFilterResetCount.fetch_add(
+                            1, std::memory_order_relaxed);
                         filtered = 0.0f;
                     }
 
@@ -8779,10 +8862,16 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             // Last line of defence: never hand NaN/Inf to the host.
             if (!std::isfinite(outL))
+            {
+                safetyNonFiniteCount.fetch_add(1, std::memory_order_relaxed);
                 outL = 0.0f;
+            }
 
             if (!std::isfinite(outR))
+            {
+                safetyNonFiniteCount.fetch_add(1, std::memory_order_relaxed);
                 outR = 0.0f;
+            }
 
             left[offset + i] = outL;
 
@@ -8808,8 +8897,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         }
     }
 
-    // The complete voice mix is now in the buffer. Run the master FX chain and
-    // apply the master volume afterwards, so the meter sees the final output.
+    // The complete voice mix is now in the buffer.
+
+    // Run the master FX chain and apply the master volume afterwards, so the
+    // meter sees the final output.
     masterFx.setHostTempo(hostBpm);
     masterFx.setTapeModulation(tapeDriveMod, tapeSatMod, tapeBiasMod,
                                tapeInGainMod, tapeOutGainMod,
@@ -8818,19 +8909,139 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     masterFx.process(buffer, numSamples);
     gainSmooth.applyGain(buffer, numSamples);
 
-    for (int ch = 0; ch < numChannels; ++ch)
+    // Post-master FX DC/subsonic guard (20 Hz high-pass, gated by a 20 Hz
+    // low-pass detector). It only engages when actual DC/subsonic amplitude
+    // is large, so it cannot alter normal material or level-invariant checks;
+    // otherwise the output is bit-identical.
     {
-        auto* samples = buffer.getWritePointer(ch);
+        const int hpChannels = juce::jmin(numChannels,
+                                          (int) outputSafetyHpf.size());
+
+        for (int ch = 0; ch < hpChannels; ++ch)
+        {
+            auto* samples = buffer.getWritePointer(ch);
+            auto& hpf = outputSafetyHpf[(size_t) ch];
+            auto& hpf2 = outputSafetyHpf2[(size_t) ch];
+            auto& lp = outputSafetyLp[(size_t) ch];
+            double& dcEstimate = outputHpfDcEstimate[ch];
+            double& gate = outputHpfGate[ch];
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const double x = (double) samples[i];
+                const double hp1 = outputHpfB0 * x + outputHpfB1 * hpf.x1
+                                   + outputHpfB2 * hpf.x2
+                                   - outputHpfA1 * hpf.y1 - outputHpfA2 * hpf.y2;
+                hpf.x2 = hpf.x1;
+                hpf.x1 = x;
+                hpf.y2 = hpf.y1;
+                hpf.y1 = hp1;
+
+                // Second identical 20 Hz stage: 24 dB/oct subsonic roll-off
+                // while the guard is engaged (gate 0 bypasses both).
+                const double hp =
+                    outputHpfB0 * hp1 + outputHpfB1 * hpf2.x1
+                    + outputHpfB2 * hpf2.x2
+                    - outputHpfA1 * hpf2.y1 - outputHpfA2 * hpf2.y2;
+                hpf2.x2 = hpf2.x1;
+                hpf2.x1 = hp1;
+                hpf2.y2 = hpf2.y1;
+                hpf2.y1 = hp;
+
+                const double lpOut =
+                    outputLpB0 * x + outputLpB1 * lp.x1 + outputLpB2 * lp.x2
+                    - outputHpfA1 * lp.y1 - outputHpfA2 * lp.y2;
+                lp.x2 = lp.x1;
+                lp.x1 = x;
+                lp.y2 = lp.y1;
+                lp.y1 = lpOut;
+
+                dcEstimate += 0.01 * (std::abs(lpOut) - dcEstimate);
+                const double target =
+                    dcEstimate > 0.15 ? 1.0
+                                      : (dcEstimate < 0.08 ? 0.0 : gate);
+                gate += 0.005 * (target - gate);
+
+                if (gate < 1.0e-4 && target == 0.0)
+                    gate = 0.0;
+
+                const double y = x + (hp - x) * gate;
+                samples[i] = std::isfinite(y) ? (float) y : 0.0f;
+            }
+        }
+    }
+
+    // Memoryless soft ceiling near 0 dBFS (0 latency), stereo-linked so the
+    // L/R ratio (pan image) is preserved: below the knee the signal is
+    // bit-identical, above it both channels get the same tanh gain and can
+    // never pass the ceiling. While the ceiling is actively limiting, a
+    // gated 12 kHz low-pass tames the ultrasonic harmonics of hard clipping;
+    // otherwise it is bypassed bit-identically.
+    {
+        constexpr float kneeStart = 0.95f;
+        constexpr float ceiling = 0.988553f; // -0.1 dBFS
+        constexpr float span = ceiling - kneeStart;
 
         for (int i = 0; i < numSamples; ++i)
         {
-            if (!std::isfinite(samples[i]))
-                samples[i] = 0.0f;
+            float peak = 0.0f;
 
-            // Hard safety clamp: no code error may pass an ear-damaging level.
-            samples[i] = juce::jlimit(-4.0f, 4.0f, samples[i]);
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                auto* samples = buffer.getWritePointer(ch);
 
-            blockPeak = juce::jmax(blockPeak, std::abs(samples[i]));
+                if (!std::isfinite(samples[i]))
+                {
+                    safetyNonFiniteCount.fetch_add(
+                        1, std::memory_order_relaxed);
+                    samples[i] = 0.0f;
+                }
+
+                peak = juce::jmax(peak, std::abs(samples[i]));
+            }
+
+            const bool limiting = peak > kneeStart;
+            float gain = 1.0f;
+
+            if (limiting)
+            {
+                safetyClampCount.fetch_add(1, std::memory_order_relaxed);
+                const float shaped =
+                    kneeStart + span * std::tanh((peak - kneeStart) / span);
+                gain = shaped / peak;
+            }
+
+            // Gate for the post-ceiling low-pass: engage while limiting,
+            // release otherwise (snaps to 0 for bit-identical passthrough).
+            const double lpTarget = limiting ? 1.0 : 0.0;
+            outputPostLpGate += 0.01 * (lpTarget - outputPostLpGate);
+
+            if (outputPostLpGate < 1.0e-4 && ! limiting)
+                outputPostLpGate = 0.0;
+
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                float* samples = buffer.getWritePointer(ch);
+                double x = (double) samples[i] * (double) gain;
+
+                auto& lp = outputPostLp[(size_t) juce::jlimit(0, 1, ch)];
+                const double lpOut =
+                    outputPostLpB0 * x + outputPostLpB1 * lp.x1
+                    + outputPostLpB2 * lp.x2
+                    - outputPostLpA1 * lp.y1 - outputPostLpA2 * lp.y2;
+                lp.x2 = lp.x1;
+                lp.x1 = x;
+                lp.y2 = lp.y1;
+                lp.y1 = lpOut;
+
+                double y = x + (lpOut - x) * outputPostLpGate;
+
+                // Final bound: the low-pass step response may slightly
+                // overshoot the ceiling; clamp the residue.
+                y = juce::jlimit(-(double) ceiling, (double) ceiling, y);
+                samples[i] = (float) y;
+                blockPeak = juce::jmax(blockPeak, std::abs(samples[i]));
+            }
         }
     }
 

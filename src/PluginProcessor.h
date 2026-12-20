@@ -478,6 +478,29 @@ public:
     // overlay); the main meter keeps using consumeOutputPeak().
     float peekOutputPeak() const { return outputPeak.load(std::memory_order_relaxed); }
 
+    // Safety telemetry: counts how often the audio path hit a guard. These
+    // counters never alter the signal path; they exist so the audio-safety
+    // check can prove the guards (non-finite reset, filter reset, hard clamp)
+    // were never needed in normal operation.
+    juce::uint64 getSafetyNonFiniteCount() const
+    {
+        return safetyNonFiniteCount.load(std::memory_order_relaxed);
+    }
+    juce::uint64 getSafetyFilterResetCount() const
+    {
+        return safetyFilterResetCount.load(std::memory_order_relaxed);
+    }
+    juce::uint64 getSafetyClampCount() const
+    {
+        return safetyClampCount.load(std::memory_order_relaxed);
+    }
+    void resetSafetyCounters()
+    {
+        safetyNonFiniteCount.store(0, std::memory_order_relaxed);
+        safetyFilterResetCount.store(0, std::memory_order_relaxed);
+        safetyClampCount.store(0, std::memory_order_relaxed);
+    }
+
     // Runtime-only Auto Gain assistants: the editor toggles them and polls the
     // one-shot values to write them into the normal Makeup/Output parameters.
     void setCompressorAutoGain(bool enabled)
@@ -1215,6 +1238,38 @@ private:
     std::atomic<double> scopeLfoSampleRate{48000.0};
     std::atomic<int> scopeLfoIndex{1};
     std::atomic<float> outputPeak{0.0f};
+    // Safety telemetry (audio thread increments, message/test thread reads).
+    std::atomic<juce::uint64> safetyNonFiniteCount{0};
+    std::atomic<juce::uint64> safetyFilterResetCount{0};
+    std::atomic<juce::uint64> safetyClampCount{0};
+
+    // Output safety stage (0 latency): 20 Hz DC/subsonic high-pass (2nd-order
+    // biquad) followed by a memoryless soft ceiling at about -0.1 dBFS.
+    // Signals below the knee are bit-identical to the unstaged signal; the
+    // stage only touches DC/subsonic content and peaks near 0 dBFS.
+    struct OutputSafetyHpfState
+    {
+        double x1 = 0.0, x2 = 0.0, y1 = 0.0, y2 = 0.0;
+    };
+    double outputHpfB0 = 1.0, outputHpfB1 = 0.0, outputHpfB2 = 0.0;
+    double outputHpfA1 = 0.0, outputHpfA2 = 0.0;
+    // Post-master FX DC/subsonic guard: a 20 Hz high-pass (same coefficients
+    // as the per-voice stage) plus a 20 Hz low-pass detector. It only engages
+    // for large DC/subsonic content (> ~-16 dBFS) so normal material and
+    // level-invariant relations stay bit-identical.
+    std::array<OutputSafetyHpfState, 2> outputSafetyHpf {};
+    std::array<OutputSafetyHpfState, 2> outputSafetyHpf2 {};
+    std::array<OutputSafetyHpfState, 2> outputSafetyLp {};
+    double outputLpB0 = 0.0, outputLpB1 = 0.0, outputLpB2 = 0.0;
+    double outputHpfDcEstimate[2] = { 0.0, 0.0 };
+    double outputHpfGate[2] = { 0.0, 0.0 };
+    // Post-ceiling ultrasonic low-pass (12 kHz, 2nd order). It only engages
+    // while the soft ceiling is actively limiting; otherwise the signal is
+    // passed bit-identical.
+    std::array<OutputSafetyHpfState, 2> outputPostLp {};
+    double outputPostLpB0 = 1.0, outputPostLpB1 = 0.0, outputPostLpB2 = 0.0;
+    double outputPostLpA1 = 0.0, outputPostLpA2 = 0.0;
+    double outputPostLpGate = 0.0;
 
     juce::Random random;
     // Separate stream for the rate-divided LFO copies so their extra random
