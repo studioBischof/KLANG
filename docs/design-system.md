@@ -1109,7 +1109,10 @@ Merkmale festgehalten (Doku-Regel §15).
   (ca. 775 Hz … 20 kHz) ab; Matrix-/CLAP-Modulation bleibt `0 … 1` und kann
   weiter bis 30 Hz abdunkeln.
 - **Rotary-Knobs:** matter Zylinder, Recess, Kontaktschatten, Pointer
-  (`drawRotarySlider` in `KlangLookAndFeel.h`). `polyZeroValue` dimmt den
+  (`drawRotarySlider` in `KlangLookAndFeel.h`). Bei Reglern mit
+  Wertanzeige in der Mitte endet der Pointer `knob::centreReadoutPointerInset`
+  (`1 px`) weiter außen, damit das Minuszeichen nicht an die Markierung stößt.
+  `polyZeroValue` dimmt den
   Pointer am Neutralwert (z. B. Amp Volume 0 dB; noiseTilt voll offen = 1.0 →
   Pointer ganz rechts grau; Filter zugedreht → hell). Farben aus
   `knobPointer`/`knobPointerDim`/`indicatorInk` der Palette. Äußerer Volume-/

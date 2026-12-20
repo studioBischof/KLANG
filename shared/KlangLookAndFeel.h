@@ -917,7 +917,10 @@ public:
         // 2. Pointer: short, bold bar with rounded ends, from the rim inward.
         const auto direction = juce::Point<float>(std::sin(angle), -std::cos(angle));
         const float inner = centreReadout ? 0.56f : 0.42f;
-        const auto from = centre + direction * (radius * inner);
+        const float innerDistance =
+            radius * inner
+            + (centreReadout ? knob::centreReadoutPointerInset : 0.0f);
+        const auto from = centre + direction * innerDistance;
         const auto to   = centre + direction * (radius * 0.90f);
 
         juce::Path pointer;

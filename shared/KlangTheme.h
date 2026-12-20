@@ -254,6 +254,9 @@ inline constexpr float outerRingMax    = 2.0f;
 inline constexpr float outerRingGap    = 3.0f;
 inline constexpr float pointerThickness = 1.5f;
 inline constexpr float pointerReach    = 0.45f; // rim to ~45% radius
+// Centre-readout knobs pull the pointer's inner end outward by 1 px so the
+// centred value (especially its minus sign) never touches the marker.
+inline constexpr float centreReadoutPointerInset = 1.0f;
 // Header FX-chain mix knob: outer recess keeps the same 4 px top/bottom gap
 // inside the 28 px chain bar as the white leading switch bar.
 inline constexpr float headerMixBarGap = 4.0f;
