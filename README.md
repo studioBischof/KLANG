@@ -113,7 +113,10 @@ data is never overwritten.
 | `KLANG_CRT_GPU` | `ON` | GPU CRT monitor post-process; OFF falls back to the CPU effect. |
 | `KLANG_AVX2` | `OFF` | Build Release with `/arch:AVX2` (requires an AVX2-capable CPU). |
 | `KLANG_CLAP_PROTOTYPE` | `OFF` | Build the CLAP artefact with per-voice polyphonic modulation (the release CLAP is built with this ON). Requires a `vendor/clap-juce-extensions` clone, see Build. |
-| `KLANG_RUN_CHECKS_AFTER_BUILD` | `ON` | Windows only: after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (35 KLANGRender checks + doc sync + nulltest + benchmark, ~30 s). Needs `pwsh` 7; disable with `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. |
+| `KLANG_RUN_CHECKS_AFTER_BUILD` | `ON` | Windows only: after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (36 KLANGRender checks + doc sync + nulltest + benchmark, ~30 s). Needs `pwsh` 7; disable with `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. |
+| `KLANG_MSVC_ANALYZE` | `OFF` | Apply MSVC `/analyze` to the project's own source files (separate analysis build). See `docs/static-analysis.md`. |
+| `KLANG_SANITIZE_ADDRESS` | `OFF` | Build with AddressSanitizer (`/fsanitize=address` / `-fsanitize=address`) in a separate build directory. |
+| `KLANG_SANITIZE_UNDEFINED` | `OFF` | Build with UndefinedBehaviorSanitizer (Clang/GCC only; ignored for MSVC). |
 
 All options are compile-time switches. With `OFF` the build is unchanged.
 
@@ -163,7 +166,7 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 ### Development workflow (agents and humans)
 
 - **Headless verification pipeline:** `pwsh tools/run-checks.ps1` builds
-  `KLANGRender` and runs 35 gate checks + docs-safety sync, the deterministic
+  `KLANGRender` and runs 36 gate checks + docs-safety sync, the deterministic
   nulltest (`tools/reference-hashes.json`) and an advisory benchmark
   (`tools/bench-baseline.json`). Audio safety stages and single-source limits
   (`tools/audio-safety-limits.json`): `docs/audio-safety.md`.
@@ -193,6 +196,8 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 
 - `NEXT-SESSION.md` — current handoff: state, verification duties, commands, next steps
 - `docs/audio-safety.md` — audio safety stages, single-source limits, 225-case matrix, failure policy
+- `docs/state-machines.md` — voice lifecycle/steal, preset read-only/undo, migration-order states and invariants
+- `docs/static-analysis.md` — optional clang-tidy, MSVC /analyze and ASan/UBSan builds (`tools/run-static-analysis.ps1`)
 - `docs/design-system.md` — current Dark/Cream design rules, layout, controls and legacy theme notes
 - `docs/preset-browser.md` — preset browser internals and tag extension
 - `docs/filter-oversampling-ab.md` — filter oversampling A/B measurements

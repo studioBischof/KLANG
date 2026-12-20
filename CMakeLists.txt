@@ -42,6 +42,42 @@ option(KLANG_CLAP_PROTOTYPE "Build the CLAP (polyphonic modulation)" OFF)
 # -DKLANG_RUN_CHECKS_AFTER_BUILD=OFF.
 option(KLANG_RUN_CHECKS_AFTER_BUILD "Run tools/run-checks.ps1 after VST3/CLAP builds" ON)
 
+# Optional static-analysis / sanitizer builds (separate build directories,
+# off by default). See tools/run-static-analysis.ps1 and docs/static-analysis.md.
+option(KLANG_MSVC_ANALYZE "Run MSVC /analyze on the KLANG source files" OFF)
+option(KLANG_SANITIZE_ADDRESS "Enable AddressSanitizer (MSVC /fsanitize=address or Clang -fsanitize=address)" OFF)
+option(KLANG_SANITIZE_UNDEFINED "Enable UndefinedBehaviorSanitizer (Clang/GCC only)" OFF)
+
+if (KLANG_SANITIZE_ADDRESS OR KLANG_SANITIZE_UNDEFINED)
+    set(_klang_san_flags "")
+
+    if (KLANG_SANITIZE_ADDRESS)
+        list(APPEND _klang_san_flags "address")
+    endif()
+
+    if (KLANG_SANITIZE_UNDEFINED)
+        if (MSVC AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+            message(WARNING
+                "KLANG_SANITIZE_UNDEFINED requires Clang/clang-cl; ignored for MSVC")
+        else()
+            list(APPEND _klang_san_flags "undefined")
+        endif()
+    endif()
+
+    if (_klang_san_flags)
+        if (MSVC)
+            foreach(_san IN LISTS _klang_san_flags)
+                add_compile_options(/fsanitize=${_san})
+                add_link_options(/fsanitize=${_san})
+            endforeach()
+        else()
+            string(REPLACE ";" "," _klang_san_csv "${_klang_san_flags}")
+            add_compile_options(-fsanitize=${_klang_san_csv} -fno-omit-frame-pointer)
+            add_link_options(-fsanitize=${_klang_san_csv})
+        endif()
+    endif()
+endif()
+
 # Shared UI code. KLANG ships one plain copy under shared/; the sibling
 # polyMutable/shared folder is only a development fallback.
 set(POLY_SHARED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shared")
@@ -378,6 +414,7 @@ juce_add_console_app(KLANGRender
 
 target_sources(KLANGRender PRIVATE
     src/RenderTest.cpp
+    src/UnitTests.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/MasterFx.cpp
@@ -433,6 +470,28 @@ if (KLANG_CLAP_PROTOTYPE)
     if (TARGET clap_juce_extensions)
         target_link_libraries(KLANGRender PRIVATE clap_juce_extensions)
     endif()
+endif()
+
+# MSVC static analysis (/analyze) on the project's own translation units only,
+# so JUCE/vendor sources are not analyzed. Enable with -DKLANG_MSVC_ANALYZE=ON
+# in a separate build directory (see tools/run-static-analysis.ps1).
+if (MSVC AND KLANG_MSVC_ANALYZE)
+    set(KLANG_ANALYZED_SOURCES
+        src/PluginProcessor.cpp
+        src/PluginEditor.cpp
+        src/MasterFx.cpp
+        src/TutorialOverlay.cpp
+        src/core/ModelCatalog.cpp
+        src/RenderTest.cpp
+        src/UnitTests.cpp)
+
+    foreach(_klang_src IN LISTS KLANG_ANALYZED_SOURCES)
+        if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_klang_src}")
+            set_source_files_properties("${_klang_src}"
+                TARGET_DIRECTORY KLANG KLANGRender
+                PROPERTIES COMPILE_OPTIONS "/analyze")
+        endif()
+    endforeach()
 endif()
 
 # Post-build verification coupling: after a successful KLANG_VST3 or

@@ -3,6 +3,7 @@
 #include "PluginEditor.h"
 #include "IrCatalog.h"
 #include "TutorialOverlay.h"
+#include "UnitTests.h"
 #include "ui/ScopeComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -324,6 +325,11 @@ int auditInteraction(const juce::var& dump)
 int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
+
+    // Isolated unit tests for pure logic (catalog, formatting, helpers).
+    //   KLANGRender --unit-tests
+    if (argc > 1 && juce::String(argv[1]) == "--unit-tests")
+        return runKlangUnitTests();
 
     constexpr double sampleRate = 48000.0;
     constexpr int blockSize = 512;

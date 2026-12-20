@@ -110,10 +110,11 @@ jedem dieser Builds automatisch `tools/run-checks.ps1 -SkipBuild -BuildDir
 `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. Der Pre-push-Hook
 (`.githooks/pre-push`) führt die Pipeline zusätzlich vor jedem `git push` aus.
 
-- **Gate-Checks:** 35 `KLANGRender`-Regressionen (inkl. Audio-Safety,
-  Interaktions-Audit, `--verify-layout` gegen `tools/spacing-expect.json` und
-  `--validate-content` für Presets/Themes/Tutorial-SVGs), plus **Doku-Sync**
-  gegen `tools/audio-safety-limits.json`; „silent success, verbose failure".
+- **Gate-Checks:** 36 `KLANGRender`-Regressionen (inkl. `--unit-tests`,
+  Audio-Safety, Interaktions-Audit, `--verify-layout` gegen
+  `tools/spacing-expect.json` und `--validate-content` für
+  Presets/Themes/Tutorial-SVGs), plus **Doku-Sync** gegen
+  `tools/audio-safety-limits.json`; „silent success, verbose failure".
 - **Nulltest:** `tools/reference-hashes.json` definiert deterministische
   Render-Fälle (`KLANG_RANDOM_SEED=12345`); `run-checks.ps1` vergleicht die
   SHA-256-Hashes. `-UpdateReferenceHashes` nur für **beabsichtigte** Klang-

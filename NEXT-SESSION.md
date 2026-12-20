@@ -14,6 +14,13 @@ Befehle und die naechsten Schritte.
   dBFS), gated DC-/Subsonik-Guard, symmetrischer Tape-Hysterese-Guard,
   NaN/Inf-Guards. Details und verbindliche Zahlen: `docs/audio-safety.md`,
   `tools/audio-safety-limits.json`.
+- Zustandsmaschinen dokumentiert: `docs/state-machines.md` (Voice-Lifecycle/
+  Steal, Preset-Read-only/Undo, Migrations-Orders).
+- Isolierte Unit-Tests: `KLANGRender --unit-tests` (ModelCatalog,
+  ParameterFormatting; Teil der Pipeline).
+- Optionale statische Analyse/Sanitizer: `tools/run-static-analysis.ps1`
+  (clang-tidy `.clang-tidy`, MSVC `/analyze`, ASan/UBSan-CMake-Optionen),
+  siehe `docs/static-analysis.md`.
 - Verifikations-Pipeline mit Post-Build-Kopplung (`KLANG_VST3`/`KLANG_CLAP`
   bauen `KLANGRender` mit und starten danach `run-checks.ps1`) und
   Pre-push-Hook (`.githooks/pre-push`, lokal `core.hooksPath=.githooks`).
@@ -23,7 +30,7 @@ Befehle und die naechsten Schritte.
 
 ```powershell
 pwsh tools\run-checks.ps1
-# Erwartet: run-checks: pass=36 fail=0 known-fail=0 nulltest=11/11 bench=14/14 ...
+# Erwartet: run-checks: pass=37 fail=0 known-fail=0 nulltest=11/11 bench=14/14 ...
 ```
 
 - **Audio-Safety ist Gate:** `KLANGRender --check-audio-safety` (225 Faelle).
@@ -65,9 +72,9 @@ holen; `KLANGRender`-Snapshots headless bevorzugen. `run-checks.ps1` sichert
    `CMakeLists.txt` und README, Factory-Content-Abgleich mit
    `Documents/KLANG/` (nicht `Too Loud.xml`), VST3/CLAP bauen, Push ueber den
    Pre-push-Hook, Tag + GitHub-Release (nur mit Freigabe).
-2. **Optional:** GitHub-Actions-Workflow (Windows-Runner), statische Analyse
-   (clang-tidy / MSVC `/analyze`), explizite Zustandsmaschinen-Doku
-   (Voice-Lifecycle, Preset-Read-only/Undo, Migrations-Orders), isolierte
-   Unit-Tests neben dem Integrations-Harness.
+2. **Optional:** GitHub-Actions-Workflow (Windows-Runner); statische Analyse
+   im Alltag laufen lassen (clang-tidy-Installation, MSVC `/analyze`,
+   ASan/UBSan-Builds); Unit-Tests um Preset-Namens-/Migrationshelfer und
+   Hysterese-Invarianten erweitern.
 3. **Aufraeumen:** bei geschlossener DAW alte `.old`-Bundles in `../VST3` /
    `../Clap` entfernen.

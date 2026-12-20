@@ -1,0 +1,15 @@
+# clang-tidy configuration for KLANG (project sources only; vendor/JUCE excluded
+# via the compile database / HeaderFilterRegex).
+Checks: >
+  bugprone-*,
+  performance-*,
+  portability-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-reserved-identifier,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -performance-unnecessary-value-param
+WarningsAsErrors: ''
+HeaderFilterRegex: '^(src|shared)/.*'
+ExcludeHeaderFilterRegex: '.*/(vendor|build[^/]*)/.*'
+FormatStyle: none
+InheritParentConfig: false

@@ -114,6 +114,7 @@ if ($SafetyOnly) {
     $gates.Add($safetyArgs)
 } else {
     $gateLines = @(
+        '--unit-tests',
         '--check-default',
         '--check-model-defaults',
         '--check-osc-trim',
