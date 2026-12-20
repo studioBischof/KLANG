@@ -805,15 +805,19 @@ abgedunkelt.
   die OSC-Gruppenüberschriften darüber nutzen `popupSection` (16 pt bold,
   Großbuchstaben, Tracking `trackingSectionTitle`) und sind damit genauso groß
   wie die Modelltitel, aber fett gesetzt. Die zweizeilige Modellzeile ist
-  dafür `48 px` (`presetPopup::twoLineRowH`) hoch. Zu lange Beschreibungen
-  werden mit Ellipse abgeschnitten (kein Umbruch, keine zweite Zeile).
+  dafür `44 px` (`presetPopup::twoLineRowH`) hoch: 2 px Rand oben/unten plus
+  zwei 20-px-Zeilenboxen (Name + Beschreibung) mit kompaktem Abstand. Zu lange
+  Beschreibungen werden mit Ellipse abgeschnitten (kein Umbruch, keine zweite
+  Zeile).
 - **Auswahl:** Im Legacy-Look (optional Video) nur Zeilen-Wash (`rowHover`)
   plus Haken als Markierung; kein linker Accent-Balken, keine untere
   Trennlinie. Im **Dark-Theme** und **Paper** ersetzt ein **weißer
   Markierungsbalken** links (`indicatorInk`) den Haken. Er sitzt **bündig an
   der linken Menükante** und markiert den aktuell ausgewählten Eintrag in
   **allen** Dropdown-Menüs (Preset, Filter, OSC-Modell, Choice, IR,
-  Mod-Matrix). Der Balken verändert das Textlayout der Zeile nicht: Der Text
+  Mod-Matrix). Geometrie zeilenabgeleitet: 4 px breit, 2 px Radius, 2 px
+  Einzug oben/unten (22 px bei einzeiligen, 40 px bei den 44-px-Modellzeilen).
+  Der Balken verändert das Textlayout der Zeile nicht: Der Text
   behält die normale Einrückung wie alle anderen Einträge, es gibt keinen
   zusätzlichen Tick-/Indent-Platz. Beim Preset-Browser erscheint der Balken
   nur an der aktuell ausgewählten Preset-Zeile (`isCurrentEntry`), nicht bei

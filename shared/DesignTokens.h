@@ -127,7 +127,7 @@ inline constexpr int erMixKnobHeightV05 = 44;
 namespace presetPopup
 {
 inline constexpr int rowH = 26;
-inline constexpr int twoLineRowH = 48;  // 18 pt name + 16 pt description
+inline constexpr int twoLineRowH = 44;  // 20 px name + 20 px description + 2 px top/bottom
 inline constexpr int sectionH = 30;     // divider + section title row
 inline constexpr int headerH = 26;
 inline constexpr int margin = 8;

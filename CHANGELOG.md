@@ -4,6 +4,11 @@
 
 ### Fixes
 
+- **OSC model dropdown rows:** two-line model rows are now 44 px high with
+  compact 20 px name/description line boxes (2 px padding top/bottom) instead
+  of a wide gap. The selected-row marker bar is a row-derived capsule (2 px
+  inset top/bottom, 4 px wide, 2 px radius) spanning the full row height in
+  all dropdowns (22 px single-line, 40 px two-line).
 - **GUI OPTIONS layout:** the Dark/Paper toggle is a joined segmented control,
   and the theme toggle, VALUE LABELS and USER FOLDER buttons are compact,
   content-sized and left-aligned instead of spanning the full panel width.

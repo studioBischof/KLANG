@@ -2003,16 +2003,20 @@ if (editorUsesNewTheme()) {
 
             if (marked)
             {
-                // Vertical indicator bar flush with the left edge (instead of
-                // a tick). The text keeps the normal row indent.
+                // Vertical indicator capsule flush with the left edge (instead
+                // of a tick). It is derived from the row height with a 2 px
+                // inset top/bottom: 22 px on single-line rows, 40 px on the
+                // 44 px two-line model rows. The text keeps the normal row
+                // indent.
                 const float barW = (float) juce::jmax(2, scaled(4));
-                const float barH = (float) juce::jmax(6, scaled(18));
+                const float barInset = (float) juce::jmax(1, scaled(2));
+                const float barH = (float) juce::jmax(
+                    6.0f, (float) bounds.getHeight() - 2.0f * barInset);
                 const auto bar = juce::Rectangle<float>(
-                    (float) bounds.getX(),
-                    (float) bounds.getCentreY() - barH * 0.5f,
+                    (float) bounds.getX(), (float) bounds.getY() + barInset,
                     barW, barH);
                 g.setColour(klangtheme::color::indicator::ink);
-                g.fillRoundedRectangle(bar, (float) juce::jmax(1, scaled(1)));
+                g.fillRoundedRectangle(bar, (float) juce::jmax(1, scaled(2)));
             }
 } else {
             if (isCurrentEntry || isSelectedFolder)
@@ -2089,10 +2093,12 @@ if (editorUsesNewTheme()) {
 
                 if (row.entry->description.isNotEmpty())
                 {
-                    // Name and description have the same font size, so they
-                    // share the two-line row equally.
-                    auto nameArea = textArea.removeFromTop(
-                        juce::roundToInt((float) bounds.getHeight() * 0.5f));
+                    // Compact two-line layout: 2 px top/bottom padding inside
+                    // the 44 px row leaves two 20 px line boxes, so name and
+                    // description sit close without touching.
+                    auto lines = textArea.reduced(0, juce::jmax(1, scaled(2)));
+                    auto nameArea = lines.removeFromTop(
+                        juce::roundToInt((float) lines.getHeight() * 0.5f));
 
                     g.setFont(rowFont(isCurrentEntry));
 if (editorUsesNewTheme()) {
@@ -2110,7 +2116,7 @@ if (editorUsesNewTheme()) {
                     g.setColour(isCurrentEntry ? accent.withAlpha(0.75f)
                                                : descriptionColour());
 }
-                    g.drawText(row.entry->description, textArea,
+                    g.drawText(row.entry->description, lines,
                                juce::Justification::centredLeft, true);
                 }
                 else
