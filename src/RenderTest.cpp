@@ -5062,31 +5062,32 @@ int main(int argc, char** argv)
         editor->setSize(1220, 696);
         editor->resized();
 
-        auto findKnob = [](auto&& self, juce::Component& c,
-                           const juce::String& title) -> MacroSixKnob*
+        auto findKnobByParam = [](auto&& self, juce::Component& c,
+                                  const juce::String& id) -> MacroSixKnob*
         {
             if (auto* knob = dynamic_cast<MacroSixKnob*>(&c))
-                for (auto* child : knob->getChildren())
-                    if (auto* label = dynamic_cast<juce::Label*>(child))
-                        if (label->getText().equalsIgnoreCase(title))
-                            return knob;
+                if (knob->getParameterId() == id)
+                    return knob;
 
             for (auto* child : c.getChildren())
-                if (auto* found = self(self, *child, title))
+                if (auto* found = self(self, *child, id))
                     return found;
 
             return nullptr;
         };
 
-        auto checkKnob = [&](const juce::String& title) -> bool
+        auto checkKnob = [&](const juce::String& paramId) -> bool
         {
-            auto* knob = findKnob(findKnob, *editor, title);
+            auto* knob = findKnobByParam(findKnobByParam, *editor, paramId);
 
             if (knob == nullptr)
             {
-                std::cout << title << ": knob not found\n";
+                std::cout << paramId << ": knob not found\n";
                 return false;
             }
+
+            // Independent of the user's saved GUI preference.
+            knob->setValuesEnabled(true);
 
             juce::Slider* slider = nullptr;
             std::vector<juce::Label*> labels;
@@ -5102,7 +5103,7 @@ int main(int argc, char** argv)
 
             if (labels.empty() || slider == nullptr || !slider->onDragStart)
             {
-                std::cout << title << ": parts missing\n";
+                std::cout << paramId << ": parts missing\n";
                 return false;
             }
 
@@ -5130,15 +5131,15 @@ int main(int argc, char** argv)
                 if (labels[i]->getText() != before[i])
                     restored = false;
 
-            std::cout << title << ": value=" << expected
+            std::cout << paramId << ": value=" << expected
                       << " shown=" << (shown ? "yes" : "no")
                       << " restored=" << (restored ? "yes" : "no") << "\n";
 
             return shown && restored;
         };
 
-        const bool ok = checkKnob("Keytrack") && checkKnob("Voices")
-                        && checkKnob("Cutoff");
+        // Voices keeps its centre value visible by design (not a drag label).
+        const bool ok = checkKnob("keytrack") && checkKnob("cutoff");
         return ok ? 0 : 1;
     }
 
@@ -5149,44 +5150,50 @@ int main(int argc, char** argv)
         editor->resized();
         editor->setVisible(true);
 
-        auto findLabel = [](auto&& self, juce::Component& c,
-                            const juce::String& text) -> juce::Label*
-        {
-            if (auto* label = dynamic_cast<juce::Label*>(&c))
-                if (label->getText().equalsIgnoreCase(text))
-                    return label;
-
-            for (auto* child : c.getChildren())
-                if (auto* found = self(self, *child, text))
-                    return found;
-
-            return nullptr;
-        };
-
-        auto findKnob = [](auto&& self, juce::Component& c,
-                           const juce::String& text) -> MacroSixKnob*
+        auto findKnobByParam = [](auto&& self, juce::Component& c,
+                                  const juce::String& id) -> MacroSixKnob*
         {
             if (auto* knob = dynamic_cast<MacroSixKnob*>(&c))
-                for (auto* child : knob->getChildren())
-                    if (auto* label = dynamic_cast<juce::Label*>(child))
-                        if (label->getText().equalsIgnoreCase(text))
-                            return knob;
+                if (knob->getParameterId() == id)
+                    return knob;
 
             for (auto* child : c.getChildren())
-                if (auto* found = self(self, *child, text))
+                if (auto* found = self(self, *child, id))
                     return found;
 
             return nullptr;
         };
 
-        auto* title = findLabel(findLabel, *editor, "TIMBRE");
-        auto* knob = findKnob(findKnob, *editor, "Timbre");
-
-        if (title == nullptr || knob == nullptr)
+        auto collectTitleLabels = [](auto&& self, juce::Component& c,
+                                     std::vector<juce::Label*>& out) -> void
         {
-            std::cout << "title or knob not found\n";
+            if (auto* label = dynamic_cast<juce::Label*>(&c))
+            {
+                bool inKnob = false;
+
+                for (auto* p = label->getParentComponent(); p != nullptr;
+                     p = p->getParentComponent())
+                    if (dynamic_cast<MacroSixKnob*>(p) != nullptr)
+                        inKnob = true;
+
+                if (! inKnob && label->isVisible())
+                    out.push_back(label);
+            }
+
+            for (auto* child : c.getChildren())
+                if (child != nullptr)
+                    self(self, *child, out);
+        };
+
+        auto* knob = findKnobByParam(findKnobByParam, *editor, "timbre");
+
+        if (knob == nullptr)
+        {
+            std::cout << "timbre knob not found\n";
             return 1;
         }
+
+        knob->setValuesEnabled(true);
 
         juce::Slider* slider = nullptr;
         for (auto* child : knob->getChildren())
@@ -5199,6 +5206,12 @@ int main(int argc, char** argv)
             return 1;
         }
 
+        std::vector<juce::Label*> labels;
+        collectTitleLabels(collectTitleLabels, *editor, labels);
+        std::vector<juce::String> before;
+        for (auto* l : labels)
+            before.push_back(l->getText());
+
         slider->onDragStart();
         slider->setValue(slider->proportionOfLengthToValue(0.5),
                          juce::dontSendNotification);
@@ -5207,9 +5220,18 @@ int main(int argc, char** argv)
             slider->onValueChange();
 
         const auto expected = slider->getTextFromValue(slider->getValue());
-        const bool shown = title->getText() == expected;
+        bool shown = false;
+
+        for (auto* l : labels)
+            if (l->getText() == expected)
+                shown = true;
+
         slider->onDragEnd();
-        const bool restored = title->getText() == "TIMBRE";
+
+        bool restored = true;
+        for (size_t i = 0; i < labels.size(); ++i)
+            if (labels[i]->getText() != before[i])
+                restored = false;
 
         std::cout << "title value=" << expected
                   << " shown=" << (shown ? "yes" : "no")
@@ -5220,6 +5242,25 @@ int main(int argc, char** argv)
 
     if (argc > 1 && juce::String(argv[1]) == "--check-numbers-mode")
     {
+        // Clicking the overlay's Hidden button saves the global GUI state;
+        // back it up and restore it after the check so running the test
+        // suite never changes the user's UI preference.
+        const auto guiStateFile =
+            juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                .getChildFile("KLANG")
+                .getChildFile("ui")
+                .getChildFile("gui-state.json");
+        const bool hadGuiState = guiStateFile.existsAsFile();
+        const juce::String savedGuiState =
+            hadGuiState ? guiStateFile.loadFileAsString() : juce::String();
+        auto restoreGuiState = [&]
+        {
+            if (hadGuiState)
+                guiStateFile.replaceWithText(savedGuiState);
+            else
+                guiStateFile.deleteFile();
+        };
+
         auto editor = std::unique_ptr<juce::AudioProcessorEditor>(processor->createEditor());
         editor->setSize(1220, 696);
         editor->resized();
@@ -5250,30 +5291,32 @@ int main(int argc, char** argv)
         }
         else
         {
+            restoreGuiState();
             std::cout << "hide button not found\n";
             return 1;
         }
 
-        auto findKnob = [](auto&& self, juce::Component& c,
-                           const juce::String& title) -> MacroSixKnob*
+        auto findKnobByParam = [](auto&& self, juce::Component& c,
+                                  const juce::String& id) -> MacroSixKnob*
         {
             if (auto* knob = dynamic_cast<MacroSixKnob*>(&c))
-                for (auto* child : knob->getChildren())
-                    if (auto* label = dynamic_cast<juce::Label*>(child))
-                        if (label->getText().equalsIgnoreCase(title))
-                            return knob;
+                if (knob->getParameterId() == id)
+                    return knob;
 
             for (auto* child : c.getChildren())
-                if (auto* found = self(self, *child, title))
+                if (auto* found = self(self, *child, id))
                     return found;
 
             return nullptr;
         };
 
-        auto* knob = findKnob(findKnob, *editor, "Voices");
+        // Voices keeps its centre value visible by design; Cutoff is an
+        // ordinary knob whose drag readout must be hidden in "Hidden" mode.
+        auto* knob = findKnobByParam(findKnobByParam, *editor, "cutoff");
 
         if (knob == nullptr)
         {
+            restoreGuiState();
             std::cout << "knob not found\n";
             return 1;
         }
@@ -5292,6 +5335,7 @@ int main(int argc, char** argv)
 
         if (slider == nullptr || !slider->onDragStart)
         {
+            restoreGuiState();
             std::cout << "slider not found\n";
             return 1;
         }
@@ -5311,6 +5355,7 @@ int main(int argc, char** argv)
                 valueShown = true;
 
         slider->onDragEnd();
+        restoreGuiState();
 
         std::cout << "mode=hide value=" << expected
                   << " shown=" << (valueShown ? "yes" : "no") << "\n";

@@ -13,9 +13,8 @@ Usage (from anywhere):
   pwsh tools/run-checks.ps1 -Quick       # smaller audio-safety matrix
   pwsh tools/run-checks.ps1 -SafetyOnly  # only --check-audio-safety
 
-Checks listed in $quarantine are known to fail in the current tree
-(--check-title-values, --check-numbers-mode) and are reported as
-KNOWN-FAIL without gating the run. Remove them from $quarantine once fixed.
+Checks listed in $quarantine are known to fail in the current tree and are
+reported as KNOWN-FAIL without gating the run (currently empty).
 #>
 param(
     [switch]$SkipBuild,
@@ -97,6 +96,9 @@ if ($SafetyOnly) {
         '--check-preset-undo',
         '--check-preset-title',
         '--check-preset presets/Init.xml',
+        '--check-value-label',
+        '--check-title-values',
+        '--check-numbers-mode',
         '--check-lfo3-ui',
         '--check-lfo3',
         '--check-scope-clock',
@@ -119,18 +121,9 @@ if ($SafetyOnly) {
 }
 
 # Known-broken checks: executed and reported, but do not gate the run.
-# --check-title-values / --check-numbers-mode: stale (see NEXT-SESSION.md).
-# --check-value-label: expects the old "value replaces title while dragging"
-# behaviour, which was removed in 1.6.
+# Empty: all former quarantine entries (--check-title-values,
+# --check-numbers-mode, --check-value-label) are repaired and now gate the run.
 $quarantine = New-Object 'System.Collections.Generic.List[object]'
-
-if (-not $SafetyOnly) {
-    foreach ($line in @('--check-title-values',
-                        '--check-numbers-mode',
-                        '--check-value-label')) {
-        $quarantine.Add(@($line -split ' '))
-    }
-}
 
 # Optional layout verification when the expected-geometry spec is present.
 $layoutSpec = Join-Path $repo 'tools\spacing-expect.json'

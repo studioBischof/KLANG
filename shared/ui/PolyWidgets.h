@@ -225,6 +225,7 @@ public:
         : style(style)
     {
         titleText = labelText.toUpperCase();
+        knobParameterId = paramID;
         label.setText(titleText, juce::dontSendNotification);
         label.setJustificationType(style == MacroSixKnobStyle::Vertical
                                        || style == MacroSixKnobStyle::Rotary
@@ -596,6 +597,13 @@ public:
         return slider.getTextFromValue(slider.getValue());
     }
 
+    // Parameter ID this knob is attached to (used by UI regression checks
+    // to find controls independently of their display captions).
+    const juce::String& getParameterId() const noexcept
+    {
+        return knobParameterId;
+    }
+
     void setTextBoxWidth(int width)
     {
         if (valueBelow || valueInLabel
@@ -937,6 +945,7 @@ private:
     MacroSixSlider slider;
     MacroSixKnobStyle style;
     juce::String titleText;
+    juce::String knobParameterId;
     bool labelBelow = false;
     bool compactRotary = false;
     bool valueInLabel = false;
