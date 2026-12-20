@@ -1099,8 +1099,9 @@ Merkmale festgehalten (Doku-Regel §15).
   AMP-Knob-Zeile erhält dafür 8 px Zusatzhöhe (`knobRingRowExtraV05`), damit
   der Volume-Ring Platz hat. Header-Mix-Knob kompakt (siehe §16.2).
 - **Zentrierte (bipolare) Slider:** durchgehende Mittellinie in der Farbe der
-  kleinen Tick-Striche (`tickScale`, in Paper `#D4D0C7`); die mittleren
-  Tick-Striche entfallen dort.
+  kleinen Tick-Striche (`tickScale`, in Paper `#D4D0C7`); nur der Tick genau
+  unter der Linie entfällt. Liegt die Markierung nicht in der Mitte (z. B.
+  Master Volume: 0 dB rechts der Mitte), bleiben die mittleren Ticks sichtbar.
 - **Sequencer-Lauflicht:** die fünf Schritt-Kästchen sind leicht abgerundet
   (Radius `min(2 px, 30 % der Größe)`), analog zum Punkt hinter dem
   KLANG-Logo.

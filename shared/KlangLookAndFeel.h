@@ -567,14 +567,17 @@ public:
 
                     for (int t = 0; t < numTicks; ++t)
                     {
-                        // Bipolar sliders replace the centre ticks with the
-                        // full-height marker line below.
-                        if (showMarker && t == numTicks / 2)
-                            continue;
-
                         const float tx = trackLeft
                             + (float) t / (float) (numTicks - 1)
                                   * (trackRight - trackLeft);
+
+                        // Only the tick directly under the full-height marker
+                        // line is omitted; when the marker sits elsewhere
+                        // (e.g. Master Volume 0 dB right of centre), the middle
+                        // ticks stay visible.
+                        if (showMarker && std::abs(tx - markerPos) < 1.0f)
+                            continue;
+
                         g.fillRect(tx - fader::tickThickness * 0.5f,
                                    centreY - tickInner - tickLen,
                                    fader::tickThickness, tickLen);
@@ -676,14 +679,15 @@ public:
 
                     for (int t = 0; t < numTicks; ++t)
                     {
-                        // Bipolar sliders replace the centre ticks with the
-                        // full-height marker line below.
-                        if (showMarker && t == numTicks / 2)
-                            continue;
-
                         const float ty = trackTop
                             + (float) t / (float) (numTicks - 1)
                                   * (trackBottom - trackTop);
+
+                        // Only the tick directly under the marker line is
+                        // omitted (see horizontal branch).
+                        if (showMarker && std::abs(ty - markerPos) < 1.0f)
+                            continue;
+
                         g.fillRect(centreX + tickInner,
                                    ty - fader::tickThickness * 0.5f,
                                    tickLen, fader::tickThickness);

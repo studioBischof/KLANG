@@ -1,18 +1,17 @@
 # Changelog
 
-## Unreleased
+## 1.6.3 - 2026-12-19
 
 ### Fixes
 
+- **Master Volume slider ticks:** the middle ticks stay visible because
+  only the tick directly under the full-height marker line is omitted; the
+  0 dB line on Master Volume sits right of centre.
 - **Volume outer ring:** the saturation ring around the Amp Volume knob sits
   farther from the knob (`knob::outerRingGap = 3 px`) instead of hugging its
   edge. The AMP knob row gets 8 px extra height (`knobRingRowExtraV05`) so
   the ring has clearance while the Volume knob keeps the same 44 px diameter
   as Vel > Amp and LFO1 > Amp.
-
-## 1.6.3 - 2026-12-19
-
-### Fixes
 
 - **Centred sliders:** the full-height centre marker line stays, now drawn
   in the same colour as the small tick marks (`tickScale`); the two small
