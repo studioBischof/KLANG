@@ -7,21 +7,22 @@
 <meta name="description" content="KLANG is a polyphonic macro oscillator synthesizer combining Braids and Plaits DSP with Surge filter models and a master FX chain. VST3 and CLAP for Windows x64.">
 <meta property="og:title" content="KLANG — Polyphonic macro oscillator synthesizer">
 <meta property="og:description" content="Polyphonic Braids and Plaits in one instrument: 108 oscillator models, 16 filter types, master FX chain with convolution IR, compressor and tape stage. VST3 + CLAP.">
-<meta property="og:image" content="https://raw.githubusercontent.com/studioBischof/KLANG/main/docs/screenshot-dark.png?v=0103cdd2">
+<meta property="og:image" content="https://raw.githubusercontent.com/studioBischof/KLANG/main/docs/screenshot-middark.png?v=fcb44b9d">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%230e0f11'/%3E%3Ctext x='8' y='45' font-family='Segoe UI,Arial,sans-serif' font-size='40' font-weight='700' fill='%23eef0f4'%3EK%3C/text%3E%3Crect x='48' y='37' width='9' height='9' rx='1' fill='%23d93b3b'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A//www.w3.org/2000/svg'%20viewBox%3D'0%200%2064%2064'%3E%3Crect%20width%3D'64'%20height%3D'64'%20rx%3D'8'%20fill%3D'%2323272e'/%3E%3Ctext%20x%3D'5'%20y%3D'45'%20font-family%3D'Segoe%20UI,Arial,sans-serif'%20font-size%3D'38'%20font-weight%3D'700'%20fill%3D'%23d8dde6'%3EK%3C/text%3E%3Cg%20transform%3D'translate(34%2014)%20scale(0.15)'%20fill%3D'none'%20stroke%3D'%23d93b3b'%20stroke-width%3D'12'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M%207%20111%20C%2022.83%20163.36,%2038.67%20211,%2054.5%20211%20C%2070.33%20211,%2086.17%20163.36,%20102%20111%20C%20117.83%2058.64,%20133.67%2011,%20149.5%2011%20C%20165.33%2011,%20181.17%2058.64,%20197%20111'%20stroke-opacity%3D'0.38'/%3E%3Cpath%20d%3D'M%207%20111%20C%2022.83%20149.75,%2038.67%20185,%2054.5%20185%20C%2070.33%20185,%2086.17%20149.75,%20102%20111%20C%20117.83%2072.25,%20133.67%2037,%20149.5%2037%20C%20165.33%2037,%20181.17%2072.25,%20197%20111'%20stroke-opacity%3D'0.62'/%3E%3Cpath%20d%3D'M%207%20111%20C%2022.83%20137.18,%2038.67%20161,%2054.5%20161%20C%2070.33%20161,%2086.17%20137.18,%20102%20111%20C%20117.83%2084.82,%20133.67%2061,%20149.5%2061%20C%20165.33%2061,%20181.17%2084.82,%20197%20111'%20stroke-opacity%3D'1.0'/%3E%3C/g%3E%3C/svg%3E">
 <style>
   :root {
-    --bg: #0e0f11;
-    --topbar: #15171a;
-    --panel: #17191c;
-    --control: #111215;
-    --cap: #22252a;
-    --line: #2a2d32;
-    --line-strong: #3e434c;
-    --text: #eef0f4;
-    --label: #989da6;
-    --muted: #626770;
+    /* Mid-Dark palette (factory default theme, mirror of theme-palettes.json) */
+    --bg: #23272e;
+    --topbar: #272b33;
+    --panel: #2d323b;
+    --control: #20242b;
+    --cap: #383e48;
+    --line: #434a56;
+    --line-strong: #667082;
+    --text: #d8dde6;
+    --label: #9aa3b2;
+    --muted: #748091;
     --signal: #d93b3b;
     --radius-panel: 6px;
     --radius-control: 4px;
@@ -68,15 +69,17 @@
     color: var(--text);
   }
 
-  .brand::after {
-    content: "";
+  .wave-mark {
+    color: var(--signal);
+    overflow: visible;
+  }
+
+  .brand .wave-mark {
     display: inline-block;
-    width: 0.36em;
-    height: 0.36em;
-    margin-left: -0.12em;
-    background: var(--signal);
-    border-radius: 1px;
-    vertical-align: baseline;
+    width: 0.98em;
+    height: 1.06em;
+    margin-left: -0.02em;
+    vertical-align: -0.04em;
   }
 
   .brand:hover { text-decoration: none; color: #fff; }
@@ -131,15 +134,12 @@
     font-weight: 700;
   }
 
-  h1::after {
-    content: "";
+  h1 .wave-mark {
     display: inline-block;
-    width: 0.11em;
-    height: 0.11em;
-    margin-left: -0.08em;
-    background: var(--signal);
-    border-radius: 1px;
-    vertical-align: baseline;
+    width: 0.84em;
+    height: 0.92em;
+    margin-left: -0.06em;
+    vertical-align: 0.02em;
   }
 
   .tagline {
@@ -336,7 +336,7 @@
     transition: border-color 120ms ease, background 120ms ease;
   }
 
-  .card:hover { border-color: var(--line-strong); background: #191c20; }
+  .card:hover { border-color: var(--line-strong); background: #323741; }
 
   .card .num {
     display: block;
@@ -464,7 +464,7 @@
   }
 
   .doc-link span { display: block; margin-top: 3px; color: var(--label); font-size: 0.76rem; }
-  .doc-link:hover { border-color: var(--line-strong); background: #191c20; text-decoration: none; }
+  .doc-link:hover { border-color: var(--line-strong); background: #323741; text-decoration: none; }
 
   .site-footer {
     margin-top: 76px;
@@ -506,7 +506,7 @@
 <body>
 
 <header class="wrap site-header">
-  <a class="brand" href="#top">KLANG</a>
+  <a class="brand" href="#top">KLANG<svg class="wave-mark" viewBox="0 0 204 222" width="204" height="222" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M 7 111 C 22.83 163.36, 38.67 211, 54.5 211 C 70.33 211, 86.17 163.36, 102 111 C 117.83 58.64, 133.67 11, 149.5 11 C 165.33 11, 181.17 58.64, 197 111" stroke-opacity="0.38"/><path d="M 7 111 C 22.83 149.75, 38.67 185, 54.5 185 C 70.33 185, 86.17 149.75, 102 111 C 117.83 72.25, 133.67 37, 149.5 37 C 165.33 37, 181.17 72.25, 197 111" stroke-opacity="0.62"/><path d="M 7 111 C 22.83 137.18, 38.67 161, 54.5 161 C 70.33 161, 86.17 137.18, 102 111 C 117.83 84.82, 133.67 61, 149.5 61 C 165.33 61, 181.17 84.82, 197 111" stroke-opacity="1"/></svg></a>
   <nav class="site-nav" aria-label="Main navigation">
     <a href="#features">Features</a>
     <a href="#download">Download</a>
@@ -518,11 +518,11 @@
 <main id="top">
   <section class="hero wrap">
     <p class="eyebrow">
-      <span><strong>v1.6.7</strong></span>
+      <span><strong>v1.6.8</strong></span>
       <span>Windows x64</span>
       <span>VST3 + CLAP</span>
     </p>
-    <h1>KLANG</h1>
+    <h1>KLANG<svg class="wave-mark" viewBox="0 0 204 222" width="204" height="222" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M 7 111 C 22.83 163.36, 38.67 211, 54.5 211 C 70.33 211, 86.17 163.36, 102 111 C 117.83 58.64, 133.67 11, 149.5 11 C 165.33 11, 181.17 58.64, 197 111" stroke-opacity="0.38"/><path d="M 7 111 C 22.83 149.75, 38.67 185, 54.5 185 C 70.33 185, 86.17 149.75, 102 111 C 117.83 72.25, 133.67 37, 149.5 37 C 165.33 37, 181.17 72.25, 197 111" stroke-opacity="0.62"/><path d="M 7 111 C 22.83 137.18, 38.67 161, 54.5 161 C 70.33 161, 86.17 137.18, 102 111 C 117.83 84.82, 133.67 61, 149.5 61 C 165.33 61, 181.17 84.82, 197 111" stroke-opacity="1"/></svg></h1>
     <p class="tagline">MI inspired polyphonic Synthesizer</p>
     <p class="lead">
       A polyphonic synthesizer built around the Braids and Plaits DSP engines —
@@ -532,7 +532,7 @@
       CLAP build adds per-voice polyphonic modulation to explore possibilities beyond the internal modulation matrix.
     </p>
     <div class="actions">
-      <a class="btn btn-primary" href="https://github.com/studioBischof/KLANG/releases/download/v1.6.7/KLANG-1.6.7-win64.zip">Download v1.6.7</a>
+      <a class="btn btn-primary" href="https://github.com/studioBischof/KLANG/releases/download/v1.6.8/KLANG-1.6.8-win64.zip">Download v1.6.8</a>
       <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">Read the manual</a>
       <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG">View source</a>
     </div>
@@ -540,12 +540,12 @@
   </section>
 
   <figure class="shot wrap">
-    <img src="screenshot-dark.png?v=0103cdd2" width="1524" height="868" role="button" tabindex="0" draggable="false" title="Click to switch between Dark, Mid-Dark and Cream theme" alt="KLANG synthesizer interface in the Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
+    <img src="screenshot-middark.png?v=fcb44b9d" width="1524" height="868" role="button" tabindex="0" draggable="false" title="Click to switch between Mid-Dark, Dark and Cream theme" alt="KLANG synthesizer interface in the Mid-Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
     <figcaption>
-      <span class="shot-caption-text">KLANG v1.6.7 - <span id="shot-theme-name" class="shot-theme-name">Dark theme</span></span>
+      <span class="shot-caption-text">KLANG v1.6.8 - <span id="shot-theme-name" class="shot-theme-name">Mid-Dark theme</span></span>
       <span class="theme-switch" role="group" aria-label="Screenshot theme">
-        <button type="button" class="theme-switch-btn is-active" data-theme="dark" aria-pressed="true">Dark</button>
-        <button type="button" class="theme-switch-btn" data-theme="midDark" aria-pressed="false">Mid-Dark</button>
+        <button type="button" class="theme-switch-btn" data-theme="dark" aria-pressed="false">Dark</button>
+        <button type="button" class="theme-switch-btn is-active" data-theme="midDark" aria-pressed="true">Mid-Dark</button>
         <button type="button" class="theme-switch-btn" data-theme="paper" aria-pressed="false">Cream</button>
       </span>
     </figcaption>
@@ -553,7 +553,7 @@
 
   <section class="wrap" id="features">
     <h2>Features</h2>
-    <p class="section-intro">Everything in one panel: oscillators, filters, modulation and master effects, with a two-column preset browser and the Dark, Mid-Dark and Cream themes.</p>
+    <p class="section-intro">Everything in one panel: oscillators, filters, modulation and master effects, with a two-column preset browser and the Mid-Dark (default), Dark and Cream themes.</p>
     <div class="features">
       <article class="card">
         <span class="num">01 / OSCILLATORS</span>
@@ -582,20 +582,20 @@
       </article>
       <article class="card">
         <span class="num">06 / THEMES</span>
-        <h3>Dark, Mid-Dark &amp; Cream themes</h3>
-        <p>Three themes inspired by classic Japanese hi-fi aesthetics: Dark, Mid-Dark (a mid-dark slate between them) and Cream. Switch between them right in the screenshot above, or via the theme toggle in the plugin settings, and tweak palette colours live through <code>Documents/KLANG/ui/theme-palettes.json</code> without rebuilding.</p>
+        <h3>Mid-Dark, Dark &amp; Cream themes</h3>
+        <p>Three themes inspired by classic Japanese hi-fi aesthetics: Mid-Dark (the default, a mid-dark slate between them), Dark and Cream. Switch between them right in the screenshot above, or via the theme toggle in the plugin settings, and tweak palette colours live through <code>Documents/KLANG/ui/theme-palettes.json</code> without rebuilding. The header logo is three sine waves right after the KLANG wordmark — the smallest wave in signal red, the outer waves attenuated.</p>
       </article>
     </div>
   </section>
 
   <section class="wrap" id="download">
     <h2>Download &amp; install</h2>
-    <p class="section-intro">KLANG 1.6.7 ships the VST3 bundle, the CLAP bundle and the manual in one Windows x64 archive.</p>
+    <p class="section-intro">KLANG 1.6.8 ships the VST3 bundle, the CLAP bundle and the manual in one Windows x64 archive.</p>
     <div class="install">
       <ol class="steps">
         <li>
           <strong>Download the archive</strong>
-          Grab <a href="https://github.com/studioBischof/KLANG/releases/download/v1.6.7/KLANG-1.6.7-win64.zip">KLANG-1.6.7-win64.zip</a> from the latest release.
+          Grab <a href="https://github.com/studioBischof/KLANG/releases/download/v1.6.8/KLANG-1.6.8-win64.zip">KLANG-1.6.8-win64.zip</a> from the latest release.
         </li>
         <li>
           <strong>Install the plugin bundles</strong>
@@ -608,12 +608,12 @@
       </ol>
       <table class="specs" aria-label="Release details">
         <tbody>
-          <tr><th>Version</th><td>1.6.7</td></tr>
+          <tr><th>Version</th><td>1.6.8</td></tr>
           <tr><th>Formats</th><td>VST3, CLAP</td></tr>
           <tr><th>Platform</th><td>Windows x64</td></tr>
           <tr><th>Presets</th><td>Factory bank included</td></tr>
           <tr><th>License</th><td><a href="https://github.com/studioBischof/KLANG/blob/main/LICENSE">AGPL-3.0</a></td></tr>
-          <tr><th>Download size</th><td>8.9 MB</td></tr>
+          <tr><th>Download size</th><td>9.0 MB</td></tr>
         </tbody>
       </table>
     </div>
@@ -624,7 +624,7 @@
     <p class="section-intro">Manual, changelog and README are all in the repository.</p>
     <div class="doc-links">
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">KLANG Manual<span>All oscillator models, filters, FX chain and panel reference</span></a>
-      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.6.7</span></a>
+      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.6.8</span></a>
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/README.md">README<span>Build instructions, architecture and feature overview</span></a>
     </div>
   </section>
@@ -649,26 +649,26 @@
 
   const themes = {
     dark: {
-      src: 'screenshot-dark.png?v=0103cdd2',
+      src: 'screenshot-dark.png?v=a6242726',
       label: 'Dark theme',
       alt: 'KLANG synthesizer interface in the Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
     },
     midDark: {
-      src: 'screenshot-middark.png?v=2907fc14',
+      src: 'screenshot-middark.png?v=fcb44b9d',
       label: 'Mid-Dark theme',
       alt: 'KLANG synthesizer interface in the Mid-Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
     },
     paper: {
-      src: 'screenshot-light.png?v=fb9c74c0',
+      src: 'screenshot-light.png?v=97ebcf0d',
       label: 'Cream theme',
       alt: 'KLANG synthesizer interface in the Cream theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
     }
   };
 
-  let currentTheme = 'dark';
+  let currentTheme = 'midDark';
 
   function selectTheme(theme) {
-    const key = themes[theme] ? theme : 'dark';
+    const key = themes[theme] ? theme : 'midDark';
     const next = themes[key];
     currentTheme = key;
     img.src = next.src;
@@ -690,7 +690,7 @@
     midDark: 'paper',
     paper: 'dark'
   };
-  const nextTheme = () => cycleThemes[currentTheme] || 'dark';
+  const nextTheme = () => cycleThemes[currentTheme] || 'midDark';
   img.addEventListener('click', () => {
     selectTheme(nextTheme());
   });

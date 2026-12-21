@@ -89,6 +89,14 @@ public:
         flutterRateMod = flutterRate;
     }
 
+    // Test/inspection probe for the hysteresis core: runs the model with the
+    // given parameters over an alternating field and returns the largest |M|
+    // observed. Used by the unit tests to guard the |M| <= 20 invariant.
+    static double tapeHysteresisProbeMaxMagnitude(double drive, double sat,
+                                                  double width,
+                                                  double fieldMagnitude,
+                                                  double sampleRate);
+
     void process(juce::AudioBuffer<float>& buffer, int numSamples);
 
 private:
@@ -175,6 +183,16 @@ private:
         void reset();
         double processSample(int channel, double sample);
     };
+
+    // Precomputed coefficients for the two non-off tape speeds (0 = 30 ips,
+    // 1 = 15 ips) so switching tapeSpeed never allocates on the audio thread.
+    struct TapeLossCoefficients
+    {
+        juce::dsp::FIR::Coefficients<double>::Ptr fir;
+        juce::dsp::IIR::Coefficients<double>::Ptr bump;
+    };
+
+    void prepareTapeLossCoefficients();
 
     int selectedIrPreset() const;
     bool loadIr(int presetIndex);
@@ -366,6 +384,7 @@ private:
     // speed change builds the other state and crossfades over
     // tapeLossFadeLength samples.
     std::array<TapeLossState, 2> tapeLoss;
+    std::array<TapeLossCoefficients, 2> tapeLossCoeffs;
     int tapeLossActive = 0;
     int tapeLossFadeCount = 0;
     int tapeLossFadeLength = 1024;

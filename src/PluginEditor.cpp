@@ -10,6 +10,7 @@
 #include "ui/UiColumnPlan.h"
 
 #include "core/ModelCatalog.h"
+#include "PresetFileUtils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,6 +22,10 @@ using ScopeComponent = polyui::ScopeComponentT<MacroSixAudioProcessor>;
 
 namespace
 {
+using klang::parsePresetXmlFile;
+using klang::sanitizePresetFileName;
+using klang::validatePresetNameInput;
+
 juce::String themeSlotName(int index)
 {
     switch (polytheme::clampTheme(index))
@@ -190,6 +195,10 @@ void removePerThemeStyleProperties(juce::ValueTree& state)
         state.removeProperty("backdropBrightness" + suffix, nullptr);
         state.removeProperty("backdropTint" + suffix, nullptr);
         state.removeProperty("backdropSaturation" + suffix, nullptr);
+        state.removeProperty("monitorOn" + suffix, nullptr);
+        state.removeProperty("monitorCurve" + suffix, nullptr);
+        state.removeProperty("monitorScan" + suffix, nullptr);
+        state.removeProperty("monitorGlow" + suffix, nullptr);
     }
 
     // Keys from before the settings were split per theme.
@@ -200,6 +209,10 @@ void removePerThemeStyleProperties(juce::ValueTree& state)
     state.removeProperty("backdropColor", nullptr);
     state.removeProperty("backdropBrightness", nullptr);
     state.removeProperty("backdropTint", nullptr);
+    state.removeProperty("monitorOn", nullptr);
+    state.removeProperty("monitorCurve", nullptr);
+    state.removeProperty("monitorScan", nullptr);
+    state.removeProperty("monitorGlow", nullptr);
 }
 
 // Resolves the per-theme background colour. New files store the colour as an
@@ -281,154 +294,6 @@ juce::Colour resolveBackdropColour(const juce::ValueTree& state, int themeIndex,
         (juce::jlimit(-100.0f, 100.0f, (float) percent) + 100.0f) / 200.0f);
 
     return polytheme::setBackdropValue(colour, targetValue);
-}
-
-juce::String sanitizePresetFileName(const juce::String& raw)
-{
-    // Characters allowed in manually entered preset/folder names. Names are
-    // kept XML-safe by JUCE's XML writer; '&' is explicitly supported and
-    // escaped as XML entity. All other special characters stay rejected by
-    // validatePresetNameInput() in the save/rename dialogs.
-    const auto isAllowed = [](juce::juce_wchar c)
-    {
-        return juce::CharacterFunctions::isLetterOrDigit(c)
-               || c == ' ' || c == '_' || c == '-' || c == '+'
-               || c == '&';
-    };
-
-    juce::String name;
-    name.preallocateBytes(raw.getNumBytesAsUTF8());
-
-    for (int i = 0; i < raw.length(); ++i)
-        if (isAllowed(raw[i]))
-            name += raw.substring(i, i + 1);
-
-    name = name.trim().substring(0, 96).trim();
-    return name.trimCharactersAtEnd(" .");
-}
-
-juce::String validatePresetNameInput(const juce::String& raw)
-{
-    const auto trimmed = raw.trim();
-
-    if (trimmed.isEmpty())
-        return "Name cannot be empty.";
-
-    if (trimmed.length() > 96)
-        return "Name is too long (maximum 96 characters).";
-
-    for (int i = 0; i < trimmed.length(); ++i)
-    {
-        const auto c = trimmed[i];
-
-        if (! (juce::CharacterFunctions::isLetterOrDigit(c)
-               || c == ' ' || c == '_' || c == '-' || c == '+'
-               || c == '&'))
-            return "Only letters, numbers, spaces, _ - + and & are allowed.";
-    }
-
-    return {};
-}
-
-// Preset files store the relative preset key in an XML attribute. JUCE's
-// XML writer escapes it correctly, but older preset files (for example
-// "High&Saw.xml") can contain a bare '&' that makes the document malformed.
-// Windows allows '&' (and other XML-safe punctuation) in file names, so parse
-// such legacy presets by escaping bare ampersands that are not already XML
-// character/entity references before retrying the parse.
-std::unique_ptr<juce::XmlElement> parsePresetXmlFile(const juce::File& file)
-{
-    if (! file.existsAsFile())
-        return {};
-
-    if (auto xml = juce::XmlDocument::parse(file))
-        return xml;
-
-    const auto text = file.loadFileAsString();
-
-    if (text.isEmpty())
-        return {};
-
-    juce::String repaired;
-    repaired.preallocateBytes(text.getNumBytesAsUTF8() + 64);
-
-    const auto isAsciiDigit = [](juce::juce_wchar c)
-    {
-        return c >= '0' && c <= '9';
-    };
-    const auto isAsciiHexDigit = [](juce::juce_wchar c)
-    {
-        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
-               || (c >= 'A' && c <= 'F');
-    };
-
-    const int len = text.length();
-
-    for (int i = 0; i < len; ++i)
-    {
-        if (text[i] != '&')
-        {
-            repaired += text.substring(i, i + 1);
-            continue;
-        }
-
-        int semi = -1;
-        const int limit = juce::jmin(len, i + 16);
-
-        for (int j = i + 1; j < limit; ++j)
-        {
-            const auto c = text[j];
-
-            if (c == ';')
-            {
-                semi = j;
-                break;
-            }
-
-            if (! (isAsciiDigit(c) || (c >= 'a' && c <= 'z')
-                   || (c >= 'A' && c <= 'Z') || c == '#'))
-                break;
-        }
-
-        bool validEntity = false;
-
-        if (semi > i + 1)
-        {
-            const auto body = text.substring(i + 1, semi);
-
-            if (body == "amp" || body == "lt" || body == "gt"
-                || body == "quot" || body == "apos")
-            {
-                validEntity = true;
-            }
-            else if (body.startsWith("#x") || body.startsWith("#X"))
-            {
-                validEntity = body.length() > 2;
-                for (int k = 2; k < body.length() && validEntity; ++k)
-                    if (! isAsciiHexDigit(body[k]))
-                        validEntity = false;
-            }
-            else if (body.startsWith("#"))
-            {
-                validEntity = body.length() > 1;
-                for (int k = 1; k < body.length() && validEntity; ++k)
-                    if (! isAsciiDigit(body[k]))
-                        validEntity = false;
-            }
-        }
-
-        if (validEntity)
-        {
-            repaired += text.substring(i, semi - i + 1);
-            i = semi;
-        }
-        else
-        {
-            repaired += "&amp;";
-        }
-    }
-
-    return juce::XmlDocument::parse(repaired);
 }
 
 // Tutorial presets are read-only reference content: they carry a tutorial
@@ -519,7 +384,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                                  polyui::interaction::Hover::None);
     titleLabel.setTooltip("Click to change theme");
     registerTooltipKey(titleLabel, "theme");
-    titleLabel.setShowTitleDot(true);
+    // Test build: the sine-wave mark replaces the red full stop.
+    titleLabel.setShowTitleWaves(true);
     titleLabel.onClick = [this] { toggleTheme(); };
     content.addAndMakeVisible(titleLabel);
 
@@ -536,31 +402,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     subtitleLabel.onClick = [this] { toggleTheme(); };
     content.addAndMakeVisible(subtitleLabel);
 
-    auto addKnob = [&](int column, const juce::String& id, const juce::String& name,
-                       MacroSixKnobStyle style = MacroSixKnobStyle::Horizontal,
-                       int textBoxWidth = 0)
-    {
-        auto c = std::make_unique<MacroSixKnob>(processor.apvts, id, name, style);
-        registerTooltipKey(*c, id);
-        if (textBoxWidth > 0)
-            c->setTextBoxWidth(textBoxWidth);
-        content.addAndMakeVisible(*c);
-        columns[(size_t)column].push_back(c.get());
-        controls.push_back(std::move(c));
-    };
-
     auto addChoice = [&](int column, const juce::String& id, const juce::String& name)
     {
         auto c = std::make_unique<MacroSixChoice>(processor.apvts, id, name);
-        registerTooltipKey(*c, id);
-        content.addAndMakeVisible(*c);
-        columns[(size_t)column].push_back(c.get());
-        controls.push_back(std::move(c));
-    };
-
-    auto addToggle = [&](int column, const juce::String& id, const juce::String& name)
-    {
-        auto c = std::make_unique<MacroSixToggle>(processor.apvts, id, name);
         registerTooltipKey(*c, id);
         content.addAndMakeVisible(*c);
         columns[(size_t)column].push_back(c.get());
@@ -1568,7 +1412,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
             for (int j = 0; j < fullNames.size(); ++j)
             {
-                const auto full = fullNames[j];
+                const auto& full = fullNames[j];
                 const auto leaf = full.contains("/")
                                       ? full.fromFirstOccurrenceOf("/", false, false)
                                       : full;
@@ -2104,7 +1948,11 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     registerControlTooltipAnchors();
 
     resized();
-    setTheme((int)processor.apvts.state.getProperty("theme", 0), false);
+    // Mid-Dark is the factory default theme for a fresh install (slots:
+    // 0 Dark, 1 Cream, 2 Mid-Dark). Saved gui-state files keep their choice.
+    setTheme((int)processor.apvts.state.getProperty("theme",
+                                                    polytheme::themeMidDark),
+             false);
     applyMonitorSettings(false);
     saveGuiState();
 
@@ -2151,26 +1999,34 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
 MacroSixEditor::~MacroSixEditor()
 {
-    processor.setCompressorAutoGain(false);
-    processor.setTapeAutoGain(false);
-
-    if (ModelComboBox::globalHookOwner == this)
+    try
     {
-        ModelComboBox::globalPopupHook = nullptr;
-        ModelComboBox::globalHookOwner = nullptr;
-    }
+        processor.setCompressorAutoGain(false);
+        processor.setTapeAutoGain(false);
 
-    // Detach the GL context first: everything it paints must still be alive.
+        if (ModelComboBox::globalHookOwner == this)
+        {
+            ModelComboBox::globalPopupHook = nullptr;
+            ModelComboBox::globalHookOwner = nullptr;
+        }
+
+        // Detach the GL context first: everything it paints must still be alive.
 #if KLANG_CRT_GPU
-    monitorGLEffect.reset();
+        monitorGLEffect.reset();
 #endif
 
-    if (activeSaveDialogMode != 0 && presetDialog != nullptr)
-        persistSaveDialogState();
+        if (activeSaveDialogMode != 0 && presetDialog != nullptr)
+            persistSaveDialogState();
 
-    // Flush a style change that happened right before the editor closed.
-    if (guiStateDirty)
-        saveGuiState();
+        // Flush a style change that happened right before the editor closed.
+        if (guiStateDirty)
+            saveGuiState();
+    }
+    catch (...)
+    {
+        // A destructor must not propagate exceptions into the host.
+        juce::Logger::writeToLog("MacroSixEditor destructor: exception ignored");
+    }
 }
 
 juce::var MacroSixEditor::dumpLayout() const
@@ -2435,7 +2291,6 @@ void MacroSixEditor::applyTheme()
     {
         styleComponentForTheme(*settingsOverlay);
         settingsOverlay->setState(currentTheme, numbersMode);
-        const auto defaults = polytheme::themeStyleDefaults(currentTheme);
         settingsOverlay->setHighlightColor(polytheme::highlightColor);
         settingsOverlay->setHighlightFollowTextStyle(
             polytheme::highlightFollowTextStyle);
@@ -3083,16 +2938,16 @@ void MacroSixEditor::installFactoryPresets()
     if (! dir.findChildFiles(juce::File::findFiles, true, "*.xml").isEmpty())
         return;
 
-    const char* data = BinaryData::KlangPresets_zip;
+    const char* zipData = BinaryData::KlangPresets_zip;
     const int size = BinaryData::KlangPresets_zipSize;
 
-    if (data == nullptr || size <= 0)
+    if (zipData == nullptr || size <= 0)
         return;
 
     // The factory bank is one zip, so subfolders (and duplicate file names
     // in different folders) survive the install.
-    juce::MemoryInputStream stream(data, (size_t) size, false);
-    juce::ZipFile zip(&stream, false);
+    juce::MemoryInputStream stream(zipData, (size_t) size, false);
+    juce::ZipFile zip(stream);
 
     for (int i = 0; i < zip.getNumEntries(); ++i)
     {
@@ -3135,14 +2990,14 @@ void MacroSixEditor::installFactoryThemes()
     if (! dir.findChildFiles(juce::File::findFiles, true, "*.xml").isEmpty())
         return;
 
-    const char* data = KlangThemes::KlangThemes_zip;
+    const char* zipData = KlangThemes::KlangThemes_zip;
     const int size = KlangThemes::KlangThemes_zipSize;
 
-    if (data == nullptr || size <= 0)
+    if (zipData == nullptr || size <= 0)
         return;
 
-    juce::MemoryInputStream stream(data, (size_t) size, false);
-    juce::ZipFile zip(&stream, false);
+    juce::MemoryInputStream stream(zipData, (size_t) size, false);
+    juce::ZipFile zip(stream);
 
     for (int i = 0; i < zip.getNumEntries(); ++i)
     {
@@ -3213,16 +3068,16 @@ void MacroSixEditor::installFactoryTutorials()
             continue;
 
         int size = 0;
-        const auto* data =
+        const auto* resourceData =
             KlangTutorials::getNamedResource(resourceName, size);
 
-        if (data == nullptr || size <= 0)
+        if (resourceData == nullptr || size <= 0)
             continue;
 
         juce::FileOutputStream output(target);
 
         if (output.openedOk())
-            output.write(data, (size_t) size);
+            output.write(resourceData, (size_t) size);
     }
 }
 
@@ -3381,6 +3236,7 @@ void MacroSixEditor::showPresetMenu()
     if (presetBrowser == nullptr)
     {
         presetBrowser = std::make_unique<BrowserPopup>();
+        presetBrowser->dimBehind = true;
         presetBrowser->leftHeaderTitle = "PRESETS";
         presetBrowser->emptyEntryText = "No presets";
         presetBrowser->emptyFolderText = "Empty folder";
@@ -3555,6 +3411,7 @@ void MacroSixEditor::showFilterMenu()
     if (filterBrowser == nullptr)
     {
         filterBrowser = std::make_unique<BrowserPopup>();
+        filterBrowser->dimBehind = true;
         filterBrowser->leftHeaderTitle = "FILTERS";
         filterBrowser->emptyEntryText = "No filters";
         filterBrowser->emptyFolderText = "Empty folder";
@@ -3774,7 +3631,7 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
 
     for (int j = 0; j < items.size(); ++j)
     {
-        const auto full = items[j];
+        const auto& full = items[j];
 
         if (hiddenDest(full))
             continue;
@@ -4127,7 +3984,7 @@ void MacroSixEditor::setTutorialDocked(bool shouldDock)
         {
             auto& displays = juce::Desktop::getInstance().getDisplays();
             auto* display =
-                displays.getDisplayForPoint(currentScreen.getCentre());
+                displays.getDisplayForPoint(currentScreen.getCentre().toFloat());
 
             if (display == nullptr)
                 display = displays.getDisplayForRect(currentScreen);
@@ -4138,13 +3995,11 @@ void MacroSixEditor::setTutorialDocked(bool shouldDock)
             if (display != nullptr)
             {
                 // Leave room for host window frames/shadows around the editor.
-                const auto area = display->userArea.reduced(16);
-                const int availableWidth =
-                    area.getRight()
-                    - juce::jmax(currentScreen.getX(), area.getX());
-                const int availableHeight =
-                    area.getBottom()
-                    - juce::jmax(currentScreen.getY(), area.getY());
+                const auto area = display->userBounds.reduced(16.0f);
+                const int availableWidth = (int) area.getRight()
+                    - juce::jmax(currentScreen.getX(), (int) area.getX());
+                const int availableHeight = (int) area.getBottom()
+                    - juce::jmax(currentScreen.getY(), (int) area.getY());
 
                 if (availableWidth > 0 && availableHeight > 0)
                 {
@@ -4290,9 +4145,9 @@ void MacroSixEditor::refreshPresetList()
             if (it->getParentDirectory() == root
                 && it->getFileNameWithoutExtension().equalsIgnoreCase("Init"))
             {
-                const auto initFile = *it;
+                const auto initPath = it->getFullPathName();
                 presetFiles.erase(it);
-                presetFiles.insert(presetFiles.begin(), initFile);
+                presetFiles.insert(presetFiles.begin(), juce::File(initPath));
                 break;
             }
         }
@@ -4457,24 +4312,50 @@ void MacroSixEditor::requestHistoryStep(bool redo)
     // to a previous preset does not click.
     historyStepPending = true;
     const int generation = ++presetLoadGeneration;
+    const auto stateGeneration = processor.getStateLoadGeneration();
     processor.beginPresetFadeOut();
 
     juce::Component::SafePointer<MacroSixEditor> safeThis(this);
     juce::Timer::callAfterDelay(
-        40, [safeThis, redo, generation]
+        40, [safeThis, redo, generation, stateGeneration]
         {
             if (safeThis == nullptr)
                 return;
 
             if (generation != safeThis->presetLoadGeneration)
+            {
+                // A newer preset load (or history step) owns the fade now. The
+                // pending flag must still be released, otherwise every later
+                // preset undo/redo would be blocked by the stale request.
+                safeThis->historyStepPending = false;
                 return;
+            }
+
+            // Host state restore cleared/replaced the undo history since the
+            // request; do not undo into the freshly restored state.
+            if (stateGeneration != safeThis->processor.getStateLoadGeneration())
+            {
+                safeThis->historyStepPending = false;
+                safeThis->updateHistoryButtons();
+                safeThis->processor.endPresetFadeOut();
+                return;
+            }
 
             if (auto* um = safeThis->processor.apvts.undoManager)
             {
-                const bool ok = redo ? um->redo() : um->undo();
+                // A parameter edit can land on the undo stack during the 40 ms
+                // fade delay; only undo/redo when the step is still a preset
+                // load step.
+                const auto description = redo ? um->getRedoDescription()
+                                              : um->getUndoDescription();
 
-                if (ok)
-                    safeThis->syncAfterHistoryChange();
+                if (description.startsWithIgnoreCase("Load Preset"))
+                {
+                    const bool ok = redo ? um->redo() : um->undo();
+
+                    if (ok)
+                        safeThis->syncAfterHistoryChange();
+                }
 
                 safeThis->updateHistoryButtons();
             }
@@ -4564,14 +4445,23 @@ bool MacroSixEditor::loadPreset(const juce::File& file)
     // Briefly fade out, swap the state while silent, then fade back in so a
     // preset change does not click.
     const int generation = ++presetLoadGeneration;
+    const auto stateGeneration = processor.getStateLoadGeneration();
     processor.beginPresetFadeOut();
 
     juce::Component::SafePointer<MacroSixEditor> safeThis(this);
     juce::Timer::callAfterDelay(
-        40, [safeThis, file, state, theme, generation]
+        40, [safeThis, file, state, theme, generation, stateGeneration]
         {
             if (safeThis == nullptr || generation != safeThis->presetLoadGeneration)
                 return;
+
+            // A host state restore/startup Init load in the meantime owns the
+            // processor state; do not overwrite it with the stale preset.
+            if (stateGeneration != safeThis->processor.getStateLoadGeneration())
+            {
+                safeThis->processor.endPresetFadeOut();
+                return;
+            }
 
             safeThis->applyPresetLoad(file, state, theme);
             safeThis->processor.endPresetFadeOut();
@@ -4799,7 +4689,7 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs, bool restoringFromState)
         if (isTutorialFolderKey(folderKey))
             return juce::String("Presets cannot be saved in the Tutorial folder.");
 
-        const auto basic = validatePresetNameInput(value);
+        auto basic = validatePresetNameInput(value);
 
         if (basic.isNotEmpty())
             return basic;
@@ -6066,10 +5956,10 @@ void MacroSixEditor::loadGuiState()
         {
             for (const char* obsolete : { "1.xml", "2.xml", "3.xml" })
             {
-                const auto file = defaultsDir.getChildFile(obsolete);
+                const auto obsoleteFile = defaultsDir.getChildFile(obsolete);
 
-                if (file.existsAsFile())
-                    file.deleteFile();
+                if (obsoleteFile.existsAsFile())
+                    obsoleteFile.deleteFile();
             }
 
             const auto oldFour = defaultsDir.getChildFile("4.xml");
@@ -7462,15 +7352,21 @@ void MacroSixEditor::resized()
     const int titleWidth = juce::jmax(
         1, juce::roundToInt(juce::GlyphArrangement::getStringWidth(
                titleLabel.getFont(), titleLabel.getText())) + 4);
-    // Leave room for the theme-coloured full stop right after the logo glyphs.
-    const int titleDotWidth = juce::roundToInt(
-        titleLabel.getFont().getHeight()
-        * klangtheme::geometry::headerTitleDotScale) + 3;
-    const int titleWidthWithDot = titleWidth + titleDotWidth;
+    // Leave room for the three sine waves right after the logo glyphs
+    // (test build: replaces the theme-coloured full stop).
+    const float titleFontHeight = titleLabel.getFont().getHeight();
+    const int titleWaveHeight = juce::roundToInt(
+        titleFontHeight * klangtheme::geometry::headerTitleWaveHeightScale);
+    const int titleWaveWidth = juce::roundToInt(
+        (float) titleWaveHeight * klangtheme::geometry::headerTitleWaveAspect);
+    const int titleWaveGap = juce::roundToInt(
+        titleFontHeight * klangtheme::geometry::headerTitleWaveGapScale);
+    const int titleWidthWithWaves = titleWidth + titleWaveGap
+                                    + titleWaveWidth + 4;
     const int subtitleWidth = juce::jmax(
         1, juce::roundToInt(juce::GlyphArrangement::getStringWidth(
                subtitleLabel.getFont(), subtitleLabel.getText())) + 4);
-    titleLabel.setBounds(18, 11, titleWidthWithDot, 30);
+    titleLabel.setBounds(18, 11, titleWidthWithWaves, 30);
     subtitleLabel.setBounds(20, 40, subtitleWidth, 14);
 
     // No caption: the slider sits at the same height as the header buttons.

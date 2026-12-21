@@ -367,7 +367,7 @@ public:
     void changeProgramName(int, const juce::String&) override {}
 
     void getStateInformation(juce::MemoryBlock& destData) override;
-    void setStateInformation(const void* data, int sizeInBytes) override;
+    void setStateInformation(const void* stateData, int sizeInBytes) override;
 
     // Prepares an incoming state by filling in parameters that are missing in
     // older presets/states with their defaults.

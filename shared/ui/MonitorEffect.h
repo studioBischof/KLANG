@@ -98,7 +98,7 @@ public:
 
         renderWarp(hw, hh, ds);
 
-        if (ds == 1)
+        if constexpr (ds == 1)
         {
             destContext.drawImageAt(warp, 0, 0);
         }
@@ -130,7 +130,7 @@ private:
     }
 
     // Bilinear sample from the flat full-resolution RGB buffer.
-    static inline void sampleFlat(const std::vector<juce::uint8>& data,
+    static inline void sampleFlat(const std::vector<juce::uint8>& pixels,
                                   int width, int height,
                                   float x, float y, Pixel& out)
     {
@@ -146,8 +146,8 @@ private:
         const int ifx = 256 - fx;
         const int ify = 256 - fy;
 
-        const auto* r0 = data.data() + (size_t) y0 * (size_t) width * 3;
-        const auto* r1 = data.data() + (size_t) y1 * (size_t) width * 3;
+        const auto* r0 = pixels.data() + (size_t) y0 * (size_t) width * 3;
+        const auto* r1 = pixels.data() + (size_t) y1 * (size_t) width * 3;
         const int i0 = x0 * 3;
         const int i1 = x1 * 3;
 

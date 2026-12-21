@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.6.8 - 2026-12-21
+
+### Changes
+
+- **Sine-wave header logo:** the red full stop after the KLANG wordmark is
+  replaced by three vector sine waves right after the G. One full period with
+  a shared start/end point, amplitudes 100/74/50, attenuation 38 %/62 %/100 %
+  (the smallest wave in the highlight red), 12-unit stroke on all three waves,
+  round caps, no glow. Height 24 px (1.54 × cap height), gap to the G 1.1 px;
+  the 10.5 px subtitle keeps 5.4 px clearance. Shared geometry tokens in
+  `shared/KlangTheme.h`, painting in `LogoLabel::setShowTitleWaves`
+  (`shared/ui/PolyWidgets.h`), vector sources and header previews under
+  `design/logo/`.
+- **Mid-Dark is the default theme:** a fresh install (no `gui-state.json`)
+  starts in the Mid-Dark theme (slot 2). Existing saved themes, per-theme
+  styles and preset/theme independence stay unchanged. Docs, manual, README,
+  landing page palette and the landing-page default screenshot are updated to
+  Mid-Dark; Dark and Cream remain as variants in the toggle.
+- **Screenshots:** `docs/screenshot-dark.png`, `screenshot-light.png` and
+  `screenshot-middark.png` refreshed with the new logo; the landing page and
+  README now default to the Mid-Dark screenshot, and the landing page uses the
+  sine-wave mark in header, hero title and favicon.
+- **Shared UI kit (`klang_ui`):** `BrowserPopup` moved from `src/` to
+  `shared/ui/`; the shared headers build as the CMake target `klang_ui` and are
+  consumed by KLANG (and sibling VSTs); vendor include directories are marked
+  `SYSTEM`, and shared build options (`KLANG_CUSTOM_FONT`, `KLANG_VIDEO_THEME`,
+  `KLANG_THEME_CUSTOMIZATION`) come from the shared target.
+- **Preset and undo robustness:** Undo/Redo only steps a pending
+  "Load Preset" entry and clears its pending flag when superseded; a host state
+  restore invalidates stale preset-load timers; target-only global UI keys
+  (monitor settings, save-dialog state) no longer leak into restored states;
+  saving a preset strips per-theme `monitorOn*`/`monitorCurve*`/`monitorScan*`/
+  `monitorGlow*` keys.
+- **Audio/DSP fixes:** oscillator family switches keep the current fade gain
+  and do not restart the fade when the shape changes mid-fade (returning to the
+  current family cancels the switch); tape-loss FIR/IIR coefficients are
+  cached in `prepare()` so switching `tapeSpeed` never allocates on the audio
+  thread; the gated preset fade-out age saturates; dead code removed (unused
+  single-point LFO wrapper, duplicate SSE branch, unused tape-mod constants).
+- **Tests and tooling:** unit tests expanded to 1385 checks (preset names/XML
+  repair including bare `&`, preset migrations/idempotency, preset undo/host
+  snapshot, tape hysteresis `|M| ≤ 20` invariant); `shared/EnvVar.h`
+  (`_dupenv_s`), `src/PresetFileUtils.h`; clang-tidy 0 warnings/0 errors,
+  MSVC `/analyze` 0 warnings, UBSan ignore list (`tools/ubsan-ignorelist.txt`);
+  `KLANG_RUN_CHECKS_AFTER_BUILD` defaults to `OFF`; reproducible release
+  package `tools/release.ps1` and GitHub Actions workflow
+  `.github/workflows/checks.yml`.
+
 ## 1.6.7 - 2026-12-21
 
 ### Changes

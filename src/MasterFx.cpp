@@ -1,10 +1,12 @@
 #include "MasterFx.h"
 
+#include "EnvVar.h"
 #include "IrCatalog.h"
 #include "KlangIRsData.h"
 
 #include <algorithm>
 #include <cstdlib>
+#include <limits>
 #include <vector>
 
 namespace
@@ -256,8 +258,12 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     tapeLossActive = 0;
     tapeSpeedMode = juce::jlimit(
         0, 2, juce::roundToInt(readParam(apvts, "tapeSpeed", 0.0f)));
+    prepareTapeLossCoefficients();
     configureTapeLoss(0, tapeSpeedMode);
     tapeLoss[1].reset();
+
+    tapeDryBuffer.setSize(2, maximumBlockSize, false, true, false);
+    tapeDryBuffer.clear();
 
     wetBuffer.setSize(2, maximumBlockSize, false, true, false);
     wetBuffer.clear();
@@ -531,7 +537,7 @@ void MasterFxChain::process(juce::AudioBuffer<float>& buffer, int numSamples)
     // sample. Feeds only the idle bypass decision; with the bypass
     // disabled (KLANG_NO_IDLE_BYPASS) the scan is skipped entirely.
     static const bool idleBypassDisabled =
-        std::getenv("KLANG_NO_IDLE_BYPASS") != nullptr;
+        klang::env::flag("KLANG_NO_IDLE_BYPASS");
 
     bool inputSilent = !idleBypassDisabled;
 
@@ -1085,8 +1091,8 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     // The buffer is fully overwritten by makeCopyOf right after, so the
     // setSize clear is skipped.
     const int numChannels = buffer.getNumChannels();
-    tapeDryBuffer.setSize(numChannels, numSamples, false, false, false);
-    tapeDryBuffer.makeCopyOf(buffer);
+    tapeDryBuffer.setSize(numChannels, numSamples, false, false, true);
+    tapeDryBuffer.makeCopyOf(buffer, true);
 
     const float driveTarget =
         juce::jlimit(0.2f, 1.0f,
@@ -1871,6 +1877,32 @@ double MasterFxChain::TapeLossState::processSample(int channel, double sample)
     return bump[ch].processSample(fir[ch].processSample(sample));
 }
 
+void MasterFxChain::prepareTapeLossCoefficients()
+{
+    const double sr = juce::jmax(1.0, currentSampleRate);
+
+    for (int mode = 1; mode <= 2; ++mode)
+    {
+        const double speedIps = mode == 1 ? 30.0 : 15.0;
+        const double speed = speedIps * kInchToMetre;
+        const auto taps = makeTapeLossTaps(sr, speedIps);
+
+        auto& cached = tapeLossCoeffs[(size_t) (mode - 1)];
+        cached.fir =
+            new juce::dsp::FIR::Coefficients<double>(taps.data(), taps.size());
+
+        // Head bump: a fixed peak filter whose centre follows the tape speed,
+        // exactly like ChowTape's calcHeadBumpFilter().
+        const double bumpFreq = speed / (kTapeGap * 500.0);
+        const double bumpGain =
+            juce::jmax(1.5 * (1000.0 - std::abs(bumpFreq - 100.0)) / 1000.0,
+                       1.0);
+
+        cached.bump = juce::dsp::IIR::Coefficients<double>::makePeakFilter(
+            sr, bumpFreq, 2.0, bumpGain);
+    }
+}
+
 void MasterFxChain::configureTapeLoss(int stateIndex, int speedMode)
 {
     const int index = juce::jlimit(0, 1, stateIndex);
@@ -1880,35 +1912,26 @@ void MasterFxChain::configureTapeLoss(int stateIndex, int speedMode)
 
     if (!state.bypass)
     {
-        const double speedIps = speedMode == 1 ? 30.0 : 15.0;
-        const double speed = speedIps * kInchToMetre;
-        const double sr = juce::jmax(1.0, currentSampleRate);
+        const int mode = juce::jlimit(1, 2, speedMode);
+        const auto& cached = tapeLossCoeffs[(size_t) (mode - 1)];
 
-        const auto taps = makeTapeLossTaps(sr, speedIps);
-
-        const juce::dsp::FIR::Coefficients<double>::Ptr firCoeffs =
-            new juce::dsp::FIR::Coefficients<double>(taps.data(), taps.size());
+        // prepare() fills the coefficient cache off the audio thread. Fallback
+        // only for a reset() before the first prepare().
+        if (cached.fir == nullptr || cached.bump == nullptr)
+        {
+            prepareTapeLossCoefficients();
+            return configureTapeLoss(stateIndex, speedMode);
+        }
 
         for (auto& filter : state.fir)
         {
-            filter.coefficients = firCoeffs;
+            filter.coefficients = cached.fir;
             filter.reset();
         }
 
-        // Head bump: a fixed peak filter whose centre follows the tape speed,
-        // exactly like ChowTape's calcHeadBumpFilter().
-        const double bumpFreq = speed / (kTapeGap * 500.0);
-        const double bumpGain =
-            juce::jmax(1.5 * (1000.0 - std::abs(bumpFreq - 100.0)) / 1000.0,
-                       1.0);
-
-        const auto bumpCoeffs =
-            juce::dsp::IIR::Coefficients<double>::makePeakFilter(
-                sr, bumpFreq, 2.0, bumpGain);
-
         for (auto& filter : state.bump)
         {
-            filter.coefficients = bumpCoeffs;
+            filter.coefficients = cached.bump;
             filter.reset();
         }
     }
@@ -2094,6 +2117,36 @@ float MasterFxChain::Compressor::processGain(float detectorSample) noexcept
 float MasterFxChain::Compressor::process(float x) noexcept
 {
     return x * processGain(x);
+}
+
+double MasterFxChain::tapeHysteresisProbeMaxMagnitude(double drive,
+                                                       double sat,
+                                                       double width,
+                                                       double fieldMagnitude,
+                                                       double sampleRate)
+{
+    TapeHysteresis model;
+    model.prepare(sampleRate);
+    model.cook(drive, sat, width);
+
+    double maxMagnitude = 0.0;
+    const double field = std::abs(fieldMagnitude);
+
+    for (int cycle = 0; cycle < 128; ++cycle)
+    {
+        for (int half = 0; half < 64; ++half)
+        {
+            const double H = (half % 2 == 0) ? field : -field;
+            const double M = model.process(H);
+
+            if (! std::isfinite(M))
+                return std::numeric_limits<double>::infinity();
+
+            maxMagnitude = std::max(maxMagnitude, std::abs(M));
+        }
+    }
+
+    return maxMagnitude;
 }
 
 //==============================================================================

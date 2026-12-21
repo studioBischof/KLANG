@@ -288,20 +288,20 @@ public:
 
         // Reuse the member buffer instead of zero-initialising 128 KB on the
         // message thread for every repaint.
-        auto& data = scopeData;
+        auto& samples = scopeData;
 
         // Keep enough history for the trigger search, but not more than
         // necessary so the display stays reasonably close to "live".
         int readCount = 0;
 
         if (lfoMode)
-            readCount = juce::jlimit(64, (int)data.size(), window + 8);
+            readCount = juce::jlimit(64, (int)samples.size(), window + 8);
         else
             readCount = juce::jlimit(
-                8192, (int)data.size(),
+                8192, (int)samples.size(),
                 window + (int)(period * 2.0) + 8);
 
-        const int count = processor.readScopeSamples(data.data(), readCount);
+        const int count = processor.readScopeSamples(samples.data(), readCount);
 
         if (count < 64)
         {
@@ -324,14 +324,14 @@ public:
         {
             float mean = 0.0f;
             for (int i = 0; i < count; ++i)
-                mean += data[(size_t)i];
+                mean += samples[(size_t)i];
             mean /= (float)count;
 
             for (int i = 0; i < count; ++i)
             {
-                data[(size_t)i] -= mean;
-                posPeak = juce::jmax(posPeak, data[(size_t)i]);
-                negPeak = juce::jmax(negPeak, -data[(size_t)i]);
+                samples[(size_t)i] -= mean;
+                posPeak = juce::jmax(posPeak, samples[(size_t)i]);
+                negPeak = juce::jmax(negPeak, -samples[(size_t)i]);
             }
 
             peak = juce::jmax(posPeak, negPeak);
@@ -366,9 +366,9 @@ public:
 
                 for (int i = 1; i < count - window; ++i)
                 {
-                    if (data[(size_t)i] < -threshold)
+                    if (samples[(size_t)i] < -threshold)
                         armed = true;
-                    else if (armed && data[(size_t)i] > threshold)
+                    else if (armed && samples[(size_t)i] > threshold)
                         return i;
                 }
 
@@ -422,7 +422,7 @@ public:
                 plot.getRight() - (float)(available - 1 - sampleOffset) * xStep;
             const float y = plot.getCentreY()
                             - juce::jlimit(-peak * 1.2f, peak * 1.2f,
-                                           data[(size_t)index])
+                                           samples[(size_t)index])
                                   * displayGain;
 
             if (lastDrawn < 0)

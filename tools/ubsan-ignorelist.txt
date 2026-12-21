@@ -1,0 +1,14 @@
+# UBSan ignore list for known third-party findings. Applied to the whole
+# project directory in Clang/ClangCL UBSan builds (see CMakeLists.txt and
+# docs/static-analysis.md). Our own code (src/, shared/) is not ignored.
+#
+# 2x juce_core alignment: reinterpret_cast<const ULARGE_INTEGER*> on a
+# 4-byte-aligned FILETIME pointer.
+[alignment]
+src:*juce_Files_windows.cpp
+
+# Braids fixed-point arithmetic relies on signed 32-bit wraparound:
+# digital_oscillator.cc (saw/tri mix) and svf.h (bp += f * hp >> 15).
+[signed-integer-overflow]
+src:*digital_oscillator.cc
+src:*svf.h

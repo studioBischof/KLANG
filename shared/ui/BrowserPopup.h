@@ -322,6 +322,10 @@ public:
     // highlighted/hovered entry. Text source is the entry's description,
     // unless onEntryExplanation is set and returns a text for the entry.
     // Empty text shows no card. Gated by the GUI option (default on).
+    // Subtle scrim over the editor behind folder-browser menus (preset and
+    // filter); simple single-column dropdowns keep the background clear.
+    bool dimBehind = false;
+
     bool explanationTipsEnabled = true;
     std::function<juce::String(const BrowserEntry&)> onEntryExplanation;
     // Design-space width of the section column this menu was opened from;
@@ -517,20 +521,14 @@ public:
 
         const bool subVisible = selectedFolder != nullptr && ! subRect.isEmpty();
 
-if (editorUsesNewTheme() && ! klangtheme::lightSurface())
+        if (editorUsesNewTheme() && dimBehind)
         {
-            // Dark: a subtle dimmer behind a long popup keeps the hierarchy
-            // readable without hiding the controls underneath.
-            const int longH = scaled((float) klangtheme::dropdown::longMenuHeight);
-            const bool longMenu = mainRect.getHeight() >= longH
-                                  || (subVisible && subRect.getHeight() >= longH);
-
-            if (longMenu)
-            {
-                g.setColour(juce::Colours::black.withAlpha(
-                    klangtheme::dropdown::longMenuScrimAlpha));
-                g.fillAll();
-            }
+            // A subtle dimmer behind complex folder browsers (preset/filter)
+            // keeps the hierarchy readable without hiding the controls
+            // underneath, in all V05 themes. Simple dropdowns stay undimmed.
+            g.setColour(juce::Colours::black.withAlpha(
+                klangtheme::dropdown::longMenuScrimAlpha));
+            g.fillAll();
         }
 
         auto paintBox = [this, &g](const juce::Rectangle<int>& box)
@@ -1366,11 +1364,11 @@ private:
         // Submenus open on hover, like a native menu. Clicking still works.
         if (rowIndex >= 0)
         {
-            const auto& rows = rowsFor(column);
+            const auto& hoverRows = rowsFor(column);
 
-            if (juce::isPositiveAndBelow(rowIndex, (int) rows.size()))
+            if (juce::isPositiveAndBelow(rowIndex, (int) hoverRows.size()))
             {
-                const auto& row = rows[(size_t) rowIndex];
+                const auto& row = hoverRows[(size_t) rowIndex];
 
                 if (row.isFolder && row.folder != nullptr)
                 {

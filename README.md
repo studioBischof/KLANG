@@ -10,11 +10,11 @@ KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
 live behind one oscillator interface; the MACRO OSC section switches between
 them.
 
-![KLANG editor](docs/screenshot-dark.png)
+![KLANG editor](docs/screenshot-middark.png)
 
 ## Download
 
-Latest release: **KLANG 1.6.7** - [`KLANG-1.6.7-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.7/KLANG-1.6.7-win64.zip)
+Latest release: **KLANG 1.6.8** - [`KLANG-1.6.8-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.8/KLANG-1.6.8-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -95,8 +95,8 @@ data is never overwritten.
   Explorer** and **Delete** (with confirmation, into the system trash).
   **Save As** selects the target folder above the name and can create new
   folders; **Open Folder** in Settings opens the user folder `Documents/KLANG`.
-- Themes: **Dark** (default, "Matte Hardware / Sony Esprit"), **Mid-Dark**
-  (mid-dark slate between Dark and Cream) and **Cream** (Cream colour variant
+- Themes: **Mid-Dark** (default, mid-dark slate between Dark and Cream),
+  **Dark** ("Matte Hardware / Sony Esprit") and **Cream** (Cream colour variant
   with the same design rules). The optional experimental **Video** background
   and theme customization UI (style columns, highlight picker, Load/Save/Reset
   Theme) are internal build options (`-DKLANG_VIDEO_THEME=ON`,
@@ -105,6 +105,11 @@ data is never overwritten.
   `Documents/KLANG/Themes` when that folder is empty. Theme palette colours
   can be edited live in `Documents/KLANG/ui/theme-palettes.json` and reloaded
   with **Rescan Folder** without rebuilding.
+- **Header logo:** the KLANG wordmark is followed directly by three sine waves
+  (smallest wave in the theme highlight red, the two outer waves attenuated
+  with round caps; 24 px high, 1.1 px after the G). It replaces the former red
+  full stop; vector sources live in `design/logo/` (`klang-waves.svg`,
+  `klang-logo-dark.svg`, `klang-logo-cream.svg`).
 
 ## Options
 
@@ -116,7 +121,7 @@ data is never overwritten.
 | `KLANG_CRT_GPU` | `ON` | GPU CRT monitor post-process; OFF falls back to the CPU effect. |
 | `KLANG_AVX2` | `OFF` | Build Release with `/arch:AVX2` (requires an AVX2-capable CPU). |
 | `KLANG_CLAP_PROTOTYPE` | `OFF` | Build the CLAP artefact with per-voice polyphonic modulation (the release CLAP is built with this ON). Requires a `vendor/clap-juce-extensions` clone, see Build. |
-| `KLANG_RUN_CHECKS_AFTER_BUILD` | `ON` | Windows only: after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (37 KLANGRender checks + doc sync + nulltest + benchmark, ~30 s). Needs `pwsh` 7; disable with `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`. |
+| `KLANG_RUN_CHECKS_AFTER_BUILD` | `OFF` | Windows only: when enabled, after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (37 KLANGRender checks + doc sync + nulltest + benchmark, ~2-3 min). Off by default for fast local builds; run `pwsh tools/run-checks.ps1` in CI/release or pass `-DKLANG_RUN_CHECKS_AFTER_BUILD=ON`. Needs `pwsh` 7. |
 | `KLANG_MSVC_ANALYZE` | `OFF` | Apply MSVC `/analyze` to the project's own source files (separate analysis build). See `docs/static-analysis.md`. |
 | `KLANG_SANITIZE_ADDRESS` | `OFF` | Build with AddressSanitizer (`/fsanitize=address` / `-fsanitize=address`) in a separate build directory. |
 | `KLANG_SANITIZE_UNDEFINED` | `OFF` | Build with UndefinedBehaviorSanitizer (Clang/GCC only; ignored for MSVC). |
@@ -132,9 +137,10 @@ KLANG/
     engines/              OscillatorEngine, BraidsEngine, PlaitsEngine
     PluginProcessor.*     voices, envelopes, filter, LFO, mod matrix, state
     PluginEditor.*        one editor, parameterised per family
-    BrowserPopup.h         shared two-column browser (presets, filters)
     MasterFx.*            IR, compressor, tape
-  shared/                 UI kit (theme, widgets, layout builders)
+  shared/                 UI kit (theme, widgets, layout builders, BrowserPopup)
+                          built as CMake target `klang_ui`; canonical design
+                          reference for SCHLAG and future VSTs
   vendor/                 JUCE, Mutable eurorack DSP, sst-*
   presets/                factory bank (Init + Braids/ + Plaits/)
   themes/                 factory theme XML files
@@ -165,6 +171,11 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 ```
 `KLANGRender` is the offline render harness and the snapshot tool
 (`--theme-snapshot out.png <themeIndex>`).
+
+Release package: `pwsh tools/release.ps1` builds
+`out/KLANG-<version>-win64.zip` from the VST3/CLAP Release artifacts, the
+manual, the CLAP modulation-target list and the three screenshots, and prints
+size and SHA-256. It does not build the plugins itself.
 
 ### Development workflow (agents and humans)
 

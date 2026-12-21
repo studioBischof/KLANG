@@ -1,10 +1,14 @@
 #include "UnitTests.h"
 
+#include "MasterFx.h"
 #include "ParameterFormatting.h"
+#include "PluginProcessor.h"
+#include "PresetFileUtils.h"
 #include "core/ModelCatalog.h"
 
 #include <cmath>
 #include <iostream>
+#include <memory>
 #include <set>
 #include <string>
 
@@ -200,6 +204,482 @@ void testParameterFormatting(TestRun& t)
     t.near(parseValue("flutterRate", "3.1623", unit), 0.5, 1.0e-4,
            "parseValue flutterRate inverse");
 }
+
+juce::ValueTree makeParam(const char* id, double value)
+{
+    juce::ValueTree child("PARAM");
+    child.setProperty("id", id, nullptr);
+    child.setProperty("value", value, nullptr);
+    return child;
+}
+
+juce::ValueTree findParamChild(const juce::ValueTree& state, const char* id)
+{
+    for (int i = 0; i < state.getNumChildren(); ++i)
+    {
+        auto child = state.getChild(i);
+
+        if (child.hasType("PARAM")
+            && child.getProperty("id").toString() == id)
+            return child;
+    }
+
+    return {};
+}
+
+double paramValueOf(const juce::ValueTree& state, const char* id)
+{
+    const auto child = findParamChild(state, id);
+    return child.isValid() ? (double) child.getProperty("value", 0.0) : 0.0;
+}
+
+void setParamValue(juce::ValueTree& state, const char* id, double value)
+{
+    auto child = findParamChild(state, id);
+
+    if (child.isValid())
+        child.setProperty("value", value, nullptr);
+}
+
+void testPresetFileUtils(TestRun& t)
+{
+    auto sanitize = [](const char* raw)
+    {
+        return klang::sanitizePresetFileName(
+                   juce::String::fromUTF8(raw)).toStdString();
+    };
+    auto validate = [](const char* raw)
+    {
+        return klang::validatePresetNameInput(
+                   juce::String::fromUTF8(raw)).toStdString();
+    };
+
+    // --- sanitizePresetFileName: whitelist, trimming, 96-char limit -------
+    t.eq(sanitize("My Preset 01"), "My Preset 01",
+         "sanitize keeps letters, digits and spaces");
+    t.eq(sanitize("A_B-C+1&2"), "A_B-C+1&2",
+         "sanitize keeps _, -, + and &");
+    t.eq(sanitize("Bad/Name\\:*?\"<>|"), "BadName",
+         "sanitize strips path separators and illegal characters");
+    t.eq(sanitize("  Spaced  Name  "), "Spaced  Name",
+         "sanitize trims outer spaces");
+    t.eq(sanitize("Trailing..."), "Trailing",
+         "sanitize strips trailing dots");
+    t.eq(sanitize("Trailing . . "), "Trailing",
+         "sanitize strips trailing dots and spaces");
+    t.eq(sanitize("///"), "",
+         "sanitize of only-invalid characters is empty");
+    t.check(sanitize(std::string(120, 'a').c_str()) == std::string(96, 'a'),
+            "sanitize truncates to 96 characters");
+    t.check(sanitize((std::string(95, 'a') + "  ").c_str())
+                == std::string(95, 'a'),
+            "sanitize trims after truncation");
+
+    // --- validatePresetNameInput: messages boundaries ----------------------
+    t.eq(validate(""), "Name cannot be empty.",
+         "validate rejects empty name");
+    t.eq(validate("   "), "Name cannot be empty.",
+         "validate rejects whitespace-only name");
+    t.eq(validate("Bad/Name"),
+         "Only letters, numbers, spaces, _ - + and & are allowed.",
+         "validate rejects slash");
+    t.eq(validate("Bad.Name"),
+         "Only letters, numbers, spaces, _ - + and & are allowed.",
+         "validate rejects dot");
+    t.eq(validate("Valid_Name-1+2 & 3"), "",
+         "validate accepts whitelist characters");
+    t.eq(validate(" My Preset "), "",
+         "validate accepts outer spaces");
+    t.check(validate(std::string(96, 'n').c_str()).empty(),
+            "validate accepts 96 characters");
+    t.eq(validate(std::string(97, 'n').c_str()),
+         "Name is too long (maximum 96 characters).",
+         "validate rejects 97 characters");
+    t.check(validate((std::string(96, 'n') + "   ").c_str()).empty(),
+            "validate trims before the length check");
+
+    // --- parsePresetXmlFile: legacy bare '&' repair ------------------------
+    auto writeTemp = [](const char* text)
+    {
+        auto file = juce::File::createTempFile(".xml");
+        file.replaceWithText(juce::String::fromUTF8(text));
+        return file;
+    };
+
+    {
+        const auto file = writeTemp(
+            "<PARAMETERS preset=\"High&amp;Saw\" description=\"A &amp; B\"/>");
+        const auto xml = klang::parsePresetXmlFile(file);
+        t.check(xml != nullptr, "parsePresetXmlFile parses valid XML");
+        if (xml != nullptr)
+        {
+            t.eq(xml->getStringAttribute("preset").toStdString(), "High&Saw",
+                 "valid XML entity decoded in preset");
+            t.eq(xml->getStringAttribute("description").toStdString(), "A & B",
+                 "valid XML entity decoded in description");
+        }
+        file.deleteFile();
+    }
+
+    {
+        const auto file = writeTemp(
+            "<PARAMETERS preset=\"High&Saw\" description=\"A & B\"/>");
+        const auto xml = klang::parsePresetXmlFile(file);
+        t.check(xml != nullptr,
+                "parsePresetXmlFile repairs bare ampersands");
+        if (xml != nullptr)
+        {
+            t.eq(xml->getStringAttribute("preset").toStdString(), "High&Saw",
+                 "bare ampersand repaired in preset attribute");
+            t.eq(xml->getStringAttribute("description").toStdString(), "A & B",
+                 "bare ampersand repaired in description attribute");
+        }
+        file.deleteFile();
+    }
+
+    {
+        const auto file = writeTemp(
+            "<PARAMETERS preset=\"A &amp; B & C &#65; &#x42; &lt;tag&gt; "
+            "&quot;q&quot; &apos;a&apos;\"/>");
+        const auto xml = klang::parsePresetXmlFile(file);
+        t.check(xml != nullptr,
+                "parsePresetXmlFile keeps valid entities next to bare &");
+        if (xml != nullptr)
+            t.eq(xml->getStringAttribute("preset").toStdString(),
+                 "A & B & C A B <tag> \"q\" 'a'",
+                 "mixed entities and bare ampersands decode correctly");
+        file.deleteFile();
+    }
+
+    {
+        const auto file = writeTemp("not a preset xml & no tags at all");
+        t.check(klang::parsePresetXmlFile(file) == nullptr,
+                "parsePresetXmlFile still rejects non-XML content");
+        file.deleteFile();
+    }
+
+    {
+        auto missing = juce::File::createTempFile(".xml");
+        missing.deleteFile();
+        t.check(klang::parsePresetXmlFile(missing) == nullptr,
+                "parsePresetXmlFile returns null for missing file");
+    }
+}
+
+void testPresetMigrations(TestRun& t)
+{
+    auto processor = std::make_unique<MacroSixAudioProcessor>();
+
+    // --- missing parameters are filled with defaults -----------------------
+    {
+        juce::ValueTree legacy("PARAMETERS");
+        legacy.appendChild(makeParam("shape", 0.0), nullptr);
+
+        const auto merged = processor->prepareState(legacy);
+        t.check(merged.isValid(),
+                "prepareState accepts a legacy PARAMETERS tree");
+        t.check(! findParamChild(legacy, "cutoff").isValid(),
+                "prepareState does not mutate the input state");
+        t.check(findParamChild(merged, "cutoff").isValid(),
+                "prepareState fills missing cutoff");
+        t.check(findParamChild(merged, "oscTrim").isValid(),
+                "prepareState fills missing oscTrim");
+        t.near(paramValueOf(merged, "oscTrim"),
+               (double) modelcatalog::modelTrimDb(0), 1.0e-6,
+               "oscTrim default is the model trim");
+
+        bool allPresent = true;
+
+        for (auto* parameter : processor->getParameters())
+        {
+            if (auto* withId =
+                    dynamic_cast<juce::AudioProcessorParameterWithID*>(
+                        parameter))
+            {
+                if (! findParamChild(merged, withId->paramID.toRawUTF8())
+                         .isValid())
+                    allPresent = false;
+            }
+        }
+
+        t.check(allPresent,
+                "prepareState contains every processor parameter");
+    }
+
+    // --- stored oscTrim is kept, model id resolves -------------------------
+    {
+        juce::ValueTree state("PARAMETERS");
+        state.appendChild(makeParam("shape", 2.0), nullptr);
+        state.appendChild(makeParam("oscTrim", 1.25), nullptr);
+
+        const auto merged = processor->prepareState(state);
+        t.near(paramValueOf(merged, "oscTrim"), 1.25, 1.0e-6,
+               "prepareState keeps a stored oscTrim");
+
+        const int targetModel = 10;
+        const char* stableId = modelcatalog::at(targetModel).stableId;
+
+        if (stableId != nullptr)
+        {
+            auto shape = findParamChild(state, "shape");
+            shape.setProperty("modelId", juce::String(stableId), nullptr);
+
+            const auto resolved = processor->prepareState(state);
+            t.check((int) paramValueOf(resolved, "shape") == targetModel,
+                    "modelId resolves to the current master index");
+
+            shape.setProperty("modelId", "no/such-model", nullptr);
+            shape.setProperty("value", 3.0, nullptr);
+
+            const auto fallback = processor->prepareState(state);
+            t.check((int) paramValueOf(fallback, "shape") == 3,
+                    "unknown modelId keeps the numeric fallback");
+        }
+        else
+        {
+            t.check(false, "modelcatalog::at(10) has a stableId");
+        }
+    }
+
+    // --- range clamps for old presets --------------------------------------
+    {
+        juce::ValueTree state("PARAMETERS");
+        state.setProperty("tapeDriveGainComp", 1, nullptr);
+        state.appendChild(makeParam("irMix", 40.0), nullptr);
+        state.appendChild(makeParam("tapeDrive", 0.05), nullptr);
+
+        const auto merged = processor->prepareState(state);
+        t.near(paramValueOf(merged, "irMix"), 25.0, 1.0e-9,
+               "irMix above 25 is clamped to 25");
+        t.near(paramValueOf(merged, "tapeDrive"), 0.2, 1.0e-9,
+               "tapeDrive below 0.2 is clamped to 0.2");
+    }
+
+    // --- tape drive gain normalization is applied once ---------------------
+    {
+        juce::ValueTree old("PARAMETERS");
+        old.appendChild(makeParam("tapeDrive", 0.5), nullptr);
+        old.appendChild(makeParam("tapeOutGain", 15.0), nullptr);
+
+        const double delta =
+            20.0 * std::log10((0.01 + 6.0 * 0.5) / (0.01 + 6.0 * 0.2));
+
+        const auto migrated = processor->prepareState(old);
+        t.near(paramValueOf(migrated, "tapeOutGain"), 15.0 + delta, 1.0e-6,
+               "unmarked state shifts tapeOutGain once");
+        t.check((int) migrated.getProperty("tapeDriveGainComp", 0) == 1,
+                "tape gain migration writes the marker");
+
+        const auto again = processor->prepareState(migrated);
+        t.near(paramValueOf(again, "tapeOutGain"), 15.0 + delta, 1.0e-6,
+               "tape gain migration is idempotent");
+
+        juce::ValueTree marked("PARAMETERS");
+        marked.setProperty("tapeDriveGainComp", 1, nullptr);
+        marked.appendChild(makeParam("tapeDrive", 0.5), nullptr);
+        marked.appendChild(makeParam("tapeOutGain", 15.0), nullptr);
+
+        const auto untouched = processor->prepareState(marked);
+        t.near(paramValueOf(untouched, "tapeOutGain"), 15.0, 1.0e-9,
+               "marked state skips the tape gain shift");
+    }
+
+    // --- order markers are written on save and stay stable -----------------
+    {
+        juce::ValueTree state("PARAMETERS");
+        state.appendChild(makeParam("cutoff", 1000.0), nullptr);
+        processor->loadState(state);
+
+        juce::MemoryBlock block;
+        processor->getStateInformation(block);
+        t.check(block.getSize() > 0, "getStateInformation writes state data");
+        t.check((int) processor->apvts.state.getProperty("modMatrixOrder", 0)
+                    == 14,
+                "save stamps modMatrixOrder=14");
+        t.check((int) processor->apvts.state.getProperty("levelPercentOrder", 0)
+                    == 2,
+                "save stamps levelPercentOrder=2");
+        t.check((int) processor->apvts.state.getProperty("envModeOrder", 0) == 3,
+                "save stamps envModeOrder=3");
+        t.check((int) processor->apvts.state.getProperty("tapeDriveGainComp", 0)
+                    == 1,
+                "save stamps tapeDriveGainComp=1");
+
+        juce::MemoryBlock block2;
+        processor->getStateInformation(block2);
+        t.check((int) processor->apvts.state.getProperty("modMatrixOrder", 0)
+                    == 14
+                    && (int) processor->apvts.state.getProperty(
+                           "levelPercentOrder", 0) == 2,
+                "saving twice keeps the order markers unchanged");
+    }
+}
+
+void testGlobalUiStatePreservation(TestRun& t)
+{
+    auto processor = std::make_unique<MacroSixAudioProcessor>();
+    auto& state = processor->apvts.state;
+
+    // Start from a known current UI state independent of the user's Init.xml.
+    for (const char* key : { "theme", "monitorOn0", "monitorCurve0",
+                             "settingsOpen", "saveDialogMode" })
+        state.removeProperty(key, nullptr);
+
+    state.setProperty("theme", 2, nullptr);
+    state.setProperty("monitorOn0", true, nullptr);
+    state.setProperty("settingsOpen", true, nullptr);
+
+    auto target = processor->apvts.copyState();
+    target.setProperty("theme", 0, nullptr);
+    target.setProperty("monitorOn0", false, nullptr);
+    target.setProperty("settingsOpen", false, nullptr);
+    target.setProperty("monitorCurve0", 77.0, nullptr);
+    target.setProperty("saveDialogMode", 2, nullptr);
+    target.setProperty("description", "Global UI test", nullptr);
+    setParamValue(target, "cutoff", 900.0);
+
+    const auto generation = processor->getStateLoadGeneration();
+    processor->applyStatePreservingUndoHistory(target);
+
+    t.check((int) state.getProperty("theme", -1) == 2,
+            "state restore keeps the current theme");
+    t.check((bool) state.getProperty("monitorOn0", false),
+            "state restore keeps the current monitor setting");
+    t.check((bool) state.getProperty("settingsOpen", false),
+            "state restore keeps the current settings overlay state");
+    t.check(! state.hasProperty("monitorCurve0"),
+            "state restore drops target-only monitor keys");
+    t.check(! state.hasProperty("saveDialogMode"),
+            "state restore drops target-only save dialog keys");
+    t.eq(state.getProperty("description", "").toString().toStdString(),
+         "Global UI test", "state restore applies the description");
+    t.near(paramValueOf(state, "cutoff"), 900.0, 1.0e-3,
+           "state restore applies parameter values");
+    t.check(processor->getStateLoadGeneration() > generation,
+            "state restore bumps the state load generation");
+}
+
+void testPresetUndoRoundtrip(TestRun& t)
+{
+    auto processor = std::make_unique<MacroSixAudioProcessor>();
+    processor->undoManager.clearUndoHistory();
+
+    auto rawCutoff = [&processor]()
+    {
+        const auto* value = processor->apvts.getRawParameterValue("cutoff");
+        return value != nullptr ? value->load() : -1.0f;
+    };
+
+    auto base = processor->apvts.copyState();
+    base.setProperty("tapeDriveGainComp", 1, nullptr);
+    base.setProperty("preset", "Base/Preset", nullptr);
+    base.setProperty("description", "Base description", nullptr);
+    base.setProperty("theme", 3, nullptr);
+    setParamValue(base, "cutoff", 500.0);
+    processor->loadState(base);
+
+    t.check(! processor->undoManager.canUndo(),
+            "loadState clears the undo history");
+    t.near(paramValueOf(processor->apvts.state, "cutoff"), 500.0, 1.0e-2,
+           "loadState applies the cutoff state value");
+    t.near((double) rawCutoff(), 500.0, 0.05,
+           "loadState updates the cutoff parameter");
+
+    auto preset = processor->apvts.copyState();
+    preset.setProperty("description", "Preset description", nullptr);
+    preset.setProperty("theme", 0, nullptr);
+    preset.setProperty("tutorial", "Tutorial/Demo", nullptr);
+    setParamValue(preset, "cutoff", 1200.0);
+    const auto generationBefore = processor->getStateLoadGeneration();
+
+    processor->loadPresetState(preset, "User/TestPreset", "Load Preset Test");
+
+    t.check(processor->undoManager.canUndo(),
+            "loadPresetState pushes one undo step");
+    t.check(! processor->undoManager.canRedo(),
+            "loadPresetState clears redo");
+    t.eq(processor->undoManager.getUndoDescription().toStdString(),
+         "Load Preset Test", "preset undo step carries the action name");
+    t.eq(processor->apvts.state.getProperty("preset", "").toString().toStdString(),
+         "User/TestPreset", "preset load stores the preset key");
+    t.eq(processor->apvts.state.getProperty("description", "")
+             .toString().toStdString(),
+         "Preset description", "preset load stores the description");
+    t.eq(processor->apvts.state.getProperty("tutorial", "")
+             .toString().toStdString(),
+         "Tutorial/Demo", "preset load stores the tutorial link");
+    t.near(paramValueOf(processor->apvts.state, "cutoff"), 1200.0, 1.0e-2,
+           "preset load applies the cutoff state value");
+    t.near((double) rawCutoff(), 1200.0, 0.05,
+           "preset load updates the cutoff parameter");
+    t.check((int) processor->apvts.state.getProperty("theme", -1) == 3,
+            "preset switch keeps the current global theme");
+    t.check(processor->getStateLoadGeneration() > generationBefore,
+            "preset load bumps the state load generation");
+
+    t.check(processor->undoManager.undo(), "undo of the preset load succeeds");
+    t.eq(processor->apvts.state.getProperty("preset", "").toString().toStdString(),
+         "Base/Preset", "undo restores the previous preset key");
+    t.eq(processor->apvts.state.getProperty("description", "")
+             .toString().toStdString(),
+         "Base description", "undo restores the previous description");
+    t.check(! processor->apvts.state.hasProperty("tutorial"),
+            "undo removes a tutorial link absent in the base state");
+    t.near((double) rawCutoff(), 500.0, 0.05,
+           "undo restores the previous cutoff parameter");
+    t.check((int) processor->apvts.state.getProperty("theme", -1) == 3,
+            "undo keeps the current global theme");
+
+    t.check(processor->undoManager.redo(), "redo of the preset load succeeds");
+    t.eq(processor->apvts.state.getProperty("preset", "").toString().toStdString(),
+         "User/TestPreset", "redo restores the preset key");
+    t.eq(processor->apvts.state.getProperty("description", "")
+             .toString().toStdString(),
+         "Preset description", "redo restores the description");
+    t.eq(processor->apvts.state.getProperty("tutorial", "")
+             .toString().toStdString(),
+         "Tutorial/Demo", "redo restores the tutorial link");
+    t.near((double) rawCutoff(), 1200.0, 0.05,
+           "redo restores the cutoff parameter");
+
+    // Host-state roundtrip of the post-redo snapshot.
+    juce::MemoryBlock snapshot;
+    processor->getStateInformation(snapshot);
+    processor->loadPresetState(preset, "User/Other", "Load Preset Other");
+    t.check(processor->undoManager.canUndo(),
+            "second preset load creates undo history");
+    processor->setStateInformation(snapshot.getData(), (int) snapshot.getSize());
+    t.eq(processor->apvts.state.getProperty("preset", "").toString().toStdString(),
+         "User/TestPreset", "host state roundtrip keeps the preset key");
+    t.eq(processor->apvts.state.getProperty("description", "")
+             .toString().toStdString(),
+         "Preset description", "host state roundtrip keeps the description");
+    t.near((double) rawCutoff(), 1200.0, 0.05,
+           "host state roundtrip keeps the cutoff parameter");
+    t.check(! processor->undoManager.canUndo(),
+            "host state restore clears the undo history");
+}
+
+void testTapeHysteresisInvariant(TestRun& t)
+{
+    for (double drive : { 0.2, 1.0 })
+        for (double sat : { 0.0, 1.0 })
+            for (double width : { 0.0, 1.0 })
+                for (double field : { 0.0, 8.0, 64.0, 1.0e6 })
+                    for (double rate : { 96000.0, 384000.0 })
+                    {
+                        const double maxM =
+                            MasterFxChain::tapeHysteresisProbeMaxMagnitude(
+                                drive, sat, width, field, rate);
+                        t.check(std::isfinite(maxM) && maxM <= 20.0,
+                                "tape hysteresis |M| <= 20 (drive="
+                                    + std::to_string(drive) + " sat="
+                                    + std::to_string(sat) + " width="
+                                    + std::to_string(width) + " field="
+                                    + std::to_string(field) + " rate="
+                                    + std::to_string(rate) + ")");
+                    }
+}
 } // namespace
 
 int runKlangUnitTests()
@@ -207,6 +687,11 @@ int runKlangUnitTests()
     TestRun t;
     testModelCatalog(t);
     testParameterFormatting(t);
+    testPresetFileUtils(t);
+    testPresetMigrations(t);
+    testGlobalUiStatePreservation(t);
+    testPresetUndoRoundtrip(t);
+    testTapeHysteresisInvariant(t);
 
     std::cout << "unit-tests: pass=" << t.pass << " fail=" << t.fail << "\n";
 

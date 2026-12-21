@@ -38,8 +38,8 @@ Each reference entry follows the same structure:
 
 Open **GUI OPTIONS** from the title bar (the small gear button, or click the
 **KLANG** title to cycle themes) to change the look of the editor. KLANG has
-three themes: **Dark** (default), **Mid-Dark** (a mid-dark slate between Dark
-and Cream) and **Cream**.
+three themes: **Mid-Dark** (default, a mid-dark slate between Dark and Cream),
+**Dark** and **Cream**.
 
 ### Storage and Preset Independence
 
@@ -63,7 +63,7 @@ preset:
 
 ### Settings Sections at a Glance
 
-- **THEME** - Switch between the **Dark** (default), **Mid-Dark** and
+- **THEME** - Switch between the **Mid-Dark** (default), **Dark** and
   **Cream** themes (toggle row Dark | Mid-Dark | Cream). Each theme keeps its
   own independent colour and monitor settings.
 - **VALUE LABELS** - Switch value popups between **Hidden** and **While Dragging**.

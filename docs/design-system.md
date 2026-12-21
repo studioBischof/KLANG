@@ -1,9 +1,9 @@
 # KLANG Design System — Document of Truth
 
 **Status:** verbindlich ab 13.12.2026
-**Stand:** Nachführung 21.12.2026 - das **Dark-Theme** "Matte Hardware / Sony Esprit" ist der **Standard**, daneben stehen **Mid-Dark** (mittlerer dunkler Slate zwischen Dark und Cream) und **Cream** als V05-Farbschemata; Theme-Paletten sind zusätzlich live über `Documents/KLANG/ui/theme-palettes.json` pflegbar (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal, Atari und Inverse existieren nicht mehr; nur der optionale interne Video-Hintergrund nutzt noch den Legacy-Look (§17). Vorherige Nachführung: 20.12.2026 (Cream-Umbenennung, Stereo-Compressor, Tape-Auto-Gain/Overlay, s. §16), 19.12.2026 (Design-System-Konsolidierung), 16.12.2026 (Token-/Theme-Hygiene, s. §12).
+**Stand:** Nachführung 21.12.2026 - das **Mid-Dark-Theme** (mittlerer dunkler Slate zwischen Dark und Cream) ist der **Standard**, daneben stehen **Dark** "Matte Hardware / Sony Esprit" und **Cream** als V05-Farbschemata; der Header trägt statt des roten Vollpunkts das **Sinuswellen-Logo** (`design/logo/`, s. §16.2); Theme-Paletten sind zusätzlich live über `Documents/KLANG/ui/theme-palettes.json` pflegbar (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal, Atari und Inverse existieren nicht mehr; nur der optionale interne Video-Hintergrund nutzt noch den Legacy-Look (§17). Vorherige Nachführung: 20.12.2026 (Cream-Umbenennung, Stereo-Compressor, Tape-Auto-Gain/Overlay, s. §16), 19.12.2026 (Design-System-Konsolidierung), 16.12.2026 (Token-/Theme-Hygiene, s. §12).
 **Geltungsbereich:** KLANG-Haupteditor, gemeinsame UI-Widgets, Overlays
-**Code-Wahrheit:** Zahlen und Tokens in `KLANG/shared/DesignTokens.h` und `shared/KlangTheme.h` (V05-Slots, Geometrie, Typografie); V05-Laufzeitpalette und LookAndFeel in `shared/KlangLookAndFeel.h`; Theme-Slots/Legacy-Rollen und `polytheme` in `shared/UiTheme.h`; Laufzeit-Weiche in `shared/PluginLookAndFeel.h`. Design-Vorlagen: `design/DESIGN_TOKENS_V05.md` (Richtwerte) und `design/DESIGN_COLOURS_CREAM.md` (Cream-Farben); `preview/KlangThemePreview.cpp` bleibt die Design-Vorschau, ist aber nicht die Laufzeit-Referenz.
+**Code-Wahrheit:** Zahlen und Tokens in `KLANG/shared/DesignTokens.h` und `shared/KlangTheme.h` (V05-Slots, Geometrie, Typografie); V05-Laufzeitpalette und LookAndFeel in `shared/KlangLookAndFeel.h`; Theme-Slots/Legacy-Rollen und `polytheme` in `shared/UiTheme.h`; Laufzeit-Weiche in `shared/PluginLookAndFeel.h`; Browser/Flyout in `shared/ui/BrowserPopup.h`. Die `shared/`-Header werden als CMake-Target `klang_ui` gebaut und von KLANG, SCHLAG (`../KLANG/shared`) und kommenden VSTs konsumiert; Logos und pluginspezifische Seiten bleiben in den jeweiligen Plugins. Design-Vorlagen: `design/DESIGN_TOKENS_V05.md` (Richtwerte) und `design/DESIGN_COLOURS_CREAM.md` (Cream-Farben); `preview/KlangThemePreview.cpp` bleibt die Design-Vorschau, ist aber nicht die Laufzeit-Referenz.
 **Layout-Briefing:** `DESIGN-SPACING-BRIEFING.md` (extern, liegt im Schwester-Repo `polyMutable`)
 
 Dieses Dokument beschreibt die **Regeln**, nach denen KLANG aussieht und sich
@@ -376,17 +376,17 @@ kein horizontales Stauchen, kein Abschneiden.
 
 (Abbildung `polyMutable/docs/assets/design/06-colour-layers.png` — im KLANG-Repo nicht enthalten)
 
-Der aktuelle Standard sind das **Dark-Theme** (Slot 0), **Cream** (Slot 1)
-und **Mid-Dark** (Slot 2); alle drei nutzen dieselben Designregeln (intern
+Der aktuelle Standard ist **Mid-Dark** (Slot 2); daneben stehen **Dark**
+(Slot 0) und **Cream** (Slot 1); alle drei nutzen dieselben Designregeln (intern
 „V05“), dieselbe Geometrie und dieselbe Laufzeitpalette (§16). **Atari**,
 **Terminal** und **Inverse** sind entfernt; nur der optionale interne
 Video-Hintergrund (Slot 3) nutzt noch `polytheme`/`SquareLookAndFeel` (§17).
 
 ### 8.1 Theme-Slots, Reihenfolge und Laufzeit-Weiche
 
-- Auswählbare Slots in GUI OPTIONS: **Dark (0, Standard)**, **Cream (1)** und
-  **Mid-Dark (2)**; die sichtbare Toggle-Reihenfolge ist **Dark | Mid-Dark |
-  Cream** (Titel-Klick zykliert in derselben Reihenfolge). Optional **Video
+- Auswählbare Slots in GUI OPTIONS: **Dark (0)**, **Cream (1)** und
+  **Mid-Dark (2, Standard)**; die sichtbare Toggle-Reihenfolge ist **Dark |
+  Mid-Dark | Cream** (Titel-Klick zykliert in derselben Reihenfolge). Optional **Video
   (3)** nur mit `KLANG_VIDEO_THEME` (interner Build-Option). Terminal, Atari
   und Inverse existieren nicht mehr.
 - V05 (LookAndFeel und Regeln) gilt für **Dark, Cream und Mid-Dark**; nur das
@@ -474,10 +474,12 @@ Kontaktschatten `#000000` @ 35 %.
 ca. 3 % heller als das Panel) mit weichem Schatten (Offset 4/10 px, Radius
 14 px, 17 % Schwarz), 1 px Ink-Kontur (40 %) und roter Fokus-Haarlinie; Dark
 nutzt `#1A1E21` mit feinem Rand und tiefem, engem Kontaktschatten (Offset
-2/4 px, Radius 7 px, 72 % Schwarz) sowie bei langen Menüs einen 9 %-Dimmer
-über dem Editor. Mid-Dark interpoliert den Schatten (Offset 3/6 px, Radius
-10 px, 45 % Schwarz). Tooltips nutzen dieselbe Overlay-Fläche und Kontur;
-die frühere Nähe zur Hover-Zeilenfarbe ist damit aufgelöst.
+2/4 px, Radius 7 px, 72 % Schwarz). Mid-Dark interpoliert den Schatten
+(Offset 3/6 px, Radius 10 px, 45 % Schwarz). Die komplexen Ordner-Menüs
+(Preset- und Filter-Browser) legen in allen drei Themes einen 9 %-Dimmer über
+den Editor; einfache Dropdowns bleiben ungedimmt. Tooltips nutzen dieselbe
+Overlay-Fläche und Kontur; die frühere Nähe zur Hover-Zeilenfarbe ist damit
+aufgelöst.
 
 ### 8.3 Abgeleitete Rollen des Legacy-Systems (`polytheme::roles`)
 
@@ -527,7 +529,7 @@ ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
 2. **Legacy-Painting** (optional Video) nutzt weiter
    `polytheme::roles`. Roh-Hex in Painting-Code nur als dokumentierte Ausnahme;
    `withAlpha` nur in `roles` bzw. den dokumentierten Ausnahmen (u. a.
-   `src/VideoBackdrop.h`, `src/BrowserPopup.h`,
+   `src/VideoBackdrop.h`, `shared/ui/BrowserPopup.h`,
    `src/PluginEditor.cpp`, `shared/ui/PolyWidgets.h`,
    `shared/ui/MonitorEffect.h`; Stand 16.12.2026, für V05 kommen
    Slot-basierte Alpha-Ableitungen wie `controlCap.withAlpha(...)` im
@@ -784,12 +786,12 @@ Die Tools liegen im Repo-Stand unter `KLANG/tools` (`measure_spacing.py`,
 | T8 | **erledigt** | Overlay-Raster/-Typografie, Popup-Rollen, Settings-Skala 696 |
 | T9 | **erledigt** | `docs/archive/spacing-acceptance-2026-12-13.md`; Hover-Policy in VST/CLAP umgesetzt und abgestimmt, Audit Exit 0 (§9.3) |
 | T10 | **erledigt** | Token-Hygiene 16.12.: row*-Tokens real, editorWidth/editorHeight verwendet, columnX abgeleitet, sliderTrackInset/titleRuleY/zeroMarker, 84px-Invariante in spacing_model.py, verify-layout 0–3 + Audit Exit 0 |
-| V05 | **Standard** | Dark als Standard, Cream und Mid-Dark als Farbschema-Varianten umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Atari/Terminal/Inverse entfernt; gui-state Schema v9, settings Schema 24, Live-Palette `theme-palettes.json`, Theme-Defaults migriert (§8.5, §16) |
+| V05 | **Standard** | Mid-Dark als Standard, Dark und Cream als Farbschema-Varianten umgesetzt; V05-Laufzeitpalette und `editorUsesNewTheme()`-Weiche aktiv; Atari/Terminal/Inverse entfernt; gui-state Schema v9, settings Schema 24, Live-Palette `theme-palettes.json`, Theme-Defaults migriert; Sinuswellen-Logo im Header (§8.5, §16) |
 
 **Aktueller Ist-Stand:** Die Zielgeometrie aus §5.3 ist erreicht;
 `measure_spacing.py --expect` und `--verify-layout` liefern **Exit 0**.
 Der alte Baseline-Stand (14 Abweichungen) ist abgelöst. Der aktuelle
-UI-Standard ist Dark (§16) mit Cream und Mid-Dark als Farbschema-Varianten;
+UI-Standard ist Mid-Dark (§16) mit Dark und Cream als Farbschema-Varianten;
 es gibt keinen ausstehenden V05-Prototyp oder Migrationsschritt mehr.
 
 **Einzige offene Designentscheidung:** FILTER MODS behält 84 px Luft. Wenn
@@ -996,7 +998,7 @@ abgedunkelt.
   Schalter mehr in GUI OPTIONS; alte `explanationsOn`-Werte werden ignoriert.
 - **Komponente:** `shared/ui/ExplanationTooltip.h` (`ExplanationTip`,
   `HoverExplanationTipController`, Platzierungshelfer); Anbindung in
-  `src/BrowserPopup.h` und `MacroSixEditor::registerExplanationAnchor`;
+  `shared/ui/BrowserPopup.h` und `MacroSixEditor::registerExplanationAnchor`;
   Zahlen/Tokens in `shared/DesignTokens.h` (`presetPopup::explanation*`).
   Der V05-Kartenstil und die absolute Breitenkappe sind im Code umgesetzt.
 
@@ -1028,9 +1030,9 @@ sagt, *wo* sie ist. Die Messung sagt, *ob* sie stimmt.
 
 ## 16. Dark-Theme - "Matte Hardware / Sony Esprit" (Dark, Cream und Mid-Dark)
 
-**Status:** Verbindlicher UI-Standard (Dark = Slot 0) mit den
-Farbschema-Varianten Cream (Slot 1) und Mid-Dark (Slot 2), Stand 21.12.2026.
-Das Dark-Theme ist implementiert und abgenommen; es gibt keinen ausstehenden
+**Status:** Verbindlicher UI-Standard (**Mid-Dark = Slot 2**) mit den
+Farbschema-Varianten Dark (Slot 0) und Cream (Slot 1), Stand 21.12.2026.
+Das V05-Theme-System ist implementiert und abgenommen; es gibt keinen ausstehenden
 Prototyp/Migrationsschritt mehr. Es gilt für Dark, Cream und Mid-Dark; nur das
 optionale Video nutzt den Legacy-Look (§17).
 Wo das Dark-Theme vom Legacy-Look abweicht, ist das unten bzw. in §8/§14 dokumentiert.
@@ -1051,8 +1053,8 @@ Merkmale festgehalten (Doku-Regel §15).
 
 ### 16.1 Theme-System und Laufzeit
 
-- **Slots/Reihenfolge:** Dark (Standard, Slot 0), Cream (Slot 1) und Mid-Dark
-  (Slot 2); sichtbare Toggle-Reihenfolge Dark | Mid-Dark | Cream. Optional
+- **Slots/Reihenfolge:** Dark (Slot 0), Cream (Slot 1) und Mid-Dark (Standard,
+  Slot 2); sichtbare Toggle-Reihenfolge Dark | Mid-Dark | Cream. Optional
   Video (Slot 3) nur mit `KLANG_VIDEO_THEME`. Terminal, Atari und Inverse sind
   entfernt (§8.1).
 - **Weiche:** V05 gilt für Dark, Cream und Mid-Dark über `editorUsesNewTheme()` /
@@ -1073,13 +1075,20 @@ Merkmale festgehalten (Doku-Regel §15).
 
 ### 16.2 Header
 
-- **Logo:** „KLANG" mit Vollpunkt direkt nach dem Logo; in den Dark/Cream-Themes rot (`accent::red`), im Legacy-Theme (optional Video) in der jeweiligen Akzentfarbe (`accent`).
-  Punktgröße `headerTitleDotScale = 0.24` der Titelfont-Höhe (kleiner als
-  früher 0.30), Unterkante bündig auf der Text-Baseline (unterer Rand des G)
-  und eng am G. Die Landing Page (`docs/index.html`, `.brand::after` und
-  `h1::after`) setzt den Punkt genauso unten bündig und mit reduziertem
-  Abstand. Weitere rote Akzente nur an Status-Punkten (FX-Status-Badge,
-  LATCH-Punkt), sonst keine roten Flächen.
+- **Logo:** „KLANG" gefolgt von **drei Sinuswellen** direkt nach dem G (ersetzt
+  den früheren Vollpunkt; `headerTitleDotScale` bleibt als ungenutzter Token
+  erhalten). Welle: eine volle Periode, gemeinsamer Start-/Endpunkt,
+  Amplituden 100/74/50, Abschwächung 38 %/62 %/100 %, Strichstärke 12 Einheiten
+  (alle drei), runde Enden, `headerTitleWaveHeightScale = 0.923` (24 px bei
+  26-px-Font), `headerTitleWaveGapScale = 0.0423` (1,1 px zum G),
+  `headerTitleWaveAspect = 204/222`; Farbe `accent::red` in Dark/Cream/Mid-Dark,
+  `accent` im Legacy-Theme. Untertitel bleibt 10,5 px Verdana und beginnt bei
+  y ≈ 44 (Wellen-Unterkante y ≈ 38,7 → 5,4 px Luft). Vektorquellen und
+  Header-Previews: `design/logo/` (`klang-waves.svg`, `klang-logo-dark.svg`,
+  `klang-logo-cream.svg`, `header-preview.html`). Die Landing Page
+  (`docs/index.html`) nutzt dasselbe Wellen-Mark in Kopfzeile/H1/Favicon.
+  Weitere rote Akzente nur an Status-Punkten (FX-Status-Badge, LATCH-Punkt),
+  sonst keine roten Flächen.
 - **Untertitel:** „MI inspired polyphonic Synthesizer" in 10.5-px-Font;
   keine Überlappung mit Undo/Redo (History-Block bei `x = 244`).
 - **FX-Chain-Leiste, Master-Volume, Meter, Settings-Zahnrad:** wie V05

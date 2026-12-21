@@ -1,0 +1,23 @@
+name: checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  headless-checks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          -DKLANG_RUN_CHECKS_AFTER_BUILD=OFF
+
+      - name: Build KLANGRender
+        run: cmake --build build --config Release --target KLANGRender --parallel 8
+
+      - name: Run checks
+        shell: pwsh
+        run: pwsh tools/run-checks.ps1 -SkipBuild

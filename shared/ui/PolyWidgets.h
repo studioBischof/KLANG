@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <numeric>
 #include <vector>
 
@@ -5771,11 +5772,19 @@ public:
         repaint();
     }
 
+    // Draws the three sine waves right after the label text, same colours as
+    // the full stop. Used by the header logo test build.
+    void setShowTitleWaves(bool shouldShow)
+    {
+        showTitleWaves = shouldShow;
+        repaint();
+    }
+
     void paint(juce::Graphics& g) override
     {
         juce::Label::paint(g);
 
-        if (! showTitleDot || getText().isEmpty())
+        if ((! showTitleDot && ! showTitleWaves) || getText().isEmpty())
             return;
 
         const auto font = getFont();
@@ -5801,11 +5810,18 @@ public:
             textTop = (float) textArea.getBottom() - font.getHeight();
 
         const float baseline = textTop + font.getAscent();
-        const juce::Rectangle<float> dot(textX + textWidth + 1.0f,
-                                         baseline - size, size, size);
-        g.setColour(editorUsesNewTheme() ? klangtheme::color::accent::red
-                                         : accent);
-        g.fillRoundedRectangle(dot, juce::jmin(2.0f, size * 0.3f));
+
+        if (showTitleDot)
+        {
+            const juce::Rectangle<float> dot(textX + textWidth + 1.0f,
+                                             baseline - size, size, size);
+            g.setColour(editorUsesNewTheme() ? klangtheme::color::accent::red
+                                             : accent);
+            g.fillRoundedRectangle(dot, juce::jmin(2.0f, size * 0.3f));
+        }
+
+        if (showTitleWaves)
+            paintTitleWaves(g, font, textX, textWidth, baseline);
     }
 
     void mouseUp(const juce::MouseEvent& e) override
@@ -5815,7 +5831,96 @@ public:
     }
 
 private:
+    // Sine-wave mark drawn from the same 204 x 222 geometry as
+    // design/logo/klang-waves.svg: one full period, shared start/end point,
+    // amplitudes 100 / 74 / 50, attenuation 38 % / 62 % / 100 %.
+    void paintTitleWaves(juce::Graphics& g, const juce::Font& font,
+                         float textX, float textWidth, float baseline)
+    {
+        const float fontHeight = font.getHeight();
+        const float waveHeight = fontHeight
+                                 * klangtheme::geometry::headerTitleWaveHeightScale;
+        const float gap = fontHeight
+                          * klangtheme::geometry::headerTitleWaveGapScale;
+        const float boxX = textX + textWidth + gap;
+        // Centre on the cap height: approx. 0.30 x font height above baseline.
+        const float boxY = baseline - fontHeight * 0.30f - waveHeight * 0.5f;
+        const float s = waveHeight / 222.0f;
+
+        const auto waveColour = editorUsesNewTheme()
+                                    ? klangtheme::color::accent::red
+                                    : accent;
+
+        struct Wave
+        {
+            float amplitude;
+            float opacity;
+            float strokeUnits;
+        };
+        static constexpr Wave waves[] = {
+            { 100.0f, 0.38f,
+              klangtheme::geometry::headerTitleWaveStrokeUnits },
+            { 74.0f, 0.62f,
+              klangtheme::geometry::headerTitleWaveStrokeUnits },
+            { 50.0f, 1.0f,
+              klangtheme::geometry::headerTitleWaveStrokeUnits }
+        };
+
+        constexpr float x0 = 7.0f;
+        constexpr float x1 = 197.0f;
+        constexpr float midY = 111.0f;
+        constexpr float period = x1 - x0;
+        constexpr float quarter = period / 4.0f;
+        const float k = juce::MathConstants<float>::twoPi / period;
+
+        const auto mapX = [boxX, s](float x) { return boxX + x * s; };
+        const auto mapY = [boxY, s](float y) { return boxY + y * s; };
+
+        for (const auto& wave : waves)
+        {
+            const juce::PathStrokeType stroke(
+                juce::jmax(1.0f, wave.strokeUnits * s),
+                juce::PathStrokeType::curved,
+                juce::PathStrokeType::rounded);
+
+            juce::Path path;
+            path.startNewSubPath(mapX(x0), mapY(midY));
+
+            for (int i = 0; i < 4; ++i)
+            {
+                const float t0 = (float) i / 4.0f;
+                const float t1 = (float) (i + 1) / 4.0f;
+                const float xa = x0 + period * t0;
+                const float xb = x0 + period * t1;
+                const float ya = midY
+                                 + wave.amplitude
+                                       * std::sin(juce::MathConstants<float>::twoPi
+                                                  * t0);
+                const float yb = midY
+                                 + wave.amplitude
+                                       * std::sin(juce::MathConstants<float>::twoPi
+                                                  * t1);
+                const float ma = wave.amplitude * k
+                                 * std::cos(juce::MathConstants<float>::twoPi
+                                            * t0);
+                const float mb = wave.amplitude * k
+                                 * std::cos(juce::MathConstants<float>::twoPi
+                                            * t1);
+
+                path.cubicTo(mapX(xa + quarter / 3.0f),
+                             mapY(ya + ma * (quarter / 3.0f)),
+                             mapX(xb - quarter / 3.0f),
+                             mapY(yb - mb * (quarter / 3.0f)),
+                             mapX(xb), mapY(yb));
+            }
+
+            g.setColour(waveColour.withAlpha(wave.opacity));
+            g.strokePath(path, stroke);
+        }
+    }
+
     bool showTitleDot = false;
+    bool showTitleWaves = false;
 };
 
 class FullscreenButton : public FlashTextButton

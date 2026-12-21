@@ -108,10 +108,16 @@ Mehrfacheinträge.
 - **Pre-push-Hook:** `.githooks/pre-push` (aktiv über lokales
   `core.hooksPath=.githooks`) startet vor jedem Push `tools/run-checks.ps1`.
   Bypass nur bewusst mit `git push --no-verify`.
-- **Post-Build-Kopplung:** `KLANG_RUN_CHECKS_AFTER_BUILD` (Default `ON`) baut
-  `KLANGRender` als Abhängigkeit von `KLANG_VST3`/`KLANG_CLAP` und startet
-  danach automatisch `run-checks.ps1 -SkipBuild -BuildDir <build-dir>` (~27 s).
-  Abschalten mit `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`.
+- **Lokale Builds:** Für den laufenden Gegencheck in Bitwig reicht
+  `KLANG_VST3`; `KLANG_CLAP` nur einmalig vor einem Release oder auf
+  ausdrückliche Anforderung bauen. Die volle Testpipeline läuft in
+  GitHub Actions bzw. vor einem Release, nicht nach jedem lokalen Build.
+- **Post-Build-Kopplung:** `KLANG_RUN_CHECKS_AFTER_BUILD` (Default `OFF`) hält
+  lokale Builds schnell: ohne Freigabe werden weder `KLANGRender` noch
+  `run-checks.ps1` mitgebaut/-gestartet. Für einen vollständigen Lauf vor
+  Release/CI explizit `-DKLANG_RUN_CHECKS_AFTER_BUILD=ON` konfigurieren oder
+  `pwsh tools/run-checks.ps1` separat ausführen (GitHub-Actions
+  `checks.yml` erledigt das).
 - **Referenz-Hashes:** `tools/reference-hashes.json` nur bei beabsichtigten
   Klangänderungen und mit Freigabe per `run-checks.ps1 -UpdateReferenceHashes`
   aktualisieren.

@@ -383,7 +383,7 @@ void MacroOscillator::RenderTriple(
   analog_oscillator_[1].set_shape(base_shape);
   analog_oscillator_[2].set_shape(base_shape);
 
-  std::fill(&buffer[0], &buffer[size], 0);
+  std::fill(&buffer[0], &buffer[size], int16_t(0));
   for (size_t i = 0; i < 3; ++i) {
     analog_oscillator_[i].Render(sync, temp_buffer_, NULL, size);
     for (size_t j = 0; j < size; ++j) {

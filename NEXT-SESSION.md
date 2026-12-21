@@ -1,31 +1,59 @@
-# KLANG - naechste Session (Stand 20.12.2026)
+# KLANG - naechste Session (Stand 21.12.2026)
 
 Kurzer Einstieg fuer eine neue Session: aktueller Stand, Verifikationspflichten,
-Befehle und die naechsten Schritte.
+Befehle und die offenen Punkte.
 
 ## Ausgangslage
 
-- Version `1.6.7` in `CMakeLists.txt` / README; Release `1.6.7` enthält
-  Mid-Dark/Paletten-Update, Audio-Safety, Tape-Hysterese-Fix und die
-  Verifikations-Pipeline (CHANGELOG aktualisiert, Factory-Content aus
-  `Documents/KLANG/` synchronisiert).
-- Deployt: `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (jeweils aktueller
-  Build). Das User-Preset `Documents/KLANG/Presets/Too Loud.xml` ist in VST3
-  und CLAP verifiziert (kein Engine-Absturz mehr).
-- Neue Sicherheitsstufen im Audiosignalweg (0 Latenz): Soft Ceiling (~-0,1
-  dBFS), gated DC-/Subsonik-Guard, symmetrischer Tape-Hysterese-Guard,
-  NaN/Inf-Guards. Details und verbindliche Zahlen: `docs/audio-safety.md`,
-  `tools/audio-safety-limits.json`.
-- Zustandsmaschinen dokumentiert: `docs/state-machines.md` (Voice-Lifecycle/
-  Steal, Preset-Read-only/Undo, Migrations-Orders).
-- Isolierte Unit-Tests: `KLANGRender --unit-tests` (ModelCatalog,
-  ParameterFormatting; Teil der Pipeline).
-- Optionale statische Analyse/Sanitizer: `tools/run-static-analysis.ps1`
-  (clang-tidy `.clang-tidy`, MSVC `/analyze`, ASan/UBSan-CMake-Optionen),
-  siehe `docs/static-analysis.md`.
-- Verifikations-Pipeline mit Post-Build-Kopplung (`KLANG_VST3`/`KLANG_CLAP`
-  bauen `KLANGRender` mit und starten danach `run-checks.ps1`) und
-  Pre-push-Hook (`.githooks/pre-push`, lokal `core.hooksPath=.githooks`).
+- **Release 1.6.8** (Tag `v1.6.8`): Sinuswellen-Logo im Header, **Mid-Dark als
+  Standard-Theme** (frischer Start), Landingpage/README/Screenshots in Mid-Dark,
+  Shared-UI-Target `klang_ui`, Preset-/Undo-Robustheit, Audio-/DSP-Fixes,
+  erweiterte Unit-Tests und Tooling.
+- Asset: `out/KLANG-1.6.8-win64.zip` (Groesse 9.416.012 Bytes, SHA-256
+  `16E127B9568571A4A1B1CDAE821B1F59312A580837B8EB8EB7AA9B5464BE9638`).
+- Version `1.6.8` in `CMakeLists.txt` / README / Landingpage; Deployt:
+  `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.8).
+- **Logo:** Drei Sinuswellen direkt nach dem G ersetzen den roten Vollpunkt
+  (`LogoLabel::setShowTitleWaves`, Tokens `headerTitleWave*` in
+  `shared/KlangTheme.h`; 24 px hoch, 1,1 px nach dem G, Amplituden 100/74/50,
+  Abschwaechung 38/62/100 %, Strichstaerke 12 Einheiten fuer alle drei,
+  runde Enden). Vektorquellen und Header-Previews unter `design/logo/`
+  (`klang-waves.svg`, `klang-logo-dark.svg`, `klang-logo-cream.svg`,
+  `header-preview.html`, `header-preview-thicker.html`, `generate_logo.py`).
+  Untertitel bleibt 10,5 px Verdana (Glyphen ab y ~ 44, Wellen-Unterkante
+  y ~ 38,7 -> 5,4 px Luft).
+- **Standard-Theme:** Mid-Dark (Slot 2) fuer frische Installationen
+  (`PluginEditor.cpp` Fallback `polytheme::themeMidDark`, `currentTheme = 2`);
+  bestehende `gui-state.json` behalten ihr Theme. Landingpage-Palette und
+  Default-Screenshot sind Mid-Dark; Dark/Cream bleiben umschaltbar.
+- **Shared UI:** `BrowserPopup` liegt in `shared/ui/BrowserPopup.h`; die
+  `shared/`-Header bauen als CMake-Target `klang_ui` (CMake-Optionen
+  `KLANG_CUSTOM_FONT`, `KLANG_VIDEO_THEME`, `KLANG_THEME_CUSTOMIZATION` kommen
+  aus dem Shared-Target). Vendor-Includes sind `SYSTEM`.
+- **Sicherheitsstufen im Audiosignalweg (0 Latenz):** Soft Ceiling (~-0,1
+  dBFS), gated 4x DC-/Subsonik-Guard, symmetrischer Tape-Hysterese-Guard,
+  NaN/Inf-Guards. Details: `docs/audio-safety.md`,
+  `tools/audio-safety-limits.json`. Tape-Loss-Koeffizienten werden in
+  `prepare()` gecacht (keine Audio-Thread-Allokation bei `tapeSpeed`-Wechsel).
+- Zustandsmaschinen dokumentiert: `docs/state-machines.md`.
+- Isolierte Unit-Tests: `KLANGRender --unit-tests` (derzeit 1385 Checks:
+  ModelCatalog, ParameterFormatting, Preset-Namen/XML-Reparatur,
+  Preset-Migrationen/Idempotenz, Preset-Undo/Host-State-Roundtrip,
+  Tape-Hysterese-Invariante). TLA+-Skizze zur History-Timer-Race unter
+  `verification/tla/`.
+- Statische Analyse/Sanitizer: `.clang-tidy`,
+  `tools/run-static-analysis.ps1` (`tidy` / `analyze` / `asan` / `ubsan` /
+  `all`), Doku: `docs/static-analysis.md`. Stand 21.12.2026: clang-tidy
+  **0 Warnungen / 0 Fehler**, MSVC `/analyze` **0 Warnungen / 0 Fehler**,
+  UBSan `own_ubsan=0 vendor_ubsan=0` (Vendor-Funde per
+  `tools/ubsan-ignorelist.txt` gefiltert).
+- Reproduzierbares Release-Paket: `pwsh tools/release.ps1` (baut
+  `out/KLANG-<version>-win64.zip` aus VST3/CLAP/Manuals/Screenshots).
+  GitHub-Actions-Workflow unter `.github/workflows/checks.yml`.
+- Verifikations-Pipeline mit optionaler Post-Build-Kopplung
+  (`KLANG_RUN_CHECKS_AFTER_BUILD`, Default `OFF`; nur bei Bedarf/CI
+  einschalten) und Pre-push-Hook (`.githooks/pre-push`, lokal
+  `core.hooksPath=.githooks`).
 - Historische Dokumente liegen unter `docs/archive/`.
 
 ## Verifikation (Pflicht vor Abschluss)
@@ -43,16 +71,29 @@ pwsh tools\run-checks.ps1
 - **Referenz-Hashes** (`tools/reference-hashes.json`) und **Bench-Baseline**
   (`tools/bench-baseline.json`) nur bei beabsichtigten Aenderungen und mit
   Freigabe aktualisieren (`-UpdateReferenceHashes`, `-UpdateBenchBaseline`).
-- **Post-Build-Kopplung** abschaltbar mit `-DKLANG_RUN_CHECKS_AFTER_BUILD=OFF`.
+- **Post-Build-Kopplung** ist standardmaessig aus; bei Bedarf mit
+  `-DKLANG_RUN_CHECKS_AFTER_BUILD=ON` einschalten (oder `run-checks.ps1`
+  separat/ueber GitHub Actions laufen lassen).
 
 ## Wichtige Befehle
 
 ```powershell
-# Builds (fuehren automatisch die Pipeline aus)
+# Builds
 & 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe' --build build --config Release --target KLANG_VST3
 & 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe' --build build-clap --config Release --target KLANG_CLAP
 
+# Statische Analyse / Sanitizer (eigene Build-Verzeichnisse, gitignored)
+pwsh tools\run-static-analysis.ps1 -Mode tidy      # build-tidy/clang-tidy.log
+pwsh tools\run-static-analysis.ps1 -Mode analyze   # build-analyze/msvc-analyze.log
+pwsh tools\run-static-analysis.ps1 -Mode asan      # build-asan
+pwsh tools\run-static-analysis.ps1 -Mode ubsan     # build-ubsan (ClangCL, UBSan only, /MT)
+pwsh tools\run-static-analysis.ps1 -Mode all
+
+# Release-Paket
+pwsh tools\release.ps1
+
 # Checks einzeln (build\KLANGRender_artefacts\Release\KLANGRender.exe)
+--unit-tests
 --check-audio-safety [quick]
 --validate-content
 --verify-layout tools\spacing-expect.json
@@ -60,6 +101,10 @@ pwsh tools\run-checks.ps1
 --osc-switch-test / --check-default
 --lfo-check-clap <preset.xml> 64 2.0 out.wav 60   (nur build-clap)
 --aux-drag-snapshot out.png preset.xml 0.5
+
+# Theme-Snapshots (0 Dark, 1 Cream, 2 Mid-Dark; optional 3 Video)
+& build\KLANGRender_artefacts\Release\KLANGRender.exe --theme-snapshot out.png 2
+& build\KLANGRender_artefacts\Release\KLANGRender.exe --preset-snapshot out.png presets/Plaits/Winterlike.xml 1524 868
 ```
 
 Host-Test-Workflow (Bitwig): VST3/CLAP schliessen, bauen/deployen, neuesten
@@ -67,16 +112,55 @@ Host-Test-Workflow (Bitwig): VST3/CLAP schliessen, bauen/deployen, neuesten
 holen; `KLANGRender`-Snapshots headless bevorzugen. `run-checks.ps1` sichert
 `Documents/KLANG/ui/gui-state.json` und stellt es wieder her.
 
-## Offen / naechste Schritte
+## Erledigt am 21.12.2026 (1.6.8)
 
-1. **Release 1.6.7 vorbereiten:** CHANGELOG-Eintrag (Audio-Safety,
-   Tape-Hysterese-Fix, Pipeline/Nulltest/Post-Build), Version in
-   `CMakeLists.txt` und README, Factory-Content-Abgleich mit
-   `Documents/KLANG/` (nicht `Too Loud.xml`), VST3/CLAP bauen, Push ueber den
-   Pre-push-Hook, Tag + GitHub-Release (nur mit Freigabe).
-2. **Optional:** GitHub-Actions-Workflow (Windows-Runner); statische Analyse
-   im Alltag laufen lassen (clang-tidy-Installation, MSVC `/analyze`,
-   ASan/UBSan-Builds); Unit-Tests um Preset-Namens-/Migrationshelfer und
-   Hysterese-Invarianten erweitern.
-3. **Aufraeumen:** bei geschlossener DAW alte `.old`-Bundles in `../VST3` /
-   `../Clap` entfernen.
+- **Sinuswellen-Logo:** `LogoLabel::setShowTitleWaves` malt drei Sinuswellen
+  per `juce::Path` (Rundkappen) mit den Theme-Akzentfarben; Header-Klickbreite
+  um die Wellen erweitert; Vollpunkt-Code bleibt inaktiv erhalten. SVG-Lockups
+  (Verdana-Konturen) + Header-Previews unter `design/logo/`.
+- **Mid-Dark Standard:** Fresh-Install-Fallback auf Slot 2, Landingpage in
+  Mid-Dark-Palette mit Wellen-Mark in Header/Hero/Favicon, README/Manual/
+  Design-Doku/Screenshots aktualisiert (`docs/screenshot-*.png` neu erzeugt).
+- **Preset/Undo:** History-Timer setzt `historyStepPending` auch bei
+  ueberholtem Load zurueck, prueft Generation und "Load Preset"-Beschreibung;
+  Host-State-Restore entwertet alte Preset-Timer; globale UI-Schluessel lecken
+  nicht mehr in wiederhergestellte Zustaende; Monitor-Schluessel werden beim
+  Preset-Save entfernt.
+- **Audio/DSP:** Family-Fade behaelt Gain bei Shape-Wechsel mitten im Fade
+  (Rueckkehr zur aktuellen Family bricht ab); Tape-Loss-Koeffizienten gecacht;
+  Preset-Fade-Alter saturiert; tote Zweige/Konstanten entfernt.
+- **Refactor/Tooling:** `klang_ui`-Target, `shared/EnvVar.h`,
+  `src/PresetFileUtils.h`, Unit-Tests 1243 -> 1385 Checks, clang-tidy/
+  `/analyze`/UBSan sauber, `tools/release.ps1`, `.github/workflows/checks.yml`,
+  `KLANG_RUN_CHECKS_AFTER_BUILD` Default OFF.
+- Verifikation: `run-checks.ps1` = `pass=37 fail=0 known-fail=0 nulltest=11/11
+  bench=14/14`; Release-ZIP gebaut (9.416.012 Bytes, SHA-256 `16E127B9...`).
+
+## Offene Punkte fuer die naechste Session
+
+Kein bekannter Codefehler oder Release-Blocker ist offen. Die folgenden Punkte
+sind Qualitaets-/Komfortausbau:
+
+1. **GitHub-Release-Upload (falls nicht schon gescheitert/erledigt).**
+   - `gh` ist lokal nicht eingeloggt; das Asset `out/KLANG-1.6.8-win64.zip`
+     muss ggf. manuell im GitHub-Release `v1.6.8` hochgeladen werden
+     (Tag `v1.6.8` gepusht, `main` gepusht). Landingpage-/README-Links zeigen
+     bereits auf `v1.6.8`.
+2. **GitHub-Actions-Workflow validieren (optional).**
+   - `.github/workflows/checks.yml` ist angelegt (Windows-Runner: Configure,
+     `KLANGRender` bauen, `run-checks.ps1 -SkipBuild`). Erster Push/PR zeigt,
+     ob Runner-Generator (`Visual Studio 17 2022`) und Benchmark/Nulltest dort
+     durchlaufen.
+   - Bitwig-/Host-Tests bleiben lokal.
+3. **Aufraeumen (optional, nur bei geschlossener DAW).**
+   - In `../VST3` liegen ggf. `KLANG.vst3.old`/`SCHLAG.vst3.old` (fremdes
+     Projekt, nicht anfassen ohne Absprache); in `../Clap` ggf. Altlasten
+     pruefen.
+   - `out/`, `build-asan/`, `build-analyze/`, `build-tidy/`, `build-ubsan/`
+     sind gitignored und koennen bei Bedarf geloescht werden.
+4. **Vendor-Pflege (optional).**
+   - Die 4 UBSan-Funde (JUCE `juce_Files_windows.cpp:102`, Braids
+     `digital_oscillator.cc`/`svf.h`) sind per Ignorelist gefiltert, nicht
+     gepatcht; Upstream-Meldungen oder Patches waeren die saubere
+     Langfrist-Loesung. Die 3 `std::fill`-Praezisierungen in
+     `vendor/eurorack` sind lokale, verhaltensgleiche Aenderungen.

@@ -10,7 +10,7 @@
 #include "ui/PolyWidgets.h"
 #include "ui/PresetDialog.h"
 #include "ui/UiSectionBuilder.h"
-#include "BrowserPopup.h"
+#include "ui/BrowserPopup.h"
 #include "MasterFxOverlay.h"
 #include "TutorialOverlay.h"
 #include "ui/MonitorEffect.h"
@@ -257,7 +257,7 @@ private:
     FullscreenButton fullscreenButton;
     LogoLabel titleLabel;
     LogoLabel subtitleLabel;
-    int currentTheme = 0;
+    int currentTheme = 2; // factory default: Mid-Dark (slots 0 Dark, 1 Cream, 2 Mid-Dark)
     int numbersMode = 1;
     bool monitorOn = true;
     bool monitorGpu = true; // internal: false after GL fallback

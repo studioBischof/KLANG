@@ -17,14 +17,38 @@ Alle laufen in eigenen Build-Verzeichnissen; der Release-Build bleibt unberuehrt
   `build-tidy` (Ninja + clang-cl, `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`) und
   erzeugt die Binary-Data-Header (`KlangIRsData.h` etc.), bevor `clang-tidy`
   auf die sieben Projektquelldateien laeuft. Log: `build-tidy/clang-tidy.log`.
+- Stand 21.12.2026: **0 Warnungen / 0 Fehler** auf den sieben Projektdateien.
+  Umgebungsvariablen laufen ueber `shared/EnvVar.h` (`_dupenv_s` statt
+  `std::getenv`), CLI-Argumente in `KLANGRender` ueber gepruefte
+  `strtol`/`strtod`-Helfer, JUCE-Deprecations sind auf die aktuellen APIs
+  umgestellt.
 
 ## MSVC `/analyze`
 
-- CMake-Option: `-DKLANG_MSVC_ANALYZE=ON` (Default `OFF`). Sie setzt `/analyze`
-  nur auf die eigenen Quelldateien (`src/*.cpp`), nicht auf JUCE/Vendor.
+- CMake-Option: `-DKLANG_MSVC_ANALYZE=ON` (Default `OFF`). Sie setzt die
+  Analyzer-Flags nur auf die eigenen Quelldateien (`src/*.cpp`), nicht auf
+  JUCE/Vendor.
+- Die Vendor-Include-Pfade (`vendor/eurorack`, `vendor/sst-filters/include`,
+  `vendor/sst-basic-blocks/include`) sind als `SYSTEM` markiert; zusaetzlich
+  setzen die Analyzer-Flags `/analyze:external-`, `/external:templates-`,
+  `/external:W0` und `/external:anglebrackets`, damit Header-Findings aus
+  Drittcode nicht im Log landen (`tools/run-static-analysis.ps1` setzt
+  zusaetzlich `CAExcludePath` auf `vendor/`).
+- Bewusst gesetzt: `/analyze:stacksize 32768` (die rund 28 KB Scratch-Arrays
+  in `processBlock` und die ~18 KB in `runKlangRender` passen in den
+  Standard-1-MB-Stack und sind reviewed) und `/wd6326` (beabsichtigte
+  Konstantenvergleiche in Katalog-Selbstchecks und defensiven
+  Resource-/BinaryData-Guards).
 - Aufruf: `pwsh tools/run-static-analysis.ps1 -Mode analyze`
   konfiguriert `build-analyze` und baut `KLANGRender`; das Log liegt unter
-  `build-analyze/msvc-analyze.log`.
+  `build-analyze/msvc-analyze.log`. Ein frischer Lauf mit `-Reconfigure` wird
+  empfohlen, wenn sich Header/Includes aendern.
+- Triage 21.12.2026: Shadowing (`C6246`), `data`-Kollisionen mit dem
+  Vendor-Global aus `braids/dsp/wordlist.h` (`C6244`), Stack-Hinweise
+  (`C6262`), `std::fill`-Konvertierungen in Vendor-Templates (`C4244`) und
+  der falsch-positive Null-Zeiger-Hinweis in `RenderTest.cpp` (`C28182`) sind
+  behoben bzw. durch die SYSTEM-/Extern-Flags beseitigt. Stand 21.12.2026:
+  **0 Warnungen / 0 Fehler** (vorher 382 Warnzeilen).
 
 ## Adress-/Undefined-Behavior-Sanitizer
 
@@ -62,6 +86,13 @@ Alle laufen in eigenen Build-Verzeichnissen; der Release-Build bleibt unberuehrt
   Bekannte Funde in Drittcode (JUCE-`ULARGE_INTEGER`-Alignment in
   `juce_Files_windows.cpp`, Signed-Overflow in Braids-DSP) werden gezaehlt
   (`vendor_ubsan`) und im Log festgehalten.
+  - Optional (Default `ON`): `KLANG_SANITIZE_IGNORELIST` bindet
+    `tools/ubsan-ignorelist.txt` per `-fsanitize-ignorelist=` ein. Die Liste
+    filtert nur die bekannten Vendor-Funde nach Kategorie und Dateiname
+    (`[alignment]` fuer `juce_Files_windows.cpp`; `[signed-integer-overflow]`
+    fuer `digital_oscillator.cc` und `svf.h`). Eigener Code bleibt ungefiltert;
+    mit `-DKLANG_SANITIZE_IGNORELIST=OFF` werden die Vendor-Funde wieder
+    einzeln gezaehlt.
 
 ## Alle Modi
 

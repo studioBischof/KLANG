@@ -186,10 +186,10 @@ public:
                 const int count = (int) comps.size();
                 const int itemWidth = (width - innerGap * (count - 1)) / count;
 
-                for (int i = 0; i < count; ++i)
+                for (int knobIndex = 0; knobIndex < count; ++knobIndex)
                 {
-                    auto* knob = dynamic_cast<MacroSixKnob*>(comps[(size_t) i]);
-                    const int centre = x + i * (itemWidth + innerGap) + itemWidth / 2;
+                    auto* knob = dynamic_cast<MacroSixKnob*>(comps[(size_t) knobIndex]);
+                    const int centre = x + knobIndex * (itemWidth + innerGap) + itemWidth / 2;
                     int compWidth = itemWidth;
 
                     if (knob != nullptr)
@@ -205,7 +205,7 @@ public:
                     const int left = juce::jlimit(x, x + width - compWidth,
                                                   centre - compWidth / 2);
 
-                    comps[(size_t) i]->setBounds(left, nodeTop, compWidth, nodeHeight);
+                    comps[(size_t) knobIndex]->setBounds(left, nodeTop, compWidth, nodeHeight);
                 }
 
                 y = nodeTop + nodeHeight;

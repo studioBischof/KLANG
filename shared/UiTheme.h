@@ -180,9 +180,9 @@ public:
             const double pixelDelta = isHorizontal()
                                           ? (double)(e.getPosition().x - dragMouse.x)
                                           : (double)(dragMouse.y - e.getPosition().y);
-            const double extent = (double) dragExtent();
+            const double fineExtent = (double) dragExtent();
             const double normalStepPerPixel =
-                (1.0 / extent) * (isRotary() ? 0.5 : 1.0);
+                (1.0 / fineExtent) * (isRotary() ? 0.5 : 1.0);
 
             if (normalisedDisplay)
             {

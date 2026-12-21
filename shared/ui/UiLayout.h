@@ -593,8 +593,8 @@ inline bool parseUiNode(const juce::var& value, UiNodeSpec& out, juce::String& e
     if (auto* arr = obj->getProperty("parameters").getArray())
         for (const auto& p : *arr)
             out.parameters.add(p.toString());
-    else if (auto* arr = obj->getProperty("params").getArray())
-        for (const auto& p : *arr)
+    else if (auto* paramsArr = obj->getProperty("params").getArray())
+        for (const auto& p : *paramsArr)
             out.parameters.add(p.toString());
 
     if (auto* arr = obj->getProperty("curveParameters").getArray())

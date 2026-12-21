@@ -165,8 +165,16 @@ function Invoke-MsvcAnalyze {
 
     $log = Join-Path $dir 'msvc-analyze.log'
     Write-Host 'static-analysis[analyze]: building KLANGRender with MSVC /analyze ...'
-    $output = & $cmake --build $dir --config Release --target KLANGRender --parallel 8 2>&1
-    $code = $LASTEXITCODE
+    # Keep /analyze out of the vendored headers (JUCE/eurorack/sst-filters).
+    $prevExclude = $env:CAExcludePath
+    $env:CAExcludePath = (Join-Path $repo 'vendor')
+    try {
+        $output = & $cmake --build $dir --config Release --target KLANGRender --parallel 8 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        if ($null -eq $prevExclude) { Remove-Item Env:CAExcludePath -ErrorAction SilentlyContinue }
+        else { $env:CAExcludePath = $prevExclude }
+    }
     $output | Set-Content -Path $log -Encoding utf8
     $warnings = @($output | Where-Object { $_ -match 'warning C\d+' }).Count
     $errors = @($output | Where-Object { $_ -match 'error C\d+' -or $_ -match 'error LNK' }).Count
@@ -357,10 +365,10 @@ function Invoke-Ubsan {
         $runOutput = @()
         $runFailed = $false
 
-        # continue on third-party UBSan findings (JUCE/Vendor have known ones,
-        # e.g. misaligned ULARGE_INTEGER cast, signed overflow in braids DSP)
-        # and classify every report by its source file; only findings in our
-        # own src/ or shared/ sources fail the check.
+        # Continue on third-party UBSan findings (known vendor issues are
+        # optionally filtered at compile time by tools/ubsan-ignorelist.txt)
+        # and classify every remaining report by its source file; only findings
+        # in our own src/ or shared/ sources fail the check.
         $prevUbsanOptions = $env:UBSAN_OPTIONS
         $env:UBSAN_OPTIONS = 'halt_on_error=0:print_stacktrace=1'
 

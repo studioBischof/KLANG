@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 using namespace polytheme;
@@ -154,7 +155,7 @@ TutorialAsset loadTutorialAsset(const juce::String& path,
 
     if (findEmbeddedResource(path, data, size))
     {
-        asset.data.replaceWith(data, (size_t) size);
+        asset.data.replaceAll(data, (size_t) size);
         asset.ok = true;
     }
 
@@ -862,7 +863,7 @@ public:
     }
 
 private:
-    enum class Kind
+    enum class Kind : uint8_t
     {
         None,
         Bitmap,
@@ -924,7 +925,7 @@ public:
 
     struct Block
     {
-        enum class Kind
+        enum class Kind : uint8_t
         {
             Heading,
             Paragraph,
@@ -1376,7 +1377,7 @@ private:
 
         while (i < lines.size())
         {
-            const juce::String line = lines[i];
+            const auto& line = lines[i];
             const juce::String trimmed = line.trim();
 
             if (trimmed.isEmpty())

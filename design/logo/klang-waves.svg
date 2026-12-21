@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 204 222" width="204" height="222" role="img" aria-labelledby="kw-t kw-d">
+  <title id="kw-t">KLANG waves</title>
+  <desc id="kw-d">Three overlapping sine waves. The smallest wave is the highlight red; the middle and the highest wave are attenuated.</desc>
+  <!--
+    One full sine period, both ends anchored on the same point.
+    Amplitudes (outer -&gt; inner): 100 / 74 / 50 units
+    Attenuation: outer 38 %, middle 62 %, inner 100 % (highlight accent)
+    Stroke 12 units for all three waves, round caps (soft ends, no glow).
+  -->
+  <g fill="none" stroke="#D93B3B" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 7 111 C 22.83 163.36, 38.67 211, 54.5 211 C 70.33 211, 86.17 163.36, 102 111 C 117.83 58.64, 133.67 11, 149.5 11 C 165.33 11, 181.17 58.64, 197 111" stroke-opacity="0.38"/>
+    <path d="M 7 111 C 22.83 149.75, 38.67 185, 54.5 185 C 70.33 185, 86.17 149.75, 102 111 C 117.83 72.25, 133.67 37, 149.5 37 C 165.33 37, 181.17 72.25, 197 111" stroke-opacity="0.62"/>
+    <path d="M 7 111 C 22.83 137.18, 38.67 161, 54.5 161 C 70.33 161, 86.17 137.18, 102 111 C 117.83 84.82, 133.67 61, 149.5 61 C 165.33 61, 181.17 84.82, 197 111" stroke-opacity="1"/>
+  </g>
+</svg>

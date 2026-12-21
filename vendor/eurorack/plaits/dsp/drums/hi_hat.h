@@ -51,7 +51,7 @@ class SquareNoise {
   ~SquareNoise() { }
 
   void Init() {
-    std::fill(&phase_[0], &phase_[6], 0);
+    std::fill(&phase_[0], &phase_[6], 0u);
   }
     
   void Render(float f0, float* temp_1, float* temp_2, float* out, size_t size) {

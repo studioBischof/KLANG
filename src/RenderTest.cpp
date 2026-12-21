@@ -11,8 +11,11 @@
 #include <juce_graphics/juce_graphics.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <iomanip>
 #include <iostream>
 #include <vector>
@@ -26,6 +29,52 @@
 
 namespace
 {
+// CLI argument parsing for the render harness: explicit, checked conversion
+// instead of atoi/atof (malformed arguments fall back to the default).
+int parseIntArg(const char* text, int fallback = 0)
+{
+    if (text == nullptr)
+        return fallback;
+
+    char* end = nullptr;
+    errno = 0;
+    const long value = std::strtol(text, &end, 10);
+
+    if (end == text || errno == ERANGE)
+        return fallback;
+
+    return (int) value;
+}
+
+double parseDoubleArg(const char* text, double fallback = 0.0)
+{
+    if (text == nullptr)
+        return fallback;
+
+    char* end = nullptr;
+    errno = 0;
+    const double value = std::strtod(text, &end);
+
+    if (end == text || errno == ERANGE)
+        return fallback;
+
+    return value;
+}
+
+// Shared WAV writer setup for the offline render modes.
+std::unique_ptr<juce::AudioFormatWriter> createWavWriter(
+    juce::WavAudioFormat& format,
+    std::unique_ptr<juce::OutputStream>& stream,
+    double sampleRate)
+{
+    const auto options = juce::AudioFormatWriterOptions {}
+                             .withSampleRate(sampleRate)
+                             .withNumChannels(2)
+                             .withBitsPerSample(24);
+
+    return format.createWriterFor(stream, options);
+}
+
 juce::Rectangle<int> layoutFrameOf(const juce::var& value)
 {
     if (auto* obj = value.getDynamicObject())
@@ -322,7 +371,7 @@ int auditInteraction(const juce::var& dump)
     static double threadCpuCycles() { return 0.0; }
 #endif
 
-int main(int argc, char** argv)
+int runKlangRender(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
 
@@ -339,8 +388,8 @@ int main(int argc, char** argv)
     if (argc > 1 && juce::String(argv[1]) == "--theme-snapshot")
     {
         const juce::String outName = argc > 2 ? argv[2] : "theme_snapshot.png";
-        const int theme = argc > 3 ? std::atoi(argv[3]) : 0;
-        const bool showSettings = argc > 6 ? std::atoi(argv[6]) != 0 : false;
+        const int theme = argc > 3 ? parseIntArg(argv[3]) : 0;
+        const bool showSettings = argc > 6 ? parseIntArg(argv[6]) != 0 : false;
 
         // Both objects are large enough to overflow the stack.
         auto processor = std::make_unique<MacroSixAudioProcessor>();
@@ -353,7 +402,7 @@ int main(int argc, char** argv)
             if (argc > argIndex)
                 processor->apvts.state.setProperty(
                     juce::String(name) + juce::String(theme),
-                    (double) std::atof(argv[argIndex]), nullptr);
+                    (double) parseDoubleArg(argv[argIndex]), nullptr);
         };
         setStyle("textBrightness", 4);
         setStyle("textTint", 5);
@@ -366,8 +415,8 @@ int main(int argc, char** argv)
         auto editor = std::make_unique<MacroSixEditor>(*processor);
 
         // Optional render size (argv 11/12) for the landing-page screenshot.
-        const int width = argc > 11 ? std::atoi(argv[11]) : 1220;
-        const int height = argc > 12 ? std::atoi(argv[12]) : 696;
+        const int width = argc > 11 ? parseIntArg(argv[11]) : 1220;
+        const int height = argc > 12 ? parseIntArg(argv[12]) : 696;
         editor->setSize(width, height);
         editor->setVisible(true);
 
@@ -400,12 +449,12 @@ int main(int argc, char** argv)
             argc > 2 ? argv[2] : "preset_snapshot.png";
         const juce::String presetName =
             argc > 3 ? argv[3] : "presets/Plaits/Winterlike.xml";
-        const int width = argc > 4 ? std::atoi(argv[4]) : 1220;
-        const int height = argc > 5 ? std::atoi(argv[5]) : 696;
-        const bool withAudio = argc > 6 ? std::atoi(argv[6]) != 0 : true;
-        const bool latchOn = argc > 7 ? std::atoi(argv[7]) != 0 : false;
-        const int note = argc > 8 ? std::atoi(argv[8]) : 60;
-        const int lfoPanel = argc > 9 ? std::atoi(argv[9]) : -1;
+        const int width = argc > 4 ? parseIntArg(argv[4]) : 1220;
+        const int height = argc > 5 ? parseIntArg(argv[5]) : 696;
+        const bool withAudio = argc > 6 ? parseIntArg(argv[6]) != 0 : true;
+        const bool latchOn = argc > 7 ? parseIntArg(argv[7]) != 0 : false;
+        const int note = argc > 8 ? parseIntArg(argv[8]) : 60;
+        const int lfoPanel = argc > 9 ? parseIntArg(argv[9]) : -1;
 
         auto proc = std::make_unique<MacroSixAudioProcessor>();
 
@@ -495,7 +544,7 @@ int main(int argc, char** argv)
             argc > 2 ? argv[2] : "aux_drag_snapshot.png";
         const juce::String presetName =
             argc > 3 ? argv[3] : "presets/Init.xml";
-        const double dragValue = argc > 4 ? std::atof(argv[4]) : 0.5;
+        const double dragValue = argc > 4 ? parseDoubleArg(argv[4]) : 0.5;
 
         auto proc = std::make_unique<MacroSixAudioProcessor>();
         auto preset = juce::File::isAbsolutePath(presetName)
@@ -593,9 +642,9 @@ int main(int argc, char** argv)
             argc > 2 ? argv[2] : "trim_drag_snapshot.png";
         const juce::String presetName =
             argc > 3 ? argv[3] : "presets/Init.xml";
-        const int shapeIndex = argc > 4 ? std::atoi(argv[4]) : -1;
+        const int shapeIndex = argc > 4 ? parseIntArg(argv[4]) : -1;
         const bool setDragValue = argc > 5;
-        const double dragValue = setDragValue ? std::atof(argv[5]) : 0.0;
+        const double dragValue = setDragValue ? parseDoubleArg(argv[5]) : 0.0;
 
         auto proc = std::make_unique<MacroSixAudioProcessor>();
         auto preset = juce::File::isAbsolutePath(presetName)
@@ -720,8 +769,8 @@ int main(int argc, char** argv)
     if (argc > 1 && juce::String(argv[1]) == "--model-menu-snapshot")
     {
         const juce::String outName = argc > 2 ? argv[2] : "model_menu_snapshot.png";
-        const int theme = argc > 3 ? std::atoi(argv[3]) : 0;
-        const int shape = argc > 4 ? std::atoi(argv[4]) : 0;
+        const int theme = argc > 3 ? parseIntArg(argv[3]) : 0;
+        const int shape = argc > 4 ? parseIntArg(argv[4]) : 0;
         const juce::String wantedParamId = argc > 5 ? argv[5] : "shape";
 
         auto processor = std::make_unique<MacroSixAudioProcessor>();
@@ -763,7 +812,7 @@ int main(int argc, char** argv)
 
         // Optional scroll offset (argv[6]) for verifying scrolled list painting:
         // scroll the visible column viewport of the opened BrowserPopup.
-        const int scrollY = argc > 6 ? std::atoi(argv[6]) : 0;
+        const int scrollY = argc > 6 ? parseIntArg(argv[6]) : 0;
 
         if (scrollY > 0)
         {
@@ -827,7 +876,7 @@ int main(int argc, char** argv)
         const juce::String presetName =
             argc > 3 ? argv[3] : "presets/Tutorial/Compressor Lab.xml";
 
-        const int theme = argc > 4 ? std::atoi(argv[4]) : 0;
+        const int theme = argc > 4 ? parseIntArg(argv[4]) : 0;
 
         auto proc = std::make_unique<MacroSixAudioProcessor>();
         proc->apvts.state.setProperty("theme", theme, nullptr);
@@ -1171,8 +1220,8 @@ int main(int argc, char** argv)
     // Only processBlock is timed; rendering and WAV output are excluded.
     if (argc > 1 && juce::String(argv[1]) == "--bench")
     {
-        const double seconds = argc > 2 ? std::atof(argv[2]) : 2.0;
-        const int bs = argc > 3 ? std::max(16, std::atoi(argv[3])) : 512;
+        const double seconds = argc > 2 ? parseDoubleArg(argv[2]) : 2.0;
+        const int bs = argc > 3 ? std::max(16, parseIntArg(argv[3])) : 512;
 
         struct BenchCase
         {
@@ -1363,7 +1412,7 @@ int main(int argc, char** argv)
     //   KLANGRender --bench-scope [repetitions]
     if (argc > 1 && juce::String(argv[1]) == "--bench-scope")
     {
-        const int reps = argc > 2 ? std::max(1, std::atoi(argv[2])) : 1000;
+        const int reps = argc > 2 ? std::max(1, parseIntArg(argv[2])) : 1000;
         auto p = std::make_unique<MacroSixAudioProcessor>();
         auto set = [&](const char* id, float value)
         {
@@ -1419,42 +1468,42 @@ int main(int argc, char** argv)
         return 0;
     }
 
-    const float cutoff = argc > 1 ? (float)std::atof(argv[1]) : 70.1f;
-    const float resonance = argc > 2 ? (float)std::atof(argv[2]) : 0.425f;
-    const float egAmount = argc > 3 ? (float)std::atof(argv[3]) : 0.5f;
-    const int note = argc > 4 ? std::atoi(argv[4]) : 60;
-    const juce::String outName = argc > 5 ? argv[5] : "klang_render.wav";
-    const int filterSubtype = argc > 6 ? std::atoi(argv[6]) : 2;
-    const int modSource = argc > 7 ? std::atoi(argv[7]) : 0;
-    const int modDest = argc > 8 ? std::atoi(argv[8]) : 0;
-    const float modAmount = argc > 9 ? (float)std::atof(argv[9]) : 0.0f;
-    const float ampAttackArg = argc > 10 ? (float)std::atof(argv[10]) : 0.18f;
-    const float filterAttackArg = argc > 11 ? (float)std::atof(argv[11]) : 0.004f;
-    const int retrigger = argc > 12 ? std::atoi(argv[12]) : 0;
-    const int filterTypeArg = argc > 13 ? std::atoi(argv[13]) : 0;
-    const int ladderSubtypeArg = argc > 14 ? std::atoi(argv[14]) : 0;
-    const float driveArg = argc > 15 ? (float)std::atof(argv[15]) : 0.0f;
-    const int chordSize = argc > 16 ? juce::jmax(1, std::atoi(argv[16])) : 1;
-    const float ampReleaseArg = argc > 17 ? (float)std::atof(argv[17]) : 0.746f;
-    const float filterReleaseArg = argc > 18 ? (float)std::atof(argv[18]) : 0.204f;
-    const int voiceCountArg = argc > 19 ? std::atoi(argv[19]) : 6;
-    const int stealModeArg = argc > 20 ? std::atoi(argv[20]) : 1;
-    const int envModeArg = argc > 21 ? std::atoi(argv[21]) : 0;
-    const int sustainArg = argc > 22 ? std::atoi(argv[22]) : 0;
-    const int obxd2SubtypeArg = argc > 23 ? std::atoi(argv[23]) : 0;
-    const int obxd4SubtypeArg = argc > 24 ? std::atoi(argv[24]) : 3;
-    const int filterModeArg = argc > 25 ? std::atoi(argv[25]) : 0;
-    const float filterDecayArg = argc > 26 ? (float)std::atof(argv[26]) : 0.428f;
-    const float filterSustainArg = argc > 27 ? (float)std::atof(argv[27]) : 0.307f;
-    const float velocityToAmpArg = argc > 28 ? (float)std::atof(argv[28]) : 1.0f;
-    const int oscTriggerArg = argc > 29 ? std::atoi(argv[29]) : 0;
-    const int velocityArg = argc > 30 ? std::atoi(argv[30]) : 100;
-    const int shapeArg = argc > 31 ? std::atoi(argv[31]) : 0;
-    const float spreadArg = argc > 32 ? (float)std::atof(argv[32]) : 0.5f;
-    const float lfoToAmpArg = argc > 33 ? (float)std::atof(argv[33]) : 0.0f;
-    const int xpanderSubtypeArg = argc > 34 ? std::atoi(argv[34]) : 3;
-    const int cascadeLpSubtypeArg = argc > 35 ? std::atoi(argv[35]) : 0;
-    const int cascadeSubtypeArg = argc > 36 ? std::atoi(argv[36]) : 0;
+    const float cutoff = argc > 1 ? (float)parseDoubleArg(argv[1]) : 70.1f;
+    const float resonance = argc > 2 ? (float)parseDoubleArg(argv[2]) : 0.425f;
+    const float egAmount = argc > 3 ? (float)parseDoubleArg(argv[3]) : 0.5f;
+    const int note = argc > 4 ? parseIntArg(argv[4]) : 60;
+    const juce::String defaultOutName = argc > 5 ? argv[5] : "klang_render.wav";
+    const int filterSubtype = argc > 6 ? parseIntArg(argv[6]) : 2;
+    const int modSource = argc > 7 ? parseIntArg(argv[7]) : 0;
+    const int modDest = argc > 8 ? parseIntArg(argv[8]) : 0;
+    const float modAmount = argc > 9 ? (float)parseDoubleArg(argv[9]) : 0.0f;
+    const float ampAttackArg = argc > 10 ? (float)parseDoubleArg(argv[10]) : 0.18f;
+    const float filterAttackArg = argc > 11 ? (float)parseDoubleArg(argv[11]) : 0.004f;
+    const int retrigger = argc > 12 ? parseIntArg(argv[12]) : 0;
+    const int filterTypeArg = argc > 13 ? parseIntArg(argv[13]) : 0;
+    const int ladderSubtypeArg = argc > 14 ? parseIntArg(argv[14]) : 0;
+    const float driveArg = argc > 15 ? (float)parseDoubleArg(argv[15]) : 0.0f;
+    const int chordSize = argc > 16 ? juce::jmax(1, parseIntArg(argv[16])) : 1;
+    const float ampReleaseArg = argc > 17 ? (float)parseDoubleArg(argv[17]) : 0.746f;
+    const float filterReleaseArg = argc > 18 ? (float)parseDoubleArg(argv[18]) : 0.204f;
+    const int voiceCountArg = argc > 19 ? parseIntArg(argv[19]) : 6;
+    const int stealModeArg = argc > 20 ? parseIntArg(argv[20]) : 1;
+    const int envModeArg = argc > 21 ? parseIntArg(argv[21]) : 0;
+    const int sustainArg = argc > 22 ? parseIntArg(argv[22]) : 0;
+    const int obxd2SubtypeArg = argc > 23 ? parseIntArg(argv[23]) : 0;
+    const int obxd4SubtypeArg = argc > 24 ? parseIntArg(argv[24]) : 3;
+    const int filterModeArg = argc > 25 ? parseIntArg(argv[25]) : 0;
+    const float filterDecayArg = argc > 26 ? (float)parseDoubleArg(argv[26]) : 0.428f;
+    const float filterSustainArg = argc > 27 ? (float)parseDoubleArg(argv[27]) : 0.307f;
+    const float velocityToAmpArg = argc > 28 ? (float)parseDoubleArg(argv[28]) : 1.0f;
+    const int oscTriggerArg = argc > 29 ? parseIntArg(argv[29]) : 0;
+    const int velocityArg = argc > 30 ? parseIntArg(argv[30]) : 100;
+    const int shapeArg = argc > 31 ? parseIntArg(argv[31]) : 0;
+    const float spreadArg = argc > 32 ? (float)parseDoubleArg(argv[32]) : 0.5f;
+    const float lfoToAmpArg = argc > 33 ? (float)parseDoubleArg(argv[33]) : 0.0f;
+    const int xpanderSubtypeArg = argc > 34 ? parseIntArg(argv[34]) : 3;
+    const int cascadeLpSubtypeArg = argc > 35 ? parseIntArg(argv[35]) : 0;
+    const int cascadeSubtypeArg = argc > 36 ? parseIntArg(argv[36]) : 0;
 
     auto processor = std::make_unique<MacroSixAudioProcessor>();
 
@@ -1462,8 +1511,8 @@ int main(int argc, char** argv)
     {
         const juce::String presetName = argc > 2 ? argv[2] : "Rings.xml";
         const juce::String outName = argc > 3 ? argv[3] : "preset_render.wav";
-        const int presetNote = argc > 4 ? std::atoi(argv[4]) : 60;
-        const int presetChord = argc > 5 ? juce::jmax(1, std::atoi(argv[5])) : 1;
+        const int presetNote = argc > 4 ? parseIntArg(argv[4]) : 60;
+        const int presetChord = argc > 5 ? juce::jmax(1, parseIntArg(argv[5])) : 1;
 
         auto presetFile = juce::File::getCurrentWorkingDirectory().getChildFile(presetName);
 
@@ -1511,7 +1560,7 @@ int main(int argc, char** argv)
         outFile.deleteFile();
 
         juce::WavAudioFormat wavFormat;
-        std::unique_ptr<juce::FileOutputStream> stream(outFile.createOutputStream());
+        std::unique_ptr<juce::OutputStream> stream(outFile.createOutputStream());
 
         if (stream == nullptr)
         {
@@ -1519,11 +1568,7 @@ int main(int argc, char** argv)
             return 1;
         }
 
-        std::unique_ptr<juce::AudioFormatWriter> writer(
-            wavFormat.createWriterFor(stream.get(), sampleRate, 2, 24, {}, 0));
-
-        if (writer != nullptr)
-            stream.release();
+        auto writer = createWavWriter(wavFormat, stream, sampleRate);
 
         const int totalBlocks = (int)(sampleRate * 2.0 / blockSize);
         const int releaseBlock = (int)(sampleRate * 1.0 / blockSize);
@@ -1571,10 +1616,10 @@ int main(int argc, char** argv)
     if (argc > 1 && juce::String(argv[1]) == "--lfo-check")
     {
         const juce::String presetName = argc > 2 ? argv[2] : "Feierabend Poly.xml";
-        const int checkBlockSize = argc > 3 ? juce::jmax(1, std::atoi(argv[3])) : 512;
-        const double checkSeconds = argc > 4 ? juce::jmax(0.5, std::atof(argv[4])) : 6.0;
+        const int checkBlockSize = argc > 3 ? juce::jmax(1, parseIntArg(argv[3])) : 512;
+        const double checkSeconds = argc > 4 ? juce::jmax(0.5, parseDoubleArg(argv[4])) : 6.0;
         const juce::String outName = argc > 5 ? argv[5] : "lfo_check.wav";
-        const int checkNote = argc > 6 ? std::atoi(argv[6]) : 60;
+        const int checkNote = argc > 6 ? parseIntArg(argv[6]) : 60;
 
         auto presetFile = juce::File::getCurrentWorkingDirectory().getChildFile(presetName);
 
@@ -1600,7 +1645,7 @@ int main(int argc, char** argv)
         const auto outFile = juce::File::getCurrentWorkingDirectory().getChildFile(outName);
         outFile.deleteFile();
         juce::WavAudioFormat wavFormat;
-        std::unique_ptr<juce::FileOutputStream> stream(outFile.createOutputStream());
+        std::unique_ptr<juce::OutputStream> stream(outFile.createOutputStream());
 
         if (stream == nullptr)
         {
@@ -1608,11 +1653,7 @@ int main(int argc, char** argv)
             return 1;
         }
 
-        std::unique_ptr<juce::AudioFormatWriter> writer(
-            wavFormat.createWriterFor(stream.get(), sampleRate, 2, 24, {}, 0));
-
-        if (writer != nullptr)
-            stream.release();
+        auto writer = createWavWriter(wavFormat, stream, sampleRate);
 
         const int totalBlocks = (int) (sampleRate * checkSeconds / checkBlockSize);
         const int releaseBlock = (int) (sampleRate * (checkSeconds - 0.5) / checkBlockSize);
@@ -1648,10 +1689,10 @@ int main(int argc, char** argv)
     {
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
         const juce::String presetName = argc > 2 ? argv[2] : "Feierabend Poly.xml";
-        const int checkBlockSize = argc > 3 ? juce::jmax(1, std::atoi(argv[3])) : 64;
-        const double checkSeconds = argc > 4 ? juce::jmax(0.5, std::atof(argv[4])) : 6.0;
+        const int checkBlockSize = argc > 3 ? juce::jmax(1, parseIntArg(argv[3])) : 64;
+        const double checkSeconds = argc > 4 ? juce::jmax(0.5, parseDoubleArg(argv[4])) : 6.0;
         const juce::String outName = argc > 5 ? argv[5] : "lfo_check_clap.wav";
-        const int checkNote = argc > 6 ? std::atoi(argv[6]) : 60;
+        const int checkNote = argc > 6 ? parseIntArg(argv[6]) : 60;
 
         auto presetFile = juce::File::getCurrentWorkingDirectory().getChildFile(presetName);
 
@@ -1746,7 +1787,7 @@ int main(int argc, char** argv)
         const auto outFile = juce::File::getCurrentWorkingDirectory().getChildFile(outName);
         outFile.deleteFile();
         juce::WavAudioFormat wavFormat;
-        std::unique_ptr<juce::FileOutputStream> stream(outFile.createOutputStream());
+        std::unique_ptr<juce::OutputStream> stream(outFile.createOutputStream());
 
         if (stream == nullptr)
         {
@@ -1754,11 +1795,7 @@ int main(int argc, char** argv)
             return 1;
         }
 
-        std::unique_ptr<juce::AudioFormatWriter> writer(
-            wavFormat.createWriterFor(stream.get(), sampleRate, 2, 24, {}, 0));
-
-        if (writer != nullptr)
-            stream.release();
+        auto writer = createWavWriter(wavFormat, stream, sampleRate);
 
         const int totalBlocks = (int) (sampleRate * checkSeconds / checkBlockSize);
         const int releaseBlock = (int) (sampleRate * (tapMode ? 0.4 : (checkSeconds - 0.5)) / checkBlockSize);
@@ -1849,7 +1886,7 @@ int main(int argc, char** argv)
         outFile.deleteFile();
 
         juce::WavAudioFormat wavFormat;
-        std::unique_ptr<juce::FileOutputStream> stream(outFile.createOutputStream());
+        std::unique_ptr<juce::OutputStream> stream(outFile.createOutputStream());
 
         if (stream == nullptr)
         {
@@ -1857,11 +1894,7 @@ int main(int argc, char** argv)
             return 1;
         }
 
-        std::unique_ptr<juce::AudioFormatWriter> writer(
-            wavFormat.createWriterFor(stream.get(), sampleRate, 2, 24, {}, 0));
-
-        if (writer != nullptr)
-            stream.release();
+        auto writer = createWavWriter(wavFormat, stream, sampleRate);
 
         sendOn();
         float peak = 0.0f;
@@ -1935,10 +1968,10 @@ int main(int argc, char** argv)
 
             for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
             {
-                const auto* data = buffer.getReadPointer(ch);
+                const auto* samples = buffer.getReadPointer(ch);
 
                 for (int i = 0; i < buffer.getNumSamples(); ++i)
-                    if (! std::isfinite(data[i]))
+                    if (! std::isfinite(samples[i]))
                         finite = false;
             }
 
@@ -2759,8 +2792,8 @@ int main(int argc, char** argv)
             }
 
             Result result;
-            result.rmsLeft = count > 0 ? std::sqrt(sumL2 / count) : 0.0;
-            result.rmsRight = count > 0 ? std::sqrt(sumR2 / count) : 0.0;
+            result.rmsLeft = count > 0 ? std::sqrt(sumL2 / (double) count) : 0.0;
+            result.rmsRight = count > 0 ? std::sqrt(sumR2 / (double) count) : 0.0;
             result.correlation = (sumL2 > 0.0 && sumR2 > 0.0)
                 ? sumLR / std::sqrt(sumL2 * sumR2) : 0.0;
             result.maxDiff = maxDiff;
@@ -3033,6 +3066,9 @@ int main(int argc, char** argv)
         {
             for (auto* child : c.getChildren())
             {
+                if (child == nullptr)
+                    continue;
+
                 if (auto* content = dynamic_cast<MacroSixContent*>(child))
                     titleBar = content;
 
@@ -3408,8 +3444,8 @@ int main(int argc, char** argv)
 
                 buffer.clear();
                 p.processBlock(buffer, midi);
-                const float* data = buffer.getReadPointer(0);
-                out.insert(out.end(), data, data + 256);
+                const float* samples = buffer.getReadPointer(0);
+                out.insert(out.end(), samples, samples + 256);
             }
 
             return out;
@@ -3519,7 +3555,7 @@ int main(int argc, char** argv)
         });
         const auto freeBaseAudio = renderNote(*freeBase, 40, 60);
         const auto freeModAudio = renderNote(*freeMod, 40, 60);
-        const float freeModDiff = waveDiff(freeBaseAudio, freeModAudio);
+        const float freeModDiff = (float) waveDiff(freeBaseAudio, freeModAudio);
         const bool freeModOk =
             rmsOf(freeBaseAudio) > 1.0e-4f && freeModDiff < 1.0e-4f;
 
@@ -3558,10 +3594,10 @@ int main(int argc, char** argv)
 
                 if (b >= 2)
                 {
-                    const float* data = buffer.getReadPointer(0);
+                    const float* samples = buffer.getReadPointer(0);
 
                     for (int i = 0; i < 256; ++i)
-                        sum += (double)data[i] * (double)data[i];
+                        sum += (double)samples[i] * (double)samples[i];
 
                     count += 256;
                 }
@@ -3865,8 +3901,8 @@ int main(int argc, char** argv)
         const auto monoBaseAudio = renderNote(*monoBase, 80, 60);
         const auto monoDelayAudio = renderNote(*monoDelayMod, 80, 60);
         const auto monoFadeAudio = renderNote(*monoFadeMod, 80, 60);
-        const float monoDelayDiff = waveDiff(monoBaseAudio, monoDelayAudio);
-        const float monoFadeDiff = waveDiff(monoBaseAudio, monoFadeAudio);
+        const float monoDelayDiff = (float) waveDiff(monoBaseAudio, monoDelayAudio);
+        const float monoFadeDiff = (float) waveDiff(monoBaseAudio, monoFadeAudio);
         const bool monoModOk =
             monoDelayDiff > 1.0e-3f && monoFadeDiff > 1.0e-3f;
 
@@ -4521,17 +4557,17 @@ int main(int argc, char** argv)
                 buffer.clear();
                 p->processBlock(buffer, midi);
                 midi.clear();
-                const float* data = buffer.getReadPointer(0);
+                const float* samples = buffer.getReadPointer(0);
 
                 for (int i = 0; i < 256; ++i, ++sampleIndex)
                 {
                     if (sampleIndex < 12000 || sampleIndex >= 36000)
                         continue;
 
-                    if (previous <= 0.0f && data[i] > 0.0f)
+                    if (previous <= 0.0f && samples[i] > 0.0f)
                         ++crossings;
 
-                    previous = data[i];
+                    previous = samples[i];
                 }
             }
 
@@ -4904,13 +4940,13 @@ int main(int argc, char** argv)
             return 1;
         }
 
-        auto cutoff = [&processor]
+        auto cutoffValue = [&processor]
         {
             return processor->apvts.getRawParameterValue("cutoff")->load();
         };
 
         macro->loadPresetFromFile(presetA);
-        const float cutoffA = cutoff();
+        const float cutoffA = cutoffValue();
 
         um->beginNewTransaction();
 
@@ -4921,7 +4957,7 @@ int main(int argc, char** argv)
         // the tweak becomes its own undo transaction.
         processor->apvts.copyState();
 
-        const float tweaked = cutoff();
+        const float tweaked = cutoffValue();
         const auto beforePreset =
             processor->apvts.state.getProperty("preset", "").toString();
         const auto beforeDescription =
@@ -4930,7 +4966,7 @@ int main(int argc, char** argv)
             processor->apvts.state.getProperty("tutorial", "").toString();
 
         macro->loadPresetFromFile(presetB);
-        const float cutoffB = cutoff();
+        const float cutoffB = cutoffValue();
         const auto afterPreset =
             processor->apvts.state.getProperty("preset", "").toString();
         const auto afterDescription =
@@ -4944,7 +4980,7 @@ int main(int argc, char** argv)
 
         um->undo();
         const bool undoPresetOk =
-            std::abs(cutoff() - tweaked) < 0.01f
+            std::abs(cutoffValue() - tweaked) < 0.01f
             && processor->apvts.state.getProperty("preset", "").toString()
                    == beforePreset
             && processor->apvts.state.getProperty("description", "").toString()
@@ -4954,16 +4990,16 @@ int main(int argc, char** argv)
 
         um->undo();
         const bool undoParameterOk =
-            std::abs(cutoff() - cutoffA) < 0.01f
+            std::abs(cutoffValue() - cutoffA) < 0.01f
             && processor->apvts.state.getProperty("preset", "").toString()
                    == beforePreset;
 
         um->redo();
-        const bool redoParameterOk = std::abs(cutoff() - tweaked) < 0.01f;
+        const bool redoParameterOk = std::abs(cutoffValue() - tweaked) < 0.01f;
 
         um->redo();
         const bool redoPresetOk =
-            std::abs(cutoff() - cutoffB) < 0.01f
+            std::abs(cutoffValue() - cutoffB) < 0.01f
             && processor->apvts.state.getProperty("preset", "").toString()
                    == afterPreset
             && processor->apvts.state.getProperty("description", "").toString()
@@ -5118,6 +5154,7 @@ int main(int argc, char** argv)
             }
 
             std::vector<juce::String> before;
+            before.reserve(labels.size());
             for (auto* l : labels)
                 before.push_back(l->getText());
 
@@ -5219,6 +5256,7 @@ int main(int argc, char** argv)
         std::vector<juce::Label*> labels;
         collectTitleLabels(collectTitleLabels, *editor, labels);
         std::vector<juce::String> before;
+        before.reserve(labels.size());
         for (auto* l : labels)
             before.push_back(l->getText());
 
@@ -5380,7 +5418,7 @@ int main(int argc, char** argv)
         // simulates how those paint instants land on ideal vsync grids.
         // A paint that slips past its slot leaves the previous frame on
         // screen for an extra slot - the periodic micro-stutter pattern.
-        const int seconds = argc > 2 ? juce::jmax(1, std::atoi(argv[2])) : 10;
+        const int seconds = argc > 2 ? juce::jmax(1, parseIntArg(argv[2])) : 10;
 
         struct Probe final : juce::Timer
         {
@@ -5479,10 +5517,10 @@ int main(int argc, char** argv)
     {
         const juce::String outName = argc > 2 ? argv[2] : "klang-lfo3-ui.png";
         const bool explicitOutPath = argc > 2;
-        const int theme = argc > 3 ? std::atoi(argv[3]) : 0;
-        auto processor = std::make_unique<MacroSixAudioProcessor>();
-        processor->apvts.state.setProperty("theme", theme, nullptr);
-        auto editor = std::make_unique<MacroSixEditor>(*processor);
+        const int theme = argc > 3 ? parseIntArg(argv[3]) : 0;
+        auto uiProcessor = std::make_unique<MacroSixAudioProcessor>();
+        uiProcessor->apvts.state.setProperty("theme", theme, nullptr);
+        auto editor = std::make_unique<MacroSixEditor>(*uiProcessor);
         editor->setSize(1220, 696);
         editor->setVisible(true);
 
@@ -5714,11 +5752,11 @@ int main(int argc, char** argv)
             double chordRms = -120.0, chordPeak = -120.0;
             std::vector<NoteEvent> chordEvents;
 
-            for (int note : { 60, 64, 67 })
-                chordEvents.push_back({ 0.0, true, note });
+            for (int chordNote : { 60, 64, 67 })
+                chordEvents.push_back({ 0.0, true, chordNote });
 
-            for (int note : { 60, 64, 67 })
-                chordEvents.push_back({ 1.6, false, note });
+            for (int chordNote : { 60, 64, 67 })
+                chordEvents.push_back({ 1.6, false, chordNote });
 
             renderEvents(*p, chordEvents, 1.75, 0.9, 1.55, chordRms,
                          chordPeak);
@@ -5739,11 +5777,11 @@ int main(int argc, char** argv)
             {
                 const double start = (double)c * (chordLength + gap);
 
-                for (int note : progression[c])
+                for (int progNote : progression[c])
                 {
-                    progEvents.push_back({ start, true, note });
+                    progEvents.push_back({ start, true, progNote });
                     progEvents.push_back(
-                        { start + chordLength, false, note });
+                        { start + chordLength, false, progNote });
                 }
             }
 
@@ -5849,8 +5887,8 @@ int main(int argc, char** argv)
                 buffer.clear();
                 p->processBlock(buffer, midi);
                 midi.clear();
-                const float* data = buffer.getReadPointer(0);
-                result.insert(result.end(), data, data + 256);
+                const float* samples = buffer.getReadPointer(0);
+                result.insert(result.end(), samples, samples + 256);
             }
 
             return result;
@@ -5991,8 +6029,8 @@ int main(int argc, char** argv)
                 buffer.clear();
                 p->processBlock(buffer, midi);
                 midi.clear();
-                const float* data = buffer.getReadPointer(0);
-                result.insert(result.end(), data, data + 256);
+                const float* samples = buffer.getReadPointer(0);
+                result.insert(result.end(), samples, samples + 256);
             }
 
             return result;
@@ -6291,16 +6329,16 @@ int main(int argc, char** argv)
 
     if (argc > 1 && juce::String(argv[1]) == "--snapshot")
     {
-        const int snapWidth = argc > 2 ? std::atoi(argv[2]) : 980;
-        const int snapHeight = argc > 3 ? std::atoi(argv[3]) : 520;
+        const int snapWidth = argc > 2 ? parseIntArg(argv[2]) : 980;
+        const int snapHeight = argc > 3 ? parseIntArg(argv[3]) : 520;
         const juce::String snapName = argc > 4 ? argv[4] : "editor.png";
         const bool withAudio = argc > 5 && juce::String(argv[5]) == "--audio";
-        const int snapNote = argc > 6 ? std::atoi(argv[6]) : 60;
-        const int snapFilterType = argc > 7 ? std::atoi(argv[7]) : -1;
-        const int snapLadderSubtype = argc > 8 ? std::atoi(argv[8]) : 0;
-        const int snapScopePost = argc > 9 ? std::atoi(argv[9]) : 0;
-        const int snapTheme = argc > 10 ? std::atoi(argv[10]) : 0;
-        const int snapLfoSync = argc > 11 ? std::atoi(argv[11]) : -1;
+        const int snapNote = argc > 6 ? parseIntArg(argv[6]) : 60;
+        const int snapFilterType = argc > 7 ? parseIntArg(argv[7]) : -1;
+        const int snapLadderSubtype = argc > 8 ? parseIntArg(argv[8]) : 0;
+        const int snapScopePost = argc > 9 ? parseIntArg(argv[9]) : 0;
+        const int snapTheme = argc > 10 ? parseIntArg(argv[10]) : 0;
+        const int snapLfoSync = argc > 11 ? parseIntArg(argv[11]) : -1;
 
         auto setSnapParam = [&](const char* id, float value)
         {
@@ -7178,11 +7216,11 @@ int main(int argc, char** argv)
     juce::AudioBuffer<float> buffer(2, blockSize);
     juce::MidiBuffer midi;
 
-    const auto outFile = juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+    const auto outFile = juce::File::getCurrentWorkingDirectory().getChildFile(defaultOutName);
     outFile.deleteFile();
 
     juce::WavAudioFormat wavFormat;
-    std::unique_ptr<juce::FileOutputStream> stream(outFile.createOutputStream());
+    std::unique_ptr<juce::OutputStream> stream(outFile.createOutputStream());
 
     if (stream == nullptr)
     {
@@ -7190,11 +7228,7 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    std::unique_ptr<juce::AudioFormatWriter> writer(
-        wavFormat.createWriterFor(stream.get(), sampleRate, 2, 24, {}, 0));
-
-    if (writer != nullptr)
-        stream.release();
+    auto writer = createWavWriter(wavFormat, stream, sampleRate);
 
     midi.addEvent(juce::MidiMessage::noteOn(1, note, (juce::uint8)velocityArg), 0);
 
@@ -7255,8 +7289,28 @@ int main(int argc, char** argv)
 
     std::cout << "Wrote " << outFile.getFullPathName() << "\n";
     std::cout << "Peak: " << peak << "\n";
-    std::cout << "RMS:  " << (rmsBlocks > 0 ? rms / rmsBlocks : 0.0f) << "\n";
-    std::cout << "Tail: " << (tailBlocks > 0 ? tailRms / tailBlocks : 0.0f) << "\n";
+    std::cout << "RMS:  " << (rmsBlocks > 0 ? rms / (float) rmsBlocks : 0.0f) << "\n";
+    std::cout << "Tail: " << (tailBlocks > 0 ? tailRms / (float) tailBlocks : 0.0f) << "\n";
 
     return 0;
+}
+
+int main(int argc, char** argv)
+{
+    try
+    {
+        return runKlangRender(argc, argv);
+    }
+    catch (const std::exception& error)
+    {
+        std::fputs("Unhandled exception: ", stderr);
+        std::fputs(error.what(), stderr);
+        std::fputc('\n', stderr);
+        return 1;
+    }
+    catch (...)
+    {
+        std::fputs("Unhandled exception\n", stderr);
+        return 1;
+    }
 }

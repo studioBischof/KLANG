@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KLANG VERSION 1.6.7 LANGUAGES C CXX)
+project(KLANG VERSION 1.6.8 LANGUAGES C CXX)
 
 # Experimental looping video background ("Video" theme). Off by default:
 # see docs/video-theme.md. Enabling it requires the packed frame blob from
@@ -36,17 +36,19 @@ option(KLANG_AVX2 "Build Release with /arch:AVX2 on MSVC x64" OFF)
 option(KLANG_CLAP_PROTOTYPE "Build the CLAP (polyphonic modulation)" OFF)
 
 # Run the headless verification pipeline (tools/run-checks.ps1) automatically
-# after every VST3/CLAP build. Windows only; needs PowerShell 7 (pwsh). The
-# KLANGRender target is built as a dependency of KLANG_VST3 / KLANG_CLAP so
-# the checks always test the freshly built code. Disable with
-# -DKLANG_RUN_CHECKS_AFTER_BUILD=OFF.
-option(KLANG_RUN_CHECKS_AFTER_BUILD "Run tools/run-checks.ps1 after VST3/CLAP builds" ON)
+# after every VST3/CLAP build. Off by default so local iteration builds stay
+# fast; enable explicitly with -DKLANG_RUN_CHECKS_AFTER_BUILD=ON or run
+# tools/run-checks.ps1 in CI / before a release. Windows only; needs
+# PowerShell 7 (pwsh). The KLANGRender target is then built as a dependency of
+# KLANG_VST3 / KLANG_CLAP so the checks test the freshly built code.
+option(KLANG_RUN_CHECKS_AFTER_BUILD "Run tools/run-checks.ps1 after VST3/CLAP builds" OFF)
 
 # Optional static-analysis / sanitizer builds (separate build directories,
 # off by default). See tools/run-static-analysis.ps1 and docs/static-analysis.md.
 option(KLANG_MSVC_ANALYZE "Run MSVC /analyze on the KLANG source files" OFF)
 option(KLANG_SANITIZE_ADDRESS "Enable AddressSanitizer (MSVC /fsanitize=address or Clang -fsanitize=address)" OFF)
 option(KLANG_SANITIZE_UNDEFINED "Enable UndefinedBehaviorSanitizer (Clang/GCC only)" OFF)
+option(KLANG_SANITIZE_IGNORELIST "Use tools/ubsan-ignorelist.txt to silence known vendor UBSan findings" ON)
 
 if (KLANG_SANITIZE_ADDRESS OR KLANG_SANITIZE_UNDEFINED)
     set(_klang_san_flags "")
@@ -65,6 +67,21 @@ if (KLANG_SANITIZE_ADDRESS OR KLANG_SANITIZE_UNDEFINED)
     endif()
 
     if (_klang_san_flags)
+        # Known third-party UBSan findings (vendored JUCE alignment cast in
+        # juce_Files_windows.cpp, Braids fixed-point signed overflows) are
+        # filtered by check category and file name. Directory-level so the
+        # vendored static libraries compiled in this directory get the list
+        # too. See docs/static-analysis.md.
+        set(_klang_ubsan_ignorelist
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/ubsan-ignorelist.txt")
+        if (CMAKE_CXX_COMPILER_ID MATCHES "Clang"
+            AND KLANG_SANITIZE_UNDEFINED AND KLANG_SANITIZE_IGNORELIST
+            AND EXISTS "${_klang_ubsan_ignorelist}")
+            add_compile_options("-fsanitize-ignorelist=${_klang_ubsan_ignorelist}")
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                         "${_klang_ubsan_ignorelist}")
+        endif()
+
         if (MSVC AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
             foreach(_san IN LISTS _klang_san_flags)
                 # MSVC: /fsanitize=address is a cl.exe option and injects the
@@ -119,13 +136,6 @@ if (KLANG_SANITIZE_ADDRESS OR KLANG_SANITIZE_UNDEFINED)
     endif()
 endif()
 
-# Shared UI code. KLANG ships one plain copy under shared/; the sibling
-# polyMutable/shared folder is only a development fallback.
-set(POLY_SHARED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shared")
-if (NOT EXISTS "${POLY_SHARED_DIR}/UiTheme.h")
-    set(POLY_SHARED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../polyMutable/shared")
-endif()
-
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -171,6 +181,10 @@ if (MSVC)
 endif()
 
 add_subdirectory(vendor/JUCE)
+
+# Shared V05 design system / UI kit (canonical source: this directory).
+# SCHLAG and future VSTs consume the same klang_ui target.
+add_subdirectory(shared)
 
 if (KLANG_CLAP_PROTOTYPE)
     add_subdirectory(vendor/clap-juce-extensions EXCLUDE_FROM_ALL)
@@ -241,6 +255,8 @@ endif()
 add_executable(OscLevelCheck tools/osc_level_check.cpp src/core/ModelCatalog.cpp)
 target_include_directories(OscLevelCheck PRIVATE
     src
+)
+target_include_directories(OscLevelCheck SYSTEM PRIVATE
     vendor/eurorack
 )
 target_link_libraries(OscLevelCheck PRIVATE
@@ -355,7 +371,8 @@ target_sources(KLANG PRIVATE
 target_include_directories(KLANG PRIVATE
     src
     ${KLANG_GENERATED_DIR}
-    ${POLY_SHARED_DIR}
+)
+target_include_directories(KLANG SYSTEM PRIVATE
     vendor/eurorack
     vendor/sst-filters/include
     vendor/sst-basic-blocks/include
@@ -363,11 +380,7 @@ target_include_directories(KLANG PRIVATE
 
 target_compile_definitions(KLANG PRIVATE
     POLY_VERSION_STRING="${PROJECT_VERSION}"
-    KLANG_VIDEO_THEME=$<BOOL:${KLANG_VIDEO_THEME}>
-    KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
-    KLANG_NEW_THEME=$<BOOL:${KLANG_NEW_THEME}>
     KLANG_CRT_GPU=$<BOOL:${KLANG_CRT_GPU}>
-    KLANG_THEME_CUSTOMIZATION=$<BOOL:${KLANG_THEME_CUSTOMIZATION}>
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
@@ -376,6 +389,7 @@ target_compile_definitions(KLANG PRIVATE
 )
 
 target_link_libraries(KLANG PRIVATE
+    klang_ui
     KlangPresets
     KlangThemes
     KlangIRs
@@ -466,7 +480,8 @@ target_sources(KLANGRender PRIVATE
 target_include_directories(KLANGRender PRIVATE
     src
     ${KLANG_GENERATED_DIR}
-    ${POLY_SHARED_DIR}
+)
+target_include_directories(KLANGRender SYSTEM PRIVATE
     vendor/eurorack
     vendor/sst-filters/include
     vendor/sst-basic-blocks/include
@@ -474,10 +489,6 @@ target_include_directories(KLANGRender PRIVATE
 
 target_compile_definitions(KLANGRender PRIVATE
     POLY_VERSION_STRING="${PROJECT_VERSION}"
-    KLANG_VIDEO_THEME=$<BOOL:${KLANG_VIDEO_THEME}>
-    KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
-    KLANG_NEW_THEME=$<BOOL:${KLANG_NEW_THEME}>
-    KLANG_THEME_CUSTOMIZATION=$<BOOL:${KLANG_THEME_CUSTOMIZATION}>
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_REPORT_APP_USAGE=0
@@ -485,6 +496,7 @@ target_compile_definitions(KLANGRender PRIVATE
 )
 
 target_link_libraries(KLANGRender PRIVATE
+    klang_ui
     KlangPresets
     KlangThemes
     KlangIRs
@@ -526,11 +538,26 @@ if (MSVC AND KLANG_MSVC_ANALYZE)
         src/RenderTest.cpp
         src/UnitTests.cpp)
 
+    # Treat vendored headers as external so their diagnostics stay quiet; the
+    # project's own findings are triaged separately. See docs/static-analysis.md.
+    set(KLANG_ANALYZE_FLAGS
+        "/analyze"
+        "/analyze:external-"
+        "/external:templates-"
+        "/external:W0"
+        "/external:anglebrackets"
+        # Reviewed stack budget: processBlock keeps ~28 KB of scratch arrays
+        # (well inside the 1 MB default stack); runKlangRender uses ~18 KB.
+        "/analyze:stacksize" "32768"
+        # C6326: intentional constant comparisons in self-checks and defensive
+        # Resource/BinaryData guards (see docs/static-analysis.md).
+        "/wd6326")
+
     foreach(_klang_src IN LISTS KLANG_ANALYZED_SOURCES)
         if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_klang_src}")
             set_source_files_properties("${_klang_src}"
                 TARGET_DIRECTORY KLANG KLANGRender
-                PROPERTIES COMPILE_OPTIONS "/analyze")
+                PROPERTIES COMPILE_OPTIONS "${KLANG_ANALYZE_FLAGS}")
         endif()
     endforeach()
 endif()
@@ -586,11 +613,8 @@ target_sources(KLANGThemePreview PRIVATE
     preview/KlangThemePreview.cpp
 )
 
-target_include_directories(KLANGThemePreview PRIVATE
-    ${POLY_SHARED_DIR}
-)
-
 target_link_libraries(KLANGThemePreview PRIVATE
+    klang_ui
     juce::juce_gui_basics
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags

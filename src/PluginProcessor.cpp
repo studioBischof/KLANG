@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 
 #include "AudioSafetyLimits.h"
+#include "EnvVar.h"
 #include "IrCatalog.h"
 #include "ParameterFormatting.h"
 #include "PlaitsModelInfo.h"
@@ -14,7 +15,7 @@ static bool clapDebugEnabled()
     // Resolve the environment once; call sites check this before building any
     // log strings so the audio callback performs no String/heap work while
     // debug logging is off.
-    static const bool enabled = std::getenv("KLANG_CLAP_DEBUG") != nullptr;
+    static const bool enabled = klang::env::flag("KLANG_CLAP_DEBUG");
     return enabled;
 }
 
@@ -131,9 +132,6 @@ double freeLfoStackOffset(int slot, int stackCount, int lfoIndex)
 // Stable destination ids for "this slot's amount" targets.
 constexpr int kModAmountDestFirst = 26;
 constexpr int kModAmountDestLast = kModAmountDestFirst + 9;
-// Master FX tape destination ids (appended after the existing list).
-constexpr int kModTapeDestFirst = 36;
-constexpr int kModTapeDestLast = kModTapeDestFirst + 10;
 // ADSR + trigger destinations for the three envelopes (Amp, Filter, Aux),
 // appended after the existing list so old preset choice indices stay stable.
 constexpr int kEnvDestFirst = 48;
@@ -152,7 +150,7 @@ bool filterNeedsOversampling (sst::filters::FilterType type, int subtype)
     // Offline A/B diagnostic for KLANGRender: KLANG_NO_FILTER_OS=1 renders the
     // same patch without the 2x filter oversampling.
     static const bool oversamplingDisabled =
-        std::getenv ("KLANG_NO_FILTER_OS") != nullptr;
+        klang::env::flag ("KLANG_NO_FILTER_OS");
 
     if (oversamplingDisabled)
         return false;
@@ -160,7 +158,7 @@ bool filterNeedsOversampling (sst::filters::FilterType type, int subtype)
     // Offline A/B diagnostic: force the wrapper on for filters that normally
     // stay at the host rate (used to measure the halfband response itself).
     static const bool oversamplingForced =
-        std::getenv ("KLANG_FORCE_FILTER_OS") != nullptr;
+        klang::env::flag ("KLANG_FORCE_FILTER_OS");
 
     if (oversamplingForced)
         return true;
@@ -328,63 +326,6 @@ constexpr int kModSourceCount = 22;
 // destination id via modDestChoiceIds(); ids never move, the visible order is
 // fixed and grouped by section.
 constexpr int kModDestCount = 84;
-
-// Case-insensitive comparison that compares digit runs numerically, so
-// MOD2Am sorts before MOD10Am.
-int compareNamesNatural(const juce::String& a, const juce::String& b)
-{
-    int i = 0;
-    int j = 0;
-
-    while (i < a.length() && j < b.length())
-    {
-        const auto ca = a[i];
-        const auto cb = b[j];
-
-        if (juce::CharacterFunctions::isDigit(ca)
-            && juce::CharacterFunctions::isDigit(cb))
-        {
-            int ia = i;
-            int jb = j;
-
-            while (ia < a.length()
-                   && juce::CharacterFunctions::isDigit(a[ia]))
-                ++ia;
-
-            while (jb < b.length()
-                   && juce::CharacterFunctions::isDigit(b[jb]))
-                ++jb;
-
-            const auto na = a.substring(i, ia).getLargeIntValue();
-            const auto nb = b.substring(j, jb).getLargeIntValue();
-
-            if (na != nb)
-                return na < nb ? -1 : 1;
-
-            i = ia;
-            j = jb;
-        }
-        else
-        {
-            const auto la = juce::CharacterFunctions::toLowerCase(ca);
-            const auto lb = juce::CharacterFunctions::toLowerCase(cb);
-
-            if (la != lb)
-                return la < lb ? -1 : 1;
-
-            ++i;
-            ++j;
-        }
-    }
-
-    if (i < a.length())
-        return 1;
-
-    if (j < b.length())
-        return -1;
-
-    return 0;
-}
 
 // Names are sorted at startup; the ids stay stable so the DSP switches do not
 // depend on the visible order. The legacy plain names are used as sort keys so
@@ -690,13 +631,6 @@ float lfoShapeValueWithExponent(int shape, double phase, float exponent,
     default:
         return 0.0f;
     }
-}
-
-// Wrapper kept for callers that only evaluate a single point per block.
-float lfoShapeValue(int shape, double phase, float curve, float rounding)
-{
-    return lfoShapeValueWithExponent(
-        shape, phase, lfoCurveExponent(shape, curve), rounding);
 }
 
 // S&H rounds the corner at each new random value over the first part of the
@@ -2504,9 +2438,9 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     // Offline A/B diagnostics: an optional fixed seed makes note/random
     // sources reproducible across runs. The default (no env variable) keeps
     // JUCE's normal random seeding unchanged.
-    if (const char* testSeed = std::getenv("KLANG_RANDOM_SEED"))
+    if (const auto testSeed = klang::env::read("KLANG_RANDOM_SEED"))
     {
-        const auto seed = (juce::int64)std::strtoll(testSeed, nullptr, 10);
+        const auto seed = (juce::int64)std::strtoll(testSeed->c_str(), nullptr, 10);
         random.setSeed(seed);
         dividedLfoRandom.setSeed(seed + 1);
         lfo3Rng.setSeed(seed + 2);
@@ -2992,9 +2926,9 @@ void MacroSixAudioProcessor::resetParaphonicFilter()
     paraFilterReady = false;
 }
 
-void MacroSixAudioProcessor::startNote(int midiNote, float velocity,
-                                       int32_t clapNoteId, int16_t clapChannel,
-                                       int16_t clapPort)
+void MacroSixAudioProcessor::startNote(
+    int midiNote, float velocity, [[maybe_unused]] int32_t clapNoteId,
+    [[maybe_unused]] int16_t clapChannel, [[maybe_unused]] int16_t clapPort)
 {
     noteOnCount.fetch_add(1, std::memory_order_relaxed);
 
@@ -3196,7 +3130,7 @@ void MacroSixAudioProcessor::startNote(int midiNote, float velocity,
     }
 
     scopeVoice.store(selected[0]);
-    scopeFrequency.store(440.0f * std::pow(2.0f, (midiNote - 69) / 12.0f));
+    scopeFrequency.store(440.0f * std::pow(2.0f, (float) (midiNote - 69) / 12.0f));
 
     const int glideFromNote = lastGlideNote;
 
@@ -4873,14 +4807,35 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             if (target != v.family)
             {
-                v.pendingFamily = target;
-                v.familySwitchPending = true;
-                v.familyFadingOut = true;
-                v.familyGain = 1.0f;
-                v.familyGainDelta = 1.0f / (0.005f * (float)currentSampleRate);
+                if (!v.familyFadingOut || !v.familySwitchPending)
+                {
+                    // Start (or reverse a running fade-in into) a fade-out
+                    // towards the requested family. Keep the current gain so a
+                    // shape change during a fade does not jump to full level.
+                    v.pendingFamily = target;
+                    v.familySwitchPending = true;
+                    v.familyFadingOut = true;
+                    v.familyGain = juce::jlimit(0.0f, 1.0f, v.familyGain);
+                    v.familyGainDelta =
+                        1.0f / (0.005f * (float)currentSampleRate);
+                }
+                else
+                {
+                    // Already fading out towards the same other family; keep
+                    // the fade running and only remember the latest target.
+                    v.pendingFamily = target;
+                }
             }
             else
             {
+                if (v.familySwitchPending)
+                {
+                    // A shape change back to the current family cancels the
+                    // pending switch and fades back in on the current engine.
+                    v.pendingFamily = v.family;
+                    v.familyFadingOut = false;
+                }
+
                 engineFor(v).setModel(modelcatalog::familyIndex(shape));
             }
         }
@@ -5079,7 +5034,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         else if (msg.isController())
         {
             if (msg.getControllerNumber() == 1)
-                modWheel = msg.getControllerValue() / 127.0f;
+                modWheel = (float) msg.getControllerValue() / 127.0f;
             else if (msg.getControllerNumber() == 64)
             {
                 const bool down = msg.getControllerValue() >= 64;
@@ -5097,9 +5052,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 (float)(msg.getPitchWheelValue() - 8192) / 8192.0f);
         }
         else if (msg.isChannelPressure())
-            aftertouch = msg.getChannelPressureValue() / 127.0f;
+            aftertouch = (float) msg.getChannelPressureValue() / 127.0f;
         else if (msg.isAftertouch())
-            aftertouch = msg.getAfterTouchValue() / 127.0f;
+            aftertouch = (float) msg.getAfterTouchValue() / 127.0f;
     }
 
     // Filter type / compensation switches change the topology and can click.
@@ -5160,7 +5115,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     auto* filterPtr = sst::filters::GetQFPtrFilterUnit(activeType, activeSubType);
 
     static const bool passthroughForTest =
-        std::getenv ("KLANG_OS_PASSTHROUGH") != nullptr;
+        klang::env::flag ("KLANG_OS_PASSTHROUGH");
 
     if (passthroughForTest)
         filterPtr = &filterPassthrough;
@@ -5258,7 +5213,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         12.0f * std::log2(effectiveCutoffHz / 440.0f);
 
     static const bool envSharingDisabled =
-        std::getenv("KLANG_NO_ENV_SHARING") != nullptr;
+        klang::env::flag("KLANG_NO_ENV_SHARING");
 
     // Recompute one envelope's modded ADSR only when its effective values
     // change. The envelope object keeps its release calculation intact when
@@ -6478,8 +6433,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     sourceValue = v.random1Value * 0.5f + 0.5f;
                     break;
                 case 7:     // SEQ
-                    sourceValue = seqValue;
-                    break;
                 case 8:     // SEQ T
                     sourceValue = seqValue;
                     break;
@@ -7449,7 +7402,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             v.filterNoteSmooth.skip(n - 1);
 
             static const bool coeffSharingDisabled =
-                std::getenv("KLANG_NO_COEFF_SHARING") != nullptr;
+                klang::env::flag("KLANG_NO_COEFF_SHARING");
             bool sharedCoeffs = false;
 
             if (!coeffSharingDisabled)
@@ -7486,7 +7439,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                    v.coeffMakerFirstRun, vi, group);
 
                 static const bool coeffTargetCacheDisabled =
-                    std::getenv("KLANG_NO_COEFF_TARGET_CACHE") != nullptr;
+                    klang::env::flag("KLANG_NO_COEFF_TARGET_CACHE");
                 const bool sameTarget =
                     !coeffTargetCacheDisabled
                     && v.coeffTargetValid && !v.coeffMakerFirstRun
@@ -7531,7 +7484,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         voicePackIndex.fill(-1);
 
         static const bool filterPackDisabled =
-            std::getenv("KLANG_NO_FILTER_PACK") != nullptr;
+            klang::env::flag("KLANG_NO_FILTER_PACK");
 
         if (filterPtr != nullptr && !filterPackDisabled)
         {
@@ -7794,10 +7747,17 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
         if (presetFadeOut)
         {
-            presetFadeOutAgeSamples += n;
+            const int fadeAgeLimit =
+                (int) (currentSampleRate * 0.25) + 1;
 
-            // Safety net: if the editor disappears mid-change, never stay muted.
-            if (presetFadeOutAgeSamples > (int)(currentSampleRate * 0.25))
+            if (presetFadeOutAgeSamples < fadeAgeLimit)
+                presetFadeOutAgeSamples = juce::jmin(
+                    fadeAgeLimit, presetFadeOutAgeSamples + n);
+
+            // Safety net: if the editor disappears mid-change, never stay
+            // muted. The age saturates at the limit so a stale request can
+            // never overflow the sample counter.
+            if (presetFadeOutAgeSamples >= fadeAgeLimit)
                 presetFadeOut = false;
         }
         else
@@ -7814,8 +7774,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         // Offline diagnostic: replace the oscillator/noise mix with a steady
         // sine at KLANG_FILTER_TEST_HZ, so the filter (and its oversampling
         // wrapper) can be measured with a known input.
-        static const char* testHzEnv = std::getenv ("KLANG_FILTER_TEST_HZ");
-        static const double testHz = testHzEnv != nullptr ? std::atof (testHzEnv) : 0.0;
+        static const double testHz = klang::env::number("KLANG_FILTER_TEST_HZ");
         const bool testSine = testHz > 0.0;
 
         bool paraphonicStereoActive = false;
@@ -8048,17 +8007,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 if (stereo)
                 {
                     sampleRight *= gain;
-
-                    if (paraphonicStereoActive)
-                    {
-                        paraInput += sample;
-                        paraInputRight += sampleRight;
-                    }
-                    else
-                    {
-                        paraInput += sample;
-                        paraInputRight += sampleRight;
-                    }
+                    paraInput += sample;
+                    paraInputRight += sampleRight;
                 }
                 else if (paraphonicStereoActive)
                 {
@@ -8293,7 +8243,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                     if (filterPtr != nullptr)
                     {
-                        const float voiceDriveG =
+                        const float voiceDriveGain =
                             v.perVoiceDriveActive
                                 ? v.clapDriveSmooth.getNextValue()
                                 : driveG;
@@ -8303,7 +8253,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                             float filteredLeft = 0.0f;
                             float filteredRight = 0.0f;
                             filterStereoVoice(v, sample, sampleRight,
-                                              voiceDriveG,
+                                              voiceDriveGain,
                                               filteredLeft, filteredRight);
 
                             if (!std::isfinite(filteredLeft)
@@ -8326,10 +8276,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         else if (!v.filterNeedsCoeffs)
                         {
                             const auto runFilter =
-                                [&filterPtr, &v, voiceDriveG] (float x) -> float
+                                [&filterPtr, &v, voiceDriveGain] (float x) -> float
                             {
                                 const __m128 y = filterPtr(
-                                    &v.filterState, _mm_set1_ps(x * voiceDriveG));
+                                    &v.filterState, _mm_set1_ps(x * voiceDriveGain));
                                 alignas(16) float filtered[4];
                                 _mm_store_ps(filtered, y);
                                 return filtered[0];
@@ -8739,7 +8689,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         if (paraFilterReady)
                         {
                             const auto runParaFilterState =
-                                [this, &filterPtr, driveG](
+                                [&filterPtr, driveG](
                                     sst::filters::QuadFilterUnitState& state,
                                     float x) -> float
                             {
@@ -9030,14 +8980,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             }
 
             const bool limiting = peak > kneeStart;
-            float gain = 1.0f;
+            float limiterGain = 1.0f;
 
             if (limiting)
             {
                 safetyClampCount.fetch_add(1, std::memory_order_relaxed);
                 const float shaped =
                     kneeStart + span * std::tanh((peak - kneeStart) / span);
-                gain = shaped / peak;
+                limiterGain = shaped / peak;
             }
 
             // Gate for the post-ceiling low-pass: engage while limiting,
@@ -9051,7 +9001,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 float* samples = buffer.getWritePointer(ch);
-                double x = (double) samples[i] * (double) gain;
+                double x = (double) samples[i] * (double) limiterGain;
 
                 auto& lp = outputPostLp[(size_t) juce::jlimit(0, 1, ch)];
                 const double lpOut =
@@ -9659,7 +9609,7 @@ int MacroSixAudioProcessor::readScopeSamples(float* dest, int maxSamples) const
     const int firstRun = juce::jmin(count, kScopeBufferSize - start);
 
     for (int i = 0; i < firstRun; ++i)
-        dest[i] = scopeBuffer[(size_t)(start + i)].load(std::memory_order_relaxed);
+        dest[i] = scopeBuffer[(size_t) start + (size_t) i].load(std::memory_order_relaxed);
 
     for (int i = firstRun; i < count; ++i)
         dest[i] = scopeBuffer[(size_t)(i - firstRun)].load(std::memory_order_relaxed);
@@ -9868,7 +9818,7 @@ namespace
 {
 bool isGlobalUiStateProperty(const juce::Identifier& name)
 {
-    const auto text = name.toString();
+    const auto& text = name.toString();
 
     if (text == "theme" || text == "numbersMode" || text == "monitorOn"
         || text == "settingsOpen" || text == "masterFxOpen"
@@ -9946,7 +9896,17 @@ void MacroSixAudioProcessor::applyStatePreservingUndoHistory(
 
     // Global editor style and overlay-open flags are not part of the preset
     // sound: keep the currently active values, exactly like a normal preset
-    // load does.
+    // load does. Target-only global UI keys (for example monitor settings or
+    // save-dialog state from an older snapshot) must not leak into the
+    // current state either.
+    for (int i = target.getNumProperties() - 1; i >= 0; --i)
+    {
+        const auto name = target.getPropertyName(i);
+
+        if (isGlobalUiStateProperty(name) && !current.hasProperty(name))
+            target.removeProperty(name, nullptr);
+    }
+
     for (int i = 0; i < current.getNumProperties(); ++i)
     {
         const auto name = current.getPropertyName(i);
@@ -10062,9 +10022,10 @@ void MacroSixAudioProcessor::loadPresetState(const juce::ValueTree& state,
     clearDefaultPresetLoaded();
 }
 
-void MacroSixAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
+void MacroSixAudioProcessor::setStateInformation(const void* stateData,
+                                                 int sizeInBytes)
 {
-    if (auto xml = getXmlFromBinary(data, sizeInBytes))
+    if (auto xml = getXmlFromBinary(stateData, sizeInBytes))
     {
         hostStateRestored = true;
         defaultPresetLoaded = false;
