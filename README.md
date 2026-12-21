@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.6.8** - [`KLANG-1.6.8-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.8/KLANG-1.6.8-win64.zip)
+Latest release: **KLANG 1.6.9** - [`KLANG-1.6.9-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.9/KLANG-1.6.9-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -107,7 +107,7 @@ data is never overwritten.
   with **Rescan Folder** without rebuilding.
 - **Header logo:** the KLANG wordmark is followed directly by three sine waves
   (smallest wave in the theme highlight red, the two outer waves attenuated
-  with round caps; 24 px high, 1.1 px after the G). It replaces the former red
+  with round caps; 24 px high, 2.2 px after the G). It replaces the former red
   full stop; vector sources live in `design/logo/` (`klang-waves.svg`,
   `klang-logo-dark.svg`, `klang-logo-cream.svg`).
 

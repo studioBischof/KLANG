@@ -7,7 +7,7 @@
 <meta name="description" content="KLANG is a polyphonic macro oscillator synthesizer combining Braids and Plaits DSP with Surge filter models and a master FX chain. VST3 and CLAP for Windows x64.">
 <meta property="og:title" content="KLANG — Polyphonic macro oscillator synthesizer">
 <meta property="og:description" content="Polyphonic Braids and Plaits in one instrument: 108 oscillator models, 16 filter types, master FX chain with convolution IR, compressor and tape stage. VST3 + CLAP.">
-<meta property="og:image" content="https://raw.githubusercontent.com/studioBischof/KLANG/main/docs/screenshot-middark.png?v=fcb44b9d">
+<meta property="og:image" content="https://raw.githubusercontent.com/studioBischof/KLANG/main/docs/screenshot-middark.png?v=d10c0ca0">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A//www.w3.org/2000/svg'%20viewBox%3D'0%200%2064%2064'%3E%3Crect%20width%3D'64'%20height%3D'64'%20rx%3D'8'%20fill%3D'%2323272e'/%3E%3Ctext%20x%3D'5'%20y%3D'45'%20font-family%3D'Segoe%20UI,Arial,sans-serif'%20font-size%3D'38'%20font-weight%3D'700'%20fill%3D'%23d8dde6'%3EK%3C/text%3E%3Cg%20transform%3D'translate(34%2014)%20scale(0.15)'%20fill%3D'none'%20stroke%3D'%23d93b3b'%20stroke-width%3D'12'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M%207%20111%20C%2022.83%20163.36,%2038.67%20211,%2054.5%20211%20C%2070.33%20211,%2086.17%20163.36,%20102%20111%20C%20117.83%2058.64,%20133.67%2011,%20149.5%2011%20C%20165.33%2011,%20181.17%2058.64,%20197%20111'%20stroke-opacity%3D'0.38'/%3E%3Cpath%20d%3D'M%207%20111%20C%2022.83%20149.75,%2038.67%20185,%2054.5%20185%20C%2070.33%20185,%2086.17%20149.75,%20102%20111%20C%20117.83%2072.25,%20133.67%2037,%20149.5%2037%20C%20165.33%2037,%20181.17%2072.25,%20197%20111'%20stroke-opacity%3D'0.62'/%3E%3Cpath%20d%3D'M%207%20111%20C%2022.83%20137.18,%2038.67%20161,%2054.5%20161%20C%2070.33%20161,%2086.17%20137.18,%20102%20111%20C%20117.83%2084.82,%20133.67%2061,%20149.5%2061%20C%20165.33%2061,%20181.17%2084.82,%20197%20111'%20stroke-opacity%3D'1.0'/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -76,10 +76,11 @@
 
   .brand .wave-mark {
     display: inline-block;
-    width: 0.98em;
-    height: 1.06em;
-    margin-left: -0.02em;
-    vertical-align: -0.04em;
+    /* Synth proportions: 1.54 x cap height, centred on the cap, 2.2 px gap (at 26 px) */
+    width: 1.01em;
+    height: 1.099em;
+    margin-left: -0.077em;
+    vertical-align: -0.192em;
   }
 
   .brand:hover { text-decoration: none; color: #fff; }
@@ -136,10 +137,11 @@
 
   h1 .wave-mark {
     display: inline-block;
-    width: 0.84em;
-    height: 0.92em;
-    margin-left: -0.06em;
-    vertical-align: 0.02em;
+    /* Synth proportions: 1.54 x cap height, centred on the cap, 2.2 px gap (at 26 px) */
+    width: 1.001em;
+    height: 1.089em;
+    margin-left: -0.017em;
+    vertical-align: -0.19em;
   }
 
   .tagline {
@@ -518,7 +520,7 @@
 <main id="top">
   <section class="hero wrap">
     <p class="eyebrow">
-      <span><strong>v1.6.8</strong></span>
+      <span><strong>v1.6.9</strong></span>
       <span>Windows x64</span>
       <span>VST3 + CLAP</span>
     </p>
@@ -532,7 +534,7 @@
       CLAP build adds per-voice polyphonic modulation to explore possibilities beyond the internal modulation matrix.
     </p>
     <div class="actions">
-      <a class="btn btn-primary" href="https://github.com/studioBischof/KLANG/releases/download/v1.6.8/KLANG-1.6.8-win64.zip">Download v1.6.8</a>
+      <a class="btn btn-primary" href="https://github.com/studioBischof/KLANG/releases/download/v1.6.9/KLANG-1.6.9-win64.zip">Download v1.6.9</a>
       <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">Read the manual</a>
       <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG">View source</a>
     </div>
@@ -540,9 +542,9 @@
   </section>
 
   <figure class="shot wrap">
-    <img src="screenshot-middark.png?v=fcb44b9d" width="1524" height="868" role="button" tabindex="0" draggable="false" title="Click to switch between Mid-Dark, Dark and Cream theme" alt="KLANG synthesizer interface in the Mid-Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
+    <img src="screenshot-middark.png?v=d10c0ca0" width="1524" height="868" role="button" tabindex="0" draggable="false" title="Click to switch between Mid-Dark, Dark and Cream theme" alt="KLANG synthesizer interface in the Mid-Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
     <figcaption>
-      <span class="shot-caption-text">KLANG v1.6.8 - <span id="shot-theme-name" class="shot-theme-name">Mid-Dark theme</span></span>
+      <span class="shot-caption-text">KLANG v1.6.9 - <span id="shot-theme-name" class="shot-theme-name">Mid-Dark theme</span></span>
       <span class="theme-switch" role="group" aria-label="Screenshot theme">
         <button type="button" class="theme-switch-btn" data-theme="dark" aria-pressed="false">Dark</button>
         <button type="button" class="theme-switch-btn is-active" data-theme="midDark" aria-pressed="true">Mid-Dark</button>
@@ -590,12 +592,12 @@
 
   <section class="wrap" id="download">
     <h2>Download &amp; install</h2>
-    <p class="section-intro">KLANG 1.6.8 ships the VST3 bundle, the CLAP bundle and the manual in one Windows x64 archive.</p>
+    <p class="section-intro">KLANG 1.6.9 ships the VST3 bundle, the CLAP bundle and the manual in one Windows x64 archive.</p>
     <div class="install">
       <ol class="steps">
         <li>
           <strong>Download the archive</strong>
-          Grab <a href="https://github.com/studioBischof/KLANG/releases/download/v1.6.8/KLANG-1.6.8-win64.zip">KLANG-1.6.8-win64.zip</a> from the latest release.
+          Grab <a href="https://github.com/studioBischof/KLANG/releases/download/v1.6.9/KLANG-1.6.9-win64.zip">KLANG-1.6.9-win64.zip</a> from the latest release.
         </li>
         <li>
           <strong>Install the plugin bundles</strong>
@@ -608,7 +610,7 @@
       </ol>
       <table class="specs" aria-label="Release details">
         <tbody>
-          <tr><th>Version</th><td>1.6.8</td></tr>
+          <tr><th>Version</th><td>1.6.9</td></tr>
           <tr><th>Formats</th><td>VST3, CLAP</td></tr>
           <tr><th>Platform</th><td>Windows x64</td></tr>
           <tr><th>Presets</th><td>Factory bank included</td></tr>
@@ -624,7 +626,7 @@
     <p class="section-intro">Manual, changelog and README are all in the repository.</p>
     <div class="doc-links">
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">KLANG Manual<span>All oscillator models, filters, FX chain and panel reference</span></a>
-      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.6.8</span></a>
+      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.6.9</span></a>
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/README.md">README<span>Build instructions, architecture and feature overview</span></a>
     </div>
   </section>
@@ -649,17 +651,17 @@
 
   const themes = {
     dark: {
-      src: 'screenshot-dark.png?v=a6242726',
+      src: 'screenshot-dark.png?v=b78f42ff',
       label: 'Dark theme',
       alt: 'KLANG synthesizer interface in the Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
     },
     midDark: {
-      src: 'screenshot-middark.png?v=fcb44b9d',
+      src: 'screenshot-middark.png?v=d10c0ca0',
       label: 'Mid-Dark theme',
       alt: 'KLANG synthesizer interface in the Mid-Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
     },
     paper: {
-      src: 'screenshot-light.png?v=97ebcf0d',
+      src: 'screenshot-light.png?v=dac21ca4',
       label: 'Cream theme',
       alt: 'KLANG synthesizer interface in the Cream theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
     }

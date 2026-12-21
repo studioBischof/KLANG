@@ -5,17 +5,22 @@ Befehle und die offenen Punkte.
 
 ## Ausgangslage
 
-- **Release 1.6.8** (Tag `v1.6.8`): Sinuswellen-Logo im Header, **Mid-Dark als
-  Standard-Theme** (frischer Start), Landingpage/README/Screenshots in Mid-Dark,
-  Shared-UI-Target `klang_ui`, Preset-/Undo-Robustheit, Audio-/DSP-Fixes,
-  erweiterte Unit-Tests und Tooling.
-- Asset: `out/KLANG-1.6.8-win64.zip` (Groesse 9.416.012 Bytes, SHA-256
-  `16E127B9568571A4A1B1CDAE821B1F59312A580837B8EB8EB7AA9B5464BE9638`).
-- Version `1.6.8` in `CMakeLists.txt` / README / Landingpage; Deployt:
-  `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.8).
+- **Release 1.6.9** (Tag `v1.6.9`): Fix fuer langsame Fenster-Oeffnung
+  (Preset-XML-Scan ohne Zeichen-fuer-Zeichen-Reparatur; Editor-Aufbau
+  8,2 s -> 0,3 s), Sinuswellen-Abstand 2,2 px, Landingpage-Wellenposition wie
+  im Synth; enthaelt ausserdem 1.6.8 (Sinuswellen-Logo, **Mid-Dark als
+  Standard-Theme**, Shared-UI-Target `klang_ui`, Preset-/Undo-Robustheit,
+  Audio-/DSP-Fixes, Unit-Tests/Tooling).
+- Asset: `out/KLANG-1.6.9-win64.zip` (Groesse 9.415.824 Bytes, SHA-256
+  `8AAB2EEE2DBC171D17FE6FBBEB6C7363E8C439EE17EF2C64C2E04441099EF0AF`).
+- Version `1.6.9` in `CMakeLists.txt` / README / Landingpage; Deployt:
+  `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.9).
+- Bitwig-Livetest (CLAP, v1.6.9): Fenster erscheint ~1,5 s nach dem Oeffnen
+  (erster Start des Plugin-Hosts inklusive); `set_device_window_open` selbst
+  antwortet in ~25 ms. `KLANGRender --check-default`: ~0,28 s.
 - **Logo:** Drei Sinuswellen direkt nach dem G ersetzen den roten Vollpunkt
   (`LogoLabel::setShowTitleWaves`, Tokens `headerTitleWave*` in
-  `shared/KlangTheme.h`; 24 px hoch, 1,1 px nach dem G, Amplituden 100/74/50,
+  `shared/KlangTheme.h`; 24 px hoch, 2,2 px nach dem G, Amplituden 100/74/50,
   Abschwaechung 38/62/100 %, Strichstaerke 12 Einheiten fuer alle drei,
   runde Enden). Vektorquellen und Header-Previews unter `design/logo/`
   (`klang-waves.svg`, `klang-logo-dark.svg`, `klang-logo-cream.svg`,
@@ -112,6 +117,19 @@ Host-Test-Workflow (Bitwig): VST3/CLAP schliessen, bauen/deployen, neuesten
 holen; `KLANGRender`-Snapshots headless bevorzugen. `run-checks.ps1` sichert
 `Documents/KLANG/ui/gui-state.json` und stellt es wieder her.
 
+## Erledigt am 21.12.2026 (1.6.9)
+
+- **Preset-Parser-Performance:** `parsePresetXmlFile()` scannt Bytes auf `&`
+  (kein String-Rebuild fuer Presets ohne `&`), repariert nackte `&` linear in
+  Chunks; `refreshPresetList()` im Editor-Konstruktor 6,2 s -> 0,08 s
+  (Editor gesamt ~0,28 s). VST3/CLAP-Fenster oeffnen wieder sofort.
+- **Logo-Abstand:** `headerTitleWaveGapScale = 0.0846` (2,2 px zum G) in
+  Plugin, SVG-Quellen, Docs, Screenshots; Landingpage-Wellen (Brand + Hero)
+  mit Synth-Proportionen (1,54 x Versalhoehe, auf Cap-Mitte zentriert,
+  0,154 x Versalhoehe Abstand).
+- Verifikation: `run-checks.ps1` = `pass=37 fail=0 known-fail=0 nulltest=11/11
+  bench=14/14`; Unit-Tests 1393 OK; Release-ZIP 1.6.9 gebaut.
+
 ## Erledigt am 21.12.2026 (1.6.8)
 
 - **Sinuswellen-Logo:** `LogoLabel::setShowTitleWaves` malt drei Sinuswellen
@@ -141,11 +159,9 @@ holen; `KLANGRender`-Snapshots headless bevorzugen. `run-checks.ps1` sichert
 Kein bekannter Codefehler oder Release-Blocker ist offen. Die folgenden Punkte
 sind Qualitaets-/Komfortausbau:
 
-1. **GitHub-Release-Upload (falls nicht schon gescheitert/erledigt).**
-   - `gh` ist lokal nicht eingeloggt; das Asset `out/KLANG-1.6.8-win64.zip`
-     muss ggf. manuell im GitHub-Release `v1.6.8` hochgeladen werden
-     (Tag `v1.6.8` gepusht, `main` gepusht). Landingpage-/README-Links zeigen
-     bereits auf `v1.6.8`.
+1. **GitHub-Release-Upload (falls nicht schon erfolgt).**
+   - Release `v1.6.9` mit `out/KLANG-1.6.9-win64.zip` veroeffentlichen
+     (`gh` ist eingeloggt; Landingpage-/README-Links zeigen auf `v1.6.9`).
 2. **GitHub-Actions-Workflow validieren (optional).**
    - `.github/workflows/checks.yml` ist angelegt (Windows-Runner: Configure,
      `KLANGRender` bauen, `run-checks.ps1 -SkipBuild`). Erster Push/PR zeigt,

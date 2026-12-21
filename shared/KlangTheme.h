@@ -259,9 +259,9 @@ inline constexpr float strokeTabIndicator = 1.5f;
 // Header "KLANG" full stop: square edge length relative to the title font height.
 inline constexpr float headerTitleDotScale = 0.24f;
 // Header "KLANG" sine-wave mark (204 x 222 viewBox): height and gap to the G
-// are relative to the title font height; 24 px height / 1.1 px gap at 26 px.
+// are relative to the title font height; 24 px height / 2.2 px gap at 26 px.
 inline constexpr float headerTitleWaveHeightScale = 0.923f;
-inline constexpr float headerTitleWaveGapScale    = 0.0423f;
+inline constexpr float headerTitleWaveGapScale    = 0.0846f;
 inline constexpr float headerTitleWaveAspect      = 204.0f / 222.0f;
 // All three waves share the bolder 12-unit stroke (~1.3 px at 24 px) so the
 // mark stays legible in the synthesizer header.

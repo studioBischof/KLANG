@@ -92,7 +92,7 @@ with open(os.path.join(OUT, "klang-waves.svg"), "w", encoding="utf-8") as f:
     f.write(mark)
 
 # ---- 2) full lockups (outlined Verdana, 1x plugin geometry) ------------------
-GAP = 1.1                       # G -> wave gap in plugin px (tight to the G)
+GAP = 2.2                       # G -> wave gap in plugin px (doubled)
 WAVE_H = 24.0                   # 1.54 x Verdana cap height (15.6 px)
 WAVE_W = WAVE_H * MW / MH
 wave_x = word_x + word_w + GAP
@@ -167,7 +167,7 @@ def header_svg(t, wave=None, label=""):
 
 variants = [
     ("A", "Empfehlung · 24 px, direkt am G",
-     "Abstand G → Welle: 1,1 px (halbiert). Welle 24 px hoch (1,54 × Versalhöhe); Unterkante 38,7 px, Untertitel-Glyphen beginnen bei y ≈ 44 – 5,4 px Luft. Untertitel bleibt bei 10,5 px, unserer Verdana.",
+     "Abstand G → Welle: 2,2 px (doppelt). Welle 24 px hoch (1,54 × Versalhöhe); Unterkante 38,7 px, Untertitel-Glyphen beginnen bei y ≈ 44 – 5,4 px Luft. Untertitel bleibt bei 10,5 px, unserer Verdana.",
      [("dark", dict(h=24.0)), ("cream", dict(h=24.0))]),
     ("B", "Größer · 26,5 px (Mockup-Proportion)",
      "Welle 26,5 px hoch (1,7 × Versalhöhe), Unterkante 40 px, 4 px Luft. Volle Mockup-Wirkung, ebenfalls kollisionsfrei.",
@@ -219,7 +219,7 @@ html = f'''<!doctype html>
 </head>
 <body>
 <h1>KLANG · Sinus-Logo — Header-Mockups in echten Plugin-Maßen</h1>
-<p class="lead">Schrift = aktuelle Synthesizer-Schrift (JUCE-Standard auf Windows: Verdana; Logo 26 px Bold ≈ 82,2 px breit, Untertitel 10,5 px Regular ≈ 151,7 px breit). Glyphen links bei x = 23 / 25 (Label-Innenabstand 5 px), Undo/Redo bei x = 244. Der rote Vollpunkt entfällt; die Welle sitzt 1,1 px nach dem G. Gestrichelte Marken = linke/rechte Wellenkante.</p>
+<p class="lead">Schrift = aktuelle Synthesizer-Schrift (JUCE-Standard auf Windows: Verdana; Logo 26 px Bold ≈ 82,2 px breit, Untertitel 10,5 px Regular ≈ 151,7 px breit). Glyphen links bei x = 23 / 25 (Label-Innenabstand 5 px), Undo/Redo bei x = 244. Der rote Vollpunkt entfällt; die Welle sitzt 2,2 px nach dem G. Gestrichelte Marken = linke/rechte Wellenkante.</p>
 
 <div class="lockups">
   <img src="klang-logo-dark.svg" alt="KLANG Logo dunkles Theme" width="620">

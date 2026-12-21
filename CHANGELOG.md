@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.6.9 - 2026-12-21
+
+### Fixes
+
+- **Plugin window opens immediately again (VST3 and CLAP):**
+  `parsePresetXmlFile()` no longer converts every preset to a string and
+  rebuilds it character by character. A raw byte scan skips the repair pass
+  for presets without `&`; files with `&` get a single linear entity check and
+  chunked repair only when a bare ampersand is found. `refreshPresetList()` in
+  the editor constructor dropped from ~6–8 s to ~0.3 s (legacy `High&Saw.xml`
+  and all unit tests behave as before, 1393 checks).
+- **Sine-wave logo spacing:** the gap between the G and the wave is doubled to
+  2.2 px (`headerTitleWaveGapScale = 0.0846`) in the plugin header, vector
+  sources (`design/logo/`), docs and previews.
+- **Landing page:** the sine-wave mark is positioned relative to the text like
+  the synth header (1.54 × cap height, centred on the cap height, 2.2 px gap at
+  26 px) in the brand line and hero title; the three theme screenshots were
+  refreshed with the wider gap.
+
 ## 1.6.8 - 2026-12-21
 
 ### Changes

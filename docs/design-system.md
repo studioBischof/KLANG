@@ -1080,7 +1080,7 @@ Merkmale festgehalten (Doku-Regel §15).
   erhalten). Welle: eine volle Periode, gemeinsamer Start-/Endpunkt,
   Amplituden 100/74/50, Abschwächung 38 %/62 %/100 %, Strichstärke 12 Einheiten
   (alle drei), runde Enden, `headerTitleWaveHeightScale = 0.923` (24 px bei
-  26-px-Font), `headerTitleWaveGapScale = 0.0423` (1,1 px zum G),
+  26-px-Font), `headerTitleWaveGapScale = 0.0846` (2,2 px zum G),
   `headerTitleWaveAspect = 204/222`; Farbe `accent::red` in Dark/Cream/Mid-Dark,
   `accent` im Legacy-Theme. Untertitel bleibt 10,5 px Verdana und beginnt bei
   y ≈ 44 (Wellen-Unterkante y ≈ 38,7 → 5,4 px Luft). Vektorquellen und

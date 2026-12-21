@@ -66,13 +66,36 @@ inline std::unique_ptr<juce::XmlElement> parsePresetXmlFile(
     if (! file.existsAsFile())
         return {};
 
+    // Fast path: a literal '&' (0x26) never occurs inside a multi-byte UTF-8
+    // sequence, so a raw byte scan avoids the text/repair pass for presets
+    // without ampersands (the overwhelming majority).
+    {
+        juce::MemoryBlock bytes;
+
+        if (! file.loadFileAsData(bytes))
+            return {};
+
+        if (bytes.getSize() == 0)
+            return {};
+
+        const auto* raw = static_cast<const char*>(bytes.getData());
+        bool hasAmpersand = false;
+
+        for (size_t i = 0; i < bytes.getSize(); ++i)
+            if (raw[i] == '&')
+            {
+                hasAmpersand = true;
+                break;
+            }
+
+        if (! hasAmpersand)
+            return juce::XmlDocument::parse(file);
+    }
+
     const auto text = file.loadFileAsString();
 
     if (text.isEmpty())
         return {};
-
-    juce::String repaired;
-    repaired.preallocateBytes(text.getNumBytesAsUTF8() + 64);
 
     const auto isAsciiDigit = [](juce::juce_wchar c)
     {
@@ -86,18 +109,14 @@ inline std::unique_ptr<juce::XmlElement> parsePresetXmlFile(
 
     const int len = text.length();
 
-    for (int i = 0; i < len; ++i)
+    // Returns the index of the terminating ';' when a valid XML entity starts
+    // at ampIndex, or -1 for a bare '&'.
+    const auto validEntityEnd = [&](int ampIndex) -> int
     {
-        if (text[i] != '&')
-        {
-            repaired += text.substring(i, i + 1);
-            continue;
-        }
-
         int semi = -1;
-        const int limit = juce::jmin(len, i + 16);
+        const int limit = juce::jmin(len, ampIndex + 16);
 
-        for (int j = i + 1; j < limit; ++j)
+        for (int j = ampIndex + 1; j < limit; ++j)
         {
             const auto c = text[j];
 
@@ -114,9 +133,9 @@ inline std::unique_ptr<juce::XmlElement> parsePresetXmlFile(
 
         bool validEntity = false;
 
-        if (semi > i + 1)
+        if (semi > ampIndex + 1)
         {
-            const auto body = text.substring(i + 1, semi);
+            const auto body = text.substring(ampIndex + 1, semi);
 
             if (body == "amp" || body == "lt" || body == "gt"
                 || body == "quot" || body == "apos")
@@ -139,7 +158,37 @@ inline std::unique_ptr<juce::XmlElement> parsePresetXmlFile(
             }
         }
 
-        if (validEntity)
+        return validEntity ? semi : -1;
+    };
+
+    // Fast path: most presets contain no bare '&'. JUCE parses some bare '&'
+    // sequences leniently but corrupts the entity that follows, so only parse
+    // the repaired copy when the scan actually finds a bare ampersand.
+    bool hasBareAmpersand = false;
+
+    for (int i = 0; i < len; ++i)
+        if (text[i] == '&' && validEntityEnd(i) < 0)
+        {
+            hasBareAmpersand = true;
+            break;
+        }
+
+    if (! hasBareAmpersand)
+        return juce::XmlDocument::parse(text);
+
+    juce::String repaired;
+    repaired.preallocateBytes(text.getNumBytesAsUTF8() + 64);
+    int chunkStart = 0;
+
+    for (int i = 0; i < len; ++i)
+    {
+        if (text[i] != '&')
+            continue;
+
+        repaired += text.substring(chunkStart, i);
+        const int semi = validEntityEnd(i);
+
+        if (semi >= 0)
         {
             repaired += text.substring(i, semi + 1);
             i = semi;
@@ -148,13 +197,12 @@ inline std::unique_ptr<juce::XmlElement> parsePresetXmlFile(
         {
             repaired += "&amp;";
         }
+
+        chunkStart = i + 1;
     }
 
-    // JUCE parses some bare '&' sequences leniently but corrupts the entity
-    // that follows, so parse the repaired copy whenever the scan changed
-    // anything. Untouched files take the regular file parser path.
-    if (repaired == text)
-        return juce::XmlDocument::parse(file);
+    if (chunkStart < len)
+        repaired += text.substring(chunkStart, len);
 
     return juce::XmlDocument::parse(repaired);
 }

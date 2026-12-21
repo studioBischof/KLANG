@@ -11,7 +11,7 @@ Untertitel in derselben Schrift.
 | `klang-waves.svg` | Nur das Mark: drei Sinuswellen, `viewBox 0 0 204 222` |
 | `klang-logo-dark.svg` | Komplettes Lockup, Dark-Theme (Topbar `#15171A`) |
 | `klang-logo-cream.svg` | Komplettes Lockup, Cream-Theme (`#EAE7E1`) |
-| `header-preview.html` | Header-Mockups in echten Plugin-Maßen (1× / Zoom 3×), Varianten A–D (A: 24 px, 1,1 px vom G) |
+| `header-preview.html` | Header-Mockups in echten Plugin-Maßen (1× / Zoom 3×), Varianten A–D (A: 24 px, 2,2 px vom G) |
 | `generate_logo.py` | Generator (Pfade, Kenntext, Lockups, Preview) |
 
 Alle Texte in den SVG-Lockups sind **Konturen** (keine Font-Abhängigkeit) aus
@@ -47,7 +47,7 @@ das **Verdana** (siehe `juce_DirectWriteTypeface_windows.cpp`).
 | Element | x / y |
 | --- | --- |
 | KLANG | x 23 … 105,2, Versal y 18,9 … 34,5 |
-| Welle (H = 24 px, 1,54 × Versalhöhe) | x 106,3 … 128,4 (Abstand zum G: 1,1 px), y 14,7 … 38,7 |
+| Welle (H = 24 px, 1,54 × Versalhöhe) | x 107,4 … 129,5 (Abstand zum G: 2,2 px), y 14,7 … 38,7 |
 | Untertitel | x 25 … 176,6, Glyphen-Oberkante y ≈ 44,1, Grundlinie 50,4 |
 | Undo/Redo | x = 244 |
 
