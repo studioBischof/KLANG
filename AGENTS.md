@@ -45,6 +45,9 @@ Mehrfacheinträge.
     `Master-FX-Chain-Tutorial.md`, `Master-FX-Chain-Tutorial-Stereo.md`,
     `Compressor-Tutorial.md`, `compressor-transfer.svg`)
   - Themes: `Documents/KLANG/Themes`; UI-State: `Documents/KLANG/ui`
+  - Theme-Paletten (V05-Farbslots pro Theme, ohne Rebuild): `Documents/KLANG/ui/theme-palettes.json`
+    (Vorlage wird beim ersten Start erzeugt; nach Änderung Rescan Folder;
+    fehlende/ungültige Werte fallen auf die Factory-Farben zurück)
   - Tooltip-Texte: `Documents/KLANG/Tooltips.json` (Schlüssel = Control-/
     Parameter-ID, z. B. `cutoff`, `shape`, `save`; `_`-Schlüssel ignoriert;
     Vorlage wird beim ersten Start erzeugt; Preset-Beschreibungen stehen als

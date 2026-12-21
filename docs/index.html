@@ -242,10 +242,10 @@
   }
 
   /* Reserve room for the longer theme name so neither the caption nor the
-     toggle shifts when switching between Dark and Cream. */
+     toggle shifts when switching between Dark, Mid-Dark and Cream. */
   .shot-theme-name {
     display: inline-block;
-    width: 8.5em;
+    width: 9.5em;
     text-align: left;
   }
 
@@ -518,7 +518,7 @@
 <main id="top">
   <section class="hero wrap">
     <p class="eyebrow">
-      <span><strong>v1.6.6</strong></span>
+      <span><strong>v1.6.7</strong></span>
       <span>Windows x64</span>
       <span>VST3 + CLAP</span>
     </p>
@@ -532,7 +532,7 @@
       CLAP build adds per-voice polyphonic modulation to explore possibilities beyond the internal modulation matrix.
     </p>
     <div class="actions">
-      <a class="btn btn-primary" href="https://github.com/studioBischof/KLANG/releases/download/v1.6.6/KLANG-1.6.6-win64.zip">Download v1.6.6</a>
+      <a class="btn btn-primary" href="https://github.com/studioBischof/KLANG/releases/download/v1.6.7/KLANG-1.6.7-win64.zip">Download v1.6.7</a>
       <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">Read the manual</a>
       <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG">View source</a>
     </div>
@@ -540,11 +540,12 @@
   </section>
 
   <figure class="shot wrap">
-    <img src="screenshot-dark.png?v=0103cdd2" width="1524" height="868" role="button" tabindex="0" draggable="false" title="Click to switch between Dark and Cream theme" alt="KLANG synthesizer interface in the Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
+    <img src="screenshot-dark.png?v=0103cdd2" width="1524" height="868" role="button" tabindex="0" draggable="false" title="Click to switch between Dark, Mid-Dark and Cream theme" alt="KLANG synthesizer interface in the Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
     <figcaption>
-      <span class="shot-caption-text">KLANG v1.6.6 - <span id="shot-theme-name" class="shot-theme-name">Dark theme</span></span>
+      <span class="shot-caption-text">KLANG v1.6.7 - <span id="shot-theme-name" class="shot-theme-name">Dark theme</span></span>
       <span class="theme-switch" role="group" aria-label="Screenshot theme">
         <button type="button" class="theme-switch-btn is-active" data-theme="dark" aria-pressed="true">Dark</button>
+        <button type="button" class="theme-switch-btn" data-theme="midDark" aria-pressed="false">Mid-Dark</button>
         <button type="button" class="theme-switch-btn" data-theme="paper" aria-pressed="false">Cream</button>
       </span>
     </figcaption>
@@ -552,7 +553,7 @@
 
   <section class="wrap" id="features">
     <h2>Features</h2>
-    <p class="section-intro">Everything in one panel: oscillators, filters, modulation and master effects, with a two-column preset browser and the Dark and Cream themes.</p>
+    <p class="section-intro">Everything in one panel: oscillators, filters, modulation and master effects, with a two-column preset browser and the Dark, Mid-Dark and Cream themes.</p>
     <div class="features">
       <article class="card">
         <span class="num">01 / OSCILLATORS</span>
@@ -581,20 +582,20 @@
       </article>
       <article class="card">
         <span class="num">06 / THEMES</span>
-        <h3>Dark &amp; Cream themes</h3>
-        <p>Two themes inspired by classic Japanese hi-fi aesthetics. Switch between Dark and Cream right in the screenshot above, or via the theme toggle in the plugin settings.</p>
+        <h3>Dark, Mid-Dark &amp; Cream themes</h3>
+        <p>Three themes inspired by classic Japanese hi-fi aesthetics: Dark, Mid-Dark (a mid-dark slate between them) and Cream. Switch between them right in the screenshot above, or via the theme toggle in the plugin settings, and tweak palette colours live through <code>Documents/KLANG/ui/theme-palettes.json</code> without rebuilding.</p>
       </article>
     </div>
   </section>
 
   <section class="wrap" id="download">
     <h2>Download &amp; install</h2>
-    <p class="section-intro">KLANG 1.6.6 ships the VST3 bundle, the CLAP bundle and the manual in one Windows x64 archive.</p>
+    <p class="section-intro">KLANG 1.6.7 ships the VST3 bundle, the CLAP bundle and the manual in one Windows x64 archive.</p>
     <div class="install">
       <ol class="steps">
         <li>
           <strong>Download the archive</strong>
-          Grab <a href="https://github.com/studioBischof/KLANG/releases/download/v1.6.6/KLANG-1.6.6-win64.zip">KLANG-1.6.6-win64.zip</a> from the latest release.
+          Grab <a href="https://github.com/studioBischof/KLANG/releases/download/v1.6.7/KLANG-1.6.7-win64.zip">KLANG-1.6.7-win64.zip</a> from the latest release.
         </li>
         <li>
           <strong>Install the plugin bundles</strong>
@@ -607,12 +608,12 @@
       </ol>
       <table class="specs" aria-label="Release details">
         <tbody>
-          <tr><th>Version</th><td>1.6.6</td></tr>
+          <tr><th>Version</th><td>1.6.7</td></tr>
           <tr><th>Formats</th><td>VST3, CLAP</td></tr>
           <tr><th>Platform</th><td>Windows x64</td></tr>
           <tr><th>Presets</th><td>Factory bank included</td></tr>
           <tr><th>License</th><td><a href="https://github.com/studioBischof/KLANG/blob/main/LICENSE">AGPL-3.0</a></td></tr>
-          <tr><th>Download size</th><td>8.2 MB</td></tr>
+          <tr><th>Download size</th><td>8.9 MB</td></tr>
         </tbody>
       </table>
     </div>
@@ -623,7 +624,7 @@
     <p class="section-intro">Manual, changelog and README are all in the repository.</p>
     <div class="doc-links">
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">KLANG Manual<span>All oscillator models, filters, FX chain and panel reference</span></a>
-      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.6.6</span></a>
+      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.6.7</span></a>
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/README.md">README<span>Build instructions, architecture and feature overview</span></a>
     </div>
   </section>
@@ -652,6 +653,11 @@
       label: 'Dark theme',
       alt: 'KLANG synthesizer interface in the Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
     },
+    midDark: {
+      src: 'screenshot-middark.png?v=2907fc14',
+      label: 'Mid-Dark theme',
+      alt: 'KLANG synthesizer interface in the Mid-Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
+    },
     paper: {
       src: 'screenshot-light.png?v=fb9c74c0',
       label: 'Cream theme',
@@ -679,13 +685,19 @@
     button.addEventListener('click', () => selectTheme(button.dataset.theme));
   });
 
+  const cycleThemes = {
+    dark: 'midDark',
+    midDark: 'paper',
+    paper: 'dark'
+  };
+  const nextTheme = () => cycleThemes[currentTheme] || 'dark';
   img.addEventListener('click', () => {
-    selectTheme(currentTheme === 'dark' ? 'paper' : 'dark');
+    selectTheme(nextTheme());
   });
   img.addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      selectTheme(currentTheme === 'dark' ? 'paper' : 'dark');
+      selectTheme(nextTheme());
     }
   });
 })();

@@ -1415,7 +1415,7 @@ if (editorUsesNewTheme()) {
             clip.addRoundedRectangle(r, klangtheme::geometry::radiusControl);
             g.reduceClipRegion(clip);
 
-            g.setColour(klangtheme::segmented::inactiveFill);
+            g.setColour(klangtheme::buttonFill());
             g.fillRect(r);
 
             const float cellW = r.getWidth() * 0.5f;
@@ -1428,7 +1428,7 @@ if (editorUsesNewTheme()) {
 
                 if (active)
                 {
-                    g.setColour(klangtheme::segmented::activeFill);
+                    g.setColour(klangtheme::buttonActiveFill());
                     g.fillRect(cell);
                     g.setColour(klangtheme::segmented::activeBorder);
                     g.drawRect(cell.reduced(0.5f), klangtheme::geometry::strokeHairline);
@@ -2118,10 +2118,9 @@ if (editorUsesNewTheme()) {
                                    roundBL, roundBR);
 
             g.setColour((down || flashing)
-                            ? klangtheme::color::surface::controlWell
-                                  .withMultipliedBrightness(1.02f)
-                            : (active ? klangtheme::segmented::activeFill
-                                      : klangtheme::segmented::inactiveFill));
+                            ? klangtheme::buttonPressedFill()
+                            : (active ? klangtheme::buttonActiveFill()
+                                      : klangtheme::buttonFill()));
             g.fillPath(bg);
 
             if (active && !down && !flashing)
@@ -2154,7 +2153,7 @@ if (editorUsesNewTheme()) {
                          juce::PathStrokeType(klangtheme::geometry::strokeHairline));
 
             g.setColour(flashing
-                            ? klangtheme::color::bg::saturnBlack
+                            ? klangtheme::buttonFlashText()
                             : (active ? klangtheme::segmented::activeText
                                       : klangtheme::segmented::inactiveText));
             g.drawFittedText(getButtonText(), r.reduced(1, 0),
@@ -2166,12 +2165,11 @@ if (editorUsesNewTheme()) {
         {
             const auto rf = r.toFloat();
             const auto fillColour = flashing
-                ? klangtheme::color::text::primaryWhite
+                ? klangtheme::buttonFlashFill()
                 : (down
-                       ? klangtheme::color::surface::controlWell
-                             .withMultipliedBrightness(1.02f)
-                       : (on ? klangtheme::segmented::activeFill
-                             : klangtheme::segmented::inactiveFill));
+                       ? klangtheme::buttonPressedFill()
+                       : (on ? klangtheme::buttonActiveFill()
+                             : klangtheme::buttonFill()));
             const auto borderColour = flashing
                 ? klangtheme::color::text::primaryWhite
                 : (on ? klangtheme::segmented::activeBorder
@@ -2202,7 +2200,7 @@ if (editorUsesNewTheme()) {
             }
 
             g.setColour(flashing
-                            ? klangtheme::color::bg::saturnBlack
+                            ? klangtheme::buttonFlashText()
                             : (on ? klangtheme::segmented::activeText
                                   : klangtheme::segmented::inactiveText));
             g.drawFittedText(getButtonText(), r,
@@ -2513,9 +2511,8 @@ if (editorUsesNewTheme()) {
         const bool hot = highlighted || down || flash;
 
         const auto fillColour =
-            (down || flash)
-                ? klangtheme::color::surface::controlWell.withMultipliedBrightness(1.02f)
-                : klangtheme::color::surface::controlWell;
+            (down || flash) ? klangtheme::buttonPressedFill()
+                            : klangtheme::buttonFill();
 
         g.setColour(fillColour);
         g.fillRoundedRectangle(r, klangtheme::geometry::radiusControl);
@@ -2670,6 +2667,7 @@ struct GuiSettingsTexts
     juce::String valueLabels { "VALUE LABELS" };
     juce::String hint        { "Values still appear while holding shift or the right mouse button." };
     juce::String paper       { "Cream" };
+    juce::String midDark     { "Mid-Dark" };
     juce::String video       { "Video" };
     juce::String dark        { "Dark" };
     juce::String monitor     { "CRT MONITOR (GPU)" };
@@ -2704,7 +2702,7 @@ struct GuiSettingsTexts
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 23;
+inline constexpr int guiSettingsSchemaVersion = 24;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -2715,6 +2713,7 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("valueLabels", t.valueLabels);
     root->setProperty("hint", t.hint);
     root->setProperty("paper", t.paper);
+    root->setProperty("midDark", t.midDark);
     root->setProperty("video", t.video);
     root->setProperty("dark", t.dark);
     root->setProperty("monitor", t.monitor);
@@ -2787,6 +2786,7 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("valueLabels", texts.valueLabels);
         take("hint", texts.hint);
         take("paper", texts.paper);
+        take("midDark", texts.midDark);
         take("video", texts.video);
         take("dark", texts.dark);
         take("monitor", texts.monitor);
@@ -2868,10 +2868,9 @@ if (editorUsesNewTheme()) {
 
             const bool pressed = isEnabled() && down;
             g.setColour(pressed
-                            ? klangtheme::color::surface::controlWell
-                                  .withMultipliedBrightness(1.02f)
-                            : (on ? klangtheme::segmented::activeFill
-                                  : klangtheme::segmented::inactiveFill));
+                            ? klangtheme::buttonPressedFill()
+                            : (on ? klangtheme::buttonActiveFill()
+                                  : klangtheme::buttonFill()));
             g.fillPath(bg);
 
             if (on && !pressed)
@@ -2913,9 +2912,9 @@ if (editorUsesNewTheme()) {
         const auto rf = r.toFloat();
         const auto fillColour =
             (isEnabled() && down)
-                ? klangtheme::color::surface::controlWell.withMultipliedBrightness(1.02f)
-                : (on ? klangtheme::segmented::activeFill
-                      : klangtheme::segmented::inactiveFill);
+                ? klangtheme::buttonPressedFill()
+                : (on ? klangtheme::buttonActiveFill()
+                      : klangtheme::buttonFill());
         const auto borderColour = on ? klangtheme::segmented::activeBorder
                                      : klangtheme::segmented::inactiveBorder;
 
@@ -3011,8 +3010,8 @@ public:
 if (editorUsesNewTheme()) {
         const auto rf = r.toFloat();
         const auto fill = down
-            ? klangtheme::color::surface::controlWell.withMultipliedBrightness(1.02f)
-            : klangtheme::color::surface::controlWell;
+            ? klangtheme::buttonPressedFill()
+            : klangtheme::buttonFill();
         g.setColour(fill);
         g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
         g.setColour(klangtheme::color::border::hairline);
@@ -3887,18 +3886,21 @@ if (editorUsesNewTheme()) {
             panel.addAndMakeVisible(button);
         };
 
-        // Order: Dark (default), Paper. The experimental video theme stays
-        // last when compiled in.
+        // Display order: Dark (default), Mid-Dark, Cream. The experimental
+        // video theme stays last when compiled in.
         setup(darkButton, texts.dark);
+        setup(midDarkButton, texts.midDark);
         setup(paperButton, texts.paper);
 #if KLANG_VIDEO_THEME
         setup(videoButton, texts.video);
-        darkButton.setV05SegmentGroup(0, 3, false);
-        paperButton.setV05SegmentGroup(1, 3, false);
-        videoButton.setV05SegmentGroup(2, 3, false);
+        darkButton.setV05SegmentGroup(0, 4, false);
+        midDarkButton.setV05SegmentGroup(1, 4, false);
+        paperButton.setV05SegmentGroup(2, 4, false);
+        videoButton.setV05SegmentGroup(3, 4, false);
 #else
-        darkButton.setV05SegmentGroup(0, 2, false);
-        paperButton.setV05SegmentGroup(1, 2, false);
+        darkButton.setV05SegmentGroup(0, 3, false);
+        midDarkButton.setV05SegmentGroup(1, 3, false);
+        paperButton.setV05SegmentGroup(2, 3, false);
 #endif
         setup(hideButton, texts.hidden);
         setup(dragButton, texts.dragging);
@@ -4015,6 +4017,11 @@ if (editorUsesNewTheme()) {
             if (onThemeSelected) onThemeSelected(polytheme::themeDark);
         };
         monitorToggle.onClick = [this] { notifyMonitor(); };
+        midDarkButton.onClick = [this]
+        {
+            hideHighlightPicker();
+            if (onThemeSelected) onThemeSelected(polytheme::themeMidDark);
+        };
         paperButton.onClick = [this]
         {
             hideHighlightPicker();
@@ -4228,6 +4235,8 @@ if (editorUsesNewTheme()) {
     {
         darkButton.setToggleState(themeIndex == polytheme::themeDark,
                                   juce::dontSendNotification);
+        midDarkButton.setToggleState(themeIndex == polytheme::themeMidDark,
+                                  juce::dontSendNotification);
         paperButton.setToggleState(themeIndex == polytheme::themePaper,
                                    juce::dontSendNotification);
 #if KLANG_VIDEO_THEME
@@ -4343,13 +4352,15 @@ if (editorUsesNewTheme()) {
                 juce::GlyphArrangement::getStringWidth(buttonFont, text));
         };
         int themeLabelW = juce::jmax(textWidth(darkButton.getButtonText()),
-                                     textWidth(paperButton.getButtonText()));
+                                     textWidth(midDarkButton.getButtonText()));
+        themeLabelW = juce::jmax(themeLabelW,
+                                 textWidth(paperButton.getButtonText()));
 #if KLANG_VIDEO_THEME
         themeLabelW = juce::jmax(themeLabelW,
                                  textWidth(videoButton.getButtonText()));
-        const int themeCells = 3;
+        const int themeCells = 4;
 #else
-        const int themeCells = 2;
+        const int themeCells = 3;
 #endif
         const int themeWidth = juce::jmin(
             juce::jmax(themeLabelW + 40, 104),
@@ -4359,6 +4370,7 @@ if (editorUsesNewTheme()) {
             button.setBounds(themeRow.removeFromLeft(themeWidth));
         };
         placeTheme(darkButton);
+        placeTheme(midDarkButton);
         placeTheme(paperButton);
 #if KLANG_VIDEO_THEME
         placeTheme(videoButton);
@@ -4817,6 +4829,7 @@ private:
     PolyOverlayPanel panel;
     GuiSettingsButton monitorToggle;
     GuiSettingsButton darkButton;
+    GuiSettingsButton midDarkButton;
     GuiSettingsButton paperButton;
 #if KLANG_VIDEO_THEME
     GuiSettingsButton videoButton;

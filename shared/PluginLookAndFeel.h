@@ -21,7 +21,8 @@ inline bool themeUsesNewLook(int themeIndex)
 {
 #if KLANG_NEW_THEME
     return themeIndex == polytheme::themeDark
-        || themeIndex == polytheme::themePaper;
+        || themeIndex == polytheme::themePaper
+        || themeIndex == polytheme::themeMidDark;
 #else
     juce::ignoreUnused(themeIndex);
     return false;
@@ -85,8 +86,8 @@ inline void refreshEditorLookAndFeel(juce::Component& component)
 inline void applyEditorPalette(int themeIndex)
 {
     editorNewLookActive() = themeUsesNewLook(themeIndex);
-    const bool paperTheme = themeIndex == polytheme::themePaper;
-    klangtheme::resetColours(paperTheme);
+    klangtheme::resetColours(themeIndex);
+    klangtheme::applyPaletteOverrides(themeIndex);
 
 #if KLANG_NEW_THEME
     if (themeUsesNewLook(themeIndex))
@@ -104,6 +105,7 @@ inline void applyEditorPalette(int themeIndex)
         color::surface::panel       = style(color::surface::panel);
         color::surface::controlWell = style(color::surface::controlWell);
         color::surface::controlCap  = style(color::surface::controlCap);
+        color::surface::overlay     = style(color::surface::overlay);
 
         color::border::hairline  = style(color::border::hairline);
         color::border::capEdge   = style(color::border::capEdge);
@@ -134,7 +136,8 @@ inline void applyEditorPalette(int themeIndex)
         polytheme::text        = color::text::primaryWhite;
         polytheme::dimText     = color::text::labelGray;
         polytheme::outline     = color::border::hairline;
-        polytheme::menuSurface = color::surface::panel;
+        // Popup/dropdown lists use the open overlay sheet surface.
+        polytheme::menuSurface = overlayFill();
         // HIGHLIGHT colour / Follow Text Styling drives the caption accent.
         polytheme::accent = polytheme::highlightFollowTextStyle
                                 ? style(polytheme::highlightColor)

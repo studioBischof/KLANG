@@ -17,6 +17,10 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
+#include <map>
+#include <string>
+
 #include "DesignTokens.h"
 
 namespace klangtheme
@@ -40,6 +44,8 @@ inline const juce::Colour topbar      { 0xff15171a };
 inline const juce::Colour panel       { 0xff17191c };
 inline const juce::Colour controlWell { 0xff111215 };
 inline const juce::Colour controlCap  { 0xff22252a };
+// Open dropdown/overlay sheet: one tick above the panel surface.
+inline const juce::Colour overlay     { 0xff1a1e21 };
 }
 namespace border
 {
@@ -92,6 +98,7 @@ inline const juce::Colour topbar       { 0xffEAE7E1 };
 inline const juce::Colour panel        { 0xffEFECE6 };
 inline const juce::Colour controlWell  { 0xffD8D4CC };
 inline const juce::Colour controlCap   { 0xffF6F4EF };
+inline const juce::Colour overlay      { 0xffF6F4EF };
 inline const juce::Colour hairline     { 0xffCFCAC0 };
 inline const juce::Colour capEdge      { 0xffC2BDB3 };
 inline const juce::Colour bevelTop     { 0x80FFFFFF };
@@ -120,6 +127,53 @@ inline const juce::Colour segActiveText     { 0xff6D6962 };
 namespace list { inline const juce::Colour rowHighlight { 0xffD8D4CC }; }
 } // namespace paper
 
+// "Mid-Dark" (between Dark and Cream) factory palette.
+namespace midDark
+{
+inline const juce::Colour bg              { 0xff23272e };
+inline const juce::Colour topbar          { 0xff272b33 };
+inline const juce::Colour panel           { 0xff2d323b };
+inline const juce::Colour controlWell     { 0xff20242b };
+inline const juce::Colour controlCap      { 0xff383e48 };
+inline const juce::Colour overlay         { 0xff313640 };
+inline const juce::Colour hairline        { 0xff434a56 };
+inline const juce::Colour capEdge         { 0xff434a56 };
+inline const juce::Colour bevelTop        { 0x734e5768 };
+inline const juce::Colour wellInner       { 0xff16191e };
+inline const juce::Colour dashed          { 0xff525b6c };
+inline const juce::Colour primaryWhite    { 0xffd8dde6 };
+inline const juce::Colour labelGray       { 0xff9aa3b2 };
+inline const juce::Colour mutedGray       { 0xff748091 };
+inline const juce::Colour activeText      { 0xfff0f3f8 };
+inline const juce::Colour knobPointerDim  { 0xff748091 };
+inline const juce::Colour tickScale       { 0xff606a7b };
+inline const juce::Colour accentRed       { 0xffd93b3b };
+inline const juce::Colour accentRedMuted  { 0x40d93b3b };
+inline const juce::Colour scopeBg         { 0xff16191e };
+inline const juce::Colour scopeGrid       { 0xff2e343f };
+inline const juce::Colour scopeTrace      { 0xfff0f3f8 };
+inline const juce::Colour indicatorInk    { 0xfff0f3f8 };
+inline const juce::Colour contactShadow   { 0x59000000 };
+inline const juce::Colour segBed            { 0xff20242b };
+inline const juce::Colour segInactiveFill   { 0xff20242b };
+inline const juce::Colour segInactiveBorder { 0xff434a56 };
+inline const juce::Colour segInactiveText   { 0xff9aa3b2 };
+inline const juce::Colour segActiveFill     { 0xff4a5260 };
+inline const juce::Colour segActiveBorder   { 0xff667082 };
+inline const juce::Colour segActiveText     { 0xfff0f3f8 };
+namespace list { inline const juce::Colour rowHighlight { 0xff4a5260 }; }
+} // namespace midDark
+
+// True while the active V05 base is Paper/Cream or Mid-Dark; set by
+// resetColours(). Dropdown list surfaces branch on this (Dark and Mid-Dark
+// use recessed wells, Cream the panel-like sheet).
+inline bool creamBase = false;
+inline bool midDarkBase = false;
+
+// Colour slots match the selectable theme slots (Dark 0, Cream 1, Mid-Dark 2).
+inline constexpr int paperBaseSlot = 1;
+inline constexpr int midDarkBaseSlot = 2;
+
 namespace color
 {
 
@@ -134,6 +188,7 @@ inline juce::Colour topbar      = base::surface::topbar; // header bar
 inline juce::Colour panel       = base::surface::panel; // primary module cards
 inline juce::Colour controlWell = base::surface::controlWell; // recessed fields, dropdowns, segmented bed
 inline juce::Colour controlCap  = base::surface::controlCap; // matte button / fader / knob cap
+inline juce::Colour overlay     = base::surface::overlay;    // open dropdown / overlay sheet
 }
 
 // color.border.* - edges and strokes.
@@ -310,21 +365,254 @@ inline juce::Colour activeBorder   = base::segmented::activeBorder;
 inline juce::Colour activeText     = base::segmented::activeText;
 }
 
-// List rows in dropdowns (darker in Cream, lighter in Dark).
+// List rows in dropdowns (darker in Cream, lighter in Dark/Mid-Dark).
 namespace list { inline juce::Colour rowHighlight = base::list::rowHighlight; }
 
-// Restores the factory colour slots (V05 Dark, or Cream when paper is
-// true). Called before the user styling from the Settings theme controls
-// (TEXT + LINES + FILLS / BACKGROUND) is applied.
-inline void resetColours(bool paperTheme = false)
+// Optional runtime palette overrides per theme slot (0 Dark, 1 Cream,
+// 2 Mid-Dark), loaded from Documents/KLANG/ui/theme-palettes.json so palette
+// colour tweaks do not require a rebuild. Unknown/missing keys keep the
+// factory values.
+using PaletteOverrideMap = std::map<std::string, juce::Colour>;
+
+inline std::array<PaletteOverrideMap, 4>& paletteOverrides()
 {
-    if (paperTheme)
+    static std::array<PaletteOverrideMap, 4> overrides;
+    return overrides;
+}
+
+inline void applyPaletteOverrides(int themeSlot)
+{
+    if (themeSlot < 0 || themeSlot >= (int) paletteOverrides().size())
+        return;
+
+    const auto& map = paletteOverrides()[(size_t) themeSlot];
+
+    if (map.empty())
+        return;
+
+    const auto set = [&map](const char* key, juce::Colour& target)
+    {
+        const auto it = map.find(key);
+
+        if (it != map.end())
+            target = it->second;
+    };
+
+    set("bg", color::bg::saturnBlack);
+    set("topbar", color::surface::topbar);
+    set("panel", color::surface::panel);
+    set("controlWell", color::surface::controlWell);
+    set("controlCap", color::surface::controlCap);
+    set("overlay", color::surface::overlay);
+    set("hairline", color::border::hairline);
+    set("capEdge", color::border::capEdge);
+    set("bevelTop", color::border::bevelTop);
+    set("wellInner", color::border::wellInner);
+    set("dashed", color::border::dashed);
+    set("textPrimary", color::text::primaryWhite);
+    set("textLabel", color::text::labelGray);
+    set("textMuted", color::text::mutedGray);
+    set("knobPointerDim", color::text::knobPointerDim);
+    set("tickScale", color::tick::scale);
+    set("accentRed", color::accent::red);
+    set("accentRedMuted", color::accent::redMuted);
+    set("indicatorInk", color::indicator::ink);
+    set("scopeBg", color::scope::bg);
+    set("scopeGrid", color::scope::gridZero);
+    set("scopeTrace", color::scope::trace);
+    set("contactShadow", fader::contactShadow);
+    set("segBed", segmented::bed);
+    set("segInactiveFill", segmented::inactiveFill);
+    set("segInactiveBorder", segmented::inactiveBorder);
+    set("segInactiveText", segmented::inactiveText);
+    set("segActiveFill", segmented::activeFill);
+    set("segActiveBorder", segmented::activeBorder);
+    set("segActiveText", segmented::activeText);
+    set("rowHighlight", list::rowHighlight);
+}
+
+// True on light V05 surfaces (Cream/Paper, or light preview variants).
+inline bool lightSurface()
+{
+    return creamBase
+           || color::surface::panel.getPerceivedBrightness() > 0.5f;
+}
+
+// Open dropdown/overlay sheet styling. Cream floats a light sheet above the
+// panel with a broad soft shadow and a 1 px ink contour; Dark lifts its sheet
+// a tick above panelSurface with a fine hairline and a deep, tight contact
+// shadow.
+namespace dropdown
+{
+    inline constexpr float creamShadowOffsetX = 4.0f;
+    inline constexpr float creamShadowOffsetY = 10.0f;
+    inline constexpr float creamShadowRadius    = 14.0f;
+    inline constexpr float creamShadowAlpha     = 0.17f;
+    inline constexpr float creamOutlineAlpha    = 0.40f;
+    inline constexpr float darkShadowOffsetX    = 2.0f;
+    inline constexpr float darkShadowOffsetY    = 4.0f;
+    inline constexpr float darkShadowRadius     = 7.0f;
+    inline constexpr float darkShadowAlpha      = 0.72f;
+    inline constexpr float midDarkShadowOffsetX = 3.0f;
+    inline constexpr float midDarkShadowOffsetY = 6.0f;
+    inline constexpr float midDarkShadowRadius  = 10.0f;
+    inline constexpr float midDarkShadowAlpha   = 0.45f;
+    inline constexpr float longMenuScrimAlpha   = 0.09f;
+    inline constexpr int   longMenuHeight       = 320;
+}
+
+// Closed dropdown control surface: Dark keeps the recessed well, Cream the
+// light control cap (#F6F4EF).
+inline juce::Colour dropdownFill()
+{
+    return lightSurface() ? color::surface::controlCap
+                          : color::surface::controlWell;
+}
+
+// Open dropdown list / popup / tooltip surface: Cream sheet (#F6F4EF, ~3 %
+// lighter than the panel), Dark overlay (#1A1E21, a tick above panelSurface).
+inline juce::Colour overlayFill()
+{
+    return lightSurface() ? color::surface::controlCap
+                          : color::surface::overlay;
+}
+
+// 1 px contour of an overlay sheet: light ink wash in Cream, a fine edge in
+// Dark.
+inline juce::Colour overlayOutline()
+{
+    return lightSurface()
+               ? color::text::primaryWhite.withAlpha(dropdown::creamOutlineAlpha)
+               : color::border::dashed;
+}
+
+inline juce::Colour overlayShadowColour()
+{
+    if (lightSurface())
+        return juce::Colours::black.withAlpha(dropdown::creamShadowAlpha);
+
+    if (midDarkBase)
+        return juce::Colours::black.withAlpha(dropdown::midDarkShadowAlpha);
+
+    return juce::Colours::black.withAlpha(dropdown::darkShadowAlpha);
+}
+
+inline float overlayShadowRadius()
+{
+    if (lightSurface())
+        return dropdown::creamShadowRadius;
+
+    return midDarkBase ? dropdown::midDarkShadowRadius
+                       : dropdown::darkShadowRadius;
+}
+
+inline float overlayShadowOffsetX()
+{
+    if (lightSurface())
+        return dropdown::creamShadowOffsetX;
+
+    return midDarkBase ? dropdown::midDarkShadowOffsetX
+                       : dropdown::darkShadowOffsetX;
+}
+
+inline float overlayShadowOffsetY()
+{
+    if (lightSurface())
+        return dropdown::creamShadowOffsetY;
+
+    return midDarkBase ? dropdown::midDarkShadowOffsetY
+                       : dropdown::darkShadowOffsetY;
+}
+
+// Scrollbar track on an overlay list: must contrast with overlayFill().
+inline juce::Colour overlayScrollTrack()
+{
+    return lightSurface() ? color::surface::controlWell
+                          : color::border::hairline;
+}
+
+// Button faces: inactive/idle = recessed fill (dark well in Dark, #D8D4CC in
+// Cream), active = lighter fill (#2A2E35 in Dark, #F6F4EF in Cream). Pressed
+// feedback brightens the well slightly, as before.
+inline juce::Colour buttonFill()
+{
+    return segmented::inactiveFill;
+}
+
+inline juce::Colour buttonActiveFill()
+{
+    return segmented::activeFill;
+}
+
+inline juce::Colour buttonPressedFill()
+{
+    return color::surface::controlWell.withMultipliedBrightness(1.02f);
+}
+
+// Momentary click flash (inverse feedback) fill and ink.
+inline juce::Colour buttonFlashFill()
+{
+    return color::text::primaryWhite;
+}
+
+inline juce::Colour buttonFlashText()
+{
+    return color::bg::saturnBlack;
+}
+
+// Restores the factory colour slots for a V05 theme slot (Dark 0, Cream 1,
+// Mid-Dark 2; other slots use the Dark base). Called before the user styling
+// from the Settings theme controls (TEXT + LINES + FILLS / BACKGROUND) is
+// applied.
+inline void resetColours(int themeSlot = 0)
+{
+    creamBase = themeSlot == paperBaseSlot;
+    midDarkBase = themeSlot == midDarkBaseSlot;
+
+    if (midDarkBase)
+    {
+        color::bg::saturnBlack = midDark::bg;
+        color::surface::topbar = midDark::topbar;
+        color::surface::panel = midDark::panel;
+        color::surface::controlWell = midDark::controlWell;
+        color::surface::controlCap = midDark::controlCap;
+        color::surface::overlay = midDark::overlay;
+        color::border::hairline = midDark::hairline;
+        color::border::capEdge = midDark::capEdge;
+        color::border::bevelTop = midDark::bevelTop;
+        color::border::wellInner = midDark::wellInner;
+        color::border::dashed = midDark::dashed;
+        color::text::primaryWhite = midDark::primaryWhite;
+        color::text::labelGray = midDark::labelGray;
+        color::text::mutedGray = midDark::mutedGray;
+        color::text::knobPointerDim = midDark::knobPointerDim;
+        color::tick::scale = midDark::tickScale;
+        color::accent::red = midDark::accentRed;
+        color::accent::redMuted = midDark::accentRedMuted;
+        color::indicator::ink = midDark::indicatorInk;
+        color::scope::bg = midDark::scopeBg;
+        color::scope::gridZero = midDark::scopeGrid;
+        color::scope::trace = midDark::scopeTrace;
+        fader::contactShadow = midDark::contactShadow;
+        segmented::bed = midDark::segBed;
+        segmented::inactiveFill = midDark::segInactiveFill;
+        segmented::inactiveBorder = midDark::segInactiveBorder;
+        segmented::inactiveText = midDark::segInactiveText;
+        segmented::activeFill = midDark::segActiveFill;
+        segmented::activeBorder = midDark::segActiveBorder;
+        segmented::activeText = midDark::segActiveText;
+        list::rowHighlight = midDark::list::rowHighlight;
+        return;
+    }
+
+    if (creamBase)
     {
         color::bg::saturnBlack = paper::bg;
         color::surface::topbar = paper::topbar;
         color::surface::panel = paper::panel;
         color::surface::controlWell = paper::controlWell;
         color::surface::controlCap = paper::controlCap;
+        color::surface::overlay = paper::overlay;
         color::border::hairline = paper::hairline;
         color::border::capEdge = paper::capEdge;
         color::border::bevelTop = paper::bevelTop;
@@ -358,6 +646,7 @@ inline void resetColours(bool paperTheme = false)
     color::surface::panel = base::surface::panel;
     color::surface::controlWell = base::surface::controlWell;
     color::surface::controlCap = base::surface::controlCap;
+    color::surface::overlay = base::surface::overlay;
     color::border::hairline = base::border::hairline;
     color::border::capEdge = base::border::capEdge;
     color::border::bevelTop = base::border::bevelTop;

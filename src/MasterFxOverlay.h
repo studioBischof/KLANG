@@ -59,10 +59,9 @@ public:
 
 if (editorUsesNewTheme()) {
         const auto rf = r.toFloat();
-        g.setColour(down ? klangtheme::color::surface::controlWell
-                               .withMultipliedBrightness(1.02f)
-                         : (on ? klangtheme::segmented::activeFill
-                               : klangtheme::segmented::inactiveFill));
+        g.setColour(down ? klangtheme::buttonPressedFill()
+                         : (on ? klangtheme::buttonActiveFill()
+                               : klangtheme::buttonFill()));
         g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
         g.setColour(on ? klangtheme::segmented::activeBorder
                        : klangtheme::segmented::inactiveBorder);

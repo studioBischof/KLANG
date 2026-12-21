@@ -27,6 +27,7 @@ juce::String themeSlotName(int index)
     {
     case polytheme::themeDark:     return "Dark";
     case polytheme::themePaper:    return "Cream";
+    case polytheme::themeMidDark:  return "Mid-Dark";
     case polytheme::themeVideo:    return "Video";
     default:                       return "Dark";
     }
@@ -204,11 +205,28 @@ void removePerThemeStyleProperties(juce::ValueTree& state)
 // Resolves the per-theme background colour. New files store the colour as an
 // RGB hex string; older files only carry the brightness/saturation/tint keys,
 // which are converted once with the previous HSB formula.
-juce::Colour resolveBackdropColour(const juce::ValueTree& state, int themeIndex)
+juce::Colour resolveBackdropColour(const juce::ValueTree& state, int themeIndex,
+                                   bool usePaletteOverride = true)
 {
     const auto suffix = juce::String(themeIndex);
     const auto defaults = polytheme::themeStyleDefaults(themeIndex);
-    const auto fallback = polytheme::themeDefaultBackdropColour(themeIndex);
+    const auto compiledFallback = polytheme::themeDefaultBackdropColour(themeIndex);
+    auto fallback = compiledFallback;
+    bool hasPaletteOverride = false;
+
+    if (usePaletteOverride && themeIndex >= 0
+        && themeIndex < (int) klangtheme::paletteOverrides().size())
+    {
+        const auto& map = klangtheme::paletteOverrides()[(size_t) themeIndex];
+        const auto it = map.find("bg");
+
+        if (it != map.end())
+        {
+            fallback = it->second;
+            hasPaletteOverride = true;
+        }
+    }
+
     const auto get = [&state, &suffix](const char* name)
     {
         return state.getProperty(juce::String(name) + suffix);
@@ -217,7 +235,17 @@ juce::Colour resolveBackdropColour(const juce::ValueTree& state, int themeIndex)
     const auto stored = get("backdropColor");
 
     if (! stored.isVoid())
-        return polytheme::colourFromHexString(stored.toString(), fallback);
+    {
+        const auto storedColour =
+            polytheme::colourFromHexString(stored.toString(), compiledFallback);
+
+        // A palette-file background wins over the unchanged factory default;
+        // a background the user moved with the BACKGROUND controls stays.
+        if (hasPaletteOverride && storedColour == compiledFallback)
+            return fallback;
+
+        return storedColour;
+    }
 
     const auto legacyPercent = get("backdropBrightness");
     const auto legacyTint = get("backdropTint");
@@ -238,7 +266,9 @@ juce::Colour resolveBackdropColour(const juce::ValueTree& state, int themeIndex)
     if (! legacySaturation.isVoid())
         saturation = (double) legacySaturation;
 
-    auto colour = polytheme::paletteFor(themeIndex).background;
+    auto colour = hasPaletteOverride
+                      ? fallback
+                      : polytheme::paletteFor(themeIndex).background;
 
     if (tint >= 0.0)
         colour = juce::Colour::fromHSV(
@@ -455,6 +485,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     // GUI style is global to the user, not part of the DAW project: load the
     // last global values before anything reads the theme or value mode.
     loadGuiState();
+    loadThemePaletteOverrides();
     loadControlTooltips();
     currentPresetDescription =
         processor.apvts.state.getProperty("description", "").toString().trim();
@@ -1929,6 +1960,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         loadControlTooltips();
         loadOpenSourceCredits();
         loadGuiState();
+        loadThemePaletteOverrides();
         const int guiTheme =
             (int) processor.apvts.state.getProperty("theme", currentTheme);
         setTheme(guiTheme, false);
@@ -2292,7 +2324,7 @@ juce::var MacroSixEditor::dumpInteraction() const
 
 void MacroSixEditor::toggleTheme()
 {
-    setTheme((currentTheme + 1) % polytheme::themeCount(), true);
+    setTheme(polytheme::nextThemeSlot(currentTheme), true);
 }
 
 void MacroSixEditor::setTheme(int index, bool saveToState)
@@ -6043,7 +6075,7 @@ void MacroSixEditor::loadGuiState()
             const auto oldFour = defaultsDir.getChildFile("4.xml");
 
             if (oldFour.existsAsFile())
-                oldFour.moveFileTo(defaultsDir.getChildFile("2.xml"));
+                oldFour.moveFileTo(defaultsDir.getChildFile("3.xml"));
         }
 
         return;
@@ -6203,12 +6235,83 @@ void MacroSixEditor::loadGuiState()
             }
         }
     }
+
+    if (version < 9)
+    {
+        // Schema 9 adds the Mid-Dark theme as slot 2 (between Dark 0 and
+        // Cream 1) and moves the optional Video theme from old slot 2 to slot
+        // 3. Cream keeps its slot and stays untouched; Mid-Dark starts with
+        // its factory defaults.
+        static const char* names[] = {
+            "highlightColor", "highlightFollowTextStyle", "textBrightness",
+            "textSaturation", "textTint", "backdropColor",
+            "backdropBrightness", "backdropSaturation", "backdropTint",
+            "monitorOn", "monitorCurve", "monitorScan", "monitorGlow"
+        };
+        auto& state = processor.apvts.state;
+        const bool hasVideo =
+            polytheme::themeCount() > polytheme::themeVideo;
+
+        for (const char* name : names)
+        {
+            const auto base = juce::String(name);
+            const auto oldVideo = state.getProperty(base + "2");
+
+            state.removeProperty(base + "3", nullptr);
+
+            if (hasVideo && ! oldVideo.isVoid())
+                state.setProperty(base + "3", oldVideo, nullptr);
+
+            state.removeProperty(base + "2", nullptr);
+        }
+
+        const int oldTheme = (int) state.getProperty("theme", 0);
+        int newTheme = oldTheme;
+
+        if (oldTheme == 2)
+            newTheme = hasVideo ? polytheme::themeVideo : polytheme::themeDark;
+        else if (oldTheme == 3 && ! hasVideo)
+            newTheme = polytheme::themeDark;
+
+        state.setProperty("theme", newTheme, nullptr);
+
+        auto defaultsDir = uiSectionFile("theme-defaults");
+
+        if (defaultsDir.isDirectory())
+        {
+            const auto oldVideo = defaultsDir.getChildFile("2.xml");
+
+            if (oldVideo.existsAsFile())
+            {
+                if (hasVideo)
+                {
+                    const auto dest = defaultsDir.getChildFile("3.xml");
+
+                    if (dest.existsAsFile())
+                        dest.deleteFile();
+
+                    oldVideo.moveFileTo(dest);
+                }
+                else
+                {
+                    oldVideo.deleteFile();
+                }
+            }
+            else if (! hasVideo)
+            {
+                const auto obsolete = defaultsDir.getChildFile("3.xml");
+
+                if (obsolete.existsAsFile())
+                    obsolete.deleteFile();
+            }
+        }
+    }
 }
 
 void MacroSixEditor::saveGuiState()
 {
     auto* root = new juce::DynamicObject();
-    root->setProperty("version", 8);
+    root->setProperty("version", 9);
     root->setProperty("theme", currentTheme);
     root->setProperty("numbersMode", numbersMode);
 
@@ -6249,7 +6352,7 @@ void MacroSixEditor::saveGuiState()
         root->setProperty(
             "backdropColor" + suffix,
             polytheme::colourToHexString(
-                resolveBackdropColour(processor.apvts.state, i)));
+                resolveBackdropColour(processor.apvts.state, i, false)));
 
         root->setProperty("monitorOn" + suffix,
                           (bool) processor.apvts.state.getProperty(
@@ -6269,6 +6372,218 @@ void MacroSixEditor::saveGuiState()
     auto file = guiStateFile();
     file.getParentDirectory().createDirectory();
     file.replaceWithText(juce::JSON::toString(juce::var(root), true));
+}
+
+void MacroSixEditor::loadThemePaletteOverrides()
+{
+    auto& overrides = klangtheme::paletteOverrides();
+
+    for (auto& entry : overrides)
+        entry.clear();
+
+    const auto file = uiSectionFile("theme-palettes.json");
+
+    const auto colourHex = [](juce::Colour colour)
+    {
+        auto hex = polytheme::colourToHexString(colour);
+
+        if (colour.getAlpha() < 255)
+            hex = juce::String::toHexString((int) colour.getAlpha())
+                      .paddedLeft('0', 2)
+                  + hex;
+
+        return hex.toLowerCase();
+    };
+
+    if (! file.existsAsFile())
+    {
+        // First start: write a complete, editable palette template with the
+        // current factory values. Colour tweaks only need a Rescan afterwards.
+        auto* root = new juce::DynamicObject();
+        root->setProperty("version", 1);
+        root->setProperty(
+            "note",
+            "Per-theme V05 colour slots (hex RRGGBB or AARRGGBB). "
+            "Edit, then Settings > USER FOLDER > Rescan Folder.");
+
+        auto writeTheme =
+            [&colourHex](
+                juce::DynamicObject& obj,
+                std::initializer_list<std::pair<const char*, juce::Colour>> colours)
+        {
+            for (const auto& [key, colour] : colours)
+                obj.setProperty(key, colourHex(colour));
+        };
+
+        auto* themes = new juce::DynamicObject();
+
+        auto* dark = new juce::DynamicObject();
+        writeTheme(
+            *dark,
+            { { "bg", klangtheme::base::bg::saturnBlack },
+              { "topbar", klangtheme::base::surface::topbar },
+              { "panel", klangtheme::base::surface::panel },
+              { "controlWell", klangtheme::base::surface::controlWell },
+              { "controlCap", klangtheme::base::surface::controlCap },
+              { "overlay", klangtheme::base::surface::overlay },
+              { "hairline", klangtheme::base::border::hairline },
+              { "capEdge", klangtheme::base::border::capEdge },
+              { "bevelTop", klangtheme::base::border::bevelTop },
+              { "wellInner", klangtheme::base::border::wellInner },
+              { "dashed", klangtheme::base::border::dashed },
+              { "textPrimary", klangtheme::base::text::primaryWhite },
+              { "textLabel", klangtheme::base::text::labelGray },
+              { "textMuted", klangtheme::base::text::mutedGray },
+              { "knobPointerDim", klangtheme::base::text::mutedGray },
+              { "tickScale", klangtheme::base::tick::scale },
+              { "accentRed", klangtheme::base::accent::red },
+              { "accentRedMuted", klangtheme::base::accent::redMuted },
+              { "indicatorInk", klangtheme::base::indicator::ink },
+              { "scopeBg", klangtheme::base::scope::bg },
+              { "scopeGrid", klangtheme::base::scope::gridZero },
+              { "scopeTrace", klangtheme::base::scope::trace },
+              { "contactShadow", klangtheme::base::fader::contactShadow },
+              { "segBed", klangtheme::base::segmented::bed },
+              { "segInactiveFill", klangtheme::base::segmented::inactiveFill },
+              { "segInactiveBorder", klangtheme::base::segmented::inactiveBorder },
+              { "segInactiveText", klangtheme::base::segmented::inactiveText },
+              { "segActiveFill", klangtheme::base::segmented::activeFill },
+              { "segActiveBorder", klangtheme::base::segmented::activeBorder },
+              { "segActiveText", klangtheme::base::segmented::activeText },
+              { "rowHighlight", klangtheme::base::list::rowHighlight } });
+        themes->setProperty("dark", juce::var(dark));
+
+        auto* cream = new juce::DynamicObject();
+        writeTheme(
+            *cream,
+            { { "bg", klangtheme::paper::bg },
+              { "topbar", klangtheme::paper::topbar },
+              { "panel", klangtheme::paper::panel },
+              { "controlWell", klangtheme::paper::controlWell },
+              { "controlCap", klangtheme::paper::controlCap },
+              { "overlay", klangtheme::paper::overlay },
+              { "hairline", klangtheme::paper::hairline },
+              { "capEdge", klangtheme::paper::capEdge },
+              { "bevelTop", klangtheme::paper::bevelTop },
+              { "wellInner", klangtheme::paper::wellInner },
+              { "dashed", klangtheme::paper::dashed },
+              { "textPrimary", klangtheme::paper::primaryWhite },
+              { "textLabel", klangtheme::paper::labelGray },
+              { "textMuted", klangtheme::paper::mutedGray },
+              { "knobPointerDim", klangtheme::paper::knobPointerDim },
+              { "tickScale", klangtheme::paper::tickScale },
+              { "accentRed", klangtheme::paper::accentRed },
+              { "accentRedMuted", klangtheme::paper::accentRedMuted },
+              { "indicatorInk", klangtheme::paper::indicatorInk },
+              { "scopeBg", klangtheme::paper::scopeBg },
+              { "scopeGrid", klangtheme::paper::scopeGrid },
+              { "scopeTrace", klangtheme::paper::scopeTrace },
+              { "contactShadow", klangtheme::paper::contactShadow },
+              { "segBed", klangtheme::paper::segBed },
+              { "segInactiveFill", klangtheme::paper::segInactiveFill },
+              { "segInactiveBorder", klangtheme::paper::segInactiveBorder },
+              { "segInactiveText", klangtheme::paper::segInactiveText },
+              { "segActiveFill", klangtheme::paper::segActiveFill },
+              { "segActiveBorder", klangtheme::paper::segActiveBorder },
+              { "segActiveText", klangtheme::paper::segActiveText },
+              { "rowHighlight", klangtheme::paper::list::rowHighlight } });
+        themes->setProperty("cream", juce::var(cream));
+
+        auto* midDark = new juce::DynamicObject();
+        writeTheme(
+            *midDark,
+            { { "bg", klangtheme::midDark::bg },
+              { "topbar", klangtheme::midDark::topbar },
+              { "panel", klangtheme::midDark::panel },
+              { "controlWell", klangtheme::midDark::controlWell },
+              { "controlCap", klangtheme::midDark::controlCap },
+              { "overlay", klangtheme::midDark::overlay },
+              { "hairline", klangtheme::midDark::hairline },
+              { "capEdge", klangtheme::midDark::capEdge },
+              { "bevelTop", klangtheme::midDark::bevelTop },
+              { "wellInner", klangtheme::midDark::wellInner },
+              { "dashed", klangtheme::midDark::dashed },
+              { "textPrimary", klangtheme::midDark::primaryWhite },
+              { "textLabel", klangtheme::midDark::labelGray },
+              { "textMuted", klangtheme::midDark::mutedGray },
+              { "knobPointerDim", klangtheme::midDark::knobPointerDim },
+              { "tickScale", klangtheme::midDark::tickScale },
+              { "accentRed", klangtheme::midDark::accentRed },
+              { "accentRedMuted", klangtheme::midDark::accentRedMuted },
+              { "indicatorInk", klangtheme::midDark::indicatorInk },
+              { "scopeBg", klangtheme::midDark::scopeBg },
+              { "scopeGrid", klangtheme::midDark::scopeGrid },
+              { "scopeTrace", klangtheme::midDark::scopeTrace },
+              { "contactShadow", klangtheme::midDark::contactShadow },
+              { "segBed", klangtheme::midDark::segBed },
+              { "segInactiveFill", klangtheme::midDark::segInactiveFill },
+              { "segInactiveBorder", klangtheme::midDark::segInactiveBorder },
+              { "segInactiveText", klangtheme::midDark::segInactiveText },
+              { "segActiveFill", klangtheme::midDark::segActiveFill },
+              { "segActiveBorder", klangtheme::midDark::segActiveBorder },
+              { "segActiveText", klangtheme::midDark::segActiveText },
+              { "rowHighlight", klangtheme::midDark::list::rowHighlight } });
+        themes->setProperty("midDark", juce::var(midDark));
+
+        root->setProperty("themes", juce::var(themes));
+        file.getParentDirectory().createDirectory();
+        file.replaceWithText(juce::JSON::toString(juce::var(root), false));
+        return;
+    }
+
+    const auto parsed = juce::JSON::parse(file);
+    auto* root = parsed.getDynamicObject();
+
+    if (root == nullptr)
+        return;
+
+    auto* themes = root->getProperty("themes").getDynamicObject();
+
+    if (themes == nullptr)
+        return;
+
+    const auto parseColour = [](const juce::String& raw,
+                                juce::Colour& result) -> bool
+    {
+        auto text = raw.trim().removeCharacters("#").trim();
+
+        if (text.length() != 6 && text.length() != 8)
+            return false;
+
+        for (int i = 0; i < text.length(); ++i)
+        {
+            const auto c = text[i];
+
+            if (! ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+                   || (c >= 'A' && c <= 'F')))
+                return false;
+        }
+
+        const auto value = (juce::uint32) text.getHexValue32();
+        result = text.length() == 6 ? juce::Colour(0xff000000u | value)
+                                    : juce::Colour(value);
+        return true;
+    };
+
+    const auto loadTheme = [&](const char* name, int slot)
+    {
+        auto* obj = themes->getProperty(name).getDynamicObject();
+
+        if (obj == nullptr)
+            return;
+
+        for (const auto& entry : obj->getProperties())
+        {
+            juce::Colour colour;
+
+            if (parseColour(entry.value.toString(), colour))
+                overrides[(size_t) slot][entry.name.toString().toStdString()] = colour;
+        }
+    };
+
+    loadTheme("dark", 0);
+    loadTheme("cream", 1);
+    loadTheme("midDark", 2);
 }
 
 void MacroSixEditor::showLoadThemeDialog()
@@ -6370,7 +6685,7 @@ std::unique_ptr<juce::XmlElement> MacroSixEditor::createThemeXml(int themeIndex)
     xml->setAttribute("textTint", readDouble("textTint", defaults.textTint));
     xml->setAttribute(
         "backdropColor",
-        polytheme::colourToHexString(resolveBackdropColour(state, index)));
+        polytheme::colourToHexString(resolveBackdropColour(state, index, false)));
     xml->setAttribute("monitorOn",
                       (bool) state.getProperty(
                           juce::String("monitorOn") + suffix,

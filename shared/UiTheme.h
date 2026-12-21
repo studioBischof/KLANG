@@ -419,20 +419,33 @@ inline juce::Colour setBackdropValue(juce::Colour colour, float value)
                                  colour.getAlpha());
 }
 
-// Selectable themes, in display order. The experimental video theme is an
-// optional third entry compiled in only when KLANG_VIDEO_THEME is enabled.
+// Selectable themes. Display order is Dark, Mid-Dark, Cream (optional Video
+// last, compiled in only when KLANG_VIDEO_THEME is enabled).
 inline constexpr int themeDark = 0;
 inline constexpr int themePaper = 1;
-inline constexpr int themeVideo = 2;
+inline constexpr int themeMidDark = 2;
+inline constexpr int themeVideo = 3;
 
 inline int themeCount()
 {
-    return KLANG_VIDEO_THEME ? 3 : 2;
+    return KLANG_VIDEO_THEME ? 4 : 3;
 }
 
 inline int clampTheme(int index)
 {
     return juce::jlimit(0, themeCount() - 1, index);
+}
+
+// Slot of the next theme in display order (Dark -> Mid-Dark -> Cream -> Video).
+inline int nextThemeSlot(int current)
+{
+    switch (clampTheme(current))
+    {
+    case themeDark:  return themeMidDark;
+    case themeMidDark: return themePaper;
+    case themePaper: return KLANG_VIDEO_THEME ? themeVideo : themeDark;
+    default:         return themeDark;
+    }
 }
 
 // Maps the optional legacy video theme to the look-and-feel branch it paints
@@ -445,6 +458,8 @@ inline int stylingThemeIndex(int index)
     default:            return 0;
     }
 }
+
+// (Mid-Dark uses the V05 styling index like Dark and Cream.)
 
 inline Palette paletteFor(int index)
 {
@@ -459,6 +474,15 @@ inline Palette paletteFor(int index)
                  klangtheme::paper::labelGray,
                  klangtheme::paper::primaryWhite,
                  klangtheme::paper::hairline };
+    case themeMidDark:
+        // Mid-Dark palette between Dark and Cream.
+        return { klangtheme::midDark::bg,
+                 klangtheme::midDark::panel,
+                 klangtheme::midDark::controlWell,
+                 klangtheme::midDark::primaryWhite,
+                 klangtheme::midDark::labelGray,
+                 klangtheme::midDark::activeText,
+                 klangtheme::midDark::hairline };
     case themeVideo:
         // Optional experimental Video: inverse palette with dark ground and
         // light strokes.
@@ -525,6 +549,10 @@ inline ThemeStyleDefaults themeStyleDefaults(int index)
 #endif
     case themePaper:
         // Cream: slots carry the final Paper colours; neutral styling.
+        return { 100.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
+                 0.0, 20.0, 15.0, true, false };
+    case themeMidDark:
+        // Mid-Dark: slots carry the final Mid-Dark colours; neutral styling.
         return { 100.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
                  0.0, 20.0, 15.0, true, false };
     default:

@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.6.7 - 2026-12-21
+
+### Changes
+
+- **Mid-Dark theme:** a third V05 theme between Dark and Cream (BG `#23272E`,
+  panel `#2D323B`, well `#20242B`, scope `#16191E`, border `#434A56`,
+  knob body `#383E48`, active button `#4A5260`, primary text `#D8DDE6`,
+  active text `#F0F3F8`, muted text `#9AA3B2`, accent `#D93B3B`). GUI OPTIONS
+  shows the toggle row **Dark | Mid-Dark | Cream**; clicking the KLANG title
+  cycles Dark → Mid-Dark → Cream.
+- **Dropdown and overlay polish:** Cream menus use a light sheet (`#F6F4EF`)
+  with a soft broad drop shadow, 1 px ink contour, red focus hairline and roomier
+  two-line rows (48 px); Dark menus use `#1A1E21` with a fine border and a deep,
+  tight contact shadow, plus a subtle 9 % dimmer behind long menus. Explanation
+  tooltips use the same overlay surface and a stronger contour so they no longer
+  match the hovered/active row tone.
+- **Live theme palettes without rebuilding:** `Documents/KLANG/ui/theme-palettes.json`
+  is generated on first start with every V05 colour slot for `dark`, `cream`
+  and `midDark`. Edit hex values (`RRGGBB` or `AARRGGBB`) and choose
+  **Settings → USER FOLDER → Rescan Folder** (or reopen the plugin) to apply
+  them without a rebuild. Missing/invalid values fall back to the factory
+  colours; a background customised with the BACKGROUND controls keeps priority.
+- **Persistence:** `gui-state.json` schema v9 adds Mid-Dark as slot 2 and moves
+  the optional internal Video theme from slot 2 to slot 3; Cream keeps slot 1.
+  `settings.json` schema 24 adds the `Mid-Dark` label. Existing theme state and
+  Cream customisations are migrated automatically.
+- **Docs and landing page:** manual, design documentation, README, changelog and
+  the landing page describe the three themes and live palette file; the landing
+  page includes the Mid-Dark screenshot and theme switch.
+
 ## 1.6.6 - 2026-12-20
 
 ### Fixes

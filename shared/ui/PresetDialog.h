@@ -48,7 +48,7 @@ public:
         const auto full = getLocalBounds();
 if (editorUsesNewTheme()) {
         const auto rf = full.toFloat();
-        g.setColour(klangtheme::color::surface::controlWell);
+        g.setColour(klangtheme::dropdownFill());
         g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
         g.setColour(klangtheme::color::border::hairline);
         g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusControl,

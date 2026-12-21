@@ -220,8 +220,8 @@ public:
                        bool isMouseDown) override
     {
 if (editorUsesNewTheme()) {
-        // V05 scrollbar: 4 px capsule track (controlWell) and labelGray thumb,
-        // at least 18 px long; clearly visible on the dark panel.
+        // V05 scrollbar: 4 px capsule track in the contrast colour of the
+        // list surface and labelGray thumb, at least 18 px long.
         constexpr float trackThickness = 4.0f;
         const float length = isScrollbarVertical ? (float) height : (float) width;
         const float trackSpan = juce::jmax(0.0f, length - 8.0f);
@@ -246,7 +246,7 @@ if (editorUsesNewTheme()) {
             const auto thumb = juce::Rectangle<float>(
                 track.getX(), (float) y + thumbStart, trackThickness, thumbSpan);
 
-            g.setColour(klangtheme::color::surface::controlWell);
+            g.setColour(klangtheme::overlayScrollTrack());
             g.fillRoundedRectangle(track, trackThickness * 0.5f);
             g.setColour(klangtheme::color::text::labelGray);
             g.fillRoundedRectangle(thumb, trackThickness * 0.5f);
@@ -259,7 +259,7 @@ if (editorUsesNewTheme()) {
             const auto thumb = juce::Rectangle<float>(
                 (float) x + thumbStart, track.getY(), thumbSpan, trackThickness);
 
-            g.setColour(klangtheme::color::surface::controlWell);
+            g.setColour(klangtheme::overlayScrollTrack());
             g.fillRoundedRectangle(track, trackThickness * 0.5f);
             g.setColour(klangtheme::color::text::labelGray);
             g.fillRoundedRectangle(thumb, trackThickness * 0.5f);
@@ -517,17 +517,47 @@ public:
 
         const bool subVisible = selectedFolder != nullptr && ! subRect.isEmpty();
 
+if (editorUsesNewTheme() && ! klangtheme::lightSurface())
+        {
+            // Dark: a subtle dimmer behind a long popup keeps the hierarchy
+            // readable without hiding the controls underneath.
+            const int longH = scaled((float) klangtheme::dropdown::longMenuHeight);
+            const bool longMenu = mainRect.getHeight() >= longH
+                                  || (subVisible && subRect.getHeight() >= longH);
+
+            if (longMenu)
+            {
+                g.setColour(juce::Colours::black.withAlpha(
+                    klangtheme::dropdown::longMenuScrimAlpha));
+                g.fillAll();
+            }
+        }
+
         auto paintBox = [this, &g](const juce::Rectangle<int>& box)
         {
 if (editorUsesNewTheme()) {
-            // V05 panel: rounded card, tight contact shadow, hairline frame.
+            // V05 dropdown list. Cream: light sheet (#F6F4EF) floating with a
+            // broad soft shadow and 1 px ink contour. Dark: overlay #1A1E21
+            // (a tick above panelSurface) with a fine hairline and a deep,
+            // tight contact shadow. Mid-Dark: overlay sheet with an
+            // intermediate shadow.
             const auto rf = box.toFloat();
-            g.setColour(klangtheme::fader::contactShadow);
-            g.fillRoundedRectangle(rf.translated(0.0f, (float) scaled(2)),
-                                   klangtheme::geometry::radiusControl);
-            g.setColour(klangtheme::color::surface::panel);
+            const juce::DropShadow shadow(
+                klangtheme::overlayShadowColour(),
+                juce::jmax(2, juce::roundToInt(
+                                  klangtheme::overlayShadowRadius() * uiScale)),
+                { juce::roundToInt(
+                      klangtheme::overlayShadowOffsetX() * uiScale),
+                  juce::roundToInt(
+                      klangtheme::overlayShadowOffsetY() * uiScale) });
+
+            juce::Path shadowPath;
+            shadowPath.addRoundedRectangle(rf, klangtheme::geometry::radiusControl);
+            shadow.drawForPath(g, shadowPath);
+
+            g.setColour(klangtheme::overlayFill());
             g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
-            g.setColour(klangtheme::color::border::hairline);
+            g.setColour(klangtheme::overlayOutline());
             g.drawRoundedRectangle(rf.reduced(0.5f),
                                    klangtheme::geometry::radiusControl,
                                    klangtheme::geometry::strokeHairline);
@@ -2003,20 +2033,19 @@ if (editorUsesNewTheme()) {
 
             if (marked)
             {
-                // Vertical indicator capsule flush with the left edge (instead
+                // Vertical focus hairline flush with the left edge (instead
                 // of a tick). It is derived from the row height with a 2 px
-                // inset top/bottom: 22 px on single-line rows, 40 px on the
-                // 44 px two-line model rows. The text keeps the normal row
-                // indent.
-                const float barW = (float) juce::jmax(2, scaled(4));
+                // inset top/bottom: thin accent-red line only for the focused
+                // (current) row, in both themes.
+                const float barW = (float) juce::jmax(2, scaled(2));
                 const float barInset = (float) juce::jmax(1, scaled(2));
                 const float barH = (float) juce::jmax(
                     6.0f, (float) bounds.getHeight() - 2.0f * barInset);
                 const auto bar = juce::Rectangle<float>(
                     (float) bounds.getX(), (float) bounds.getY() + barInset,
                     barW, barH);
-                g.setColour(klangtheme::color::indicator::ink);
-                g.fillRoundedRectangle(bar, (float) juce::jmax(1, scaled(2)));
+                g.setColour(klangtheme::color::accent::red);
+                g.fillRoundedRectangle(bar, (float) juce::jmax(1, scaled(1)));
             }
 } else {
             if (isCurrentEntry || isSelectedFolder)
@@ -2093,10 +2122,11 @@ if (editorUsesNewTheme()) {
 
                 if (row.entry->description.isNotEmpty())
                 {
-                    // Compact two-line layout: 2 px top/bottom padding inside
-                    // the 44 px row leaves two 20 px line boxes, so name and
-                    // description sit close without touching.
-                    auto lines = textArea.reduced(0, juce::jmax(1, scaled(2)));
+                    // Compact two-line layout: 3 px top/bottom padding inside
+                    // the 48 px row leaves two 21 px line boxes, giving the
+                    // name/description pair more breathing room from the row
+                    // highlight and neighbouring rows.
+                    auto lines = textArea.reduced(0, juce::jmax(2, scaled(3)));
                     auto nameArea = lines.removeFromTop(
                         juce::roundToInt((float) lines.getHeight() * 0.5f));
 

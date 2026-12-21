@@ -186,6 +186,7 @@ private:
     juce::File guiStateFile() const;
     void loadGuiState();
     void saveGuiState();
+    void loadThemePaletteOverrides();
     juce::File themeDirectory() const;
     juce::File themeDefaultFile(int themeIndex) const;
     std::unique_ptr<juce::XmlElement> createThemeXml(int themeIndex);

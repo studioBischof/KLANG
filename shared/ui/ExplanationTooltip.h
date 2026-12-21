@@ -113,11 +113,13 @@ public:
             return;
 
 if (editorUsesNewTheme()) {
-        // V05 side card: rounded recessed well with a hairline, no shadow strip.
+        // V05 side card: overlay sheet surface distinct from the hover/active
+        // row tone, with a stronger contour so the overlay hierarchy reads at
+        // a glance (Cream sheet + ink contour, Dark #1A1E21 + hairline).
         const auto rf = box.toFloat();
-        g.setColour(klangtheme::color::surface::controlWell);
+        g.setColour(klangtheme::overlayFill());
         g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
-        g.setColour(klangtheme::color::border::hairline);
+        g.setColour(klangtheme::overlayOutline());
         g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusControl,
                                klangtheme::geometry::strokeHairline);
 

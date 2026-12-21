@@ -111,6 +111,50 @@ struct Palette
     juce::Colour indicatorInk = color::indicator::ink;
     juce::Colour knobBodyBevel = knob::bodyBevel;
     juce::Colour rowHighlight = list::rowHighlight;
+    juce::Colour overlay = color::surface::overlay;
+    bool creamList = creamBase;
+
+    bool lightSurface() const
+    {
+        return creamList || panel.getPerceivedBrightness() > 0.5f;
+    }
+
+    // Closed dropdown control surface: Dark = recessed well, Cream = lighter
+    // control cap (#F6F4EF).
+    juce::Colour dropdownFill() const
+    {
+        return lightSurface() ? controlCap : controlWell;
+    }
+
+    // Open dropdown/overlay sheet: Cream = light sheet (#F6F4EF), Dark =
+    // #1A1E21 (a tick above panelSurface).
+    juce::Colour overlayFill() const
+    {
+        return lightSurface() ? controlCap : overlay;
+    }
+
+    juce::Colour overlayOutline() const
+    {
+        return lightSurface()
+                   ? textPrimary.withAlpha(dropdown::creamOutlineAlpha)
+                   : dashed;
+    }
+
+    // Button faces: inactive/idle = recessed fill, active = lighter fill.
+    juce::Colour buttonFill() const
+    {
+        return segmented.inactiveFill;
+    }
+
+    juce::Colour buttonActiveFill() const
+    {
+        return segmented.activeFill;
+    }
+
+    juce::Colour buttonPressedFill() const
+    {
+        return controlWell.withMultipliedBrightness(1.02f);
+    }
 };
 
 inline Palette& activePalette()
@@ -142,12 +186,12 @@ public:
     {
         const auto& p = activePalette();
 
-        setColour(juce::TextButton::buttonColourId, p.segmented.inactiveFill);
-        setColour(juce::TextButton::buttonOnColourId, p.segmented.activeFill);
+        setColour(juce::TextButton::buttonColourId, p.buttonFill());
+        setColour(juce::TextButton::buttonOnColourId, p.buttonActiveFill());
         setColour(juce::TextButton::textColourOffId, p.segmented.inactiveText);
         setColour(juce::TextButton::textColourOnId, p.segmented.activeText);
 
-        setColour(juce::ComboBox::backgroundColourId, p.controlWell);
+        setColour(juce::ComboBox::backgroundColourId, p.dropdownFill());
         setColour(juce::ComboBox::textColourId, p.textPrimary);
         setColour(juce::ComboBox::outlineColourId, p.hairline);
         setColour(juce::ComboBox::arrowColourId, p.textLabel);
@@ -161,7 +205,9 @@ public:
 
         setColour(juce::Label::textColourId, p.textPrimary);
 
-        setColour(juce::PopupMenu::backgroundColourId, p.panel);
+        // Dropdown lists use the open overlay sheet (Cream: light sheet, Dark:
+        // #1A1E21 a tick above panelSurface).
+        setColour(juce::PopupMenu::backgroundColourId, p.overlayFill());
         setColour(juce::PopupMenu::textColourId, p.textPrimary);
         setColour(juce::PopupMenu::highlightedBackgroundColourId, p.rowHighlight);
         setColour(juce::PopupMenu::highlightedTextColourId, p.segmented.activeText);
@@ -188,8 +234,8 @@ public:
             geometry::radiusControl, geometry::strokeHairline);
     }
 
-    // Popup menus open with the same rounded corners as the dropdown itself:
-    // fill with the theme panel colour, hairline outline, radiusControl.
+    // Popup menus open with the overlay sheet surface and contour: rounded
+    // corners, radiusControl (Cream ink contour, Dark hairline).
     void drawPopupMenuBackground(juce::Graphics& g, int width, int height) override
     {
         const auto bounds = juce::Rectangle<float>(
@@ -197,7 +243,7 @@ public:
 
         g.setColour(findColour(juce::PopupMenu::backgroundColourId));
         g.fillRoundedRectangle(bounds, geometry::radiusControl);
-        g.setColour(activePalette().hairline);
+        g.setColour(activePalette().overlayOutline());
         g.drawRoundedRectangle(bounds.reduced(0.5f), geometry::radiusControl,
                                geometry::strokeHairline);
     }
@@ -345,7 +391,7 @@ public:
         const bool on = button.getToggleState();
         juce::ignoreUnused(highlighted, backgroundColour);
 
-        const auto fill   = on ? activePalette().segmented.activeFill : activePalette().segmented.inactiveFill;
+        const auto fill   = on ? activePalette().buttonActiveFill() : activePalette().buttonFill();
         const auto border = on ? activePalette().segmented.activeBorder : activePalette().segmented.inactiveBorder;
 
         g.setColour(fill);
@@ -364,8 +410,9 @@ public:
 
         if (down)
         {
-            // Pressed feedback: control well +2% luminance, no bevel.
-            g.setColour(activePalette().controlWell.withMultipliedBrightness(1.02f));
+            // Pressed feedback: Dark brightens the well slightly, Cream flips
+            // to the darker well (#D8D4CC); no bevel.
+            g.setColour(activePalette().buttonPressedFill());
             g.fillRoundedRectangle(bounds, geometry::radiusControl);
         }
     }
@@ -379,7 +426,7 @@ public:
         juce::ignoreUnused(isButtonDown);
         const auto bounds = juce::Rectangle<int>(0, 0, width, height).toFloat();
 
-        g.setColour(activePalette().controlWell);
+        g.setColour(activePalette().dropdownFill());
         g.fillRoundedRectangle(bounds, geometry::radiusControl);
         g.setColour(activePalette().hairline);
         g.drawRoundedRectangle(bounds.reduced(0.5f), geometry::radiusControl,

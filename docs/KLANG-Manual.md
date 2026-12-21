@@ -38,17 +38,18 @@ Each reference entry follows the same structure:
 
 Open **GUI OPTIONS** from the title bar (the small gear button, or click the
 **KLANG** title to cycle themes) to change the look of the editor. KLANG has
-two themes: **Dark** (default) and **Cream**.
+three themes: **Dark** (default), **Mid-Dark** (a mid-dark slate between Dark
+and Cream) and **Cream**.
 
 ### Storage and Preset Independence
 
 Theme and appearance are **user-global GUI settings**, not part of the sound
 preset:
 
-- **Dark** and **Cream** keep their own independent settings in
+- **Dark**, **Mid-Dark** and **Cream** keep their own independent settings in
   `Documents/KLANG/ui/gui-state.json` (per-theme keys such as
   `highlightColor0`, `textTint0`, `backdropColor0`, `monitorOn0`,
-  `monitorCurve0`, ...).
+  `monitorCurve0`, ...; slots 0 Dark, 1 Cream, 2 Mid-Dark).
 - Presets store the sound only. When saving a preset, all per-theme style keys
   (`highlightColor*`, `highlightFollowTextStyle*`, `textBrightness*`,
   `textSaturation*`, `textTint*`, `backdropColor*`, `backdropBrightness*`,
@@ -62,8 +63,9 @@ preset:
 
 ### Settings Sections at a Glance
 
-- **THEME** - Switch between the **Dark** (default) and **Cream**
-  themes. Each theme keeps its own independent colour and monitor settings.
+- **THEME** - Switch between the **Dark** (default), **Mid-Dark** and
+  **Cream** themes (toggle row Dark | Mid-Dark | Cream). Each theme keeps its
+  own independent colour and monitor settings.
 - **VALUE LABELS** - Switch value popups between **Hidden** and **While Dragging**.
 - **USER FOLDER** - **Rescan Folder** refreshes presets, tooltip texts,
   tutorials and UI/theme state from `Documents/KLANG`; **Open Folder** opens
@@ -76,6 +78,18 @@ theme XML exchange are internal build options (like the optional video
 background); they are not shown in standard builds. Theme state files in
 `Documents/KLANG/Themes` and `Documents/KLANG/ui/theme-defaults/` are kept
 when present.
+
+### Live palette colours (no rebuild)
+
+On first start KLANG writes `Documents/KLANG/ui/theme-palettes.json` with all
+V05 colour slots for `dark`, `cream` and `midDark` (background, panel, well,
+overlay, borders, text roles, accent, scope, segmented/button and list
+colours). Edit any hex value (`RRGGBB` or `AARRGGBB`), then choose
+**Settings -> USER FOLDER -> Rescan Folder** (or reopen the plugin) to apply
+the palette without rebuilding. Missing or invalid entries keep the built-in
+factory colours. A background colour set with the internal BACKGROUND
+controls keeps priority over the palette file; unchanged backgrounds follow
+the palette file.
 
 ## Presets and the Preset Browser
 
@@ -106,7 +120,7 @@ parameter edits and preset switches. Loading a preset is one undoable step:
 description and tutorial link, and **Redo** switches forward again. Loading a
 DAW project state still starts a fresh history.
 
-Clicking directly on the **KLANG** title or subtitle switches between Dark and Cream;
+Clicking directly on the **KLANG** title or subtitle cycles Dark → Mid-Dark → Cream;
 double-clicking the empty title-bar space to the right of the text toggles
 the fullscreen/maximized editor size.
 
