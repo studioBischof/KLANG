@@ -8,10 +8,15 @@ Alle laufen in eigenen Build-Verzeichnissen; der Release-Build bleibt unberuehrt
 - Konfiguration: `.clang-tidy` im Repo-Root (`bugprone-*`, `performance-*`,
   `portability-*`; `vendor/`/Build-Ordner ausgeschlossen).
 - Aufruf: `pwsh tools/run-static-analysis.ps1 -Mode tidy`
-- Benoetigt `clang-tidy` im `PATH` und eine `compile_commands.json`
-  (z. B. `build-tidy` mit Ninja + clang-cl oder Makefile-Generator,
-  `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`). Fehlt das Tool, meldet das Skript
-  `SKIP` und den Installationshinweis.
+- Das Skript findet `clang-tidy`, `clang-cl` und `ninja` auch in der
+  Visual-Studio-Installation (`VC\Tools\Llvm\x64\bin`,
+  `Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja`), ohne dass sie im
+  `PATH` stehen muessen. Fehlt `clang-cl`, meldet es `SKIP` mit Hinweis.
+- Benoetigt `clang-cl` (Komponente **C++ Clang tools for Windows**) und eine
+  `compile_commands.json`; das Skript konfiguriert bei Bedarf automatisch
+  `build-tidy` (Ninja + clang-cl, `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`) und
+  erzeugt die Binary-Data-Header (`KlangIRsData.h` etc.), bevor `clang-tidy`
+  auf die sieben Projektquelldateien laeuft. Log: `build-tidy/clang-tidy.log`.
 
 ## MSVC `/analyze`
 
@@ -39,6 +44,15 @@ Alle laufen in eigenen Build-Verzeichnissen; der Release-Build bleibt unberuehrt
   `build-asan/KLANGRender_artefacts/Release/KLANGRender.exe --check-audio-safety`
   bzw. `pwsh tools/run-checks.ps1 -SkipBuild -BuildDir build-asan -SkipBench`
   verwendet werden.
+- **UBSan ueber Clang-cl:** `pwsh tools/run-static-analysis.ps1 -Mode ubsan`
+  konfiguriert `build-ubsan` mit `-T ClangCL` und
+  `-DKLANG_SANITIZE_ADDRESS=ON -DKLANG_SANITIZE_UNDEFINED=ON`, baut
+  `KLANGRender` und fuehrt dieselben Smoke-Checks aus; Logs unter
+  `build-ubsan/ubsan-build.log` bzw. `build-ubsan/ubsan-run.log`. Erfordert
+  die VS-Komponente **C++ Clang tools for Windows** (liefert `clang-cl`).
+  Die vendorierten stmlib-/Plaits-Header schuetzen ihre
+  `__attribute__`-Kompatibilitaetsmakros mit `!_MSC_VER || __clang__`, damit
+  clang-cl die Clang-Intrinsics-Header nicht beschaedigt.
 
 ## Alle Modi
 

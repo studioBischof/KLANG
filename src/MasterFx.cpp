@@ -107,8 +107,8 @@ std::vector<double> makeTapeLossTaps(double sampleRate, double speedIps)
 
         acc /= (double)order;
 
-        taps[(size_t)(order / 2 + n)] = acc;
-        taps[(size_t)(order / 2 - n)] = acc;
+        taps[(size_t) (order / 2) + (size_t) n] = acc;
+        taps[(size_t) (order / 2) - (size_t) n] = acc;
     }
 
     return taps;

@@ -5,13 +5,14 @@ build directory so the normal Release build stays untouched:
 
   pwsh tools/run-static-analysis.ps1 -Mode tidy    # clang-tidy (.clang-tidy)
   pwsh tools/run-static-analysis.ps1 -Mode analyze # MSVC /analyze (build-analyze)
-  pwsh tools/run-static-analysis.ps1 -Mode asan    # ASan build + smoke checks (build-asan)
+  pwsh tools/run-static-analysis.ps1 -Mode asan    # MSVC ASan build + smoke checks (build-asan)
+  pwsh tools/run-static-analysis.ps1 -Mode ubsan   # Clang-cl ASan+UBSan (requires Clang tools component)
   pwsh tools/run-static-analysis.ps1 -Mode all
 
 Tools that are not installed are reported as SKIP. See docs/static-analysis.md.
 #>
 param(
-    [ValidateSet('tidy', 'analyze', 'asan', 'all')]
+    [ValidateSet('tidy', 'analyze', 'asan', 'ubsan', 'all')]
     [string]$Mode = 'all',
     [switch]$Reconfigure
 )
@@ -30,9 +31,41 @@ if ($cmakeCmd) {
     if (Test-Path $candidate) { $cmake = $candidate }
 }
 
+function Get-VsInstallPath {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (Test-Path $vswhere) {
+        $path = & $vswhere -latest -products * -property installationPath 2>$null
+        if ($path) { return $path.Trim() }
+    }
+    foreach ($candidate in @(
+        'C:\Program Files\Microsoft Visual Studio\18\Community',
+        'C:\Program Files\Microsoft Visual Studio\18\Professional',
+        'C:\Program Files\Microsoft Visual Studio\18\Enterprise')) {
+        if (Test-Path $candidate) { return $candidate }
+    }
+    return $null
+}
+
 function Get-ToolPath([string]$name) {
     $cmd = Get-Command $name -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
+
+    # Visual Studio bundles Ninja, clang-tidy, clang-format and (when the
+    # "C++ Clang tools for Windows" component is installed) clang-cl under
+    # paths that are not on PATH by default.
+    $vs = Get-VsInstallPath
+    if ($vs) {
+        $relative = switch ($name) {
+            'ninja' { @('Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe') }
+            'clang-cl' { @('VC\Tools\Llvm\x64\bin\clang-cl.exe', 'VC\Tools\Llvm\bin\clang-cl.exe') }
+            'clang-tidy' { @('VC\Tools\Llvm\x64\bin\clang-tidy.exe', 'VC\Tools\Llvm\bin\clang-tidy.exe') }
+            default { @() }
+        }
+        foreach ($rel in $relative) {
+            $candidate = Join-Path $vs $rel
+            if (Test-Path $candidate) { return $candidate }
+        }
+    }
     return $null
 }
 
@@ -56,19 +89,35 @@ function Invoke-Tidy {
         $clangCl = Get-ToolPath 'clang-cl'
         if ($ninja -and $clangCl) {
             $tidyDir = Join-Path $repo 'build-tidy'
+            $clangDir = Split-Path -Parent $clangCl
+            $prevPath = $env:PATH
+            $env:PATH = "$clangDir;$prevPath"
             Write-Host 'static-analysis[tidy]: configuring build-tidy (Ninja + clang-cl, compile_commands.json) ...'
-            & $cmake -S $repo -B $tidyDir -G Ninja `
-                -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `
-                -DCMAKE_EXPORT_COMPILE_COMMANDS=ON `
-                -DKLANG_RUN_CHECKS_AFTER_BUILD=OFF *> $null
-            if ($LASTEXITCODE -ne 0) {
-                Write-Host 'static-analysis[tidy]: FAIL - configure of build-tidy failed'
+            try {
+                & $cmake -S $repo -B $tidyDir -G Ninja `
+                    -DCMAKE_MAKE_PROGRAM="$ninja" `
+                    -DCMAKE_C_COMPILER="$clangCl" -DCMAKE_CXX_COMPILER="$clangCl" `
+                    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON `
+                    -DKLANG_RUN_CHECKS_AFTER_BUILD=OFF *> $null
+                $cfg = $LASTEXITCODE
+                if ($cfg -eq 0) {
+                    # Generate the binary-data headers (KlangIRsData.h,
+                    # KlangTutorialsData.h, ...) which clang-tidy needs for
+                    # preprocessing; the KLANGRender sources are not compiled.
+                    & $cmake --build $tidyDir --target KlangPresets KlangThemes KlangIRs KlangTutorials --parallel 8 *> $null
+                    $cfg = $LASTEXITCODE
+                }
+            } finally {
+                $env:PATH = $prevPath
+            }
+            if ($cfg -ne 0) {
+                Write-Host 'static-analysis[tidy]: FAIL - configure/header generation of build-tidy failed'
                 $script:failed = $true
                 return
             }
             $dbDir = $tidyDir
         } else {
-            Write-Host 'static-analysis[tidy]: SKIP - no compile_commands.json (configure a Ninja/clang-cl or Makefile build with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)'
+            Write-Host 'static-analysis[tidy]: SKIP - clang-tidy found, but no compile_commands.json and clang-cl (C++ Clang tools for Windows component) is missing'
             return
         }
     }
@@ -133,6 +182,11 @@ function Find-AsanRuntimeDir {
     if (Test-Path $vswhere) {
         $inst = & $vswhere -latest -products * -property installationPath 2>$null
         if ($inst) { $roots += (Join-Path $inst 'VC\Tools\MSVC') }
+    }
+    $vs = Get-VsInstallPath
+    if ($vs) {
+        $roots += (Join-Path $vs 'VC\Tools\MSVC')
+        $roots += (Join-Path $vs 'VC\Tools\Llvm')
     }
     $roots += 'C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC'
     foreach ($root in $roots) {
@@ -217,14 +271,91 @@ function Invoke-Asan {
     if ($runFailed) { $script:failed = $true }
 }
 
+function Invoke-Ubsan {
+    $clangCl = Get-ToolPath 'clang-cl'
+    if (-not $clangCl) {
+        Write-Host 'static-analysis[ubsan]: SKIP - clang-cl not found (install the "C++ Clang tools for Windows" component in Visual Studio)'
+        return
+    }
+    if (-not $cmake) {
+        Write-Host 'static-analysis[ubsan]: SKIP - cmake not found'
+        return
+    }
+
+    $dir = Join-Path $repo 'build-ubsan'
+    $clangDir = Split-Path -Parent $clangCl
+    $prevPath = $env:PATH
+    try {
+        $env:PATH = "$clangDir;$prevPath"
+
+        if ($Reconfigure -or -not (Test-Path (Join-Path $dir 'CMakeCache.txt'))) {
+            Write-Host 'static-analysis[ubsan]: configuring build-ubsan (-T ClangCL, ASan+UBSan) ...'
+            & $cmake -S $repo -B $dir -G 'Visual Studio 18 2026' -A x64 -T ClangCL `
+                -DKLANG_SANITIZE_ADDRESS=ON -DKLANG_SANITIZE_UNDEFINED=ON `
+                -DKLANG_RUN_CHECKS_AFTER_BUILD=OFF *> $null
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host 'static-analysis[ubsan]: FAIL - configure failed'
+                $script:failed = $true
+                return
+            }
+        }
+
+        $buildLog = Join-Path $dir 'ubsan-build.log'
+        Write-Host 'static-analysis[ubsan]: building KLANGRender with Clang ASan+UBSan ...'
+        $output = & $cmake --build $dir --config Release --target KLANGRender --parallel 8 2>&1
+        $code = $LASTEXITCODE
+        $output | Set-Content -Path $buildLog -Encoding utf8
+        if ($code -ne 0) {
+            Write-Host "static-analysis[ubsan]: FAIL - build failed (log=$buildLog)"
+            $output | Select-Object -Last 10 | ForEach-Object { Write-Host "    $_" }
+            $script:failed = $true
+            return
+        }
+
+        $exe = Join-Path $dir 'KLANGRender_artefacts\Release\KLANGRender.exe'
+        if (-not (Test-Path $exe)) {
+            Write-Host "static-analysis[ubsan]: FAIL - binary not found: $exe"
+            $script:failed = $true
+            return
+        }
+
+        $asanDir = Find-AsanRuntimeDir
+        if ($asanDir) { $env:PATH = "$asanDir;$env:PATH" }
+
+        $runLog = Join-Path $dir 'ubsan-run.log'
+        $checks = @(
+            @('--unit-tests'),
+            @('--validate-content'),
+            @('--check-audio-safety', 'quick')
+        )
+        $runOutput = @()
+        $runFailed = $false
+        foreach ($argsList in $checks) {
+            $name = $argsList -join ' '
+            $out = & $exe @argsList 2>&1
+            $c = $LASTEXITCODE
+            $runOutput += "[$name] exit=$c"
+            $runOutput += $out
+            if ($c -ne 0) { $runFailed = $true }
+        }
+        $runOutput | Set-Content -Path $runLog -Encoding utf8
+        Write-Host "static-analysis[ubsan]: smoke checks $(if($runFailed){'FAILED'}else{'OK'}) (log=$runLog)"
+        if ($runFailed) { $script:failed = $true }
+    } finally {
+        $env:PATH = $prevPath
+    }
+}
+
 switch ($Mode) {
     'tidy' { Invoke-Tidy }
     'analyze' { Invoke-MsvcAnalyze }
     'asan' { Invoke-Asan }
+    'ubsan' { Invoke-Ubsan }
     'all' {
         Invoke-Tidy
         Invoke-MsvcAnalyze
         Invoke-Asan
+        Invoke-Ubsan
     }
 }
 

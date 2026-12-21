@@ -30,7 +30,10 @@
 
 // MSVC compatibility: stmlib uses GCC attributes (always_inline, section).
 // They are optional for correctness; expand them to nothing on MSVC.
-#if defined(_MSC_VER)
+// MSVC has no GNU attributes; Clang defines _MSC_VER in clang-cl mode too but
+// does understand __attribute__, so do not clobber it there (it is needed by
+// Clang's own intrinsic headers).
+#if defined(_MSC_VER) && !defined(__clang__)
 #ifndef __attribute__
 #define __attribute__(x)
 #endif

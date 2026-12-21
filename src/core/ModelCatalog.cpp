@@ -40,7 +40,7 @@ const std::array<ModelInfo, count>& catalog()
         {
             const auto& source = plaits[(size_t) i];
 
-            result[(size_t) (plaitsBase + i)] = ModelInfo {
+            result[(size_t) plaitsBase + (size_t) i] = ModelInfo {
                 OscFamily::Plaits, source.name, source.description,
                 source.stableId, source.group, source.displayOrder,
                 { { { "harmonics", "HARMONICS", source.harmonics },

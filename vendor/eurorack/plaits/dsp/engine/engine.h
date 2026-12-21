@@ -30,8 +30,10 @@
 #define PLAITS_DSP_ENGINE_ENGINE_H_
 
 // Plaits Palette engines carry GCC/Clang optimization attributes. MSVC does
-// not understand them; ignore them for the desktop build.
-#if defined(_MSC_VER)
+// not understand them; ignore them for the desktop build. Clang-cl defines
+// _MSC_VER too but understands __attribute__, so keep it there (Clang's
+// intrinsic headers depend on it).
+#if defined(_MSC_VER) && !defined(__clang__)
 #ifndef __attribute__
 #define __attribute__(x)
 #endif
