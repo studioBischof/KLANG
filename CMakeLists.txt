@@ -76,8 +76,42 @@ if (KLANG_SANITIZE_ADDRESS OR KLANG_SANITIZE_UNDEFINED)
                 # Better ASan stack traces in Release (LNK4302 hint).
                 add_link_options(/DEBUG)
             endif()
+        elseif (CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND MSVC)
+            # clang-cl with the Visual Studio generator links through
+            # lld-link.exe, which does not understand -fsanitize=...; link the
+            # matching Clang runtime libraries explicitly.
+            string(REPLACE ";" "," _klang_san_csv "${_klang_san_flags}")
+            add_compile_options(-fsanitize=${_klang_san_csv})
+            execute_process(
+                COMMAND "${CMAKE_CXX_COMPILER}" --print-resource-dir
+                OUTPUT_VARIABLE _klang_clang_resource_dir
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                RESULT_VARIABLE _klang_clang_resource_result)
+            if (_klang_clang_resource_result EQUAL 0
+                AND EXISTS "${_klang_clang_resource_dir}/lib/windows")
+                file(TO_NATIVE_PATH
+                     "${_klang_clang_resource_dir}/lib/windows"
+                     _klang_clang_rt_dir)
+                add_link_options("-libpath:${_klang_clang_rt_dir}")
+                if (KLANG_SANITIZE_ADDRESS)
+                    add_link_options(
+                        "${_klang_clang_rt_dir}/clang_rt.asan_dynamic-x86_64.lib"
+                        "-include:__asan_seh_interceptor"
+                        "-wholearchive:${_klang_clang_rt_dir}/clang_rt.asan_dynamic_runtime_thunk-x86_64.lib")
+                endif()
+                if (KLANG_SANITIZE_UNDEFINED)
+                    # -fsanitize=undefined does not include vptr checks, so the
+                    # standalone runtime suffices (the C++ runtime library is
+                    # built against the static CRT and conflicts with /MD).
+                    add_link_options(
+                        "${_klang_clang_rt_dir}/clang_rt.ubsan_standalone-x86_64.lib")
+                endif()
+            else()
+                message(WARNING
+                    "clang-cl sanitizer runtime directory not found (--print-resource-dir failed)")
+            endif()
         else()
-            # Clang/clang-cl/GCC: -fsanitize=... (address and/or undefined).
+            # Clang/GCC (non-MSVC driver): -fsanitize=... at compile and link.
             string(REPLACE ";" "," _klang_san_csv "${_klang_san_flags}")
             add_compile_options(-fsanitize=${_klang_san_csv} -fno-omit-frame-pointer)
             add_link_options(-fsanitize=${_klang_san_csv})

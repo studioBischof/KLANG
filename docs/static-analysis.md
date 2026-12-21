@@ -46,13 +46,22 @@ Alle laufen in eigenen Build-Verzeichnissen; der Release-Build bleibt unberuehrt
   verwendet werden.
 - **UBSan ueber Clang-cl:** `pwsh tools/run-static-analysis.ps1 -Mode ubsan`
   konfiguriert `build-ubsan` mit `-T ClangCL` und
-  `-DKLANG_SANITIZE_ADDRESS=ON -DKLANG_SANITIZE_UNDEFINED=ON`, baut
-  `KLANGRender` und fuehrt dieselben Smoke-Checks aus; Logs unter
+  `-DKLANG_SANITIZE_UNDEFINED=ON` und
+  `-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded` (statische CRT, weil Clangs
+  `ubsan_standalone_cxx` unter Windows gegen /MT gebaut ist; ohne ASan, weil
+  Clang-ASan unter Windows/JUCE falsche `global-buffer-overflow`-Treffer auf
+  String-Literalen meldet), baut `KLANGRender`
+  und fuehrt dieselben Smoke-Checks aus; Logs unter
   `build-ubsan/ubsan-build.log` bzw. `build-ubsan/ubsan-run.log`. Erfordert
   die VS-Komponente **C++ Clang tools for Windows** (liefert `clang-cl`).
   Die vendorierten stmlib-/Plaits-Header schuetzen ihre
   `__attribute__`-Kompatibilitaetsmakros mit `!_MSC_VER || __clang__`, damit
   clang-cl die Clang-Intrinsics-Header nicht beschaedigt.
+  UBSan laeuft mit `halt_on_error=0`; das Skript ordnet jeden Bericht nach
+  Quelldatei ein und schlaegt nur bei Funden in `src/` oder `shared/` fehl.
+  Bekannte Funde in Drittcode (JUCE-`ULARGE_INTEGER`-Alignment in
+  `juce_Files_windows.cpp`, Signed-Overflow in Braids-DSP) werden gezaehlt
+  (`vendor_ubsan`) und im Log festgehalten.
 
 ## Alle Modi
 

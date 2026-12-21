@@ -288,10 +288,24 @@ function Invoke-Ubsan {
     try {
         $env:PATH = "$clangDir;$prevPath"
 
-        if ($Reconfigure -or -not (Test-Path (Join-Path $dir 'CMakeCache.txt'))) {
-            Write-Host 'static-analysis[ubsan]: configuring build-ubsan (-T ClangCL, ASan+UBSan) ...'
+        $cachePath = Join-Path $dir 'CMakeCache.txt'
+        $needConfig = $Reconfigure -or -not (Test-Path $cachePath)
+        if (-not $needConfig) {
+            $cache = Get-Content -Raw -Path $cachePath
+            # Mode requires UBSan on and ASan off (ASan has its own MSVC mode;
+            # Clang ASan reports false global-buffer overflows in JUCE).
+            $missingUbsan = $cache -notmatch 'KLANG_SANITIZE_UNDEFINED:BOOL=ON'
+            $hasAsan = $cache -match 'KLANG_SANITIZE_ADDRESS:BOOL=ON'
+            $notStaticCrt = $cache -notmatch 'CMAKE_MSVC_RUNTIME_LIBRARY:UNINITIALIZED=MultiThreaded|CMAKE_MSVC_RUNTIME_LIBRARY:STRING=MultiThreaded'
+            if ($missingUbsan -or $hasAsan -or $notStaticCrt) {
+                $needConfig = $true
+            }
+        }
+        if ($needConfig) {
+            Write-Host 'static-analysis[ubsan]: configuring build-ubsan (-T ClangCL, UBSan only, static CRT) ...'
             & $cmake -S $repo -B $dir -G 'Visual Studio 18 2026' -A x64 -T ClangCL `
-                -DKLANG_SANITIZE_ADDRESS=ON -DKLANG_SANITIZE_UNDEFINED=ON `
+                -DKLANG_SANITIZE_ADDRESS=OFF -DKLANG_SANITIZE_UNDEFINED=ON `
+                -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
                 -DKLANG_RUN_CHECKS_AFTER_BUILD=OFF *> $null
             if ($LASTEXITCODE -ne 0) {
                 Write-Host 'static-analysis[ubsan]: FAIL - configure failed'
@@ -319,8 +333,20 @@ function Invoke-Ubsan {
             return
         }
 
-        $asanDir = Find-AsanRuntimeDir
-        if ($asanDir) { $env:PATH = "$asanDir;$env:PATH" }
+        # Use the runtime DLL belonging to the Clang toolset that built the
+        # binary; the MSVC ASan runtime DLL is a different version.
+        $vs = Get-VsInstallPath
+        $llvmRoot = if ($vs) { Join-Path $vs 'VC\Tools\Llvm\x64' } else { $null }
+        $clangAsanDll = $null
+        if ($llvmRoot -and (Test-Path $llvmRoot)) {
+            $clangAsanDll = Get-ChildItem $llvmRoot -Recurse -Filter 'clang_rt.asan_dynamic-x86_64.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
+        }
+        if ($clangAsanDll) {
+            $env:PATH = "$($clangAsanDll.Directory.FullName);$env:PATH"
+        } else {
+            $asanDir = Find-AsanRuntimeDir
+            if ($asanDir) { $env:PATH = "$asanDir;$env:PATH" }
+        }
 
         $runLog = Join-Path $dir 'ubsan-run.log'
         $checks = @(
@@ -330,16 +356,50 @@ function Invoke-Ubsan {
         )
         $runOutput = @()
         $runFailed = $false
-        foreach ($argsList in $checks) {
-            $name = $argsList -join ' '
-            $out = & $exe @argsList 2>&1
-            $c = $LASTEXITCODE
-            $runOutput += "[$name] exit=$c"
-            $runOutput += $out
-            if ($c -ne 0) { $runFailed = $true }
+
+        # continue on third-party UBSan findings (JUCE/Vendor have known ones,
+        # e.g. misaligned ULARGE_INTEGER cast, signed overflow in braids DSP)
+        # and classify every report by its source file; only findings in our
+        # own src/ or shared/ sources fail the check.
+        $prevUbsanOptions = $env:UBSAN_OPTIONS
+        $env:UBSAN_OPTIONS = 'halt_on_error=0:print_stacktrace=1'
+
+        $ownUbsan = 0
+        $vendorUbsan = 0
+        try {
+            foreach ($argsList in $checks) {
+                $name = $argsList -join ' '
+                $out = & $exe @argsList 2>&1
+                $c = $LASTEXITCODE
+                $ownHere = 0
+                $vendorHere = 0
+                foreach ($line in $out) {
+                    $text = [string]$line
+                    if ($text -notmatch 'runtime error:') { continue }
+                    $pathMatch = [regex]::Match($text, '^(.+?):\d+:\d+:')
+                    $path = if ($pathMatch.Success) { $pathMatch.Groups[1].Value } else { '' }
+                    $norm = $path -replace '/', '\'
+                    if ($norm -match '(?i)\\(src|shared)\\') {
+                        $ownHere++
+                    } elseif ($norm -match '(?i)vendor\\') {
+                        $vendorHere++
+                    } else {
+                        # unknown source location (e.g. runtime without symbols) - do not gate
+                        $vendorHere++
+                    }
+                }
+                $ownUbsan += $ownHere
+                $vendorUbsan += $vendorHere
+                $runOutput += "[$name] exit=$c own_ubsan=$ownHere vendor_ubsan=$vendorHere"
+                $runOutput += $out
+                if ($c -ne 0 -or $ownHere -gt 0) { $runFailed = $true }
+            }
+        } finally {
+            $env:UBSAN_OPTIONS = $prevUbsanOptions
         }
+        $runOutput += "summary: own_ubsan=$ownUbsan vendor_ubsan=$vendorUbsan"
         $runOutput | Set-Content -Path $runLog -Encoding utf8
-        Write-Host "static-analysis[ubsan]: smoke checks $(if($runFailed){'FAILED'}else{'OK'}) (log=$runLog)"
+        Write-Host "static-analysis[ubsan]: smoke checks $(if($runFailed){'FAILED'}else{'OK'}) own_ubsan=$ownUbsan vendor_ubsan=$vendorUbsan (log=$runLog)"
         if ($runFailed) { $script:failed = $true }
     } finally {
         $env:PATH = $prevPath
