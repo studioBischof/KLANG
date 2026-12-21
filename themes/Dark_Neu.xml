@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<KLANGTheme version="2" slot="Dark" highlightColor="eef0f4" highlightFollowTextStyle="1"
+            textBrightness="100.0" textSaturation="46.0" textTint="-1.0"
+            backdropColor="0e0f11" monitorOn="0" monitorCurve="0.0" monitorScan="20.0"
+            monitorGlow="15.0"/>

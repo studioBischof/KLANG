@@ -22,13 +22,13 @@ all effects off, the phrase already moves slightly left and right.
 The chain is the same fixed order as in Part 1:
 
 **Stereo synth (Chords + Pan Spread) -> Early Reflections (room) ->
-Compressor (stereo, glue and density) -> Tape (distortion + saturation) ->
+M/S Compressor (centre + side shaping) -> Tape (distortion + saturation) ->
 Master Volume**
 
 The point of this example is how the stages work **together** on an
 already-stereo, full sound: Early Reflections alone are subtle, and the
-compressor alone is subtle, but together they add depth and glue while the
-notes stay direct and punchy.
+compressor alone is subtle, but Early Reflections **plus** the compressor
+unlock a large, clearly audible stereo room.
 
 ## Before you start
 
@@ -39,10 +39,10 @@ notes stay direct and punchy.
    off. Leave the master switch on.
 3. When the preset loads, **ER**, **COMP** and **TAPE** are all off. If any
    of them is on, click it once to switch it off before starting.
-4. The compressor is a **stereo-linked** compressor: one shared gain for both
-   channels, so the stereo image stays stable. **Auto Gain** (in the
-   compressor section) is a runtime helper that writes the Makeup value once
-   for the current settings - useful when you compare COMP on/off.
+4. In the compressor section, **Mid Solo** and **Side Solo** (under the two
+   Makeup knobs) let you listen to only the Mid (centre) or Side (stereo
+   difference) path. Click the active Solo button again to return to
+   Mid + Side.
 
 ## Step 1 - Dry stereo synth
 
@@ -52,7 +52,9 @@ The sound is already spread in the room: the sequencer moves through
 different voices and **Pan Spread** places them at different left/right
 positions, so some notes sit more left and others more right. Because every
 note is still centred enough to stay solid, the sound is direct and present
-rather than washed out.
+rather than washed out. In Mid/Side terms, the synth already produces both a
+**Mid** component and a **Side** component (`L - R`) on its own - unlike the
+mono source in Part 1, where the Side signal was zero.
 
 ## Step 2 - Early Reflections alone: subtle on a full stereo source
 
@@ -65,35 +67,45 @@ already stereo and already fairly full, so adding ER alone is **subtle**: you
 hear a little more depth and room around the notes, but not a big jump in
 width. The direct synth still dominates.
 
-## Step 3 - Compressor alone: subtle
+## Step 3 - Compressor alone: also subtle
 
 Click **ER** off and **COMP** on (TAPE stays off).
 
-In this preset the stereo compressor uses threshold `-26.2 dB`, ratio `5.5`,
-attack `23.3 ms`, release `164 ms` and **Makeup** `+5.0 dB`. It makes the
-existing synth denser and more controlled and adds punch, while the stereo
-image stays stable. Without Early Reflections there is no new room to bring
-forward, so compared with the dry sound the change stays modest.
+The compressor is split into two halves:
 
-Try **Auto Gain** while adjusting Threshold or Ratio: it sets Makeup once for
-the current setting, so COMP on/off changes punch and density without a
-loudness jump.
+- **Mid** shapes the centre: threshold `-23.2 dB`, ratio `5.5`, attack
+  `23.3 ms`, release `164 ms`, **Mid Makeup** `+5.0 dB`.
+- **Side** shapes the stereo difference: threshold `-18.4 dB`, ratio `2.8`,
+  attack `1.0 ms`, release `258 ms`, **Side Makeup** `+10.8 dB`.
 
-## Step 4 - Early Reflections + Compressor: depth and glue
+Even with Side Makeup at `+10.8 dB`, the compressor **without** Early
+Reflections does not create a big room effect here. It makes the existing
+synth denser and shapes its side content, but there are no new early
+reflections for it to bring forward, so compared with the dry sound the
+change stays modest.
 
-Now click **ER** back on as well (ER **and** COMP on, TAPE off).
+## Step 4 - Early Reflections + Compressor: the combination opens the room
 
-The combination is clearly fuller than either stage alone:
+Now click **ER** back on as well (ER **and** COMP on, TAPE off). This is the
+key moment of the tutorial.
 
-- The **Early Reflections** add short reflections that arrive differently on
-  the left and right - a subtle new room and depth.
-- The **Compressor** works on the sum of the dry synth and those reflections
-  with one shared gain. It glues the reflections to the direct sound, adds
-  density and keeps the peaks controlled before Tape.
+The difference is **large**: the sound suddenly opens into a wide, deep room
+while the notes still feel direct and punchy. Why?
 
-The stereo width stays stable, but the sound feels deeper, more glued and
-more finished while the notes remain direct and punchy. Compare ER alone,
-COMP alone and ER + COMP to hear how the two stages support each other.
+- The **Early Reflections** add a new Side component: short reflections that
+  arrive differently on the left and right. On their own, at `8.5 %` Mix,
+  that side signal is too quiet to make a strong impression on top of the
+  already-stereo synth.
+- The compressor's **Side** half then works on that combined side signal and
+  lifts it with **Side Makeup** `+10.8 dB`, while the fast `1.0 ms` side
+  attack and the mid settings keep the centre tight. ER alone is too subtle;
+  COMP alone has no new reflections to lift; **ER + COMP together** pull a
+  lot of stereo room out of the Early Reflections.
+
+Check this with the Solo buttons: switch **Side Solo** on. With ER on and
+COMP off, the Side signal is modest. Turn COMP on as well and the Side
+signal grows clearly into a full room - then switch **Side Solo** off to
+return to Mid + Side.
 
 ## Step 5 - Add Tape: distortion and saturation, the chain is now complete
 
@@ -101,11 +113,9 @@ Click **TAPE** on (ER and COMP stay on). With **ER + COMP + TAPE** all on,
 the effect chain is complete for the first time.
 
 The tape stage adds a little **distortion** and **saturation** from the
-plugin's tape processing to the already glued sound. In this preset it runs
-with drive `0.69`, saturation `0.89`, bias `0.87` and speed **30 IPS**, with
-its output trimmed for a balanced level. The sound becomes denser and more
-finished, with a subtle movement in the tail. Switch TAPE off and on a few
-times to hear what it adds on top of ER + COMP.
+plugin's tape processing to the already wide, compressed sound. The sound
+becomes denser and more finished, with a subtle movement in the tail. Switch
+TAPE off and on a few times to hear what it adds on top of ER + COMP.
 
 The individual Tape controls (drive, saturation, bias, speed, wow/flutter)
 and how they shape this distortion are covered in **Part 5 - Tape** of the
@@ -117,13 +127,16 @@ Listen through the phrase and toggle the stages one at a time:
 
 - **All off:** already slightly spread and direct - a natural stereo synth.
 - **ER only:** a small amount of room depth; easy to miss on its own.
-- **COMP only:** denser and more controlled, but no new room.
-- **ER + COMP:** the combination adds depth and glue while the sound stays
+- **COMP only:** denser and shaped, but no big room jump.
+- **ER + COMP:** the big difference - the compressor lifts the Early
+  Reflections' side signal into an audible, wide room while the sound stays
   direct.
-- **ER + COMP + TAPE:** the complete Stereo Master sound - deeper room, dense
-  and controlled body, distortion and saturation.
+- **ER + COMP + TAPE:** the complete Stereo Master sound - wide room, dense
+  centre, distortion and saturation.
 
-Reload the preset to return to all stages off.
+So Early Reflections and the M/S compressor are not just a mono-to-stereo
+trick: on a full stereo sound, their combination can shape the room and
+still keep the result direct. Reload the preset to return to all stages off.
 
 ## What comes next
 
@@ -132,6 +145,6 @@ Chain overviews (mono source and stereo source); the next parts explain each
 stage in detail:
 
 - **Part 3 - Early Reflections:** IR models, Mix, Pre-Delay, Low Cut.
-- **Part 4 - Compressor:** threshold, ratio, attack, release, makeup and the
-  Auto Gain helper.
+- **Part 4 - Compressor:** Mid/Side threshold, ratio, attack, release,
+  makeup and Mid/Side Solo monitoring.
 - **Part 5 - Tape:** drive, saturation, bias, speed, wow and flutter.

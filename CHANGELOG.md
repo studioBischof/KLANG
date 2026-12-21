@@ -29,6 +29,32 @@
 - **Docs and landing page:** manual, design documentation, README, changelog and
   the landing page describe the three themes and live palette file; the landing
   page includes the Mid-Dark screenshot and theme switch.
+- **Audio safety output stage (0 latency):** replaced the hard clamp at
+  `+/-4.0` (+12 dBFS) with a stereo-linked soft ceiling near `-0.1 dBFS` (tanh
+  knee from `0.95`), a gated 12 kHz post-ceiling low-pass while limiting, and a
+  gated 4x cascaded 20 Hz DC/subsonic high-pass after the master FX chain that
+  only engages on real DC/subsonic content (bit-identical below the thresholds).
+  All limits live in `tools/audio-safety-limits.json`, generate
+  `AudioSafetyLimits.h` in CMake, and are mirrored into the docs automatically.
+- **Tape hysteresis stability fix:** `TapeHysteresis::process` now bounds the
+  magnetization `M` symmetrically (`|M| > 20` or non-finite -> `M = 0`). A
+  negative RK2 runaway at extreme tape settings could previously collapse the
+  tape output into a large negative DC and silence (reproduced with the
+  "Too Loud" preset); the regression is covered by the audio-safety matrix.
+- **Verification pipeline:** new headless `tools/run-checks.ps1` (36
+  `KLANGRender` gate checks incl. `--check-audio-safety` with 225 cases,
+  `--unit-tests`, `--verify-layout`, `--validate-content`, `--audit-interaction`,
+  deterministic nulltest hashes, advisory benchmark baseline, docs sync, user
+  `gui-state.json` guard). Post-build coupling runs it after every VST3/CLAP
+  build (`KLANG_RUN_CHECKS_AFTER_BUILD`) and a pre-push hook runs it before every
+  push.
+- **Static analysis / sanitizers:** `.clang-tidy` + `tools/run-static-analysis.ps1`
+  (`tidy`, MSVC `/analyze`, MSVC ASan, ClangCL UBSan with project-source
+  filtering); documented in `docs/static-analysis.md`.
+- **Docs:** consolidated state-machine reference (`docs/state-machines.md`),
+  audio-safety reference (`docs/audio-safety.md`), archived obsolete status
+  notes under `docs/archive/`, refreshed `NEXT-SESSION.md`; factory content
+  synced from the user folder (presets, themes, tutorials).
 
 ## 1.6.6 - 2026-12-20
 

@@ -3,11 +3,11 @@
 <PARAMETERS oscTriggerOrder="2" ladderOrder="2" lfoShapeOrder="2" preset="Plaits/Sad Swarm.xml"
             harmonicsOrder="2" timbreOrder="2" envModeOrder="3" modMatrixOrder="14"
             levelPercentOrder="2" lfoDivisionOrder="2" filterTypeOrder="2"
-            envPanel="0" irMixOrder="2" bipolarDefaultsFixed="2" monitorOn="1"
-            monitorCurve0="0.0" monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0"
-            monitorScan1="12.0" monitorGlow1="29.0" monitorCurve2="0.0" monitorScan2="4.0"
-            monitorGlow2="0.0" monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0"
-            uiLastBraidsModel="4" uiLastPlaitsModel="57" tapeDriveGainComp="1">
+            irMixOrder="2" bipolarDefaultsFixed="2" monitorOn="1" monitorCurve0="0.0"
+            monitorScan0="20.0" monitorGlow0="15.0" monitorCurve1="0.0" monitorScan1="30.0"
+            monitorGlow1="25.0" monitorCurve2="0.0" monitorScan2="4.0" monitorGlow2="0.0"
+            monitorCurve3="0.0" monitorScan3="12.0" monitorGlow3="18.0" uiLastPlaitsModel="57"
+            envPanel="0" uiLastBraidsModel="4" tapeDriveGainComp="1">
   <PARAM id="ampAttack" value="0.179999977350235"/>
   <PARAM id="ampDecay" value="1.025562286376953"/>
   <PARAM id="ampRelease" value="2.360672235488892"/>
@@ -24,7 +24,7 @@
   <PARAM id="filterSubtype" value="2.0"/>
   <PARAM id="filterSustain" value="20.0"/>
   <PARAM id="filterType" value="4.0"/>
-  <PARAM id="gain" value="0.0"/>
+  <PARAM id="gain" value="-2.099998474121094"/>
   <PARAM id="keytrack" value="1.0"/>
   <PARAM id="ladderSubtype" value="0.0"/>
   <PARAM id="lfoAmount" value="-2.0"/>
@@ -49,7 +49,7 @@
   <PARAM id="obxd4Subtype" value="3.0"/>
   <PARAM id="resonance" value="0.0"/>
   <PARAM id="scopePost" value="0.0"/>
-  <PARAM id="shape" value="57.0" modelId="plaits/swarm"/>
+  <PARAM id="shape" value="57" modelId="plaits/swarm"/>
   <PARAM id="spread" value="0.5"/>
   <PARAM id="stealMode" value="1.0"/>
   <PARAM id="timbre" value="-1.0"/>
@@ -123,7 +123,7 @@
   <PARAM id="seqStepOn4" value="1.0"/>
   <PARAM id="seqStep5" value="50.0"/>
   <PARAM id="seqStepOn5" value="1.0"/>
-  <PARAM id="ampVolume" value="1.0"/>
+  <PARAM id="ampVolume" value="0.3800000250339508"/>
   <PARAM id="irEnabled" value="1.0"/>
   <PARAM id="compEnabled" value="1.0"/>
   <PARAM id="tapeEnabled" value="1.0"/>
@@ -132,8 +132,6 @@
   <PARAM id="compRatioMid" value="2.0"/>
   <PARAM id="compAttackMid" value="15.0"/>
   <PARAM id="compReleaseMid" value="600.0"/>
-  <PARAM id="compSideHpf" value="100.0"/>
-  <PARAM id="compMakeup" value="0.0"/>
   <PARAM id="tapeDrive" value="0.2"/>
   <PARAM id="tapeSaturation" value="0.25"/>
   <PARAM id="tapeBias" value="0.0"/>
@@ -203,4 +201,7 @@
   <PARAM id="seqPitch" value="0.0"/>
   <PARAM id="voiceAmp" value="1.0"/>
   <PARAM id="irModel" value="3.0"/>
+  <PARAM id="auxOscLevel" value="0.0"/>
+  <PARAM id="compSideHpf" value="100.0"/>
+  <PARAM id="compMakeup" value="0.0"/>
 </PARAMETERS>

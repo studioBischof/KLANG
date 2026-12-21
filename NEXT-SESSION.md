@@ -5,8 +5,10 @@ Befehle und die naechsten Schritte.
 
 ## Ausgangslage
 
-- Version `1.6.6` in `CMakeLists.txt` / README; **Release 1.6.7 ist offen**
-  (CHANGELOG, Version, README-Links, Tag, GitHub-Release).
+- Version `1.6.7` in `CMakeLists.txt` / README; Release `1.6.7` enthält
+  Mid-Dark/Paletten-Update, Audio-Safety, Tape-Hysterese-Fix und die
+  Verifikations-Pipeline (CHANGELOG aktualisiert, Factory-Content aus
+  `Documents/KLANG/` synchronisiert).
 - Deployt: `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (jeweils aktueller
   Build). Das User-Preset `Documents/KLANG/Presets/Too Loud.xml` ist in VST3
   und CLAP verifiziert (kein Engine-Absturz mehr).

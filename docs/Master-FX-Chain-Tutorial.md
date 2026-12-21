@@ -5,7 +5,7 @@ You have loaded the **1 MasterFX Lab Mono** preset. This first tutorial (**Part 
 starts with all three effects switched off, so you begin with a dry **mono**
 sound and bring the chain in one stage at a time:
 
-**Mono oscillator -> Early Reflections (stereo) -> Compressor (stereo, punch) ->
+**Mono oscillator -> Early Reflections (stereo) -> M/S Compressor (punch) ->
 Tape (saturation) -> Master Volume**
 
 The goal is to hear what each stage contributes - not to learn every knob
@@ -55,19 +55,25 @@ a few times to compare the narrow mono note with the wide reflected one.
 
 Leave ER on for the next step.
 
-## Step 3 - Add Compressor: punch and density
+## Step 3 - Add Compressor: punch in the centre, controlled sides
 
 Click **COMP** on (ER stays on, TAPE stays off).
 
-The compressor is a stereo-linked bus compressor: one detector and one shared
-gain for both channels, so the stereo width stays stable while the level
-moves. In this preset it uses threshold `-26.6 dB`, ratio `2.3`, attack
-`36.9 ms`, release `250 ms` and **Makeup** `+4.2 dB`. It lets the first edge
-of the note through and shapes the body, making the note denser and more
-punchy while bringing the level back up.
+Two things happen at once in the compressor:
 
-Click COMP off and on several times: the note feels fuller and more forward,
-while the stereo reflections from ER stay wide and stable. Leave COMP on.
+- The **Mid** half makes the centre denser and more punchy. With threshold
+  `-20.6 dB`, ratio `2.3`, attack `36.9 ms` and release `250 ms` it lets the
+  first edge of the note through and shapes the body; **Mid Makeup**
+  `+4.2 dB` brings the level back up.
+- The **Side** half processes the reflections. Threshold `-25.1 dB`, ratio
+  `4.1` and Side Makeup `+3.8 dB` tame the widest side peaks so the stereo
+  image stays tidy, then restore the width. Compared with the punchier
+  centre, the sides sound a little more controlled - but they are still
+  clearly there.
+
+Click COMP off and on several times: the centre jumps forward, the note feels
+fuller, and the stereo reflections remain wide but no longer jump as much.
+Leave COMP on.
 
 ## Step 4 - Add Tape: saturation and edge
 
@@ -76,8 +82,8 @@ Click **TAPE** on (ER and COMP stay on).
 The tape stage adds saturation and a little edgy drive to the signal. The
 picked transients get denser and slightly more aggressive, and the whole chain
 sounds louder and more "finished". In this preset the tape runs at speed
-**Off** (no wow/flutter), with drive `0.5`, saturation `0.56` and its output
-trimmed for a balanced level.
+**Off** (no wow/flutter), with drive `0.5`, saturation `0.56` and output
+`+4 dB`.
 
 Switch TAPE off and on to hear what it adds on top of the ER + compressor
 sound.
@@ -89,9 +95,10 @@ Now listen through the complete chain and then remove one stage at a time:
 - **ER off:** the signal collapses back to mono; the compressor and tape
   still shape the centre, but the stereo width from the reflections is gone.
 - **COMP off:** ER still gives width and TAPE still colours the sound, but the
-  note loses its punch and density and its peaks are no longer controlled.
+  centre loses its punch and density and the side peaks are no longer
+  controlled.
 - **TAPE off:** the chain sounds cleaner and less saturated.
-- **All on:** wide stereo from ER, a punchy controlled sound from COMP and
+- **All on:** wide stereo from ER, a punchy controlled centre from COMP and
   saturation from TAPE - the full KLANG Master FX Chain.
 
 The stage order is fixed: **ER -> COMP -> TAPE**. Reload the preset to reset
@@ -106,6 +113,6 @@ chain does as a whole; the next parts go deeper into one stage each:
 - **Part 2 - Stereo Master:** the chain on an already-stereo synth source
   (`2 MasterFX Lab Stereo`).
 - **Part 3 - Early Reflections:** IR models, Mix, Pre-Delay, Low Cut.
-- **Part 4 - Compressor:** threshold, ratio, attack, release, makeup and the
-  Auto Gain helper.
+- **Part 4 - Compressor:** Mid/Side threshold, ratio, attack, release,
+  makeup and Mid/Side Solo monitoring.
 - **Part 5 - Tape:** drive, saturation, bias, speed, wow and flutter.
