@@ -71,9 +71,9 @@ preset:
   **Cream** themes (toggle row Dark | Mid-Dark | Cream). Each theme keeps its
   own independent colour and monitor settings.
 - **VALUE LABELS** - Switch value popups between **Hidden** and **While Dragging**.
-- **USER FOLDER** - **Rescan Folder** refreshes presets, tooltip texts,
-  tutorials and UI/theme state from `Documents/KLANG`; **Open Folder** opens
-  the user folder `Documents/KLANG` (Presets, Tutorials, Themes, ui).
+- **USER FOLDER** - **Rescan Folder** refreshes presets, tooltip texts and
+  UI/theme state from `Documents/KLANG`; **Open Folder** opens the user folder
+  `Documents/KLANG` (Presets, Themes, ui).
 - **Footer** - Version, project link, open-source credits and **Close** for
   the overlay.
 
@@ -120,69 +120,13 @@ The **<** / **>** buttons step through the presets in browser order (a root
 both ends and are disabled when there are fewer than two presets. The
 **Undo** / **Redo** buttons next to the preset controls undo and redo
 parameter edits and preset switches. Loading a preset is one undoable step:
-**Undo** returns to the previous preset including its tweaked parameters,
-description and tutorial link, and **Redo** switches forward again. Loading a
+**Undo** returns to the previous preset including its tweaked parameters and
+description, and **Redo** switches forward again. Loading a
 DAW project state still starts a fresh history.
 
 Clicking directly on the **KLANG** title or subtitle cycles Dark → Mid-Dark → Cream;
 double-clicking the empty title-bar space to the right of the text toggles
 the fullscreen/maximized editor size.
-
-### Tutorial presets and the floating tutorial window
-
-A preset can carry a Markdown tutorial reference in its XML root
-(`tutorial="Master-FX-Chain-Tutorial.md"`). The **Tutorial** preset folder
-holds the numbered tutorial series; part 1 is `1 MasterFX Lab Mono` (**Mono
-Master** - overview of the Master FX Chain on a dry mono source,
-`Master-FX-Chain-Tutorial.md`) and part 2 is `2 MasterFX Lab Stereo`
-(**Stereo Master** - the chain on an already-stereo Plaits Chords sound with
-Pan Spread, `Master-FX-Chain-Tutorial-Stereo.md`). Parts 3-5 cover Early
-Reflections, Compressor and Tape individually. Tutorial presets are
-read-only reference content: ordinary **Save** is disabled while a tutorial
-is loaded, **Save As** refuses to save into `Presets/Tutorial` or overwrite an
-existing tutorial preset, and tutorial presets cannot be deleted.
-Saving a copy under another name/folder writes a normal preset without the
-tutorial reference and closes the tutorial window. Loading such a preset
-opens the
-tutorial in a floating window over the editor, initially docked near the right
-edge with a small margin at the top, right and bottom so the window reads as
-movable/resizable. The window is separate from the modal overlays
-and does not darken or block the rest of the plugin: drag the title bar to
-move it, drag any edge (top, bottom, left, right) or any corner (both
-directions) to resize it. Double-click the title bar to minimize the window to
-its title bar; double-click again restores the previous height. The **Dock**
-button next to **X** docks the tutorial beside the synth: the plugin window
-widens to the right by a tutorial section and the overlay fills that section
-as a fixed panel (no dragging/resizing while docked). If the widened window
-would extend past the display's usable area, the whole editor scales down
-proportionally so it stays on screen. The button becomes **Undock** and
-restores the original plugin window size and floating tutorial. The **X** button hides it; loading another preset also closes it.
-Loading the tutorial
-preset again always opens the window fresh: docked right, full height,
-expanded and scrolled to the top (the window does not carry its previous
-position over to the next preset load). Scroll with the mouse
-wheel or the arrow / Page Up / Page Down / Home / End keys (`Esc` closes). The
-Markdown
-viewer renders headings, paragraphs, bold/italic text, inline code, lists,
-tables, blockquotes, code fences and images. Longer tutorials (three or more
-section headings) get a clickable **Contents** table of contents at the top
-that jumps straight to the chosen section; top-level chapters are bold and a
-gap marks the end of each section before the next chapter (sub-sections sit
-flush under their chapter). Tutorial images can be SVG vector graphics; SVG
-files keep a valid neutral grey default palette for previews and external
-viewers, and the tutorial maps their sentinel greys to the active theme roles
-so they recolour when the theme changes, while bitmap images stay neutral
-grey. Click an image to open an
-enlarged view over the editor; the image caption appears below the graphic in
-an opaque themed panel (15 pt dialog text, up to 3 lines), and the close hint
-sits in its own opaque 13 pt strip at the bottom; a click or `Esc` closes the
-view. Factory
-tutorials are embedded
-in the plugin and copied to `Documents/KLANG/Tutorials` when missing;
-existing files there take priority, so editing Markdown text or images in
-`Documents/KLANG/Tutorials` and pressing **Rescan Folder** (or reopening the
-plugin) updates the window without rebuilding the plugin. Relative image
-paths are resolved next to the document.
 
 ### Preset descriptions and tooltip texts
 
@@ -210,13 +154,7 @@ reload it without rebuilding.
   (prefilled with the current preset's description, if any). **New...** adds a
   subfolder below the selected folder; the folder is created when the preset
   is saved. The name starts as `<current name> Copy` (or `Preset`). `Enter`
-  accepts, `Esc` cancels. Saving a tutorial preset under a new name detaches
-  the tutorial: the new preset is a normal preset without a tutorial link and
-  the tutorial window closes when the copy is saved.
-- The `Tutorial` folder and its subfolders are reserved for the tutorial
-  series: they are not offered in the **FOLDER** list, cannot be created via
-  **New...**, and no preset can be saved into that path. Existing tutorial
-  presets refuse overwrites.
+  accepts, `Esc` cancels.
 - Names may be up to 96 characters long and use letters, numbers, spaces and
   `_`, `-`, `+` or `&`. Invalid names show an inline error and the dialog
   stays open.
@@ -237,9 +175,7 @@ OS** (presets) / **Show in Explorer** (folders) and **Delete Preset** /
   Explorer** opens the folder itself.
 - **Delete** asks for confirmation and moves the preset or folder to the
   operating system's trash, not a permanent erase. If the deleted preset was
-  the loaded one, the selection is cleared. Tutorial presets and the `Tutorial`
-  folder are read-only: **Delete Preset** / **Delete Folder** are disabled for
-  them, and the Tutorial folder cannot be renamed. <a id="oscillator modes"></a>
+  the loaded one, the selection is cleared. <a id="oscillator modes"></a>
 
 ## Oscillator Modes
 
@@ -2927,15 +2863,6 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > **Threshold reference / gain staging:** the detector reads
 > `max(|L|, |R|)` (0 dBFS = full-scale single channel), so centred material
 > (`L = R`) sits at the same level as either channel.
->
-> **Beginner walkthrough:** Load the factory preset `Tutorial/1 MasterFX Lab Mono`
-> and follow the step-by-step
-> [Master FX Chain Tutorial](Master-FX-Chain-Tutorial.md) to hear how the
-> Early Reflections, the compressor and Tape shape a mono source. Then
-> load `Tutorial/2 MasterFX Lab Stereo` for the
-> [Stereo Master tutorial](Master-FX-Chain-Tutorial-Stereo.md). Dedicated
-> Early Reflections, Compressor and Tape walkthroughs follow in Parts 3-5 of
-> the tutorial series; the Compressor tutorial covers Auto Gain.
 >
 > **Use:** gentle glue, density and peak control before tape with a stable
 > stereo image; use Auto Gain while dialling in threshold/ratio/attack/release

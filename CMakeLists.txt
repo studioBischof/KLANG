@@ -267,14 +267,20 @@ target_link_libraries(OscLevelCheck PRIVATE
 file(GLOB_RECURSE KLANG_PRESET_FILES CONFIGURE_DEPENDS
      "${CMAKE_CURRENT_SOURCE_DIR}/presets/*.xml")
 if (KLANG_PRESET_FILES)
-    # Embed the preset folder as one zip so subfolders (and duplicate file
-    # names in different folders) survive the factory install.
+    # Embed the factory preset bank as one zip so subfolders (and duplicate
+    # file names in different folders) survive the factory install. The
+    # packaging script filters the factory content (Init.xml + subfolders
+    # except Tutorial); see cmake/package-factory-presets.cmake.
     set(KLANG_PRESET_ZIP "${CMAKE_CURRENT_BINARY_DIR}/KlangPresets.zip")
     add_custom_command(
         OUTPUT ${KLANG_PRESET_ZIP}
-        COMMAND ${CMAKE_COMMAND} -E tar cf ${KLANG_PRESET_ZIP} --format=zip .
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/presets"
+        COMMAND ${CMAKE_COMMAND}
+            "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/presets"
+            "-DSTAGING_DIR=${CMAKE_CURRENT_BINARY_DIR}/KlangPresetsStaging"
+            "-DOUTPUT_FILE=${KLANG_PRESET_ZIP}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/package-factory-presets.cmake"
         DEPENDS ${KLANG_PRESET_FILES}
+                "${CMAKE_CURRENT_SOURCE_DIR}/cmake/package-factory-presets.cmake"
         VERBATIM)
     add_custom_target(KlangPresetZip DEPENDS ${KLANG_PRESET_ZIP})
     juce_add_binary_data(KlangPresets SOURCES ${KLANG_PRESET_ZIP})
