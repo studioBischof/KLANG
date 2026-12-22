@@ -442,7 +442,7 @@ int runKlangRender(int argc, char** argv)
     // Development helper: render a preset with optional processed audio so
     // the scope contains a live trace. Used for the landing-page screenshot:
     //   KLANGRender --preset-snapshot out.png [preset.xml] [width] [height]
-    //               [withAudio] [latchOn] [note]
+    //               [withAudio] [latchOn] [note] [lfoPanel] [theme]
     if (argc > 1 && juce::String(argv[1]) == "--preset-snapshot")
     {
         const juce::String outName =
@@ -455,6 +455,7 @@ int runKlangRender(int argc, char** argv)
         const bool latchOn = argc > 7 ? parseIntArg(argv[7]) != 0 : false;
         const int note = argc > 8 ? parseIntArg(argv[8]) : 60;
         const int lfoPanel = argc > 9 ? parseIntArg(argv[9]) : -1;
+        const int theme = argc > 10 ? parseIntArg(argv[10]) : -1;
 
         auto proc = std::make_unique<MacroSixAudioProcessor>();
 
@@ -497,6 +498,9 @@ int runKlangRender(int argc, char** argv)
         editor->resized();
         editor->setVisible(true);
 
+        if (theme >= 0)
+            editor->setThemeForSnapshot(theme);
+
         if (withAudio)
         {
             proc->setPlayConfigDetails(0, 2, sampleRate, blockSize);
@@ -515,6 +519,10 @@ int runKlangRender(int argc, char** argv)
                 proc->processBlock(buffer, midi);
                 midi.clear();
             }
+
+            // The meter normally polls the output peak on its 30 Hz timer;
+            // do it explicitly so the offline snapshot shows a live level.
+            editor->refreshLevelMeterForSnapshot();
         }
 
         const auto image =

@@ -2183,6 +2183,17 @@ void MacroSixEditor::toggleTheme()
     setTheme(polytheme::nextThemeSlot(currentTheme), true);
 }
 
+void MacroSixEditor::setThemeForSnapshot(int index)
+{
+    setTheme(polytheme::clampTheme(index), false);
+}
+
+void MacroSixEditor::refreshLevelMeterForSnapshot()
+{
+    if (auto* meter = dynamic_cast<polyui::PolyLevelMeter*>(levelMeter.get()))
+        meter->refreshFromPeak();
+}
+
 void MacroSixEditor::setTheme(int index, bool saveToState)
 {
     currentTheme = polytheme::clampTheme(index);
@@ -5357,7 +5368,8 @@ void MacroSixEditor::timerCallback()
         seqDivisionKnob->setVisible(seqPanelVisible && seqSynced);
 
     const int savedTheme =
-        (int)processor.apvts.state.getProperty("theme", 1);
+        (int)processor.apvts.state.getProperty("theme",
+                                               polytheme::themeMidDark);
 
     if (savedTheme != currentTheme)
         setTheme(savedTheme, false);

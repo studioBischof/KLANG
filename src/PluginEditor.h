@@ -112,6 +112,12 @@ public:
     void visibilityChanged() override;
 #endif
     void toggleTheme();
+    // Applies a theme without touching the saved global GUI state. Used by
+    // offline snapshots so they can render every theme independently of the
+    // user's gui-state.json.
+    void setThemeForSnapshot(int index);
+    // Polls the level meter once so offline snapshots show a live level.
+    void refreshLevelMeterForSnapshot();
 
     juce::String selectedPresetName() const;
     void syncPresetSelection();
