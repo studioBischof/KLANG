@@ -1,15 +1,15 @@
-# Build output
-build/
-build_*/
-build-*/
-out/
-.vs/
-CMakeUserPresets.json
+# Build output (root-only so vendored paths like vendor/JUCE/extras/Build/
+# stay tracked)
+/build/
+/build_*/
+/build-*/
+/out/
+/.vs/
+/CMakeUserPresets.json
 
-# CLAP prototype local build dirs and external dependency clone
-build-clap/
-build-vst/
-vendor/clap-juce-extensions/
+# CLAP prototype local build dirs
+/build-clap/
+/build-vst/
 
 # IDE / OS
 *.user
