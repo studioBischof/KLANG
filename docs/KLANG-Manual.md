@@ -280,144 +280,106 @@ including settings to try. In the plugin, each model description ends with
 
 **Braids Modes - ANALOG & SYNC**
 
-| Braids Mode | Braids Mode | Braids Mode |
-| --- | --- | --- |
-| [CSAW](#Braids%2000%20CSAW) | [`/\-_`](#Braids%2001%20Variable%20Waveform) | [`//-_`](#Braids%2002%20Dephased%20Saw-Square) |
-| [FOLD](#Braids%2003%20FOLD) | [SYN-](#Braids%2004%20SYN-) | [SYN/](#Braids%2005%20SYN/) |
-| [SUB-](#Braids%2006%20SUB-) | [SUB/](#Braids%2007%20SUB/) |  |
+- [CSAW](#Braids%2000%20CSAW) · [`/\-_`](#Braids%2001%20Variable%20Waveform) · [`//-_`](#Braids%2002%20Dephased%20Saw-Square)
+- [FOLD](#Braids%2003%20FOLD) · [SYN-](#Braids%2004%20SYN-) · [SYN/](#Braids%2005%20SYN/)
+- [SUB-](#Braids%2006%20SUB-) · [SUB/](#Braids%2007%20SUB/)
 
 **Braids Modes - MULTI-OSC & SUPER**
 
-| Braids Mode | Braids Mode | Braids Mode |
-| --- | --- | --- |
-| [uuuu](#Braids%2008%20uuuu) | [//x3](#Braids%2009%20//x3) | [`-_x3`](#Braids%2010%20-_x3) |
-| [`/\x3`](#Braids%2011%20Three%20Triangle) | [SIx3](#Braids%2012%20SIx3) | [////](#Braids%2013%20////) |
-| [RING](#Braids%2014%20RING) |  |  |
+- [uuuu](#Braids%2008%20uuuu) · [//x3](#Braids%2009%20//x3) · [`-_x3`](#Braids%2010%20-_x3)
+- [`/\x3`](#Braids%2011%20Three%20Triangle) · [SIx3](#Braids%2012%20SIx3) · [////](#Braids%2013%20////)
+- [RING](#Braids%2014%20RING)
 
 **Braids Modes - FILTER & COMB**
 
-| Braids Mode | Braids Mode | Braids Mode |
-| --- | --- | --- |
-| [//uu](#Braids%2015%20//uu) | [ZLPF](#Braids%2016%20ZLPF) | [ZPKF](#Braids%2017%20ZPKF) |
-| [ZBPF](#Braids%2018%20ZBPF) | [ZHPF](#Braids%2019%20ZHPF) |  |
+- [//uu](#Braids%2015%20//uu) · [ZLPF](#Braids%2016%20ZLPF) · [ZPKF](#Braids%2017%20ZPKF)
+- [ZBPF](#Braids%2018%20ZBPF) · [ZHPF](#Braids%2019%20ZHPF)
 
 **Braids Modes - FORMANT & SPEECH**
 
-| Braids Mode | Braids Mode | Braids Mode |
-| --- | --- | --- |
-| [VOSM](#Braids%2020%20VOSM) | [VOWL](#Braids%2021%20VOWL) | [VFOF](#Braids%2022%20VFOF) |
-| [SAM1](#Braids%2023%20SAM1) | [SAM2](#Braids%2024%20SAM2) |  |
+- [VOSM](#Braids%2020%20VOSM) · [VOWL](#Braids%2021%20VOWL) · [VFOF](#Braids%2022%20VFOF)
+- [SAM1](#Braids%2023%20SAM1) · [SAM2](#Braids%2024%20SAM2)
 
 **Braids Modes - ADDITIVE & FM**
 
-| Braids Mode | Braids Mode | Braids Mode |
-| --- | --- | --- |
-| [HARM](#Braids%2025%20HARM) | [FM](#Braids%2026%20FM) | [FBFM](#Braids%2027%20FBFM) |
-| [WTFM](#Braids%2028%20WTFM) |  |  |
+- [HARM](#Braids%2025%20HARM) · [FM](#Braids%2026%20FM) · [FBFM](#Braids%2027%20FBFM)
+- [WTFM](#Braids%2028%20WTFM)
 
 **Braids Modes - PHYSICAL & WIND**
 
-| Braids Mode | Braids Mode | Braids Mode |
-| --- | --- | --- |
-| [PLUK](#Braids%2029%20PLUK) | [BOWD](#Braids%2030%20BOWD) | [BLOW](#Braids%2031%20BLOW) |
-| [FLUT](#Braids%2032%20FLUT) | [BELL](#Braids%2033%20BELL) |  |
+- [PLUK](#Braids%2029%20PLUK) · [BOWD](#Braids%2030%20BOWD) · [BLOW](#Braids%2031%20BLOW)
+- [FLUT](#Braids%2032%20FLUT) · [BELL](#Braids%2033%20BELL)
 
 **Braids Modes - DRUMS**
 
-| Braids Mode | Braids Mode | Braids Mode |
-| --- | --- | --- |
-| [DRUM](#Braids%2034%20DRUM) | [KICK](#Braids%2035%20KICK) | [CYMB](#Braids%2036%20CYMB) |
-| [SNAR](#Braids%2037%20SNAR) |  |  |
+- [DRUM](#Braids%2034%20DRUM) · [KICK](#Braids%2035%20KICK) · [CYMB](#Braids%2036%20CYMB)
+- [SNAR](#Braids%2037%20SNAR)
 
 **Braids Modes - WAVETABLE**
 
-| Braids Mode | Braids Mode | Braids Mode |
-| --- | --- | --- |
-| [WTBL](#Braids%2038%20WTBL) | [WMAP](#Braids%2039%20WMAP) | [WLIN](#Braids%2040%20WLIN) |
-| [WTx4](#Braids%2041%20WTx4) |  |  |
+- [WTBL](#Braids%2038%20WTBL) · [WMAP](#Braids%2039%20WMAP) · [WLIN](#Braids%2040%20WLIN)
+- [WTx4](#Braids%2041%20WTx4)
 
 **Braids Modes - NOISE & GLITCH**
 
-| Braids Mode | Braids Mode | Braids Mode |
-| --- | --- | --- |
-| [`TOY*`](#Braids%2042%20TOY) | [NOIS](#Braids%2043%20NOIS) | [TWNQ](#Braids%2044%20TWNQ) |
-| [CLKN](#Braids%2045%20CLKN) | [CLOU](#Braids%2046%20CLOU) | [PRTC](#Braids%2047%20PRTC) |
-| [QPSK](#Braids%2048%20QPSK) |  |  |
+- [`TOY*`](#Braids%2042%20TOY) · [NOIS](#Braids%2043%20NOIS) · [TWNQ](#Braids%2044%20TWNQ)
+- [CLKN](#Braids%2045%20CLKN) · [CLOU](#Braids%2046%20CLOU) · [PRTC](#Braids%2047%20PRTC)
+- [QPSK](#Braids%2048%20QPSK)
 
 **Plaits Modes**
 
 **Plaits Modes - ANALOG & CLASSIC**
 
-| Plaits Mode | Plaits Mode | Plaits Mode |
-| --- | --- | --- |
-| [Classic VA](#Plaits%2000%20Classic%20VA) | [VA + VCF](#Plaits%2001%20VA%20%2B%20VCF) | [Waveshaping](#Plaits%2002%20Waveshaping) |
-| [Swarm](#Plaits%2003%20Swarm) | [Acid](#Plaits%2004%20Acid) |  |
+- [Classic VA](#Plaits%2000%20Classic%20VA) · [VA + VCF](#Plaits%2001%20VA%20%2B%20VCF) · [Waveshaping](#Plaits%2002%20Waveshaping)
+- [Swarm](#Plaits%2003%20Swarm) · [Acid](#Plaits%2004%20Acid)
 
 **Plaits Modes - FM & PHASE**
 
-| Plaits Mode | Plaits Mode | Plaits Mode |
-| --- | --- | --- |
-| [2-Op FM](#Plaits%2005%202-Op%20FM) | [Phase Distortion](#Plaits%2006%20Phase%20Distortion) | [6-Op FM Bank A](#Plaits%2007%206-Op%20FM%20Bank%20A) |
-| [6-Op FM Bank B](#Plaits%2008%206-Op%20FM%20Bank%20B) | [6-Op FM Bank C](#Plaits%2009%206-Op%20FM%20Bank%20C) | [Spectral Spiral](#Plaits%2010%20Spectral%20Spiral) |
+- [2-Op FM](#Plaits%2005%202-Op%20FM) · [Phase Distortion](#Plaits%2006%20Phase%20Distortion) · [6-Op FM Bank A](#Plaits%2007%206-Op%20FM%20Bank%20A)
+- [6-Op FM Bank B](#Plaits%2008%206-Op%20FM%20Bank%20B) · [6-Op FM Bank C](#Plaits%2009%206-Op%20FM%20Bank%20C) · [Spectral Spiral](#Plaits%2010%20Spectral%20Spiral)
 
 **Plaits Modes - ADDITIVE & BANKS**
 
-| Plaits Mode | Plaits Mode | Plaits Mode |
-| --- | --- | --- |
-| [Harmonic](#Plaits%2011%20Harmonic) | [Phase Weave](#Plaits%2012%20Phase%20Weave) | [Sideband Bank](#Plaits%2013%20Sideband%20Bank) |
-| [Undertow](#Plaits%2014%20Undertow) | [Phase Flock](#Plaits%2015%20Phase%20Flock) |  |
+- [Harmonic](#Plaits%2011%20Harmonic) · [Phase Weave](#Plaits%2012%20Phase%20Weave) · [Sideband Bank](#Plaits%2013%20Sideband%20Bank)
+- [Undertow](#Plaits%2014%20Undertow) · [Phase Flock](#Plaits%2015%20Phase%20Flock)
 
 **Plaits Modes - WAVETABLE**
 
-| Plaits Mode | Plaits Mode | Plaits Mode |
-| --- | --- | --- |
-| [Wavetable](#Plaits%2016%20Wavetable) | [Wave Terrain](#Plaits%2017%20Wave%20Terrain) | [Wavetable Diatonic Chord](#Plaits%2018%20Wavetable%20Diatonic%20Chord) |
-| [Wavetable Scale Stack](#Plaits%2019%20Wavetable%20Scale%20Stack) |  |  |
+- [Wavetable](#Plaits%2016%20Wavetable) · [Wave Terrain](#Plaits%2017%20Wave%20Terrain) · [Wavetable Diatonic Chord](#Plaits%2018%20Wavetable%20Diatonic%20Chord)
+- [Wavetable Scale Stack](#Plaits%2019%20Wavetable%20Scale%20Stack)
 
 **Plaits Modes - CHORDS & STACKS**
 
-| Plaits Mode | Plaits Mode | Plaits Mode |
-| --- | --- | --- |
-| [Chords](#Plaits%2020%20Chords) | [String Machine](#Plaits%2021%20String%20Machine) | [Chiptune](#Plaits%2022%20Chiptune) |
-| [Helix](#Plaits%2023%20Helix) | [Diatonic Chord](#Plaits%2024%20Diatonic%20Chord) | [Scale Stack](#Plaits%2025%20Scale%20Stack) |
-| [Supersaw Chords](#Plaits%2026%20Supersaw%20Chords) | [BubbleTime](#Plaits%2027%20BubbleTime) |  |
+- [Chords](#Plaits%2020%20Chords) · [String Machine](#Plaits%2021%20String%20Machine) · [Chiptune](#Plaits%2022%20Chiptune)
+- [Helix](#Plaits%2023%20Helix) · [Diatonic Chord](#Plaits%2024%20Diatonic%20Chord) · [Scale Stack](#Plaits%2025%20Scale%20Stack)
+- [Supersaw Chords](#Plaits%2026%20Supersaw%20Chords) · [BubbleTime](#Plaits%2027%20BubbleTime)
 
 **Plaits Modes - SPEECH & FORMANT**
 
-| Plaits Mode | Plaits Mode | Plaits Mode |
-| --- | --- | --- |
-| [Formant](#Plaits%2028%20Formant) | [Speech](#Plaits%2029%20Speech) | [Natural Speech](#Plaits%2030%20Natural%20Speech) |
-| [Freshets Formant](#Plaits%2031%20Freshets%20Formant) |  |  |
+- [Formant](#Plaits%2028%20Formant) · [Speech](#Plaits%2029%20Speech) · [Natural Speech](#Plaits%2030%20Natural%20Speech)
+- [Freshets Formant](#Plaits%2031%20Freshets%20Formant)
 
 **Plaits Modes - PHYSICAL & WIND**
 
-| Plaits Mode | Plaits Mode | Plaits Mode |
-| --- | --- | --- |
-| [String](#Plaits%2032%20String) | [Modal](#Plaits%2033%20Modal) | [Scanned](#Plaits%2034%20Scanned) |
-| [Reed Pipe](#Plaits%2035%20Reed%20Pipe) | [Brass](#Plaits%2036%20Brass) | [String (stereo)](#Plaits%2037%20String%20%28stereo%29) |
+- [String](#Plaits%2032%20String) · [Modal](#Plaits%2033%20Modal) · [Scanned](#Plaits%2034%20Scanned)
+- [Reed Pipe](#Plaits%2035%20Reed%20Pipe) · [Brass](#Plaits%2036%20Brass) · [String (stereo)](#Plaits%2037%20String%20%28stereo%29)
 
 **Plaits Modes - DRUMS & PERCUSSION**
 
-| Plaits Mode | Plaits Mode | Plaits Mode |
-| --- | --- | --- |
-| [Bass Drum](#Plaits%2038%20Bass%20Drum) | [Snare](#Plaits%2039%20Snare) | [Hi-Hat](#Plaits%2040%20Hi-Hat) |
-| [Shakers](#Plaits%2041%20Shakers) | [Skins](#Plaits%2042%20Skins) | [Circuit Zaps](#Plaits%2043%20Circuit%20Zaps) |
-| [Metalwork](#Plaits%2044%20Metalwork) | [Analog Clap](#Plaits%2045%20Analog%20Clap) | [Analog Percussion](#Plaits%2046%20Analog%20Percussion) |
+- [Bass Drum](#Plaits%2038%20Bass%20Drum) · [Snare](#Plaits%2039%20Snare) · [Hi-Hat](#Plaits%2040%20Hi-Hat)
+- [Shakers](#Plaits%2041%20Shakers) · [Skins](#Plaits%2042%20Skins) · [Circuit Zaps](#Plaits%2043%20Circuit%20Zaps)
+- [Metalwork](#Plaits%2044%20Metalwork) · [Analog Clap](#Plaits%2045%20Analog%20Clap) · [Analog Percussion](#Plaits%2046%20Analog%20Percussion)
 
 **Plaits Modes - NOISE & GRAINS**
 
-| Plaits Mode | Plaits Mode | Plaits Mode |
-| --- | --- | --- |
-| [Noise](#Plaits%2047%20Noise) | [Particle](#Plaits%2048%20Particle) | [Glisson](#Plaits%2049%20Glisson) |
-| [Pulsar](#Plaits%2050%20Pulsar) |  |  |
+- [Noise](#Plaits%2047%20Noise) · [Particle](#Plaits%2048%20Particle) · [Glisson](#Plaits%2049%20Glisson)
+- [Pulsar](#Plaits%2050%20Pulsar)
 
 **Plaits Modes - EXPERIMENTAL & BITWISE**
 
-| Plaits Mode | Plaits Mode | Plaits Mode |
-| --- | --- | --- |
-| [GENDY](#Plaits%2051%20GENDY) | [Loopback](#Plaits%2052%20Loopback) | [Lockstep](#Plaits%2053%20Lockstep) |
-| [Tapfield](#Plaits%2054%20Tapfield) | [Rulefield](#Plaits%2055%20Rulefield) | [Bytebeat](#Plaits%2056%20Bytebeat) |
-| [ZxPhase48k](#Plaits%2057%20ZxPhase48k) | [ZxPulse48k](#Plaits%2058%20ZxPulse48k) |  |
+- [GENDY](#Plaits%2051%20GENDY) · [Loopback](#Plaits%2052%20Loopback) · [Lockstep](#Plaits%2053%20Lockstep)
+- [Tapfield](#Plaits%2054%20Tapfield) · [Rulefield](#Plaits%2055%20Rulefield) · [Bytebeat](#Plaits%2056%20Bytebeat)
+- [ZxPhase48k](#Plaits%2057%20ZxPhase48k) · [ZxPulse48k](#Plaits%2058%20ZxPulse48k)
 
 **Braids Renaissance speech models:** The appended `SAM1` and `SAM2`
 models (Tom Burns' Braids Renaissance firmware) sit at the end of the
@@ -3109,76 +3071,60 @@ Jump directly to any destination explanation:
 
 **Oscillator Destinations**
 
-| Destination | Destination | Destination |
-|---|---|---|
-| [Osc/Coarse](#Osc/Coarse) | [Osc/Fine](#Osc/Fine) | [Osc/Timbre](#Osc/Timbre) |
-| [Osc/Color](#Osc/Color) | [Osc/FM](#Osc/FM) | [Osc/Harmonics](#Osc/Harmonics) |
-| [Osc/Morph](#Osc/Morph) | [Osc/Noise](#Osc/Noise) | [Osc/Noise Filter](#Osc/Noise%20Filter) |
-| [Osc/Detune](#Osc/Detune) | [Osc/Trigger](#Osc/Trigger) | [Osc/Bend Range](#Osc/Bend%20Range) |
-| [Osc/Plaits Decay](#Osc/Plaits%20Decay) | [Osc/LPG Colour](#Osc/LPG%20Colour) | [Osc/Level Accent](#Osc/Level%20Accent) |
-| [Osc/FM Att](#Osc/FM%20Att) | [Osc/Timbre Att](#Osc/Timbre%20Att) | [Osc/Morph Att](#Osc/Morph%20Att) |
-| [Osc/Pan Spread](#Osc/Pan%20Spread) | [Osc/Aux OSC](#Osc/Aux%20OSC) |  |
+- [Osc/Coarse](#Osc/Coarse) · [Osc/Fine](#Osc/Fine) · [Osc/Timbre](#Osc/Timbre)
+- [Osc/Color](#Osc/Color) · [Osc/FM](#Osc/FM) · [Osc/Harmonics](#Osc/Harmonics)
+- [Osc/Morph](#Osc/Morph) · [Osc/Noise](#Osc/Noise) · [Osc/Noise Filter](#Osc/Noise%20Filter)
+- [Osc/Detune](#Osc/Detune) · [Osc/Trigger](#Osc/Trigger) · [Osc/Bend Range](#Osc/Bend%20Range)
+- [Osc/Plaits Decay](#Osc/Plaits%20Decay) · [Osc/LPG Colour](#Osc/LPG%20Colour) · [Osc/Level Accent](#Osc/Level%20Accent)
+- [Osc/FM Att](#Osc/FM%20Att) · [Osc/Timbre Att](#Osc/Timbre%20Att) · [Osc/Morph Att](#Osc/Morph%20Att)
+- [Osc/Pan Spread](#Osc/Pan%20Spread) · [Osc/Aux OSC](#Osc/Aux%20OSC)
 
 **Filter Destinations**
 
-| Destination | Destination | Destination |
-|---|---|---|
-| [Filter/Cutoff](#Filter/Cutoff) | [Filter/Resonance](#Filter/Resonance) | [Filter/Drive](#Filter/Drive) |
+- [Filter/Cutoff](#Filter/Cutoff) · [Filter/Resonance](#Filter/Resonance) · [Filter/Drive](#Filter/Drive)
 
 **Envelope Source Destinations**
 
-| Destination | Destination | Destination |
-|---|---|---|
-| [Env/Amp Strength](#Env/Amp%20Strength) | [Env/Filter Strength](#Env/Filter%20Strength) | [Env/Aux Strength](#Env/Aux%20Strength) |
+- [Env/Amp Strength](#Env/Amp%20Strength) · [Env/Filter Strength](#Env/Filter%20Strength) · [Env/Aux Strength](#Env/Aux%20Strength)
 
 **LFO Destinations**
 
-| Destination | Destination | Destination |
-|---|---|---|
-| [LFO/LFO1Rate](#LFO/LFO1Rate) | [LFO/LFO2Rate](#LFO/LFO2Rate) | [LFO/LFO1Shape](#LFO/LFO1Shape) |
-| [LFO/LFO2Shape](#LFO/LFO2Shape) | [LFO/LFO1Delay](#LFO/LFO1Delay) | [LFO/LFO1Fade](#LFO/LFO1Fade) |
-| [LFO/LFO1FadeOut](#LFO/LFO1FadeOut) | [LFO/LFO2Delay](#LFO/LFO2Delay) | [LFO/LFO2Fade](#LFO/LFO2Fade) |
-| [LFO/LFO2FadeOut](#LFO/LFO2FadeOut) | [LFO/LFO3Rate](#LFO/LFO3Rate) | [LFO/LFO3Shape](#LFO/LFO3Shape) |
-| [LFO/LFO3Delay](#LFO/LFO3Delay) | [LFO/LFO3Fade](#LFO/LFO3Fade) | [LFO/LFO3FadeOut](#LFO/LFO3FadeOut) |
+- [LFO/LFO1Rate](#LFO/LFO1Rate) · [LFO/LFO2Rate](#LFO/LFO2Rate) · [LFO/LFO1Shape](#LFO/LFO1Shape)
+- [LFO/LFO2Shape](#LFO/LFO2Shape) · [LFO/LFO1Delay](#LFO/LFO1Delay) · [LFO/LFO1Fade](#LFO/LFO1Fade)
+- [LFO/LFO1FadeOut](#LFO/LFO1FadeOut) · [LFO/LFO2Delay](#LFO/LFO2Delay) · [LFO/LFO2Fade](#LFO/LFO2Fade)
+- [LFO/LFO2FadeOut](#LFO/LFO2FadeOut) · [LFO/LFO3Rate](#LFO/LFO3Rate) · [LFO/LFO3Shape](#LFO/LFO3Shape)
+- [LFO/LFO3Delay](#LFO/LFO3Delay) · [LFO/LFO3Fade](#LFO/LFO3Fade) · [LFO/LFO3FadeOut](#LFO/LFO3FadeOut)
 
 **Sequencer Destinations**
 
-| Destination | Destination | Destination |
-|---|---|---|| [Seq/Notes](#Seq/Notes) | [Seq/Pitch](#Seq/Pitch) | [Seq/Range](#Seq/Range) |
-| [Seq/Time](#Seq/Time) |  |  |
+- [Seq/Notes](#Seq/Notes) · [Seq/Pitch](#Seq/Pitch) · [Seq/Range](#Seq/Range)
+- [Seq/Time](#Seq/Time)
+
 **Amp Destinations**
 
-| Destination | Destination | Destination |
-|---|---|---|
-| [Amp/Volume](#Amp/Volume) | [Amp/Pan](#Amp/Pan) |  |
+- [Amp/Volume](#Amp/Volume) · [Amp/Pan](#Amp/Pan)
 
 **Matrix Destinations**
 
-| Destination | Destination | Destination |
-|---|---|---|
-| [Matrix/MOD1Am](#Matrix/MOD1Am) | [Matrix/MOD2Am](#Matrix/MOD2Am) | [Matrix/MOD3Am](#Matrix/MOD3Am) |
-| [Matrix/MOD4Am](#Matrix/MOD4Am) | [Matrix/MOD5Am](#Matrix/MOD5Am) | [Matrix/MOD6Am](#Matrix/MOD6Am) |
-| [Matrix/MOD7Am](#Matrix/MOD7Am) | [Matrix/MOD8Am](#Matrix/MOD8Am) | [Matrix/MOD9Am](#Matrix/MOD9Am) |
-| [Matrix/MOD10Am](#Matrix/MOD10Am) |  |  |
+- [Matrix/MOD1Am](#Matrix/MOD1Am) · [Matrix/MOD2Am](#Matrix/MOD2Am) · [Matrix/MOD3Am](#Matrix/MOD3Am)
+- [Matrix/MOD4Am](#Matrix/MOD4Am) · [Matrix/MOD5Am](#Matrix/MOD5Am) · [Matrix/MOD6Am](#Matrix/MOD6Am)
+- [Matrix/MOD7Am](#Matrix/MOD7Am) · [Matrix/MOD8Am](#Matrix/MOD8Am) · [Matrix/MOD9Am](#Matrix/MOD9Am)
+- [Matrix/MOD10Am](#Matrix/MOD10Am)
 
 **Tape / Master FX Destinations**
 
-| Destination | Destination | Destination |
-|---|---|---|
-| [Tape/Drive](#Tape/Drive) | [Tape/Sat](#Tape/Sat) | [Tape/Bias](#Tape/Bias) |
-| [Tape/In](#Tape/In) | [Tape/Out](#Tape/Out) | [Tape/Wow Depth](#Tape/Wow%20Depth) |
-| [Tape/Wow Rate](#Tape/Wow%20Rate) | [Tape/Wow Var](#Tape/Wow%20Var) | [Tape/Wow Drift](#Tape/Wow%20Drift) |
-| [Tape/Flut Depth](#Tape/Flut%20Depth) | [Tape/Flut Rate](#Tape/Flut%20Rate) |  |
+- [Tape/Drive](#Tape/Drive) · [Tape/Sat](#Tape/Sat) · [Tape/Bias](#Tape/Bias)
+- [Tape/In](#Tape/In) · [Tape/Out](#Tape/Out) · [Tape/Wow Depth](#Tape/Wow%20Depth)
+- [Tape/Wow Rate](#Tape/Wow%20Rate) · [Tape/Wow Var](#Tape/Wow%20Var) · [Tape/Wow Drift](#Tape/Wow%20Drift)
+- [Tape/Flut Depth](#Tape/Flut%20Depth) · [Tape/Flut Rate](#Tape/Flut%20Rate)
 
 **Envelope ADSR and Trigger Destinations**
 
-| Destination | Destination | Destination |
-|---|---|---|
-| [Env/Amp Atk](#Env/Amp%20Atk) | [Env/Amp Dec](#Env/Amp%20Dec) | [Env/Amp Sus](#Env/Amp%20Sus) |
-| [Env/Amp Rel](#Env/Amp%20Rel) | [Env/Amp Trig](#Env/Amp%20Trig) | [Env/Filter Atk](#Env/Filter%20Atk) |
-| [Env/Filter Dec](#Env/Filter%20Dec) | [Env/Filter Sus](#Env/Filter%20Sus) | [Env/Filter Rel](#Env/Filter%20Rel) |
-| [Env/Filter Trig](#Env/Filter%20Trig) | [Env/Aux Atk](#Env/Aux%20Atk) | [Env/Aux Dec](#Env/Aux%20Dec) |
-| [Env/Aux Sus](#Env/Aux%20Sus) | [Env/Aux Rel](#Env/Aux%20Rel) | [Env/Aux Trig](#Env/Aux%20Trig) <a id="clap polyphonic host parameters"></a> |
+- [Env/Amp Atk](#Env/Amp%20Atk) · [Env/Amp Dec](#Env/Amp%20Dec) · [Env/Amp Sus](#Env/Amp%20Sus)
+- [Env/Amp Rel](#Env/Amp%20Rel) · [Env/Amp Trig](#Env/Amp%20Trig) · [Env/Filter Atk](#Env/Filter%20Atk)
+- [Env/Filter Dec](#Env/Filter%20Dec) · [Env/Filter Sus](#Env/Filter%20Sus) · [Env/Filter Rel](#Env/Filter%20Rel)
+- [Env/Filter Trig](#Env/Filter%20Trig) · [Env/Aux Atk](#Env/Aux%20Atk) · [Env/Aux Dec](#Env/Aux%20Dec)
+- [Env/Aux Sus](#Env/Aux%20Sus) · [Env/Aux Rel](#Env/Aux%20Rel) · [Env/Aux Trig](#Env/Aux%20Trig) <a id="clap polyphonic host parameters"></a>
 
 ## CLAP Polyphonic Host Parameters
 
