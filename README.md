@@ -91,8 +91,9 @@ data is never overwritten.
   routings.
 - Custom two-column preset browser: folders + root presets on the left, the
   active folder's presets on the right, current preset marked and scrolled to.
-- Preset and folder context menu (right-click): **Rename**, **Show in
-  Explorer** and **Delete** (with confirmation, into the system trash).
+- Preset and folder context menu (right-click): **Rename**, **Show File in
+  OS** (presets) / **Show in Explorer** (folders) and **Delete** (with
+  confirmation, into the system trash).
   **Save As** selects the target folder above the name and can create new
   folders; **Open Folder** in Settings opens the user folder `Documents/KLANG`.
 - Themes: **Mid-Dark** (default, mid-dark slate between Dark and Cream),

@@ -114,9 +114,9 @@ Breite der linken Spalte zu verändern.
   Home/End springen an den Rand, Esc schließt.
 - Klick außerhalb des Panels und ein erneuter Klick auf das Dropdown schließen
   ebenfalls; für Presets ruft `onClosed` weiterhin `presetBox.hidePopup()`.
-- Rechtsklick auf ein Preset öffnet das Theme-Menü mit **Rename**, **Show in
-  Explorer** und **Delete Preset**. Der Rechtsklick lädt das Preset nicht.
-  **Show in Explorer** markiert die Preset-Datei per `File::revealToUser()` im
+- Rechtsklick auf ein Preset öffnet das Theme-Menü mit **Rename**, **Show File
+  in OS** und **Delete Preset**. Der Rechtsklick lädt das Preset nicht.
+  **Show File in OS** markiert die Preset-Datei per `File::revealToUser()` im
   Explorer. **Rename** benennt die Datei im selben Ordner um, fragt bei
   Namenskonflikten nach und aktualisiert die Auswahl, wenn das aktuelle Preset
   umbenannt wurde. **Delete Preset** fragt vor dem Löschen nach und verschiebt

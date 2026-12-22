@@ -227,13 +227,14 @@ reload it without rebuilding.
 
 ### Renaming, revealing and deleting
 
-Right-click a preset or folder in the browser for **Rename**, **Show in
-Explorer** and **Delete Preset** / **Delete Folder**.
+Right-click a preset or folder in the browser for **Rename**, **Show File in
+OS** (presets) / **Show in Explorer** (folders) and **Delete Preset** /
+**Delete Folder**.
 
 - **Rename** renames the file or folder in place and asks before overwriting
   an existing preset; renaming a folder to an existing name is refused.
-- **Show in Explorer** selects the preset in the file manager (or opens the
-  folder itself).
+- **Show File in OS** selects the preset in the file manager; **Show in
+  Explorer** opens the folder itself.
 - **Delete** asks for confirmation and moves the preset or folder to the
   operating system's trash, not a permanent erase. If the deleted preset was
   the loaded one, the selection is cleared. Tutorial presets and the `Tutorial`

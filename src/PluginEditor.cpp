@@ -3320,7 +3320,7 @@ void MacroSixEditor::showPresetContextMenu(int presetId,
     juce::PopupMenu menu;
     menu.setLookAndFeel(&editorLookAndFeel());
     menu.addItem(1, "Rename");
-    menu.addItem(2, "Show in Explorer");
+    menu.addItem(2, "Show File in OS");
     menu.addItem(3, "Delete Preset", ! isTutorialPresetLocation(file));
 
     if (presetBrowser != nullptr)
