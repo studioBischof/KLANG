@@ -59,6 +59,7 @@ $clapSource = Join-Path $repo "$ClapBuildDir\KLANG_artefacts\Release\CLAP\KLANG.
 
 $requiredFiles = @(
     @{ Source = (Join-Path $repo 'docs\KLANG-Manual.md'); Name = 'KLANG-Manual.md' },
+    @{ Source = (Join-Path $repo 'docs\klang-logo.svg'); Name = 'klang-logo.svg' },
     @{ Source = (Join-Path $repo 'docs\Clap+Mod-Matrix-Desitinations.md'); Name = 'Clap+Mod-Matrix-Desitinations.md' },
     @{ Source = (Join-Path $repo 'docs\screenshot-dark.png'); Name = 'screenshot-dark.png' },
     @{ Source = (Join-Path $repo 'docs\screenshot-light.png'); Name = 'screenshot-light.png' },

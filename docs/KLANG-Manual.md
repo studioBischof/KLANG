@@ -1,5 +1,9 @@
 # KLANG - Manual
 
+<p align="center">
+  <img src="klang-logo.svg" alt="KLANG — MI inspired polyphonic Synthesizer" width="360">
+</p>
+
 This manual collects the reference documentation for KLANG, following the
 signal flow: the oscillator modes and tuning/noise, filter classes, the
 operating reference for the envelope, sequencer, LFO, voice and amp panels,
