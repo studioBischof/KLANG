@@ -1,6 +1,6 @@
 # KLANG - Manual
 
-<p align="center">
+<p align="left">
   <img src="klang-logo.svg" alt="KLANG — MI inspired polyphonic Synthesizer" width="360">
 </p>
 
