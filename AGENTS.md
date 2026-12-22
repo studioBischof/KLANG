@@ -75,16 +75,18 @@ Mehrfacheinträge.
   (accent), `#505050` (stroke) beim Laden und beim Theme-Wechsel auf die
   aktiven Theme-Rollen. Bitmap-Bilder (PNG/JPG) nur als Ausnahme und dann
   farbneutral in Grautönen (keine Theme-/Akzentfarben wie Cyan).
-- **User-Ordner ist die Quelle für Factory-Content.** Für kommende echte
-  Builds (Code/DSP/UI) wird der aktuelle Stand im User-Ordner als Factory
-  übernommen — nicht umgekehrt. Vor einem solchen Build den Content aus
-  `Documents/KLANG/` in die Repo-Factory-Pfade übernehmen:
+- **User-Ordner NICHT automatisch mit Factory-Content syncen.** Der User-Ordner
+  `Documents/KLANG/` wird nur auf ausdrückliche Anweisung des Nutzers in die
+  Repo-Factory übernommen. Ohne diese Freigabe bleibt der Factory-Stand in
+  `presets/`, `themes/` und den eingebetteten Tutorials unverändert; lokale
+  Experimente im User-Ordner werden weder beim Build noch bei Checks
+  gespiegelt. Fordert der Nutzer einen Sync ausdrücklich an:
   - `Documents/KLANG/Presets` → `presets/`
   - `Documents/KLANG/Themes` → `themes/`
   - `Documents/KLANG/Tutorials` → `docs/Compressor-Tutorial.md` /
     `docs/tutorials/*` (die eingebetteten Tutorial-Dateien in CMake)
   Danach erst bauen/release; die bisherigen Repo-Factory-Dateien sind nur der
-  letzte eingebettete Stand.
+  letzte eingebettete Stand. Bei Bedarf vorher Committen bzw. prüfen.
 - **Backup = Git-History + Releases:** Kein zusätzlicher Backup-Ordner nötig.
   Vor dem Übernehmen aus dem User-Ordner den bisherigen Factory-Stand
   committen bzw. die Änderungen prüfen; bei Bedarf alten Stand per

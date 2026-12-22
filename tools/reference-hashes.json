@@ -67,7 +67,7 @@
       "name": "masterfx_mono",
       "args": [
         "--preset-render",
-        "presets/Tutorial/1 MasterFX Lab Mono.xml",
+        "verification/presets/Tutorial/1 MasterFX Lab Mono.xml",
         "{out}",
         "60",
         "1"
@@ -78,7 +78,7 @@
       "name": "masterfx_stereo",
       "args": [
         "--preset-render",
-        "presets/Tutorial/2 MasterFX Lab Stereo.xml",
+        "verification/presets/Tutorial/2 MasterFX Lab Stereo.xml",
         "{out}",
         "60",
         "1"

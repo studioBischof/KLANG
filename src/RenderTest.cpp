@@ -4939,8 +4939,10 @@ int runKlangRender(int argc, char** argv)
             return file;
         };
 
-        auto presetA = findPreset("presets/Tutorial/1 MasterFX Lab Mono.xml");
-        auto presetB = findPreset("presets/Tutorial/2 MasterFX Lab Stereo.xml");
+        auto presetA =
+            findPreset("verification/presets/Tutorial/1 MasterFX Lab Mono.xml");
+        auto presetB =
+            findPreset("verification/presets/Tutorial/2 MasterFX Lab Stereo.xml");
 
         if (!presetA.existsAsFile() || !presetB.existsAsFile())
         {
