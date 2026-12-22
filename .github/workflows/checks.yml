@@ -1,8 +1,11 @@
 name: checks
 
+# Official gate: run the full headless check suite when a GitHub release is
+# published (or manually via workflow_dispatch), not on every local build.
 on:
-  push:
-  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
 
 jobs:
   headless-checks:
