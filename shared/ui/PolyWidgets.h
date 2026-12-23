@@ -1096,6 +1096,12 @@ public:
     // handling so JUCE's private "menu active" flag cannot close the overlay.
     std::function<void()> onShowPopup;
 
+    // Optional keyboard stepping for the closed combo. When set, arrow keys
+    // and Home/End use the same displayed order as the custom popup instead of
+    // the combo's raw item order.
+    std::function<void(int)> onStepByKey;
+    std::function<void(bool)> onSelectEdgeByKey;
+
     // Editor installs this once; every ModelComboBox with a known parameter
     // then opens the shared in-editor list overlay, so the CRT effect applies.
     inline static std::function<void(ModelComboBox&)> globalPopupHook;
@@ -1225,6 +1231,12 @@ private:
 
     bool stepItemByKey (int delta)
     {
+        if (onStepByKey != nullptr)
+        {
+            onStepByKey (delta);
+            return true;
+        }
+
         const int count = getNumItems();
         if (count <= 0)
             return false;
@@ -1252,6 +1264,12 @@ private:
 
     bool selectEdgeItem (bool last)
     {
+        if (onSelectEdgeByKey != nullptr)
+        {
+            onSelectEdgeByKey (last);
+            return true;
+        }
+
         const int count = getNumItems();
         for (int n = 0; n < count; ++n)
         {
@@ -1449,10 +1467,32 @@ public:
     void setStepCallback(std::function<void(int)> callback)
     {
         stepCallback = std::move(callback);
+
+        if (stepCallback != nullptr)
+            box.onStepByKey = [this](int delta)
+            {
+                if (stepCallback != nullptr)
+                    stepCallback(delta);
+            };
+        else
+            box.onStepByKey = nullptr;
+
         const bool show = stepCallback != nullptr;
         prevButton.setVisible(show);
         nextButton.setVisible(show);
         resized();
+    }
+
+    // Keyboard-only hooks for choices whose closed-combo arrow keys need a
+    // different order than the combo's item list (model menu, filter menu).
+    void setKeyStepCallback(std::function<void(int)> callback)
+    {
+        box.onStepByKey = std::move(callback);
+    }
+
+    void setKeyEdgeCallback(std::function<void(bool)> callback)
+    {
+        box.onSelectEdgeByKey = std::move(callback);
     }
     juce::Component& comboBox() { return box; }
     juce::Component& previousStepButton() { return prevButton; }

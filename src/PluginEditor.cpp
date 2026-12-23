@@ -178,6 +178,92 @@ polyui::BrowserFolderNode buildModelTree(OscFamily family)
     return tree;
 }
 
+polyui::BrowserFolderNode buildModMenuTree(const juce::AudioParameterChoice& param,
+                                           const juce::String& parameterId,
+                                           OscFamily family)
+{
+    const auto items = param.getAllValueStrings();
+    const bool isDest = parameterId.endsWith("Dest");
+    const auto oscTitle = juce::String(modelcatalog::familyTitle(family));
+
+    const auto leafOf = [](const juce::String& full)
+    {
+        return full.contains("/")
+                   ? full.fromFirstOccurrenceOf("/", false, false)
+                   : full;
+    };
+
+    const auto hiddenDest = [isDest, family](const juce::String& full)
+    {
+        if (! isDest || ! full.startsWith("Osc/"))
+            return false;
+
+        const auto leaf = full.fromFirstOccurrenceOf("/", false, false);
+
+        if (family == OscFamily::Braids)
+            return leaf == "Harmonics" || leaf == "Morph"
+                   || leaf == "Plaits Decay" || leaf == "LPG Colour"
+                   || leaf == "Level Accent" || leaf == "FM Att"
+                   || leaf == "Timbre Att" || leaf == "Morph Att";
+
+        return leaf == "Coarse" || leaf == "Color";
+    };
+
+    polyui::BrowserFolderNode tree;
+
+    for (int j = 0; j < items.size(); ++j)
+    {
+        const auto& full = items[j];
+
+        if (hiddenDest(full))
+            continue;
+
+        polyui::BrowserEntry entry;
+        entry.name = leafOf(full);
+        entry.id = j;
+
+        if (full.contains("/"))
+        {
+            auto section = full.upToFirstOccurrenceOf("/", false, false);
+
+            if (isDest && section == "Osc")
+                section = oscTitle;
+
+            auto& folder = tree.getOrCreateFolder(section, section);
+            entry.folder = folder.key;
+            folder.entries.push_back(std::move(entry));
+        }
+        else
+        {
+            entry.folder = {};
+            tree.entries.push_back(std::move(entry));
+        }
+    }
+
+    // Choice indices stay fixed for presets, so both the source and the
+    // destination popup sort their visible entries and folders alphabetically
+    // instead of showing appended entries last.
+    const auto byEntryName = [](const polyui::BrowserEntry& a,
+                                const polyui::BrowserEntry& b)
+    {
+        return compareMenuNames(a.name, b.name) < 0;
+    };
+
+    std::sort(tree.entries.begin(), tree.entries.end(), byEntryName);
+
+    for (auto& folder : tree.folders)
+        std::sort(folder.entries.begin(), folder.entries.end(), byEntryName);
+
+    std::sort(tree.folders.begin(), tree.folders.end(),
+              [](const polyui::BrowserFolderNode& a,
+                 const polyui::BrowserFolderNode& b)
+              {
+                  return compareMenuNames(a.name, b.name) < 0;
+              });
+
+    return tree;
+}
+
 // Keeps presets free of per-theme GUI styling.
 void removePerThemeStyleProperties(juce::ValueTree& state)
 {
@@ -471,6 +557,31 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         }
     };
 
+    auto selectModelEdge = [this](bool last)
+    {
+        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+                processor.apvts.getParameter("shape")))
+        {
+            const int current = juce::jlimit(0, modelcatalog::count - 1,
+                                             choice->getIndex());
+            const auto family = modelcatalog::familyOf(current);
+            const auto& order = modelcatalog::displayOrder(family);
+
+            if (! order.empty())
+            {
+                choice->setValueNotifyingHost(choice->convertTo0to1(
+                    (float) order[last ? order.size() - 1 : 0]));
+                reconcileOscTrimTracking();
+            }
+        }
+    };
+
+    if (modelChoice != nullptr)
+    {
+        modelChoice->setKeyStepCallback(stepModel);
+        modelChoice->setKeyEdgeCallback(selectModelEdge);
+    }
+
     prevModelButton.onClick = [stepModel] { stepModel(-1); };
     nextModelButton.onClick = [stepModel] { stepModel(1); };
 
@@ -531,6 +642,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         filterTypeChoice = choice;
         choice->setOnShowPopup([this] { showFilterMenu(); });
         choice->setStepCallback([this] (int delta) { stepFilterType(delta); });
+        choice->setKeyEdgeCallback([this] (bool last)
+        {
+            selectFilterTypeEdge(last);
+        });
     }
 
     filterEnvSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
@@ -1348,27 +1463,38 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     auto stepPreset = [this](int delta)
     {
-        const int count = (int)presetFiles.size();
-
-        if (count == 0)
+        if (presetFiles.empty())
             return;
 
-        int index = presetBox.getSelectedId() - 1;
+        // Step in the order the preset browser displays: its folders first
+        // (including nested folders), then the root presets.
+        const auto order = polyui::entryIdsInDisplayOrder(
+            polyui::buildPresetTree(presetFiles, presetDirectory()), true);
 
-        if (index < 0)
-            index = delta > 0 ? -1 : 0;
+        if (order.empty())
+            return;
+
+        const int count = (int) order.size();
+        const int current = presetBox.getSelectedId() - 1;
+        const auto it = std::find(order.begin(), order.end(), current);
+        int position = it == order.end()
+                           ? (delta > 0 ? -1 : 0)
+                           : (int) (it - order.begin());
 
         // Skip unreadable presets instead of leaving the current preset
         // selected forever.
         for (int attempt = 0; attempt < count; ++attempt)
         {
-            index = (index + delta + count) % count;
+            position = ((position + delta) % count + count) % count;
+            const int id = order[(size_t) position];
 
-            if (loadPreset(presetFiles[(size_t)index]))
+            if (juce::isPositiveAndBelow(id, (int) presetFiles.size())
+                && loadPreset(presetFiles[(size_t) id]))
                 return;
         }
     };
 
+    presetBox.onStepByKey = stepPreset;
     prevPresetButton.onClick = [stepPreset] { stepPreset(-1); };
     nextPresetButton.onClick = [stepPreset] { stepPreset(1); };
 
@@ -1434,6 +1560,32 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             combo.onShowPopup = [this, &combo, parameterId]
             {
                 showModMenu(combo, parameterId);
+            };
+
+            // Follow the sorted tree order of the mod browser while stepping
+            // the closed combo with the keyboard.
+            combo.onStepByKey = [this, &combo, parameterId](int delta)
+            {
+                auto* currentParam = dynamic_cast<juce::AudioParameterChoice*>(
+                    processor.apvts.getParameter(parameterId));
+
+                if (currentParam == nullptr || currentParam->choices.isEmpty())
+                    return;
+
+                const int shape = juce::jlimit(
+                    0, modelcatalog::count - 1,
+                    (int) processor.apvts.getRawParameterValue("shape")->load());
+                const auto order = polyui::entryIdsInDisplayOrder(
+                    buildModMenuTree(*currentParam, parameterId,
+                                     modelcatalog::familyOf(shape)),
+                    false);
+
+                if (order.empty())
+                    return;
+
+                const int next = polyui::stepIdInDisplayOrder(
+                    order, currentParam->getIndex(), delta);
+                combo.setSelectedId(next + 1, juce::sendNotificationSync);
             };
 
             attachment = std::make_unique<juce::ParameterAttachment>(
@@ -3561,11 +3713,18 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
 
     polyui::BrowserFolderNode tree;
 
-    for (int i = 0; i < choice->choices.size(); ++i)
+    // Use the combo's item order (including sorted choices) so the popup
+    // shows exactly the order the closed combo steps through.
+    for (int i = 0; i < box.getNumItems(); ++i)
     {
+        const int id = box.getItemId(i) - 1;
+
+        if (id < 0 || id >= choice->choices.size())
+            continue;
+
         polyui::BrowserEntry entry;
-        entry.name = choice->choices[i];
-        entry.id = i;
+        entry.name = box.getItemText(i);
+        entry.id = id;
         tree.entries.push_back(std::move(entry));
     }
 
@@ -3608,89 +3767,10 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
 
     closeBrowserPopups();
 
-    const auto items = param->getAllValueStrings();
     const int selectedIndex = param->getIndex();
-    const bool isDest = parameterId.endsWith("Dest");
     const auto family = modelcatalog::familyOf(
         (int) processor.apvts.getRawParameterValue("shape")->load());
-    const auto oscTitle = juce::String(modelcatalog::familyTitle(family));
-
-    const auto leafOf = [](const juce::String& full)
-    {
-        return full.contains("/")
-                   ? full.fromFirstOccurrenceOf("/", false, false)
-                   : full;
-    };
-
-    const auto hiddenDest = [isDest, family](const juce::String& full)
-    {
-        if (! isDest || ! full.startsWith("Osc/"))
-            return false;
-
-        const auto leaf = full.fromFirstOccurrenceOf("/", false, false);
-
-        if (family == OscFamily::Braids)
-            return leaf == "Harmonics" || leaf == "Morph"
-                   || leaf == "Plaits Decay" || leaf == "LPG Colour"
-                   || leaf == "Level Accent" || leaf == "FM Att"
-                   || leaf == "Timbre Att" || leaf == "Morph Att";
-
-        return leaf == "Coarse" || leaf == "Color";
-    };
-
-    polyui::BrowserFolderNode tree;
-
-    for (int j = 0; j < items.size(); ++j)
-    {
-        const auto& full = items[j];
-
-        if (hiddenDest(full))
-            continue;
-
-        polyui::BrowserEntry entry;
-        entry.name = leafOf(full);
-        entry.id = j;
-
-        if (full.contains("/"))
-        {
-            auto section = full.upToFirstOccurrenceOf("/", false, false);
-
-            if (isDest && section == "Osc")
-                section = oscTitle;
-
-            auto& folder = tree.getOrCreateFolder(section, section);
-            entry.folder = folder.key;
-            folder.entries.push_back(std::move(entry));
-        }
-        else
-        {
-            entry.folder = {};
-            tree.entries.push_back(std::move(entry));
-        }
-    }
-
-    // Choice indices stay fixed for presets, so both the source and the
-    // destination popup sort their visible entries and folders alphabetically
-    // instead of showing appended entries last.
-    {
-        const auto byEntryName = [](const polyui::BrowserEntry& a,
-                                    const polyui::BrowserEntry& b)
-        {
-            return compareMenuNames(a.name, b.name) < 0;
-        };
-
-        std::sort(tree.entries.begin(), tree.entries.end(), byEntryName);
-
-        for (auto& folder : tree.folders)
-            std::sort(folder.entries.begin(), folder.entries.end(), byEntryName);
-
-        std::sort(tree.folders.begin(), tree.folders.end(),
-                  [](const polyui::BrowserFolderNode& a,
-                     const polyui::BrowserFolderNode& b)
-                  {
-                      return compareMenuNames(a.name, b.name) < 0;
-                  });
-    }
+    auto tree = buildModMenuTree(*param, parameterId, family);
 
     if (modBrowser == nullptr)
     {
@@ -3774,26 +3854,8 @@ void MacroSixEditor::stepFilterType(int delta)
     // first, then each folder with its entries (folders and entries sorted
     // alphabetically by buildFilterTree). Raw parameter indices interleave
     // the families and make the buttons jump out of a folder mid-list.
-    const auto tree = polyui::buildFilterTree(choice->choices);
-    std::vector<int> order;
-    order.reserve((size_t) choice->choices.size());
-
-    const auto appendFolderEntries =
-        [&order](const auto& self, const polyui::BrowserFolderNode& folder)
-            -> void
-    {
-        for (const auto& entry : folder.entries)
-            order.push_back(entry.id);
-
-        for (const auto& sub : folder.folders)
-            self(self, sub);
-    };
-
-    for (const auto& entry : tree.entries)
-        order.push_back(entry.id);
-
-    for (const auto& folder : tree.folders)
-        appendFolderEntries(appendFolderEntries, folder);
+    const auto order = polyui::entryIdsInDisplayOrder(
+        polyui::buildFilterTree(choice->choices), false);
 
     if (order.empty())
         return;
@@ -3801,16 +3863,32 @@ void MacroSixEditor::stepFilterType(int delta)
     const int current = juce::jlimit(
         0, choice->choices.size() - 1,
         (int) processor.apvts.getRawParameterValue("filterType")->load());
-    const auto currentIt = std::find(order.begin(), order.end(), current);
-    int position = currentIt == order.end()
-                       ? 0
-                       : (int) (currentIt - order.begin());
-    const int count = (int) order.size();
-    position = (position + delta % count + count) % count;
-    const int index = order[(size_t) position];
+    const int index =
+        polyui::stepIdInDisplayOrder(order, current, delta);
 
     choice->setValueNotifyingHost(
         choice->convertTo0to1((float) index));
+
+    if (filterBrowser != nullptr && filterBrowser->isVisible())
+        filterBrowser->close();
+}
+
+void MacroSixEditor::selectFilterTypeEdge(bool last)
+{
+    auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+        processor.apvts.getParameter("filterType"));
+
+    if (choice == nullptr || choice->choices.isEmpty())
+        return;
+
+    const auto order = polyui::entryIdsInDisplayOrder(
+        polyui::buildFilterTree(choice->choices), false);
+
+    if (order.empty())
+        return;
+
+    const int index = last ? order.back() : order.front();
+    choice->setValueNotifyingHost(choice->convertTo0to1((float) index));
 
     if (filterBrowser != nullptr && filterBrowser->isVisible())
         filterBrowser->close();

@@ -214,6 +214,7 @@ private:
     void showIrMenu();
     void closeBrowserPopups();
     void stepFilterType(int delta);
+    void selectFilterTypeEdge(bool last);
     bool loadPreset(const juce::File& file);
     void applyPresetLoad(const juce::File& file, const juce::ValueTree& state,
                          int theme);

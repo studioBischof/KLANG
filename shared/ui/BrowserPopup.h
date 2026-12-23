@@ -182,6 +182,65 @@ inline BrowserFolderNode buildFilterTree(const juce::StringArray& filterNames)
     return tree;
 }
 
+// Flatten a browser tree into the order its two-column flyout displays the
+// entries: root entries first (or folders first for preset-style browsers),
+// and inside each folder its entries before any subfolders. Keyboard stepping
+// uses this same order so it never diverges from the visible list.
+inline void appendEntryIdsInDisplayOrder(const BrowserFolderNode& node,
+                                         bool foldersBeforeRootEntries,
+                                         std::vector<int>& out)
+{
+    const auto appendFolder = [&out] (const auto& self,
+                                      const BrowserFolderNode& folder) -> void
+    {
+        for (const auto& entry : folder.entries)
+            out.push_back(entry.id);
+
+        for (const auto& sub : folder.folders)
+            self(self, sub);
+    };
+
+    if (foldersBeforeRootEntries)
+    {
+        for (const auto& folder : node.folders)
+            appendFolder(appendFolder, folder);
+
+        for (const auto& entry : node.entries)
+            out.push_back(entry.id);
+    }
+    else
+    {
+        for (const auto& entry : node.entries)
+            out.push_back(entry.id);
+
+        for (const auto& folder : node.folders)
+            appendFolder(appendFolder, folder);
+    }
+}
+
+inline std::vector<int> entryIdsInDisplayOrder(const BrowserFolderNode& node,
+                                               bool foldersBeforeRootEntries)
+{
+    std::vector<int> order;
+    appendEntryIdsInDisplayOrder(node, foldersBeforeRootEntries, order);
+    return order;
+}
+
+inline int stepIdInDisplayOrder(const std::vector<int>& order, int current,
+                                int delta)
+{
+    if (order.empty())
+        return current;
+
+    const int count = (int) order.size();
+    const auto it = std::find(order.begin(), order.end(), current);
+    int position = it == order.end()
+                       ? (delta > 0 ? -1 : 0)
+                       : (int) (it - order.begin());
+    position = ((position + delta) % count + count) % count;
+    return order[(size_t) position];
+}
+
 inline bool findFolderKeyForId(const BrowserFolderNode& node, int id,
                                      juce::String& folderKey)
 {
