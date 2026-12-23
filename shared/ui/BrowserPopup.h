@@ -51,6 +51,8 @@ struct BrowserFolderNode
 {
     juce::String name;
     juce::String key;
+    // Draws a subtle divider line above this folder row (preset root groups).
+    bool dividerBefore = false;
     std::vector<BrowserFolderNode> folders;
     std::vector<BrowserEntry> entries;
 
@@ -639,10 +641,19 @@ public:
         hY = y;
         hW = columnWidth;
         hH = height;
+        // The root list defines the anchor height, but open subfolder columns
+        // may be much taller (up to the available panel height).
+        const int subMaxHeight = juce::jmax (1, panelMaxAllowedHeight);
         for (int c = 0; c < kMaxColumns; ++c)
         {
+            int colHeight = height;
+            if (c > 0 && c <= (int) hPath.size())
+            {
+                const int desired = contentHeightFor (c) + scaled (2) + headerHeight;
+                colHeight = juce::jlimit (1, subMaxHeight, desired);
+            }
             hColumnY[(size_t) c] = y;
-            hColumnH[(size_t) c] = height;
+            hColumnH[(size_t) c] = colHeight;
         }
     }
 
@@ -662,8 +673,9 @@ public:
         auto& parentViewport = viewportFor (parentColumn);
         const int rowY = parentViewport.getY() - parentViewport.getViewPositionY()
                          + rowTop (parentColumn, parentRow);
-        const int maxHeight = juce::jmin (
-            juce::jmax (1, hH), juce::jmax (1, area.getHeight()));
+        const int maxHeight = juce::jmax (
+            1, panelMaxAllowedHeight > 0 ? panelMaxAllowedHeight
+                                         : juce::jmax (1, area.getHeight()));
         const int contentHeight = contentHeightFor (targetColumn) + scaled (2)
                                   + headerHeight;
         const int columnHeight = juce::jlimit (1, maxHeight, contentHeight);
@@ -772,10 +784,35 @@ public:
     {
         if (folder == nullptr || column < 0 || column >= kMaxColumns)
             return;
+        if (hierarchyBusy)
+            return;
+        hierarchyBusy = true;
+        struct BusyGuard
+        {
+            bool& flag;
+            ~BusyGuard() { flag = false; }
+        } busyGuard { hierarchyBusy };
 
         const bool alreadyOpenAtColumn =
             column < (int) hPath.size() && hPath[(size_t) column] == folder;
         const int parentRow = findFolderRowInColumn (column, folder);
+        // Hovering/clicking the folder whose column is already open with no
+        // deeper path must not rebuild, reset or scroll the hierarchy again.
+        if (alreadyOpenAtColumn && (int) hPath.size() == column + 1)
+        {
+            for (int c = 0; c < kMaxColumns; ++c)
+                if (c != column)
+                    hoverFor (c) = -1;
+            if (parentRow >= 0)
+                hoverFor (column) = parentRow;
+            if (focusNextColumn && column + 1 < visibleHierarchicalColumns()
+                && ! rowsFor (column + 1).empty())
+            {
+                activeColumn = column + 1;
+                repaint();
+            }
+            return;
+        }
         if (! alreadyOpenAtColumn)
         {
             if (column < kMaxColumns - 1)
@@ -795,6 +832,11 @@ public:
 
         for (auto& col : hColumns)
             col.hover = -1;
+        // Keep the hovered/clicked folder row marked, otherwise every further
+        // mouse move inside that row re-enters setHoverRow() and rebuilds the
+        // whole hierarchy again (heavy folders + selected entry could stall UI).
+        if (parentRow >= 0 && column >= 0 && column < kMaxColumns)
+            hColumns[(size_t) column].hover = parentRow;
 
         for (int c = 0; c < (int) hPath.size(); ++c)
         {
@@ -2692,9 +2734,11 @@ if (editorUsesNewTheme()) {
             }
 }
 
-            if (! row.isFolder && row.entry != nullptr
-                && row.entry->dividerBefore
-                && row.entry->sectionTitle.isEmpty())
+            if ((! row.isFolder && row.entry != nullptr
+                 && row.entry->dividerBefore
+                 && row.entry->sectionTitle.isEmpty())
+                || (row.isFolder && row.folder != nullptr
+                    && row.folder->dividerBefore))
             {
 if (editorUsesNewTheme()) {
                 g.setColour(klangtheme::color::border::hairline);
@@ -2887,6 +2931,7 @@ if (! editorUsesNewTheme()) {
     static constexpr int kMaxColumns = 4;
     std::array<HierarchicalColumn, kMaxColumns> hColumns;
     std::vector<const BrowserFolderNode*> hPath;
+    bool hierarchyBusy = false;
     int hX = 0;
     int hY = 0;
     int hW = 0;
