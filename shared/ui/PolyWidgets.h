@@ -1510,9 +1510,15 @@ if (editorUsesNewTheme()) {
             || !switchBounds.contains(e.getPosition()))
             return;
 
+        if (onUserEditStart != nullptr)
+            onUserEditStart();
         const int next = currentIndex > 0 ? 0 : 1;
         attachment->setValueAsCompleteGesture((float)next);
     }
+
+    // Called before a local click toggles the state. Used by SCHLAG to leave
+    // Morph mode before the first user parameter edit.
+    std::function<void()> onUserEditStart;
 
 private:
     juce::String choiceName(int index) const
@@ -2442,14 +2448,8 @@ if (editorUsesNewTheme()) {
 }
     }
 
-    // Polls the peak source immediately. Offline snapshots call this when no
-    // message loop is running; the regular timer uses the same update path.
-    void refreshFromPeak() { updateFromPeak(); }
-
 private:
-    void timerCallback() override { updateFromPeak(); }
-
-    void updateFromPeak()
+    void timerCallback() override
     {
         const float peak = getPeak != nullptr ? getPeak() : 0.0f;
         displayLevel = juce::jmax(peak, displayLevel * 0.92f);

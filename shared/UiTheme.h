@@ -32,6 +32,9 @@ public:
     }
 
     std::function<void(bool)> onRightMouse;
+    // Called before a local mouse/wheel edit starts (e.g. to leave Morph
+    // mode before the first value change).
+    std::function<void()> onUserEditStart;
 
     void setDisplayDecimals(int d) { decimals = d; }
     // Scales the Shift/right-button fine-drag speed (1.0 = normal speed;
@@ -140,6 +143,8 @@ public:
 
     void mouseDown(const juce::MouseEvent& e) override
     {
+        if (onUserEditStart != nullptr)
+            onUserEditStart();
         userChangeActive = true;
         rightButtonActive = e.mods.isPopupMenu();
 
@@ -264,6 +269,8 @@ public:
     void mouseWheelMove(const juce::MouseEvent& e,
                         const juce::MouseWheelDetails& wheel) override
     {
+        if (onUserEditStart != nullptr)
+            onUserEditStart();
         const bool wasUserChangeActive = userChangeActive;
         userChangeActive = true;
         juce::Slider::mouseWheelMove(e, wheel);
