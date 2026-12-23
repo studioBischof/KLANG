@@ -2607,8 +2607,14 @@ if (editorUsesNewTheme()) {
 }
     }
 
+    // Polls the peak source immediately. Offline snapshots call this when no
+    // message loop is running; the regular timer uses the same update path.
+    void refreshFromPeak() { updateFromPeak(); }
+
 private:
-    void timerCallback() override
+    void timerCallback() override { updateFromPeak(); }
+
+    void updateFromPeak()
     {
         const float peak = getPeak != nullptr ? getPeak() : 0.0f;
         displayLevel = juce::jmax(peak, displayLevel * 0.92f);
