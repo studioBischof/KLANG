@@ -68,6 +68,13 @@ public:
 
     std::function<void()> onShowPopup;
 
+    // Optional keyboard stepping for the closed combo: Up/Left call -1,
+    // Down/Right call +1. When unset, the shared implementation steps through
+    // the enabled combo items (wrapping around) and sends a change
+    // notification, so KLANG's preset dropdown (onChange loads the preset)
+    // works the same way as SCHLAG's browser-driven stepping.
+    std::function<void(int)> onStepByKey;
+
     void showPopup() override
     {
         if (onShowPopup != nullptr)
@@ -77,6 +84,23 @@ public:
         }
 
         juce::ComboBox::showPopup();
+    }
+
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        const auto k = key.getKeyCode();
+        if (k == juce::KeyPress::upKey || k == juce::KeyPress::leftKey)
+            return stepSelectionByKey (-1);
+        if (k == juce::KeyPress::downKey || k == juce::KeyPress::rightKey)
+            return stepSelectionByKey (1);
+        if (k == juce::KeyPress::returnKey)
+            return juce::ComboBox::keyPressed (key);
+        if (k == juce::KeyPress::spaceKey)
+        {
+            showPopup();
+            return true;
+        }
+        return juce::ComboBox::keyPressed (key);
     }
 
     // Open the custom browser directly instead of going through ComboBox's
@@ -99,6 +123,42 @@ public:
         }
 
         juce::ComboBox::mouseUp(e);
+    }
+
+private:
+    bool stepSelectionByKey (int delta)
+    {
+        if (onStepByKey != nullptr)
+        {
+            onStepByKey (delta);
+            return true;
+        }
+
+        const int count = getNumItems();
+        if (count <= 0)
+            return false;
+
+        int index = getSelectedItemIndex();
+        if (index < 0)
+            index = delta > 0 ? -1 : count;
+
+        for (int n = 0; n < count; ++n)
+        {
+            index += delta;
+            if (index < 0)
+                index = count - 1;
+            else if (index >= count)
+                index = 0;
+
+            const int itemId = getItemId (index);
+            if (itemId != 0 && isItemEnabled (itemId))
+            {
+                setSelectedId (itemId, juce::sendNotificationSync);
+                return true;
+            }
+        }
+
+        return false;
     }
 };
 
@@ -1002,6 +1062,31 @@ public:
         interaction::setHandCursorRecursive(*this);
     }
 
+    // Keyboard operation like the preset combo: Up/Left and Down/Right step
+    // through the enabled items (wrapping around, skipping separators, empty
+    // slots and filtered-out entries); a change notification updates the
+    // attached parameter, so the closed dropdown works without opening it.
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        const auto k = key.getKeyCode();
+        if (k == juce::KeyPress::upKey || k == juce::KeyPress::leftKey)
+            return stepItemByKey (-1);
+        if (k == juce::KeyPress::downKey || k == juce::KeyPress::rightKey)
+            return stepItemByKey (1);
+        if (k == juce::KeyPress::homeKey)
+            return selectEdgeItem (false);
+        if (k == juce::KeyPress::endKey)
+            return selectEdgeItem (true);
+        if (k == juce::KeyPress::returnKey)
+            return juce::ComboBox::keyPressed (key);
+        if (k == juce::KeyPress::spaceKey)
+        {
+            showPopup();
+            return true;
+        }
+        return juce::ComboBox::keyPressed (key);
+    }
+
     using ModelItemFactory =
         std::function<std::unique_ptr<juce::PopupMenu::CustomComponent>(int index,
                                                                        float scale)>;
@@ -1128,6 +1213,58 @@ public:
     float popupMinimumWidth = 0.0f;
 
 private:
+    bool acceptsKeyboardItem (int index) const
+    {
+        if (index < 0 || index >= getNumItems())
+            return false;
+        if (itemFilter && ! itemFilter (index))
+            return false;
+        const int itemId = getItemId (index);
+        return itemId != 0 && isItemEnabled (itemId);
+    }
+
+    bool stepItemByKey (int delta)
+    {
+        const int count = getNumItems();
+        if (count <= 0)
+            return false;
+
+        int index = getSelectedItemIndex();
+        if (index < 0)
+            index = delta > 0 ? -1 : count;
+
+        for (int n = 0; n < count; ++n)
+        {
+            index += delta;
+            if (index < 0)
+                index = count - 1;
+            else if (index >= count)
+                index = 0;
+
+            if (acceptsKeyboardItem (index))
+            {
+                setSelectedItemIndex (index, juce::sendNotificationSync);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool selectEdgeItem (bool last)
+    {
+        const int count = getNumItems();
+        for (int n = 0; n < count; ++n)
+        {
+            const int index = last ? count - 1 - n : n;
+            if (acceptsKeyboardItem (index))
+            {
+                setSelectedItemIndex (index, juce::sendNotificationSync);
+                return true;
+            }
+        }
+        return false;
+    }
+
     ModelItemFactory modelItemFactory;
 };
 
@@ -2470,14 +2607,8 @@ if (editorUsesNewTheme()) {
 }
     }
 
-    // Polls the peak source immediately. Offline snapshots call this when no
-    // message loop is running; the regular timer uses the same update path.
-    void refreshFromPeak() { updateFromPeak(); }
-
 private:
-    void timerCallback() override { updateFromPeak(); }
-
-    void updateFromPeak()
+    void timerCallback() override
     {
         const float peak = getPeak != nullptr ? getPeak() : 0.0f;
         displayLevel = juce::jmax(peak, displayLevel * 0.92f);

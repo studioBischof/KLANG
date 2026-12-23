@@ -403,6 +403,10 @@ public:
     void open(BrowserFolderNode tree, int selectedIdIn,
               juce::Rectangle<int> anchorInParent)
     {
+        focusBeforeOpen = juce::Component::getCurrentlyFocusedComponent();
+        if (focusBeforeOpen == this)
+            focusBeforeOpen = nullptr;
+
         if (hierarchicalFolders)
         {
             openHierarchical (std::move (tree), selectedIdIn, anchorInParent);
@@ -491,7 +495,7 @@ public:
         if (presetInRightPane)
             scrollRowIntoView(1, rightHighlight, true);
 
-        grabKeyboardFocus();
+        grabKeyboardFocusSoon();
         updateExplanationCard();
         // Scrollbar drags move rows without passing through the highlight
         // setters; poll while open so the card stays on its row.
@@ -774,9 +778,22 @@ public:
                 scrollRowIntoView (c, highlight, c == activeColumn);
         }
 
-        grabKeyboardFocus();
+        grabKeyboardFocusSoon();
         updateExplanationCard();
         startTimerHz (30);
+    }
+
+    // Keeps arrow-key navigation working in hosts where the mouse-up that
+    // opened the popup restores focus to the combo a moment later.
+    void grabKeyboardFocusSoon()
+    {
+        grabKeyboardFocus();
+        juce::Component::SafePointer<BrowserPopup> safeThis (this);
+        juce::MessageManager::callAsync ([safeThis]
+        {
+            if (safeThis != nullptr && safeThis->isVisible())
+                safeThis->grabKeyboardFocus();
+        });
     }
 
     void openHierarchicalFolder (int column, const BrowserFolderNode* folder,
@@ -1023,6 +1040,12 @@ public:
 
         if (onClosed != nullptr)
             onClosed();
+
+        // Give keyboard focus back to the control that opened the popup so
+        // arrow keys keep working on the closed combo (preset menu etc.).
+        if (focusBeforeOpen != nullptr && focusBeforeOpen->isShowing())
+            focusBeforeOpen->grabKeyboardFocus();
+        focusBeforeOpen = nullptr;
     }
 
     // While a context menu is shown on top of the browser, keep the browser
@@ -2890,6 +2913,7 @@ if (! editorUsesNewTheme()) {
     }
 
     BrowserFolderNode root;
+    juce::Component::SafePointer<juce::Component> focusBeforeOpen;
     const BrowserFolderNode* selectedFolder = nullptr;
     int contextLeaveGeneration = 0;
     bool contextMenuActive = false;

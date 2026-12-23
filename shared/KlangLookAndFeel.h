@@ -338,11 +338,13 @@ public:
         }
         else if (isTicked)
         {
-            // Vertical white bar flush with the left popup edge (instead of a
-            // tick); it must not shift the text away from the normal row text
-            // position used by all other items.
+            // Vertical red bar flush with the left popup edge (same accent as
+            // the selected row in the preset browser, instead of a tick); it
+            // must not shift the text away from the normal row text position
+            // used by all other items.
             constexpr float barW = 4.0f;
             const float barH = juce::jmin(18.0f, iconArea.getHeight() - 6.0f);
+            g.setColour(activePalette().accentRed);
             g.fillRoundedRectangle(
                 juce::Rectangle<float>((float) area.getX(),
                                        iconArea.getCentreY() - barH * 0.5f,
