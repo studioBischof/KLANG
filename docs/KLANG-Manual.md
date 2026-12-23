@@ -112,12 +112,23 @@ scrolled into view. Click outside, press `Esc`, or click the preset name again
 to close the browser. The list is refreshed on every open, so newly saved
 presets appear without a rescan.
 
-Keyboard: up/down and `Home`/`End` move the highlight, `Left`/`Right` switch
-columns, `Enter` loads, `Esc` closes.
+Keyboard in the browser: `Up`/`Down` move the highlight within the active
+column in the displayed order, `Home`/`End` jump to the first or last entry,
+`Left`/`Right` switch columns or open the highlighted folder, `Enter` loads a
+preset or opens a folder, and `Esc` closes the browser and returns focus to
+the dropdown. The selected row uses the accent-red selection bar.
 
-The **<** / **>** buttons step through the presets in browser order (a root
-`Init.xml` first, then folders and files alphabetically). They wrap around at
-both ends and are disabled when there are fewer than two presets. The
+Keyboard on closed dropdowns: `Up`/`Down` (or `Left`/`Right`) step through the
+entries without opening the list, `Home`/`End` jump to the first or last
+entry, and `Space` opens the list. Stepping always follows the order shown in
+the popup, including alphabetical sorting and folder grouping, for presets,
+filter types, oscillator models, LFO shapes, generic choices and mod-matrix
+source/destination.
+
+The **<** / **>** buttons step through the presets in browser order (folders
+first, then root presets with `Init.xml` at the top of the root entries). They
+wrap around at both ends and are disabled when there are fewer than two
+presets. The
 **Undo** / **Redo** buttons next to the preset controls undo and redo
 parameter edits and preset switches. Loading a preset is one undoable step:
 **Undo** returns to the previous preset including its tweaked parameters and

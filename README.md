@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.6.9** - [`KLANG-1.6.9-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.9/KLANG-1.6.9-win64.zip)
+Latest release: **KLANG 1.6.10** - [`KLANG-1.6.10-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.10/KLANG-1.6.10-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -91,6 +91,10 @@ data is never overwritten.
   routings.
 - Custom two-column preset browser: folders + root presets on the left, the
   active folder's presets on the right, current preset marked and scrolled to.
+- Keyboard operation for all dropdowns and browser lists: arrow keys and
+  `Home`/`End` step through closed choices in the displayed order, the browser
+  navigates with arrows, `Enter` and `Esc`, and closing a list restores focus
+  to its dropdown.
 - Preset and folder context menu (right-click): **Rename**, **Show File in
   OS** (presets) / **Show in Explorer** (folders) and **Delete** (with
   confirmation, into the system trash).

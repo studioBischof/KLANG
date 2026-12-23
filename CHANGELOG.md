@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.6.10 - 2026-12-23
+
+### Changes
+
+- **Preset browser and shared browser:** the shared `BrowserPopup` gains
+  optional hierarchical folder columns (up to four columns, pointer-anchored
+  when the subfolder sits low in the list) and taller subfolder columns; the
+  preset browser adds a root divider before root presets and hover guards that
+  keep the open folder steady while moving the mouse.
+- **Keyboard operation:** closed dropdowns and open browser lists can be
+  navigated with arrow keys, `Home`/`End` and `Return`/`Space`; closing a
+  browser restores focus to the opener and the selected popup row uses the
+  accent-red bar. Keyboard stepping always follows the displayed order for
+  presets, filters, models, mod source/destination and generic choices.
+- **UI text:** the TRIM description now reads "Model level before filter".
+- **Factory content and manual:** factory presets are limited to Init and the
+  factory subfolders; tutorial presets/docs were removed from the shipped
+  manual; the preset context menu label is now "Show File in OS".
+- **Docs and landing page:** 1:1 screenshots at native size, refreshed
+  safety/performance and UX cards, SCHLAG partner link, logo in manual intro.
+- **Tooling:** vendored JUCE/clap build helpers are tracked in git, CI checks
+  run on published releases and manual dispatch, and
+  `PolyLevelMeter::refreshFromPeak()` is available for offline snapshots.
+
 ## 1.6.9 - 2026-12-21
 
 ### Fixes

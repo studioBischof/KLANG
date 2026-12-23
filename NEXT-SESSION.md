@@ -1,20 +1,21 @@
-# KLANG - naechste Session (Stand 21.12.2026)
+# KLANG - naechste Session (Stand 23.12.2026)
 
 Kurzer Einstieg fuer eine neue Session: aktueller Stand, Verifikationspflichten,
 Befehle und die offenen Punkte.
 
 ## Ausgangslage
 
-- **Release 1.6.9** (Tag `v1.6.9`): Fix fuer langsame Fenster-Oeffnung
-  (Preset-XML-Scan ohne Zeichen-fuer-Zeichen-Reparatur; Editor-Aufbau
-  8,2 s -> 0,3 s), Sinuswellen-Abstand 2,2 px, Landingpage-Wellenposition wie
-  im Synth; enthaelt ausserdem 1.6.8 (Sinuswellen-Logo, **Mid-Dark als
-  Standard-Theme**, Shared-UI-Target `klang_ui`, Preset-/Undo-Robustheit,
-  Audio-/DSP-Fixes, Unit-Tests/Tooling).
-- Asset: `out/KLANG-1.6.9-win64.zip` (Groesse 9.415.824 Bytes, SHA-256
-  `8AAB2EEE2DBC171D17FE6FBBEB6C7363E8C439EE17EF2C64C2E04441099EF0AF`).
-- Version `1.6.9` in `CMakeLists.txt` / README / Landingpage; Deployt:
-  `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.9).
+- **Release 1.6.10** (Tag `v1.6.10`): Tastaturbedienung fuer Dropdowns und
+  Browser-Listen synchron zur Anzeige (Presets, Filter, Modelle, Mod
+  Source/Dest, generische Choices), Fokus-Rueckgabe und roter Auswahlbalken,
+  Preset-Root-Trenner und Hover-Guards, optionale hierarchische
+  Ordner-Spalten im Shared-`BrowserPopup`, TRIM-Text
+  "Model level before filter", aufgeraeumter Factory-Preset-Bestand ohne
+  Tutorial-Ordner, aktualisiertes Manual/README/Landingpage und CI-Workflow.
+- Asset: `out/KLANG-1.6.10-win64.zip` (Groesse 9.205.364 Bytes, SHA-256
+  `5372BFCF1CF7E7428BA64D54D6B93E1EA2A55502A0E7B758229E8E3D3659521F`).
+- Version `1.6.10` in `CMakeLists.txt` / README / Landingpage; Deployt:
+  `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.10).
 - Bitwig-Livetest (CLAP, v1.6.9): Fenster erscheint ~1,5 s nach dem Oeffnen
   (erster Start des Plugin-Hosts inklusive); `set_device_window_open` selbst
   antwortet in ~25 ms. `KLANGRender --check-default`: ~0,28 s.
@@ -117,6 +118,20 @@ Host-Test-Workflow (Bitwig): VST3/CLAP schliessen, bauen/deployen, neuesten
 holen; `KLANGRender`-Snapshots headless bevorzugen. `run-checks.ps1` sichert
 `Documents/KLANG/ui/gui-state.json` und stellt es wieder her.
 
+## Erledigt am 23.12.2026 (1.6.10)
+
+- **Tastaturbedienung:** Geschlossene Dropdowns schrittet man mit Pfeilen und
+  Home/End; die Reihenfolge folgt der Anzeige (Presets, Filter, Modelle,
+  Mod Source/Dest, Choices). Browser-Fokus wird nach Schliessen an das
+  Dropdown zurueckgegeben, Auswahlbalken in Akzentrot.
+- **Preset-/Shared-Browser:** Root-Trenner vor Root-Presets, Hover-Guards;
+  `BrowserPopup` kann hierarchische Ordner-Spalten (bis 4, pointer-verankert).
+- **Content:** Factory-Presets auf Init + Factory-Unterordner begrenzt,
+  Tutorial-Ordner entfernt, Manual/README/Landingpage und Keyboard-Doku
+  aktualisiert; TRIM-Text gekuerzt.
+- Verifikation: `run-checks.ps1` = `pass=37 fail=0 known-fail=0 nulltest=11/11
+  bench=14/14`; Release-ZIP 1.6.10 gebaut.
+
 ## Erledigt am 21.12.2026 (1.6.9)
 
 - **Preset-Parser-Performance:** `parsePresetXmlFile()` scannt Bytes auf `&`
@@ -160,8 +175,8 @@ Kein bekannter Codefehler oder Release-Blocker ist offen. Die folgenden Punkte
 sind Qualitaets-/Komfortausbau:
 
 1. **GitHub-Release-Upload (falls nicht schon erfolgt).**
-   - Release `v1.6.9` mit `out/KLANG-1.6.9-win64.zip` veroeffentlichen
-     (`gh` ist eingeloggt; Landingpage-/README-Links zeigen auf `v1.6.9`).
+   - Release `v1.6.10` mit `out/KLANG-1.6.10-win64.zip` veroeffentlichen
+     (`gh` ist eingeloggt; Landingpage-/README-Links zeigen auf `v1.6.10`).
 2. **GitHub-Actions-Workflow validieren (optional).**
    - `.github/workflows/checks.yml` ist angelegt (Windows-Runner: Configure,
      `KLANGRender` bauen, `run-checks.ps1 -SkipBuild`). Erster Push/PR zeigt,

@@ -75,7 +75,9 @@ Breite der linken Spalte zu verändern.
 - `polyui::BrowserFolderNode`: Baumknoten mit `folders` und `entries`.
 - `polyui::buildPresetTree(files, root)`: baut den Preset-Baum in der
   Reihenfolge von `presetFiles` (Ordner zuerst, Dateien alphabetisch,
-  `Init.xml` oben). Der Baum spiegelt exakt die Prev/Next-Reihenfolge wider.
+  `Init.xml` oben). `polyui::entryIdsInDisplayOrder()` flacht den Baum in der
+  sichtbaren Reihenfolge ab; Prev/Next und die Pfeiltasten der geschlossenen
+  Dropdowns nutzen dieselbe Reihenfolge wie der Browser.
 - `polyui::buildFilterTree(names)`: legt nur für Familien mit mehreren
   Filtervarianten Ordner an (K35, OB-Xd, Cascade 24 dB); Vintage Ladder, Diode
   und Xpander sind Root-Einträge. Root, Ordner und Inhalte werden alphabetisch
@@ -109,9 +111,15 @@ Breite der linken Spalte zu verändern.
   `openFirstFolderIfUnselected` ist für Presets und Filter aus.
 - Rechts gelistete Unterordner öffnen sich per Hover oder Klick in derselben
   Spalte; die linke Markierung wandert mit.
-- Pfeil hoch/runter bewegen die Auswahl in der aktiven Spalte, links/rechts
-  wechseln die Spalte bzw. öffnen den markierten Ordner, Enter aktiviert,
-  Home/End springen an den Rand, Esc schließt.
+- Pfeil hoch/runter bewegen die Auswahl in der aktiven Spalte in der
+  angezeigten Reihenfolge, links/rechts wechseln die Spalte bzw. öffnen den
+  markierten Ordner, Enter aktiviert, Home/End springen an den Rand, Esc
+  schließt und gibt den Tastaturfokus an das öffnende Dropdown zurück (die
+  markierte Zeile trägt den roten Auswahlbalken).
+- Geschlossene Dropdowns schrittet man mit Pfeil hoch/runter bzw.
+  links/rechts durch die Einträge; die Reihenfolge entspricht immer der
+  Anzeige im Popup (inklusive Sortierung und Ordnergruppierung). Home/End
+  springen an den Anfang/das Ende, Leertaste öffnet die Liste.
 - Klick außerhalb des Panels und ein erneuter Klick auf das Dropdown schließen
   ebenfalls; für Presets ruft `onClosed` weiterhin `presetBox.hidePopup()`.
 - Rechtsklick auf ein Preset öffnet das Theme-Menü mit **Rename**, **Show File
