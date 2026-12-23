@@ -2887,7 +2887,7 @@ if (editorUsesNewTheme()) {
 if (editorUsesNewTheme()) {
                     g.setColour(klangtheme::color::text::primaryWhite);
 } else {
-                    g.setColour(isCurrentEntry ? accent : text);
+                    g.setColour(text);
 }
                     g.drawText(row.entry->name, nameArea,
                                juce::Justification::centredLeft, true);
@@ -2896,8 +2896,7 @@ if (editorUsesNewTheme()) {
 if (editorUsesNewTheme()) {
                     g.setColour(klangtheme::color::text::labelGray);
 } else {
-                    g.setColour(isCurrentEntry ? accent.withAlpha(0.75f)
-                                               : descriptionColour());
+                    g.setColour(descriptionColour());
 }
                     g.drawText(row.entry->description, lines,
                                juce::Justification::centredLeft, true);
@@ -2908,7 +2907,7 @@ if (editorUsesNewTheme()) {
 if (editorUsesNewTheme()) {
                     g.setColour(klangtheme::color::text::primaryWhite);
 } else {
-                    g.setColour(isCurrentEntry ? accent : text);
+                    g.setColour(text);
 }
                     g.drawText(row.entry->name, textArea,
                                juce::Justification::centredLeft, true);

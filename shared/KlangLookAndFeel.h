@@ -210,7 +210,7 @@ public:
         setColour(juce::PopupMenu::backgroundColourId, p.overlayFill());
         setColour(juce::PopupMenu::textColourId, p.textPrimary);
         setColour(juce::PopupMenu::highlightedBackgroundColourId, p.rowHighlight);
-        setColour(juce::PopupMenu::highlightedTextColourId, p.segmented.activeText);
+        setColour(juce::PopupMenu::highlightedTextColourId, p.textPrimary);
     }
 
     void refreshColourScheme() { applyPaletteColours(); }
@@ -307,12 +307,12 @@ public:
         {
             g.setColour(findColour(juce::PopupMenu::highlightedBackgroundColourId));
             g.fillRect(area);
-            g.setColour(findColour(juce::PopupMenu::highlightedTextColourId));
         }
-        else
-        {
-            g.setColour(textColour.withMultipliedAlpha(isActive ? 1.0f : 0.5f));
-        }
+
+        // Only the ticked/current entry gets the red bar and bold text. Its
+        // text colour stays the normal popup text colour (like the KLANG
+        // browser list); selected rows are never tinted red.
+        g.setColour(textColour.withMultipliedAlpha(isActive ? 1.0f : 0.5f));
 
         auto r = area.reduced(1);
         r.reduce(juce::jmin(5, area.getWidth() / 20), 0);
@@ -323,6 +323,9 @@ public:
 
         if (font.getHeight() > maxFontHeight)
             font.setHeight(maxFontHeight);
+
+        if (isTicked)
+            font = font.boldened();
 
         g.setFont(font);
 
