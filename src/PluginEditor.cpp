@@ -5726,7 +5726,7 @@ void MacroSixEditor::applyNoiseOscControls()
 
     if (trimMode)
         noiseOscDescription.setText(
-            "Model level before filter; 0 dB = calibrated.",
+            "Model level before filter",
             juce::dontSendNotification);
     else
         noiseOscDescription.setText(
