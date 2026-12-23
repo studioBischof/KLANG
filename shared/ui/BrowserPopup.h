@@ -382,6 +382,10 @@ public:
     // lists only top-level folders and root entries; each opened folder adds
     // its contents as the next column to the right (up to kMaxColumns).
     bool hierarchicalFolders { false };
+    // When true, each newly opened folder column starts vertically at the
+    // hovered/clicked folder row (clamped to the menu area) instead of sharing
+    // the root column's top edge.
+    bool hierarchicalColumnsAtPointer { false };
 
     void setRowHeightOverride(int height) { rowHeightOverride = height; }
     void setMinimumPanelWidth(int width) { minPanelWidthOverride = width; }
@@ -502,7 +506,12 @@ public:
     {
         if (! hierarchicalFolders || column < 0 || column >= visibleHierarchicalColumns())
             return {};
-        return { hX + column * (hW - 1), hY, hW, hH };
+        if (! hierarchicalColumnsAtPointer)
+            return { hX + column * (hW - 1), hY, hW, hH };
+        const int c = juce::jlimit (0, kMaxColumns - 1, column);
+        const int columnHeight = hColumnH[(size_t) c] > 0 ? hColumnH[(size_t) c] : hH;
+        const int columnY = hColumnH[(size_t) c] > 0 ? hColumnY[(size_t) c] : hY;
+        return { hX + column * (hW - 1), columnY, hW, columnHeight };
     }
 
     void rebuildHierarchicalRows()
@@ -630,6 +639,42 @@ public:
         hY = y;
         hW = columnWidth;
         hH = height;
+        for (int c = 0; c < kMaxColumns; ++c)
+        {
+            hColumnY[(size_t) c] = y;
+            hColumnH[(size_t) c] = height;
+        }
+    }
+
+    // Opens the contents column at the vertical position of the folder row
+    // currently under the pointer (clamped to the menu area).
+    void placeHierarchicalColumnAtRow (int targetColumn, int parentColumn, int parentRow)
+    {
+        if (! hierarchicalColumnsAtPointer
+            || targetColumn <= 0 || targetColumn >= kMaxColumns
+            || parentRow < 0)
+            return;
+        const int margin = scaled (designtokens::presetPopup::margin);
+        const auto area = getLocalBounds().reduced (margin);
+        if (area.isEmpty())
+            return;
+
+        auto& parentViewport = viewportFor (parentColumn);
+        const int rowY = parentViewport.getY() - parentViewport.getViewPositionY()
+                         + rowTop (parentColumn, parentRow);
+        const int maxHeight = juce::jmin (
+            juce::jmax (1, hH), juce::jmax (1, area.getHeight()));
+        const int contentHeight = contentHeightFor (targetColumn) + scaled (2)
+                                  + headerHeight;
+        const int columnHeight = juce::jlimit (1, maxHeight, contentHeight);
+        const int maxTop = juce::jmax (area.getY(), area.getBottom() - columnHeight);
+        const int top = juce::jlimit (area.getY(), maxTop, rowY);
+
+        for (int c = targetColumn; c < kMaxColumns; ++c)
+        {
+            hColumnY[(size_t) c] = top;
+            hColumnH[(size_t) c] = columnHeight;
+        }
     }
 
     void openHierarchical (BrowserFolderNode tree, int selectedIdIn,
@@ -650,6 +695,8 @@ public:
         hPath.clear();
         hX = hY = hW = hH = 0;
         hMaxColumns = 1;
+        hColumnY.fill (0);
+        hColumnH.fill (0);
 
         uiScale = juce::jlimit (0.75f, 2.5f, (float) anchorRect.getHeight() / 28.0f);
         rowHeight = rowHeightOverride > 0
@@ -728,6 +775,7 @@ public:
 
         const bool alreadyOpenAtColumn =
             column < (int) hPath.size() && hPath[(size_t) column] == folder;
+        const int parentRow = findFolderRowInColumn (column, folder);
         if (! alreadyOpenAtColumn)
         {
             if (column < kMaxColumns - 1)
@@ -764,6 +812,9 @@ public:
             activeColumn = column + 1;
         else
             activeColumn = column;
+
+        if (! alreadyOpenAtColumn)
+            placeHierarchicalColumnAtRow (column + 1, column, parentRow);
 
         layoutHierarchical();
 
@@ -812,7 +863,10 @@ public:
             }
         }
 
-        panelRect = { hX, hY, columns * hW - (columns - 1), hH };
+        panelRect = {};
+        for (int c = 0; c < columns; ++c)
+            panelRect = panelRect.isEmpty() ? hierarchicalColumnRect (c)
+                                            : panelRect.getUnion (hierarchicalColumnRect (c));
         updateExplanationCard();
         repaint();
     }
@@ -920,6 +974,8 @@ public:
             }
             hX = hY = hW = hH = 0;
             hMaxColumns = 1;
+            hColumnY.fill (0);
+            hColumnH.fill (0);
             panelRect = {};
         }
 
@@ -1079,7 +1135,16 @@ if (editorUsesNewTheme()) {
     bool containsMenuPoint(const juce::Point<int>& point) const
     {
         if (hierarchicalFolders)
+        {
+            if (hierarchicalColumnsAtPointer)
+            {
+                for (int c = 0; c < visibleHierarchicalColumns(); ++c)
+                    if (hierarchicalColumnRect (c).contains (point))
+                        return true;
+                return false;
+            }
             return panelRect.contains(point);
+        }
 
         if (mainRect.contains(point))
             return true;
@@ -2826,6 +2891,8 @@ if (! editorUsesNewTheme()) {
     int hY = 0;
     int hW = 0;
     int hH = 0;
+    std::array<int, kMaxColumns> hColumnY {};
+    std::array<int, kMaxColumns> hColumnH {};
     int hMaxColumns = 1;
     std::array<std::unique_ptr<juce::Viewport>, kMaxColumns> hViewports;
     std::array<std::unique_ptr<ColumnList>, kMaxColumns> hLists;

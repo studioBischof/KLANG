@@ -516,6 +516,19 @@ public:
                 return juce::String(juce::roundToInt(value));
             };
         }
+        else if (paramID == "fxFilter")
+        {
+            // Master filter: stored 0..127 with 64 = neutral/open, displayed
+            // symmetrically as -63 (LP) .. 0 .. +63 (HP).
+            slider.textFromValueFunction = [](double value)
+            {
+                const int v = juce::jlimit(0, 127, juce::roundToInt(value));
+                const int sym = v >= 64
+                                    ? v - 64
+                                    : juce::roundToInt((double)(v - 64) * 63.0 / 64.0);
+                return sym > 0 ? "+" + juce::String(sym) : juce::String(sym);
+            };
+        }
         else if (paramID == "oscTrim")
         {
             slider.textFromValueFunction = [](double value)
@@ -739,6 +752,15 @@ public:
     void setHighlighted(bool shouldHighlight)
     {
         slider.getProperties().set("polyKnobHighlight", shouldHighlight);
+        slider.repaint();
+    }
+
+    // Marks a neutral value that is not 0 (e.g. a centred bypass stage such as
+    // the master filter at 64) so its value marker dims there like the native
+    // zero marker on bipolar controls.
+    void setZeroMarkerValue(double value)
+    {
+        slider.getProperties().set("polyZeroValue", value);
         slider.repaint();
     }
 
