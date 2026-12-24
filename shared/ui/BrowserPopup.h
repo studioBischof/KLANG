@@ -2776,7 +2776,7 @@ if (editorUsesNewTheme()) {
             const bool hovered = i == hoverFor(column);
 
 if (editorUsesNewTheme()) {
-            if (marked || highlighted || hovered)
+            if (marked || isSelectedFolder || highlighted || hovered)
             {
                 g.setColour(klangtheme::activePalette().rowHighlight);
                 g.fillRect(bounds);
