@@ -1443,6 +1443,8 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
     cacheParameterPointers();
     for (auto& sample : scopeBuffer)
         sample.store(0.0f, std::memory_order_relaxed);
+    for (auto& sample : filterSpectrumBuffer)
+        sample.store(0.0f, std::memory_order_relaxed);
     gainSmooth.setCurrentAndTargetValue(0.0f);
     oscTrimSmooth.setCurrentAndTargetValue(1.0f);
 
@@ -2578,6 +2580,13 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     lastKillParameter = false;
     latchKillRequested.store(false, std::memory_order_relaxed);
     outputPeak.store(0.0f, std::memory_order_relaxed);
+    envelopeDisplay.clear();
+    for (auto& sample : filterSpectrumBuffer)
+        sample.store(0.0f, std::memory_order_relaxed);
+    filterSpectrumWritePos.store(0, std::memory_order_release);
+    filterSpectrumWriteCursor = 0;
+    filterSpectrumBlockPeak = 0.0f;
+    filterSpectrumPeak.store(0.0f, std::memory_order_relaxed);
     resetSafetyCounters();
     {
         // 2nd-order Butterworth high-pass at 20 Hz (RBJ), 0 latency.
@@ -8834,6 +8843,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             if (right != nullptr)
                 right[offset + i] = outR;
+
+            // Live spectrum tap: voice-filtered mix before the master FX chain.
+            pushFilterSpectrumSample((outL + outR) * 0.5f);
         }
 
         for (int p = 0; p < filterPackCount; ++p)
@@ -9024,6 +9036,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         }
     }
 
+    commitFilterSpectrumWrite();
+    publishEnvelopeDisplayState();
+
     const float previousPeak = outputPeak.load(std::memory_order_relaxed);
 
     if (blockPeak > previousPeak)
@@ -9046,6 +9061,32 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         }
     }
 #endif
+}
+
+void MacroSixAudioProcessor::publishEnvelopeDisplayState() noexcept
+{
+    const auto publish = [this](int envIndex, const SurgeVoiceEnvelope& env,
+                                int voice, bool voiceActive)
+    {
+        int stage = 0;
+        float progress = 0.0f;
+        float level = 0.0f;
+
+        if (voiceActive && env.getDisplayPosition(stage, progress, level))
+            envelopeDisplay.publish(envIndex, voice,
+                                    (float) stage + progress);
+        else
+            envelopeDisplay.publish(envIndex, voice, -1.0f);
+    };
+
+    for (int vi = 0; vi < kMaxVoices; ++vi)
+    {
+        const auto& v = voices[(size_t) vi];
+        const bool active = v.active;
+        publish(klangenv::kAmpEnvelope, v.env, vi, active);
+        publish(klangenv::kFilterEnvelope, v.filterEnv, vi, active);
+        publish(klangenv::kAuxEnvelope, v.auxEnv, vi, active);
+    }
 }
 
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
@@ -9584,6 +9625,32 @@ bool MacroSixAudioProcessor::voiceInfoGet(clap_voice_info* info)
     return true;
 }
 #endif
+
+int MacroSixAudioProcessor::readFilterSpectrumSamples(float* dest,
+                                                      int maxSamples) const
+{
+    if (dest == nullptr || maxSamples <= 0)
+        return 0;
+
+    const int count = juce::jmin(maxSamples, kFilterSpectrumRingSize);
+    const int write = filterSpectrumWritePos.load(std::memory_order_acquire);
+    int start = write - count;
+
+    if (start < 0)
+        start += kFilterSpectrumRingSize;
+
+    const int firstRun = juce::jmin(count, kFilterSpectrumRingSize - start);
+
+    for (int i = 0; i < firstRun; ++i)
+        dest[i] = filterSpectrumBuffer[(size_t) start + (size_t) i].load(
+            std::memory_order_relaxed);
+
+    for (int i = firstRun; i < count; ++i)
+        dest[i] = filterSpectrumBuffer[(size_t) (i - firstRun)].load(
+            std::memory_order_relaxed);
+
+    return count;
+}
 
 int MacroSixAudioProcessor::readScopeSamples(float* dest, int maxSamples) const
 {

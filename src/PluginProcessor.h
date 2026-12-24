@@ -25,6 +25,8 @@
 #include <clap-juce-extensions/clap-juce-extensions.h>
 #endif
 
+#include "EnvelopeDisplay.h"
+
 // Surge-style ADSR using the same envelope code as Surge XT's EGs.
 class SurgeVoiceEnvelope
 {
@@ -153,6 +155,63 @@ public:
     }
 
     float currentLevel() const noexcept { return lastOutput; }
+
+    // Live display position for the envelope graph: stage index
+    // (0 Attack, 1 Decay, 2 Sustain, 3 Release) and progress 0..1 inside
+    // that stage. Returns false when the envelope is idle.
+    bool getDisplayPosition(int& stageIndex, float& progress,
+                            float& level) const noexcept
+    {
+        level = juce::jlimit(0.0f, 1.0f, lastOutput);
+
+        const int stage = (int) env.stage;
+
+        switch (stage)
+        {
+        case (int) env.s_attack:
+            stageIndex = 0;
+            progress = env.phase;
+            break;
+
+        case (int) env.s_decay:
+        {
+            stageIndex = 1;
+
+            if (digital)
+            {
+                progress = env.phase;
+            }
+            else
+            {
+                // The analog decay has no linear phase; recover progress from
+                // the raw envelope output exactly like shapeAnalogOutput().
+                const float target =
+                    juce::jlimit(0.0f, 1.0f, params.sustain);
+                const float span = juce::jmax(1.0e-4f, stageStart - target);
+                progress =
+                    juce::jlimit(0.0f, 1.0f, (stageStart - env.output) / span);
+            }
+            break;
+        }
+
+        case (int) env.s_sustain:
+            stageIndex = 2;
+            progress = 0.5f;
+            break;
+
+        case (int) env.s_release:
+        case (int) env.s_analog_residual_release:
+            stageIndex = 3;
+            progress = env.phase;
+            break;
+
+        default:
+            return false;
+        }
+
+        progress = juce::jlimit(0.0f, 0.9999f, progress);
+        return true;
+    }
 
     // Full mutable-state comparison/copy used to share identical lockstep
     // envelope processing between unison voices. The embedded envelope keeps
@@ -433,6 +492,14 @@ public:
 
     int readScopeSamples(float* dest, int maxSamples) const;
 
+    // Most recent filtered-signal samples (post voice filter, pre master FX)
+    // for the live spectrum area in the FILTER response graph.
+    int readFilterSpectrumSamples(float* dest, int maxSamples) const;
+    float getFilterSpectrumPeak() const noexcept
+    {
+        return filterSpectrumPeak.load(std::memory_order_relaxed);
+    }
+
     // Lets the scope end its greeting as soon as a note arrives, even if the
     // displayed (e.g. post-filter) signal is still silent.
     juce::uint32 getNoteOnCount() const noexcept
@@ -443,6 +510,7 @@ public:
     // Current step of the built-in sequencer (for the running light).
     int getSeqStep() const noexcept { return seqIndex; }
     double getScopeSampleRate() const { return currentSampleRate; }
+    double getFilterSpectrumSampleRate() const { return currentSampleRate; }
     double getScopeLfoSampleRate() const { return scopeLfoSampleRate.load(); }
     int getScopeLfoIndex() const { return scopeLfoIndex.load(); }
     void setScopeLfoIndex(int index) { scopeLfoIndex.store(juce::jlimit(1, 3, index)); }
@@ -485,6 +553,13 @@ public:
     // Non-consuming peak read for additional meters (e.g. the master FX
     // overlay); the main meter keeps using consumeOutputPeak().
     float peekOutputPeak() const { return outputPeak.load(std::memory_order_relaxed); }
+
+    // Live envelope playhead snapshot for the editor graphs (audio thread
+    // writes after each block, message thread reads on its repaint timer).
+    const klangenv::EnvelopeDisplayState& getEnvelopeDisplayState() const noexcept
+    {
+        return envelopeDisplay;
+    }
 
     // Safety telemetry: counts how often the audio path hit a guard. These
     // counters never alter the signal path; they exist so the audio-safety
@@ -547,6 +622,7 @@ public:
 private:
     static constexpr int kMaxVoices = 24;
     static constexpr int kRingSize = 32768;
+    static constexpr int kFilterSpectrumRingSize = 16384;
 
     static constexpr int kFilterDelayLength =
         sst::filters::utilities::MAX_FB_COMB + sst::filters::utilities::SincTable::FIRipol_N;
@@ -1036,7 +1112,10 @@ private:
                            const VoiceLfoSettings& s,
                            std::array<VoiceLfoValues, kMaxVoices>& out);
 
+    void publishEnvelopeDisplayState() noexcept;
+
     std::array<Voice, kMaxVoices> voices;
+    klangenv::EnvelopeDisplayState envelopeDisplay;
     int nextVoice = 0;
     int lastVoiceCount = 12;
 
@@ -1238,6 +1317,11 @@ private:
     std::atomic<int> scopeValidSamples{0};
     // Only the audio thread bumps this (plain load/store, no locked RMW).
     std::atomic<juce::uint64> scopeRevision{0};
+    std::array<std::atomic<float>, kFilterSpectrumRingSize> filterSpectrumBuffer;
+    std::atomic<int> filterSpectrumWritePos{0};
+    int filterSpectrumWriteCursor = 0;
+    float filterSpectrumBlockPeak = 0.0f;
+    std::atomic<float> filterSpectrumPeak{0.0f};
     std::atomic<int> scopeRecordedSource{-1};
     std::atomic<int> scopeVoice{-1};
     std::atomic<float> scopeFrequency{261.63f};
@@ -1561,5 +1645,25 @@ private:
         scopeValidSamples.store(0, std::memory_order_release);
         scopeRevision.store(scopeRevision.load(std::memory_order_relaxed) + 1,
                             std::memory_order_relaxed);
+    }
+
+    void pushFilterSpectrumSample(float value)
+    {
+        const float clean = std::isfinite(value) ? value : 0.0f;
+        filterSpectrumBuffer[(size_t) filterSpectrumWriteCursor].store(
+            clean, std::memory_order_relaxed);
+        filterSpectrumWriteCursor =
+            (filterSpectrumWriteCursor + 1) & (kFilterSpectrumRingSize - 1);
+        filterSpectrumBlockPeak =
+            juce::jmax(filterSpectrumBlockPeak, std::abs(clean));
+    }
+
+    void commitFilterSpectrumWrite()
+    {
+        filterSpectrumWritePos.store(filterSpectrumWriteCursor,
+                                     std::memory_order_release);
+        filterSpectrumPeak.store(filterSpectrumBlockPeak,
+                                 std::memory_order_relaxed);
+        filterSpectrumBlockPeak = 0.0f;
     }
 };

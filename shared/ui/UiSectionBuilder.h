@@ -96,6 +96,23 @@ public:
                 stale = true;
         }
 
+        // Envelope sections moved from vertical sliders to the interactive
+        // envelope graph + rotary controls.
+        if (ok && ! stale
+            && (sectionId == "filterEnv" || sectionId == "auxEnv"
+                || sectionId == "ampEnv"))
+        {
+            bool hasEnvelopeGraph = false;
+
+            for (const auto& node : parsed.children)
+                if (node.type == "custom"
+                    && node.componentId == "envelopeGraph")
+                    hasEnvelopeGraph = true;
+
+            if (! hasEnvelopeGraph)
+                stale = true;
+        }
+
         const bool useParsed = ok && ! stale;
         spec = useParsed ? parsed : fallbackSpec;
         parsedFromFile = useParsed;
@@ -455,11 +472,25 @@ private:
                     continue;
 
                 const auto label = i < node.labels.size() ? node.labels[i] : juce::String();
+                const auto& paramId = node.parameters[i];
 
-                auto knob = std::make_unique<MacroSixKnob>(apvts, node.parameters[i], label,
+                auto knob = std::make_unique<MacroSixKnob>(apvts, paramId, label,
                                                            MacroSixKnobStyle::Rotary);
                 knob->setTextBoxWidth(42);
-                add(std::move(knob), node.parameters[i]);
+
+                // Envelope stage knobs swap their label for the current value
+                // while adjusting, independent of the global numbers mode.
+                const bool isEnvelopeStage =
+                    (paramId.startsWith("filter") || paramId.startsWith("amp")
+                     || paramId.startsWith("aux"))
+                    && (paramId.endsWith("Attack") || paramId.endsWith("Decay")
+                        || paramId.endsWith("Sustain")
+                        || paramId.endsWith("Release"));
+
+                if (isEnvelopeStage)
+                    knob->setForceDragValue(true);
+
+                add(std::move(knob), paramId);
             }
 
             return;

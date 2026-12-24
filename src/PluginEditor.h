@@ -14,6 +14,7 @@
 #include "MasterFxOverlay.h"
 #include "TutorialOverlay.h"
 #include "FilterResponseGraph.h"
+#include "EnvelopeGraph.h"
 #include "ui/MonitorEffect.h"
 
 // The GPU CRT path needs the patched juce_opengl component-render hook. The
@@ -119,6 +120,11 @@ public:
     void setThemeForSnapshot(int index);
     // Polls the level meter once so offline snapshots show a live level.
     void refreshLevelMeterForSnapshot();
+    // Refreshes the live graph displays (filter spectrum, envelope playheads)
+    // once for offline snapshots without a running message loop.
+    void refreshGraphDisplaysForSnapshot();
+    // Applies the globally stored animation toggles to the graph components.
+    void applyGraphAnimationSettings();
 
     juce::String selectedPresetName() const;
     void syncPresetSelection();
@@ -267,6 +273,7 @@ private:
     LogoLabel subtitleLabel;
     int currentTheme = 2; // factory default: Mid-Dark (slots 0 Dark, 1 Cream, 2 Mid-Dark)
     int numbersMode = 1;
+    int animationMode = 2; // 0 Off, 1 On, 2 Icon (hover toggle)
     bool monitorOn = true;
     bool monitorGpu = true; // internal: false after GL fallback
     double gpuStartedAt = 0.0;
@@ -378,6 +385,9 @@ private:
     FlashTextButton nextModelButton{ ">" };
     FilterSubtypeChoice* filterSubtypeControl = nullptr;
     std::unique_ptr<FilterResponseGraph> filterResponseGraph;
+    std::unique_ptr<EnvelopeGraph> filterEnvGraph;
+    std::unique_ptr<EnvelopeGraph> auxEnvGraph;
+    std::unique_ptr<EnvelopeGraph> ampEnvGraph;
     int lastFilterType = -1;
     PresetComboBox presetBox;
     FlashTextButton prevPresetButton{ "<" };

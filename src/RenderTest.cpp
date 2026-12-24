@@ -326,7 +326,7 @@ int auditInteraction(const juce::var& dump)
     }
 
     const char* required[] = {
-        "MacroSixToggle", "EnvelopeShapeButton", "LfoCurveSlider",
+        "MacroSixToggle", "EnvelopeGraph", "LfoCurveSlider",
         "MacroSixPushButton", "MacroSixLinkLabel",
         "ModSlotSwitch", "DashedAddButton", "SectionPageSwitch",
         "SectionTitleSwitch", "SeqStepLight", "ScopePathSwitch",
@@ -523,6 +523,7 @@ int runKlangRender(int argc, char** argv)
             // The meter normally polls the output peak on its 30 Hz timer;
             // do it explicitly so the offline snapshot shows a live level.
             editor->refreshLevelMeterForSnapshot();
+            editor->refreshGraphDisplaysForSnapshot();
         }
 
         const auto image =

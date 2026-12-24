@@ -660,6 +660,113 @@ void testPresetUndoRoundtrip(TestRun& t)
             "host state restore clears the undo history");
 }
 
+void testEnvelopeDisplayPositions(TestRun& t)
+{
+    klangenv::EnvelopeDisplayState snapshot;
+    float reads[klangenv::kMaxDisplayVoices] {};
+    t.check(snapshot.read(klangenv::kAmpEnvelope, reads,
+                          klangenv::kMaxDisplayVoices)
+                == 0,
+            "envelope display starts idle");
+
+    snapshot.publish(klangenv::kAmpEnvelope, 3, 1.25f);
+    const int count = snapshot.read(klangenv::kAmpEnvelope, reads,
+                                    klangenv::kMaxDisplayVoices);
+    t.check(count == 1 && std::abs(reads[0] - 1.25f) < 1.0e-6f,
+            "envelope display publishes playhead");
+    snapshot.clear();
+    t.check(snapshot.read(klangenv::kAmpEnvelope, reads,
+                          klangenv::kMaxDisplayVoices)
+                == 0,
+            "envelope display clears");
+
+    SurgeVoiceEnvelope env;
+    env.setSampleRate(48000.0);
+    env.setDigital(true);
+    env.setShapes(1, 1, 1);
+    env.setParameters({ 0.05f, 0.05f, 0.5f, 0.05f });
+    env.reset();
+    env.noteOn();
+
+    int stage = -1;
+    float progress = 0.0f;
+    float level = 0.0f;
+    bool sawAttack = false;
+    bool sawDecay = false;
+    bool sawSustain = false;
+    bool rangeOk = true;
+
+    for (int i = 0; i < 12000; ++i)
+    {
+        env.getNextSample();
+
+        if (env.getDisplayPosition(stage, progress, level))
+        {
+            sawAttack |= stage == 0;
+            sawDecay |= stage == 1;
+            sawSustain |= stage == 2;
+            rangeOk = rangeOk && stage >= 0 && stage <= 3
+                      && progress >= 0.0f && progress < 1.0f
+                      && level >= 0.0f && level <= 1.0f;
+        }
+    }
+
+    t.check(rangeOk, "envelope display position in range");
+    t.check(sawAttack && sawDecay && sawSustain,
+            "envelope display visits attack/decay/sustain");
+    t.check(stage == 2, "held envelope ends in sustain");
+
+    env.noteOff();
+    bool sawRelease = false;
+
+    for (int i = 0; i < 12000; ++i)
+    {
+        env.getNextSample();
+
+        if (env.getDisplayPosition(stage, progress, level))
+            sawRelease |= stage == 3;
+    }
+
+    t.check(sawRelease, "envelope display visits release");
+    t.check(! env.getDisplayPosition(stage, progress, level),
+            "released envelope ends idle");
+
+    // Processor integration: a played note publishes a live playhead for the
+    // amp and filter envelopes.
+    auto processor = std::make_unique<MacroSixAudioProcessor>();
+    processor->prepareToPlay(48000.0, 256);
+
+    juce::AudioBuffer<float> buffer(2, 256);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100), 0);
+    processor->processBlock(buffer, midi);
+
+    float ampPoints[klangenv::kMaxDisplayVoices] {};
+    float filterPoints[klangenv::kMaxDisplayVoices] {};
+    const int ampCount = processor->getEnvelopeDisplayState().read(
+        klangenv::kAmpEnvelope, ampPoints, klangenv::kMaxDisplayVoices);
+    const int filterCount = processor->getEnvelopeDisplayState().read(
+        klangenv::kFilterEnvelope, filterPoints,
+        klangenv::kMaxDisplayVoices);
+
+    t.check(ampCount >= 1 && ampPoints[0] >= 0.0f && ampPoints[0] < 2.0f,
+            "processor publishes live amp envelope playhead");
+    t.check(filterCount >= 1 && filterPoints[0] >= 0.0f
+                && filterPoints[0] < 4.0f,
+            "processor publishes live filter envelope playhead");
+
+    float spectrum[2048] {};
+    const int spectrumCount =
+        processor->readFilterSpectrumSamples(spectrum, 2048);
+    float spectrumPeak = 0.0f;
+
+    for (int i = 0; i < spectrumCount; ++i)
+        spectrumPeak = juce::jmax(spectrumPeak, std::abs(spectrum[i]));
+
+    t.check(spectrumCount == 2048 && spectrumPeak > 1.0e-4f,
+            "processor publishes filtered spectrum samples");
+}
+
 void testTapeHysteresisInvariant(TestRun& t)
 {
     for (double drive : { 0.2, 1.0 })
@@ -691,6 +798,7 @@ int runKlangUnitTests()
     testPresetMigrations(t);
     testGlobalUiStatePreservation(t);
     testPresetUndoRoundtrip(t);
+    testEnvelopeDisplayPositions(t);
     testTapeHysteresisInvariant(t);
 
     std::cout << "unit-tests: pass=" << t.pass << " fail=" << t.fail << "\n";

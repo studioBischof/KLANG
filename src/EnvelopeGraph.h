@@ -1,0 +1,680 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <vector>
+
+#include "DesignTokens.h"
+#include "KlangTheme.h"
+#include "EnvelopeDisplay.h"
+#include "GraphToggleButton.h"
+#include "UiFont.h"
+#include "UiTheme.h"
+#include "ui/UiInteraction.h"
+
+// Interactive ADSR envelope display for the FILTER / AUX / AMP envelope
+// panels. It mirrors the current envelope parameters, shows the Analog /
+// Digital mode, and lets the user cycle the per-stage shape (Linear ->
+// Curve Up -> Curve Down) by clicking the Attack, Decay or Release segment.
+class EnvelopeGraph : public juce::Component,
+                      private juce::Timer
+{
+public:
+    EnvelopeGraph(juce::AudioProcessorValueTreeState& stateIn,
+                  const klangenv::EnvelopeDisplayState& displayStateIn,
+                  int envelopeIndexIn, const juce::String& prefix,
+                  const juce::String& envModeParamId)
+        : state(stateIn),
+          displayState(displayStateIn),
+          envelopeIndex(envelopeIndexIn),
+          attackId(prefix + "Attack"),
+          decayId(prefix + "Decay"),
+          sustainId(prefix + "Sustain"),
+          releaseId(prefix + "Release"),
+          attackCurveId(prefix + "AttackCurve"),
+          decayCurveId(prefix + "DecayCurve"),
+          releaseCurveId(prefix + "ReleaseCurve"),
+          modeId(envModeParamId)
+    {
+        polyui::interaction::declare(*this, polyui::interaction::Cursor::Hand,
+                                     polyui::interaction::Hover::None);
+        setWantsKeyboardFocus(false);
+        setMouseCursor(juce::MouseCursor::NormalCursor);
+        refreshFromParameters();
+        startTimerHz(60);
+    }
+
+    ~EnvelopeGraph() override { stopTimer(); }
+
+    void resized() override { curvePathValid = false; }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto bounds = getLocalBounds().toFloat();
+
+        if (bounds.getWidth() <= 1.0f || bounds.getHeight() <= 1.0f)
+            return;
+
+        const float radius = klangtheme::geometry::radiusControl;
+        g.setColour(klangtheme::color::surface::controlWell);
+        g.fillRoundedRectangle(bounds, radius);
+        g.setColour(klangtheme::color::border::hairline);
+        g.drawRoundedRectangle(bounds.reduced(0.5f), radius,
+                               klangtheme::geometry::strokeHairline);
+
+        auto inner = bounds.reduced(6.0f);
+        if (inner.getWidth() <= 1.0f || inner.getHeight() <= 1.0f)
+            return;
+
+        auto labels = inner.removeFromBottom(10.0f);
+        const auto plot = inner;
+
+        // Segment dividers and labels.
+        for (int i = 1; i < 4; ++i)
+        {
+            const float x = plot.getX()
+                            + segmentBounds[(size_t) i] * plot.getWidth();
+            g.setColour(klangtheme::color::border::hairline.withAlpha(0.35f));
+            g.drawVerticalLine(juce::roundToInt(x), plot.getY(),
+                               plot.getBottom());
+        }
+
+        g.setFont(juce::Font(klangfont::options(8.0f, juce::Font::bold)));
+        g.setColour(klangtheme::color::text::mutedGray);
+
+        static constexpr const char* segmentLabels[] = { "A", "D", "S", "R" };
+        for (int i = 0; i < 4; ++i)
+        {
+            const float mid =
+                (segmentBounds[(size_t) i] + segmentBounds[(size_t) i + 1])
+                * 0.5f;
+            const float x = plot.getX() + mid * plot.getWidth();
+            g.drawText(segmentLabels[i],
+                       juce::Rectangle<float>(x - 8.0f, labels.getY(), 16.0f,
+                                              labels.getHeight())
+                           .toNearestInt(),
+                       juce::Justification::centred, false);
+        }
+
+        // Hovered clickable segment: accent-red wash first, then the curve,
+        // then a crisp red outline on top.
+        auto segmentRect = [&](int segment)
+        {
+            const float x0 = plot.getX()
+                             + segmentBounds[(size_t) segment] * plot.getWidth();
+            const float x1 =
+                plot.getX()
+                + segmentBounds[(size_t) segment + 1] * plot.getWidth();
+            return juce::Rectangle<float>(x0 + 0.5f, plot.getY() + 0.5f,
+                                          juce::jmax(0.0f, x1 - x0 - 1.0f),
+                                          plot.getHeight() - 1.0f);
+        };
+
+        const bool hovering = hoverSegment == 0 || hoverSegment == 1
+                              || hoverSegment == 3;
+
+        if (hovering)
+        {
+            // Only gently brighten the hovered segment's background; the
+            // curve line itself carries the red highlight.
+            g.setColour(klangtheme::color::text::primaryWhite.withAlpha(0.06f));
+            g.fillRoundedRectangle(segmentRect(hoverSegment), 3.0f);
+        }
+
+        if (points.size() >= 2)
+        {
+            const auto strokeWidth = juce::PathStrokeType(
+                1.35f, juce::PathStrokeType::curved,
+                juce::PathStrokeType::rounded);
+
+            const auto pointToLocal = [&plot](const juce::Point<float>& p)
+            {
+                return juce::Point<float>(
+                    plot.getX() + p.x * plot.getWidth(),
+                    plot.getBottom() - p.y * plot.getHeight());
+            };
+
+            if (! curvePathValid)
+            {
+                cachedCurvePath.clear();
+
+                for (size_t i = 0; i < points.size(); ++i)
+                {
+                    const auto local = pointToLocal(points[i]);
+
+                    if (i == 0)
+                        cachedCurvePath.startNewSubPath(local);
+                    else
+                        cachedCurvePath.lineTo(local);
+                }
+
+                curvePathValid = true;
+            }
+
+            g.setColour(klangtheme::color::text::primaryWhite);
+            g.strokePath(cachedCurvePath, strokeWidth);
+
+            if (hovering)
+            {
+                juce::Path segmentPath;
+                bool started = false;
+
+                for (const auto& p : points)
+                {
+                    if (p.x < segmentBounds[(size_t) hoverSegment] - 1.0e-4f
+                        || p.x > segmentBounds[(size_t) hoverSegment + 1] + 1.0e-4f)
+                        continue;
+
+                    const auto local = pointToLocal(p);
+
+                    if (! started)
+                    {
+                        segmentPath.startNewSubPath(local);
+                        started = true;
+                    }
+                    else
+                    {
+                        segmentPath.lineTo(local);
+                    }
+                }
+
+                if (started)
+                {
+                    g.setColour(klangtheme::color::accent::red);
+                    g.strokePath(segmentPath, strokeWidth);
+                }
+            }
+        }
+
+        // Live note playheads: one dot per active voice at its current stage
+        // position, on the displayed envelope curve.
+        if (animationEnabled && livePointCount > 0)
+        {
+            constexpr float dotRadius = 2.4f;
+            g.setColour(klangtheme::color::text::primaryWhite);
+
+            for (int i = 0; i < livePointCount; ++i)
+            {
+                const float sp =
+                    juce::jlimit(0.0f, 3.9999f, liveStageProgress[(size_t) i]);
+                const int stage = juce::jlimit(0, 3, (int) sp);
+                const float progress = juce::jlimit(0.0f, 1.0f, sp - (float) stage);
+
+                const float xNorm =
+                    segmentBounds[(size_t) stage]
+                    + progress
+                          * (segmentBounds[(size_t) stage + 1]
+                             - segmentBounds[(size_t) stage]);
+
+                float yNorm = stateDisplay.sustain;
+
+                if (stage == 0)
+                {
+                    yNorm = shapeProgress(stateDisplay.attackCurve, progress,
+                                          true, stateDisplay.digital);
+                }
+                else if (stage == 1)
+                {
+                    yNorm = 1.0f
+                            + (stateDisplay.sustain - 1.0f)
+                                  * shapeProgress(stateDisplay.decayCurve,
+                                                  progress, false,
+                                                  stateDisplay.digital);
+                }
+                else if (stage == 3)
+                {
+                    yNorm = stateDisplay.sustain
+                            * (1.0f
+                               - shapeProgress(stateDisplay.releaseCurve,
+                                               progress, false,
+                                               stateDisplay.digital));
+                }
+
+                const float x = plot.getX() + xNorm * plot.getWidth();
+                const float y =
+                    plot.getBottom() - yNorm * plot.getHeight();
+
+                g.fillEllipse(x - dotRadius, y - dotRadius, dotRadius * 2.0f,
+                              dotRadius * 2.0f);
+            }
+        }
+
+        if (animationButtonVisible())
+            klanggraph::paintToggleButton(g, animationButtonBounds(),
+                                          klanggraph::ToggleIcon::Playhead,
+                                          buttonHovered, animationEnabled);
+    }
+
+    std::function<void(bool)> onAnimationToggled;
+
+    void setAnimationEnabled(bool enabled)
+    {
+        if (animationEnabled == enabled)
+            return;
+
+        animationEnabled = enabled;
+
+        if (! animationEnabled)
+        {
+            livePointCount = 0;
+            liveStageProgress.fill(-1.0f);
+        }
+        else
+        {
+            refreshFromParameters();
+        }
+
+        repaint();
+    }
+
+    bool isAnimationEnabled() const noexcept { return animationEnabled; }
+
+    void setIconMode(bool enabled)
+    {
+        if (iconModeEnabled == enabled)
+            return;
+
+        iconModeEnabled = enabled;
+
+        if (! iconModeEnabled)
+            buttonHovered = false;
+
+        repaint();
+    }
+
+    void mouseEnter(const juce::MouseEvent& e) override
+    {
+        graphHovered = true;
+        updatePointerHover(e.position);
+        repaint();
+    }
+
+    void mouseMove(const juce::MouseEvent& e) override
+    {
+        graphHovered = true;
+        updatePointerHover(e.position);
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        graphHovered = true;
+        updatePointerHover(e.position);
+    }
+
+    void mouseUp(const juce::MouseEvent& e) override
+    {
+        graphHovered = true;
+        updatePointerHover(e.position);
+
+        if (iconModeEnabled && buttonHovered)
+        {
+            toggleAnimation();
+            return;
+        }
+
+        const int segment = segmentAt(e.position);
+        if (segment < 0)
+            return;
+
+        const juce::String& id = segment == 0 ? attackCurveId
+                                              : (segment == 1 ? decayCurveId
+                                                              : releaseCurveId);
+        auto* choice =
+            dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(id));
+
+        if (choice == nullptr || choice->choices.isEmpty())
+            return;
+
+        const int next =
+            (choice->getIndex() + 1) % choice->choices.size();
+        choice->setValueNotifyingHost(choice->convertTo0to1((float) next));
+        refreshFromParameters();
+    }
+
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        graphHovered = false;
+        buttonHovered = false;
+        setHoverSegment(-1);
+        setMouseCursor(juce::MouseCursor::NormalCursor);
+        repaint();
+    }
+
+    void timerCallback() override
+    {
+        if (! isShowing())
+            return;
+
+        refreshFromParameters();
+    }
+
+    void refreshFromParameters()
+    {
+        bool changed = false;
+
+        const float attack = rawValue(attackId);
+        const float decay = rawValue(decayId);
+        const float sustain = rawValue(sustainId);
+        const float release = rawValue(releaseId);
+        const int attackCurve = juce::jlimit(0, 2, (int) rawValue(attackCurveId));
+        const int decayCurve = juce::jlimit(0, 2, (int) rawValue(decayCurveId));
+        const int releaseCurve =
+            juce::jlimit(0, 2, (int) rawValue(releaseCurveId));
+        const int mode = juce::jlimit(0, 3, (int) rawValue(modeId));
+
+        const Key key { attack, decay, sustain, release, attackCurve,
+                        decayCurve, releaseCurve, mode };
+
+        if (! haveKey || ! (key == lastKey))
+        {
+            lastKey = key;
+            haveKey = true;
+
+            const float sustainNorm =
+                juce::jlimit(0.0f, 1.0f, sustain / 100.0f);
+            const float aNorm = normalisedTime(attackId, attack);
+            const float dNorm = normalisedTime(decayId, decay);
+            const float rNorm = normalisedTime(releaseId, release);
+
+            const float wa = 0.15f + aNorm;
+            const float wd = 0.15f + dNorm;
+            const float ws = 0.42f;
+            const float wr = 0.15f + rNorm;
+            const float total = wa + wd + ws + wr;
+
+            segmentBounds = { 0.0f, wa / total, (wa + wd) / total,
+                              (wa + wd + ws) / total, 1.0f };
+
+            stateDisplay.attackCurve = attackCurve;
+            stateDisplay.decayCurve = decayCurve;
+            stateDisplay.releaseCurve = releaseCurve;
+            stateDisplay.sustain = sustainNorm;
+            stateDisplay.digital = (mode & 1) != 0;
+
+            rebuildCurve(attackCurve, decayCurve, releaseCurve, sustainNorm,
+                         stateDisplay.digital);
+            curvePathValid = false;
+            changed = true;
+        }
+
+        // Live playhead dots (also update while parameters stay unchanged).
+        if (! animationEnabled)
+        {
+            if (livePointCount != 0)
+            {
+                livePointCount = 0;
+                liveStageProgress.fill(-1.0f);
+                changed = true;
+            }
+        }
+        else
+        {
+            float fresh[klangenv::kMaxDisplayVoices];
+            const int count = displayState.read(
+                envelopeIndex, fresh, klangenv::kMaxDisplayVoices);
+
+            // Unison voices usually share the exact same envelope state;
+            // keep only distinct playhead positions.
+            float unique[klangenv::kMaxDisplayVoices];
+            int uniqueCount = 0;
+
+            for (int i = 0; i < count; ++i)
+            {
+                bool duplicate = false;
+
+                for (int u = 0; u < uniqueCount; ++u)
+                    if (std::abs(unique[u] - fresh[i]) < 1.0e-4f)
+                    {
+                        duplicate = true;
+                        break;
+                    }
+
+                if (! duplicate)
+                    unique[uniqueCount++] = fresh[i];
+            }
+
+            if (uniqueCount != livePointCount)
+            {
+                livePointCount = uniqueCount;
+                std::copy(unique, unique + uniqueCount,
+                          liveStageProgress.begin());
+                changed = true;
+            }
+            else
+            {
+                for (int i = 0; i < uniqueCount; ++i)
+                    if (unique[i] != liveStageProgress[(size_t) i])
+                    {
+                        std::copy(unique, unique + uniqueCount,
+                                  liveStageProgress.begin());
+                        changed = true;
+                        break;
+                    }
+            }
+        }
+
+        if (changed)
+            repaint();
+    }
+
+private:
+    struct Key
+    {
+        float attack;
+        float decay;
+        float sustain;
+        float release;
+        int attackCurve;
+        int decayCurve;
+        int releaseCurve;
+        int mode;
+
+        bool operator==(const Key& other) const noexcept
+        {
+            return attack == other.attack && decay == other.decay
+                   && sustain == other.sustain && release == other.release
+                   && attackCurve == other.attackCurve
+                   && decayCurve == other.decayCurve
+                   && releaseCurve == other.releaseCurve && mode == other.mode;
+        }
+    };
+
+    struct DisplayState
+    {
+        int attackCurve = 1;
+        int decayCurve = 1;
+        int releaseCurve = 1;
+        float sustain = 0.3f;
+        bool digital = true;
+    };
+
+    float rawValue(const juce::String& id) const noexcept
+    {
+        auto* value = state.getRawParameterValue(id);
+        return value != nullptr ? value->load() : 0.0f;
+    }
+
+    float normalisedTime(const juce::String& id, float raw) const noexcept
+    {
+        auto* parameter = state.getParameter(id);
+        if (parameter == nullptr)
+            return 0.5f;
+
+        return juce::jlimit(0.0f, 1.0f, parameter->convertTo0to1(raw));
+    }
+
+    static float shapeProgress(int sourceShape, float progress,
+                               bool rising, bool digital)
+    {
+        const float p = juce::jlimit(0.0f, 1.0f, progress);
+        float sp = p;
+
+        if (sourceShape == 1)
+            sp = rising ? std::sqrt(p) : 1.0f - std::sqrt(1.0f - p);
+        else if (sourceShape == 2)
+            sp = rising ? p * p * p : 1.0f - std::pow(1.0f - p, 3.0f);
+
+        if (! digital)
+        {
+            // Analog Fast keeps the rounded, exponential-like movement;
+            // Digital Fast is the crisp linear/curve shape.
+            const float analog =
+                (1.0f - std::exp(-4.0f * p)) / (1.0f - std::exp(-4.0f));
+            sp = 0.58f * sp + 0.42f * analog;
+        }
+
+        return juce::jlimit(0.0f, 1.0f, sp);
+    }
+
+    void rebuildCurve(int attackCurve, int decayCurve, int releaseCurve,
+                      float sustain, bool digital)
+    {
+        points.clear();
+        points.reserve(160);
+
+        const auto appendStage = [this, digital](float x0, float x1, float y0,
+                                                 float y1, int shape,
+                                                 bool rising)
+        {
+            constexpr int count = 44;
+
+            for (int i = 0; i <= count; ++i)
+            {
+                const float p = (float) i / (float) count;
+                const float q = shapeProgress(shape, p, rising, digital);
+                points.push_back({ x0 + (x1 - x0) * p,
+                                   y0 + (y1 - y0) * q });
+            }
+        };
+
+        appendStage(segmentBounds[0], segmentBounds[1], 0.0f, 1.0f,
+                    attackCurve, true);
+        appendStage(segmentBounds[1], segmentBounds[2], 1.0f, sustain,
+                    decayCurve, false);
+
+        constexpr int sustainPoints = 8;
+        for (int i = 1; i <= sustainPoints; ++i)
+        {
+            const float p = (float) i / (float) sustainPoints;
+            points.push_back(
+                { segmentBounds[2]
+                      + (segmentBounds[3] - segmentBounds[2]) * p,
+                  sustain });
+        }
+
+        appendStage(segmentBounds[3], segmentBounds[4], sustain, 0.0f,
+                    releaseCurve, false);
+    }
+
+    juce::Rectangle<float> plotBounds() const
+    {
+        const auto bounds = getLocalBounds().toFloat();
+        auto inner = bounds.reduced(6.0f);
+        inner.removeFromBottom(10.0f);
+        return inner;
+    }
+
+    juce::Rectangle<float> animationButtonBounds() const
+    {
+        return klanggraph::toggleButtonBounds(getLocalBounds().toFloat());
+    }
+
+    bool animationButtonVisible() const noexcept
+    {
+        return iconModeEnabled && graphHovered;
+    }
+
+    void updatePointerHover(juce::Point<float> position)
+    {
+        const bool overButton =
+            animationButtonVisible() && animationButtonBounds().contains(position);
+
+        if (buttonHovered != overButton)
+        {
+            buttonHovered = overButton;
+            repaint();
+        }
+
+        if (overButton)
+        {
+            setHoverSegment(-1);
+            setMouseCursor(juce::MouseCursor::PointingHandCursor);
+            return;
+        }
+
+        updateHover(position);
+    }
+
+    void toggleAnimation()
+    {
+        setAnimationEnabled(! animationEnabled);
+
+        if (onAnimationToggled != nullptr)
+            onAnimationToggled(animationEnabled);
+    }
+
+    int segmentAt(juce::Point<float> position) const
+    {
+        const auto plot = plotBounds();
+        if (! plot.contains(position) || plot.getWidth() <= 1.0f)
+            return -1;
+
+        const float nx =
+            juce::jlimit(0.0f, 0.9999f, (position.x - plot.getX()) / plot.getWidth());
+
+        for (int segment : { 0, 1, 3 })
+            if (nx >= segmentBounds[(size_t) segment]
+                && nx < segmentBounds[(size_t) segment + 1])
+                return segment;
+
+        return -1;
+    }
+
+    void updateHover(juce::Point<float> position)
+    {
+        setHoverSegment(segmentAt(position));
+    }
+
+    void setHoverSegment(int segment)
+    {
+        if (hoverSegment == segment)
+            return;
+
+        hoverSegment = segment;
+        setMouseCursor(segment >= 0
+                           ? juce::MouseCursor::PointingHandCursor
+                           : juce::MouseCursor::NormalCursor);
+        repaint();
+    }
+
+    juce::AudioProcessorValueTreeState& state;
+    const klangenv::EnvelopeDisplayState& displayState;
+    int envelopeIndex = klangenv::kAmpEnvelope;
+    juce::String attackId;
+    juce::String decayId;
+    juce::String sustainId;
+    juce::String releaseId;
+    juce::String attackCurveId;
+    juce::String decayCurveId;
+    juce::String releaseCurveId;
+    juce::String modeId;
+
+    DisplayState stateDisplay;
+    std::array<float, 5> segmentBounds { 0.0f, 0.25f, 0.5f, 0.72f, 1.0f };
+    std::vector<juce::Point<float>> points;
+    std::array<float, klangenv::kMaxDisplayVoices> liveStageProgress {};
+    juce::Path cachedCurvePath;
+    bool curvePathValid = false;
+    int livePointCount = 0;
+    Key lastKey {};
+    bool haveKey = false;
+    int hoverSegment = -1;
+    bool animationEnabled = false;
+    bool iconModeEnabled = false;
+    bool graphHovered = false;
+    bool buttonHovered = false;
+};

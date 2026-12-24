@@ -13,8 +13,11 @@
 #include <vector>
 
 #include "DesignTokens.h"
+#include "GraphToggleButton.h"
 #include "KlangTheme.h"
+#include "PluginProcessor.h"
 #include "UiTheme.h"
+#include "ui/UiInteraction.h"
 
 // Live filter response display for the FILTER section.
 //
@@ -41,16 +44,32 @@ public:
         bool oversampled = false;
     };
 
-    explicit FilterResponseGraph(juce::AudioProcessorValueTreeState& stateIn)
-        : state(stateIn)
+    explicit FilterResponseGraph(MacroSixAudioProcessor& processorIn)
+        : processor(processorIn), state(processorIn.apvts)
     {
-        setInterceptsMouseClicks(false, false);
+        polyui::interaction::declare(*this, polyui::interaction::Cursor::Hand,
+                                     polyui::interaction::Hover::None);
+        setInterceptsMouseClicks(true, true);
+        setWantsKeyboardFocus(false);
+        setMouseCursor(juce::MouseCursor::NormalCursor);
+
+        spectrumLevels.assign((size_t) kCurvePoints, 0.0f);
+
+        for (int i = 0; i < kSpectrumFftSize; ++i)
+            spectrumWindow[(size_t) i] =
+                0.5f
+                - 0.5f
+                      * std::cos(2.0f * juce::MathConstants<float>::pi
+                                 * (float) i
+                                 / (float) (kSpectrumFftSize - 1));
 
         refreshFromParameters();
-        startTimerHz(30);
+        startTimerHz(60);
     }
 
     ~FilterResponseGraph() override { stopTimer(); }
+
+    void resized() override { responsePathValid = false; }
 
     void paint(juce::Graphics& g) override
     {
@@ -90,33 +109,311 @@ public:
         g.setColour(klangtheme::color::border::hairline);
         g.drawHorizontalLine(juce::roundToInt(zeroY), plot.getX(), plot.getRight());
 
-        if (curve.empty())
-            return;
+        // Live spectrum of the filtered signal as a filled background area.
+        bool hasSpectrum = false;
+        for (float level : spectrumLevels)
+            if (level > 0.002f)
+            {
+                hasSpectrum = true;
+                break;
+            }
 
-        juce::Path path;
-        const int count = (int) curve.size();
-        for (int i = 0; i < count; ++i)
+        if (animationEnabled && hasSpectrum && ! spectrumLevels.empty())
         {
-            const float x = plot.getX()
-                            + (float) i / (float) juce::jmax(1, count - 1)
-                                  * plot.getWidth();
-            const float y = plot.getBottom()
-                            - juce::jlimit(0.0f, 1.0f, curve[(size_t) i])
-                                  * plot.getHeight();
+            juce::Path spectrumPath;
+            const int pointCount = (int) spectrumLevels.size();
 
-            if (i == 0)
-                path.startNewSubPath(x, y);
-            else
-                path.lineTo(x, y);
+            for (int i = 0; i < pointCount; ++i)
+            {
+                const float x =
+                    plot.getX()
+                    + (float) i / (float) juce::jmax(1, pointCount - 1)
+                          * plot.getWidth();
+                const float y =
+                    plot.getBottom()
+                    - juce::jlimit(0.0f, 1.0f, spectrumLevels[(size_t) i])
+                          * plot.getHeight();
+
+                if (i == 0)
+                    spectrumPath.startNewSubPath(x, y);
+                else
+                    spectrumPath.lineTo(x, y);
+            }
+
+            juce::Path spectrumFill(spectrumPath);
+            spectrumFill.lineTo(plot.getBottomRight());
+            spectrumFill.lineTo(plot.getBottomLeft());
+            spectrumFill.closeSubPath();
+
+            // Restrained, theme-neutral spectrum backdrop: the white response
+            // curve stays the dominant element on top.
+            const auto ink = klangtheme::color::text::primaryWhite;
+            juce::ColourGradient spectrumGradient(
+                ink.withAlpha(0.12f), plot.getX(), plot.getY(),
+                ink.withAlpha(0.02f), plot.getX(), plot.getBottom(), false);
+            g.setGradientFill(spectrumGradient);
+            g.fillPath(spectrumFill);
+
+            g.setColour(ink.withAlpha(0.20f));
+            g.strokePath(spectrumPath,
+                         juce::PathStrokeType(
+                             0.8f, juce::PathStrokeType::curved,
+                             juce::PathStrokeType::rounded));
         }
 
-        g.setColour(klangtheme::color::text::primaryWhite);
-        g.strokePath(path, juce::PathStrokeType(
-                               1.35f, juce::PathStrokeType::curved,
-                               juce::PathStrokeType::rounded));
+        if (! curve.empty())
+        {
+            if (! responsePathValid)
+            {
+                cachedResponsePath.clear();
+                const int count = (int) curve.size();
+
+                for (int i = 0; i < count; ++i)
+                {
+                    const float x =
+                        plot.getX()
+                        + (float) i
+                              / (float) juce::jmax(1, count - 1)
+                              * plot.getWidth();
+                    const float y =
+                        plot.getBottom()
+                        - juce::jlimit(0.0f, 1.0f, curve[(size_t) i])
+                              * plot.getHeight();
+
+                    if (i == 0)
+                        cachedResponsePath.startNewSubPath(x, y);
+                    else
+                        cachedResponsePath.lineTo(x, y);
+                }
+
+                responsePathValid = true;
+            }
+
+            g.setColour(klangtheme::color::text::primaryWhite);
+            g.strokePath(cachedResponsePath,
+                         juce::PathStrokeType(
+                             1.35f, juce::PathStrokeType::curved,
+                             juce::PathStrokeType::rounded));
+        }
+
+        if (animationButtonVisible())
+            klanggraph::paintToggleButton(g, animationButtonBounds(),
+                                          klanggraph::ToggleIcon::Spectrum,
+                                          buttonHovered, animationEnabled);
     }
 
-    void timerCallback() override { refreshFromParameters(); }
+    std::function<void(bool)> onAnimationToggled;
+
+    void setAnimationEnabled(bool enabled)
+    {
+        if (animationEnabled == enabled)
+            return;
+
+        animationEnabled = enabled;
+
+        if (! animationEnabled)
+        {
+            std::fill(spectrumLevels.begin(), spectrumLevels.end(), 0.0f);
+            spectrumNonZero = false;
+        }
+
+        repaint();
+    }
+
+    bool isAnimationEnabled() const noexcept { return animationEnabled; }
+
+    void setIconMode(bool enabled)
+    {
+        if (iconModeEnabled == enabled)
+            return;
+
+        iconModeEnabled = enabled;
+
+        if (! iconModeEnabled)
+            buttonHovered = false;
+
+        repaint();
+    }
+
+    void mouseEnter(const juce::MouseEvent& e) override
+    {
+        graphHovered = true;
+        updatePointerHover(e.position);
+        repaint();
+    }
+
+    void mouseMove(const juce::MouseEvent& e) override
+    {
+        graphHovered = true;
+        updatePointerHover(e.position);
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        graphHovered = true;
+        updatePointerHover(e.position);
+    }
+
+    void mouseUp(const juce::MouseEvent& e) override
+    {
+        graphHovered = true;
+        updatePointerHover(e.position);
+
+        if (iconModeEnabled && buttonHovered)
+            toggleAnimation();
+    }
+
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        graphHovered = false;
+        buttonHovered = false;
+        setMouseCursor(juce::MouseCursor::NormalCursor);
+        repaint();
+    }
+
+    void timerCallback() override
+    {
+        if (! isShowing())
+            return;
+
+        refreshFromParameters();
+
+        if (animationEnabled)
+            refreshSpectrum();
+    }
+
+    void decaySpectrum()
+    {
+        bool changed = false;
+        bool anyLeft = false;
+
+        for (float& level : spectrumLevels)
+        {
+            const float old = level;
+            level *= 0.90f;
+
+            if (level < 0.004f)
+                level = 0.0f;
+            else
+                anyLeft = true;
+
+            if (std::abs(level - old) > 1.0e-4f)
+                changed = true;
+        }
+
+        spectrumNonZero = anyLeft;
+
+        if (changed)
+            repaint();
+    }
+
+    void refreshSpectrum()
+    {
+        if (! animationEnabled)
+            return;
+
+        // Fast idle path: no fresh signal in the last block -> let the display
+        // fade out without touching the ring buffer or running an FFT.
+        if (processor.getFilterSpectrumPeak() < 1.0e-6f)
+        {
+            if (spectrumNonZero)
+                decaySpectrum();
+
+            return;
+        }
+
+        const int count = processor.readFilterSpectrumSamples(
+            spectrumScratch.data(), kSpectrumFftSize);
+
+        float maxAbs = 0.0f;
+        for (int i = 0; i < count; ++i)
+            maxAbs = juce::jmax(maxAbs, std::abs(spectrumScratch[(size_t) i]));
+
+        if (maxAbs < 1.0e-6f)
+        {
+            decaySpectrum();
+            return;
+        }
+
+        for (int i = 0; i < kSpectrumFftSize; ++i)
+        {
+            const float sample =
+                i < count ? spectrumScratch[(size_t) i] : 0.0f;
+            spectrumScratch[(size_t) i] =
+                sample * spectrumWindow[(size_t) i];
+        }
+
+        for (int i = kSpectrumFftSize; i < kSpectrumFftSize * 2; ++i)
+            spectrumScratch[(size_t) i] = 0.0f;
+
+        spectrumFft.performFrequencyOnlyForwardTransform(
+            spectrumScratch.data(), true);
+
+        const double sampleRate =
+            juce::jmax(8000.0, processor.getFilterSpectrumSampleRate());
+        const float binHz = (float) sampleRate / (float) kSpectrumFftSize;
+        const int fftOutSize = kSpectrumFftSize / 2 + 1;
+        const float normalization = 4.0f / (float) kSpectrumFftSize;
+        const float stepOctaves =
+            std::log2(1000.0f) / (float) (kCurvePoints - 1);
+        const float bandFactor =
+            std::pow(2.0f, stepOctaves * 0.5f);
+        bool changed = false;
+        bool anyLevel = false;
+
+        for (int i = 0; i < kCurvePoints; ++i)
+        {
+            const float t = (float) i / (float) (kCurvePoints - 1);
+            const float hz = 20.0f * std::pow(1000.0f, t);
+
+            int lo = (int) std::floor((hz / bandFactor) / binHz);
+            int hi = (int) std::ceil((hz * bandFactor) / binHz);
+            lo = juce::jlimit(1, fftOutSize - 1, lo);
+            hi = juce::jlimit(1, fftOutSize - 1, hi);
+
+            if (hi <= lo)
+            {
+                const int centre =
+                    juce::jlimit(1, fftOutSize - 1,
+                                 (int) std::lround(hz / binHz));
+                lo = juce::jmax(1, centre - 1);
+                hi = juce::jmin(fftOutSize - 1, centre + 1);
+            }
+
+            float magnitude = 0.0f;
+            for (int b = lo; b <= hi; ++b)
+                magnitude =
+                    juce::jmax(magnitude, spectrumScratch[(size_t) b]);
+
+            const float db = juce::Decibels::gainToDecibels(
+                magnitude * normalization, kSpectrumMinDb);
+            const float target =
+                juce::jlimit(0.0f, 1.0f,
+                             (db - kSpectrumMinDb)
+                                 / (kSpectrumMaxDb - kSpectrumMinDb));
+
+            const float old = spectrumLevels[(size_t) i];
+            float next = target > old
+                             ? old + (target - old) * 0.65f
+                             : old * 0.90f;
+
+            if (next < 0.004f)
+                next = 0.0f;
+
+            if (std::abs(next - old) > 1.0e-4f)
+                changed = true;
+
+            spectrumLevels[(size_t) i] = next;
+
+            if (next > 0.0f)
+                anyLevel = true;
+        }
+
+        spectrumNonZero = anyLevel;
+
+        if (changed)
+            repaint();
+    }
 
     // Reads the current parameters and re-measures the curve only when a
     // relevant value changed.
@@ -134,7 +431,7 @@ public:
         lastKey = key;
         haveKey = true;
 
-        const auto dbCurve = measureCurveDb(m);
+        const auto& dbCurve = calculator.measureDb(m);
         curve.resize(dbCurve.size());
 
         for (size_t i = 0; i < dbCurve.size(); ++i)
@@ -145,6 +442,7 @@ public:
             curve[i] = juce::jlimit(0.0f, 1.0f, normalized);
         }
 
+        responsePathValid = false;
         repaint();
     }
 
@@ -345,10 +643,47 @@ public:
         return 1.0f;
     }
 
+    juce::Rectangle<float> animationButtonBounds() const
+    {
+        return klanggraph::toggleButtonBounds(getLocalBounds().toFloat());
+    }
+
+    bool animationButtonVisible() const noexcept
+    {
+        return iconModeEnabled && graphHovered;
+    }
+
+    void updatePointerHover(juce::Point<float> position)
+    {
+        const bool overButton =
+            animationButtonVisible() && animationButtonBounds().contains(position);
+
+        if (buttonHovered != overButton)
+        {
+            buttonHovered = overButton;
+            repaint();
+        }
+
+        setMouseCursor(overButton ? juce::MouseCursor::PointingHandCursor
+                                  : juce::MouseCursor::NormalCursor);
+    }
+
+    void toggleAnimation()
+    {
+        setAnimationEnabled(! animationEnabled);
+
+        if (onAnimationToggled != nullptr)
+            onAnimationToggled(animationEnabled);
+    }
+
 private:
     static constexpr float kMinDb = -36.0f;
     static constexpr float kMaxDb = 18.0f;
     static constexpr int kCurvePoints = 128;
+    static constexpr int kSpectrumFftOrder = 11;
+    static constexpr int kSpectrumFftSize = 1 << kSpectrumFftOrder;
+    static constexpr float kSpectrumMinDb = -60.0f;
+    static constexpr float kSpectrumMaxDb = 0.0f;
     static constexpr float kBaseInputAmplitude = 0.25f;
     static constexpr float kBandpassMakeup = 2.0f;
     static constexpr float kXpanderLpMakeupDb[4] = { -4.0f, -2.6f, -1.3f, 0.0f };
@@ -378,34 +713,30 @@ private:
     class ResponseCalculator
     {
     public:
-        ResponseCalculator() : fft(13), fftSize(1 << 13),
-                               delayBuffer(4 * kDelayLineSize, 0.0f)
+        static constexpr int kFftOrder = 12;
+        static constexpr int kFftSize = 1 << kFftOrder;
+
+        ResponseCalculator()
+            : fft(kFftOrder),
+              fftSize(kFftSize),
+              delayBuffer(4 * kDelayLineSize, 0.0f),
+              filtered((size_t) kFftSize, 0.0f),
+              filtFFT((size_t) kFftSize * 2, 0.0f),
+              magnitudeDb((size_t) (kFftSize / 2 + 1), -120.0f),
+              smoothed((size_t) (kFftSize / 2 + 1), -120.0f),
+              result((size_t) kCurvePoints, -120.0f)
         {
         }
 
-        std::vector<float> measureDb(const Measurement& m)
+        const std::vector<float>& measureDb(const Measurement& m)
         {
             const float sampleRate = m.oversampled ? 96000.0f : 48000.0f;
             const float driveGain =
                 juce::Decibels::decibelsToGain(m.drive01 * 18.0f);
 
-            std::vector<float> sweep(fftSize, 0.0f);
-            const float startHz = 20.0f;
-            const float endHz = 20000.0f;
-            const float beta = (float) fftSize / std::log(endHz / startHz);
-
-            for (int i = 0; i < fftSize; ++i)
-            {
-                const float phase =
-                    2.0f * juce::MathConstants<float>::pi * beta * startHz
-                    * (std::pow(endHz / startHz, (float) i / (float) fftSize)
-                       - 1.0f);
-                sweep[(size_t) i] = kBaseInputAmplitude
-                                    * std::sin((phase
-                                                + juce::MathConstants<float>::pi
-                                                      / 180.0f)
-                                               / sampleRate);
-            }
+            // The input sweep only depends on the sample rate; its FFT is
+            // cached so live cutoff drags only transform the filtered signal.
+            const auto& sweep = getSweep(m.oversampled);
 
             std::fill(delayBuffer.begin(), delayBuffer.end(), 0.0f);
 
@@ -426,7 +757,7 @@ private:
                                  m.type, m.subtype, nullptr, false);
             coefMaker.updateState(filterState);
 
-            std::vector<float> filtered(fftSize, 0.0f);
+            std::fill(filtered.begin(), filtered.end(), 0.0f);
 
             if (filterUnit != nullptr)
             {
@@ -443,7 +774,7 @@ private:
 
                 for (int i = 0; i < fftSize; ++i)
                 {
-                    const float in = sweep[(size_t) i] * driveGain;
+                    const float in = sweep.time[(size_t) i] * driveGain;
                     const auto y = filterUnit(
                         &filterState, SIMD_MM(set_ps1)(in));
                     alignas(16) float out[4];
@@ -454,24 +785,19 @@ private:
             else
             {
                 for (int i = 0; i < fftSize; ++i)
-                    filtered[(size_t) i] = sweep[(size_t) i];
+                    filtered[(size_t) i] = sweep.time[(size_t) i];
             }
 
-            const int fftDataSize = fftSize * 2;
-            std::vector<float> sweepFFT((size_t) fftDataSize, 0.0f);
-            std::copy(sweep.begin(), sweep.end(), sweepFFT.begin());
-            fft.performFrequencyOnlyForwardTransform(sweepFFT.data(), true);
-
-            std::vector<float> filtFFT((size_t) fftDataSize, 0.0f);
+            std::fill(filtFFT.begin(), filtFFT.end(), 0.0f);
             std::copy(filtered.begin(), filtered.end(), filtFFT.begin());
             fft.performFrequencyOnlyForwardTransform(filtFFT.data(), true);
 
             const int fftOutSize = fftSize / 2 + 1;
-            std::vector<float> magnitudeDb((size_t) fftOutSize, -120.0f);
+            std::fill(magnitudeDb.begin(), magnitudeDb.end(), -120.0f);
 
             for (int i = 0; i < fftOutSize; ++i)
             {
-                const float denominator = sweepFFT[(size_t) i];
+                const float denominator = sweep.spectrum[(size_t) i];
 
                 if (denominator > 1.0e-12f)
                     magnitudeDb[(size_t) i] = juce::Decibels::gainToDecibels(
@@ -482,7 +808,7 @@ private:
             // the visible curve.
             const float smoothFactor =
                 std::sqrt(std::pow(2.0f, 1.0f / 12.0f));
-            std::vector<float> smoothed((size_t) fftOutSize, -120.0f);
+            std::fill(smoothed.begin(), smoothed.end(), -120.0f);
 
             for (int i = 0; i < fftOutSize; ++i)
             {
@@ -503,7 +829,7 @@ private:
                 }
             }
 
-            std::vector<float> result((size_t) kCurvePoints, -120.0f);
+            std::fill(result.begin(), result.end(), -120.0f);
             // The FFT has fftSize real input samples; its non-negative bins
             // cover 0 .. sampleRate/2 with spacing sampleRate / fftSize.
             const float binHz = sampleRate / (float) fftSize;
@@ -525,13 +851,74 @@ private:
         }
 
     private:
+        struct SweepData
+        {
+            bool ready = false;
+            std::vector<float> time;
+            std::vector<float> spectrum;
+        };
+
+        const SweepData& getSweep(bool oversampled)
+        {
+            SweepData& data = oversampled ? sweep96 : sweep48;
+
+            if (data.ready)
+                return data;
+
+            const float sampleRate = oversampled ? 96000.0f : 48000.0f;
+            const float startHz = 20.0f;
+            const float endHz = 20000.0f;
+            const float beta = (float) fftSize / std::log(endHz / startHz);
+
+            data.time.assign((size_t) fftSize, 0.0f);
+
+            for (int i = 0; i < fftSize; ++i)
+            {
+                const float phase =
+                    2.0f * juce::MathConstants<float>::pi * beta * startHz
+                    * (std::pow(endHz / startHz, (float) i / (float) fftSize)
+                       - 1.0f);
+                data.time[(size_t) i] =
+                    kBaseInputAmplitude
+                    * std::sin((phase + juce::MathConstants<float>::pi / 180.0f)
+                               / sampleRate);
+            }
+
+            data.spectrum.assign((size_t) (fftSize * 2), 0.0f);
+            std::copy(data.time.begin(), data.time.end(),
+                      data.spectrum.begin());
+            fft.performFrequencyOnlyForwardTransform(data.spectrum.data(), true);
+            data.ready = true;
+            return data;
+        }
+
         juce::dsp::FFT fft;
         const int fftSize;
         std::vector<float> delayBuffer;
+        std::vector<float> filtered;
+        std::vector<float> filtFFT;
+        std::vector<float> magnitudeDb;
+        std::vector<float> smoothed;
+        std::vector<float> result;
+        SweepData sweep48;
+        SweepData sweep96;
     };
 
+    MacroSixAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& state;
     std::vector<float> curve;
     Key lastKey {};
     bool haveKey = false;
+    ResponseCalculator calculator;
+    juce::dsp::FFT spectrumFft { kSpectrumFftOrder };
+    std::array<float, kSpectrumFftSize> spectrumWindow {};
+    std::array<float, kSpectrumFftSize * 2> spectrumScratch {};
+    std::vector<float> spectrumLevels;
+    juce::Path cachedResponsePath;
+    bool responsePathValid = false;
+    bool spectrumNonZero = false;
+    bool animationEnabled = false;
+    bool iconModeEnabled = false;
+    bool graphHovered = false;
+    bool buttonHovered = false;
 };

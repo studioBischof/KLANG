@@ -137,104 +137,48 @@ inline UiSectionSpec defaultFilterSection()
     return s;
 }
 
-inline UiSectionSpec defaultFilterEnvSection()
+inline UiSectionSpec envelopeSectionSpec(const juce::String& id,
+                                         const juce::String& prefix,
+                                         const juce::String& modeParam,
+                                         int height)
 {
     UiSectionSpec s;
-    s.id = "filterEnv";
-    // The title row is drawn by the FILTER ENVELOPE / AUX ENVELOPE switch.
+    s.id = id;
+    // The title row is drawn by the section title switch in the editor.
     s.title = "";
-    s.height = 304;
+    s.height = height;
     s.contentTop = designtokens::contentTop;
 
-    {
-        UiNodeSpec n;
-        n.type = "vSliderRow";
-        n.parameters = { "filterAttack", "filterDecay", "filterSustain", "filterRelease" };
-        n.curveParameters = { "filterAttackCurve", "filterDecayCurve",
-                              "filterReleaseCurve" };
-        n.labels = { "A", "D", "S", "R" };
-        n.height = 199;
-        n.spaceBefore = 0;
-        s.children.push_back(n);
-    }
-    {
-        UiNodeSpec n;
-        n.type = "choice";
-        n.parameter = "envMode";
-        n.text = "Env Mode";
-        n.showTitle = true;
-        n.height = designtokens::rowChoiceTitled;
-        n.spaceBefore = 8;
-        s.children.push_back(n);
-    }
+    auto add = [&s](UiNodeSpec n) { s.children.push_back(std::move(n)); };
+
+    { UiNodeSpec n; n.type = "custom"; n.componentId = "envelopeGraph";
+      n.height = 110; n.spaceBefore = 0; add(n); }
+    { UiNodeSpec n; n.type = "knobRow";
+      n.parameters = { prefix + "Attack", prefix + "Decay",
+                       prefix + "Sustain", prefix + "Release" };
+      n.labels = { "Attack", "Decay", "Sustain", "Release" };
+      n.height = designtokens::rowKnobs; n.spaceBefore = 8; add(n); }
+    { UiNodeSpec n; n.type = "choice"; n.parameter = modeParam;
+      n.text = "Env Mode"; n.showTitle = true;
+      n.height = designtokens::rowChoiceTitled; n.spaceBefore = 10; add(n); }
 
     return s;
+}
+
+inline UiSectionSpec defaultFilterEnvSection()
+{
+    return envelopeSectionSpec("filterEnv", "filter", "envMode", 304);
 }
 
 inline UiSectionSpec defaultAuxEnvSection()
 {
-    UiSectionSpec s;
-    s.id = "auxEnv";
-    s.title = "";
-    s.height = 304;
-    s.contentTop = designtokens::contentTop;
-
-    {
-        UiNodeSpec n;
-        n.type = "vSliderRow";
-        n.parameters = { "auxAttack", "auxDecay", "auxSustain", "auxRelease" };
-        n.curveParameters = { "auxAttackCurve", "auxDecayCurve",
-                              "auxReleaseCurve" };
-        n.labels = { "A", "D", "S", "R" };
-        n.height = 199;
-        n.spaceBefore = 0;
-        s.children.push_back(n);
-    }
-    {
-        UiNodeSpec n;
-        n.type = "choice";
-        n.parameter = "auxEnvMode";
-        n.text = "Env Mode";
-        n.showTitle = true;
-        n.height = designtokens::rowChoiceTitled;
-        n.spaceBefore = 8;
-        s.children.push_back(n);
-    }
-
-    return s;
+    return envelopeSectionSpec("auxEnv", "aux", "auxEnvMode", 304);
 }
 
 inline UiSectionSpec defaultAmpEnvSection(int height = 0)
 {
-    UiSectionSpec s;
-    s.id = "ampEnv";
-    // The title row is drawn by the AMP ENV / SEQ switch in the editor.
-    s.title = "";
-    s.height = height > 0 ? height : 304;
-    s.contentTop = designtokens::contentTop;
-
-    {
-        UiNodeSpec n;
-        n.type = "vSliderRow";
-        n.parameters = { "ampAttack", "ampDecay", "ampSustain", "ampRelease" };
-        n.curveParameters = { "ampAttackCurve", "ampDecayCurve", "ampReleaseCurve" };
-        n.labels = { "A", "D", "S", "R" };
-        n.height = 199;
-        n.spaceBefore = 0;
-        s.children.push_back(n);
-    }
-    {
-        UiNodeSpec n;
-        n.type = "choice";
-        n.parameter = "ampEnvMode";
-        n.text = "Env Mode";
-        n.showTitle = true;
-        n.height = designtokens::rowChoiceTitled;
-        n.spaceBefore = 8;
-        s.children.push_back(n);
-    }
-
-    return s;
+    return envelopeSectionSpec("ampEnv", "amp", "ampEnvMode",
+                               height > 0 ? height : 304);
 }
 
 

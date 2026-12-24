@@ -718,6 +718,14 @@ public:
         updateLabelText();
     }
 
+    // Shows the value while dragging even when the global numbers mode is
+    // "Hidden"; the title returns as soon as the drag ends.
+    void setForceDragValue(bool shouldUse)
+    {
+        forceDragValue = shouldUse;
+        updateLabelText();
+    }
+
     // Hides the caption but keeps the control usable; the freed space goes to
     // the slider.
     void setLabelVisible(bool shouldBeVisible)
@@ -743,6 +751,15 @@ public:
     {
         rotaryAlign = alignment;
         resized();
+    }
+
+    // Caps the visible rotary body to a fixed diameter (used by the master FX
+    // header so Amp Volume keeps the same size as Master Volume despite its
+    // extra saturation ring clearance).
+    void setStandardRotaryDiameter(float diameter)
+    {
+        slider.getProperties().set("klangStandardRotaryDiameter", diameter);
+        slider.repaint();
     }
 
     // Removes the rotary cell insets so the circle can use the full control
@@ -997,7 +1014,8 @@ private:
             juce::ModifierKeys::getCurrentModifiers().isShiftDown();
         const bool showValue =
             valueInLabel && !centreValueVisible
-            && ((dragging && (valuesEnabled || shiftDown)) || rightShowing);
+            && ((dragging && (valuesEnabled || shiftDown || forceDragValue))
+                || rightShowing);
 
         if (valueBelow)
             valueLabel.setText((dragging && (valuesEnabled || shiftDown))
@@ -1032,6 +1050,7 @@ private:
     bool labelBelow = false;
     bool compactRotary = false;
     bool valueInLabel = false;
+    bool forceDragValue = false;
     bool valueBelow = false;
     bool fullWidthTrack = false;
     bool valuesEnabled = true;
@@ -2981,13 +3000,17 @@ struct GuiSettingsTexts
     juce::String reset       { "Reset Theme" };
     juce::String hidden      { "Hidden" };
     juce::String dragging    { "While Dragging" };
+    juce::String animations  { "ANIMATIONS" };
+    juce::String animationsOff { "Off" };
+    juce::String animationsOn { "On" };
+    juce::String animationsIcon { "Icon" };
     juce::String folder      { "USER FOLDER" };
     juce::String rescan      { "Rescan Folder" };
     juce::String openFolder  { "Open Folder" };
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 24;
+inline constexpr int guiSettingsSchemaVersion = 25;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -3027,6 +3050,10 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("reset", t.reset);
     root->setProperty("hidden", t.hidden);
     root->setProperty("dragging", t.dragging);
+    root->setProperty("animations", t.animations);
+    root->setProperty("animationsOff", t.animationsOff);
+    root->setProperty("animationsOn", t.animationsOn);
+    root->setProperty("animationsIcon", t.animationsIcon);
     root->setProperty("folder", t.folder);
     root->setProperty("rescan", t.rescan);
     root->setProperty("openFolder", t.openFolder);
@@ -3100,6 +3127,10 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("reset", texts.reset);
         take("hidden", texts.hidden);
         take("dragging", texts.dragging);
+        take("animations", texts.animations);
+        take("animationsOff", texts.animationsOff);
+        take("animationsOn", texts.animationsOn);
+        take("animationsIcon", texts.animationsIcon);
         take("folder", texts.folder);
         take("rescan", texts.rescan);
         take("openFolder", texts.openFolder);
@@ -3925,6 +3956,7 @@ if (editorUsesNewTheme()) {
             drawTitleRule(backdropCaption, backdropBrightnessSlider.getRight());
             drawTitleRule(monitorCaption, monitorToggle.getX() - 8);
             drawTitleRule(numbersCaption, fullEnd);
+            drawTitleRule(animationsCaption, fullEnd);
             drawTitleRule(folderCaption, fullEnd);
         };
 
@@ -3942,6 +3974,10 @@ if (editorUsesNewTheme()) {
         numbersCaption.setText(texts.valueLabels, juce::dontSendNotification);
         styleCaptionLabel(numbersCaption);
         panel.addAndMakeVisible(numbersCaption);
+
+        animationsCaption.setText(texts.animations, juce::dontSendNotification);
+        styleCaptionLabel(animationsCaption);
+        panel.addAndMakeVisible(animationsCaption);
 
         folderCaption.setText(texts.folder, juce::dontSendNotification);
         styleCaptionLabel(folderCaption);
@@ -4191,6 +4227,17 @@ if (editorUsesNewTheme()) {
         setup(dragButton, texts.dragging);
         hideButton.setV05SegmentGroup(0, 2, false);
         dragButton.setV05SegmentGroup(1, 2, false);
+        setup(animOffButton, texts.animationsOff);
+        setup(animOnButton, texts.animationsOn);
+        setup(animIconButton, texts.animationsIcon);
+        animOffButton.setV05SegmentGroup(0, 3, false);
+        animOnButton.setV05SegmentGroup(1, 3, false);
+        animIconButton.setV05SegmentGroup(2, 3, false);
+        animOffButton.setTooltip("Hide live graph animations completely");
+        animOnButton.setTooltip(
+            "Always show live graph animations (learning aid for beginners)");
+        animIconButton.setTooltip(
+            "Show a hover icon in each graph to toggle its animation");
         setup(rescanButton, texts.rescan);
         setup(openFolderButton, texts.openFolder);
         setup(loadThemeButton, texts.loadTheme);
@@ -4321,6 +4368,9 @@ if (editorUsesNewTheme()) {
 #endif
         hideButton.onClick = [this] { if (onNumbersModeSelected) onNumbersModeSelected(0); };
         dragButton.onClick = [this] { if (onNumbersModeSelected) onNumbersModeSelected(1); };
+        animOffButton.onClick = [this] { if (onAnimationModeSelected) onAnimationModeSelected(0); };
+        animOnButton.onClick = [this] { if (onAnimationModeSelected) onAnimationModeSelected(1); };
+        animIconButton.onClick = [this] { if (onAnimationModeSelected) onAnimationModeSelected(2); };
         closeButton.onClick = [this] { if (onClose) onClose(); };
 
 #if ! KLANG_THEME_CUSTOMIZATION
@@ -4362,6 +4412,7 @@ if (editorUsesNewTheme()) {
 
     std::function<void(int)> onThemeSelected;
     std::function<void(int)> onNumbersModeSelected;
+    std::function<void(int)> onAnimationModeSelected;
     std::function<void()> onClose;
     std::function<void()> onRescan;
     std::function<void()> onOpenFolder;
@@ -4516,7 +4567,7 @@ if (editorUsesNewTheme()) {
         resized();
     }
 
-    void setState(int themeIndex, int numbersMode)
+    void setState(int themeIndex, int numbersMode, int animationMode)
     {
         darkButton.setToggleState(themeIndex == polytheme::themeDark,
                                   juce::dontSendNotification);
@@ -4530,6 +4581,12 @@ if (editorUsesNewTheme()) {
 #endif
         hideButton.setToggleState(numbersMode == 0, juce::dontSendNotification);
         dragButton.setToggleState(numbersMode == 1, juce::dontSendNotification);
+        animOffButton.setToggleState(animationMode == 0,
+                                     juce::dontSendNotification);
+        animOnButton.setToggleState(animationMode == 1,
+                                    juce::dontSendNotification);
+        animIconButton.setToggleState(animationMode == 2,
+                                      juce::dontSendNotification);
 
         // Double-clicking a slider restores the factory default of the
         // currently selected theme.
@@ -4594,11 +4651,11 @@ if (editorUsesNewTheme()) {
                       + (creditRows > 0 ? (creditRows - 1) * creditLineGap : 0)
                 : 0;
 #if KLANG_THEME_CUSTOMIZATION
-        constexpr float baseHeight = 550.0f;
-        constexpr float creditsBase = 558.0f;
+        constexpr float baseHeight = 610.0f;
+        constexpr float creditsBase = 618.0f;
 #else
-        constexpr float baseHeight = 348.0f;
-        constexpr float creditsBase = 356.0f;
+        constexpr float baseHeight = 410.0f;
+        constexpr float creditsBase = 418.0f;
 #endif
         const float virtHeight =
             creditsVisible ? (float)(creditsBase + creditsHeight) : baseHeight;
@@ -4804,6 +4861,39 @@ if (editorUsesNewTheme()) {
 
         body.removeFromTop(10);
         hintLabel.setBounds(body.removeFromTop(18));
+
+        body.removeFromTop(10);
+        animationsCaption.setBounds(body.removeFromTop(14));
+        body.removeFromTop(8);
+
+        auto animationsRow = body.removeFromTop(30);
+        if (editorUsesNewTheme())
+        {
+            const auto measureFont = juce::Font(klangfont::options(
+                juce::jmin(designtokens::typography::buttonMax,
+                           (float) animationsRow.getHeight()
+                               * designtokens::typography::heightRatio)));
+            const int labelW =
+                juce::jmax(textWidth(animOffButton.getButtonText()),
+                           juce::jmax(textWidth(animOnButton.getButtonText()),
+                                      textWidth(animIconButton.getButtonText())));
+            const int cellWidth = juce::jmin(
+                labelW + 28,
+                juce::jmax(1, animationsRow.getWidth() / 3));
+            animOffButton.setBounds(animationsRow.removeFromLeft(cellWidth));
+            animOnButton.setBounds(animationsRow.removeFromLeft(cellWidth));
+            animIconButton.setBounds(animationsRow.removeFromLeft(cellWidth));
+        }
+        else
+        {
+            const int cellWidth =
+                (animationsRow.getWidth() - gap * 2) / 3;
+            animOffButton.setBounds(animationsRow.removeFromLeft(cellWidth));
+            animationsRow.removeFromLeft(gap);
+            animOnButton.setBounds(animationsRow.removeFromLeft(cellWidth));
+            animationsRow.removeFromLeft(gap);
+            animIconButton.setBounds(animationsRow);
+        }
 
         body.removeFromTop(10);
         folderCaption.setBounds(body.removeFromTop(14));
@@ -5106,6 +5196,7 @@ private:
     juce::Label backdropTintCaption;
     juce::Label backdropSaturationCaption;
     juce::Label numbersCaption;
+    juce::Label animationsCaption;
     juce::Label folderCaption;
     juce::Label monitorCaption;
     juce::Label curveCaption;
@@ -5121,6 +5212,9 @@ private:
 #endif
     GuiSettingsButton hideButton;
     GuiSettingsButton dragButton;
+    GuiSettingsButton animOffButton;
+    GuiSettingsButton animOnButton;
+    GuiSettingsButton animIconButton;
     MacroSixSlider brightnessSlider;
     MacroSixSlider tintSlider;
     MacroSixSlider textSaturationSlider;

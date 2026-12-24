@@ -443,6 +443,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     numbersMode = juce::jlimit(
         0, 1, (int)processor.apvts.state.getProperty("numbersMode", 1));
+    animationMode = juce::jlimit(
+        0, 2, (int)processor.apvts.state.getProperty("animationMode", 2));
 
 #if KLANG_VIDEO_THEME
     // Added before the content so it stays at the back of the z-order.
@@ -632,7 +634,14 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     controls.push_back(std::move(subtypeChoice));
 
     filterResponseGraph =
-        std::make_unique<FilterResponseGraph>(processor.apvts);
+        std::make_unique<FilterResponseGraph>(processor);
+    filterResponseGraph->setAnimationEnabled(
+        (bool) processor.apvts.state.getProperty("filterAnim", false));
+    filterResponseGraph->onAnimationToggled = [this](bool enabled)
+    {
+        processor.apvts.state.setProperty("filterAnim", enabled, nullptr);
+        saveGuiState();
+    };
     content.addAndMakeVisible(*filterResponseGraph);
 
     // Filter and envelopes are described by JSON (defaults when missing).
@@ -659,16 +668,50 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         });
     }
 
-    filterEnvSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
-    filterEnvSection->build(uiSectionFile("filterEnv.json"), "filterEnv",
-                            defaultFilterEnvSection());
+    auto setupEnvSection = [this](std::unique_ptr<UiSectionBuilder>& builder,
+                                  std::unique_ptr<EnvelopeGraph>& graph,
+                                  int displayIndex,
+                                  const juce::String& fileName,
+                                  const juce::String& sectionId,
+                                  const juce::String& prefix,
+                                  const juce::String& modeParam,
+                                  const UiSectionSpec& fallback)
+    {
+        graph = std::make_unique<EnvelopeGraph>(
+            processor.apvts, processor.getEnvelopeDisplayState(), displayIndex,
+            prefix, modeParam);
+        const char* animKey =
+            displayIndex == klangenv::kFilterEnvelope ? "filterEnvAnim"
+            : displayIndex == klangenv::kAuxEnvelope ? "auxEnvAnim"
+                                                     : "ampEnvAnim";
+        graph->setAnimationEnabled(
+            (bool) processor.apvts.state.getProperty(animKey, false));
+        graph->onAnimationToggled = [this, animKey](bool enabled)
+        {
+            processor.apvts.state.setProperty(animKey, enabled, nullptr);
+            saveGuiState();
+        };
+        content.addAndMakeVisible(*graph);
+        builder = std::make_unique<UiSectionBuilder>(processor.apvts, content);
+        builder->registerCustomLayout(
+            "envelopeGraph",
+            [raw = graph.get()](juce::Rectangle<int> bounds, const UiNodeSpec&)
+            {
+                if (raw != nullptr)
+                    raw->setBounds(bounds);
+            });
+        builder->build(uiSectionFile(fileName), sectionId, fallback);
+    };
 
-    auxEnvSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
-    auxEnvSection->build(uiSectionFile("auxEnv.json"), "auxEnv",
-                         defaultAuxEnvSection());
-
-    ampEnvSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
-    ampEnvSection->build(uiSectionFile("ampEnv.json"), "ampEnv", defaultAmpEnvSection(304));
+    setupEnvSection(filterEnvSection, filterEnvGraph,
+                    klangenv::kFilterEnvelope, "filterEnv.json", "filterEnv",
+                    "filter", "envMode", defaultFilterEnvSection());
+    setupEnvSection(auxEnvSection, auxEnvGraph, klangenv::kAuxEnvelope,
+                    "auxEnv.json", "auxEnv", "aux", "auxEnvMode",
+                    defaultAuxEnvSection());
+    setupEnvSection(ampEnvSection, ampEnvGraph, klangenv::kAmpEnvelope,
+                    "ampEnv.json", "ampEnv", "amp", "ampEnvMode",
+                    defaultAmpEnvSection(304));
 
     glideSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
     glideSection->registerComponent("glideButton", &glideButton);
@@ -1344,7 +1387,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         if (settingsOverlay != nullptr)
         {
             processor.apvts.state.setProperty("settingsOpen", true, nullptr);
-            settingsOverlay->setState(currentTheme, numbersMode);
+            settingsOverlay->setState(currentTheme, numbersMode, animationMode);
             settingsOverlay->setMonitorState(monitorOn, monitorCurve,
                                              monitorScan, monitorGlow);
             settingsOverlay->setBounds(overlayAreaBounds());
@@ -1930,6 +1973,14 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     settingsOverlay->onResetStyle = [this] { resetThemeStyle(); };
     settingsOverlay->onNumbersModeSelected =
         [this](int mode) { setNumbersMode(mode, true); };
+    settingsOverlay->onAnimationModeSelected = [this](int mode)
+    {
+        animationMode = juce::jlimit(0, 2, mode);
+        processor.apvts.state.setProperty("animationMode", animationMode,
+                                          nullptr);
+        applyGraphAnimationSettings();
+        saveGuiState();
+    };
     settingsOverlay->onMonitorChanged =
         [this](bool on, float curve, float scan, float glow)
         {
@@ -1973,7 +2024,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
         if (settingsOverlay != nullptr)
         {
-            settingsOverlay->setState(currentTheme, numbersMode);
+            settingsOverlay->setState(currentTheme, numbersMode, animationMode);
             settingsOverlay->setMonitorState(monitorOn, monitorCurve,
                                              monitorScan, monitorGlow);
             settingsOverlay->repaint();
@@ -2005,9 +2056,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     };
     addChildComponent(*settingsOverlay);
     settingsOverlay->setVisible(false);
-    settingsOverlay->setState(currentTheme, numbersMode);
+    settingsOverlay->setState(currentTheme, numbersMode, animationMode);
     settingsOverlay->setMonitorState(monitorOn, monitorCurve,
                                      monitorScan, monitorGlow);
+    applyGraphAnimationSettings();
 
     auto versionText = juce::String(POLY_VERSION_STRING);
 
@@ -2359,6 +2411,44 @@ void MacroSixEditor::refreshLevelMeterForSnapshot()
         meter->refreshFromPeak();
 }
 
+void MacroSixEditor::refreshGraphDisplaysForSnapshot()
+{
+    if (filterResponseGraph != nullptr)
+        filterResponseGraph->refreshSpectrum();
+
+    for (auto* graph : { filterEnvGraph.get(), auxEnvGraph.get(),
+                         ampEnvGraph.get() })
+        if (graph != nullptr)
+            graph->refreshFromParameters();
+}
+
+void MacroSixEditor::applyGraphAnimationSettings()
+{
+    animationMode = juce::jlimit(
+        0, 2, (int)processor.apvts.state.getProperty("animationMode", 2));
+
+    const auto applyGraph = [this](const char* key,
+                                   auto* graph) -> void
+    {
+        if (graph == nullptr)
+            return;
+
+        const bool iconState =
+            (bool) processor.apvts.state.getProperty(key, false);
+        graph->setIconMode(animationMode == 2);
+        graph->setAnimationEnabled(
+            animationMode == 1 || (animationMode == 2 && iconState));
+    };
+
+    applyGraph("filterAnim", filterResponseGraph.get());
+    applyGraph("filterEnvAnim", filterEnvGraph.get());
+    applyGraph("auxEnvAnim", auxEnvGraph.get());
+    applyGraph("ampEnvAnim", ampEnvGraph.get());
+
+    if (settingsOverlay != nullptr)
+        settingsOverlay->setState(currentTheme, numbersMode, animationMode);
+}
+
 void MacroSixEditor::setTheme(int index, bool saveToState)
 {
     currentTheme = polytheme::clampTheme(index);
@@ -2466,7 +2556,7 @@ void MacroSixEditor::applyTheme()
     if (settingsOverlay != nullptr)
     {
         styleComponentForTheme(*settingsOverlay);
-        settingsOverlay->setState(currentTheme, numbersMode);
+        settingsOverlay->setState(currentTheme, numbersMode, animationMode);
         settingsOverlay->setHighlightColor(polytheme::highlightColor);
         settingsOverlay->setHighlightFollowTextStyle(
             polytheme::highlightFollowTextStyle);
@@ -2530,6 +2620,14 @@ void MacroSixEditor::applyTheme()
 
     if (irBrowser != nullptr)
         irBrowser->applyTheme();
+
+    if (filterResponseGraph != nullptr)
+        filterResponseGraph->repaint();
+
+    for (auto* graph : { filterEnvGraph.get(), auxEnvGraph.get(),
+                         ampEnvGraph.get() })
+        if (graph != nullptr)
+            graph->repaint();
 
     // Role-specific label colours.
     titleLabel.setColour(juce::Label::textColourId, accent);
@@ -2697,7 +2795,7 @@ void MacroSixEditor::setNumbersMode(int mode, bool saveToState)
     applyNumbersMode();
 
     if (settingsOverlay != nullptr)
-        settingsOverlay->setState(currentTheme, numbersMode);
+        settingsOverlay->setState(currentTheme, numbersMode, animationMode);
 
     if (saveToState)
         saveGuiState();
@@ -4537,6 +4635,12 @@ bool MacroSixEditor::loadPreset(const juce::File& file)
     state.removeProperty("theme", nullptr);
     removePerThemeStyleProperties(state);
     state.removeProperty("numbersMode", nullptr);
+    state.removeProperty("animationMode", nullptr);
+    state.removeProperty("filterAnim", nullptr);
+    state.removeProperty("envAnim", nullptr);
+    state.removeProperty("filterEnvAnim", nullptr);
+    state.removeProperty("auxEnvAnim", nullptr);
+    state.removeProperty("ampEnvAnim", nullptr);
     state.removeProperty("seqPanel", nullptr);
     state.removeProperty("settingsOpen", nullptr);
     state.removeProperty("masterFxOpen", nullptr);
@@ -4643,6 +4747,12 @@ void MacroSixEditor::writePreset(const juce::File& file,
     state.removeProperty("theme", nullptr);
     removePerThemeStyleProperties(state);
     state.removeProperty("numbersMode", nullptr);
+    state.removeProperty("animationMode", nullptr);
+    state.removeProperty("filterAnim", nullptr);
+    state.removeProperty("envAnim", nullptr);
+    state.removeProperty("filterEnvAnim", nullptr);
+    state.removeProperty("auxEnvAnim", nullptr);
+    state.removeProperty("ampEnvAnim", nullptr);
     state.removeProperty("seqPanel", nullptr);
     state.removeProperty("settingsOpen", nullptr);
     state.removeProperty("masterFxOpen", nullptr);
@@ -6082,6 +6192,11 @@ void MacroSixEditor::loadGuiState()
 
     apply("theme");
     apply("numbersMode");
+    apply("animationMode");
+    apply("filterAnim");
+    apply("filterEnvAnim");
+    apply("auxEnvAnim");
+    apply("ampEnvAnim");
 
     for (int i = 0; i < polytheme::themeCount(); ++i)
     {
@@ -6305,6 +6420,8 @@ void MacroSixEditor::loadGuiState()
             }
         }
     }
+
+    applyGraphAnimationSettings();
 }
 
 void MacroSixEditor::saveGuiState()
@@ -6313,6 +6430,19 @@ void MacroSixEditor::saveGuiState()
     root->setProperty("version", 9);
     root->setProperty("theme", currentTheme);
     root->setProperty("numbersMode", numbersMode);
+    root->setProperty("animationMode", animationMode);
+    root->setProperty("filterAnim",
+                      (bool) processor.apvts.state.getProperty("filterAnim",
+                                                              false));
+    root->setProperty("filterEnvAnim",
+                      (bool) processor.apvts.state.getProperty("filterEnvAnim",
+                                                              false));
+    root->setProperty("auxEnvAnim",
+                      (bool) processor.apvts.state.getProperty("auxEnvAnim",
+                                                              false));
+    root->setProperty("ampEnvAnim",
+                      (bool) processor.apvts.state.getProperty("ampEnvAnim",
+                                                              false));
 
     auto read = [this](const juce::String& key, double fallback)
     {
@@ -6926,6 +7056,12 @@ void MacroSixEditor::setEnvPanelMode(int mode, bool store)
     if (auxEnvSection != nullptr)
         auxEnvSection->setVisible(envPanelMode == 1);
 
+    if (filterEnvGraph != nullptr)
+        filterEnvGraph->setVisible(envPanelMode == 0);
+
+    if (auxEnvGraph != nullptr)
+        auxEnvGraph->setVisible(envPanelMode == 1);
+
     if (store)
         processor.apvts.state.setProperty("envPanel", envPanelMode, nullptr);
 }
@@ -6940,6 +7076,9 @@ void MacroSixEditor::setSeqPanelMode(int mode, bool store)
     if (ampEnvSection != nullptr)
         for (auto& control : ampEnvSection->getControls())
             control->setVisible(!seqOn);
+
+    if (ampEnvGraph != nullptr)
+        ampEnvGraph->setVisible(!seqOn);
 
     for (auto& fader : seqFaders)
         if (fader != nullptr)

@@ -312,6 +312,19 @@ public:
         irMix = addKnob(state, "irMix", "Mix");
         ampVolume = addKnob(state, "ampVolume", "Amp Volume");
         masterVolume = addKnob(state, "gain", "Master Volume");
+
+        // Both header knobs share the same body diameter; the top-row cells
+        // get extra vertical room (see resized) so Amp Volume's saturation
+        // ring fits without shrinking its body.
+        constexpr float topKnobDiameter =
+            (float) (designtokens::masterFx::cellH
+                     - designtokens::knobLabelHeight)
+            - 2.0f * (klangtheme::knob::outerRingMax + 1.0f);
+
+        if (ampVolume != nullptr)
+            ampVolume->setStandardRotaryDiameter(topKnobDiameter);
+        if (masterVolume != nullptr)
+            masterVolume->setStandardRotaryDiameter(topKnobDiameter);
         tapeSaturationValue = state.getRawParameterValue("tapeSaturation");
 
         compThrMid = addKnob(state, "compThrMid", "Thresh");
@@ -642,9 +655,13 @@ public:
         const int ampVisibleW = knobVisibleWidth(ampVolume, knobCellW);
         const int ampX = x - (knobCellW - ampVisibleW) / 2;
 
+        // Both header knobs get 8 px extra height centred on the same row so
+        // the Amp Volume saturation ring fits while both bodies stay equal.
+        const int topKnobY = topRowY - 4;
+        const int topKnobH = designtokens::masterFx::cellH + 8;
+
         if (ampVolume != nullptr)
-            ampVolume->setBounds(ampX, topRowY, knobCellW,
-                                 designtokens::masterFx::cellH);
+            ampVolume->setBounds(ampX, topKnobY, knobCellW, topKnobH);
 
         const int ampVisibleRight = ampX + (knobCellW + ampVisibleW) / 2;
 
@@ -684,8 +701,7 @@ public:
                             - (knobCellW - masterVisibleW) / 2;
 
         if (masterVolume != nullptr)
-            masterVolume->setBounds(masterX, topRowY, knobCellW,
-                                    designtokens::masterFx::cellH);
+            masterVolume->setBounds(masterX, topKnobY, knobCellW, topKnobH);
 
         const int masterVisibleRight =
             masterX + (knobCellW + masterVisibleW) / 2;

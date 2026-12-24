@@ -2160,6 +2160,24 @@ All filter types share the main controls:
   Higher drive pushes the filter core into its own nonlinearity. Drive is also
   available as the internal `Filter/Drive` mod-matrix destination.
 
+### Filter Graph and Animation
+
+The graph at the top of the FILTER panel shows the current measured filter
+response curve. In **GUI OPTIONS** (Settings) the **ANIMATIONS** mode selects
+how the live graph animations behave:
+
+- **Off** - live animations are completely hidden; no hover icons are shown.
+- **On** - live animations are always active; no hover icons are shown.
+- **Icon** (default) - hovering a graph reveals its icon button in the
+  upper-right corner; click it to toggle that graph's animation. When the
+  animation is off the hovered icon appears dimmed.
+
+In the filter graph the live animation is the frequency spectrum of the
+filtered signal shown behind the response curve. The live animations are
+intended as a learning aid **for beginners**, to make the principles of
+filtering and envelope shaping easier to follow. The mode and the per-graph
+icon states are saved globally in the GUI state.
+
 ### The Dropdown Below Drive
 
 The selector below Drive is context-sensitive; its label and choices
@@ -2506,6 +2524,27 @@ the note is released).
 
 The panel title switches between the Amp/Sequencer and Filter/Aux panels, so
 all three envelopes are one click away.
+
+### Envelope Graph and Animation
+
+Each envelope panel shows the current A/D/S/R shape above the four knobs. The
+stage letters **A**, **D**, **S** and **R** sit below the curve; Attack, Decay
+and Release segments can be clicked to cycle their curve, and hovering a
+segment highlights it. The active envelope mode is shown by the **ENV MODE**
+dropdown below the knobs.
+
+In **GUI OPTIONS** (Settings) the **ANIMATIONS** mode controls all graph
+animations: **Off** hides them completely, **On** always shows them, and
+**Icon** (default) shows a small playhead-icon button in the upper-right corner
+while hovering a graph (a circle on a line with a motion trail). Clicking the
+icon toggles that graph's live animation. When the animation is off the hovered
+icon appears dimmed.
+
+When active, live white playhead dots - one per active voice - move along the
+envelope curve and show where each played note currently is. The live
+animations are intended as a learning aid **for beginners**, to make the
+principles of envelope shaping easier to follow. The animation mode and the
+per-graph icon states are saved globally in the GUI state.
 
 ### Curves and envelope modes
 
