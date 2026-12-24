@@ -10,7 +10,7 @@ KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
 live behind one oscillator interface; the MACRO OSC section switches between
 them.
 
-![KLANG editor](docs/screenshot-middark.png)
+![KLANG editor](docs/screenshot-middark.png?v=9da28c72)
 
 ## Download
 
