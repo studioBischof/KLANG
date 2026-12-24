@@ -78,13 +78,13 @@ public:
         {
             const float x = plot.getX()
                             + segmentBounds[(size_t) i] * plot.getWidth();
-            g.setColour(klangtheme::color::border::hairline.withAlpha(0.35f));
+            g.setColour(klangtheme::color::text::primaryWhite.withAlpha(0.16f));
             g.drawVerticalLine(juce::roundToInt(x), plot.getY(),
                                plot.getBottom());
         }
 
         g.setFont(juce::Font(klangfont::options(8.0f, juce::Font::bold)));
-        g.setColour(klangtheme::color::text::mutedGray);
+        g.setColour(klangtheme::color::text::labelGray);
 
         static constexpr const char* segmentLabels[] = { "A", "D", "S", "R" };
         for (int i = 0; i < 4; ++i)

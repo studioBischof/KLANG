@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.6.11 - 2026-12-24
+
+### Changes
+
+- **Filter response and live spectrum graph:** the FILTER panel now shows a
+  measured response curve for the current filter type, subtype, cutoff,
+  resonance, drive and makeup. A restrained, theme-neutral area behind the
+  curve displays the live frequency spectrum of the filtered signal (voice mix
+  after the filter, before master FX).
+- **ADSR graph and knob redesign:** Filter, Aux and Amp envelopes show an
+  interactive A/D/S/R graph above four rotary knobs (Attack, Decay, Sustain,
+  Release). Knobs show their caption normally and the current value while
+  dragged (also in the global Hidden numbers mode). Clicking Attack, Decay or
+  Release graph segments cycles `Linear -> Curve Up -> Curve Down`; hovering
+  highlights the segment line in red. The active mode lives only in the ENV
+  MODE dropdown; no mode text is drawn inside the graph.
+- **Live playheads for learning:** when enabled, white playhead dots - one per
+  distinct active voice - move along each envelope curve and show where played
+  notes currently are. Sustains and unison stacks are deduplicated.
+- **Settings > ANIMATIONS: Off | On | Icon:** `Off` hides all live graph
+  animations and hover icons, `On` keeps them permanently active without
+  icons, and `Icon` (default) shows a hover button on each graph to toggle that
+  graph individually (bar-spectrum icon for the filter; three equal circles
+  with two fading motion-blur circles for the ADSR graph). Per-graph states and
+  the mode are stored globally in `gui-state.json` and stripped from presets;
+  animations are intended as a learning aid for beginners.
+- **Graph performance:** hidden graphs pause their timers; filter response and
+  envelope curve paths are cached; filter response measurement reuses scratch
+  buffers and uses a 4096-point sweep/FFT; the live spectrum uses a 2048-point
+  FFT, skips ring/FFT work during silence and the audio-thread ring publishes
+  its write cursor once per block instead of once per sample.
+- **Master FX overlay:** Amp Volume and Master Volume knobs now share the same
+  body diameter and vertical alignment, with extra cell height keeping the Amp
+  Volume saturation ring clear.
+- **Manual and docs:** manual documents the graph interactions, animation
+  modes, beginner learning-aid note, global storage and the master FX knob
+  change; screenshots and landing page are refreshed for 1.6.11; unit tests
+  cover envelope playhead publishing and the filtered-spectrum tap (1404
+  checks).
+
 ## 1.6.10 - 2026-12-23
 
 ### Changes

@@ -53,12 +53,15 @@ preset:
 - **Dark**, **Mid-Dark** and **Cream** keep their own independent settings in
   `Documents/KLANG/ui/gui-state.json` (per-theme keys such as
   `highlightColor0`, `textTint0`, `backdropColor0`, `monitorOn0`,
-  `monitorCurve0`, ...; slots 0 Dark, 1 Cream, 2 Mid-Dark).
+  `monitorCurve0`, ...; slots 0 Dark, 1 Cream, 2 Mid-Dark) plus the graph
+  animation settings (`animationMode`, `filterAnim`, `filterEnvAnim`,
+  `auxEnvAnim`, `ampEnvAnim`).
 - Presets store the sound only. When saving a preset, all per-theme style keys
   (`highlightColor*`, `highlightFollowTextStyle*`, `textBrightness*`,
   `textSaturation*`, `textTint*`, `backdropColor*`, `backdropBrightness*`,
   `backdropSaturation*`, `backdropTint*`, `monitorOn*`, `monitorCurve*`,
-  `monitorScan*`, `monitorGlow*`) and the active `theme` key are stripped.
+  `monitorScan*`, `monitorGlow*`), the graph animation settings and the active
+  `theme` key are stripped.
   Loading a preset ignores/removes any style keys an older preset file may
   contain, and the current theme and appearance stay unchanged.
 - When the DAW restores a project state, the global GUI style from
@@ -71,6 +74,11 @@ preset:
   **Cream** themes (toggle row Dark | Mid-Dark | Cream). Each theme keeps its
   own independent colour and monitor settings.
 - **VALUE LABELS** - Switch value popups between **Hidden** and **While Dragging**.
+- **ANIMATIONS** - Choose **Off | On | Icon** for the live graph animations:
+  **Off** hides all animations and hover icons, **On** runs them permanently
+  without icons, and **Icon** (default) shows a hover icon on each graph to
+  toggle that graph individually. The mode and per-graph icon states are saved
+  globally in `gui-state.json`.
 - **USER FOLDER** - **Rescan Folder** refreshes presets, tooltip texts and
   UI/theme state from `Documents/KLANG`; **Open Folder** opens the user folder
   `Documents/KLANG` (Presets, Themes, ui).
@@ -2169,14 +2177,17 @@ how the live graph animations behave:
 - **Off** - live animations are completely hidden; no hover icons are shown.
 - **On** - live animations are always active; no hover icons are shown.
 - **Icon** (default) - hovering a graph reveals its icon button in the
-  upper-right corner; click it to toggle that graph's animation. When the
-  animation is off the hovered icon appears dimmed.
+  upper-right corner (a small bar-spectrum icon without a baseline); click it
+  to toggle that graph's animation. When the animation is off the hovered icon
+  appears dimmed.
 
 In the filter graph the live animation is the frequency spectrum of the
-filtered signal shown behind the response curve. The live animations are
-intended as a learning aid **for beginners**, to make the principles of
-filtering and envelope shaping easier to follow. The mode and the per-graph
-icon states are saved globally in the GUI state.
+filtered signal shown as a restrained, theme-neutral area behind the white
+response curve. The response curve is measured through the same filter model
+coefficients used by the audio path. The live animations are intended as a
+learning aid **for beginners**, to make the principles of filtering and
+envelope shaping easier to follow. The mode and the per-graph icon states are
+saved globally in the GUI state.
 
 ### The Dropdown Below Drive
 
@@ -2527,37 +2538,45 @@ all three envelopes are one click away.
 
 ### Envelope Graph and Animation
 
-Each envelope panel shows the current A/D/S/R shape above the four knobs. The
-stage letters **A**, **D**, **S** and **R** sit below the curve; Attack, Decay
-and Release segments can be clicked to cycle their curve, and hovering a
-segment highlights it. The active envelope mode is shown by the **ENV MODE**
-dropdown below the knobs.
+Each envelope panel shows the current A/D/S/R shape above four rotary knobs
+for **Attack**, **Decay**, **Sustain** and **Release**. Under each knob the
+normal caption (`ATTACK`, `DECAY`, `SUSTAIN`, `RELEASE`) is shown; while the
+knob is being dragged, the caption is replaced by the current value (also in
+the global `Hidden` numbers mode) and returns when released. The stage letters
+**A**, **D**, **S** and **R** sit below the curve inside the graph. Attack,
+Decay and Release segments can be clicked to cycle their curve, and hovering
+a segment highlights its curve line in red. The active envelope mode is
+selected with the **ENV MODE** dropdown below the knobs; the graph itself
+contains no mode text.
 
 In **GUI OPTIONS** (Settings) the **ANIMATIONS** mode controls all graph
 animations: **Off** hides them completely, **On** always shows them, and
 **Icon** (default) shows a small playhead-icon button in the upper-right corner
-while hovering a graph (a circle on a line with a motion trail). Clicking the
-icon toggles that graph's live animation. When the animation is off the hovered
-icon appears dimmed.
+while hovering a graph (three equal circles without a line: a large main circle
+with two fading motion-blur circles diagonally behind it). Clicking the icon
+toggles that graph's live animation. When the animation is off the hovered icon
+appears dimmed.
 
-When active, live white playhead dots - one per active voice - move along the
-envelope curve and show where each played note currently is. The live
-animations are intended as a learning aid **for beginners**, to make the
+When active, live white playhead dots - one per distinct active voice - move
+along the envelope curve and show where each played note currently is. The
+live animations are intended as a learning aid **for beginners**, to make the
 principles of envelope shaping easier to follow. The animation mode and the
 per-graph icon states are saved globally in the GUI state.
 
 ### Curves and envelope modes
 
-Each stage has a small curve control (**Linear**, **Curve Up**, **Curve Down**)
-that bends how the stage reaches its target. The default `Linear` is fine for
-most sounds; use curves when a stage feels too mechanical.
+Attack, Decay and Release each carry a curve (**Linear**, **Curve Up**,
+**Curve Down**) that bends how the stage reaches its target. Click the
+corresponding segment in the envelope graph to cycle its curve. The default
+`Linear` is fine for most sounds; use curves when a stage feels too mechanical.
+Sustain is a level, not a timed stage, and has no curve control.
 
-Each envelope also has an **Env Mode**:
+Each envelope also has an **Env Mode:**
 
 - **Analog** (default) follows each stage with a rounded, exponential-like
   curve and feels more played; **Digital** moves more evenly and predictably.
 - **Fast** covers the normal range of a few milliseconds up to about half a
-  minute. **Slow** stretches the same sliders much further (up to roughly two
+  minute. **Slow** stretches the same knobs much further (up to roughly two
   minutes), which is useful for long pads and ambient gestures.
 
 ### Retriggering and modulation
@@ -2793,7 +2812,8 @@ the same switches and every knob of the chain; the overlay switches mirror
 the title-bar ones. The overlay's top row starts with the same **<** / **>**
 **UNDO** / **REDO** buttons as the title bar, followed by Amp Volume, the
 ER/COMP/TAPE chain, Master Volume and the level meter, so changes made in the
-overlay can be undone and redone directly there.
+overlay can be undone and redone directly there. Amp Volume and Master Volume
+use the same rotary body diameter so both header knobs read as a pair.
 
 While the Master FX switch is off, the whole chain is dimmed and nothing is
 processed. A stage that is switched off is skipped entirely (the IR stage is

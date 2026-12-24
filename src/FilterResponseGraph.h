@@ -95,7 +95,7 @@ public:
         clipPath.addRoundedRectangle(plot, 3.0f);
         g.reduceClipRegion(clipPath);
 
-        g.setColour(klangtheme::color::border::hairline.withAlpha(0.35f));
+        g.setColour(klangtheme::color::text::primaryWhite.withAlpha(0.16f));
         for (float hz : { 100.0f, 1000.0f, 10000.0f })
         {
             const float t = std::log(hz / 20.0f) / std::log(1000.0f);
@@ -106,7 +106,7 @@ public:
         // 0 dB reference line.
         const float zeroNorm = (0.0f - kMinDb) / (kMaxDb - kMinDb);
         const float zeroY = plot.getBottom() - zeroNorm * plot.getHeight();
-        g.setColour(klangtheme::color::border::hairline);
+        g.setColour(klangtheme::color::text::primaryWhite.withAlpha(0.24f));
         g.drawHorizontalLine(juce::roundToInt(zeroY), plot.getX(), plot.getRight());
 
         // Live spectrum of the filtered signal as a filled background area.

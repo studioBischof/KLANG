@@ -1,21 +1,21 @@
-# KLANG - naechste Session (Stand 23.12.2026)
+# KLANG - naechste Session (Stand 24.12.2026)
 
 Kurzer Einstieg fuer eine neue Session: aktueller Stand, Verifikationspflichten,
 Befehle und die offenen Punkte.
 
 ## Ausgangslage
 
-- **Release 1.6.10** (Tag `v1.6.10`): Tastaturbedienung fuer Dropdowns und
-  Browser-Listen synchron zur Anzeige (Presets, Filter, Modelle, Mod
-  Source/Dest, generische Choices), Fokus-Rueckgabe und roter Auswahlbalken,
-  Preset-Root-Trenner und Hover-Guards, optionale hierarchische
-  Ordner-Spalten im Shared-`BrowserPopup`, TRIM-Text
-  "Model level before filter", aufgeraeumter Factory-Preset-Bestand ohne
-  Tutorial-Ordner, aktualisiertes Manual/README/Landingpage und CI-Workflow.
-- Asset: `out/KLANG-1.6.10-win64.zip` (Groesse 9.205.364 Bytes, SHA-256
-  `5372BFCF1CF7E7428BA64D54D6B93E1EA2A55502A0E7B758229E8E3D3659521F`).
-- Version `1.6.10` in `CMakeLists.txt` / README / Landingpage; Deployt:
-  `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.10).
+- **Release 1.6.11** (Tag `v1.6.11`): interaktive ADSR-Graphen mit vier
+  Rotary-Reglern (Label, Wert beim Regeln), Filter-Response-Graph mit
+  zurueckhaltendem Live-Spektrum, Settings ANIMATIONS `Off | On | Icon`
+  (Standard `Icon`, global gespeichert), Live-Playheads und lernorientierte
+  Animationen fuer Einsteiger, Graph-Performance-Optimierungen, Amp-/Master-
+  Volume-Knopfgleichheit im Master-FX-Overlay, Manual/Screenshots/Landingpage
+  fuer 1.6.11, Settings-Schema 25.
+- Asset: `out/KLANG-1.6.11-win64.zip` (Groesse 9.296.238 Bytes, SHA-256
+  `C6F8793AF34C001E94F3403FC9CD81DE71CE959DE6D334B374F5658B18231B07`).
+- Version `1.6.11` in `CMakeLists.txt` / README / Landingpage; Deployt:
+  `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.11).
 - Bitwig-Livetest (CLAP, v1.6.9): Fenster erscheint ~1,5 s nach dem Oeffnen
   (erster Start des Plugin-Hosts inklusive); `set_device_window_open` selbst
   antwortet in ~25 ms. `KLANGRender --check-default`: ~0,28 s.
@@ -42,7 +42,7 @@ Befehle und die offenen Punkte.
   `tools/audio-safety-limits.json`. Tape-Loss-Koeffizienten werden in
   `prepare()` gecacht (keine Audio-Thread-Allokation bei `tapeSpeed`-Wechsel).
 - Zustandsmaschinen dokumentiert: `docs/state-machines.md`.
-- Isolierte Unit-Tests: `KLANGRender --unit-tests` (derzeit 1385 Checks:
+- Isolierte Unit-Tests: `KLANGRender --unit-tests` (derzeit 1404 Checks:
   ModelCatalog, ParameterFormatting, Preset-Namen/XML-Reparatur,
   Preset-Migrationen/Idempotenz, Preset-Undo/Host-State-Roundtrip,
   Tape-Hysterese-Invariante). TLA+-Skizze zur History-Timer-Race unter
