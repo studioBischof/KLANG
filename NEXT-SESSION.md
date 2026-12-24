@@ -12,8 +12,8 @@ Befehle und die offenen Punkte.
   Animationen fuer Einsteiger, Graph-Performance-Optimierungen, Amp-/Master-
   Volume-Knopfgleichheit im Master-FX-Overlay, Manual/Screenshots/Landingpage
   fuer 1.6.11, Settings-Schema 25.
-- Asset: `out/KLANG-1.6.11-win64.zip` (Groesse 9.295.608 Bytes, SHA-256
-  `95957A5F6DCA5269769750724A36EA43CAE84761229E781D207E0C347EA90921`).
+- Asset: `out/KLANG-1.6.11-win64.zip` (Groesse 9.295.536 Bytes, SHA-256
+  `4FA7B0553EF382DB2926F413406455819BB9B59917A721B93BE5DF9CC57D0FD8`).
 - Version `1.6.11` in `CMakeLists.txt` / README / Landingpage; Deployt:
   `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.11).
 - Bitwig-Livetest (CLAP, v1.6.9): Fenster erscheint ~1,5 s nach dem Oeffnen

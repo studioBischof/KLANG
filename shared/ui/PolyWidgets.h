@@ -95,11 +95,8 @@ public:
             return stepSelectionByKey (1);
         if (k == juce::KeyPress::returnKey)
             return juce::ComboBox::keyPressed (key);
-        if (k == juce::KeyPress::spaceKey)
-        {
-            showPopup();
-            return true;
-        }
+        // Space is deliberately not consumed: it must reach the DAW (e.g.
+        // transport play/stop) instead of reopening the dropdown.
         return juce::ComboBox::keyPressed (key);
     }
 
@@ -1098,11 +1095,8 @@ public:
             return selectEdgeItem (true);
         if (k == juce::KeyPress::returnKey)
             return juce::ComboBox::keyPressed (key);
-        if (k == juce::KeyPress::spaceKey)
-        {
-            showPopup();
-            return true;
-        }
+        // Space is deliberately not consumed: it must reach the DAW (e.g.
+        // transport play/stop) instead of reopening the dropdown.
         return juce::ComboBox::keyPressed (key);
     }
 
