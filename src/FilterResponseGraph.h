@@ -89,19 +89,10 @@ public:
         if (plot.getWidth() <= 1.0f || plot.getHeight() <= 1.0f)
             return;
 
-        // Subtle log-frequency guide grid (100 Hz / 1 kHz / 10 kHz).
         juce::Graphics::ScopedSaveState saveState(g);
         juce::Path clipPath;
         clipPath.addRoundedRectangle(plot, 3.0f);
         g.reduceClipRegion(clipPath);
-
-        g.setColour(klangtheme::color::text::primaryWhite.withAlpha(0.16f));
-        for (float hz : { 100.0f, 1000.0f, 10000.0f })
-        {
-            const float t = std::log(hz / 20.0f) / std::log(1000.0f);
-            const float x = plot.getX() + juce::jlimit(0.0f, 1.0f, t) * plot.getWidth();
-            g.drawVerticalLine(juce::roundToInt(x), plot.getY(), plot.getBottom());
-        }
 
         // 0 dB reference line.
         const float zeroNorm = (0.0f - kMinDb) / (kMaxDb - kMinDb);
