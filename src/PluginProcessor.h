@@ -397,6 +397,14 @@ public:
 
     bool hasHostStateRestored() const noexcept { return hostStateRestored; }
 
+    // Incremented on every setStateInformation() call that actually loads a
+    // host state. The editor uses it to re-apply the global GUI state after
+    // every host restore instead of only once at startup.
+    juce::uint32 getHostStateGeneration() const noexcept
+    {
+        return hostStateGeneration.load(std::memory_order_relaxed);
+    }
+
     // Incremented whenever a full state is applied (host restore, preset
     // load, undo/redo of a preset step). Editors use it to distinguish an
     // external state restore from a local model switch when reconciling the
@@ -534,6 +542,7 @@ public:
     bool defaultPresetLoaded = false;
     bool hostStateRestored = false;
     std::atomic<juce::uint32> stateLoadGeneration { 0 };
+    std::atomic<juce::uint32> hostStateGeneration { 0 };
 
 private:
     static constexpr int kMaxVoices = 24;

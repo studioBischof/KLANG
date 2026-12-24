@@ -631,9 +631,20 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     content.addAndMakeVisible(*subtypeChoice);
     controls.push_back(std::move(subtypeChoice));
 
+    filterResponseGraph =
+        std::make_unique<FilterResponseGraph>(processor.apvts);
+    content.addAndMakeVisible(*filterResponseGraph);
+
     // Filter and envelopes are described by JSON (defaults when missing).
     filterSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
     filterSection->registerComponent("filterSubtype", filterSubtypeControl);
+    filterSection->registerCustomLayout(
+        "filterGraph",
+        [this](juce::Rectangle<int> bounds, const UiNodeSpec&)
+        {
+            if (filterResponseGraph != nullptr)
+                filterResponseGraph->setBounds(bounds);
+        });
     filterSection->build(uiSectionFile("filter.json"), "filter", defaultFilterSection());
 
     if (auto* choice = dynamic_cast<MacroSixChoice*>(
@@ -813,19 +824,11 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         if (choice == nullptr)
             return;
 
-        choice->setStepCallback([this, paramId](int delta)
+        choice->setStepCallback([choice](int delta)
         {
-            auto* param = dynamic_cast<juce::AudioParameterChoice*>(
-                processor.apvts.getParameter(paramId));
-
-            if (param == nullptr || param->choices.isEmpty())
-                return;
-
-            const int count = param->choices.size();
-            const int next =
-                ((param->getIndex() + delta) % count + count) % count;
-            param->setValueNotifyingHost(
-                param->convertTo0to1((float) next));
+            // Step in the alphabetically sorted dropdown order, not in the
+            // raw parameter index order.
+            choice->stepDisplayedItem(delta);
         });
     };
     setupLfoShapeSteps(lfoSection.get(), "lfoShape");
@@ -1578,7 +1581,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                 const auto order = polyui::entryIdsInDisplayOrder(
                     buildModMenuTree(*currentParam, parameterId,
                                      modelcatalog::familyOf(shape)),
-                    false);
+                    true);
 
                 if (order.empty())
                     return;
@@ -2100,12 +2103,24 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     registerControlTooltipAnchors();
 
     resized();
-    // Mid-Dark is the factory default theme for a fresh install (slots:
-    // 0 Dark, 1 Cream, 2 Mid-Dark). Saved gui-state files keep their choice.
-    setTheme((int)processor.apvts.state.getProperty("theme",
-                                                    polytheme::themeMidDark),
-             false);
-    applyMonitorSettings(false);
+    // The host can restore a project state (with an older theme value) while
+    // the editor is being built. Remember the generation before reading the
+    // global GUI state and re-apply it here so the user's gui-state.json wins
+    // over the host state; a later restore is handled by syncPresetSelection().
+    for (int attempt = 0; attempt < 2; ++attempt)
+    {
+        lastHostStateGeneration = processor.getHostStateGeneration();
+        loadGuiState();
+        // Mid-Dark is the factory default theme for a fresh install (slots:
+        // 0 Dark, 1 Cream, 2 Mid-Dark). Saved gui-state files keep their choice.
+        setTheme((int)processor.apvts.state.getProperty("theme",
+                                                        polytheme::themeMidDark),
+                 false);
+        applyMonitorSettings(false);
+
+        if (processor.getHostStateGeneration() == lastHostStateGeneration)
+            break;
+    }
     saveGuiState();
 
     if ((bool) processor.apvts.state.getProperty("masterFxOpen", false))
@@ -2123,8 +2138,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         settingsOverlay->toFront(true);
 
     }
-
-    hostStateSeen = processor.hasHostStateRestored();
 
     const auto storedPreset =
         processor.apvts.state.getProperty("preset", "").toString();
@@ -3580,6 +3593,7 @@ void MacroSixEditor::showFilterMenu()
         filterBrowser->emptyFolderText = "Empty folder";
         filterBrowser->noFolderText = "Select a folder";
         filterBrowser->openFirstFolderIfUnselected = false;
+        filterBrowser->foldersBeforeRootEntries = true;
         filterBrowser->onEntryChosen = [this](int id)
         {
             if (auto* parameter = processor.apvts.getParameter("filterType"))
@@ -3779,6 +3793,7 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
         modBrowser->emptyFolderText = "Empty folder";
         modBrowser->noFolderText = "Select a group";
         modBrowser->openFirstFolderIfUnselected = false;
+        modBrowser->foldersBeforeRootEntries = true;
         modBrowser->onEntryChosen = [this](int id)
         {
             if (modBrowserCombo != nullptr)
@@ -3850,12 +3865,13 @@ void MacroSixEditor::stepFilterType(int delta)
     if (choice == nullptr || choice->choices.isEmpty())
         return;
 
-    // Step in the order the two-column filter browser displays: root entries
-    // first, then each folder with its entries (folders and entries sorted
-    // alphabetically by buildFilterTree). Raw parameter indices interleave
-    // the families and make the buttons jump out of a folder mid-list.
+    // Step in the order the two-column filter browser displays: folders
+    // first (with their entries), then the single root entries (folders and
+    // entries sorted alphabetically by buildFilterTree). Raw parameter
+    // indices interleave the families and make the buttons jump out of a
+    // folder mid-list.
     const auto order = polyui::entryIdsInDisplayOrder(
-        polyui::buildFilterTree(choice->choices), false);
+        polyui::buildFilterTree(choice->choices), true);
 
     if (order.empty())
         return;
@@ -3882,7 +3898,7 @@ void MacroSixEditor::selectFilterTypeEdge(bool last)
         return;
 
     const auto order = polyui::entryIdsInDisplayOrder(
-        polyui::buildFilterTree(choice->choices), false);
+        polyui::buildFilterTree(choice->choices), true);
 
     if (order.empty())
         return;
@@ -3904,12 +3920,12 @@ void MacroSixEditor::syncPresetSelection()
     const auto storedPreset =
         processor.apvts.state.getProperty("preset", "").toString();
 
-    const bool hostJustRestored =
-        !hostStateSeen && processor.hasHostStateRestored();
+    const auto hostGeneration = processor.getHostStateGeneration();
+    const bool hostJustRestored = hostGeneration != lastHostStateGeneration;
 
     if (hostJustRestored)
     {
-        hostStateSeen = true;
+        lastHostStateGeneration = hostGeneration;
 
         // The host has restored the DAW project state; global GUI style wins.
         loadGuiState();
@@ -5445,14 +5461,17 @@ void MacroSixEditor::timerCallback()
     if (seqDivisionKnob != nullptr)
         seqDivisionKnob->setVisible(seqPanelVisible && seqSynced);
 
+    // Re-apply the global GUI style after a host state restore before reading
+    // the theme from the state, so a project saved in another theme does not
+    // flash or stick as Dark.
+    syncPresetSelection();
+
     const int savedTheme =
         (int)processor.apvts.state.getProperty("theme",
                                                polytheme::themeMidDark);
 
     if (savedTheme != currentTheme)
         setTheme(savedTheme, false);
-
-    syncPresetSelection();
 
     const int model = modelcatalog::clampIndex(
         (int)processor.apvts.getRawParameterValue("shape")->load());

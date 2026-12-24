@@ -1286,6 +1286,61 @@ private:
     ModelItemFactory modelItemFactory;
 };
 
+// Case-insensitive alphabetical ordering with numeric runs compared as
+// numbers (6 dB before 12 dB, LFO 2 before LFO 10).
+inline int compareChoiceLabels(const juce::String& a, const juce::String& b)
+{
+    int i = 0;
+    int j = 0;
+
+    while (i < a.length() && j < b.length())
+    {
+        const auto ca = a[i];
+        const auto cb = b[j];
+
+        if (juce::CharacterFunctions::isDigit(ca)
+            && juce::CharacterFunctions::isDigit(cb))
+        {
+            int ia = i;
+            int jb = j;
+
+            while (ia < a.length() && juce::CharacterFunctions::isDigit(a[ia]))
+                ++ia;
+
+            while (jb < b.length() && juce::CharacterFunctions::isDigit(b[jb]))
+                ++jb;
+
+            const auto na = a.substring(i, ia).getLargeIntValue();
+            const auto nb = b.substring(j, jb).getLargeIntValue();
+
+            if (na != nb)
+                return na < nb ? -1 : 1;
+
+            i = ia;
+            j = jb;
+        }
+        else
+        {
+            const auto la = juce::CharacterFunctions::toLowerCase(ca);
+            const auto lb = juce::CharacterFunctions::toLowerCase(cb);
+
+            if (la != lb)
+                return la < lb ? -1 : 1;
+
+            ++i;
+            ++j;
+        }
+    }
+
+    if (i < a.length())
+        return 1;
+
+    if (j < b.length())
+        return -1;
+
+    return 0;
+}
+
 class MacroSixChoice : public juce::Component
 {
 public:
@@ -1362,7 +1417,7 @@ public:
         std::iota(order.begin(), order.end(), 0);
         std::sort(order.begin(), order.end(), [this](int a, int b)
         {
-            return choices[a].compareIgnoreCase(choices[b]) < 0;
+            return compareChoiceLabels(choices[a], choices[b]) < 0;
         });
 
         displayToParam = order;
@@ -1407,6 +1462,24 @@ public:
         };
 
         sortedAttachment->sendInitialUpdate();
+    }
+
+    // Steps through the sorted display order for choices whose < / > buttons
+    // should cycle exactly like the opened dropdown (for example LFO Shape).
+    void stepDisplayedItem(int delta)
+    {
+        const int count = box.getNumItems();
+
+        if (count <= 0)
+            return;
+
+        int index = box.getSelectedItemIndex();
+
+        if (index < 0)
+            index = delta > 0 ? -1 : count;
+
+        index = ((index + delta) % count + count) % count;
+        box.setSelectedItemIndex(index, juce::sendNotificationSync);
     }
 
     void resized() override
@@ -5884,6 +5957,16 @@ public:
         setFilterType(0);
     }
 
+    // Optional exception from alphabetical sorting for individual parameters.
+    // Default: only K35 Saturation keeps its parameter order.
+    void setKeepParameterOrderPredicate(
+        std::function<bool(const juce::String&)> predicate)
+    {
+        keepParameterOrderPredicate = std::move(predicate);
+        currentType = -1;
+        setFilterType(0);
+    }
+
     void resized() override
     {
         auto r = getLocalBounds();
@@ -5949,23 +6032,88 @@ public:
                       juce::dontSendNotification);
 
         box.parameterId = paramID;
-        attachment.reset();
+        sortedAttachment.reset();
+        displayToParam.clear();
         box.clear(juce::dontSendNotification);
+        box.onChange = nullptr;
 
         if (auto* choice =
                 dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramID)))
-            box.addItemList(choice->choices, 1);
+        {
+            displayToParam.resize((size_t) choice->choices.size());
+            std::iota(displayToParam.begin(), displayToParam.end(), 0);
 
-        attachment =
-            std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(
-                state, paramID, box);
+            // K35 Saturation is ordinal (No -> Extreme), so keep the
+            // parameter order for this one menu; all other subtype menus
+            // stay alphabetical unless the predicate opts them out too.
+            const bool keepParameterOrder =
+                keepParameterOrderPredicate != nullptr
+                && keepParameterOrderPredicate(juce::String(paramID));
+
+            if (! keepParameterOrder)
+                std::sort(displayToParam.begin(), displayToParam.end(),
+                          [choice](int a, int b)
+                          {
+                              return compareChoiceLabels(choice->choices[a],
+                                                         choice->choices[b]) < 0;
+                          });
+
+            for (int paramIndex : displayToParam)
+                box.addItem(choice->choices[paramIndex], paramIndex + 1);
+
+            if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(
+                    state.getParameter(paramID)))
+            {
+                sortedAttachment =
+                    std::make_unique<juce::ParameterAttachment>(
+                        *ranged,
+                        [this](float newValue)
+                        {
+                            const int count = (int) displayToParam.size();
+
+                            if (count <= 0)
+                                return;
+
+                            const int paramIndex = juce::jlimit(
+                                0, count - 1, juce::roundToInt(newValue));
+                            const auto it = std::find(displayToParam.begin(),
+                                                      displayToParam.end(),
+                                                      paramIndex);
+                            box.setSelectedItemIndex(
+                                it == displayToParam.end()
+                                    ? 0
+                                    : (int) (it - displayToParam.begin()),
+                                juce::dontSendNotification);
+                        },
+                        state.undoManager);
+
+                box.onChange = [this, ranged]
+                {
+                    const int itemIndex = box.getSelectedItemIndex();
+
+                    if (! juce::isPositiveAndBelow(
+                            itemIndex, (int) displayToParam.size()))
+                        return;
+
+                    const int count = (int) displayToParam.size();
+                    const int paramIndex = displayToParam[(size_t) itemIndex];
+                    ranged->setValueNotifyingHost(
+                        (float) paramIndex / (float) juce::jmax(1, count - 1));
+                };
+
+                sortedAttachment->sendInitialUpdate();
+            }
+        }
     }
 
 private:
     juce::AudioProcessorValueTreeState& state;
     juce::Label label;
     ModelComboBox box;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment;
+    std::vector<int> displayToParam;
+    std::unique_ptr<juce::ParameterAttachment> sortedAttachment;
+    std::function<bool(const juce::String&)> keepParameterOrderPredicate =
+        [](const juce::String& id) { return id == "filterSubtype"; };
     int currentType = -1;
 };
 

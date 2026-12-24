@@ -31,7 +31,7 @@ struct UiNodeSpec
     juce::String textFrom;          // dynamic text source, e.g. "model.timbre"
     juce::String componentId;       // registry id for "component" nodes
     bool showTitle = false;         // slider/choice: show the control's own title
-    bool sortItems = false;         // choice: sort the item texts alphabetically
+    bool sortItems = true;          // choice: alphabetical by default; false keeps parameter order
     int height = designtokens::rowChoice;
     int spaceBefore = 0;            // pixels above this node
 };
@@ -121,15 +121,18 @@ inline UiSectionSpec defaultFilterSection()
 
     auto add = [&s](UiNodeSpec n) { s.children.push_back(std::move(n)); };
 
-    { UiNodeSpec n; n.type = "choice"; n.parameter = "filterType"; n.height = designtokens::rowChoice;
-      n.spaceBefore = 0; n.sortItems = true; add(n); }
-    { UiNodeSpec n; n.type = "slider"; n.parameter = "cutoff"; n.text = "Cutoff";
-      n.showTitle = true; n.height = designtokens::rowSlider; n.spaceBefore = 8; add(n); }
-    { UiNodeSpec n; n.type = "slider"; n.parameter = "resonance"; n.text = "Resonance";
-      n.showTitle = true; n.height = designtokens::rowSlider; n.spaceBefore = 12; add(n); }
-    { UiNodeSpec n; n.type = "slider"; n.parameter = "drive"; n.text = "Drive";
-      n.showTitle = true; n.height = designtokens::rowSlider; n.spaceBefore = 12; add(n); }
-    { UiNodeSpec n; n.type = "component"; n.componentId = "filterSubtype"; n.height = 46; n.spaceBefore = 12; add(n); }
+    // Filter response display, then the filter type row with its step
+    // buttons, three rotary controls and the character/subtype dropdown.
+    { UiNodeSpec n; n.type = "custom"; n.componentId = "filterGraph";
+      n.height = 80; n.spaceBefore = 0; add(n); }
+    { UiNodeSpec n; n.type = "choice"; n.parameter = "filterType";
+      n.height = designtokens::rowChoice; n.spaceBefore = 8; add(n); }
+    { UiNodeSpec n; n.type = "knobRow";
+      n.parameters = { "cutoff", "resonance", "drive" };
+      n.labels = { "Cutoff", "Resonance", "Drive" };
+      n.height = designtokens::rowKnobs; n.spaceBefore = 8; add(n); }
+    { UiNodeSpec n; n.type = "component"; n.componentId = "filterSubtype";
+      n.height = 46; n.spaceBefore = 10; add(n); }
 
     return s;
 }
@@ -518,8 +521,8 @@ inline juce::var uiSectionToVar(const UiSectionSpec& s)
             node->setProperty("componentId", n.componentId);
         if (n.showTitle)
             node->setProperty("showTitle", true);
-        if (n.sortItems)
-            node->setProperty("sort", true);
+        if (! n.sortItems)
+            node->setProperty("sort", false);
 
         if (! n.parameters.isEmpty())
         {
@@ -577,7 +580,10 @@ inline bool parseUiNode(const juce::var& value, UiNodeSpec& out, juce::String& e
     out.textFrom = obj->getProperty("textFrom").toString();
     out.componentId = obj->getProperty("componentId").toString();
     out.showTitle = (bool) obj->getProperty("showTitle");
-    out.sortItems = (bool) obj->getProperty("sort");
+    // Choices are alphabetical unless a menu explicitly opts out with
+    // "sort": false.
+    out.sortItems = obj->hasProperty("sort") ? (bool) obj->getProperty("sort")
+                                             : true;
     out.height = obj->hasProperty("height") ? (int) obj->getProperty("height") : 28;
 
     // Readable names; the shorter legacy keys still work.

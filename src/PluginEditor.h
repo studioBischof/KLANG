@@ -13,6 +13,7 @@
 #include "ui/BrowserPopup.h"
 #include "MasterFxOverlay.h"
 #include "TutorialOverlay.h"
+#include "FilterResponseGraph.h"
 #include "ui/MonitorEffect.h"
 
 // The GPU CRT path needs the patched juce_opengl component-render hook. The
@@ -273,7 +274,7 @@ private:
     float monitorScan = 25.0f;
     float monitorGlow = 0.0f;
     bool guiStateDirty = false;
-    bool hostStateSeen = false;
+    juce::uint32 lastHostStateGeneration = 0;
     juce::String lastPresetProperty;
     juce::String currentPresetDescription;
     std::vector<juce::String> presetDescriptions;
@@ -376,6 +377,7 @@ private:
     FlashTextButton prevModelButton{ "<" };
     FlashTextButton nextModelButton{ ">" };
     FilterSubtypeChoice* filterSubtypeControl = nullptr;
+    std::unique_ptr<FilterResponseGraph> filterResponseGraph;
     int lastFilterType = -1;
     PresetComboBox presetBox;
     FlashTextButton prevPresetButton{ "<" };

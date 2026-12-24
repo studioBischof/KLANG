@@ -10029,6 +10029,7 @@ void MacroSixAudioProcessor::setStateInformation(const void* stateData,
     {
         hostStateRestored = true;
         defaultPresetLoaded = false;
+        hostStateGeneration.fetch_add(1, std::memory_order_relaxed);
         loadState(juce::ValueTree::fromXml(*xml));
     }
 }

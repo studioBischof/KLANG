@@ -2404,6 +2404,125 @@ int runKlangRender(int argc, char** argv)
         return 0;
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--filter-graph-probe")
+    {
+        auto probe = std::make_unique<MacroSixAudioProcessor>();
+        auto& state = probe->apvts;
+
+        auto setParam = [&state](const char* id, float v)
+        {
+            if (auto* param = state.getParameter(id))
+            {
+                if (auto* choice =
+                        dynamic_cast<juce::AudioParameterChoice*>(param))
+                    param->setValueNotifyingHost(
+                        param->convertTo0to1(
+                            (float) juce::jlimit(0, choice->choices.size() - 1,
+                                                 (int) std::lround(v))));
+                else if (auto* ranged =
+                             dynamic_cast<juce::RangedAudioParameter*>(param))
+                    param->setValueNotifyingHost(
+                        ranged->convertTo0to1(v));
+            }
+        };
+
+        auto dbAt = [](const std::vector<float>& db, float hz) -> float
+        {
+            const float t = std::log(hz / 20.0f) / std::log(1000.0f);
+            const int i = juce::jlimit(0, (int) db.size() - 1,
+                                       (int) std::lround(t * (float) (db.size() - 1)));
+            return db[(size_t) i];
+        };
+
+        setParam("cutoff", 1000.0f);
+        setParam("resonance", 0.5f);
+        setParam("drive", 30.0f);
+
+        const char* names[] = {
+            "LP K35", "LP Vintage Ladder", "LP OB-Xd 12 dB", "LP OB-Xd 24 dB",
+            "LP Diode Ladder", "HP K35", "HP OB-Xd 12 dB", "BP OB-Xd 12 dB",
+            "N OB-Xd 12 dB", "Multi Xpander", "LP Cascade 24 dB",
+            "HP Cascade 24 dB", "BP Cascade 24 dB", "N Cascade 24 dB",
+            "Peak Cascade 24 dB", "AP Cascade 24 dB"
+        };
+
+        std::cout << "type / subtype / dB@50 / dB@200 / dB@1k / dB@5k / dB@15k\n";
+
+        for (int type = 0; type < 16; ++type)
+        {
+            setParam("filterType", (float) type);
+
+            FilterResponseGraph::Measurement m;
+            if (! FilterResponseGraph::buildMeasurement(state, m))
+                continue;
+
+            const auto curve = FilterResponseGraph::measureCurveDb(m);
+            std::cout << type << "\t" << names[type] << "\t"
+                      << (int) m.subtype << "\t"
+                      << dbAt(curve, 50.0f) << "\t"
+                      << dbAt(curve, 200.0f) << "\t"
+                      << dbAt(curve, 1000.0f) << "\t"
+                      << dbAt(curve, 5000.0f) << "\t"
+                      << dbAt(curve, 15000.0f) << "\n";
+        }
+
+        std::cout << "\nK35 LP saturation subtypes at 1 kHz, res 0.5, drive 30:\n";
+        setParam("filterType", 0.0f);
+        for (int sub = 0; sub < 5; ++sub)
+        {
+            setParam("filterSubtype", (float) sub);
+            FilterResponseGraph::Measurement m;
+            FilterResponseGraph::buildMeasurement(state, m);
+            const auto curve = FilterResponseGraph::measureCurveDb(m);
+            std::cout << "sub=" << sub << " @50=" << dbAt(curve, 50.0f)
+                      << " @1k=" << dbAt(curve, 1000.0f)
+                      << " @2k=" << dbAt(curve, 2000.0f) << "\n";
+        }
+
+        std::cout << "\nDrive effect (LP K35 / LP OB-Xd 24 / LP Cascade 24):\n";
+        for (int type : { 0, 3, 10 })
+        {
+            setParam("filterType", (float) type);
+            for (int drive : { 0, 50, 100 })
+            {
+                setParam("drive", (float) drive);
+                FilterResponseGraph::Measurement m;
+                FilterResponseGraph::buildMeasurement(state, m);
+                const auto curve = FilterResponseGraph::measureCurveDb(m);
+                std::cout << "type=" << type << " drive=" << drive
+                          << " @100=" << dbAt(curve, 100.0f)
+                          << " @1k=" << dbAt(curve, 1000.0f)
+                          << " @4k=" << dbAt(curve, 4000.0f) << "\n";
+            }
+        }
+
+        std::cout << "\nHP K35 frequency detail (cut/res/drive):\n";
+        setParam("filterType", 5.0f);
+        setParam("filterSubtype", 2.0f);
+        for (float cut : { 200.0f, 1000.0f, 4000.0f })
+        {
+            for (float res : { 0.0f, 0.5f, 0.9f })
+            {
+                for (float drive : { 0.0f, 30.0f, 70.0f })
+                {
+                    setParam("cutoff", cut);
+                    setParam("resonance", res);
+                    setParam("drive", drive);
+                    FilterResponseGraph::Measurement m;
+                    FilterResponseGraph::buildMeasurement(state, m);
+                    const auto curve = FilterResponseGraph::measureCurveDb(m);
+                    std::cout << "cut=" << (int) cut << " res=" << res
+                              << " drive=" << (int) drive;
+                    for (float hz : { 50.0f, 200.0f, 500.0f, 1000.0f, 2000.0f,
+                                      5000.0f, 10000.0f, 15000.0f, 20000.0f })
+                        std::cout << " " << (int) hz << ":" << dbAt(curve, hz);
+                    std::cout << "\n";
+                }
+            }
+        }
+
+        return 0;
+    }
     if (argc > 1 && juce::String(argv[1]) == "--check-model-defaults")
     {
         auto p = std::make_unique<MacroSixAudioProcessor>();

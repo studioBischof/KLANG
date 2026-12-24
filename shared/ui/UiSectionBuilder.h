@@ -81,6 +81,21 @@ public:
                     && customLayouts.find(node.componentId) == customLayouts.end())
                     stale = true;
 
+        // Keep existing user filter.json files in sync with the new filter
+        // layout (response graph + the three rotary controls). Older files
+        // only contain the horizontal sliders and no filterGraph node.
+        if (ok && ! stale && sectionId == "filter")
+        {
+            bool hasFilterGraph = false;
+
+            for (const auto& node : parsed.children)
+                if (node.type == "custom" && node.componentId == "filterGraph")
+                    hasFilterGraph = true;
+
+            if (! hasFilterGraph)
+                stale = true;
+        }
+
         const bool useParsed = ok && ! stale;
         spec = useParsed ? parsed : fallbackSpec;
         parsedFromFile = useParsed;
@@ -557,6 +572,9 @@ private:
             auto choice = std::make_unique<MacroSixChoice>(apvts, node.parameter, text);
             choice->setLabelVisible(node.showTitle);
 
+            // Dropdown choices are listed alphabetically by default while the
+            // parameter indices stay untouched. A menu can opt out with
+            // "sort": false to keep its parameter order.
             if (node.sortItems)
                 choice->setSortedItems(true);
 
