@@ -8,6 +8,7 @@
 
 #include "../UiTheme.h"
 #include "../UiFont.h"
+#include "../PluginLookAndFeel.h"
 #include "UiInteraction.h"
 
 namespace polyui
@@ -264,6 +265,26 @@ public:
         // the plot in the remaining area.
         if (framed)
             plot.removeFromTop(12.0f);
+
+        // Mid-Dark: a very subtle background grid (same idea as the filter
+        // curve grid) keeps the idle scope from reading as a blank panel.
+        // Drawn behind the welcome text and waveform using the theme's scope
+        // grid colour; other themes keep their existing empty scope.
+        if (editorUsesNewTheme() && klangtheme::midDarkBase)
+        {
+            g.setColour(klangtheme::color::scope::gridZero.withAlpha(0.75f));
+
+            for (int i = 1; i < 4; ++i)
+            {
+                const float t = (float) i / 4.0f;
+                const float x = std::round(plot.getX() + t * plot.getWidth());
+                const float y = std::round(plot.getY() + t * plot.getHeight());
+                g.fillRect(juce::Rectangle<float>(x, plot.getY(), 1.0f,
+                                                  plot.getHeight()));
+                g.fillRect(juce::Rectangle<float>(plot.getX(), y, plot.getWidth(),
+                                                  1.0f));
+            }
+        }
 
         const int scopeMode = scopeModeFor(processor);
         const bool lfoMode = scopeMode >= 2;

@@ -1,7 +1,7 @@
 # KLANG Design System — Document of Truth
 
 **Status:** verbindlich ab 13.12.2026
-**Stand:** Nachführung 21.12.2026 - das **Mid-Dark-Theme** (mittlerer dunkler Slate zwischen Dark und Cream) ist der **Standard**, daneben stehen **Dark** "Matte Hardware / Sony Esprit" und **Cream** als V05-Farbschemata; der Header trägt statt des roten Vollpunkts das **Sinuswellen-Logo** (`design/logo/`, s. §16.2); Theme-Paletten sind zusätzlich live über `Documents/KLANG/ui/theme-palettes.json` pflegbar (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal, Atari und Inverse existieren nicht mehr; nur der optionale interne Video-Hintergrund nutzt noch den Legacy-Look (§17). Vorherige Nachführung: 20.12.2026 (Cream-Umbenennung, Stereo-Compressor, Tape-Auto-Gain/Overlay, s. §16), 19.12.2026 (Design-System-Konsolidierung), 16.12.2026 (Token-/Theme-Hygiene, s. §12).
+**Stand:** Nachführung 25.12.2026 - **Kontrast-Feinkorrektur** über Dark, Mid-Dark und Cream (Hauptsektions-Kontrast, Knob-Flächen, Scope-Raster sowie Cream-Sekundärtext/Inaktiv-Buttons, s. §8.2/§16.3). Das **Mid-Dark-Theme** (mittlerer dunkler Slate zwischen Dark und Cream) ist der **Standard**, daneben stehen **Dark** "Matte Hardware / Sony Esprit" und **Cream** als V05-Farbschemata; der Header trägt statt des roten Vollpunkts das **Sinuswellen-Logo** (`design/logo/`, s. §16.2); Theme-Paletten sind zusätzlich live über `Documents/KLANG/ui/theme-palettes.json` pflegbar (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal, Atari und Inverse existieren nicht mehr; nur der optionale interne Video-Hintergrund nutzt noch den Legacy-Look (§17). Vorherige Nachführung: 21.12.2026 (Mid-Dark-Standard, s. §16), 20.12.2026 (Cream-Umbenennung, Stereo-Compressor, Tape-Auto-Gain/Overlay, s. §16), 19.12.2026 (Design-System-Konsolidierung), 16.12.2026 (Token-/Theme-Hygiene, s. §12).
 **Geltungsbereich:** KLANG-Haupteditor, gemeinsame UI-Widgets, Overlays
 **Code-Wahrheit:** Zahlen und Tokens in `KLANG/shared/DesignTokens.h` und `shared/KlangTheme.h` (V05-Slots, Geometrie, Typografie); V05-Laufzeitpalette und LookAndFeel in `shared/KlangLookAndFeel.h`; Theme-Slots/Legacy-Rollen und `polytheme` in `shared/UiTheme.h`; Laufzeit-Weiche in `shared/PluginLookAndFeel.h`; Browser/Flyout in `shared/ui/BrowserPopup.h`. Die `shared/`-Header werden als CMake-Target `klang_ui` gebaut und von KLANG, SCHLAG (`../KLANG/shared`) und kommenden VSTs konsumiert; Logos und pluginspezifische Seiten bleiben in den jeweiligen Plugins. Design-Vorlagen: `design/DESIGN_TOKENS_V05.md` (Richtwerte) und `design/DESIGN_COLOURS_CREAM.md` (Cream-Farben); `preview/KlangThemePreview.cpp` bleibt die Design-Vorschau, ist aber nicht die Laufzeit-Referenz.
 **Layout-Briefing:** `DESIGN-SPACING-BRIEFING.md` (extern, liegt im Schwester-Repo `polyMutable`)
@@ -438,8 +438,8 @@ Werte in Klammern dienen der Orientierung; Code-Wahrheit sind die Slots in
 | WellInner (`border.wellInner`) | `#090A0C` | `#B7B1A6` |
 | Dashed (`border.dashed`) | `#3A3E45` | `#9D978C` |
 | TextPrimary (`text.primaryWhite`) | `#EEF0F4` | `#6D6962` |
-| TextLabel (`text.labelGray`) | `#989DA6` | `#6D6962` |
-| TextMuted (`text.mutedGray`) | `#626770` | `#9A958C` |
+| TextLabel (`text.labelGray`) | `#989DA6` | `#635F59` |
+| TextMuted (`text.mutedGray`) | `#626770` | `#807B73` |
 | TickScale (`tick.scale`) | `#454952` | `#B8B2A7` |
 | AccentRed (`accent.red`) | `#D93B3B` | `#C8372D` |
 | AccentRedMuted (`accent.redMuted`) | `#D93B3B` @ 25 % | `#C8372D` @ 25 % |
@@ -447,7 +447,7 @@ Werte in Klammern dienen der Orientierung; Code-Wahrheit sind die Slots in
 | ScopeGrid (`scope.gridZero`) | `#1A1D22` | `#CFCAC0` |
 | ScopeTrace (`scope.trace`) | `#EEF0F4` | `#6D6962` |
 | Segmented bed | `#111215` | `#D8D4CC` |
-| Segmented inactive Fill/Border/Text | `#111215` / `#2A2D32` / `#989DA6` | `#D8D4CC` / `#CFCAC0` / `#9A958C` |
+| Segmented inactive Fill/Border/Text | `#111215` / `#2A2D32` / `#989DA6` | `#D8D4CC` / `#ABA59A` / `#9A958C` |
 | Segmented active Fill/Border/Text | `#2A2E35` / `#3E434C` / `#EEF0F4` | `#F6F4EF` / `#C2BDB3` / `#6D6962` |
 | ContactShadow (`fader.contactShadow`) | `#000000` @ 45 % | `#000000` @ 12 % |
 | KnobPointer (`Palette::knobPointer`) | = TextPrimary `#EEF0F4` | = TextPrimary `#6D6962` |
@@ -463,11 +463,13 @@ das Panel, damit die aktive/gehoverte Zeile in allen Themes klar sichtbar ist.
 
 **Mid-Dark-Farbwerte (Factory, `klangtheme::midDark`):** Hintergrund
 `#23272E`, Panel `#2D323B`, Well `#20242B`, Scope-Hintergrund `#16191E`,
-Rahmen `#434A56`, Knob-Körper `#383E48`, aktiver Button `#4A5260`,
+Rahmen `#434A56`, Knob-Körper `#343A44` (effektiv nach Highlight-Tint
+`#454E5F`), aktiver Button `#4A5260`,
 Text primär `#D8DDE6`, Text aktiv `#F0F3F8`, Text gedimmt `#9AA3B2`, Akzent
 `#D93B3B`. Daraus abgeleitete Slots: Topbar `#272B33`, Overlay `#313640`,
 WellInner `#16191E`, Sekundärtext `#748091`, Tick-Skala `#606A7B`,
-Scope-Grid `#2E343F`, Row-Highlight `#4A5260`, Segment-Border `#667082`,
+Scope-Grid `#3C4452` (Rasterlinien @ 75 % Alpha, effektiv `#38404C` auf dem
+SCOPE-Panel), Row-Highlight `#4A5260`, Segment-Border `#667082`,
 Kontaktschatten `#000000` @ 35 %.
 
 **Overlay-/Dropdown-Flächen:** Cream nutzt ein leichtes Sheet (`#F6F4EF`,
@@ -1102,17 +1104,24 @@ Merkmale festgehalten (Doku-Regel §15).
 ### 16.3 Sektionen und Layout
 
 - **Overlay-Untergrund (V05):** Die Settings- und Master-FX-Overlay-Panels
-  nutzen die helle Highlight-Fläche der Hauptsektionen (`#262C34` Dark,
+  nutzen die helle Highlight-Fläche der Hauptsektionen (`#282E37` Dark,
   `#3F4757` Mid-Dark, `#F4F1EC` Cream); die Sektionskarten bleiben
   `surface::panel`-Karten. Dropdown-/Popup-/Tooltip-Flächen behalten ihre
   Overlay-Sheets (`#1A1E21` / `#F6F4EF` / `#313640`). Ein dunklerer
   Overlay-Boden (`overlayFloorColour`) gilt nur noch im Legacy-Look.
 - **Sektions-Highlighting (V05):** OSC, FILTER, FILTER ENVELOPE/AUX,
   AMP ENVELOPE/SEQUENCER und VOICES sind die Hauptsektionen. Dark/Mid-Dark
-  hellen sie per Tint-Overlay an (`#262C34` / `#3F4757`), Cream hält die
+  hellen sie per Tint-Overlay an (`#282E37` / `#3F4757`), Cream hält die
   Hauptflächen auf `#F4F1EC` und dimmt die Nebensektionen um 10 % (`#D7D4CF`);
   Cream-Grafik-Wells nutzen `#E4E1DB`. Der Status wird über
   `klangtheme::sectionHighlight` zentral gehalten.
+  **Kontrast-Feinkorrektur 1.6.13:** Dark hebt die Hauptsektionen per
+  `darkAlpha = 0.118` an (primärer Rahmen effektiv `#39404A` gegenüber
+  `#2A2D32` unten); Mid-Dark nutzt dunklere Knob-Flächen (`#343A44`) und ein
+  dezentes 3×3-Scope-Raster im Ruhezustand (nur Mid-Dark, Scope-Token
+  `#3C4452`); Cream schärft die 1-px-Kontur inaktiver Buttons (`#ABA59A`,
+  gedimmt `#9A948B`) und dunkelt Beschreibungstexte (`#635F59`) sowie inaktive
+  Tabs (`#807B73`) leicht ab.
 - **Overlay obere Zeile:** Linksbündig gepackt nach R3 (`start`, Restluft
   bleibt rechts). Reihenfolge: **UNDO/REDO** (`<`/`>`-Buttons mit
   `UNDO`/`REDO`-Micro-Caption wie in der Titelbar), **Amp Volume**, die

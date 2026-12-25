@@ -105,8 +105,8 @@ inline const juce::Colour bevelTop     { 0x80FFFFFF };
 inline const juce::Colour wellInner    { 0xffB7B1A6 };
 inline const juce::Colour dashed       { 0xff9D978C };
 inline const juce::Colour primaryWhite { 0xff6D6962 };
-inline const juce::Colour labelGray    { 0xff6D6962 };
-inline const juce::Colour mutedGray    { 0xff9A958C };
+inline const juce::Colour labelGray    { 0xff635F59 };
+inline const juce::Colour mutedGray    { 0xff807B73 };
 inline const juce::Colour knobPointerDim { 0xffADA8A0 };
 inline const juce::Colour tickScale    { 0xffB8B2A7 };
 inline const juce::Colour accentRed    { 0xffC8372D };
@@ -119,7 +119,7 @@ inline const juce::Colour envelopeShape { 0xff9F9A91 };
 inline const juce::Colour contactShadow { 0x1F000000 };
 inline const juce::Colour segBed            { 0xffD8D4CC };
 inline const juce::Colour segInactiveFill   { 0xffD8D4CC };
-inline const juce::Colour segInactiveBorder { 0xffCFCAC0 };
+inline const juce::Colour segInactiveBorder { 0xffABA59A };
 inline const juce::Colour segInactiveText   { 0xff9A958C };
 inline const juce::Colour segActiveFill     { 0xffF6F4EF };
 inline const juce::Colour segActiveBorder   { 0xffC2BDB3 };
@@ -134,7 +134,7 @@ inline const juce::Colour bg              { 0xff23272e };
 inline const juce::Colour topbar          { 0xff272b33 };
 inline const juce::Colour panel           { 0xff2d323b };
 inline const juce::Colour controlWell     { 0xff20242b };
-inline const juce::Colour controlCap      { 0xff383e48 };
+inline const juce::Colour controlCap      { 0xff343a44 };
 inline const juce::Colour overlay         { 0xff313640 };
 inline const juce::Colour hairline        { 0xff434a56 };
 inline const juce::Colour capEdge         { 0xff434a56 };
@@ -150,7 +150,7 @@ inline const juce::Colour tickScale       { 0xff606a7b };
 inline const juce::Colour accentRed       { 0xffd93b3b };
 inline const juce::Colour accentRedMuted  { 0x40d93b3b };
 inline const juce::Colour scopeBg         { 0xff16191e };
-inline const juce::Colour scopeGrid       { 0xff2e343f };
+inline const juce::Colour scopeGrid       { 0xff3c4452 };
 inline const juce::Colour scopeTrace      { 0xfff0f3f8 };
 inline const juce::Colour indicatorInk    { 0xfff0f3f8 };
 inline const juce::Colour contactShadow   { 0x59000000 };
@@ -238,14 +238,14 @@ inline juce::Colour trace    = base::scope::trace;
 // knobs move together:
 //   Dark / Mid-Dark: lift the five primary sections
 //     (OSC, FILTER, FILTER ENVELOPE, AMP ENVELOPE, VOICES).
-//     Dark panel #17191C -> #262C34, Mid-Dark #2D323B -> #3F4757.
+//     Dark panel #17191C -> #282E37, Mid-Dark #2D323B -> #3F4757.
 //   Cream: dim the five secondary sections (SCOPE, FILTER MODS, LFO,
 //     MOD MATRIX, AMP) by 10 % brightness; their buttons stay slightly lighter
 //     than the dimmed panel. #EFECE6 -> #D7D4CF.
 namespace sectionHighlight
 {
 inline const juce::Colour darkTint { 0xffa5cdff };
-inline constexpr float darkAlpha = 0.106f;
+inline constexpr float darkAlpha = 0.118f;
 inline const juce::Colour midDarkTint { 0xffa9c3ff };
 inline constexpr float midDarkAlpha = 0.145f;
 inline const juce::Colour creamDim { 0xff000000 };

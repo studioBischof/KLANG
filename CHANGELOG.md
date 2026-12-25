@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.6.13 - 2026-12-25
+
+### Changes
+
+- **Theme contrast pass (no layout or sound changes):**
+  - **Dark:** the five primary sections are lifted slightly more (`darkAlpha`
+    `0.106 -> 0.118`, effective panel `#262C34 -> #282E37`) with a slightly
+    clearer primary frame (`#373E48 -> #39404A` against the lower-panel
+    hairline `#2A2D32`). Dropdown surfaces stay unchanged.
+  - **Mid-Dark:** knob caps are minimally darker (`controlCap`
+    `#383E48 -> #343A44`, effective under the section tint
+    `#485163 -> #454E5F`) while the primary/secondary panel balance stays
+    unchanged. The idle SCOPE display gains a subtle 3x3 background grid using
+    the existing scope grid token (`scopeGrid` `#2E343F -> #3C4452`,
+    drawn at 75 % alpha in Mid-Dark only).
+  - **Cream:** inactive buttons get a clearer 1 px contour
+    (`segInactiveBorder` `#CFCAC0 -> #ABA59A`; dimmed in secondary sections
+    `#BAB6AD -> #9A948B`), small description text darkens slightly
+    (`labelGray` `#6D6962 -> #635F59`) and inactive tab labels darken
+    (`mutedGray` `#9A958C -> #807B73`). Inactive button fills, the warm
+    cream/stone balance and the dimmed curve-display wells remain unchanged.
+- **Shared design library:** `shared/KlangTheme.h` and
+  `shared/ui/ScopeComponent.h` are the canonical tokens/paint path for KLANG
+  and SCHLAG; the SCHLAG submodule is bumped to this release and its docs and
+  Mid-Dark landing-page `--cap` mirror `#343A44`.
+- **Docs, screenshots and landing page:** README, landing page, manual,
+  design-system notes and `design/DESIGN_COLOURS_CREAM.md` document the refined
+  values; all three theme screenshots are regenerated with new cache keys and
+  the landing-page Mid-Dark palette follows the new control cap. No layout,
+  spacing, typography, panel geometry, preset or audio changes.
+
 ## 1.6.12 - 2026-12-25
 
 ### Changes

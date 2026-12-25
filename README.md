@@ -10,11 +10,11 @@ KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
 live behind one oscillator interface; the MACRO OSC section switches between
 them.
 
-![KLANG editor](docs/screenshot-middark.png?v=4f06aaab)
+![KLANG editor](docs/screenshot-middark.png?v=886ea0d9)
 
 ## Download
 
-Latest release: **KLANG 1.6.12** - [`KLANG-1.6.12-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.12/KLANG-1.6.12-win64.zip)
+Latest release: **KLANG 1.6.13** - [`KLANG-1.6.13-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.13/KLANG-1.6.13-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -62,7 +62,11 @@ data is never overwritten.
   with 128 px graphs, while FILTER MODS, LFO and MOD MATRIX form a compact
   bottom row. The primary sections are highlighted per theme (Cream dims the
   secondary sections and uses brighter graph wells); the Settings and Master
-  FX overlays follow the highlight background.
+  FX overlays follow the highlight background. A contrast pass refines each
+  theme: Dark lifts its five primary cards and frames slightly, Mid-Dark
+  darkens knob caps and adds a subtle idle scope grid, and Cream gives
+  inactive buttons clearer contours plus darker helper text and inactive
+  tabs.
 - **Polyphony & unison:** up to 24 voices with round-robin allocation and
   current/retrigger voice stealing; unison stacks up to the voice count with
   spread, detune and equal-power panning; glide/legato and voice hold/latch

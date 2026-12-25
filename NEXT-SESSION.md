@@ -5,18 +5,17 @@ Befehle und die offenen Punkte.
 
 ## Ausgangslage
 
-- **Release 1.6.12** (Tag `v1.6.12`): Layout-Umbau (VOICES enthaelt GLIDE und
-  HOLD als Titelzeilen, 338/260-Raster fuer Spalten 2-4, LFO-Viererreihe mit
-  kurzen Labels, AMP mit zwei kleinen gestapelten Reglern + grossem Volume,
-  Filter-/ADSR-Grafiken 128 px), Theme-Sektions-Highlighting (Dark/Mid-Dark
-  heben die fuenf Hauptsektionen an, Cream dimmt die Nebensektionen um 10 %
-  und nutzt hellere Grafik-Wells `#E4E1DB`), Settings- und Master-FX-Overlay
-  im Highlight-Hintergrund, UI-JSON-Migrationen, Manual/README/Landingpage/
-  Design-Doku und neue Screenshots.
-- Asset: `out/KLANG-1.6.12-win64.zip` (Groesse 9.274.332 Bytes, SHA-256
-  `B51A16846738E90DE47F0FE1502B8841525803148D254BBB2A1F4506FB13ACE7`).
-- Version `1.6.12` in `CMakeLists.txt` / README / Landingpage; Deployt:
-  `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.12).
+- **Release 1.6.13** (Tag `v1.6.13`): Kontrast-Feinkorrektur fuer Dark,
+  Mid-Dark und Cream (Dark-Hauptpanels `#282E37` / Rahmen `#39404A`;
+  Mid-Dark-Knob-Flaechen `#343A44` effektiv `#454E5F` + dezentes 3x3-Scope-
+  Raster `#3C4452`; Cream-Inaktivkontur `#ABA59A`, Beschreibung `#635F59`,
+  inaktive Tabs `#807B73`), aktualisierte Theme-Screenshots/Cache-Keys,
+  Landingpage-Mid-Dark-Palette (`--cap: #343a44`), Doku inkl. Shared Design
+  Library und SCHLAG-Submodul-Sync. Keine Layout-/Klang-/Preset-Aenderungen.
+- Release-Asset: `out/KLANG-1.6.13-win64.zip` (Groesse 9.276.089 Bytes, SHA-256
+  `43164C835E4FFF1B5ECBB70F3C6A84C835B77E04F04941E89F3AA1AF63EBD506`).
+- Version `1.6.13` in `CMakeLists.txt` / README / Landingpage; Deployt:
+  `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.13).
 - Bitwig-Livetest (CLAP, v1.6.9): Fenster erscheint ~1,5 s nach dem Oeffnen
   (erster Start des Plugin-Hosts inklusive); `set_device_window_open` selbst
   antwortet in ~25 ms. `KLANGRender --check-default`: ~0,28 s.
@@ -119,6 +118,25 @@ Host-Test-Workflow (Bitwig): VST3/CLAP schliessen, bauen/deployen, neuesten
 holen; `KLANGRender`-Snapshots headless bevorzugen. `run-checks.ps1` sichert
 `Documents/KLANG/ui/gui-state.json` und stellt es wieder her.
 
+## Erledigt am 25.12.2026 (1.6.13)
+
+- **Kontrast-Feinkorrektur (nur Theme-Farben/Paint, kein Layout/Klang):**
+  Dark-Hauptpanels `darkAlpha 0.118` (`#282E37`, Rahmen `#39404A`); Mid-Dark
+  Knob-Caps `#343A44` (effektiv `#454E5F`) + dezentes 3x3-Scope-Raster im
+  Ruhezustand (`scopeGrid #3C4452`, 75 % Alpha, nur Mid-Dark); Cream
+  Inaktiv-Kontur `#ABA59A`, `labelGray #635F59`, `mutedGray #807B73`.
+  Dropdowns, Kurven-Wells und Cream/Steingrau-Balance unveraendert.
+- **Doku/Screenshots/Release:** CHANGELOG, README, Landingpage (v1.6.13,
+  neue Screenshots/Cache-Keys, `--cap: #343a44`), Manual, Design-System und
+  `design/DESIGN_COLOURS_CREAM.md` aktualisiert; `docs/screenshot-*.png` neu
+  erzeugt. Shared Design Library in KLANG gepflegt und SCHLAG-Submodul auf
+  diesen Stand gehoben.
+- **Verifikation:** `run-checks.ps1` = `pass=37 fail=0 known-fail=0 nulltest=11/11
+  bench=14/14`; KLANG_VST3 und KLANG_CLAP gebaut/deployt; Release-ZIP
+  `out/KLANG-1.6.13-win64.zip` (9.276.089 Bytes, SHA-256
+  `43164C835E4FFF1B5ECBB70F3C6A84C835B77E04F04941E89F3AA1AF63EBD506`),
+  GitHub-Release `v1.6.13`.
+
 ## Erledigt am 25.12.2026 (1.6.12)
 
 - **Layout:** VOICES buendelt VOICE PHASE, STEAL MODE FILTER+AMP, GLIDE und
@@ -200,8 +218,8 @@ Kein bekannter Codefehler oder Release-Blocker ist offen. Die folgenden Punkte
 sind Qualitaets-/Komfortausbau:
 
 1. **GitHub-Release-Upload.**
-   - Release `v1.6.12` mit `out/KLANG-1.6.12-win64.zip` ist veroeffentlicht
-     (`gh` ist eingeloggt; Landingpage-/README-Links zeigen auf `v1.6.12`).
+   - Release `v1.6.13` mit `out/KLANG-1.6.13-win64.zip` ist veroeffentlicht
+     (`gh` ist eingeloggt; Landingpage-/README-Links zeigen auf `v1.6.13`).
 2. **GitHub-Actions-Workflow validieren (optional).**
    - `.github/workflows/checks.yml` ist angelegt (Windows-Runner: Configure,
      `KLANGRender` bauen, `run-checks.ps1 -SkipBuild`). Erster Push/PR zeigt,

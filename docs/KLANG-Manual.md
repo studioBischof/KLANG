@@ -49,7 +49,11 @@ highlight background while the other sections recede slightly; in Cream the
 Filter and Envelope graph wells are also lighter. The Settings and Master FX
 overlays use the same highlight background. FILTER, FILTER ENVELOPE and AMP
 ENVELOPE form the taller top row; FILTER MODS, LFO and MOD MATRIX sit below;
-VOICES and AMP share the right column.
+VOICES and AMP share the right column. Contrast refinements keep the three
+themes clearly separated: Dark lifts the primary cards slightly, Mid-Dark
+uses minimally darker knob caps and a subtle idle scope grid, and Cream
+gives inactive buttons a clearer 1 px contour with slightly darker helper
+text and inactive tab labels.
 
 ### Storage and Preset Independence
 

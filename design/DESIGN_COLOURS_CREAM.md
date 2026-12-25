@@ -25,8 +25,8 @@ Referenz: `preview/KlangThemePreview.cpp` (`applyPreviewPalette(2)`), Palette-Fe
 | Rolle | Feld | Wert |
 |---|---|---|
 | Primärtext | `textPrimary` | `#6D6962` |
-| Label | `textLabel` | `#6D6962` |
-| Muted / Hilfstext | `textMuted` | `#9A958C` |
+| Label | `textLabel` | `#635F59` |
+| Muted / Hilfstext | `textMuted` | `#807B73` |
 | Skalen-Ticks | `tickScale` | `#B8B2A7` |
 | Akzent (Signalrot) | `accentRed` | `#C8372D` |
 | Akzent gedimmt | `accentRedMuted` | `#C8372D` @ 25 % (`#40C8372D`) |
@@ -49,7 +49,7 @@ Referenz: `preview/KlangThemePreview.cpp` (`applyPreviewPalette(2)`), Palette-Fe
 |---|---|---|
 | Bett | `segmented.bed` | `#D8D4CC` (= `controlWell`) |
 | Inaktiv Fill | `segmented.inactiveFill` | `#D8D4CC` |
-| Inaktiv Border | `segmented.inactiveBorder` | `#CFCAC0` |
+| Inaktiv Border | `segmented.inactiveBorder` | `#ABA59A` |
 | Inaktiv Text | `segmented.inactiveText` | `#9A958C` |
 | Aktiv Fill | `segmented.activeFill` | `#F6F4EF` |
 | Aktiv Border | `segmented.activeBorder` | `#C2BDB3` |
@@ -71,8 +71,8 @@ bevelTop      #FFFFFF 50%   (#80FFFFFF)
 dashed        #9D978C
 contactShadow #000000 12%   (#1F000000)
 textPrimary   #6D6962
-textLabel     #6D6962
-textMuted     #9A958C
+textLabel     #635F59
+textMuted     #807B73
 tickScale     #B8B2A7
 accentRed     #C8372D
 accentRedMuted #C8372D 25%  (#40C8372D)
@@ -85,7 +85,7 @@ scopeGrid     #CFCAC0
 scopeTrace    #6D6962
 seg.bed       #D8D4CC
 seg.inactiveFill   #D8D4CC
-seg.inactiveBorder #CFCAC0
+seg.inactiveBorder #ABA59A
 seg.inactiveText   #9A958C
 seg.activeFill     #F6F4EF
 seg.activeBorder   #C2BDB3
