@@ -157,16 +157,6 @@ public:
                                  : polytheme::roles::accentMuted());
             g.drawText(labels[i], textArea, juce::Justification::centredRight,
                        false);
-
-            if (isActive)
-            {
-                const float width =
-                    juce::GlyphArrangement::getStringWidth(font, labels[i]);
-                const float right = (float)textArea.getRight();
-                const float underlineY = (float)area.getBottom() - 2.0f;
-                g.fillRect(juce::Rectangle<float>(
-                    right - width, underlineY, width, 2.0f));
-            }
         }
     }
 

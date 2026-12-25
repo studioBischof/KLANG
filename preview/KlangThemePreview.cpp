@@ -279,28 +279,24 @@ public:
         g.fillRoundedRectangle(r.reduced(1.0f), geometry::radiusScope);
 
         // PRE / POST / LFO toggles top-right, styled like section titles: the
-        // selected one is underlined.
+        // selected one is bold only (no underline).
         {
-            const auto font = roleFont(typography::sectionTitleScale, juce::Font::bold,
-                                       typography::trackingSectionTitle);
+            const auto boldFont =
+                roleFont(typography::sectionTitleScale, juce::Font::bold,
+                         typography::trackingSectionTitle);
+            const auto normalFont =
+                roleFont(typography::sectionTitleScale, juce::Font::plain,
+                         typography::trackingSectionTitle);
             static const char* names[3] = { "PRE", "POST", "LFO" };
             const auto rects = labelRects();
-            g.setFont(font);
             for (int i = 0; i < 3; ++i)
             {
                 const bool on = i == activeMode;
-                g.setColour(on ? activePalette().textPrimary : activePalette().textMuted);
+                g.setFont(on ? boldFont : normalFont);
+                g.setColour(on ? activePalette().textPrimary
+                               : activePalette().textMuted);
                 g.drawText(names[i], rects[(size_t) i],
                            juce::Justification::centredLeft, false);
-                if (on)
-                {
-                    g.setColour(activePalette().textPrimary);
-                    g.fillRect(rects[(size_t) i].getX(),
-                               rects[(size_t) i].getBottom()
-                                   - geometry::strokeTabIndicator,
-                               rects[(size_t) i].getWidth(),
-                               geometry::strokeTabIndicator);
-                }
             }
         }
 
