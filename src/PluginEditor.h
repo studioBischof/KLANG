@@ -510,8 +510,6 @@ private:
     std::unique_ptr<UiSectionBuilder> filterEnvSection;
     std::unique_ptr<UiSectionBuilder> auxEnvSection;
     std::unique_ptr<UiSectionBuilder> ampEnvSection;
-    std::unique_ptr<UiSectionBuilder> glideSection;
-    std::unique_ptr<UiSectionBuilder> voiceHoldSection;
     std::unique_ptr<UiSectionBuilder> ampSection;
     std::unique_ptr<UiSectionBuilder> lfoSection;
     std::unique_ptr<UiSectionBuilder> lfo2Section;

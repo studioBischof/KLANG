@@ -233,6 +233,57 @@ inline juce::Colour trace    = base::scope::trace;
 
 } // namespace color
 
+// --- Section emphasis overlay ------------------------------------------------
+// Painted over the section frame and its controls so the panel, buttons and
+// knobs move together:
+//   Dark / Mid-Dark: lift the five primary sections
+//     (OSC, FILTER, FILTER ENVELOPE, AMP ENVELOPE, VOICES).
+//     Dark panel #17191C -> #262C34, Mid-Dark #2D323B -> #3F4757.
+//   Cream: dim the five secondary sections (SCOPE, FILTER MODS, LFO,
+//     MOD MATRIX, AMP) by 10 % brightness; their buttons stay slightly lighter
+//     than the dimmed panel. #EFECE6 -> #D7D4CF.
+namespace sectionHighlight
+{
+inline const juce::Colour darkTint { 0xffa5cdff };
+inline constexpr float darkAlpha = 0.106f;
+inline const juce::Colour midDarkTint { 0xffa9c3ff };
+inline constexpr float midDarkAlpha = 0.145f;
+inline const juce::Colour creamDim { 0xff000000 };
+inline constexpr float creamDimAlpha = 0.10f;
+inline const juce::Colour creamPrimaryPanel { 0xfff4f1ec };
+
+// Cream paints the primary section frames one step brighter (#F4F1EC);
+// Dark / Mid-Dark use the normal panel plus the overlay tint above.
+inline juce::Colour primaryPanel()
+{
+    return creamBase ? creamPrimaryPanel : color::surface::panel;
+}
+
+// Final visible primary section background (including the Dark/Mid-Dark
+// overlay lift). Used by the Settings and Master FX overlay floors.
+inline juce::Colour highlightPanel()
+{
+    if (creamBase)
+        return creamPrimaryPanel;
+
+    const auto tint = midDarkBase ? midDarkTint : darkTint;
+    const float alpha = midDarkBase ? midDarkAlpha : darkAlpha;
+    return color::surface::panel.interpolatedWith(tint, alpha);
+}
+}
+
+// Display wells (filter response, envelope graphs): Cream gets a slightly
+// lighter graph background than the recessed controlWell so the top graphics
+// sit closer to the bright primary sections.
+namespace graph
+{
+inline const juce::Colour creamWell { 0xffe4e1db };
+inline juce::Colour well()
+{
+    return creamBase ? creamWell : color::surface::controlWell;
+}
+}
+
 // --- Gradient deltas (luminance steps; flat, matte, no sheen) ----------------
 // Applied with juce::Colour::withMultipliedBrightness(1.0f + delta).
 namespace gradient

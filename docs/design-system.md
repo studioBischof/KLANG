@@ -202,19 +202,19 @@ letzte Unterkante = 678
 |---|---|---|---|
 | 1 | macroOsc, scope | scope | Zeichenfläche wächst |
 | 2 | filter, filterMods | filterMods | untere Sektion, Luft unten |
-| 3 | filterEnv, ampEnv | keine (gleich) | gleiche Inhalte |
-| 4 | lfo, modMatrix | modMatrix | Zeichenfläche wächst |
-| 5 | voices, voiceHold, glide, amp | amp | untere Sektion |
+| 3 | filterEnv, lfo | filterEnv | Envelope-Block trägt Rest |
+| 4 | ampEnv, modMatrix | ampEnv | Envelope-Block trägt Rest |
+| 5 | voices, amp | amp | untere Sektion |
 
 ### 5.3 Zielhöhen
 
 | Spalte | Höhen | Summe + Gaps |
 |---|---|---:|
 | 1 | 436, 162 | 598 + 16 |
-| 2 | 290, 308 | 598 + 16 |
-| 3 | 299, 299 | 598 + 16 |
-| 4 | 316, 282 | 598 + 16 |
-| 5 | 290, 74, 86, 116 | 566 + 48 |
+| 2 | 338, 260 | 598 + 16 |
+| 3 | 338, 260 | 598 + 16 |
+| 4 | 338, 260 | 598 + 16 |
+| 5 | 436, 162 | 598 + 16 |
 
 ### 5.4 Die fünf Ausnahmen
 
@@ -1101,11 +1101,18 @@ Merkmale festgehalten (Doku-Regel §15).
 
 ### 16.3 Sektionen und Layout
 
-- **Overlay-Untergrund (V05):** Das Master-FX-Overlay-Panel nutzt denselben
-  Seiten-Grund (`bg::saturnBlack`, Cream `#E5E2DC`) wie der Haupteditor und
-  GUI OPTIONS; die Sektionskarten bleiben erhabene `surface::panel`-Karten.
-  Ein dunklerer Overlay-Boden (`overlayFloorColour`) gilt nur noch im
-  Legacy-Look.
+- **Overlay-Untergrund (V05):** Die Settings- und Master-FX-Overlay-Panels
+  nutzen die helle Highlight-Fläche der Hauptsektionen (`#262C34` Dark,
+  `#3F4757` Mid-Dark, `#F4F1EC` Cream); die Sektionskarten bleiben
+  `surface::panel`-Karten. Dropdown-/Popup-/Tooltip-Flächen behalten ihre
+  Overlay-Sheets (`#1A1E21` / `#F6F4EF` / `#313640`). Ein dunklerer
+  Overlay-Boden (`overlayFloorColour`) gilt nur noch im Legacy-Look.
+- **Sektions-Highlighting (V05):** OSC, FILTER, FILTER ENVELOPE/AUX,
+  AMP ENVELOPE/SEQUENCER und VOICES sind die Hauptsektionen. Dark/Mid-Dark
+  hellen sie per Tint-Overlay an (`#262C34` / `#3F4757`), Cream hält die
+  Hauptflächen auf `#F4F1EC` und dimmt die Nebensektionen um 10 % (`#D7D4CF`);
+  Cream-Grafik-Wells nutzen `#E4E1DB`. Der Status wird über
+  `klangtheme::sectionHighlight` zentral gehalten.
 - **Overlay obere Zeile:** Linksbündig gepackt nach R3 (`start`, Restluft
   bleibt rechts). Reihenfolge: **UNDO/REDO** (`<`/`>`-Buttons mit
   `UNDO`/`REDO`-Micro-Caption wie in der Titelbar), **Amp Volume**, die

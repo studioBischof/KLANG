@@ -44,6 +44,19 @@ public:
         customLayouts[id] = std::move(layoutFn);
     }
 
+    // Optional bespoke layout for a builder-created node (e.g. the AMP knob
+    // row with two stacked small knobs and the large volume knob). The
+    // callback receives the node bounds and the created controls in
+    // node.parameters order.
+    using NodeLayoutFn = std::function<void(juce::Rectangle<int>,
+                                            const UiNodeSpec&,
+                                            const std::vector<juce::Component*>&)>;
+
+    void registerNodeLayout(const juce::String& id, NodeLayoutFn layoutFn)
+    {
+        nodeLayouts[id] = std::move(layoutFn);
+    }
+
     juce::Component* getComponent(const juce::String& id) const
     {
         const auto found = registry.find(id);
@@ -83,33 +96,95 @@ public:
 
         // Keep existing user filter.json files in sync with the new filter
         // layout (response graph + the three rotary controls). Older files
-        // only contain the horizontal sliders and no filterGraph node.
+        // only contain the horizontal sliders and no filterGraph node, or a
+        // shorter graph that no longer matches the FILTER section height.
         if (ok && ! stale && sectionId == "filter")
         {
             bool hasFilterGraph = false;
+            bool graphHasHeight = false;
 
             for (const auto& node : parsed.children)
                 if (node.type == "custom" && node.componentId == "filterGraph")
+                {
                     hasFilterGraph = true;
+                    graphHasHeight = node.height >= 128;
+                }
 
-            if (! hasFilterGraph)
+            if (! hasFilterGraph || ! graphHasHeight)
                 stale = true;
         }
 
-        // Envelope sections moved from vertical sliders to the interactive
-        // envelope graph + rotary controls.
+        // Glide and Voice Hold now live inside the VOICES section as titled
+        // rows; older voices.json files without them are migrated.
+        if (ok && ! stale && sectionId == "voices")
+        {
+            bool hasGlideRow = false;
+            bool hasHoldRow = false;
+
+            for (const auto& node : parsed.children)
+            {
+                if (node.type == "custom" && node.componentId == "glideRow")
+                    hasGlideRow = true;
+
+                if (node.type == "componentRow")
+                    for (const auto& p : node.parameters)
+                        if (p == "latchButton" || p == "killButton")
+                            hasHoldRow = true;
+            }
+
+            if (! hasGlideRow || ! hasHoldRow)
+                stale = true;
+        }
+
+        // LFO sections now use one compact 4-knob row in the 260 px slot
+        // below Filter Envelope; older 2x2 files are migrated.
+        if (ok && ! stale
+            && (sectionId == "lfo" || sectionId == "lfo2" || sectionId == "lfo3"))
+        {
+            bool hasFourKnobRow = false;
+
+            for (const auto& node : parsed.children)
+                if (node.type == "knobRow" && node.parameters.size() == 4)
+                    hasFourKnobRow = true;
+
+            if (! hasFourKnobRow)
+                stale = true;
+        }
+
+        // AMP now uses its bespoke row: two small stacked knobs plus the
+        // full-size volume knob. Older amp.json files still hold one flat row
+        // of three equal knobs and are migrated.
+        if (ok && ! stale && sectionId == "amp")
+        {
+            bool hasAmpRow = false;
+
+            for (const auto& node : parsed.children)
+                if (node.type == "knobRow" && node.componentId == "ampRow"
+                    && node.height >= 116)
+                    hasAmpRow = true;
+
+            if (! hasAmpRow)
+                stale = true;
+        }
+
+        // Envelope sections use the same 128 px graph height as FILTER and
+        // generous 27 px row gaps for the taller top row.
         if (ok && ! stale
             && (sectionId == "filterEnv" || sectionId == "auxEnv"
                 || sectionId == "ampEnv"))
         {
             bool hasEnvelopeGraph = false;
+            bool graphHasHeight = false;
 
             for (const auto& node : parsed.children)
                 if (node.type == "custom"
                     && node.componentId == "envelopeGraph")
+                {
                     hasEnvelopeGraph = true;
+                    graphHasHeight = node.height >= 128;
+                }
 
-            if (! hasEnvelopeGraph)
+            if (! hasEnvelopeGraph || ! graphHasHeight)
                 stale = true;
         }
 
@@ -124,6 +199,12 @@ public:
         }
 
         frameComponent = std::make_unique<MacroSixSectionFrame>(spec.title);
+        // Primary sections match the overlay emphasis group: OSC, FILTER,
+        // both envelopes (incl. aux alternate) and VOICES.
+        frameComponent->setPrimarySection(
+            spec.id == "macroOsc" || spec.id == "filter"
+            || spec.id == "filterEnv" || spec.id == "auxEnv"
+            || spec.id == "ampEnv" || spec.id == "voices");
         parent.addAndMakeVisible(*frameComponent);
 
         for (const auto& node : spec.children)
@@ -168,9 +249,17 @@ public:
 
             const bool v05FaderRow =
                 editorUsesNewTheme() && node.type == "vSliderRow";
+            const auto nodeLayoutIt =
+                node.componentId.isNotEmpty()
+                    ? nodeLayouts.find(node.componentId)
+                    : nodeLayouts.end();
+            const bool hasNodeLayout =
+                nodeLayoutIt != nodeLayouts.end()
+                && nodeLayoutIt->second != nullptr;
             bool ringRow = false;
 
-            if (editorUsesNewTheme() && node.type == "knobRow")
+            if (editorUsesNewTheme() && node.type == "knobRow"
+                && ! hasNodeLayout)
                 for (const auto& parameter : node.parameters)
                     if (parameter == "ampVolume")
                         ringRow = true;
@@ -186,6 +275,17 @@ public:
 
             if (i < nodeBounds.size())
                 nodeBounds[i] = { x, nodeTop, width, nodeHeight };
+
+            if (hasNodeLayout)
+            {
+                static const std::vector<juce::Component*> noComponents;
+                const auto& comps =
+                    i < nodeComponents.size() ? nodeComponents[i] : noComponents;
+                nodeLayoutIt->second({ x, nodeTop, width, nodeHeight },
+                                     node, comps);
+                y = nodeTop + nodeHeight;
+                continue;
+            }
 
             if (node.type == "custom")
             {
@@ -735,6 +835,7 @@ private:
     std::vector<DynamicText> dynamicTexts;
     std::map<juce::String, std::function<void(juce::Rectangle<int>,
                                               const UiNodeSpec&)>> customLayouts;
+    std::map<juce::String, NodeLayoutFn> nodeLayouts;
     std::map<juce::String, juce::Component*> controlsByParameter;
     bool parsedFromFile = false;
 };

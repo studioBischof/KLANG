@@ -79,7 +79,7 @@ inline UiSectionSpec defaultVoicesSection()
         n.type = "title";
         n.text = "VOICE PHASE";
         n.height = designtokens::rowTitle;
-        n.spaceBefore = 18;
+        n.spaceBefore = 15;
         add(n);
     }
     {
@@ -95,13 +95,45 @@ inline UiSectionSpec defaultVoicesSection()
         n.type = "title";
         n.text = "STEAL MODE FILTER+AMP";
         n.height = designtokens::rowTitle;
-        n.spaceBefore = 6;
+        n.spaceBefore = 19;
         add(n);
     }
     {
         UiNodeSpec n;
         n.type = "toggle";
         n.parameter = "stealMode";
+        n.height = designtokens::rowToggle;
+        n.spaceBefore = 0;
+        add(n);
+    }
+    {
+        UiNodeSpec n;
+        n.type = "title";
+        n.text = "GLIDE";
+        n.height = designtokens::rowTitle;
+        n.spaceBefore = 19;
+        add(n);
+    }
+    {
+        UiNodeSpec n;
+        n.type = "custom";
+        n.componentId = "glideRow";
+        n.height = 40;
+        n.spaceBefore = 0;
+        add(n);
+    }
+    {
+        UiNodeSpec n;
+        n.type = "title";
+        n.text = "HOLD";
+        n.height = designtokens::rowTitle;
+        n.spaceBefore = 13;
+        add(n);
+    }
+    {
+        UiNodeSpec n;
+        n.type = "componentRow";
+        n.parameters = { "latchButton", "killButton" };
         n.height = designtokens::rowToggle;
         n.spaceBefore = 0;
         add(n);
@@ -123,8 +155,9 @@ inline UiSectionSpec defaultFilterSection()
 
     // Filter response display, then the filter type row with its step
     // buttons, three rotary controls and the character/subtype dropdown.
+    // 128 px graph height is the reference for the ADSR graphs (338 px top row).
     { UiNodeSpec n; n.type = "custom"; n.componentId = "filterGraph";
-      n.height = 80; n.spaceBefore = 0; add(n); }
+      n.height = 128; n.spaceBefore = 0; add(n); }
     { UiNodeSpec n; n.type = "choice"; n.parameter = "filterType";
       n.height = designtokens::rowChoice; n.spaceBefore = 8; add(n); }
     { UiNodeSpec n; n.type = "knobRow";
@@ -152,15 +185,15 @@ inline UiSectionSpec envelopeSectionSpec(const juce::String& id,
     auto add = [&s](UiNodeSpec n) { s.children.push_back(std::move(n)); };
 
     { UiNodeSpec n; n.type = "custom"; n.componentId = "envelopeGraph";
-      n.height = 110; n.spaceBefore = 0; add(n); }
+      n.height = 128; n.spaceBefore = 0; add(n); }
     { UiNodeSpec n; n.type = "knobRow";
       n.parameters = { prefix + "Attack", prefix + "Decay",
                        prefix + "Sustain", prefix + "Release" };
       n.labels = { "Attack", "Decay", "Sustain", "Release" };
-      n.height = designtokens::rowKnobs; n.spaceBefore = 8; add(n); }
+      n.height = designtokens::rowKnobs; n.spaceBefore = 27; add(n); }
     { UiNodeSpec n; n.type = "choice"; n.parameter = modeParam;
       n.text = "Env Mode"; n.showTitle = true;
-      n.height = designtokens::rowChoiceTitled; n.spaceBefore = 10; add(n); }
+      n.height = designtokens::rowChoiceTitled; n.spaceBefore = 27; add(n); }
 
     return s;
 }
@@ -183,41 +216,6 @@ inline UiSectionSpec defaultAmpEnvSection(int height = 0)
 
 
 
-inline UiSectionSpec defaultGlideSection()
-{
-    UiSectionSpec s;
-    s.id = "glide";
-    s.title = "GLIDE";
-    s.height = 80;
-    s.contentTop = designtokens::contentTop;
-
-    // Two buttons and the time knob; the editor lays them out.
-    UiNodeSpec n;
-    n.type = "custom";
-    n.componentId = "glideRow";
-    n.height = 40;
-    n.spaceBefore = 0;
-    s.children.push_back(n);
-    return s;
-}
-
-inline UiSectionSpec defaultVoiceHoldSection()
-{
-    UiSectionSpec s;
-    s.id = "voiceHold";
-    s.title = "VOICE HOLD";
-    s.height = 70;
-    s.contentTop = designtokens::contentTop;
-
-    UiNodeSpec n;
-    n.type = "componentRow";
-    n.parameters = { "latchButton", "killButton" };
-    n.height = 28;
-    n.spaceBefore = 0;
-    s.children.push_back(n);
-    return s;
-}
-
 inline UiSectionSpec defaultAmpSection(int height = 130)
 {
     UiSectionSpec s;
@@ -226,21 +224,24 @@ inline UiSectionSpec defaultAmpSection(int height = 130)
     s.height = height > 0 ? height : 130;
     s.contentTop = designtokens::contentTop;
 
-    // All three fit in one row (3 × 66 px).
+    // Bespoke AMP row: two small stacked knobs on the left, the full-size
+    // Volume knob on the right. The row fills the 116 px inner height.
     UiNodeSpec n;
     n.type = "knobRow";
+    n.componentId = "ampRow";
     n.parameters = { "velocityToAmp", "lfoToAmp", "ampVolume" };
     n.labels = { "Vel > Amp", "LFO1 > Amp", "Volume" };
-    n.height = designtokens::rowKnobs;
+    n.height = 116;
     n.spaceBefore = 0;
     s.children.push_back(n);
 
     return s;
 }
 
-// height and curveGap differ per plug-in: polyPlaits is 20 px taller, and that
-// room goes into the gap below the shape dropdown.
-inline UiSectionSpec defaultLfoSection(int height = 328, int curveGap = 4)
+// LFO sections sit in the 260 px slot below Filter Envelope. The four
+// performance knobs share one compact row (35 px, ADSR-sized), with the
+// available height going into the gaps and the knobs anchored at the bottom.
+inline UiSectionSpec defaultLfoSection(int height = 260, int curveGap = 12)
 {
     UiSectionSpec s;
     s.id = "lfo";
@@ -256,16 +257,16 @@ inline UiSectionSpec defaultLfoSection(int height = 328, int curveGap = 4)
       n.height = 28; n.spaceBefore = curveGap; add(n); }
     { UiNodeSpec n; n.type = "componentRow";
       n.parameters = { "lfoModeButton", "lfoSyncButton", "lfoFreeButton" };
-      n.height = 28; n.spaceBefore = 10; add(n); }
-    { UiNodeSpec n; n.type = "knobRow"; n.parameters = { "lfoRate", "lfoDelay" };
-      n.labels = { "LFO1 Rate", "LFO1 Delay" }; n.height = designtokens::rowKnobs; n.spaceBefore = 14; add(n); }
-    { UiNodeSpec n; n.type = "knobRow"; n.parameters = { "lfoFade", "lfoFadeOut" };
-      n.labels = { "LFO1 Fade In", "LFO1 Fade Out" }; n.height = designtokens::rowKnobs; n.spaceBefore = 10; add(n); }
+      n.height = 28; n.spaceBefore = 16; add(n); }
+    { UiNodeSpec n; n.type = "knobRow";
+      n.parameters = { "lfoRate", "lfoDelay", "lfoFade", "lfoFadeOut" };
+      n.labels = { "Rate", "Delay", "Fade In", "Fade Out" };
+      n.height = designtokens::rowKnobs; n.spaceBefore = 20; add(n); }
 
     return s;
 }
 
-inline UiSectionSpec defaultLfo2Section(int height = 328, int curveGap = 4)
+inline UiSectionSpec defaultLfo2Section(int height = 260, int curveGap = 12)
 {
     UiSectionSpec s;
     s.id = "lfo2";
@@ -281,16 +282,16 @@ inline UiSectionSpec defaultLfo2Section(int height = 328, int curveGap = 4)
       n.height = 28; n.spaceBefore = curveGap; add(n); }
     { UiNodeSpec n; n.type = "componentRow";
       n.parameters = { "lfo2ModeButton", "lfo2SyncButton", "lfo2FreeButton" };
-      n.height = 28; n.spaceBefore = 10; add(n); }
-    { UiNodeSpec n; n.type = "knobRow"; n.parameters = { "lfo2Rate", "lfo2Delay" };
-      n.labels = { "LFO2 Rate", "LFO2 Delay" }; n.height = designtokens::rowKnobs; n.spaceBefore = 14; add(n); }
-    { UiNodeSpec n; n.type = "knobRow"; n.parameters = { "lfo2Fade", "lfo2FadeOut" };
-      n.labels = { "LFO2 Fade In", "LFO2 Fade Out" }; n.height = designtokens::rowKnobs; n.spaceBefore = 10; add(n); }
+      n.height = 28; n.spaceBefore = 16; add(n); }
+    { UiNodeSpec n; n.type = "knobRow";
+      n.parameters = { "lfo2Rate", "lfo2Delay", "lfo2Fade", "lfo2FadeOut" };
+      n.labels = { "Rate", "Delay", "Fade In", "Fade Out" };
+      n.height = designtokens::rowKnobs; n.spaceBefore = 20; add(n); }
 
     return s;
 }
 
-inline UiSectionSpec defaultLfo3Section(int height = 328, int curveGap = 4)
+inline UiSectionSpec defaultLfo3Section(int height = 260, int curveGap = 12)
 {
     UiSectionSpec s;
     s.id = "lfo3";
@@ -306,11 +307,11 @@ inline UiSectionSpec defaultLfo3Section(int height = 328, int curveGap = 4)
       n.height = 28; n.spaceBefore = curveGap; add(n); }
     { UiNodeSpec n; n.type = "componentRow";
       n.parameters = { "lfo3ModeButton", "lfo3SyncButton", "lfo3FreeButton" };
-      n.height = 28; n.spaceBefore = 10; add(n); }
-    { UiNodeSpec n; n.type = "knobRow"; n.parameters = { "lfo3Rate", "lfo3Delay" };
-      n.labels = { "LFO3 Rate", "LFO3 Delay" }; n.height = designtokens::rowKnobs; n.spaceBefore = 14; add(n); }
-    { UiNodeSpec n; n.type = "knobRow"; n.parameters = { "lfo3Fade", "lfo3FadeOut" };
-      n.labels = { "LFO3 Fade In", "LFO3 Fade Out" }; n.height = designtokens::rowKnobs; n.spaceBefore = 10; add(n); }
+      n.height = 28; n.spaceBefore = 16; add(n); }
+    { UiNodeSpec n; n.type = "knobRow";
+      n.parameters = { "lfo3Rate", "lfo3Delay", "lfo3Fade", "lfo3FadeOut" };
+      n.labels = { "Rate", "Delay", "Fade In", "Fade Out" };
+      n.height = designtokens::rowKnobs; n.spaceBefore = 20; add(n); }
 
     return s;
 }

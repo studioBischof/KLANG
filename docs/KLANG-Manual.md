@@ -43,7 +43,13 @@ Each reference entry follows the same structure:
 Open **GUI OPTIONS** from the title bar (the small gear button, or click the
 **KLANG** title to cycle themes) to change the look of the editor. KLANG has
 three themes: **Mid-Dark** (default, a mid-dark slate between Dark and Cream),
-**Dark** and **Cream**.
+**Dark** and **Cream**. The five main sections (OSC, FILTER, FILTER
+ENVELOPE/AUX ENVELOPE, AMP ENVELOPE/SEQUENCER and VOICES) use the theme's
+highlight background while the other sections recede slightly; in Cream the
+Filter and Envelope graph wells are also lighter. The Settings and Master FX
+overlays use the same highlight background. FILTER, FILTER ENVELOPE and AMP
+ENVELOPE form the taller top row; FILTER MODS, LFO and MOD MATRIX sit below;
+VOICES and AMP share the right column.
 
 ### Storage and Preset Independence
 
@@ -2664,6 +2670,9 @@ third for tremolo or rhythmic movement.
 
 ### Shape, rate and timing
 
+The **Rate**, **Delay**, **Fade In** and **Fade Out** knobs share one compact
+row at the bottom of the LFO panel.
+
 - **Shape:** **Sine** (smooth), **Saw up** / **Saw down** (rising/falling
   ramps), **Triangle**, **Pulse** (high first half, low second half), **S&H**
   (a new random value each cycle, held) and **Random Smooth** (random targets
@@ -2717,8 +2726,9 @@ third for tremolo or rhythmic movement.
 
 ## Voices Glide and Voice Hold
 
-The **VOICES** panel (with the **GLIDE** row at its foot) and the **VOICE
-HOLD** row control polyphony, unison stacking and pitch transitions.
+The **VOICES** panel contains the **VOICE PHASE**, **STEAL MODE FILTER+AMP**,
+**GLIDE** and **HOLD** titled rows and controls polyphony, unison stacking,
+pitch transitions and latched notes.
 
 - **Voices** (`1 … 24`) sets how many voices can sound at once.
 - **Unison** stacks several voices per note (up to 8, limited by Voices) for
@@ -2767,8 +2777,9 @@ HOLD** row control polyphony, unison stacking and pitch transitions.
 
 ## Amp Section
 
-The **AMP** panel holds **Vel > Amp**, **LFO1 > Amp** and **Volume**. Note
-that **Volume** here is the input gain into the master FX chain (above `1.0`
+The **AMP** panel arranges **Vel > Amp** and **LFO1 > Amp** as two smaller
+knobs stacked on the left and **Volume** as the full-size knob on the right.
+Note that **Volume** here is the input gain into the master FX chain (above `1.0`
 it adds soft saturation — see [Amp Volume (pre-stage)](#Amp%20Volume%20%28pre-stage%29)),
 while the final output level is the **Master** volume in the header. The
 per-voice level is **Voice Amp** (`Amp/Volume` in the matrix or the host

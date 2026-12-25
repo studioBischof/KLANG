@@ -14,22 +14,22 @@
     {
       "x": 258, "width": 224, "bottom": 678,
       "sections": ["filter", "filterMods"],
-      "heights": [290, 308]
+      "heights": [338, 260]
     },
     {
       "x": 498, "width": 224, "bottom": 678,
-      "sections": ["filterEnv", "ampEnv"],
-      "heights": [299, 299]
+      "sections": ["filterEnv", "lfo"],
+      "heights": [338, 260]
     },
     {
       "x": 738, "width": 224, "bottom": 678,
-      "sections": ["lfo", "modMatrix"],
-      "heights": [316, 282]
+      "sections": ["ampEnv", "modMatrix"],
+      "heights": [338, 260]
     },
     {
       "x": 978, "width": 224, "bottom": 678,
-      "sections": ["voices", "voiceHold", "glide", "amp"],
-      "heights": [290, 74, 86, 116]
+      "sections": ["voices", "amp"],
+      "heights": [436, 162]
     }
   ]
 }

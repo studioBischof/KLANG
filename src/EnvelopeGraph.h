@@ -60,7 +60,7 @@ public:
             return;
 
         const float radius = klangtheme::geometry::radiusControl;
-        g.setColour(klangtheme::color::surface::controlWell);
+        g.setColour(klangtheme::graph::well());
         g.fillRoundedRectangle(bounds, radius);
         g.setColour(klangtheme::color::border::hairline);
         g.drawRoundedRectangle(bounds.reduced(0.5f), radius,

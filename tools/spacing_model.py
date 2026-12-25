@@ -105,11 +105,10 @@ SECTIONS: dict[str, Section] = {
     "scope": Section("scope", kind="canvas", min_height=100, flex=1,
                      content_top=0),
     "filter": Section("filter", [
-        Node("choice", ROW_CHOICE),
-        Node("slider", ROW_SLIDER, GAP_S),
-        Node("slider", ROW_SLIDER, GAP_M),
-        Node("slider", ROW_SLIDER, GAP_M),
-        Node("component", 46, GAP_M),
+        Node("custom", 128),
+        Node("choice", ROW_CHOICE, 8),
+        Node("knobRow", ROW_KNOBS, 8),
+        Node("component", 46, 10),
     ]),
     "filterMods": Section("filterMods", [
         Node("toggle", ROW_TOGGLE),
@@ -117,40 +116,43 @@ SECTIONS: dict[str, Section] = {
         knob_row(GAP_M),
     ], flex=1),
     "filterEnv": Section("filterEnv", [
-        Node("vSliderRow", 234, 0, flex=1, min_height=ENV_SLIDER_MIN),
-        Node("choice", 46, GAP_S),
-    ]),
+        Node("custom", 128),
+        Node("knobRow", ROW_KNOBS, 27),
+        Node("choice", 46, 27),
+    ], flex=1),
     "ampEnv": Section("ampEnv", [
-        Node("vSliderRow", 234, 0, flex=1, min_height=ENV_SLIDER_MIN),
-        Node("choice", 46, GAP_S),
-    ]),
+        Node("custom", 128),
+        Node("knobRow", ROW_KNOBS, 27),
+        Node("choice", 46, 27),
+    ], flex=1),
     "lfo": Section("lfo", [
         Node("choice", 46),
-        Node("curveSwitch", 28, 6),
-        Node("componentRow", 28, 10),
-        knob_row(14),
-        knob_row(10),
+        Node("curveSwitch", 28, 12),
+        Node("componentRow", 28, 16),
+        Node("knobRow", ROW_KNOBS, 20),
     ]),
-    "modMatrix": Section("modMatrix", kind="canvas", min_height=200, flex=1),
+    "modMatrix": Section("modMatrix", kind="canvas", min_height=260, flex=0),
     "voices": Section("voices", [
         knob_row(),
         knob_row(),
-        Node("title", ROW_TITLE, 18),
+        Node("title", ROW_TITLE, 15),
         Node("toggle", ROW_TOGGLE),
-        Node("title", ROW_TITLE, 6),
+        Node("title", ROW_TITLE, 19),
         Node("toggle", ROW_TOGGLE),
+        Node("title", ROW_TITLE, 19),
+        Node("custom", 40),
+        Node("title", ROW_TITLE, 13),
+        Node("componentRow", 28),
     ]),
-    "voiceHold": Section("voiceHold", [Node("componentRow", 28)]),
-    "glide": Section("glide", [Node("custom", 40)]),
-    "amp": Section("amp", [knob_row()], flex=1),
+    "amp": Section("amp", [Node("knobRow", 116)], flex=1),
 }
 
 COLUMNS = [
     (18, ["macroOsc", "scope"]),
     (258, ["filter", "filterMods"]),
-    (498, ["filterEnv", "ampEnv"]),
-    (738, ["lfo", "modMatrix"]),
-    (978, ["voices", "voiceHold", "glide", "amp"]),
+    (498, ["filterEnv", "lfo"]),
+    (738, ["ampEnv", "modMatrix"]),
+    (978, ["voices", "amp"]),
 ]
 
 # --------------------------------------------------------------------------
@@ -292,18 +294,17 @@ def checks(model: dict) -> list[str]:
     if bottoms != {COLUMN_BOTTOM}:
         errors.append(f"bottoms {sorted(bottoms)}, expected {COLUMN_BOTTOM}")
 
-    # Invariant: the filterMods section carries the decided 84 px of air
-    # (design-system §5.4/§12 "84 px Luft = 70 Slack + 14 Fußband"). That split
-    # is a decision, not a coincidence, so fail hard when it drifts.
+    # Invariant: columns 2-4 share the 338/260 row grid (taller top row,
+    # compact bottom row). Fail hard when the FILTER MODS slot drifts.
     for column in model["columns"]:
         for section in column["sections"]:
             if section["id"] != "filterMods":
                 continue
-            if section["slack"] != 70 or section["h"] != 308:
+            if section["slack"] != 22 or section["h"] != 260:
                 raise SystemExit(
                     f"filterMods: invariant broken - slack {section['slack']} "
-                    f"(expected 70), height {section['h']} (expected 308): "
-                    "design-system §5.4/§12 fixes 84 px air = 70 slack + 14 bottom band")
+                    f"(expected 22), height {section['h']} (expected 260): "
+                    "grid alignment fixes 260 px = 238 content + 22 slack")
     return errors
 
 

@@ -10,11 +10,11 @@ KLANG is the merged successor of `polyBraids` and `polyPlaits`. Both engines
 live behind one oscillator interface; the MACRO OSC section switches between
 them.
 
-![KLANG editor](docs/screenshot-middark.png?v=9da28c72)
+![KLANG editor](docs/screenshot-middark.png?v=4f06aaab)
 
 ## Download
 
-Latest release: **KLANG 1.6.11** - [`KLANG-1.6.11-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.11/KLANG-1.6.11-win64.zip)
+Latest release: **KLANG 1.6.12** - [`KLANG-1.6.12-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.6.12/KLANG-1.6.12-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`) and
 the manual. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -57,9 +57,16 @@ data is never overwritten.
   detaches the tutorial link). Markdown tutorials and images live in
   `Documents/KLANG/Tutorials` and can be edited and reloaded with **Rescan
   Folder** without rebuilding. Full guide: `docs/KLANG-Manual.md`.
+- **Editor layout and theme focus:** the VOICES card includes the GLIDE and
+  HOLD rows; FILTER, FILTER ENVELOPE and AMP ENVELOPE share a taller top row
+  with 128 px graphs, while FILTER MODS, LFO and MOD MATRIX form a compact
+  bottom row. The primary sections are highlighted per theme (Cream dims the
+  secondary sections and uses brighter graph wells); the Settings and Master
+  FX overlays follow the highlight background.
 - **Polyphony & unison:** up to 24 voices with round-robin allocation and
   current/retrigger voice stealing; unison stacks up to the voice count with
-  spread, detune and equal-power panning; glide/legato and voice hold/latch.
+  spread, detune and equal-power panning; glide/legato and voice hold/latch
+  inside the VOICES card.
   MIDI pitch bend with a dedicated **BEND RANGE** knob (0–12 semitones,
   default 2).
 - **CLAP with polyphonic modulation:** the CLAP build exposes all 84

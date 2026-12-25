@@ -456,6 +456,57 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     addAndMakeVisible(content);
     content.setBounds(0, 0, designtokens::editorWidth, designtokens::editorHeight);
 
+    content.onPaintOverChildren = [this](juce::Graphics& g)
+    {
+        if (! editorUsesNewTheme())
+            return;
+
+        const auto tintSection = [&g](UiSectionBuilder* section,
+                                      juce::Colour colour, float alpha)
+        {
+            if (section == nullptr)
+                return;
+
+            const auto frame = section->getFrameBounds();
+
+            if (frame.getWidth() <= 0 || frame.getHeight() <= 0)
+                return;
+
+            g.setColour(colour.withAlpha(alpha));
+            g.fillRoundedRectangle(frame.toFloat(),
+                                   klangtheme::geometry::radiusPanel);
+        };
+
+        if (currentTheme == polytheme::themePaper)
+        {
+            // Cream: dim the secondary sections; their buttons stay slightly
+            // lighter than the dimmed panel.
+            for (UiSectionBuilder* section :
+                 { scopeSection.get(), filterModsSection.get(), lfoSection.get(),
+                   modMatrixSection.get(), ampSection.get() })
+                tintSection(section, klangtheme::sectionHighlight::creamDim,
+                            klangtheme::sectionHighlight::creamDimAlpha);
+        }
+        else if (currentTheme == polytheme::themeMidDark)
+        {
+            for (UiSectionBuilder* section :
+                 { macroOscSection.get(), filterSection.get(),
+                   filterEnvSection.get(), ampEnvSection.get(),
+                   voicesSection.get() })
+                tintSection(section, klangtheme::sectionHighlight::midDarkTint,
+                            klangtheme::sectionHighlight::midDarkAlpha);
+        }
+        else if (currentTheme == polytheme::themeDark)
+        {
+            for (UiSectionBuilder* section :
+                 { macroOscSection.get(), filterSection.get(),
+                   filterEnvSection.get(), ampEnvSection.get(),
+                   voicesSection.get() })
+                tintSection(section, klangtheme::sectionHighlight::darkTint,
+                            klangtheme::sectionHighlight::darkAlpha);
+        }
+    };
+
     hoverExplanationTips =
         std::make_unique<polyui::HoverExplanationTipController>(content);
 
@@ -713,15 +764,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                     "ampEnv.json", "ampEnv", "amp", "ampEnvMode",
                     defaultAmpEnvSection(304));
 
-    glideSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
-    glideSection->registerComponent("glideButton", &glideButton);
-    glideSection->registerComponent("glideAlwaysButton", &glideAlwaysButton);
-    glideSection->registerComponent("glideTimeKnob", glideTimeKnob.get());
-    glideSection->registerCustomLayout(
-        "glideRow", [this](juce::Rectangle<int> r, const UiNodeSpec&)
-        { layoutGlideRow(r); });
-    glideSection->build(uiSectionFile("glide.json"), "glide", defaultGlideSection());
-
     // AMP ENV / SEQ: the title switches the panel, the sequencer hides behind it.
     ampEnvTitleSwitch.setTitles("AMP ENVELOPE", "SEQUENCER");
     ampEnvTitleSwitch.onSelect = [this](int index) { setSeqPanelMode(index, true); };
@@ -822,14 +864,31 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         (int)processor.apvts.state.getProperty("seqPanel", 0), false);
 
 
-    voiceHoldSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
-    voiceHoldSection->registerComponent("latchButton", &latchButton);
-    voiceHoldSection->registerComponent("killButton", &killButton);
-    voiceHoldSection->build(uiSectionFile("voiceHold.json"), "voiceHold",
-                            defaultVoiceHoldSection());
-
     ampSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
+    ampSection->registerNodeLayout(
+        "ampRow",
+        [](juce::Rectangle<int> r, const UiNodeSpec&,
+           const std::vector<juce::Component*>& comps)
+        {
+            // comps follow node.parameters:
+            // velocityToAmp, lfoToAmp, ampVolume.
+            if (comps.size() >= 3)
+            {
+                comps[0]->setBounds(r.getX(), r.getY() + 6, 80, 48);
+                comps[1]->setBounds(r.getX(), r.getY() + 62, 80, 48);
+                comps[2]->setBounds(r.getX() + 112, r.getY() + 24, 66, 72);
+            }
+        });
     ampSection->build(uiSectionFile("amp.json"), "amp", defaultAmpSection(130));
+
+    // The two modulation depths sit stacked beside the Volume knob and use
+    // the 28 px button-height diameter; Volume keeps the standard 44 px body.
+    if (auto* velocityKnob = dynamic_cast<MacroSixKnob*>(
+            ampSection->getControlForParameter("velocityToAmp")))
+        velocityKnob->setStandardRotaryDiameter(28.0f);
+    if (auto* lfoAmpKnob = dynamic_cast<MacroSixKnob*>(
+            ampSection->getControlForParameter("lfoToAmp")))
+        lfoAmpKnob->setStandardRotaryDiameter(28.0f);
 
     // The main-page amp volume carries the same subtle grey highlight as the
     // corresponding knob in the master FX overlay.
@@ -841,19 +900,19 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     lfoSection->registerComponent("lfoFreeButton", &lfoFreeButton);
     lfoSection->registerComponent("lfoModeButton", &lfoModeButton);
     lfoSection->registerComponent("lfoSyncButton", &lfoSyncButton);
-    lfoSection->build(uiSectionFile("lfo.json"), "lfo", defaultLfoSection(332, 6));
+    lfoSection->build(uiSectionFile("lfo.json"), "lfo", defaultLfoSection(260, 12));
 
     lfo2Section = std::make_unique<UiSectionBuilder>(processor.apvts, content);
     lfo2Section->registerComponent("lfo2FreeButton", &lfo2FreeButton);
     lfo2Section->registerComponent("lfo2ModeButton", &lfo2ModeButton);
     lfo2Section->registerComponent("lfo2SyncButton", &lfo2SyncButton);
-    lfo2Section->build(uiSectionFile("lfo2.json"), "lfo2", defaultLfo2Section(332, 6));
+    lfo2Section->build(uiSectionFile("lfo2.json"), "lfo2", defaultLfo2Section(260, 12));
 
     lfo3Section = std::make_unique<UiSectionBuilder>(processor.apvts, content);
     lfo3Section->registerComponent("lfo3FreeButton", &lfo3FreeButton);
     lfo3Section->registerComponent("lfo3ModeButton", &lfo3ModeButton);
     lfo3Section->registerComponent("lfo3SyncButton", &lfo3SyncButton);
-    lfo3Section->build(uiSectionFile("lfo3.json"), "lfo3", defaultLfo3Section(332, 6));
+    lfo3Section->build(uiSectionFile("lfo3.json"), "lfo3", defaultLfo3Section(260, 12));
 
     // LFO shape dropdowns get the same < / > step buttons as the oscillator
     // model row so shapes can be cycled without opening the menu.
@@ -1158,6 +1217,14 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             processor.apvts, "glideAlways", glideAlwaysButton);
 
     voicesSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
+    voicesSection->registerComponent("glideButton", &glideButton);
+    voicesSection->registerComponent("glideAlwaysButton", &glideAlwaysButton);
+    voicesSection->registerComponent("glideTimeKnob", glideTimeKnob.get());
+    voicesSection->registerComponent("latchButton", &latchButton);
+    voicesSection->registerComponent("killButton", &killButton);
+    voicesSection->registerCustomLayout(
+        "glideRow", [this](juce::Rectangle<int> r, const UiNodeSpec&)
+        { layoutGlideRow(r); });
     voicesSection->build(voicesSectionFile(), "voices", defaultVoicesSection());
 
     // LFO controls come from ui/lfo.json.
@@ -2268,8 +2335,6 @@ juce::var MacroSixEditor::dumpLayout() const
     add(lfo3Section);
     add(modMatrixSection);
     add(voicesSection);
-    add(voiceHoldSection);
-    add(glideSection);
     add(ampSection);
 
     std::sort(all.begin(), all.end(), [](const juce::var& a, const juce::var& b)
@@ -3120,8 +3185,7 @@ int MacroSixEditor::explanationSectionWidthFor(juce::Component* component)
 
     for (auto* section : { voicesSection.get(), filterSection.get(),
                            filterEnvSection.get(), auxEnvSection.get(),
-                           ampEnvSection.get(), glideSection.get(),
-                           voiceHoldSection.get(), ampSection.get(),
+                           ampEnvSection.get(), ampSection.get(),
                            lfoSection.get(), lfo2Section.get(),
                            lfo3Section.get(),
                            macroOscSection.get(), modMatrixSection.get(),
@@ -3149,7 +3213,7 @@ void MacroSixEditor::applyNumbersMode()
 
     for (auto* section : { voicesSection.get(), filterSection.get(),
                            filterEnvSection.get(), auxEnvSection.get(),
-                           ampEnvSection.get(), voiceHoldSection.get(), ampSection.get(),
+                           ampEnvSection.get(), ampSection.get(),
                            lfoSection.get(), lfo2Section.get(), lfo3Section.get(),
                            filterModsSection.get(),
                            macroOscSection.get() })
@@ -7818,21 +7882,19 @@ void MacroSixEditor::resized()
     polyui::layoutColumn(column2);
 
     polyui::ColumnPlan column3 { columnX(2), colTop, colBottom, colGap, {
-        contentSlot(filterEnvSection.get()),
-        contentSlot(ampEnvSection.get()) } };
+        contentSlot(filterEnvSection.get(), 1),
+        contentSlot(lfoSection.get()) } };
     polyui::layoutColumn(column3);
 
     polyui::ColumnPlan column4 { lfoColumnX, colTop, colBottom, colGap, {
-        contentSlot(lfoSection.get()),
-        // effective contentTop is 32 — the custom mod-matrix layout offsets its
+        contentSlot(ampEnvSection.get(), 1),
+        // effective contentTop is 32 - the custom mod-matrix layout offsets its
         // headers by +32 from the slot top (see layoutModMatrixSection).
-        canvasSlot(modMatrixSection.get(), 200, 1) } };
+        canvasSlot(modMatrixSection.get(), 260, 0) } };
     polyui::layoutColumn(column4);
 
     polyui::ColumnPlan column5 { voicesColumnX, colTop, colBottom, colGap, {
         contentSlot(voicesSection.get()),
-        contentSlot(voiceHoldSection.get()),
-        contentSlot(glideSection.get()),
         contentSlot(ampSection.get(), 1) } };
     polyui::layoutColumn(column5);
 

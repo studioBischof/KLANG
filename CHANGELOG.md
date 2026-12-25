@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.6.12 - 2026-12-25
+
+### Changes
+
+- **Editor layout rework:** The right column now keeps **GLIDE** and **HOLD**
+  as titled rows inside the **VOICES** card (no separate GLIDE/VOICE HOLD
+  panels). **VOICES** is 436 px tall like the OSC section, with matching
+  visible group spacing, and **AMP** is 162 px tall like SCOPE.
+- **Balanced column grid:** FILTER, FILTER ENVELOPE and AMP ENVELOPE form a
+  338 px top row (all three graphs 128 px high); FILTER MODS, LFO and
+  MOD MATRIX form a 260 px bottom row. LFO moved below FILTER ENVELOPE and
+  AMP ENVELOPE moved above MOD MATRIX; MOD MATRIX fits a full five-row page.
+- **LFO compact row:** Rate, Delay, Fade In and Fade Out share one 4-knob row
+  (ADSR-sized knobs) with short labels `RATE`, `DELAY`, `FADE IN`, `FADE OUT`
+  and larger vertical gaps; the knob row sits at the bottom of the card.
+- **AMP layout:** `VEL > AMP` and `LFO1 > AMP` are stacked as smaller 28 px
+  knobs on the left; the full-size **Volume** knob (44 px body + saturation
+  ring) sits on the right.
+- **Section emphasis per theme:** OSC, FILTER, FILTER ENVELOPE/AUX ENVELOPE,
+  AMP ENVELOPE/SEQUENCER and VOICES are highlighted against the remaining
+  sections. Dark and Mid-Dark lift the primary sections (including controls)
+  via a soft tint; Cream keeps the primary cards at `#F4F1EC`, dims the
+  secondary sections by 10 %, and uses a lighter graph well `#E4E1DB` for
+  the Filter and Envelope displays.
+- **Overlay backgrounds:** the Settings overlay and the MASTER FX CHAIN
+  overlay use the theme's primary highlight background (`#262C34` Dark,
+  `#3F4757` Mid-Dark, `#F4F1EC` Cream). Dropdown sheets, popups, tooltips
+  and browser menus keep their existing overlay colours.
+- **UI configuration migration:** older `voices.json`, `filter.json`,
+  `filterEnv.json`, `auxEnv.json`, `ampEnv.json`, `amp.json`, `lfo.json`,
+  `lfo2.json` and `lfo3.json` files are detected as stale and rewritten with
+  the new section layouts.
+- **Docs and screenshots:** README, landing page, manual, design-system notes
+  and the three theme screenshots are refreshed for 1.6.12. No sound or
+  preset-format changes.
+
 ## 1.6.11 - 2026-12-24
 
 ### Changes

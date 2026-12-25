@@ -1,21 +1,22 @@
-# KLANG - naechste Session (Stand 24.12.2026)
+# KLANG - naechste Session (Stand 25.12.2026)
 
 Kurzer Einstieg fuer eine neue Session: aktueller Stand, Verifikationspflichten,
 Befehle und die offenen Punkte.
 
 ## Ausgangslage
 
-- **Release 1.6.11** (Tag `v1.6.11`): interaktive ADSR-Graphen mit vier
-  Rotary-Reglern (Label, Wert beim Regeln), Filter-Response-Graph mit
-  zurueckhaltendem Live-Spektrum, Settings ANIMATIONS `Off | On | Icon`
-  (Standard `Icon`, global gespeichert), Live-Playheads und lernorientierte
-  Animationen fuer Einsteiger, Graph-Performance-Optimierungen, Amp-/Master-
-  Volume-Knopfgleichheit im Master-FX-Overlay, Manual/Screenshots/Landingpage
-  fuer 1.6.11, Settings-Schema 25.
-- Asset: `out/KLANG-1.6.11-win64.zip` (Groesse 9.295.536 Bytes, SHA-256
-  `4FA7B0553EF382DB2926F413406455819BB9B59917A721B93BE5DF9CC57D0FD8`).
-- Version `1.6.11` in `CMakeLists.txt` / README / Landingpage; Deployt:
-  `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.11).
+- **Release 1.6.12** (Tag `v1.6.12`): Layout-Umbau (VOICES enthaelt GLIDE und
+  HOLD als Titelzeilen, 338/260-Raster fuer Spalten 2-4, LFO-Viererreihe mit
+  kurzen Labels, AMP mit zwei kleinen gestapelten Reglern + grossem Volume,
+  Filter-/ADSR-Grafiken 128 px), Theme-Sektions-Highlighting (Dark/Mid-Dark
+  heben die fuenf Hauptsektionen an, Cream dimmt die Nebensektionen um 10 %
+  und nutzt hellere Grafik-Wells `#E4E1DB`), Settings- und Master-FX-Overlay
+  im Highlight-Hintergrund, UI-JSON-Migrationen, Manual/README/Landingpage/
+  Design-Doku und neue Screenshots.
+- Asset: `out/KLANG-1.6.12-win64.zip` (Groesse 9.274.332 Bytes, SHA-256
+  `B51A16846738E90DE47F0FE1502B8841525803148D254BBB2A1F4506FB13ACE7`).
+- Version `1.6.12` in `CMakeLists.txt` / README / Landingpage; Deployt:
+  `../VST3/KLANG.vst3` und `../Clap/KLANG.clap` (Release 1.6.12).
 - Bitwig-Livetest (CLAP, v1.6.9): Fenster erscheint ~1,5 s nach dem Oeffnen
   (erster Start des Plugin-Hosts inklusive); `set_device_window_open` selbst
   antwortet in ~25 ms. `KLANGRender --check-default`: ~0,28 s.
@@ -118,6 +119,30 @@ Host-Test-Workflow (Bitwig): VST3/CLAP schliessen, bauen/deployen, neuesten
 holen; `KLANGRender`-Snapshots headless bevorzugen. `run-checks.ps1` sichert
 `Documents/KLANG/ui/gui-state.json` und stellt es wieder her.
 
+## Erledigt am 25.12.2026 (1.6.12)
+
+- **Layout:** VOICES buendelt VOICE PHASE, STEAL MODE FILTER+AMP, GLIDE und
+  HOLD (eigene GLIDE-/VOICE-HOLD-Sektionen entfernt); Spalten 2-4 mit
+  338/260-Raster (Filter/FilterEnv/AmpEnv oben, FilterMods/LFO/ModMatrix
+  unten); LFO ein 4-Knob-Row (Rate, Delay, Fade In, Fade Out); AMP mit
+  Vel > Amp / LFO1 > Amp gestapelt (28 px) und Volume rechts (44 px + Ring);
+  Mod Matrix 260 px fuer fuenf Zeilen; Filter-/Envelope-Graphen 128 px.
+- **Themes:** Sektions-Highlighting fuer OSC, FILTER, FILTER ENVELOPE/AUX,
+  AMP ENVELOPE/SEQUENCER und VOICES; Dark/Mid-Dark per Overlay-Tint
+  (`#262C34` / `#3F4757`), Cream primaer `#F4F1EC` mit um 10 % gedimmten
+  Nebensektionen (`#D7D4CF`) und Grafik-Wells `#E4E1DB`; Settings- und
+  Master-FX-Overlay nutzen die jeweilige Highlight-Flaeche. Dropdown-/Popup-/
+  Tooltip-Overlays bleiben auf den bisherigen Sheets.
+- **UI-Konfiguration:** Staleness-Migrationen fuer voices, filter, filterEnv,
+  auxEnv, ampEnv, amp, lfo, lfo2 und lfo3; `spacing_model.py`/`spacing-expect`
+  auf das neue Raster aktualisiert.
+- **Doku/Release:** CHANGELOG, README, Landingpage (v1.6.12, neue Screenshots
+  und Cache-Keys), Manual, Design-Doku, drei Theme-Screenshots; Asset
+  `out/KLANG-1.6.12-win64.zip` (9.274.332 Bytes, SHA-256
+  `B51A16846738E90DE47F0FE1502B8841525803148D254BBB2A1F4506FB13ACE7`).
+- Verifikation: `run-checks.ps1` = `pass=37 fail=0 known-fail=0 nulltest=11/11
+  bench=14/14`; KLANG_VST3 und KLANG_CLAP gebaut und deployed.
+
 ## Erledigt am 23.12.2026 (1.6.10)
 
 - **Tastaturbedienung:** Geschlossene Dropdowns schrittet man mit Pfeilen und
@@ -174,9 +199,9 @@ holen; `KLANGRender`-Snapshots headless bevorzugen. `run-checks.ps1` sichert
 Kein bekannter Codefehler oder Release-Blocker ist offen. Die folgenden Punkte
 sind Qualitaets-/Komfortausbau:
 
-1. **GitHub-Release-Upload (falls nicht schon erfolgt).**
-   - Release `v1.6.10` mit `out/KLANG-1.6.10-win64.zip` veroeffentlichen
-     (`gh` ist eingeloggt; Landingpage-/README-Links zeigen auf `v1.6.10`).
+1. **GitHub-Release-Upload.**
+   - Release `v1.6.12` mit `out/KLANG-1.6.12-win64.zip` ist veroeffentlicht
+     (`gh` ist eingeloggt; Landingpage-/README-Links zeigen auf `v1.6.12`).
 2. **GitHub-Actions-Workflow validieren (optional).**
    - `.github/workflows/checks.yml` ist angelegt (Windows-Runner: Configure,
      `KLANGRender` bauen, `run-checks.ps1 -SkipBuild`). Erster Push/PR zeigt,

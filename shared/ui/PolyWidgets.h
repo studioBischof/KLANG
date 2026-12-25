@@ -192,12 +192,21 @@ public:
         repaint();
     }
 
+    // Primary sections (OSC, FILTER, envelopes, VOICES) use the highlighted
+    // Cream panel; secondary sections keep the normal panel.
+    void setPrimarySection(bool shouldBePrimary)
+    {
+        primarySection = shouldBePrimary;
+        repaint();
+    }
+
     void paint(juce::Graphics& g) override
     {
 if (editorUsesNewTheme()) {
         // V05 card: filled rounded panel with a hairline outline.
         const auto rf = getLocalBounds().toFloat();
-        g.setColour(klangtheme::color::surface::panel);
+        g.setColour(primarySection ? klangtheme::sectionHighlight::primaryPanel()
+                                   : klangtheme::color::surface::panel);
         g.fillRoundedRectangle(rf, klangtheme::geometry::radiusPanel);
         g.setColour(klangtheme::color::border::hairline);
         g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusPanel,
@@ -272,6 +281,7 @@ if (editorUsesNewTheme()) {
 private:
     juce::String title;
     int titleLineRightInset = 0;
+    bool primarySection = false;
 };
 
 class MacroSixKnob : public juce::Component
@@ -2610,12 +2620,12 @@ public:
 
     juce::Colour getFloorColour() const
     {
-        // V05: an overlay panel uses the same page ground as the main editor
-        // and GUI OPTIONS so its section cards read like the rest of the
-        // synth. Only the legacy themes keep the darker modal floor.
-        return darkenedFloor && ! editorUsesNewTheme()
-                   ? overlayFloorColour()
-                   : background;
+        // V05: Settings and Master FX overlay windows use the theme's primary
+        // highlight section background. Legacy themes keep their modal floor.
+        if (editorUsesNewTheme())
+            return klangtheme::sectionHighlight::highlightPanel();
+
+        return darkenedFloor ? overlayFloorColour() : background;
     }
 
     void paint(juce::Graphics& g) override
@@ -6008,10 +6018,19 @@ public:
     // which keeps the other plug-ins that share this widget unchanged.
     std::function<void()> onTitleBarDoubleClick;
 
+    // Optional overlay painted after all children (section emphasis tint).
+    std::function<void(juce::Graphics&)> onPaintOverChildren;
+
     void mouseDoubleClick(const juce::MouseEvent& e) override
     {
         if (e.position.y < 56.0f && onTitleBarDoubleClick != nullptr)
             onTitleBarDoubleClick();
+    }
+
+    void paintOverChildren(juce::Graphics& g) override
+    {
+        if (onPaintOverChildren != nullptr)
+            onPaintOverChildren(g);
     }
 };
 
