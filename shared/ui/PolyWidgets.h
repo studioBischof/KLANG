@@ -2491,22 +2491,35 @@ if (editorUsesNewTheme()) {
                                      rf.getX() + 1.0f, rf.getRight() - 1.0f);
             }
 
+            auto textBounds = r;
             if (redDotWhenActive && on)
             {
+                // Keep a clear gap between the red recording dot and the
+                // button text: lay out dot + gap + text as one centred group.
                 const float dotSize = 8.0f;
+                const float gap = 5.0f;
+                const float textW = juce::GlyphArrangement::getStringWidth(font, getButtonText());
+                const float total = dotSize + gap + textW;
+                const float startX = rf.getX() + juce::jmax(4.0f, (rf.getWidth() - total) * 0.5f);
                 const auto dot = juce::Rectangle<float>(dotSize, dotSize)
-                                     .withCentre({ rf.getX() + 14.0f,
+                                     .withCentre({ startX + dotSize * 0.5f,
                                                    rf.getCentreY() });
                 g.setColour(klangtheme::color::accent::red);
                 g.fillEllipse(dot);
+
+                textBounds = juce::Rectangle<int>(
+                    juce::roundToInt(startX + dotSize + gap), r.getY(),
+                    juce::jmax(1, juce::roundToInt(textW + 1.0f)), r.getHeight());
             }
 
             g.setColour(flashing
                             ? klangtheme::buttonFlashText()
                             : (on ? klangtheme::segmented::activeText
                                   : klangtheme::segmented::inactiveText));
-            g.drawFittedText(getButtonText(), r,
-                             juce::Justification::centred, 1, 0.7f);
+            g.drawFittedText(getButtonText(), textBounds,
+                             (redDotWhenActive && on) ? juce::Justification::centredLeft
+                                                      : juce::Justification::centred,
+                             1, 0.7f);
             return;
         }
 

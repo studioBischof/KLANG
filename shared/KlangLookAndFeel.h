@@ -266,7 +266,7 @@ public:
             childBottom = juce::jmax(childBottom, child->getBottom());
 
         if (childBottom > 1 && childBottom <= menuWindow.getHeight())
-            menuWindow.setSize(menuWindow.getWidth(), childBottom - 1);
+            menuWindow.setSize(menuWindow.getWidth(), childBottom);
     }
 
     static PopupMenuRoundMask& popupMask()
@@ -312,8 +312,6 @@ public:
         // Only the ticked/current entry gets the red bar and bold text. Its
         // text colour stays the normal popup text colour (like the KLANG
         // browser list); selected rows are never tinted red.
-        g.setColour(textColour.withMultipliedAlpha(isActive ? 1.0f : 0.5f));
-
         auto r = area.reduced(1);
         r.reduce(juce::jmin(5, area.getWidth() / 20), 0);
 
@@ -354,6 +352,10 @@ public:
                                        barW, barH),
                 1.0f);
         }
+
+        // Restore the normal popup text colour after the red tick bar (or the
+        // icon draw) so the selected row reads white and bold, never red.
+        g.setColour(textColour.withMultipliedAlpha(isActive ? 1.0f : 0.5f));
 
         if (hasSubMenu)
         {

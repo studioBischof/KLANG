@@ -869,6 +869,13 @@ abgedunkelt.
   Hover und nicht an ausgewählten Ordnerzeilen; Einträge/Ordner haben einen
   weißen Text, inaktive `labelGray`, Abschnittsüberschriften mit
   Hairline-Unterstreichung (§16.4).
+- **Textfarbe der aktiven Zeile (Pflichtregel, alle Dropdowns):** Die aktuelle/
+  ausgewählte Zeile trägt **nur den roten Markierungsbalken links**, niemals
+  roten Text. Die Schrift bleibt in der normalen Textfarbe (`primaryWhite`,
+  in Popup-Menüs bei `isTicked` fett); Rot erscheint ausschließlich am Balken.
+  Gilt für alle nativen Popup-Menüs (`KlangLookAndFeel::drawPopupMenuItem`
+  setzt die Textfarbe nach dem Balken wieder zurück) und alle Browser-/Modell-
+  Dropdowns.
 - **OSC-Haken (Legacy):** Sitzt in der ersten (Namens-)Zeile, nicht über
   die Beschreibungszeile gestreckt; im V05 übernimmt der Markierungsbalken.
 - **Listenränder:** Kein zusätzlicher Abstand oberhalb der ersten oder unterhalb
@@ -1234,6 +1241,14 @@ Merkmale festgehalten (Doku-Regel §15).
   Sequencer nutzt die Step-Wertzeile unter den Fadern.
 - **Toggles/Buttons:** Segment-Bett, aktive Kappe, Bevel, Rahmen und Text aus
   den `segmented`-Tokens; gedrückt = `controlWell` +2 % Luminanz ohne Bevel.
+- **Toggle-Gruppen (allgemeine Regel, alle Seiten):** Mehrfach-Toggles
+  (Theme Dark/Mid-Dark/Cream, Animations Off/On/Icon, Output Stereo/ChX,
+  Input Layout, Input Start Note C1–C4 usw.) werden **immer als ein
+  zusammenhängender Segmented-Control** gebaut: die Zellen stoßen ohne Lücke
+  aneinander (nur die Außenkanten sind abgerundet, Trennlinien/Bevel zwischen
+  den Zellen), die Gruppe ist **linksbündig direkt an ihrem Label** ausgerichtet
+  und wird **nicht** über die volle Sektions-/Zeilenbreite gezogen, sondern
+  kompakt in Inhaltsbreite gesetzt.
   LFO-Zeile („Mono LFO" / „Synced" / „Free") nutzt die einheitliche maximale
   Schrifthöhe `buttonMaxLfoRow = 13`, 28-px-Boxen in gleichmäßigem 200-px-Raster;
   „Mono LFO" behält das Leerzeichen.
