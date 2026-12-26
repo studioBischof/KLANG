@@ -593,19 +593,22 @@ Legacy-Themes. V05-Pressed-Zustände nutzen die `segmented`-Tokens (§16.4).
 
 ### 9.1 Cursor-Regel
 
-**Das Handsymbol ist die Ausnahme.** Es erscheint nur bei klickbaren Feldern,
-die man nicht schon an ihrer Form als klickbar erkennt.
+Drei Cursor-Formen gelten konsistent im ganzen Synth (KLANG und SCHLAG):
 
 | Komponente | Cursor | Warum |
 |---|---|---|
-| Text-Button, Choice-Button, ComboBox | Hand | klickbares Ziel |
+| Text-Button, Choice-Button, ComboBox/Dropdown | Hand | klickbares Ziel |
 | MacroSixToggle, Custom-Button | Hand | klickbares Ziel |
-| Custom-Klickziel (Seiten, Add, Steps, Scope-Modi, Text-Link) | Hand | klickbares Ziel |
-| Slider, Knob, LFO-Curve, Fader | Pfeil | Drag-Control |
+| Custom-Klickziel (Seiten, Add, Steps, Scope-Modi, Text-Link, versteckte Hit-Flächen) | Hand | klickbares Ziel |
+| Drehregler (MacroSixKnob Rotary, MacroSixSlider Rotary, `juce::Slider` Rotary) | Senkrechter Doppelpfeil (`UpDownResizeCursor`) | Ziehen stellt den Wert oben/unten ein |
+| Vertikale Fader (MacroSixKnob Vertical, `LinearVertical`, Sequencer-Fader) | Senkrechter Doppelpfeil (`UpDownResizeCursor`) | Drag-Control vertikal |
+| Horizontale Slider (MacroSixKnob Horizontal, MacroSixSlider/LfoCurveSlider `LinearHorizontal`, `LinearBar`) | Waagerechter Doppelpfeil (`LeftRightResizeCursor`) | Ziehen stellt den Wert links/rechts ein |
+| Dekorative / nicht interaktive Fläche | Pfeil (`NormalCursor`) | kein Ziel |
 
 ### 9.2 Hover-Regel
 
-**Hover wird ausschließlich durch den Mauscursor gezeigt** (Pfeil → Zeigefinger).
+**Hover wird ausschließlich durch den Mauscursor gezeigt** (Hand bei
+Klickzielen, senkrechter bzw. waagerechter Doppelpfeil bei Drag-Controls).
 Buttons, Toggles und Flächen legen dabei **keine graue Füllung** über und ändern
 weder Geometrie noch Schriftgröße noch Bedeutung. Nur Pressed-Zustände dürfen
 weiterhin `pressedWash` verwenden.
@@ -621,10 +624,16 @@ das Dropdown offen ist.
 | Segmented Toggle | Zeigefinger | aktive Seite bleibt bold/unterstrichen |
 | Custom-Klickziel (Seiten, Add, Steps, Scope-Modi, Text-Link) | Zeigefinger | aktiver Zustand |
 | Offene Dropdown-Liste | Zeigefinger + Zeilen-Highlight | Auswahl |
-| Drag-Control (Slider, Knob, Fader) | Pfeil, kein Hover-Fill | Control bewegt sich |
-| Deaktiviert | kein Hover | – |
+| Drag-Control (Slider, Knob, Fader) | Richtungspfeil (auf/ab bzw. links/rechts), kein Hover-Fill | Control bewegt sich |
 
 ### 9.3 Deklaration und Audit
+
+Standard-Controls (`juce::Button`, `juce::Slider`, `juce::ComboBox`) werden
+zentral von den Editor-LookAndFeels (`SquareLookAndFeel`, `KlangLookAndFeel`)
+über `getMouseCursorFor` → `interaction::resolveCursor` auf die richtige
+Cursor-Form abgebildet: Buttons/Combos → Hand, Rotary-/vertikale Slider →
+`UpDownResizeCursor`, horizontale Slider → `LeftRightResizeCursor`. Sie
+brauchen keine Einzel-Deklaration.
 
 Jede eigene interaktive Klasse deklariert ihre Politik einmal im Konstruktor:
 
@@ -637,8 +646,10 @@ Erlaubte Werte:
 
 | Cursor | Bedeutung |
 |---|---|
-| `Arrow` | Drag-Control (Slider, Knob, Fader) |
-| `Hand` | klickbares Ziel (Button, Choice, ComboBox, Toggle, Fläche) |
+| `Arrow` | dekorativ / kein Drag-Control (NormalCursor) |
+| `Hand` | klickbares Ziel (Button, Choice, ComboBox, Toggle, Link, Fläche) |
+| `UpDown` | Drehregler und vertikale Drag-Controls (UpDownResizeCursor) |
+| `LeftRight` | horizontale Slider (LeftRightResizeCursor) |
 
 | Hover | Bedeutung |
 |---|---|
@@ -655,16 +666,19 @@ KLANGRender.exe --audit-interaction interaction.json
 
 Der Audit läuft den Komponentenbaum ab und prüft:
 
-- Standard-Controls (Button, Slider, ComboBox, TextEditor) sind Pfeil, außer
-  sie sind ausdrücklich deklariert (klickbare Buttons/Combos: Hand).
+- Standard-Buttons und -Combos zeigen Hand, Standard-Slider den passenden
+  Richtungspfeil (`updown`/`leftright`) – zentral über die LookAndFeels,
+  unabhängig von einer Deklaration.
+- `UpDown`/`LeftRight` (Richtungspfeile) müssen `Hover::Drag` tragen;
+  `Hand` + `Drag` ist ein Widerspruch.
 - Hover-Fills außerhalb offener Dropdown-Listen sind verboten; Hover zeigt
-  sonst nur den Zeigefinger-Cursor (`List` ist die Listen-Ausnahme).
-- `Hand` + `Drag` ist ein Widerspruch.
-- Jede Pflichtklasse (Toggle, Shape-Icon, Curve, Push-Button, Link, Mod-Slot,
-  Add, Page-/Title-Switch, Step-Light, Scope) muss deklariert sein.
+  sonst nur den passenden Mauscursor (`List` ist die Listen-Ausnahme).
+- Jede Pflichtklasse (Knob, Toggle, Shape-Icon, Curve, Push-Button, Link,
+  Mod-Slot, Add, Page-/Title-Switch, Step-Light, Sequencer-Strip, Scope) muss
+  deklariert sein.
 
-Stand 16.12.2026: **133 deklariert, 217 Standard, 164 Hand, Exit 0.**
-Zahlen ändern sich mit neuen Controls — der Audit ist die Wahrheit.
+Stand 26.12.2026: **231 deklariert, 236 Standard, 177 Hand, 401 UpDown, 58 LeftRight, Exit 0.**
+Zahlen ändern sich mit neuen Controls - der Audit ist die Wahrheit.
 Eine neue interaktive Klasse wird im Konstruktor deklariert **und** in die
 Pflichtliste in `RenderTest.cpp` aufgenommen.
 
@@ -869,6 +883,13 @@ abgedunkelt.
   Hover und nicht an ausgewählten Ordnerzeilen; Einträge/Ordner haben einen
   weißen Text, inaktive `labelGray`, Abschnittsüberschriften mit
   Hairline-Unterstreichung (§16.4).
+- **Textfarbe der aktiven Zeile (Pflichtregel, alle Dropdowns):** Die aktuelle/
+  ausgewählte Zeile trägt **nur den roten Markierungsbalken links**, niemals
+  roten Text. Die Schrift bleibt in der normalen Textfarbe (`primaryWhite`,
+  in Popup-Menüs bei `isTicked` fett); Rot erscheint ausschließlich am Balken.
+  Gilt für alle nativen Popup-Menüs (`KlangLookAndFeel::drawPopupMenuItem`
+  setzt die Textfarbe nach dem Balken wieder zurück) und alle Browser-/Modell-
+  Dropdowns.
 - **OSC-Haken (Legacy):** Sitzt in der ersten (Namens-)Zeile, nicht über
   die Beschreibungszeile gestreckt; im V05 übernimmt der Markierungsbalken.
 - **Listenränder:** Kein zusätzlicher Abstand oberhalb der ersten oder unterhalb
@@ -1234,6 +1255,14 @@ Merkmale festgehalten (Doku-Regel §15).
   Sequencer nutzt die Step-Wertzeile unter den Fadern.
 - **Toggles/Buttons:** Segment-Bett, aktive Kappe, Bevel, Rahmen und Text aus
   den `segmented`-Tokens; gedrückt = `controlWell` +2 % Luminanz ohne Bevel.
+- **Toggle-Gruppen (allgemeine Regel, alle Seiten):** Mehrfach-Toggles
+  (Theme Dark/Mid-Dark/Cream, Animations Off/On/Icon, Output Stereo/ChX,
+  Input Layout, Input Start Note C1–C4 usw.) werden **immer als ein
+  zusammenhängender Segmented-Control** gebaut: die Zellen stoßen ohne Lücke
+  aneinander (nur die Außenkanten sind abgerundet, Trennlinien/Bevel zwischen
+  den Zellen), die Gruppe ist **linksbündig direkt an ihrem Label** ausgerichtet
+  und wird **nicht** über die volle Sektions-/Zeilenbreite gezogen, sondern
+  kompakt in Inhaltsbreite gesetzt.
   LFO-Zeile („Mono LFO" / „Synced" / „Free") nutzt die einheitliche maximale
   Schrifthöhe `buttonMaxLfoRow = 13`, 28-px-Boxen in gleichmäßigem 200-px-Raster;
   „Mono LFO" behält das Leerzeichen.

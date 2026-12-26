@@ -277,6 +277,8 @@ int auditInteraction(const juce::var& dump)
     int declaredCount = 0;
     int standardCount = 0;
     int handCount = 0;
+    int upDownCount = 0;
+    int leftRightCount = 0;
     std::vector<juce::String> declaredTypes;
 
     for (const auto& value : *items)
@@ -290,6 +292,7 @@ int auditInteraction(const juce::var& dump)
         const bool standard = (bool) obj->getProperty("standard");
         const bool declared = (bool) obj->getProperty("declared");
         const auto type = obj->getProperty("type").toString();
+        const auto kind = obj->getProperty("kind").toString();
         const auto cursor = obj->getProperty("cursor").toString();
         const auto hover = obj->getProperty("hover").toString();
 
@@ -304,33 +307,53 @@ int auditInteraction(const juce::var& dump)
 
         if (cursor == "hand")
             ++handCount;
+        else if (cursor == "updown")
+            ++upDownCount;
+        else if (cursor == "leftright")
+            ++leftRightCount;
 
         if (! visible)
             continue;
 
         if (declared)
         {
-            if (cursor != "arrow" && cursor != "hand")
+            if (cursor != "arrow" && cursor != "hand"
+                && cursor != "updown" && cursor != "leftright")
                 fail(type + ": ungueltiger Cursor '" + cursor + "'");
 
             if (hover != "none" && hover != "drag" && hover != "underline"
                 && hover != "list")
                 fail(type + ": ungueltiger Hover '" + hover + "'");
+
+            if ((cursor == "updown" || cursor == "leftright")
+                && hover != "drag")
+                fail(type + ": Richtungscursor ohne Drag-Hover");
         }
 
-        if (standard && cursor == "hand" && ! declared)
-            fail(type + ": Hand auf Standard-Control ohne Deklaration");
+        // Standard controls are mapped centrally by the look-and-feel
+        // (getMouseCursorFor -> resolveCursor), declared or not.
+        if (kind == "button" || kind == "combo")
+        {
+            if (cursor != "hand")
+                fail(type + ": Button/Dropdown ohne Hand-Cursor ('" + cursor
+                     + "')");
+        }
+        else if (kind == "slider")
+        {
+            if (cursor != "updown" && cursor != "leftright")
+                fail(type + ": Slider ohne Richtungscursor ('" + cursor + "')");
+        }
 
         if (cursor == "hand" && hover == "drag")
             fail(type + ": Hand + Drag widersprechen sich");
     }
 
     const char* required[] = {
-        "MacroSixToggle", "EnvelopeGraph", "LfoCurveSlider",
+        "MacroSixKnob", "MacroSixToggle", "EnvelopeGraph", "LfoCurveSlider",
         "MacroSixPushButton", "MacroSixLinkLabel",
         "ModSlotSwitch", "DashedAddButton", "SectionPageSwitch",
-        "SectionTitleSwitch", "SeqStepLight", "ScopePathSwitch",
-        "ScopeComponent"
+        "SectionTitleSwitch", "SeqStepLight", "SeqFaderStrip",
+        "ScopePathSwitch", "ScopeComponent"
     };
 
     for (const auto* needle : required)
@@ -346,7 +369,8 @@ int auditInteraction(const juce::var& dump)
     }
 
     std::cout << "Interaktion: " << declaredCount << " deklariert, "
-              << standardCount << " Standard, " << handCount << " Hand.\n";
+              << standardCount << " Standard, " << handCount << " Hand, "
+              << upDownCount << " UpDown, " << leftRightCount << " LeftRight.\n";
 
     if (errors == 0)
         std::cout << "Interaktions-Audit OK.\n";

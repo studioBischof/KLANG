@@ -2431,6 +2431,8 @@ juce::var MacroSixEditor::dumpInteraction() const
         obj->setProperty("enabled", component.isEnabled());
         obj->setProperty("standard",
                          polyui::interaction::isStandardInteractive(component));
+        obj->setProperty("kind",
+                         polyui::interaction::standardKindName(component));
         obj->setProperty("declared",
                          polyui::interaction::isDeclared(component));
         obj->setProperty("cursor",
