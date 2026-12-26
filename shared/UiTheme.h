@@ -4,6 +4,7 @@
 
 #include "UiFont.h"
 #include "KlangTheme.h"
+#include "ui/UiInteraction.h"
 
 #include <cmath>
 #include <functional>
@@ -850,6 +851,20 @@ inline juce::Colour stepOffFill()
 class SquareLookAndFeel : public juce::LookAndFeel_V4
 {
 public:
+    juce::MouseCursor getMouseCursorFor(juce::Component& component) override
+    {
+        return polyui::interaction::resolveCursor(component);
+    }
+
+    // Open dropdown lists (native PopupMenus too) are clickable rows: hand
+    // cursor on every enabled item, section separators stay normal.
+    void preparePopupMenuWindow(juce::Component& window) override
+    {
+        for (auto* child : window.getChildren())
+            if (child != nullptr && child->isEnabled())
+                child->setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
+
     void drawComboBox(juce::Graphics& g, int width, int height, bool,
                       int buttonX, int buttonY, int buttonW, int buttonH,
                       juce::ComboBox& box) override

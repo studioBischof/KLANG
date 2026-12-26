@@ -180,6 +180,11 @@ public:
         refreshColourScheme();
     }
 
+    juce::MouseCursor getMouseCursorFor(juce::Component& component) override
+    {
+        return polyui::interaction::resolveCursor(component);
+    }
+
     // Re-applies the JUCE colour IDs used by the native widgets/menus from the
     // active runtime palette (preview can switch it; plugin default = V05 Dark).
     void applyPaletteColours()
@@ -267,6 +272,12 @@ public:
 
         if (childBottom > 1 && childBottom <= menuWindow.getHeight())
             menuWindow.setSize(menuWindow.getWidth(), childBottom);
+
+        // Open dropdown lists are clickable rows: hand cursor on every enabled
+        // item, section separators stay normal.
+        for (auto* child : menuWindow.getChildren())
+            if (child != nullptr && child->isEnabled())
+                child->setMouseCursor(juce::MouseCursor::PointingHandCursor);
     }
 
     static PopupMenuRoundMask& popupMask()
