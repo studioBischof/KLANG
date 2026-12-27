@@ -144,28 +144,127 @@ inaktiv → Zellen linkslastig → 50/50 zentrieren“).
 - **SCHLAG** entwickelt sich komplett mit den **alten Themes** weiter; sie
   sind SCHLAGs visuelle Identität und bleiben dort als aktive Theme-Familie
   erhalten.
-- Die Alt-Themes sind damit **nicht global toter Code**, sondern werden für
-  SCHLAG gebraucht. Die Trennung erfolgt so, dass KLANG buildseitig
-  Film-only ist und das Shared-UI-Kit die Legacy-Theme-Pfade für SCHLAG
-  weiterhin bereitstellt (oder in ein eigenes Legacy-Modul ausgelagert wird);
-  gemeinsame Widgets bleiben teilbar, ohne dass KLANG wieder Theme-Auswahl
-  oder Alt-Skins mitbringt.
+- **Getrennte Shared Libraries:** Das Ziel sind **zwei wiederverwendbare
+  Theme-/UI-Bibliotheken**:
+  1. **Legacy-Theme-Library** (bisheriges Shared-UI-Kit mit Dark/V05,
+     Mid-Dark, Paper …) für **SCHLAG** und weitere Produkte mit alter
+     Designsprache.
+  2. **Film-Theme-Library** (neue Designsprache, Film-Tokens, Widgets,
+     Postprocess, Theme-Defaults) für **KLANG** und künftige Film-Projekte.
+  Beide Libraries dürfen gemeinsame Basiskomponenten teilen, aber die
+  Theme-Pfade werden nicht mehr über einen gemeinsamen Default vermischt:
+  KLANG kompiliert Film-only, SCHLAG Legacy-only. Die Produkt-Flags werden
+  explizit in den jeweiligen Root-CMakeLists gesetzt; neutrale Defaults im
+  Shared-Kit verhindern, dass ein Produkt versehentlich das Theme des anderen
+  erbt.
 
-Migrationsreihenfolge für KLANG (jede Phase separat bauen, snapshotten und
-testen; Preset-/Sound-Verhalten und Host-Kompatibilität bleiben unangetastet):
+Migrationsreihenfolge (jede Phase separat bauen, snapshotten und testen;
+Preset-/Sound-Verhalten und Host-Kompatibilität bleiben unangetastet):
 
-1. **Phase A — Film als Standard & einzige UI in KLANG:** Film im
+1. **Phase 0 — Flag-/API-Grenze zuerst (Architekten-Empfehlung):**
+   `shared/CMakeLists.txt` auf neutrale Defaults stellen; `KLANG_UI_API_VERSION`
+   bumpen (1 → 2); SCHLAG setzt explizit Legacy-Flags, KLANG explizit Film;
+   SCHLAG-Pin/Submodul absichern. Ohne diesen Schritt bricht SCHLAG still,
+   sobald KLANG den Default umstellt.
+2. **Phase A — Film als Standard & einzige UI in KLANG:** Film im
    KLANG-Build zum Default machen; Theme-Auswahl und Titel-Klick-Zyklus aus
-   `GUI OPTIONS`/Titelbar entfernen; `gui-state`-Migration (alte
-   Theme-/Style-Keys → Film, Style-Keys beim Laden/Speichern strippen);
-   Settings auf die theme-neutralen Optionen (Value Labels, Animations, User
-   Folder, Credits) reduzieren; `KLANG-Film`-Test-Target in die normale
-   KLANG-Identität überführen.
-2. **Phase B — KLANG-only Altlasten entfernen:** Video-Theme,
+   `GUI OPTIONS`/Titelbar entfernen; `gui-state`-Migration **v10** (alte
+   Theme-/Style-/Monitor-Keys → Film, Style-Keys beim Laden/Speichern
+   strippen, `gui-state-film.json` als Quelle akzeptieren); Settings auf die
+   theme-neutralen Optionen (Value Labels, Animations, User Folder, Credits)
+   reduzieren; `KLANG-Film`-Test-Target in die normale KLANG-Identität
+   überführen.
+3. **Phase B — KLANG-only Altlasten entfernen:** Video-Theme,
    Theme-XML-/Paletten-Infrastruktur in KLANG, `KLANG_THEME_CUSTOMIZATION`
-   und alte KLANG-Theme-Paint-Zweige entfernen; währenddessen prüfen, welche
-   Legacy-Pfade im Shared-Kit für SCHLAG erhalten bleiben müssen.
-3. **Phase C — Shared-UI-Kit & SCHLAG koordiniert:** Legacy-Themes für
-   SCHLAG als eigene, gepflegte Theme-Familie sichern (API-Version/Modul-
-   Grenze), KLANG-Film-Pfad davon entkoppeln; CMake-Optionen, Doku und
-   Screenshots für beide Produkte getrennt führen.
+   und alte KLANG-eigene Theme-Paint-Zweige entfernen. Legacy-Paint-Pfade in
+   gemeinsamen Widgets bleiben zunächst unangetastet, weil SCHLAG sie nutzt.
+4. **Phase C — Zwei Shared Libraries:** Legacy-Themes in die
+   Legacy-Bibliothek überführen, Film-Themes/Tokens/Postprocess in die neue
+   Film-Bibliothek; gemeinsame Basiskomponenten sauber teilen; CMake-Optionen,
+   Doku und Screenshots für beide Produkte getrennt führen.
+
+## 6. Verbindliche Bezeichner — Referenz Film-Theme
+
+Diese Liste ist die gemeinsame Sprache für Anmerkungen zum Film-Theme
+(einbezogen: Architektur-Review 27.12.2026).
+
+### 6.1 Bereiche & Bausteine
+
+| Referenzbegriff | Bedeutung / UI-Label | Code / Ort |
+|---|---|---|
+| **Editor / Leinwand** | gesamtes Plugin-Fenster, Film-Canvas 1388 × 748 | `MacroSixEditor`, `content` |
+| **Titelbar / Titelleiste** | obere rote Leiste: Brand, Preset-Navigation/-Titel, `SAVE`, `SAVE AS`, FX-Chain, `MASTER VOLUME`, Meter, GUI-Options-Button | `resized()` in `src/PluginEditor.cpp` |
+| **Wortmarke** | `KLANG` + Wellen + Untertitel | `titleLabel`, `subtitleLabel` |
+| **Preset-Feld / Preset-Titel** | geschlossenes Preset-Dropdown | `presetBox` |
+| **Preset-Aktionen** | `SAVE`, `SAVE AS` | `presetSaveButton`, `presetSaveAsButton` |
+| **Preset-Browser / Preset-Liste** | offene Preset-Auswahl | `presetBrowser` (`BrowserPopup`) |
+| **FX-Chain / Master-FX-Chain** | `FX:` + `ER` (mit Mix-Knob) · `COMP` · `TAPE` in der Titelbar | `masterFxSwitch`, `erMixKnob`, `erButton`, `compButton`, `tapeButton` |
+| **Master-FX-Overlay** | großes Overlay `MASTER FX CHAIN` mit ER/COMP/TAPE | `MasterFxOverlay` |
+| **FX-Stufen** | `ER` (Early Reflections inkl. `IR:`), `COMP` (Compressor), `TAPE` (mit `WOW`/`FLUTTER`) | `MasterFxChain`, `MasterFxOverlay` |
+| **Master-Volume** | `MASTER VOLUME` in Titelbar | `masterVolume` |
+| **Pegelanzeige (Meter)** | Pegelbalken rechts in der Titelbar | `levelMeter` |
+| **GUI-Options-Overlay** | Einstellungen; UI-Titel `GUI OPTIONS` (nicht „Settings“) | `settingsOverlay` (`GuiSettingsOverlay`) |
+| **OSC-Sektion** | Macro OSC; Titel familienabhängig `BRAIDS OSC` / `PLAITS OSC`; enthält Modell, Makros, Noise/Aux/Trim, Tuning | `macroOscSection` |
+| **Scope** | Sektion `SCOPE` mit `PRE` / `POST` / `LFO` | `scopeSection`, `ScopeComponent` |
+| **Filter** | Sektion `FILTER` mit Typ-Titel, Cutoff, Resonance, Drive, Response-Graph, Subtyp-Zeile | `filterSection` |
+| **Filter Mods** | Sektion `FILTER MODS`: `POLY`/`PARAPHONIC`, `EG AMOUNT`, `LFO1 AMOUNT`, `VELOCITY AMOUNT`, `KEYTRACK` | `filterModsSection` |
+| **Filter Envelope / Aux Envelope** | Spalte-3-oben-Sektion, Umschalter `FILTER ENVELOPE` ↔ `AUX ENVELOPE` | `filterEnvSection`, `auxEnvSection` |
+| **LFO-Sektion (LFO 1/2/3)** | Spalte-3-unten; Titel-Dropdown `LFO 1/2/3`, Shape-Titelwert, `MONO`/`SYNC`/`FREE`, `RATE`, `DELAY`, `IN`, `OUT` | `lfoSection`, `lfo2Section`, `lfo3Section` |
+| **Amp Envelope / Sequencer** | Spalte-4-oben-Sektion, Umschalter `AMP ENVELOPE` ↔ `SEQUENCER` | `ampEnvSection` |
+| **Mod Matrix** | Spalte-4-unten-Sektion `MOD MATRIX` bzw. `MOD MATRIX 1/2`, Spalten `SOURCE` / `DEST` / `AMOUNT` | `modMatrixSection` |
+| **Voices** | Spalte-5-oben-Sektion `VOICES`: `VOICES`, `UNISON`, `DETUNE`, `PAN SPREAD`, `VOICE PHASE`, `STEAL MODE`, `GLIDE`, `GLIDE TIME`, `HOLD` (`LATCH`/`KILL`) | `voicesSection` |
+| **Amp** | Spalte-5-unten-Sektion `AMP`: `VEL > AMP`, `LFO1 > AMP`, `AMP VOLUME` | `ampSection` |
+| **Tutorial-Overlay / Dock** | Tutorial-Fenster bzw. angedockter rechter Bereich | `TutorialOverlay` |
+| **Preset-Dialog** | Speichern/Überschreiben-Dialog | `PresetDialog` |
+| **Kontextmenü** | Rechtsklick-Menü (z. B. Preset verschieben) | `showPresetContextMenu` |
+| **Dropdown-Liste** | offenes `BrowserPopup` (Preset, Filter, Modell, IR, Mod-Matrix, Choice) | `BrowserPopup` |
+| **Tooltip-Karte** | Beschreibungs-/Volltext-Karte an einem Eintrag | `ExplanationTip` |
+| **Hairline** | 1-px-Trennlinie (20 % Weiß) | `FilmHairline`, Panel-Paint |
+| **Well** | vertiefte Display-Fläche (`heroWell`, `sideWell`) | `klangtheme::film::colour::heroWell/sideWell` |
+| **Panel / Hero-Panel / Side-Panel** | flache Sektionsfläche (rot = Hero, grau = Side) | `MacroSixSectionFrame` |
+
+### 6.2 Control-Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| **Control / Widget / Node** | bedienbares Element / wiederverwendbare UI-Klasse / Layout-Knoten (`UiNodeSpec`) |
+| **Rotary / Knob** | Drehregler (36 / 42 / 48 px) |
+| **Slider** | horizontaler/vertikaler Schieberegler |
+| **Toggle / Segment** | Umschalter aus 2–4 Zellen (`MacroSixToggle`) |
+| **Button / Chip** | gerahmter Einzelbutton (26 px, Titelleiste 28 px, Scope-Segment 22 px) |
+| **Titel-Dropdown / Titelwert** | unterstrichenes Dropdown in einer Sektionskopfzeile |
+| **Wert-Dropdown** | flaches unterstrichenes Dropdown eines Werts (z. B. Env Mode) |
+| **Dropdown-Feld** | geschlossener Zustand eines Dropdowns |
+| **Label / Caption** | 14-px-Medium/Regular-Beschriftung |
+| **Readout** | Wert in der Kreismitte (`centreValueLabel`) |
+| **Wert-Flash** | temporäre Wertanzeige beim Regeln/Shift/Rechtsklick-Drag |
+| **Hover-Wash** | 8-%-Weiß-Füllung (Film), Pressed 16 %, Selected 20 % |
+| **Focus-Visible** | geplanter Tastatur-Fokusring (nur bei Tab-Fokus, nicht bei Maus-Hover) |
+
+### 6.3 Unschärfen / kollidierende Begriffe (verbindlich auflösen)
+
+| Nicht verwenden | Stattdessen sagen | Grund |
+|---|---|---|
+| „Settings“ für UI-Titel | **GUI-Options-Overlay** (`GUI OPTIONS`) | UI-Label heißt `GUI OPTIONS` |
+| „Amp“ für die Hüllkurve | **Amp Envelope** | `AMP` ist die Velocity-/Volume-Sektion |
+| „Volume“ allein | **Amp-Volume** vs. **Master-Volume** | zwei verschiedene Parameter |
+| „COMP“ für Compensated | **Compressor (`COMP`)** vs. **Compensated (`COMP.`)** | `COMP` = FX-Stage, `COMP.` = Filter-Compensation |
+| „AUX“ ohne Zusatz | **Aux Envelope** vs. **Aux-Oszillator (`AUX OSC`)** | zwei verschiedene Einheiten |
+| „Drive“/„Saturation“ ohne Bereich | **Filter Drive**, **Tape Drive**, **Tape Saturation** | mehrfach belegt |
+| „Poly“/„Mono“ ohne Bereich | **Filter `POLY`/`PARAPHONIC`** vs. **LFO `MONO` (global)** | verschiedene Bedeutungen |
+| „Filter Mod“ für Hüllkurve | **Filter Envelope** (Hüllkurve) vs. **Filter Mods** (Sektion) | verschiedene Bereiche |
+| „WAVE“ für LFO | **LFO Shape** | Code/Default heißt `Shape`; Label im Film ausgeblendet |
+| „Popup“ pauschal | **Overlay**, **Dropdown-Liste**, **Tooltip-Karte**, **Dialog** oder **Kontextmenü** | vier verschiedene Ebenen |
+| `MacroSix*` als Modulname | historischer Shared-Widget-Präfix, kein Bezug auf Macro OSC | Legacy-Name |
+
+Weitere verbindliche Begriffe aus dem Architektur-Review: **Stimme (Voice)**
+= einzelne Stimme im Processor; **Unison-Stimme** = gestapelte Stimme einer
+Note; **maximale Stimmenzahl (`VOICES`)** = Parameter `voiceCount`;
+**Engine** = `BraidsEngine`/`PlaitsEngine`; **Film** = das neue Theme;
+**Film-only** = KLANG-Build ohne alte Theme-Auswahl; **Legacy-Theme-Library**
+= alte Themes für SCHLAG; **Film-Theme-Library** = neue gemeinsame
+Film-Bibliothek.
+
+**Formel für Anmerkungen:** `Bereich → Control/Zustand → beobachtetes Problem
+→ gewünschte Wirkung/Referenz` (z. B. „Filter Mods → POLY|PARAPHONIC, inaktiv
+→ Zellen linkslastig → 50/50 teilen“).

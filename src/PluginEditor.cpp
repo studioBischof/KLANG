@@ -3692,6 +3692,13 @@ void MacroSixEditor::ensureGpuMonitorEffect()
     // timer fallback starts counting from here.
     monitorGLEffect = std::make_unique<polyui::MonitorEffectGL>(*this);
 
+    {
+        const float designScale = juce::jmax(0.01f, contentScale());
+        monitorGLEffect->setFilmDesignSize(
+            (float) getWidth() / designScale,
+            (float) getHeight() / designScale);
+    }
+
     if (editorUsesFilmTheme())
     {
         monitorGLEffect->setBackgroundColour(klangtheme::film::colour::bg);
@@ -10534,6 +10541,16 @@ void MacroSixEditor::resized()
 
     if (masterFxOverlay != nullptr)
         masterFxOverlay->setBounds(overlayBounds);
+
+#if KLANG_CRT_GPU
+    if (monitorGLEffect != nullptr)
+    {
+        const float designScale = juce::jmax(0.01f, scale);
+        monitorGLEffect->setFilmDesignSize(
+            (float) getWidth() / designScale,
+            (float) getHeight() / designScale);
+    }
+#endif
 
     if (tutorialOverlay != nullptr)
     {

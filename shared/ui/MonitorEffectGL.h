@@ -173,6 +173,24 @@ public:
         }
     }
 
+    // Size of the UI in design coordinates for the current target (usually
+    // 1388 x 748, but wider when the tutorial is docked). Bloom radii and
+    // grain tiling are defined in these design pixels, not in raw texture
+    // pixels.
+    void setFilmDesignSize(float width, float height) noexcept
+    {
+        const float w = juce::jmax(1.0f, width);
+        const float h = juce::jmax(1.0f, height);
+
+        if (filmDesignW.load(std::memory_order_relaxed) != w
+            || filmDesignH.load(std::memory_order_relaxed) != h)
+        {
+            filmDesignW.store(w, std::memory_order_relaxed);
+            filmDesignH.store(h, std::memory_order_relaxed);
+            context.triggerRepaint();
+        }
+    }
+
     // Film opening animation progress (0 = #141517, 1 = full image).
     void setFilmIntro(float progress) noexcept
     {
@@ -343,6 +361,9 @@ private:
             program.setUniform("tex", 0);
             program.setUniform("grainTex", 1);
             program.setUniform("resolution", outW, outH);
+            program.setUniform("designSize",
+                               filmDesignW.load(std::memory_order_relaxed),
+                               filmDesignH.load(std::memory_order_relaxed));
             program.setUniform("curve",
                                enabled.load(std::memory_order_relaxed)
                                    ? curve.load(std::memory_order_relaxed)
@@ -424,6 +445,7 @@ private:
             uniform sampler2D tex;
             uniform sampler2D grainTex;
             uniform vec2 resolution;
+            uniform vec2 designSize;
             uniform float curve;
             uniform float scan;
             uniform float glow;
@@ -465,12 +487,11 @@ private:
                 {
                     vec2 fuv = vec2(gl_FragCoord.x / resolution.x,
                                     gl_FragCoord.y / resolution.y);
-                    vec2 design = vec2(1388.0, 748.0);
                     vec3 base = texture2D(tex, fuv).rgb;
 
                     if (filmGlow > 0.001)
                     {
-                        vec2 d = vec2(1.0) / design;
+                        vec2 d = vec2(1.0) / designSize;
                         vec3 inner = vec3(0.0);
                         vec3 mid = vec3(0.0);
                         vec3 outer = vec3(0.0);
@@ -511,7 +532,7 @@ private:
 
                     if (filmGrain > 0.0001)
                     {
-                        vec2 gcoord = fuv * design / 256.0;
+                        vec2 gcoord = fuv * designSize / 256.0;
                         float n = texture2D(grainTex, gcoord).r * 2.0 - 1.0;
                         float cap = 1.0 - filmGrain;
                         base = min(base, vec3(cap));
@@ -523,8 +544,8 @@ private:
                         // Dropdown backdrop halo (prototype formula):
                         // blur + warm glow outside the list rect, feathered
                         // over 26 design px. Design Y is top-down here.
-                        vec2 dp = vec2(fuv.x * design.x,
-                                       (1.0 - fuv.y) * design.y);
+                        vec2 dp = vec2(fuv.x * designSize.x,
+                                       (1.0 - fuv.y) * designSize.y);
                         float haloDist = 1e9;
                         for (int ri = 0; ri < 2; ++ri)
                         {
@@ -541,8 +562,8 @@ private:
                         {
                             float wgt = 1.0 - haloDist / 26.0;
                             wgt = wgt * wgt * (3.0 - 2.0 * wgt) * filmHaloAmount;
-                            vec2 rad = vec2(4.0) / design;
-                            vec2 drad = vec2(2.83) / design;
+                            vec2 rad = vec2(4.0) / designSize;
+                            vec2 drad = vec2(2.83) / designSize;
                             vec3 c0 = texture2D(tex, fuv).rgb;
                             vec3 r1 = texture2D(tex, fuv + vec2( rad.x, 0.0)).rgb;
                             vec3 r2 = texture2D(tex, fuv + vec2(-rad.x, 0.0)).rgb;
@@ -642,6 +663,8 @@ private:
     std::atomic<float> filmGlow {
         klangtheme::film::glow::defaultWhiteFactor };
     std::atomic<float> filmIntro { 1.0f };
+    std::atomic<float> filmDesignW { 1388.0f };
+    std::atomic<float> filmDesignH { 748.0f };
     std::atomic<int> presentedFrames { 0 };
     std::atomic<float> filmHaloX { 0.0f };
     std::atomic<float> filmHaloY { 0.0f };
