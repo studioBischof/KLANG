@@ -776,7 +776,9 @@ public:
         // Prototype dropdown: "IR:" prefix inside the dropdown's left edge.
         // Both use the knob-label size (14 px) but SemiBold and uppercase,
         // centred vertically on the PRE DELAY / LOW CUT / MIX knob row.
-        constexpr int irKnobRowY = 210;
+        // Card gaps stay uniform at 12 px: header → row B, ER ↔ COMP and
+        // row B → TAPE all share the same gutter.
+        constexpr int irKnobRowY = 216;
         constexpr int irKnobRowH = 72;
         const int irRowCentreY = irKnobRowY + irKnobRowH / 2;
         const int irControlH = 36;
@@ -801,58 +803,58 @@ public:
             irMix->setBounds(422, irKnobRowY, 100, irKnobRowH);
 
         if (compThrMid != nullptr)
-            compThrMid->setBounds(570, 180, 92, 72);
+            compThrMid->setBounds(566, 186, 92, 72);
         if (compRatioMid != nullptr)
-            compRatioMid->setBounds(662, 180, 92, 72);
+            compRatioMid->setBounds(658, 186, 92, 72);
         if (compMakeupMid != nullptr)
-            compMakeupMid->setBounds(754, 180, 92, 72);
+            compMakeupMid->setBounds(750, 186, 92, 72);
         if (compAttackMid != nullptr)
-            compAttackMid->setBounds(570, 258, 92, 72);
+            compAttackMid->setBounds(566, 264, 92, 72);
         if (compReleaseMid != nullptr)
-            compReleaseMid->setBounds(662, 258, 92, 72);
-        compAutoGainButton.setBounds(752, 263, 96, chipH);
+            compReleaseMid->setBounds(658, 264, 92, 72);
+        compAutoGainButton.setBounds(748, 269, 96, chipH);
 
         if (tapeInGain != nullptr)
-            tapeInGain->setBounds(14, 402, 88, 72);
+            tapeInGain->setBounds(14, 408, 88, 72);
         if (tapeSaturation != nullptr)
-            tapeSaturation->setBounds(122, 402, 88, 72);
+            tapeSaturation->setBounds(122, 408, 88, 72);
         if (tapeDrive != nullptr)
-            tapeDrive->setBounds(210, 402, 88, 72);
+            tapeDrive->setBounds(210, 408, 88, 72);
         if (tapeBias != nullptr)
-            tapeBias->setBounds(298, 402, 88, 72);
+            tapeBias->setBounds(298, 408, 88, 72);
         if (tapeOutGain != nullptr)
-            tapeOutGain->setBounds(982, 402, 88, 72);
-        tapeAutoGainButton.setBounds(206, 478, 96, chipH);
+            tapeOutGain->setBounds(982, 408, 88, 72);
+        tapeAutoGainButton.setBounds(206, 484, 96, chipH);
 
-        ipsOffButton.setBounds(179, 541, 50, chipH);
-        ipsFifteenButton.setBounds(229, 541, 50, chipH);
-        ipsThirtyButton.setBounds(279, 541, 50, chipH);
-        ipsCaption.setBounds(179, 574, 150, 18);
+        ipsOffButton.setBounds(179, 547, 50, chipH);
+        ipsFifteenButton.setBounds(229, 547, 50, chipH);
+        ipsThirtyButton.setBounds(279, 547, 50, chipH);
+        ipsCaption.setBounds(179, 580, 150, 18);
 
         wowCaption.setVisible(false);
         flutterCaption.setVisible(false);
 
         if (wowDepth != nullptr)
-            wowDepth->setBounds(440, 402, 96, 72);
+            wowDepth->setBounds(440, 408, 96, 72);
         if (wowRate != nullptr)
-            wowRate->setBounds(536, 402, 96, 72);
+            wowRate->setBounds(536, 408, 96, 72);
         if (wowDivision != nullptr)
-            wowDivision->setBounds(536, 402, 96, 72);
-        wowSyncToggle.setBounds(536, 478, 96, chipH);
+            wowDivision->setBounds(536, 408, 96, 72);
+        wowSyncToggle.setBounds(536, 484, 96, chipH);
         wowSyncToggle.toFront(false);
 
         if (wowVariance != nullptr)
-            wowVariance->setBounds(440, 530, 96, 72);
+            wowVariance->setBounds(440, 536, 96, 72);
         if (wowDrift != nullptr)
-            wowDrift->setBounds(536, 530, 96, 72);
+            wowDrift->setBounds(536, 536, 96, 72);
 
         if (flutterDepth != nullptr)
-            flutterDepth->setBounds(712, 451, 104, 72);
+            flutterDepth->setBounds(712, 457, 104, 72);
         if (flutterRate != nullptr)
-            flutterRate->setBounds(824, 451, 104, 72);
+            flutterRate->setBounds(824, 457, 104, 72);
         if (flutterDivision != nullptr)
-            flutterDivision->setBounds(824, 451, 104, 72);
-        flutterSyncToggle.setBounds(828, 527, 96, chipH);
+            flutterDivision->setBounds(824, 457, 104, 72);
+        flutterSyncToggle.setBounds(828, 533, 96, chipH);
         flutterSyncToggle.toFront(false);
 
         closeButton.setBounds(960, 638, 110, chipH);
@@ -1181,13 +1183,13 @@ private:
             g.fillRect(110, 48, 864, 88);
 
             g.setColour(klangtheme::film::colour::sidePanel);
-            g.fillRect(110, 142, 422, 210);   // EARLY REFLECTIONS IR
-            g.fillRect(552, 142, 422, 210);   // COMP
-            g.fillRect(110, 364, 864, 256);   // TAPE
+            g.fillRect(110, 148, 426, 210);   // EARLY REFLECTIONS IR
+            g.fillRect(548, 148, 426, 210);   // COMP
+            g.fillRect(110, 370, 864, 256);   // TAPE
 
             g.setColour(ink.withAlpha(klangtheme::film::alpha::displayBorder));
-            g.fillRect(413.0f, 378.0f, 1.0f, 228.0f);
-            g.fillRect(670.0f, 378.0f, 1.0f, 228.0f);
+            g.fillRect(413.0f, 384.0f, 1.0f, 228.0f);
+            g.fillRect(670.0f, 384.0f, 1.0f, 228.0f);
 
             g.setFont(klangfont::filmLabelFont(
                 klangtheme::film::typography::panelTitleScale, true,
@@ -1198,11 +1200,11 @@ private:
                 g.drawText(text, x, y, w, 20,
                            juce::Justification::centredLeft, false);
             };
-            heading("EARLY REFLECTIONS IR", 126, 154, 390);
-            heading("COMP", 568, 154, 390);
-            heading("TAPE", 126, 376, 200);
-            heading("WOW", 440, 376, 160);
-            heading("FLUTTER", 708, 376, 180);
+            heading("EARLY REFLECTIONS IR", 126, 160, 390);
+            heading("COMP", 564, 160, 390);
+            heading("TAPE", 126, 382, 200);
+            heading("WOW", 440, 382, 160);
+            heading("FLUTTER", 708, 382, 180);
 
             const auto tri = [&g, ink](float cx, float cy)
             {
