@@ -545,6 +545,7 @@ bool isTutorialFolderKey(const juce::String& folderKey)
 MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     : AudioProcessorEditor(&p), processor(p), fullscreenButton(*this)
 {
+    filmAnimationTimer.onTick = [this] { filmAnimationTick(); };
     setOpaque(true);
     ModelComboBox::globalHookOwner = this;
     ModelComboBox::globalPopupHook = [this](ModelComboBox& box)
@@ -2870,6 +2871,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
 MacroSixEditor::~MacroSixEditor()
 {
+    filmAnimationTimer.stopTimer();
+    stopTimer();
     juce::Desktop::getInstance().removeGlobalMouseListener(&hoverArrowMouseListener);
     content.onKeyPressed = nullptr;
     hoverArrowTarget = nullptr;
@@ -3072,6 +3075,7 @@ void MacroSixEditor::setThemeForSnapshot(int index)
     filmIntroPlayed = true; // pin: visibility/timer must not re-zero it
     filmIntroElapsedMs = 0.0;
     filmIntroLastMs = 0.0;
+    stopFilmAnimationClock();
     filmEffect.setIntroProgress(1.0f);
 #if KLANG_CRT_GPU
     if (monitorGLEffect != nullptr)
@@ -3322,7 +3326,7 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
         if (isShowing() && isVisible())
             startFilmIntro();
         else
-            startTimerHz(60);
+            startFilmAnimationClock();
     }
     else if (! isFilmLook && wasFilmLook)
     {
@@ -3332,6 +3336,7 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
         filmHaloTarget = 0.0f;
         filmHaloAmount = 0.0f;
         applyFilmHaloNow();
+        stopFilmAnimationClock();
         startTimer(150);
     }
 
@@ -6564,7 +6569,7 @@ void MacroSixEditor::mouseExit(const juce::MouseEvent& e)
     }
 }
 
-void MacroSixEditor::timerCallback()
+void MacroSixEditor::reconcileFilmWindowSize()
 {
     // Fallback intro trigger: visibilityChanged() can fire before the host
     // hierarchy is showing (isShowing() still false), which used to lose
@@ -6597,11 +6602,52 @@ void MacroSixEditor::timerCallback()
             && isLegacyFilmExactSize())
             setSize(klangtheme::film::layout::editorWidth,
                     klangtheme::film::layout::editorHeight);
-
     }
+}
 
+void MacroSixEditor::startFilmAnimationClock()
+{
+    if (! filmAnimationTimer.isTimerRunning())
+        filmAnimationTimer.startTimerHz(60);
+}
+
+void MacroSixEditor::stopFilmAnimationClock()
+{
+    filmAnimationTimer.stopTimer();
+}
+
+void MacroSixEditor::filmAnimationTick()
+{
+    // Lightweight 60 Hz tick for the short intro/halo fades only. The regular
+    // 150 ms editor timer keeps running the full housekeeping in parallel.
+    reconcileFilmWindowSize();
     updateFilmIntro();
     updateFilmHaloFade();
+
+#if KLANG_CRT_GPU
+    // Keep the CPU->GPU handover on the next presented GL frame during the
+    // intro instead of waiting for the next 150 ms housekeeping tick.
+    ensureGpuMonitorEffect();
+#endif
+
+    const bool haloAnimating =
+        ! juce::approximatelyEqual(filmHaloAmount, filmHaloTarget);
+
+    if (! filmIntroActive && ! haloAnimating)
+        stopFilmAnimationClock();
+}
+
+void MacroSixEditor::timerCallback()
+{
+    reconcileFilmWindowSize();
+
+    // Safety net: if an animation became active without starting its clock
+    // (or a future code path forgot to), take over on the next 150 ms tick.
+    if (! filmAnimationTimer.isTimerRunning()
+        && (filmIntroActive
+            || ! juce::approximatelyEqual(filmHaloAmount, filmHaloTarget)))
+        startFilmAnimationClock();
+
     syncScopePathButtons();
 
     // Apply the one-shot Auto Gain results to the normal Makeup/Output
@@ -7649,7 +7695,7 @@ void MacroSixEditor::visibilityChanged()
                 setSize(klangtheme::film::layout::editorWidth,
                         klangtheme::film::layout::editorHeight);
 
-            startTimerHz(60);
+            startFilmAnimationClock();
         }
 
         // Bring the GL context up as early as possible (message thread)
@@ -7724,7 +7770,7 @@ void MacroSixEditor::startFilmIntro()
         monitorGLEffect->setFilmIntro(0.0f);
 #endif
 
-    startTimerHz(60);
+    startFilmAnimationClock();
     repaint();
 }
 
@@ -7807,17 +7853,15 @@ void MacroSixEditor::updateFilmIntro()
         filmIntroElapsedMs = 0.0;
         filmIntroLastMs = 0.0;
 
-        // Keep the 60 Hz cadence while a dropdown-halo fade is still
-        // running; otherwise drop back to the regular 150 ms editor timer.
+        // Stop the fast fade clock while a dropdown-halo fade is still
+        // running; otherwise it is done here.
         if (juce::approximatelyEqual(filmHaloAmount, filmHaloTarget))
-            startTimer(150);
-        else
-            startTimerHz(60);
+            stopFilmAnimationClock();
     }
 
-    // With the GL surface switched on it repaints continuously and reads
-    // the atomic progress per frame; an editor repaint would only force
-    // redundant full FBO redraws. The CPU path still needs it.
+    // With the GL surface switched on each presented frame reads the atomic
+    // progress; an editor repaint would only force redundant full FBO
+    // redraws. The CPU path still needs it.
     if (filmEffect.isEnabled() && ! filmGpuSwitched && isShowing())
         repaint();
 }
@@ -7836,10 +7880,12 @@ void MacroSixEditor::setFilmHaloTarget(juce::Rectangle<int> designRect,
     if (juce::approximatelyEqual(filmHaloAmount, filmHaloTarget))
     {
         applyFilmHaloNow();
+        if (! filmIntroActive)
+            stopFilmAnimationClock();
         return;
     }
 
-    startTimerHz(60);
+    startFilmAnimationClock();
 }
 
 void MacroSixEditor::onFilmHaloChanged(juce::Rectangle<int> windowRect,
@@ -7891,7 +7937,7 @@ void MacroSixEditor::updateFilmHaloFade()
 
     if (juce::approximatelyEqual(filmHaloAmount, filmHaloTarget)
         && ! filmIntroActive)
-        startTimer(150);
+        stopFilmAnimationClock();
 }
 
 juce::File MacroSixEditor::uiSectionFile(const juce::String& fileName) const

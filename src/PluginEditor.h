@@ -795,6 +795,23 @@ private:
     void startFilmIntro();
     void updateFilmIntro();
     double filmShownAtMs = 0.0; // last show time (exact-size enforcement window)
+    void reconcileFilmWindowSize();
+    // Dedicated 60 Hz clock for the short Film intro/halo fades. Keeping it
+    // separate from the 150 ms editor timer means these fades animate at
+    // frame rate without running the whole editor housekeeping at 60 Hz.
+    struct FilmAnimationTimer final : public juce::Timer
+    {
+        std::function<void()> onTick;
+        void timerCallback() override
+        {
+            if (onTick != nullptr)
+                onTick();
+        }
+    };
+    FilmAnimationTimer filmAnimationTimer;
+    void filmAnimationTick();
+    void startFilmAnimationClock();
+    void stopFilmAnimationClock();
     // Film OSC header hover arbitration: the family title switch and the
     // model dropdown overlap between the family text end and the model
     // back-arrow. The current hover owner keeps hover (and hit-testing)
