@@ -64,7 +64,8 @@ public:
                                  / (float) (kSpectrumFftSize - 1));
 
         refreshFromParameters();
-        startTimerHz(60);
+        timerRateHz = kIdleTimerHz;
+        startTimerHz(timerRateHz);
     }
 
     ~FilterResponseGraph() override { stopTimer(); }
@@ -260,6 +261,7 @@ public:
             spectrumNonZero = false;
         }
 
+        updateTimerRate();
         repaint();
     }
 
@@ -319,10 +321,24 @@ public:
         if (! isShowing())
             return;
 
+        // Idle parameter/curve polling at 30 Hz; the live spectrum animation
+        // keeps the full 60 Hz.
+        updateTimerRate();
         refreshFromParameters();
 
         if (animationEnabled)
             refreshSpectrum();
+    }
+
+    void updateTimerRate()
+    {
+        const int targetHz = animationEnabled ? kFastTimerHz : kIdleTimerHz;
+
+        if (timerRateHz == targetHz)
+            return;
+
+        timerRateHz = targetHz;
+        startTimerHz(timerRateHz);
     }
 
     void decaySpectrum()
@@ -950,11 +966,15 @@ private:
         SweepData sweep96;
     };
 
+    static constexpr int kIdleTimerHz = 30;
+    static constexpr int kFastTimerHz = 60;
+
     MacroSixAudioProcessor& processor;
     juce::AudioProcessorValueTreeState& state;
     std::vector<float> curve;
     Key lastKey {};
     bool haveKey = false;
+    int timerRateHz = 0;
     ResponseCalculator calculator;
     juce::dsp::FFT spectrumFft { kSpectrumFftOrder };
     std::array<float, kSpectrumFftSize> spectrumWindow {};

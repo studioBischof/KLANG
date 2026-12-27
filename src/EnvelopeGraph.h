@@ -45,7 +45,8 @@ public:
         setWantsKeyboardFocus(false);
         setMouseCursor(juce::MouseCursor::NormalCursor);
         refreshFromParameters();
-        startTimerHz(60);
+        timerRateHz = kIdleTimerHz;
+        startTimerHz(timerRateHz);
     }
 
     ~EnvelopeGraph() override { stopTimer(); }
@@ -379,6 +380,7 @@ public:
             refreshFromParameters();
         }
 
+        updateTimerRate();
         repaint();
     }
 
@@ -460,6 +462,9 @@ public:
         if (! isShowing())
             return;
 
+        // Parameter polling stays at 30 Hz while idle; only the live playhead
+        // dots and the Film hover pulse need 60 Hz.
+        updateTimerRate();
         refreshFromParameters();
     }
 
@@ -728,6 +733,22 @@ private:
         return segment == 0 || segment == 1 || segment == 3;
     }
 
+    bool needsFastTimer() const noexcept
+    {
+        return animationEnabled || filmPulseActive();
+    }
+
+    void updateTimerRate()
+    {
+        const int targetHz = needsFastTimer() ? kFastTimerHz : kIdleTimerHz;
+
+        if (timerRateHz == targetHz)
+            return;
+
+        timerRateHz = targetHz;
+        startTimerHz(timerRateHz);
+    }
+
     void updatePointerHover(juce::Point<float> position)
     {
         const bool overButton =
@@ -793,6 +814,7 @@ private:
         setMouseCursor(segment >= 0
                            ? juce::MouseCursor::PointingHandCursor
                            : juce::MouseCursor::NormalCursor);
+        updateTimerRate();
         repaint();
     }
 
@@ -817,8 +839,12 @@ private:
     int livePointCount = 0;
     Key lastKey {};
     bool haveKey = false;
+    static constexpr int kIdleTimerHz = 30;
+    static constexpr int kFastTimerHz = 60;
+
     int hoverSegment = -1;
     double filmHoverPulseStartMs = 0.0;
+    int timerRateHz = 0;
     bool animationEnabled = false;
     bool iconModeEnabled = false;
     bool graphHovered = false;
