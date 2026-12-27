@@ -60,17 +60,38 @@ public:
             return;
 
         const float radius = klangtheme::geometry::radiusControl;
-        g.setColour(klangtheme::graph::well());
-        g.fillRoundedRectangle(bounds, radius);
-        g.setColour(klangtheme::color::border::hairline);
-        g.drawRoundedRectangle(bounds.reduced(0.5f), radius,
-                               klangtheme::geometry::strokeHairline);
+        const auto wellColour = klangtheme::graph::wellFor(this);
 
-        auto inner = bounds.reduced(6.0f);
+        if (klangtheme::filmBase)
+        {
+            g.setColour(wellColour);
+            g.fillRect(bounds);
+            g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                klangtheme::film::alpha::displayBorder));
+            g.drawRect(bounds.reduced(0.5f), 1.0f);
+        }
+        else
+        {
+            g.setColour(wellColour);
+            g.fillRoundedRectangle(bounds, radius);
+            g.setColour(klangtheme::color::border::hairline);
+            g.drawRoundedRectangle(bounds.reduced(0.5f), radius,
+                                   klangtheme::geometry::strokeHairline);
+        }
+
+        auto inner = klangtheme::filmBase
+                         ? bounds.reduced(0.5f)
+                         : bounds.reduced(6.0f);
         if (inner.getWidth() <= 1.0f || inner.getHeight() <= 1.0f)
             return;
 
-        auto labels = inner.removeFromBottom(10.0f);
+        // Film: no A/D/S/R letters in the graph (knob captions below carry
+        // the stage names, like the prototype) — the plot uses the full
+        // inner box right up to the frame edges so the envelope emerges from
+        // the lower corners. Other themes keep the label strip.
+        auto labels = klangtheme::filmBase
+                          ? juce::Rectangle<float>()
+                          : inner.removeFromBottom(10.0f);
         const auto plot = inner;
 
         // Segment dividers and labels.
@@ -78,7 +99,8 @@ public:
         {
             const float x = plot.getX()
                             + segmentBounds[(size_t) i] * plot.getWidth();
-            g.setColour(klangtheme::color::text::primaryWhite.withAlpha(0.16f));
+            g.setColour(klangtheme::color::text::primaryWhite.withAlpha(
+                klangtheme::film::alpha::divider));
             g.drawVerticalLine(juce::roundToInt(x), plot.getY(),
                                plot.getBottom());
         }
@@ -87,7 +109,7 @@ public:
         g.setColour(klangtheme::color::text::labelGray);
 
         static constexpr const char* segmentLabels[] = { "A", "D", "S", "R" };
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; ! klangtheme::filmBase && i < 4; ++i)
         {
             const float mid =
                 (segmentBounds[(size_t) i] + segmentBounds[(size_t) i + 1])
@@ -114,15 +136,16 @@ public:
                                           plot.getHeight() - 1.0f);
         };
 
-        const bool hovering = hoverSegment == 0 || hoverSegment == 1
-                              || hoverSegment == 3;
+        const int hoveredSegment = effectiveHoverSegment();
+        const bool hovering = hoveredSegment == 0 || hoveredSegment == 1
+                              || hoveredSegment == 3;
 
         if (hovering)
         {
             // Only gently brighten the hovered segment's background; the
             // curve line itself carries the red highlight.
             g.setColour(klangtheme::color::text::primaryWhite.withAlpha(0.06f));
-            g.fillRoundedRectangle(segmentRect(hoverSegment), 3.0f);
+            g.fillRoundedRectangle(segmentRect(hoveredSegment), 3.0f);
         }
 
         if (points.size() >= 2)
@@ -155,6 +178,32 @@ public:
                 curvePathValid = true;
             }
 
+            if (klangtheme::filmBase)
+            {
+                // Flat gradient fill under the curve (prototype envelope
+                // uses the same fill at 70 % strength).
+                juce::Path areaPath(cachedCurvePath);
+                areaPath.lineTo(plot.getBottomRight());
+                areaPath.lineTo(plot.getBottomLeft());
+                areaPath.closeSubPath();
+
+                juce::ColourGradient fill(
+                    klangtheme::film::colour::curveFillTop
+                        .withMultipliedAlpha(0.7f),
+                    plot.getX(), plot.getY(),
+                    klangtheme::film::colour::curveFillBottom,
+                    plot.getX(), plot.getBottom(), false);
+                g.setGradientFill(fill);
+                g.fillPath(areaPath);
+
+                g.setColour(klangtheme::film::inkGlow().withAlpha(
+                    klangtheme::film::alpha::curveGlowWash));
+                g.strokePath(cachedCurvePath,
+                             juce::PathStrokeType(
+                                 5.0f, juce::PathStrokeType::curved,
+                                 juce::PathStrokeType::rounded));
+            }
+
             g.setColour(klangtheme::color::text::primaryWhite);
             g.strokePath(cachedCurvePath, strokeWidth);
 
@@ -165,8 +214,9 @@ public:
 
                 for (const auto& p : points)
                 {
-                    if (p.x < segmentBounds[(size_t) hoverSegment] - 1.0e-4f
-                        || p.x > segmentBounds[(size_t) hoverSegment + 1] + 1.0e-4f)
+                    if (p.x < segmentBounds[(size_t) hoveredSegment] - 1.0e-4f
+                        || p.x > segmentBounds[(size_t) hoveredSegment + 1]
+                                     + 1.0e-4f)
                         continue;
 
                     const auto local = pointToLocal(p);
@@ -184,8 +234,69 @@ public:
 
                 if (started)
                 {
-                    g.setColour(klangtheme::color::accent::red);
-                    g.strokePath(segmentPath, strokeWidth);
+                    if (klangtheme::filmBase)
+                    {
+                        // Film hover preview: one continuous, solid line. On
+                        // hover it starts at its widest and pulses from there
+                        // (both thickness and brightness/glow oscillate).
+                        constexpr double pulsePeriodMs = 1100.0;
+                        float pulse = 1.0f;
+
+                        if (getProperties().contains("filmForcePulse"))
+                        {
+                            pulse = juce::jlimit(
+                                0.0f, 1.0f,
+                                (float) getProperties()["filmForcePulse"]);
+                        }
+                        else
+                        {
+                            const double nowMs =
+                                juce::Time::getMillisecondCounterHiRes();
+                            const double elapsedMs =
+                                juce::jmax(0.0, nowMs - filmHoverPulseStartMs);
+                            const double phase =
+                                std::fmod(elapsedMs, pulsePeriodMs)
+                                / pulsePeriodMs;
+                            pulse = 0.5f
+                                    + 0.5f
+                                          * (float) std::cos(
+                                              juce::MathConstants<double>::twoPi
+                                              * phase);
+                        }
+
+                        const float hoverThickness = 2.8f + 1.6f * pulse;
+                        const float inkAlpha = 0.72f + 0.28f * pulse;
+
+                        g.setColour(klangtheme::film::inkGlow().withAlpha(
+                            0.08f + 0.08f * pulse));
+                        g.strokePath(
+                            segmentPath,
+                            juce::PathStrokeType(
+                                6.0f + 0.8f * pulse,
+                                juce::PathStrokeType::curved,
+                                juce::PathStrokeType::rounded));
+                        g.setColour(
+                            klangtheme::film::whitePrimary().withAlpha(inkAlpha));
+                        g.strokePath(
+                            segmentPath,
+                            juce::PathStrokeType(
+                                hoverThickness, juce::PathStrokeType::curved,
+                                juce::PathStrokeType::rounded));
+                    }
+                    else
+                    {
+                        // Other themes keep the dashed accent-red preview.
+                        const float hoverThickness = 1.8f;
+                        const juce::PathStrokeType dashStroke(
+                            hoverThickness, juce::PathStrokeType::curved,
+                            juce::PathStrokeType::rounded);
+                        const float dashes[] = { 6.0f, 8.0f };
+                        juce::Path dashed;
+                        dashStroke.createDashedStroke(dashed, segmentPath,
+                                                      dashes, 2);
+                        g.setColour(klangtheme::color::accent::red);
+                        g.fillPath(dashed);
+                    }
                 }
             }
         }
@@ -457,6 +568,10 @@ public:
             }
         }
 
+        // Keep the solid Film hover preview pulsing while a stage is hovered.
+        if (filmPulseActive())
+            changed = true;
+
         if (changed)
             repaint();
     }
@@ -573,6 +688,10 @@ private:
     juce::Rectangle<float> plotBounds() const
     {
         const auto bounds = getLocalBounds().toFloat();
+
+        if (klangtheme::filmBase)
+            return bounds.reduced(0.5f);
+
         auto inner = bounds.reduced(6.0f);
         inner.removeFromBottom(10.0f);
         return inner;
@@ -585,7 +704,28 @@ private:
 
     bool animationButtonVisible() const noexcept
     {
-        return iconModeEnabled && graphHovered;
+        return iconModeEnabled
+               && (graphHovered
+                   || (bool) getProperties().getWithDefault(
+                       "filmForceHover", false));
+    }
+
+    // Hover segment from the pointer, or forced by a development snapshot
+    // (see KLANGRender --snapshot-film-hover ... [segment] [pulse]).
+    int effectiveHoverSegment() const
+    {
+        const int forced = (int) getProperties().getWithDefault(
+            "filmForceHoverSegment", -1);
+        return forced >= 0 ? forced : hoverSegment;
+    }
+
+    bool filmPulseActive() const
+    {
+        if (! klangtheme::filmBase)
+            return false;
+
+        const int segment = effectiveHoverSegment();
+        return segment == 0 || segment == 1 || segment == 3;
     }
 
     void updatePointerHover(juce::Point<float> position)
@@ -644,6 +784,11 @@ private:
         if (hoverSegment == segment)
             return;
 
+        // Restart the Film hover pulse at its widest state on every new hover.
+        if (klangtheme::filmBase
+            && (segment == 0 || segment == 1 || segment == 3))
+            filmHoverPulseStartMs = juce::Time::getMillisecondCounterHiRes();
+
         hoverSegment = segment;
         setMouseCursor(segment >= 0
                            ? juce::MouseCursor::PointingHandCursor
@@ -673,6 +818,7 @@ private:
     Key lastKey {};
     bool haveKey = false;
     int hoverSegment = -1;
+    double filmHoverPulseStartMs = 0.0;
     bool animationEnabled = false;
     bool iconModeEnabled = false;
     bool graphHovered = false;

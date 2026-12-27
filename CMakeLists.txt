@@ -7,6 +7,16 @@ project(KLANG VERSION 1.6.13 LANGUAGES C CXX)
 # tools/pack-theme-video.ps1.
 option(KLANG_VIDEO_THEME "Build the experimental video background theme" OFF)
 
+# Film theme (2D film grain / matte panel look). Runs in white-ink mode with
+# baked prototype defaults. Off by default so the normal KLANG build stays
+# untouched; the KLANG-Film test VST enables it.
+option(KLANG_FILM_THEME "Build the Film theme slot" OFF)
+option(KLANG_FILM_TEST "Build the separate KLANG-Film test VST3" OFF)
+
+if (KLANG_FILM_THEME AND NOT KLANG_NEW_THEME)
+    message(FATAL_ERROR "KLANG_FILM_THEME requires KLANG_NEW_THEME=ON")
+endif()
+
 # Optional theme customization UI in GUI OPTIONS (style columns, highlight
 # picker, load/save/reset theme). Internal option, off by default like the
 # video background theme.
@@ -332,6 +342,19 @@ juce_add_binary_data(KlangTutorials
     HEADER_NAME KlangTutorialsData.h
     SOURCES ${KLANG_TUTORIAL_FILES})
 
+# Film theme typography (IBM Plex Sans + Chakra Petch, OFL). Embedded so the
+# plugin works without any external design folder.
+set(KLANG_FILM_FONT_FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/IBMPlexSans-Regular.ttf"
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/IBMPlexSans-Medium.ttf"
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/IBMPlexSans-SemiBold.ttf"
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/ChakraPetch-SemiBold.ttf"
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/ChakraPetch-Bold.ttf")
+juce_add_binary_data(KlangFilmFonts
+    NAMESPACE KlangFilmFonts
+    HEADER_NAME KlangFilmFontsData.h
+    SOURCES ${KLANG_FILM_FONT_FILES})
+
 # Ping-pong frame blob for the experimental "Video" GUI theme. The theme is
 # disabled by default; regenerate the blob with tools/pack-theme-video.ps1 and
 # configure with -DKLANG_VIDEO_THEME=ON to build it in.
@@ -410,6 +433,10 @@ target_link_libraries(KLANG PRIVATE
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags
 )
+
+if (KLANG_FILM_THEME)
+    target_link_libraries(KLANG PRIVATE KlangFilmFonts)
+endif()
 
 if (KLANG_VIDEO_THEME)
     target_link_libraries(KLANG PRIVATE PlaitsThemeFrames)
@@ -516,6 +543,10 @@ target_link_libraries(KLANGRender PRIVATE
     juce::juce_opengl
     juce::juce_recommended_config_flags
 )
+
+if (KLANG_FILM_THEME)
+    target_link_libraries(KLANGRender PRIVATE KlangFilmFonts)
+endif()
 
 if (KLANG_VIDEO_THEME)
     target_link_libraries(KLANGRender PRIVATE PlaitsThemeFrames)
@@ -625,6 +656,92 @@ target_link_libraries(KLANGThemePreview PRIVATE
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags
 )
+
+if (KLANG_FILM_THEME)
+    target_link_libraries(KLANGThemePreview PRIVATE KlangFilmFonts)
+endif()
+
+# Separate KLANG-Film test VST3 (same synth, Film theme present and selected
+# by default). Does not replace or touch ../VST3/KLANG.vst3.
+if (WIN32 AND KLANG_FILM_TEST)
+    if (NOT KLANG_FILM_THEME)
+        message(FATAL_ERROR "KLANG_FILM_TEST requires KLANG_FILM_THEME=ON")
+    endif()
+
+    juce_add_plugin(KLANG_FILM
+        COMPANY_NAME "studioBischof"
+        PRODUCT_NAME "KLANG-Film"
+        VERSION ${PROJECT_VERSION}
+        BUNDLE_ID "com.studiobischof.klang-film"
+        IS_SYNTH TRUE
+        NEEDS_MIDI_INPUT TRUE
+        NEEDS_MIDI_OUTPUT FALSE
+        IS_MIDI_EFFECT FALSE
+        EDITOR_WANTS_KEYBOARD_FOCUS TRUE
+        COPY_PLUGIN_AFTER_BUILD FALSE
+        PLUGIN_MANUFACTURER_CODE Bjrn
+        PLUGIN_CODE KlFm
+        FORMATS VST3
+        VST3_CATEGORIES "Instrument"
+    )
+
+    target_sources(KLANG_FILM PRIVATE
+        src/PluginProcessor.cpp
+        src/PluginEditor.cpp
+        src/MasterFx.cpp
+        src/TutorialOverlay.cpp
+        src/core/ModelCatalog.cpp
+    )
+
+    target_include_directories(KLANG_FILM PRIVATE
+        src
+        ${KLANG_GENERATED_DIR}
+    )
+    target_include_directories(KLANG_FILM SYSTEM PRIVATE
+        vendor/eurorack
+        vendor/sst-filters/include
+        vendor/sst-basic-blocks/include
+    )
+
+    target_compile_definitions(KLANG_FILM PRIVATE
+        POLY_VERSION_STRING="${PROJECT_VERSION}"
+        KLANG_CRT_GPU=$<BOOL:${KLANG_CRT_GPU}>
+        KLANG_FILM_TEST=1
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0
+        JUCE_REPORT_APP_USAGE=0
+        SIMDE_UNAVAILABLE=${KLANG_SIMDE_UNAVAILABLE}
+    )
+
+    target_link_libraries(KLANG_FILM PRIVATE
+        klang_ui
+        KlangPresets
+        KlangThemes
+        KlangIRs
+        KlangTutorials
+        KlangFilmFonts
+        plaits_dsp
+        braids_dsp
+        juce::juce_audio_utils
+        juce::juce_dsp
+        juce::juce_audio_formats
+        juce::juce_gui_extra
+        juce::juce_opengl
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+    )
+
+    set(KLANG_FILM_DEPLOY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../VST3")
+    add_custom_command(TARGET KLANG_FILM_VST3 POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${KLANG_FILM_DEPLOY_DIR}"
+        COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
+                "${CMAKE_CURRENT_SOURCE_DIR}/cmake/deploy-vst3.ps1"
+                "${CMAKE_CURRENT_BINARY_DIR}/KLANG_FILM_artefacts/$<CONFIG>/VST3/KLANG-Film.vst3"
+                "${KLANG_FILM_DEPLOY_DIR}/KLANG-Film.vst3"
+        COMMENT "Deploying KLANG-Film.vst3 -> ${KLANG_FILM_DEPLOY_DIR}"
+        VERBATIM)
+endif()
 
 # Link-time code generation (/GL + /LTCG) was tested and measured slower for
 # the large processBlock/filter loops in this project (~10 % on the 24-voice

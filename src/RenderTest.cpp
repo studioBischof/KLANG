@@ -277,8 +277,6 @@ int auditInteraction(const juce::var& dump)
     int declaredCount = 0;
     int standardCount = 0;
     int handCount = 0;
-    int upDownCount = 0;
-    int leftRightCount = 0;
     std::vector<juce::String> declaredTypes;
 
     for (const auto& value : *items)
@@ -307,27 +305,22 @@ int auditInteraction(const juce::var& dump)
 
         if (cursor == "hand")
             ++handCount;
-        else if (cursor == "updown")
-            ++upDownCount;
-        else if (cursor == "leftright")
-            ++leftRightCount;
 
         if (! visible)
             continue;
 
         if (declared)
         {
-            if (cursor != "arrow" && cursor != "hand"
-                && cursor != "updown" && cursor != "leftright")
+            if (cursor != "arrow" && cursor != "hand")
                 fail(type + ": ungueltiger Cursor '" + cursor + "'");
 
             if (hover != "none" && hover != "drag" && hover != "underline"
                 && hover != "list")
                 fail(type + ": ungueltiger Hover '" + hover + "'");
 
-            if ((cursor == "updown" || cursor == "leftright")
-                && hover != "drag")
-                fail(type + ": Richtungscursor ohne Drag-Hover");
+            if (hover == "drag" && cursor != "arrow")
+                fail(type + ": Drag-Control ohne Standard-Pfeil ('" + cursor
+                     + "')");
         }
 
         // Standard controls are mapped centrally by the look-and-feel
@@ -340,8 +333,8 @@ int auditInteraction(const juce::var& dump)
         }
         else if (kind == "slider")
         {
-            if (cursor != "updown" && cursor != "leftright")
-                fail(type + ": Slider ohne Richtungscursor ('" + cursor + "')");
+            if (cursor != "arrow")
+                fail(type + ": Slider ohne Standard-Pfeil ('" + cursor + "')");
         }
 
         if (cursor == "hand" && hover == "drag")
@@ -369,8 +362,7 @@ int auditInteraction(const juce::var& dump)
     }
 
     std::cout << "Interaktion: " << declaredCount << " deklariert, "
-              << standardCount << " Standard, " << handCount << " Hand, "
-              << upDownCount << " UpDown, " << leftRightCount << " LeftRight.\n";
+              << standardCount << " Standard, " << handCount << " Hand.\n";
 
     if (errors == 0)
         std::cout << "Interaktions-Audit OK.\n";
@@ -407,12 +399,137 @@ int runKlangRender(int argc, char** argv)
     constexpr double sampleRate = 48000.0;
     constexpr int blockSize = 512;
 
+    // Development helper: render the Film theme with every dropdown/title
+    // switch forced into its hover state, to inspect the arrow geometry
+    // headlessly. Usage: KLANGRender --snapshot-film-hover out.png
+    if (argc > 1 && juce::String(argv[1]) == "--snapshot-film-hover")
+    {
+        const juce::String outName =
+            argc > 2 ? argv[2] : "film_hover.png";
+        auto processor = std::make_unique<MacroSixAudioProcessor>();
+        processor->apvts.state.setProperty("theme", (int) polytheme::themeFilm,
+                                           nullptr);
+        auto editor = std::make_unique<MacroSixEditor>(*processor);
+        editor->setThemeForSnapshot((int) polytheme::themeFilm);
+        editor->setSize(1388, 748);
+        editor->setVisible(true);
+
+        const int forceSegment =
+            argc > 3 ? juce::String(argv[3]).getIntValue() : -1;
+        const float forcePulse =
+            argc > 4 ? juce::String(argv[4]).getFloatValue() : -1.0f;
+
+        std::function<void(juce::Component&)> forceHover =
+            [&forceHover, forceSegment, forcePulse](juce::Component& component)
+        {
+            if (dynamic_cast<juce::ComboBox*>(&component) != nullptr
+                || dynamic_cast<SectionTitleSwitch*>(&component) != nullptr
+                || dynamic_cast<FilterResponseGraph*>(&component) != nullptr
+                || dynamic_cast<EnvelopeGraph*>(&component) != nullptr)
+                component.getProperties().set("filmForceHover", true);
+
+            if (forceSegment >= 0
+                && dynamic_cast<EnvelopeGraph*>(&component) != nullptr)
+            {
+                component.getProperties().set("filmForceHoverSegment",
+                                              forceSegment);
+                if (forcePulse >= 0.0f)
+                    component.getProperties().set("filmForcePulse",
+                                                  forcePulse);
+            }
+
+            for (auto* child : component.getChildren())
+                if (child != nullptr)
+                    forceHover(*child);
+        };
+        forceHover(*editor);
+
+        const auto image =
+            editor->createComponentSnapshot(editor->getLocalBounds());
+        const auto outFile =
+            juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        outFile.deleteFile();
+        juce::FileOutputStream stream(outFile);
+
+        if (stream.openedOk())
+        {
+            juce::PNGImageFormat().writeImageToStream(image, stream);
+            std::cout << "Wrote " << outFile.getFullPathName() << "\n";
+        }
+
+        return 0;
+    }
+
+    // Development helper: render the scope version intro at a fixed time.
+    // Usage: KLANGRender --scope-intro-snapshot out.png [elapsedMs] [theme]
+    if (argc > 1 && juce::String(argv[1]) == "--scope-intro-snapshot")
+    {
+        const juce::String outName =
+            argc > 2 ? argv[2] : "scope_intro.png";
+        const double elapsedMs =
+            argc > 3 ? parseDoubleArg(argv[3], 600.0) : 600.0;
+        const int theme =
+            argc > 4 ? parseIntArg(argv[4], (int) polytheme::themeFilm)
+                     : (int) polytheme::themeFilm;
+        auto processor = std::make_unique<MacroSixAudioProcessor>();
+        processor->apvts.state.setProperty("theme", theme, nullptr);
+        auto editor = std::make_unique<MacroSixEditor>(*processor);
+        editor->setThemeForSnapshot(theme);
+        editor->setSize(theme == polytheme::themeFilm ? 1388 : 1220,
+                        theme == polytheme::themeFilm ? 748 : 696);
+        editor->setVisible(true);
+
+        using ScopeT = polyui::ScopeComponentT<MacroSixAudioProcessor>;
+        std::function<ScopeT*(juce::Component&)> findScope =
+            [&findScope](juce::Component& component) -> ScopeT*
+        {
+            if (auto* scopeComp = dynamic_cast<ScopeT*>(&component))
+                return scopeComp;
+
+            for (auto* child : component.getChildren())
+                if (auto* found = findScope(*child))
+                    return found;
+
+            return nullptr;
+        };
+
+        if (auto* scopeComp = findScope(*editor))
+            scopeComp->setIntroElapsedForSnapshot(elapsedMs);
+
+        const auto image =
+            editor->createComponentSnapshot(editor->getLocalBounds());
+        const auto outFile =
+            juce::File::isAbsolutePath(outName)
+                ? juce::File(outName)
+                : juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        outFile.deleteFile();
+        juce::FileOutputStream stream(outFile);
+
+        if (stream.openedOk())
+        {
+            juce::PNGImageFormat().writeImageToStream(image, stream);
+            std::cout << "scope intro snapshot -> " << outFile.getFullPathName()
+                      << "\n";
+        }
+
+        return 0;
+    }
+
     // Development helper: render one GUI theme to a PNG. Usage:
     //   KLANGRender --theme-snapshot out.png [themeIndex]
-    if (argc > 1 && juce::String(argv[1]) == "--theme-snapshot")
+    //   KLANGRender --snapshot-film-model out.png   (film model list open)
+    if (argc > 1 && (juce::String(argv[1]) == "--theme-snapshot"
+                    || juce::String(argv[1]) == "--snapshot-film-model"
+                    || juce::String(argv[1]) == "--snapshot-film-presets"))
     {
         const juce::String outName = argc > 2 ? argv[2] : "theme_snapshot.png";
-        const int theme = argc > 3 ? parseIntArg(argv[3]) : 0;
+        const bool filmModelSnapshot =
+            juce::String(argv[1]) == "--snapshot-film-model";
+        const bool filmPresetSnapshot =
+            juce::String(argv[1]) == "--snapshot-film-presets";
+        const int theme = (filmModelSnapshot || filmPresetSnapshot)
+                              ? 3
+                              : (argc > 3 ? parseIntArg(argv[3]) : 0);
         const bool showSettings = argc > 6 ? parseIntArg(argv[6]) != 0 : false;
 
         // Both objects are large enough to overflow the stack.
@@ -437,12 +554,63 @@ int runKlangRender(int argc, char** argv)
         processor->apvts.state.setProperty("settingsOpen", showSettings, nullptr);
 
         auto editor = std::make_unique<MacroSixEditor>(*processor);
+        // The editor loads the global gui-state (which can contain another
+        // saved theme); force the requested slot for this snapshot.
+        editor->setThemeForSnapshot(theme);
 
         // Optional render size (argv 11/12) for the landing-page screenshot.
-        const int width = argc > 11 ? parseIntArg(argv[11]) : 1220;
-        const int height = argc > 12 ? parseIntArg(argv[12]) : 696;
+        // Film uses the 1388 x 748 prototype canvas by default.
+        const bool filmTheme = theme == polytheme::themeFilm;
+        const int width = argc > 11 ? parseIntArg(argv[11])
+                                    : (filmTheme ? 1388 : 1220);
+        const int height = argc > 12 ? parseIntArg(argv[12])
+                                     : (filmTheme ? 748 : 696);
         editor->setSize(width, height);
         editor->setVisible(true);
+
+        if (filmModelSnapshot)
+            editor->showModelListForSnapshot();
+        else if (filmPresetSnapshot)
+        {
+            editor->showPresetListForSnapshot();
+
+            // Optional forced hover rows for verifying the cascading column
+            // placement: argv[3] = row in column 0, argv[4] = row in column 1.
+            const int hover0 = argc > 3 ? parseIntArg(argv[3]) : -1;
+            const int hover1 = argc > 4 ? parseIntArg(argv[4]) : -1;
+
+            if (hover0 >= 0 || hover1 >= 0)
+            {
+                polyui::BrowserPopup* popup = nullptr;
+                std::function<void(juce::Component&)> findPopup =
+                    [&findPopup, &popup](juce::Component& c)
+                {
+                    if (popup != nullptr)
+                        return;
+
+                    if (auto* p = dynamic_cast<polyui::BrowserPopup*>(&c))
+                    {
+                        if (p->isVisible())
+                        {
+                            popup = p;
+                            return;
+                        }
+                    }
+
+                    for (auto* child : c.getChildren())
+                        findPopup(*child);
+                };
+                findPopup(*editor);
+
+                if (popup != nullptr)
+                {
+                    if (hover0 >= 0)
+                        popup->setHoverRowForSnapshot(0, hover0);
+                    if (hover1 >= 0)
+                        popup->setHoverRowForSnapshot(1, hover1);
+                }
+            }
+        }
 
         const auto image =
             editor->createComponentSnapshot(editor->getLocalBounds());
@@ -814,6 +982,7 @@ int runKlangRender(int argc, char** argv)
 
         auto editor = std::make_unique<MacroSixEditor>(*processor);
         editor->setSize(1220, 696);
+        editor->setThemeForSnapshot(theme);
         editor->setVisible(true);
 
         ModelComboBox* modelBox = nullptr;
@@ -915,6 +1084,7 @@ int runKlangRender(int argc, char** argv)
         proc->apvts.state.setProperty("theme", theme, nullptr);
         auto editor = std::make_unique<MacroSixEditor>(*proc);
         editor->setSize(1220, 696);
+        editor->setThemeForSnapshot(theme);
 
         auto preset = juce::File::getCurrentWorkingDirectory()
                           .getChildFile(presetName);
@@ -2408,6 +2578,120 @@ int runKlangRender(int argc, char** argv)
         std::cout << (errors == 0 ? "tape auto gain OK\n"
                                   : "tape auto gain FAILED\n");
         return errors == 0 ? 0 : 1;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--check-glide-modes")
+    {
+        auto setParam = [](MacroSixAudioProcessor& p, const char* id,
+                           float value)
+        {
+            if (auto* param = p.apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+
+        auto render = [&](bool always, bool overlap)
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            setParam(*p, "shape", 0.0f);
+            setParam(*p, "voiceCount", 1.0f);
+            setParam(*p, "unison", 1.0f);
+            setParam(*p, "filterMode", 0.0f);
+            setParam(*p, "cutoff", 12000.0f);
+            setParam(*p, "resonance", 0.0f);
+            setParam(*p, "drive", 0.0f);
+            setParam(*p, "filterEnvAmount", 0.0f);
+            setParam(*p, "velocityToCutoff", 0.0f);
+            setParam(*p, "keytrack", 0.0f);
+            setParam(*p, "noiseLevel", 0.0f);
+            setParam(*p, "ampAttack", 0.001f);
+            setParam(*p, "ampDecay", 0.1f);
+            setParam(*p, "ampSustain", 100.0f);
+            setParam(*p, "ampRelease", 1.0f);
+            setParam(*p, "masterFxEnabled", 0.0f);
+            setParam(*p, "glide", 1.0f);
+            setParam(*p, "glideTime", 0.4f);
+            setParam(*p, "glideAlways", always ? 1.0f : 0.0f);
+
+            p->setPlayConfigDetails(0, 2, 48000.0, 256);
+            p->prepareToPlay(48000.0, 256);
+
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            std::vector<float> out;
+            out.reserve(160 * 256);
+
+            for (int block = 0; block < 160; ++block)
+            {
+                midi.clear();
+
+                if (overlap)
+                {
+                    if (block == 0)
+                        midi.addEvent(juce::MidiMessage::noteOn(
+                                          1, 60, (juce::uint8) 100), 0);
+                    if (block == 20)
+                        midi.addEvent(juce::MidiMessage::noteOn(
+                                          1, 72, (juce::uint8) 100), 0);
+                    if (block == 120)
+                        midi.addEvent(juce::MidiMessage::noteOff(1, 72), 0);
+                }
+                else
+                {
+                    if (block == 0)
+                        midi.addEvent(juce::MidiMessage::noteOn(
+                                          1, 60, (juce::uint8) 100), 0);
+                    if (block == 20)
+                        midi.addEvent(juce::MidiMessage::noteOff(1, 60), 0);
+                    if (block == 50)
+                        midi.addEvent(juce::MidiMessage::noteOn(
+                                          1, 72, (juce::uint8) 100), 0);
+                    if (block == 130)
+                        midi.addEvent(juce::MidiMessage::noteOff(1, 72), 0);
+                }
+
+                buffer.clear();
+                p->processBlock(buffer, midi);
+                const float* left = buffer.getReadPointer(0);
+                out.insert(out.end(), left, left + 256);
+            }
+            return out;
+        };
+
+        auto compare = [](const std::vector<float>& a,
+                          const std::vector<float>& b, int fromBlock)
+        {
+            double sum = 0.0, peak = 0.0, ref = 0.0;
+            const size_t start = (size_t) fromBlock * 256;
+            for (size_t i = start;
+                 i < juce::jmin(a.size(), b.size()); ++i)
+            {
+                const double d = (double) a[i] - (double) b[i];
+                sum += d * d;
+                peak = juce::jmax(peak, std::abs(d));
+                ref += (double) a[i] * (double) a[i];
+            }
+            const double n = (double) (a.size() > start ? a.size() - start : 1);
+            return std::make_pair(std::sqrt(sum / n),
+                                  peak / juce::jmax(1.0e-9, std::sqrt(ref / n)));
+        };
+
+        const auto detachedPort = render(false, false);
+        const auto detachedAlways = render(true, false);
+        const auto overlapPort = render(false, true);
+        const auto overlapAlways = render(true, true);
+
+        const auto detached =
+            compare(detachedPort, detachedAlways, 50);
+        const auto overlap = compare(overlapPort, overlapAlways, 20);
+
+        std::cout << "glide detached rms=" << detached.first
+                  << " relPeak=" << detached.second
+                  << " overlap rms=" << overlap.first
+                  << " relPeak=" << overlap.second << "\n";
+
+        const bool ok = detached.second > 0.05 && overlap.second < 0.01;
+        std::cout << "glide-modes " << (ok ? "OK" : "FAIL") << "\n";
+        return ok ? 0 : 1;
     }
 
     if (argc > 1 && juce::String(argv[1]) == "--check-default")
@@ -4928,6 +5212,90 @@ int runKlangRender(int argc, char** argv)
                    : 1;
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--check-film-theme")
+    {
+#if KLANG_FILM_THEME
+        auto proc = std::make_unique<MacroSixAudioProcessor>();
+        auto editor = std::make_unique<MacroSixEditor>(*proc);
+        editor->setSize(1220, 696);
+        editor->setVisible(true);
+
+        auto snapshot = [&editor]()
+        {
+            return editor->createComponentSnapshot(editor->getLocalBounds());
+        };
+        auto difference = [](const juce::Image& a, const juce::Image& b)
+        {
+            if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight())
+                return (long long) 1 << 30;
+
+            long long diff = 0;
+            const juce::Image::BitmapData da(
+                a, juce::Image::BitmapData::readOnly);
+            const juce::Image::BitmapData db(
+                b, juce::Image::BitmapData::readOnly);
+
+            for (int y = 0; y < a.getHeight(); ++y)
+            {
+                const auto* pa = da.getPixelPointer(0, y);
+                const auto* pb = db.getPixelPointer(0, y);
+
+                for (int x = 0; x < a.getWidth(); ++x)
+                {
+                    const auto* ca =
+                        reinterpret_cast<const juce::PixelARGB*>(pa
+                                                                 + x * da.pixelStride);
+                    const auto* cb =
+                        reinterpret_cast<const juce::PixelARGB*>(pb
+                                                                 + x * db.pixelStride);
+
+                    if (ca->getRed() != cb->getRed()
+                        || ca->getGreen() != cb->getGreen()
+                        || ca->getBlue() != cb->getBlue())
+                        ++diff;
+                }
+            }
+
+            return diff;
+        };
+
+        editor->setThemeForSnapshot(polytheme::themeMidDark);
+        const auto firstMidDark = snapshot();
+        editor->setThemeForSnapshot(polytheme::themeFilm);
+        const bool filmOn = editorUsesFilmTheme() && klangtheme::filmBase
+                            && klangfont::filmFontActive();
+        const auto firstFilm = snapshot();
+        editor->setThemeForSnapshot(polytheme::themeMidDark);
+        const bool filmOff = ! editorUsesFilmTheme() && ! klangtheme::filmBase
+                             && ! klangfont::filmFontActive();
+        const auto midDark = snapshot();
+        editor->setThemeForSnapshot(polytheme::themeFilm);
+        const bool filmAgain = editorUsesFilmTheme() && klangtheme::filmBase
+                               && klangfont::filmFontActive();
+        const auto secondFilm = snapshot();
+
+        const long long backDiff = difference(firstFilm, secondFilm);
+        const long long midDarkDiff = difference(firstMidDark, midDark);
+        const long long crossDiff = difference(firstFilm, midDark);
+        std::cout << "filmOn=" << (filmOn ? 1 : 0)
+                  << " filmOff=" << (filmOff ? 1 : 0)
+                  << " filmAgain=" << (filmAgain ? 1 : 0)
+                  << " backDiff=" << backDiff
+                  << " midDarkDiff=" << midDarkDiff
+                  << " crossDiff=" << crossDiff << "\n";
+        // One anti-aliased curve pixel can differ by a rounding step after the
+        // layout width round-trip (Film 228 px <-> Mid-Dark 224 px); anything
+        // larger is a real state leak.
+        return filmOn && filmOff && filmAgain && backDiff <= 1
+                       && midDarkDiff == 0 && crossDiff > 1000
+                   ? 0
+                   : 1;
+#else
+        std::cout << "film theme not compiled in\n";
+        return 0;
+#endif
+    }
+
     if (argc > 1 && juce::String(argv[1]) == "--check-theme")
     {
         auto editor = std::unique_ptr<juce::AudioProcessorEditor>(processor->createEditor());
@@ -6424,6 +6792,10 @@ int runKlangRender(int argc, char** argv)
         editor->resized();
         editor->setVisible(true);
 
+        if (argc > 2)
+            if (auto* macro = dynamic_cast<MacroSixEditor*>(editor.get()))
+                macro->setThemeForSnapshot(parseIntArg(argv[2]));
+
         auto findSettings = [](auto&& self, juce::Component& c) -> juce::TextButton*
         {
             if (auto* button = dynamic_cast<juce::TextButton*>(&c))
@@ -6465,6 +6837,10 @@ int runKlangRender(int argc, char** argv)
         editor->setSize(1220, 696);
         editor->resized();
         editor->setVisible(true);
+
+        if (argc > 3)
+            if (auto* macro = dynamic_cast<MacroSixEditor*>(editor.get()))
+                macro->setThemeForSnapshot(parseIntArg(argv[3]));
 
         const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
         const auto outName = argc > 2 ? juce::String(argv[2]) : juce::String("masterfx.png");

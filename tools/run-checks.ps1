@@ -53,6 +53,12 @@ if ([string]::IsNullOrWhiteSpace($BuildDir)) {
 }
 
 $exe = Join-Path $buildRoot 'KLANGRender_artefacts\Release\KLANGRender.exe'
+$filmThemeOn = $false
+$cacheFile = Join-Path $buildRoot 'CMakeCache.txt'
+if (Test-Path $cacheFile) {
+    $filmThemeOn = @(Select-String -Path $cacheFile `
+        -Pattern '^KLANG_FILM_THEME:BOOL=ON$').Count -gt 0
+}
 
 # CMake lookup: PATH first, then the Visual Studio 18 bundled path used by
 # the project docs.
@@ -152,6 +158,10 @@ if ($SafetyOnly) {
 
     foreach ($line in $gateLines) {
         $gates.Add(@($line -split ' '))
+    }
+
+    if ($filmThemeOn) {
+        $gates.Add(@('--check-film-theme'))
     }
 
     $gates.Add($safetyArgs)

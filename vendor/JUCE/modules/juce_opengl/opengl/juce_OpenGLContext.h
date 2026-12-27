@@ -99,6 +99,12 @@ public:
     */
     bool isAttached() const noexcept;
 
+    /** KLANG patch: true once the native context has presented an opaque
+        first frame to the screen (Windows layered-window swap count).
+        Lets callers defer work that must only start once frames are
+        actually visible. */
+    bool hasPresentedFirstFrame() const noexcept;
+
     /** Returns the component to which this context is currently attached, or nullptr. */
     Component* getTargetComponent() const noexcept;
 

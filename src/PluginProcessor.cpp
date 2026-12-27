@@ -1849,8 +1849,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"ladderSubtype", 1}, "Compensation",
-        juce::StringArray{"Type 1 Comp. (CPU++)", "Type 2 Comp. (CPU+)",
-                          "Type 3 Comp.", "Type 1 (CPU++)", "Type 2 (CPU+)",
+        juce::StringArray{"Type 1 Comp. (CPU)", "Type 2 Comp.",
+                          "Type 3 Comp.", "Type 1 (CPU)", "Type 2",
                           "Type 3"}, 0));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
@@ -2981,13 +2981,18 @@ void MacroSixAudioProcessor::startNote(
     };
 #endif
 
-    // Remember whether a note is already sounding before this note touches a
-    // voice; a stolen voice counts as legato too (mono glide).
+    // Remember whether another note is still held before this note touches a
+    // voice; a stolen voice counts as legato too (mono glide). Release tails
+    // do not count as legato: otherwise Portamento behaves like Always for
+    // any normal release time.
     legatoGlideAvailable = false;
 
     for (auto& v : voices)
-        if (v.active && v.env.isActive())
+        if (v.active && v.env.isGateHeld() && v.env.isActive())
+        {
             legatoGlideAvailable = true;
+            break;
+        }
 
     const int voiceCount =
         juce::jlimit(1, kMaxVoices, (int)cachedParam.p_voiceCount->load());

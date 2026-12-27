@@ -410,6 +410,12 @@ public:
     // filter); simple single-column dropdowns keep the background clear.
     bool dimBehind = false;
 
+    // Film dropdown halo: reports the open list rect (panelRect in this
+    // component's coordinates) + open flag so the editor's film
+    // postprocess can blur/warm-glow the backdrop like the prototype.
+    std::function<void(juce::Rectangle<int>, juce::Rectangle<int>, bool)>
+        onFilmHaloChanged;
+
     bool explanationTipsEnabled = true;
     std::function<juce::String(const BrowserEntry&)> onEntryExplanation;
     // Design-space width of the section column this menu was opened from;
@@ -442,13 +448,21 @@ public:
     // of showing nested subfolders indented in the first/left column. Column 0
     // lists only top-level folders and root entries; each opened folder adds
     // its contents as the next column to the right (up to kMaxColumns).
-    bool hierarchicalFolders { false };
-    // When true, each newly opened folder column starts vertically at the
-    // hovered/clicked folder row (clamped to the menu area) instead of sharing
-    // the root column's top edge.
-    bool hierarchicalColumnsAtPointer { false };
+    // Enabled for every dropdown: each subfolder opens a further column.
+    bool hierarchicalFolders { true };
+    // Each newly opened folder column starts vertically at the hovered/clicked
+    // folder row (clamped to the menu area) instead of sharing the root
+    // column's top edge.
+    bool hierarchicalColumnsAtPointer { true };
 
     void setRowHeightOverride(int height) { rowHeightOverride = height; }
+    // Explicit menu scale (editor content scale) for anchors whose height
+    // is not the standard 28 px combo height (Film title dropdowns: 20 px).
+    void setUiScaleOverride(float s) { uiScaleOverride = s; }
+    // Film preset browser: two-line entry rows (name + description) get
+    // the model-list geometry (48 px rows, 36 px section rows) in the
+    // Film theme only; all other themes/popups keep their row heights.
+    void setFilmTwoLineRows(bool shouldUse) { filmTwoLineRows = shouldUse; }
     void setMinimumPanelWidth(int width) { minPanelWidthOverride = width; }
     void setRowFontSizes(float rowSize, float descriptionSize)
     {
@@ -460,7 +474,8 @@ public:
     // bounds in this overlay's coordinate space. The selected item's folder is
     // shown on the right, the item is marked and scrolled into view.
     void open(BrowserFolderNode tree, int selectedIdIn,
-              juce::Rectangle<int> anchorInParent)
+              juce::Rectangle<int> anchorInParent,
+              int textLeftXIn = -1)
     {
         focusBeforeOpen = juce::Component::getCurrentlyFocusedComponent();
         if (focusBeforeOpen == this)
@@ -468,12 +483,14 @@ public:
 
         if (hierarchicalFolders)
         {
-            openHierarchical (std::move (tree), selectedIdIn, anchorInParent);
+            openHierarchical (std::move (tree), selectedIdIn, anchorInParent,
+                              textLeftXIn);
             return;
         }
 
         root = std::move(tree);
         anchorRect = anchorInParent;
+        anchorTextLeftX = textLeftXIn;
         selectedId = selectedIdIn;
         selectedFolder = nullptr;
         submenuHoverActive = false;
@@ -486,7 +503,7 @@ public:
         leftHighlight = -1;
         rightHighlight = -1;
 
-        uiScale = juce::jlimit(0.75f, 2.5f, (float) anchorRect.getHeight() / 28.0f);
+        uiScale = resolveUiScale();
         rowHeight = rowHeightOverride > 0
                         ? scaled (rowHeightOverride)
                         : juce::jmax(18, scaled(designtokens::presetPopup::rowH));
@@ -571,12 +588,48 @@ public:
     {
         if (! hierarchicalFolders || column < 0 || column >= visibleHierarchicalColumns())
             return {};
+
+        int columnX = hX;
+        for (int c = 0; c < column; ++c)
+            columnX += juce::jmax (1, hColumnW[(size_t) c] > 0
+                                          ? hColumnW[(size_t) c]
+                                          : hW) - 1;
+
+        const int colW = hColumnW[(size_t) column] > 0
+                             ? hColumnW[(size_t) column]
+                             : hW;
         if (! hierarchicalColumnsAtPointer)
-            return { hX + column * (hW - 1), hY, hW, hH };
-        const int c = juce::jlimit (0, kMaxColumns - 1, column);
-        const int columnHeight = hColumnH[(size_t) c] > 0 ? hColumnH[(size_t) c] : hH;
-        const int columnY = hColumnH[(size_t) c] > 0 ? hColumnY[(size_t) c] : hY;
-        return { hX + column * (hW - 1), columnY, hW, columnHeight };
+            return { columnX, hY, colW, hH };
+        const int columnHeight = hColumnH[(size_t) column] > 0
+                                     ? hColumnH[(size_t) column]
+                                     : hH;
+        const int columnY = hColumnH[(size_t) column] > 0
+                                ? hColumnY[(size_t) column]
+                                : hY;
+        return { columnX, columnY, colW, columnHeight };
+    }
+
+    // Each open column is measured on its own (Film: at least half a section
+    // wide, beyond that its longest label decides), so a short submenu such as
+    // HP K35 / LP K35 stays half a section wide instead of inheriting the
+    // widest column of the whole tree.
+    void updateHierarchicalColumnWidths()
+    {
+        if (! hierarchicalFolders)
+            return;
+
+        const int columns = visibleHierarchicalColumns();
+
+        for (int c = 0; c < kMaxColumns; ++c)
+        {
+            if (c >= columns)
+                continue;
+
+            if (klangtheme::filmBase)
+                hColumnW[(size_t) c] = filmDropdownWidthForRows (rowsFor (c));
+            else
+                hColumnW[(size_t) c] = hW;
+        }
     }
 
     void rebuildHierarchicalRows()
@@ -677,7 +730,7 @@ public:
         const int columnWidth = juce::jlimit (1, maxColumnWidth, contentWidth);
         const int reservedWidth = columnWidth * maxCols - (maxCols - 1);
 
-        int x = juce::jmax (area.getX(), anchorRect.getX());
+        int x = juce::jmax (area.getX(), anchorLeftX());
         if (x + reservedWidth > area.getRight())
             x = juce::jmax (area.getX(), area.getRight() - reservedWidth);
 
@@ -704,6 +757,7 @@ public:
         hY = y;
         hW = columnWidth;
         hH = height;
+        hColumnW.fill (columnWidth);
         // The root list defines the anchor height, but open subfolder columns
         // may be much taller (up to the available panel height).
         const int subMaxHeight = juce::jmax (1, panelMaxAllowedHeight);
@@ -753,10 +807,12 @@ public:
     }
 
     void openHierarchical (BrowserFolderNode tree, int selectedIdIn,
-                           juce::Rectangle<int> anchorInParent)
+                           juce::Rectangle<int> anchorInParent,
+                           int textLeftXIn = -1)
     {
         root = std::move (tree);
         anchorRect = anchorInParent;
+        anchorTextLeftX = textLeftXIn;
         selectedId = selectedIdIn;
         selectedFolder = nullptr;
         submenuHoverActive = false;
@@ -772,8 +828,9 @@ public:
         hMaxColumns = 1;
         hColumnY.fill (0);
         hColumnH.fill (0);
+        hColumnW.fill (0);
 
-        uiScale = juce::jlimit (0.75f, 2.5f, (float) anchorRect.getHeight() / 28.0f);
+        uiScale = resolveUiScale();
         rowHeight = rowHeightOverride > 0
                         ? scaled (rowHeightOverride)
                         : juce::jmax (18, scaled (designtokens::presetPopup::rowH));
@@ -827,6 +884,19 @@ public:
         setVisible (true);
         toFront (true);
         layoutHierarchical();
+
+        // When the menu opens with a restored folder path, anchor every
+        // already-open child column at its parent folder row as well.
+        if (hierarchicalColumnsAtPointer)
+        {
+            for (int c = 0; c < (int) hPath.size() && c + 1 < kMaxColumns; ++c)
+            {
+                const int row = findFolderRowInColumn (c, hPath[(size_t) c]);
+                if (row >= 0)
+                    placeHierarchicalColumnAtRow (c + 1, c, row);
+                layoutHierarchical();
+            }
+        }
 
         for (auto& vp : hViewports)
             vp->setViewPosition (0, 0);
@@ -945,6 +1015,7 @@ public:
         if (highlightFor (column) >= 0)
             scrollRowIntoView (column, highlightFor (column), false);
 
+        repaintAllLists();
         repaint();
         updateExplanationCard();
     }
@@ -958,6 +1029,7 @@ public:
         if (hW <= 0)
             return;
 
+        updateHierarchicalColumnWidths();
         const int columns = visibleHierarchicalColumns();
         for (int c = 0; c < kMaxColumns; ++c)
         {
@@ -985,6 +1057,7 @@ public:
         for (int c = 0; c < columns; ++c)
             panelRect = panelRect.isEmpty() ? hierarchicalColumnRect (c)
                                             : panelRect.getUnion (hierarchicalColumnRect (c));
+        repaintAllLists();
         updateExplanationCard();
         repaint();
     }
@@ -994,7 +1067,7 @@ public:
         if (hW <= 0 || hH <= 0)
             return;
 
-        if (editorUsesNewTheme() && dimBehind)
+        if (editorUsesNewTheme() && dimBehind && ! klangtheme::filmBase)
         {
             g.setColour (juce::Colours::black.withAlpha (
                 klangtheme::dropdown::longMenuScrimAlpha));
@@ -1002,6 +1075,7 @@ public:
         }
 
         const int columns = visibleHierarchicalColumns();
+
         for (int c = 0; c < columns; ++c)
         {
             const auto box = hierarchicalColumnRect (c);
@@ -1022,10 +1096,14 @@ public:
                 shadow.drawForPath (g, shadowPath);
                 g.setColour (klangtheme::overlayFill());
                 g.fillRoundedRectangle (rf, klangtheme::geometry::radiusControl);
-                g.setColour (klangtheme::overlayOutline());
-                g.drawRoundedRectangle (rf.reduced (0.5f),
-                                        klangtheme::geometry::radiusControl,
-                                        klangtheme::geometry::strokeHairline);
+
+                if (! klangtheme::filmBase)
+                {
+                    g.setColour (klangtheme::overlayOutline());
+                    g.drawRoundedRectangle (rf.reduced (0.5f),
+                                            klangtheme::geometry::radiusControl,
+                                            klangtheme::geometry::strokeHairline);
+                }
             }
             else
             {
@@ -1065,6 +1143,20 @@ public:
         if (! isVisible())
             return;
 
+        if (hierarchicalFolders)
+        {
+            if (! panelRect.isEmpty())
+                lastFilmHaloRect = panelRect;
+        }
+        else
+        {
+            if (! mainRect.isEmpty())
+                lastFilmHaloRect = mainRect;
+
+            lastFilmHaloRect2 = subRect;
+        }
+
+        notifyFilmHalo(false);
         stopTimer();
         hideExplanationCard();
         setVisible(false);
@@ -1094,6 +1186,7 @@ public:
             hMaxColumns = 1;
             hColumnY.fill (0);
             hColumnH.fill (0);
+            hColumnW.fill (0);
             panelRect = {};
         }
 
@@ -1157,11 +1250,12 @@ public:
 
         const bool subVisible = selectedFolder != nullptr && ! subRect.isEmpty();
 
-        if (editorUsesNewTheme() && dimBehind)
+        if (editorUsesNewTheme() && dimBehind && ! klangtheme::filmBase)
         {
             // A subtle dimmer behind complex folder browsers (preset/filter)
             // keeps the hierarchy readable without hiding the controls
             // underneath, in all V05 themes. Simple dropdowns stay undimmed.
+            // Film: no global dim (prototype local halo only, see below).
             g.setColour(juce::Colours::black.withAlpha(
                 klangtheme::dropdown::longMenuScrimAlpha));
             g.fillAll();
@@ -1189,12 +1283,44 @@ if (editorUsesNewTheme()) {
             shadowPath.addRoundedRectangle(rf, klangtheme::geometry::radiusControl);
             shadow.drawForPath(g, shadowPath);
 
+            if (klangtheme::filmBase)
+            {
+                // Soft warm-white glow around open lists even without a
+                // white border (prototype dropdown glow default, 0.50).
+                const float glowStrength = juce::jlimit(
+                    0.0f, 1.0f, klangtheme::film::dropdown::glow);
+
+                if (glowStrength > 0.001f)
+                {
+                    const int rings = juce::jmax(
+                        3, juce::roundToInt(12.0f * uiScale));
+                    const float baseAlpha = 0.65f * glowStrength;
+                    const auto glowColour =
+                        klangtheme::film::colour::curveGlow;
+
+                    for (int i = rings; i >= 1; --i)
+                    {
+                        const float t = 1.0f
+                                        - (float) i / (float) (rings + 1);
+                        g.setColour(glowColour.withAlpha(baseAlpha * t * t));
+                        g.drawRoundedRectangle(
+                            rf.expanded((float) i),
+                            klangtheme::geometry::radiusControl + (float) i,
+                            1.0f);
+                    }
+                }
+            }
+
             g.setColour(klangtheme::overlayFill());
             g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
-            g.setColour(klangtheme::overlayOutline());
-            g.drawRoundedRectangle(rf.reduced(0.5f),
-                                   klangtheme::geometry::radiusControl,
-                                   klangtheme::geometry::strokeHairline);
+
+            if (! klangtheme::filmBase)
+            {
+                g.setColour(klangtheme::overlayOutline());
+                g.drawRoundedRectangle(rf.reduced(0.5f),
+                                       klangtheme::geometry::radiusControl,
+                                       klangtheme::geometry::strokeHairline);
+            }
 } else {
             // Soft shadow only below the box: no extra dark fringe on the
             // right/top edges of the first row.
@@ -1402,6 +1528,13 @@ if (editorUsesNewTheme()) {
         return false;
     }
 
+    // Development/snapshot helper: force a hovered row in a column so the
+    // cascading submenu placement can be captured and verified headlessly.
+    void setHoverRowForSnapshot(int column, int rowIndex)
+    {
+        setHoverRow(column, rowIndex);
+    }
+
 private:
     struct Row
     {
@@ -1483,6 +1616,25 @@ private:
         int column = 0;
     };
 
+    // Film lists always use the editor/content scale, never a scale derived
+    // from a small anchor field (e.g. the 20 px LFO wave title would shrink
+    // its list text to 0.75x). Other themes keep the anchor-height heuristic.
+    float resolveUiScale() const
+    {
+        if (uiScaleOverride > 0.0f)
+            return uiScaleOverride;
+
+        if (klangtheme::filmBase && getWidth() > 0
+            && klangtheme::film::layout::editorWidth > 0)
+            return juce::jlimit(
+                0.5f, 4.0f,
+                (float) getWidth()
+                    / (float) klangtheme::film::layout::editorWidth);
+
+        return juce::jlimit(0.75f, 2.5f,
+                            (float) anchorRect.getHeight() / 28.0f);
+    }
+
     int scaled(float value) const
     {
         return juce::jmax(1, juce::roundToInt(value * uiScale));
@@ -1490,9 +1642,13 @@ private:
 
     juce::Font rowFont(bool bold) const
     {
-        const float size = rowFontSizeOverride > 0.0f
-                               ? rowFontSizeOverride
-                               : designtokens::typography::popupRow;
+        // Film preset browser: one size step up from the shared popup row
+        // (like the enlarged model list), Film theme only.
+        const float size = (filmTwoLineRows && klangtheme::filmBase)
+                               ? 18.0f
+                               : (rowFontSizeOverride > 0.0f
+                                      ? rowFontSizeOverride
+                                      : designtokens::typography::popupRow);
         return juce::Font(klangfont::options(
             size * uiScale, bold ? juce::Font::bold : juce::Font::plain));
     }
@@ -1516,11 +1672,16 @@ private:
     // Only an explicit override may make it smaller.
     juce::Font descriptionFont() const
     {
-        const float size = descriptionFontSizeOverride > 0.0f
-                               ? descriptionFontSizeOverride
-                               : (rowFontSizeOverride > 0.0f
-                                      ? rowFontSizeOverride
-                                      : designtokens::typography::popupRow);
+        const float filmSize = (filmTwoLineRows && klangtheme::filmBase)
+                                   ? 17.0f
+                                   : 0.0f;
+        const float size = filmSize > 0.0f
+                               ? filmSize
+                               : (descriptionFontSizeOverride > 0.0f
+                                      ? descriptionFontSizeOverride
+                                      : (rowFontSizeOverride > 0.0f
+                                             ? rowFontSizeOverride
+                                             : designtokens::typography::popupRow));
         return juce::Font(klangfont::options(
             size * uiScale, juce::Font::plain));
     }
@@ -1600,6 +1761,51 @@ private:
         return widest;
     }
 
+    // Film dropdown-width rule: a column is at least half a section wide,
+    // otherwise its longest label decides the width, capped at ~24 chars.
+    int filmDropdownWidthForRows(const std::vector<Row>& rows) const
+    {
+        return filmDropdownWidthForMeasure(measureRowsWidth(rows));
+    }
+
+    // Widest folder column needed anywhere in the tree (used only to reserve
+    // the on-screen space at open; each open folder uses its own measured
+    // width). Root entries are excluded so the root column is measured on its
+    // own as well.
+    int measureAllFolderColumnsWidth(const BrowserFolderNode& node) const
+    {
+        int widest = 0;
+        const int indent = scaled(10);
+        for (const auto& folder : node.folders)
+        {
+            for (const auto& entry : folder.entries)
+                widest = juce::jmax(
+                    widest, measureLabelWidth(entry.name, indent));
+
+            for (const auto& sub : folder.folders)
+                widest = juce::jmax(
+                    widest, measureLabelWidth(sub.name, indent));
+
+            widest = juce::jmax(widest,
+                                measureAllFolderColumnsWidth(folder));
+        }
+        return widest;
+    }
+
+    int filmDropdownWidthForMeasure(int measured) const
+    {
+        const int minWidth =
+            scaled((float) klangtheme::film::dropdown::minColumnWidth);
+        const int twentyFourCharColumn =
+            scaled(10)
+            + juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                  rowFont(true),
+                  juce::String("2 MasterFX Lab Stereo Co")))
+            + scaled(26);
+        const int upper = juce::jmax(minWidth, twentyFourCharColumn);
+        return juce::jlimit(minWidth, upper, measured);
+    }
+
     juce::Colour descriptionColour() const
     {
         // Dark themes get a dimmer second line; Atari is already light-on-dark
@@ -1663,6 +1869,21 @@ private:
         if (hierarchicalFolders)
             return *hLists[(size_t) juce::jlimit(0, kMaxColumns - 1, column)];
         return column == 0 ? leftList : rightList;
+    }
+
+    void repaintAllLists()
+    {
+        if (hierarchicalFolders)
+        {
+            for (auto& list : hLists)
+                if (list != nullptr)
+                    list->repaint();
+        }
+        else
+        {
+            leftList.repaint();
+            rightList.repaint();
+        }
     }
 
     juce::Rectangle<int> leftHeaderBounds() const
@@ -1850,8 +2071,7 @@ private:
             activeColumn = column;
             highlightFor(column) = rowIndex;
             hoverFor(column) = rowIndex;
-            leftList.repaint();
-            rightList.repaint();
+            repaintAllLists();
         };
 
         if (row.isFolder)
@@ -1947,6 +2167,7 @@ private:
         if (hierarchicalFolders)
         {
             --activeColumn;
+            repaintAllLists();
             repaint();
             return;
         }
@@ -1991,6 +2212,7 @@ private:
                  && ! rowsFor(column + 1).empty())
         {
             activeColumn = column + 1;
+            repaintAllLists();
             repaint();
         }
     }
@@ -2052,8 +2274,7 @@ private:
         if (scrollIntoView)
             scrollRowIntoView(column, highlightFor(column), false);
 
-        leftList.repaint();
-        rightList.repaint();
+        repaintAllLists();
         updateExplanationCard();
     }
 
@@ -2097,6 +2318,18 @@ private:
                     return;
                 }
             }
+        }
+
+        // Film preset menus: hovering a root entry closes the open
+        // folder submenu (no longer needed once browsing root entries).
+        if (klangtheme::filmBase && ! hierarchicalFolders && column == 0
+            && juce::isPositiveAndBelow(rowIndex, (int) rows.size())
+            && rows[(size_t) rowIndex].entry != nullptr
+            && submenuHoverActive)
+        {
+            collapseHoverSubmenu();
+            updateExplanationCard();
+            return;
         }
 
         scheduleHoverCollapse();
@@ -2200,9 +2433,17 @@ private:
         if (! juce::isPositiveAndBelow(rowIndex, (int) rows.size()))
             return rowHeight;
 
-        return rows[(size_t) rowIndex].isSection
-                   ? scaled(designtokens::presetPopup::sectionH)
-                   : rowHeight;
+        if (rows[(size_t) rowIndex].isSection)
+            return (filmTwoLineRows && klangtheme::filmBase)
+                       ? scaled(40)
+                       : scaled(designtokens::presetPopup::sectionH);
+
+        if (filmTwoLineRows && klangtheme::filmBase
+            && rows[(size_t) rowIndex].entry != nullptr
+            && rows[(size_t) rowIndex].entry->description.isNotEmpty())
+            return scaled(54);
+
+        return rowHeight;
     }
 
     int rowTop(int column, int rowIndex) const
@@ -2325,6 +2566,7 @@ private:
 
     void hideExplanationCard()
     {
+        explanationCard.setTitle({});
         explanationCard.setVisible(false);
     }
 
@@ -2408,7 +2650,24 @@ private:
                                       ? onEntryExplanation(*entry)
                                       : entry->description;
 
-        if (text.isEmpty())
+        // Film preset browser: if the entry name is ellipsized in its
+        // (capped) row, the card carries the full name as its bold title
+        // — also when the preset has no description text at all.
+        juce::String cardTitle;
+
+        if (filmTwoLineRows && klangtheme::filmBase)
+        {
+            const auto& hoverRow = rowsFor(column)[(size_t) rowIndex];
+            const int indent = scaled(10) + hoverRow.depth * scaled(14);
+            const int availNameW = rowBounds(column, rowIndex).getWidth()
+                                   - indent - scaled(26);
+
+            if (juce::GlyphArrangement::getStringWidth(
+                    rowFont(true), entry->name) > availNameW)
+                cardTitle = entry->name;
+        }
+
+        if (text.isEmpty() && cardTitle.isEmpty())
         {
             hideExplanationCard();
             return;
@@ -2440,6 +2699,7 @@ private:
 
         explanationCard.setFontScale(uiScale);
         explanationCard.setText(text);
+        explanationCard.setTitle(cardTitle);
 
         // Width follows the text. Flag OFF caps at the section column the menu
         // was opened from; flag ON lets the card grow past the section, capped
@@ -2455,10 +2715,20 @@ private:
                                        : scaled(designtokens::presetPopup::explanationCardW);
             maxWidth = juce::jmin(maxWidth, sectionCap);
         }
-        const int width = ExplanationTip::widthForTextCapped(
+        int width = ExplanationTip::widthForTextCapped(
             text, explanationCard.tipFont(), uiScale, maxWidth);
+
+        if (cardTitle.isNotEmpty())
+            width = juce::jmax(
+                width,
+                juce::jmin(maxWidth,
+                           ExplanationTip::widthForText(
+                               cardTitle.toUpperCase(),
+                               explanationCard.tipFont().boldened(),
+                               uiScale)));
+
         const int height = ExplanationTip::heightForText(
-            text, width, explanationCard.tipFont(), uiScale);
+            text, width, explanationCard.tipFont(), uiScale, cardTitle);
         const int gap = scaled(designtokens::presetPopup::explanationGap);
         const auto bounds = getLocalBounds().reduced(
             scaled(designtokens::presetPopup::margin));
@@ -2503,48 +2773,96 @@ private:
         if (area.isEmpty() || anchorRect.isEmpty())
             return;
 
-        // Every menu starts flush with its dropdown (left edge = combo left
-        // edge) and grows to the right until all labels are readable. If
-        // there is not enough room to the right, the panel grows to the left.
-        // The first (root) list keeps its width when a submenu opens; only the
-        // panel gains the second column to the right.
-        int closedWidth = juce::jmax(anchorRect.getWidth(),
+        int closedWidth = 0;
+        int expandedWidth = 0;
+        int reservedWidth = 0;
+        int x = 0;
+        panelSubWidth = 0;
+
+        if (klangtheme::filmBase)
+        {
+            // General Film dropdown-width rule: each list level is at least
+            // half a section wide; beyond that its own longest label decides
+            // (root list and each open subfolder are measured independently).
+            const int rootWidth = filmDropdownWidthForRows(leftRows);
+            closedWidth = rootWidth;
+            expandedWidth = rootWidth;
+
+            if (! root.folders.empty())
+            {
+                const int reservedSubWidth = filmDropdownWidthForMeasure(
+                    measureAllFolderColumnsWidth(root));
+                panelSubWidth = reservedSubWidth;
+
+                if (rootWidth + reservedSubWidth - 1 > area.getWidth())
+                {
+                    const float fit =
+                        (float) area.getWidth()
+                        / (float) juce::jmax(1, rootWidth + reservedSubWidth - 1);
+                    closedWidth =
+                        juce::jmax(1, juce::roundToInt((float) rootWidth * fit));
+                    panelSubWidth =
+                        juce::jmax(1, area.getWidth() - closedWidth + 1);
+                }
+                expandedWidth = closedWidth + panelSubWidth - 1;
+            }
+
+            reservedWidth = juce::jmax(closedWidth, expandedWidth);
+            x = juce::jmax(area.getX(), anchorLeftX());
+
+            if (x + reservedWidth > area.getRight())
+                x = juce::jmax(area.getX(), area.getRight() - reservedWidth);
+        }
+        else
+        {
+            // Every menu starts flush with its dropdown (left edge = combo
+            // left edge) and grows to the right until all labels are
+            // readable. If there is not enough room to the right, the panel
+            // grows to the left. The first (root) list keeps its width when a
+            // submenu opens; only the panel gains the second column to the
+            // right.
+            closedWidth = juce::jmax(anchorRect.getWidth(),
                                      measureRowsWidth(leftRows));
 
-        if (! root.folders.empty())
-            closedWidth = juce::jmax(closedWidth, measureTreeRightWidth(root));
+            if (! root.folders.empty())
+                closedWidth = juce::jmax(closedWidth, measureTreeRightWidth(root));
 
-        // Named per-menu minimum (OSC descriptions); flat lists otherwise use
-        // only anchor and label width. Hard upper bound: at most twice the
-        // dropdown width, so a menu never sprawls across the editor.
-        if (minPanelWidthOverride > 0)
-            closedWidth = juce::jmax(closedWidth, scaled(minPanelWidthOverride));
+            // Named per-menu minimum (OSC descriptions); flat lists otherwise
+            // use only anchor and label width. Hard upper bound: at most twice
+            // the dropdown width, so a menu never sprawls across the editor.
+            if (minPanelWidthOverride > 0)
+                closedWidth =
+                    juce::jmax(closedWidth, scaled(minPanelWidthOverride));
 
-        const int maxMenuWidth = juce::jmax(
-            1, juce::jmin(area.getWidth(), anchorRect.getWidth() * 2));
-        closedWidth = juce::jlimit(1, maxMenuWidth, closedWidth);
+            const int maxMenuWidth = juce::jmax(
+                1, juce::jmin(area.getWidth(), anchorRect.getWidth() * 2));
+            closedWidth = juce::jlimit(1, maxMenuWidth, closedWidth);
 
-        // One width logic: the first list's width is the reference for every
-        // submenu column. An open folder adds a second column of the same
-        // width to the right (1 px divider between them). If both columns do
-        // not fit side by side, both shrink equally (never one wider).
-        int expandedWidth = closedWidth;
+            // One width logic: the first list's width is the reference for
+            // every submenu column. An open folder adds a second column of
+            // the same width to the right (1 px divider between them). If both
+            // columns do not fit side by side, both shrink equally.
+            expandedWidth = closedWidth;
 
-        if (! root.folders.empty())
-        {
-            const int maxColumnWidth = juce::jmax(1, (area.getWidth() + 1) / 2);
+            if (! root.folders.empty())
+            {
+                const int maxColumnWidth =
+                    juce::jmax(1, (area.getWidth() + 1) / 2);
 
-            if (closedWidth > maxColumnWidth)
-                closedWidth = maxColumnWidth;
+                if (closedWidth > maxColumnWidth)
+                    closedWidth = maxColumnWidth;
 
-            expandedWidth = closedWidth * 2 - 1;
+                expandedWidth = closedWidth * 2 - 1;
+            }
+
+            x = juce::jmax(area.getX(), anchorLeftX());
+            reservedWidth = juce::jmax(closedWidth, expandedWidth);
+
+            if (x + reservedWidth > area.getRight())
+                x = juce::jmax(area.getX(), area.getRight() - reservedWidth);
+
+            panelSubWidth = closedWidth;
         }
-
-        int x = juce::jmax(area.getX(), anchorRect.getX());
-        const int reservedWidth = juce::jmax(closedWidth, expandedWidth);
-
-        if (x + reservedWidth > area.getRight())
-            x = juce::jmax(area.getX(), area.getRight() - reservedWidth);
 
         panelClosedWidth = closedWidth;
         panelExpandedWidth = expandedWidth;
@@ -2589,6 +2907,50 @@ private:
         panelRect = mainRect;
     }
 
+    juce::Rectangle<int> lastFilmHaloRect;
+    juce::Rectangle<int> lastFilmHaloRect2;
+    bool filmHaloOpenNotified = false;
+
+    // Reports the current list rect(s) to the film postprocess halo
+    // (deduplicated; close keeps the last rects for the fade-out). Rects
+    // are the visible boxes themselves (main + submenu separately), so
+    // the halo follows the actual dropdown boundaries.
+    void notifyFilmHalo(bool open)
+    {
+        if (! klangtheme::filmBase || ! onFilmHaloChanged)
+            return;
+
+        if (open)
+        {
+            const juce::Rectangle<int> r1 =
+                hierarchicalFolders ? panelRect : mainRect;
+            const juce::Rectangle<int> r2 =
+                hierarchicalFolders ? juce::Rectangle<int>() : subRect;
+
+            if (r1.isEmpty() || ! isVisible())
+                return;
+
+            if (filmHaloOpenNotified && r1 == lastFilmHaloRect
+                && r2 == lastFilmHaloRect2)
+                return;
+
+            lastFilmHaloRect = r1;
+            lastFilmHaloRect2 = r2;
+            filmHaloOpenNotified = true;
+            onFilmHaloChanged(r1, r2, true);
+        }
+        else
+        {
+            if (! filmHaloOpenNotified)
+                return;
+
+            filmHaloOpenNotified = false;
+
+            if (! lastFilmHaloRect.isEmpty())
+                onFilmHaloChanged(lastFilmHaloRect, lastFilmHaloRect2, false);
+        }
+    }
+
     void layout()
     {
         if (getWidth() <= 0 || getHeight() <= 0)
@@ -2597,6 +2959,7 @@ private:
         if (hierarchicalFolders)
         {
             layoutHierarchical();
+            notifyFilmHalo(true);
             return;
         }
 
@@ -2623,8 +2986,10 @@ private:
             const int subY = panelOpenedAbove
                                  ? mainRect.getBottom() - subHeight
                                  : mainRect.getY();
-            subRect = { mainRect.getRight() - 1, subY,
-                        panelClosedWidth, subHeight };
+            const int subWidth =
+                klangtheme::filmBase ? filmDropdownWidthForRows(rightRows)
+                                     : panelClosedWidth;
+            subRect = { mainRect.getRight() - 1, subY, subWidth, subHeight };
             panelRect = mainRect.getUnion(subRect);
         }
         else
@@ -2661,6 +3026,7 @@ private:
         }
 
         updateExplanationCard();
+        notifyFilmHalo(true);
         repaint();
     }
 
@@ -2735,6 +3101,16 @@ if (editorUsesNewTheme()) {
             // hovered/selected folder row. It sits flush on the left row edge
             // and does not change the text indent of the marked row.
             const bool marked = editorUsesNewTheme() && isCurrentEntry;
+            // Film: folders that are open or contain the current entry
+            // carry the same white marker bar at their left edge.
+            const bool filmFolderMarked =
+                klangtheme::filmBase && row.isFolder
+                && row.folder != nullptr
+                && selectedEntryFolderKey.isNotEmpty()
+                && (isSelectedFolder
+                    || selectedEntryFolderKey == row.folder->key
+                    || selectedEntryFolderKey.startsWith(
+                           row.folder->key + "/"));
             const int indent = scaled(10) + row.depth * scaled(14);
 
             if (row.isSection)
@@ -2776,27 +3152,57 @@ if (editorUsesNewTheme()) {
             const bool hovered = i == hoverFor(column);
 
 if (editorUsesNewTheme()) {
-            if (marked || isSelectedFolder || highlighted || hovered)
+            // Film: the current path down to the selected entry (open folder
+            // rows + the selected entry) is always tinted with the Highlight
+            // Color (old-theme rule, 16 % accent). Every hovered row — or the
+            // keyboard highlight while the mouse is elsewhere — additionally
+            // gets the 14 % white hover wash; its selection marker bar stays.
+            const bool filmHover =
+                hovered || (highlighted && hoverFor(column) < 0);
+            const bool filmPath = klangtheme::filmBase
+                                  && (marked || filmFolderMarked
+                                      || isSelectedFolder);
+
+            if (filmPath)
+            {
+                g.setColour(polytheme::roles::rowHover());
+                g.fillRect(bounds);
+            }
+
+            const bool fill = klangtheme::filmBase
+                                  ? filmHover
+                                  : (marked || isSelectedFolder
+                                     || highlighted || hovered);
+
+            if (fill)
             {
                 g.setColour(klangtheme::activePalette().rowHighlight);
                 g.fillRect(bounds);
             }
 
-            if (marked)
+            if (marked || filmFolderMarked)
             {
                 // Vertical focus hairline flush with the left edge (instead
                 // of a tick). It is derived from the row height with a 2 px
                 // inset top/bottom: thin accent-red line only for the focused
-                // (current) row, in both themes.
-                const float barW = (float) juce::jmax(2, scaled(2));
-                const float barInset = (float) juce::jmax(1, scaled(2));
+                // (current) row, in both themes. Film: white 3 px bar,
+                // centred in the row (prototype list marker).
+                const bool filmRow = klangtheme::filmBase;
+                const float barW = filmRow ? (float) scaled(3)
+                                           : (float) juce::jmax(2, scaled(2));
+                // Film: white bar over the full row height (red would vanish
+                // against the red hero panel at the list edge).
+                const float barInset =
+                    filmRow ? 0.0f : (float) juce::jmax(1, scaled(2));
                 const float barH = (float) juce::jmax(
                     6.0f, (float) bounds.getHeight() - 2.0f * barInset);
                 const auto bar = juce::Rectangle<float>(
                     (float) bounds.getX(), (float) bounds.getY() + barInset,
                     barW, barH);
-                g.setColour(klangtheme::color::accent::red);
-                g.fillRoundedRectangle(bar, (float) juce::jmax(1, scaled(1)));
+                g.setColour(filmRow ? klangtheme::film::whitePrimary()
+                                    : klangtheme::color::accent::red);
+                g.fillRoundedRectangle(
+                    bar, filmRow ? 0.0f : (float) juce::jmax(1, scaled(1)));
             }
 } else {
             if (isCurrentEntry || isSelectedFolder)
@@ -2843,9 +3249,11 @@ if (editorUsesNewTheme()) {
 
                 g.setFont(rowFont(containsCurrent));
 if (editorUsesNewTheme()) {
-                g.setColour((isSelectedFolder || containsCurrent)
-                                ? klangtheme::color::text::primaryWhite
-                                : klangtheme::color::text::labelGray);
+                g.setColour(klangtheme::filmBase
+                                ? klangtheme::film::whitePrimary()
+                                : ((isSelectedFolder || containsCurrent)
+                                       ? klangtheme::color::text::primaryWhite
+                                       : klangtheme::color::text::labelGray));
 } else {
                 g.setColour(accent);
 }
@@ -2860,8 +3268,11 @@ if (editorUsesNewTheme()) {
 if (editorUsesNewTheme()) {
                 drawChevron(g, { bounds.getRight() - scaled(20), bounds.getY(),
                                  scaled(10), bounds.getHeight() },
-                            isSelectedFolder ? klangtheme::color::text::primaryWhite
-                                             : klangtheme::color::text::labelGray);
+                            klangtheme::filmBase
+                                ? klangtheme::film::whitePrimary()
+                                : (isSelectedFolder
+                                       ? klangtheme::color::text::primaryWhite
+                                       : klangtheme::color::text::labelGray));
 } else {
                 drawChevron(g, { bounds.getRight() - scaled(20), bounds.getY(),
                                  scaled(10), bounds.getHeight() },
@@ -2883,7 +3294,10 @@ if (editorUsesNewTheme()) {
                     auto nameArea = lines.removeFromTop(
                         juce::roundToInt((float) lines.getHeight() * 0.5f));
 
-                    g.setFont(rowFont(isCurrentEntry));
+                    // Film titles above descriptions are always SemiBold;
+                    // the white marker bar alone shows the current entry.
+                    g.setFont(rowFont(isCurrentEntry
+                                      || klangtheme::filmBase));
 if (editorUsesNewTheme()) {
                     g.setColour(klangtheme::color::text::primaryWhite);
 } else {
@@ -2894,7 +3308,11 @@ if (editorUsesNewTheme()) {
 
                     g.setFont(descriptionFont());
 if (editorUsesNewTheme()) {
-                    g.setColour(klangtheme::color::text::labelGray);
+                    g.setColour(klangtheme::filmBase
+                                    ? klangtheme::film::whitePrimary()
+                                          .withAlpha(filmTwoLineRows ? 0.62f
+                                                                     : 1.0f)
+                                    : klangtheme::color::text::labelGray);
 } else {
                     g.setColour(descriptionColour());
 }
@@ -2978,17 +3396,29 @@ if (! editorUsesNewTheme()) {
     bool closeOnPointerLeave = false;
     std::vector<Row> leftRows;
     std::vector<Row> rightRows;
+    // Film dropdowns open flush with the left edge of the field text (first
+    // glyph), not with the wider combo bounds (which include the title-bar /
+    // title-dropdown inset). Falls back to the anchor's left edge.
+    int anchorLeftX() const noexcept
+    {
+        return anchorTextLeftX >= 0 ? anchorTextLeftX : anchorRect.getX();
+    }
+
     juce::Rectangle<int> anchorRect;
+    int anchorTextLeftX = -1;
     juce::Rectangle<int> panelRect;
     juce::Rectangle<int> mainRect;
     juce::Rectangle<int> subRect;
     int panelClosedWidth = 0;
     int panelExpandedWidth = 0;
+    int panelSubWidth = 0;
     int panelMaxAllowedHeight = 0;
     bool panelOpenedAbove = false;
     float uiScale = 1.0f;
     int rowHeight = 26;
     int rowHeightOverride = 0;
+    bool filmTwoLineRows = false;
+    float uiScaleOverride = 0.0f;
     int minPanelWidthOverride = 0;
     float rowFontSizeOverride = 0.0f;
     float descriptionFontSizeOverride = 0.0f;
@@ -3020,6 +3450,7 @@ if (! editorUsesNewTheme()) {
     int hH = 0;
     std::array<int, kMaxColumns> hColumnY {};
     std::array<int, kMaxColumns> hColumnH {};
+    std::array<int, kMaxColumns> hColumnW {};
     int hMaxColumns = 1;
     std::array<std::unique_ptr<juce::Viewport>, kMaxColumns> hViewports;
     std::array<std::unique_ptr<ColumnList>, kMaxColumns> hLists;

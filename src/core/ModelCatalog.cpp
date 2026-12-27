@@ -397,37 +397,37 @@ const char* auxOscDescription(int index) noexcept
 
     static constexpr const char* kDescriptions[plaitsCount] = {
         // Original 16 models.
-        "Adds the hard-synced oscillator pair.",       // 0 Classic VA
-        "Adds the alternate waveshaping response.",   // 1 Waveshaping
-        "Adds the sub oscillator.",                    // 2 2-Op FM
-        "Adds the filtered-noise variant.",            // 3 Formant
-        "Adds the complementary organ drawbars.",      // 4 Harmonic
-        "Adds the 5-bit wavetable version.",           // 5 Wavetable
-        "Adds the chord root voice.",                  // 6 Chords
-        "Adds the raw speech excitation.",             // 7 Speech
-        "Adds the sine swarm layer.",                  // 8 Swarm
-        "Adds the two separated band-pass voices.",    // 9 Noise
-        "Adds the raw particle impulses.",             // 10 Particle
-        "Adds the raw string exciter.",                // 11 String
-        "Adds the raw modal exciter.",                 // 12 Modal
-        "Adds the synthetic bass drum.",               // 13 Bass Drum
-        "Adds the synthetic snare.",                   // 14 Snare
-        "Adds the synthetic hi-hat.",                  // 15 Hi-Hat
+        "Hard-synced oscillator pair",       // 0 Classic VA
+        "Alternate waveshaping",   // 1 Waveshaping
+        "Sub oscillator",                    // 2 2-Op FM
+        "Filtered-noise variant",            // 3 Formant
+        "Complementary drawbars",      // 4 Harmonic
+        "5-bit wavetable",           // 5 Wavetable
+        "Chord root voice",                  // 6 Chords
+        "Raw speech excitation",             // 7 Speech
+        "Sine swarm layer",                  // 8 Swarm
+        "Two band-pass voices",    // 9 Noise
+        "Raw particle impulses",             // 10 Particle
+        "Raw string exciter",                // 11 String
+        "Raw modal exciter",                 // 12 Modal
+        "Synthetic bass drum",               // 13 Bass Drum
+        "Synthetic snare",                   // 14 Snare
+        "Synthetic hi-hat",                  // 15 Hi-Hat
         // Plaits v1.2.
-        "Adds the soft-clipped high-pass output.",     // 16 VA + VCF
-        "Adds the free-running phase-modulation voice.", // 17 Phase Distortion
+        "Soft-clipped high-pass",     // 16 VA + VCF
+        "Phase-modulation voice", // 17 Phase Distortion
         nullptr,                                        // 18 6-Op FM Bank A
         nullptr,                                        // 19 6-Op FM Bank B
         nullptr,                                        // 20 6-Op FM Bank C
-        "Adds the alternate Sine(y+z) projection.",    // 21 Wave Terrain
+        "Sine(y+z) projection",    // 21 Wave Terrain
         nullptr,                                        // 22 String Machine (stereo)
-        "Adds the NES triangle bass.",                 // 23 Chiptune
+        "NES triangle bass",                 // 23 Chiptune
         // Plaits Palette.
         nullptr, // 24 Natural Speech (stereo)
         nullptr, // 25 Glisson (stereo)
         nullptr, // 26 GENDY (stereo)
         nullptr, // 27 Scanned (stereo)
-        "Adds the complementary phase-offset pulse train.", // 28 Pulsar
+        "Phase-offset pulse train", // 28 Pulsar
         nullptr, // 29 Loopback (stereo)
         nullptr, // 30 Lockstep (stereo)
         nullptr, // 31 Tapfield (stereo)
@@ -437,18 +437,18 @@ const char* auxOscDescription(int index) noexcept
         nullptr, // 35 Reed Pipe (stereo)
         nullptr, // 36 Phase Flock (stereo)
         nullptr, // 37 Rulefield (stereo)
-        "Adds the quadrature counter-shift projection.", // 38 Spectral Spiral
-        "Adds the bare collision train.",                // 39 Shakers
-        "Adds the valve flow.",                          // 40 Brass
+        "Counter-shift projection", // 38 Spectral Spiral
+        "Bare collision train",                // 39 Shakers
+        "Valve flow",                          // 40 Brass
         nullptr, // 41 Helix (stereo)
         nullptr, // 42 Skins (stereo)
         nullptr, // 43 Circuit Zaps (stereo)
         nullptr, // 44 Metalwork (stereo)
-        "Adds the same expression at half tick rate.",   // 45 Bytebeat
-        "Adds the chord root voice.",                    // 46 Diatonic Chord
-        "Adds the root voice.",                          // 47 Scale Stack
-        "Adds the root voice.",                          // 48 Wavetable Diatonic Chord
-        "Adds the root voice.",                          // 49 Wavetable Scale Stack
+        "Same expression, half rate",   // 45 Bytebeat
+        "Chord root voice",                    // 46 Diatonic Chord
+        "Root voice",                          // 47 Scale Stack
+        "Root voice",                          // 48 Wavetable Diatonic Chord
+        "Root voice",                          // 49 Wavetable Scale Stack
         nullptr, // 50 Analog Clap (stereo)
         nullptr, // 51 Analog Percussion (stereo)
         nullptr, // 52 Freshets Formant (stereo)

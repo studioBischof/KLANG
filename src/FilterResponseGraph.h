@@ -79,19 +79,43 @@ public:
             return;
 
         const float radius = klangtheme::geometry::radiusControl;
-        g.setColour(klangtheme::graph::well());
-        g.fillRoundedRectangle(bounds, radius);
-        g.setColour(klangtheme::color::border::hairline);
-        g.drawRoundedRectangle(bounds.reduced(0.5f), radius,
-                               klangtheme::geometry::strokeHairline);
+        const auto wellColour = klangtheme::graph::wellFor(this);
 
-        const auto plot = bounds.reduced(5.0f);
+        if (klangtheme::filmBase)
+        {
+            g.setColour(wellColour);
+            g.fillRect(bounds);
+            g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                klangtheme::film::alpha::displayBorder));
+            g.drawRect(bounds.reduced(0.5f), 1.0f);
+        }
+        else
+        {
+            g.setColour(wellColour);
+            g.fillRoundedRectangle(bounds, radius);
+            g.setColour(klangtheme::color::border::hairline);
+            g.drawRoundedRectangle(bounds.reduced(0.5f), radius,
+                                   klangtheme::geometry::strokeHairline);
+        }
+
+        auto plot = bounds.reduced(5.0f);
+        if (klangtheme::filmBase)
+        {
+            // Lines reach the left/right frame edges without a gap.
+            plot.setX(bounds.getX() + 0.5f);
+            plot.setWidth(juce::jmax(1.0f, bounds.getWidth() - 1.0f));
+        }
         if (plot.getWidth() <= 1.0f || plot.getHeight() <= 1.0f)
             return;
 
         juce::Graphics::ScopedSaveState saveState(g);
         juce::Path clipPath;
-        clipPath.addRoundedRectangle(plot, 3.0f);
+
+        if (klangtheme::filmBase)
+            clipPath.addRectangle(plot);
+        else
+            clipPath.addRoundedRectangle(plot, 3.0f);
+
         g.reduceClipRegion(clipPath);
 
         // 0 dB reference line.
@@ -136,16 +160,18 @@ public:
             spectrumFill.lineTo(plot.getBottomLeft());
             spectrumFill.closeSubPath();
 
-            // Restrained, theme-neutral spectrum backdrop: the white response
-            // curve stays the dominant element on top.
+            // Spectrum backdrop under the white response curve. Film
+            // shows it a bit stronger (the curve fill sits on top).
             const auto ink = klangtheme::color::text::primaryWhite;
+            const float topA = klangtheme::filmBase ? 0.22f : 0.12f;
+            const float bottomA = klangtheme::filmBase ? 0.05f : 0.02f;
             juce::ColourGradient spectrumGradient(
-                ink.withAlpha(0.12f), plot.getX(), plot.getY(),
-                ink.withAlpha(0.02f), plot.getX(), plot.getBottom(), false);
+                ink.withAlpha(topA), plot.getX(), plot.getY(),
+                ink.withAlpha(bottomA), plot.getX(), plot.getBottom(), false);
             g.setGradientFill(spectrumGradient);
             g.fillPath(spectrumFill);
 
-            g.setColour(ink.withAlpha(0.20f));
+            g.setColour(ink.withAlpha(klangtheme::filmBase ? 0.32f : 0.20f));
             g.strokePath(spectrumPath,
                          juce::PathStrokeType(
                              0.8f, juce::PathStrokeType::curved,
@@ -178,6 +204,32 @@ public:
                 }
 
                 responsePathValid = true;
+            }
+
+            if (klangtheme::filmBase)
+            {
+                // Flat gradient fill under the curve (prototype: 18 %
+                // white at the plot top fading to transparent at the
+                // bottom), then the soft halo and the crisp core line.
+                juce::Path areaPath(cachedResponsePath);
+                areaPath.lineTo(plot.getBottomRight());
+                areaPath.lineTo(plot.getBottomLeft());
+                areaPath.closeSubPath();
+
+                juce::ColourGradient fill(
+                    klangtheme::film::colour::curveFillTop,
+                    plot.getX(), plot.getY(),
+                    klangtheme::film::colour::curveFillBottom,
+                    plot.getX(), plot.getBottom(), false);
+                g.setGradientFill(fill);
+                g.fillPath(areaPath);
+
+                g.setColour(klangtheme::film::inkGlow().withAlpha(
+                    klangtheme::film::alpha::curveGlowWash));
+                g.strokePath(cachedResponsePath,
+                             juce::PathStrokeType(
+                                 5.0f, juce::PathStrokeType::curved,
+                                 juce::PathStrokeType::rounded));
             }
 
             g.setColour(klangtheme::color::text::primaryWhite);
@@ -641,7 +693,10 @@ public:
 
     bool animationButtonVisible() const noexcept
     {
-        return iconModeEnabled && graphHovered;
+        return iconModeEnabled
+               && (graphHovered
+                   || (bool) getProperties().getWithDefault(
+                       "filmForceHover", false));
     }
 
     void updatePointerHover(juce::Point<float> position)

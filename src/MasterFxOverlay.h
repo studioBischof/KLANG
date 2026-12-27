@@ -48,10 +48,24 @@ public:
 
     void paintButton(juce::Graphics& g, bool highlighted, bool down) override
     {
-        juce::ignoreUnused(highlighted);
-
         const auto r = getLocalBounds();
         const bool on = getToggleState();
+
+        if (klangtheme::filmBase)
+        {
+            // Same framed-button paint as every other Film chip (shared
+            // helper in KlangLookAndFeel): identical frame, fill and hover.
+            klangtheme::paintFilmFramedControlBackground(
+                g, r.toFloat(), on, highlighted, down, isEnabled());
+            g.setFont(klangfont::filmLabelMediumFont(
+                klangtheme::film::typography::labelScale,
+                klangtheme::film::typography::trackingValue));
+            g.setColour(on ? klangtheme::segmented::activeText
+                           : klangtheme::segmented::inactiveText);
+            g.drawFittedText(getButtonText(), r.reduced(2, 0),
+                             juce::Justification::centred, 1, 0.7f);
+            return;
+        }
 
         const auto font = juce::Font(klangfont::options(
             juce::jmin(designtokens::typography::buttonMax,
@@ -105,6 +119,81 @@ if (editorUsesNewTheme()) {
                 (float)r.getBottom() - 5.0f, width, 2.0f));
         }
 }
+    }
+};
+
+// Film IR dropdown: same flat value-dropdown paint as
+// KlangLookAndFeel::drawComboBox (underlined text, flanking hover arrows), but
+// in the knob-label size (14 px), SemiBold and uppercase so it matches the
+// "IR:" caption beside it. Other themes keep the normal combo paint.
+class FilmIrComboBox : public PresetComboBox
+{
+public:
+    // Same geometry as paint(): the IR field is 14 px SemiBold uppercase with
+    // a configurable left inset, so arrow hit zones and text clicks match the
+    // painted glyphs exactly (text clicks open the IR list, arrows step).
+    void filmValueTextRange(float& textX, float& textEnd) const override
+    {
+        const auto font = klangfont::filmLabelFont(
+            klangtheme::film::typography::labelScale, true,
+            klangtheme::film::typography::trackingValue);
+        const float leftInset = (float) (int) getProperties().getWithDefault(
+            "filmTextLeftInset", 0);
+        auto text = getText();
+
+        if ((bool) getProperties().getWithDefault(
+                "filmValueUpperCase", true))
+            text = text.toUpperCase();
+
+        const auto glyphs = klangtheme::film::dropdown::layoutValueText(
+            font, text, getLocalBounds().toFloat(), leftInset);
+        const auto ink = glyphs.getBoundingBox(0, glyphs.getNumGlyphs(), true);
+        textX = ink.getX();
+        textEnd = ink.getRight();
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        if (! klangtheme::filmBase)
+        {
+            PresetComboBox::paint(g);
+            return;
+        }
+
+        const auto bounds = getLocalBounds().toFloat();
+        const auto ink = klangtheme::film::whitePrimary();
+        const bool filmHovered =
+            isMouseOver(true)
+            || (bool) getProperties().getWithDefault("filmForceHover", false);
+        auto text = getText();
+
+        if ((bool) getProperties().getWithDefault("filmValueUpperCase", true))
+            text = text.toUpperCase();
+
+        const auto font = klangfont::filmLabelFont(
+            klangtheme::film::typography::labelScale, true,
+            klangtheme::film::typography::trackingValue);
+        const float leftInset = (float) (int) getProperties().getWithDefault(
+            "filmTextLeftInset", 0);
+        auto glyphs = klangtheme::film::dropdown::layoutValueText(
+            font, text, bounds, leftInset);
+        const auto inkBox = glyphs.getBoundingBox(
+            0, glyphs.getNumGlyphs(), true);
+
+        g.setColour(findColour(juce::ComboBox::textColourId));
+        glyphs.draw(g);
+
+        g.setColour(ink.withAlpha(klangtheme::film::alpha::underline));
+        g.fillRect(juce::Rectangle<float>(
+            inkBox.getX(),
+            bounds.getCentreY()
+                + klangtheme::film::dropdown::valueUnderlineOffsetY,
+            juce::jmax(1.0f, inkBox.getWidth()),
+            klangtheme::film::dropdown::valueUnderlineThickness));
+
+        if (filmHovered && getNumItems() > 1)
+            klangtheme::film::arrow::drawFlanking(
+                g, inkBox.getX(), inkBox.getRight(), bounds.getCentreY(), ink);
     }
 };
 
@@ -220,6 +309,13 @@ public:
         compToggle.setDrawsBox(false);
         tapeToggle.setDrawsBox(false);
 
+        // Film: ER / COMP / TAPE use the main title bar's stage look (white
+        // 20 % fill / pressed 26 % + SemiBold white text when active, 82 %
+        // ink when inactive) instead of the calm text-only branch.
+        irToggle.getProperties().set("filmStage", true);
+        compToggle.getProperties().set("filmStage", true);
+        tapeToggle.getProperties().set("filmStage", true);
+
         // Section frames in the main page's TOS style. They are plain
         // decoration behind the controls, with no fill of their own.
         // The chain frame has no title: it mirrors the master FX box on the
@@ -248,6 +344,12 @@ public:
         irBox.setColour(juce::ComboBox::outlineColourId, outline);
         irBox.setColour(juce::ComboBox::arrowColourId, accent);
         irBox.setLookAndFeel(&editorLookAndFeel());
+        // Film draws the IR name uppercase (bold, knob-label size); the flag
+        // also keeps PresetComboBox's hover-arrow text range in sync.
+        irBox.getProperties().set("filmValueUpperCase", true);
+        // Room for the left hover arrow between the "IR:" label and the
+        // dropdown text (text starts 14 px inside the combo bounds).
+        irBox.getProperties().set("filmTextLeftInset", 14);
 
         if (auto* param = dynamic_cast<juce::AudioParameterChoice*>(
                 state.getParameter("irModel")))
@@ -414,6 +516,13 @@ public:
         };
         setupHistoryButton(undoButton, "Undo");
         setupHistoryButton(redoButton, "Redo");
+        undoButton.getProperties().set("filmHeaderButton", true);
+        undoButton.getProperties().set("filmArrow", -1);
+        redoButton.getProperties().set("filmHeaderButton", true);
+        redoButton.getProperties().set("filmArrow", 1);
+        // Film: UNDO/REDO captions appear only while hovering (title-bar rule).
+        undoButton.addMouseListener(this, false);
+        redoButton.addMouseListener(this, false);
         undoButton.onClick = [this]
         {
             if (onHistoryStep != nullptr)
@@ -495,6 +604,20 @@ public:
 
     void refreshHistoryButtons(bool force = false)
     {
+        if (klangtheme::filmBase)
+        {
+            // Title-bar caption font (14 px Medium, 0.03 tracking). Kept in
+            // sync here because the shared film font pass treats the captions
+            // as regular labels and would otherwise reset the weight.
+            const auto captionFont = klangfont::filmLabelMediumFont(
+                klangtheme::film::typography::headerControlScale, 0.03f);
+
+            if (undoCaption.getFont() != captionFont)
+                undoCaption.setFont(captionFont);
+            if (redoCaption.getFont() != captionFont)
+                redoCaption.setFont(captionFont);
+        }
+
         const bool canUndo =
             canHistoryStep != nullptr && canHistoryStep(false);
         const bool canRedo =
@@ -556,9 +679,11 @@ public:
     int irItemCount() const { return irBox.getNumItems(); }
     juce::String irItemText(int index) const
     {
-        return juce::isPositiveAndBelow(index, irBox.getNumItems())
-                   ? irBox.getItemText(index)
-                   : juce::String();
+        if (! juce::isPositiveAndBelow(index, irBox.getNumItems()))
+            return {};
+
+        const auto text = irBox.getItemText(index);
+        return klangtheme::filmBase ? text.toUpperCase() : text;
     }
 
     // Matches the settings overlay's "show values while dragging" switch.
@@ -574,8 +699,186 @@ public:
         g.fillAll(polytheme::roles::scrim());
     }
 
+    // Film layout follows the Feel prototype overlay exactly: 1084 x 682
+    // sheet centred on the 1388 canvas, crimson hero top row, flat grey
+    // section cards, prototype control positions.
+    void resizedFilm()
+    {
+        constexpr int panelW = 1084;
+        constexpr int panelH = 682;
+        const float scale = juce::jmin((float) getWidth() / 1388.0f,
+                                       (float) getHeight() / 748.0f);
+        const int ox = juce::roundToInt(((float) getWidth()
+                                         - (float) panelW * scale) * 0.5f);
+        const int oy = juce::roundToInt(((float) getHeight()
+                                         - (float) panelH * scale) * 0.5f);
+
+        panel.setBounds(ox, oy, panelW, panelH);
+        panel.setTransform(juce::AffineTransform::scale(scale));
+        visiblePanelBounds = { ox, oy, juce::roundToInt((float) panelW * scale),
+                               juce::roundToInt((float) panelH * scale) };
+
+        title.setFont(klangfont::filmLabelFont(
+            klangtheme::film::typography::panelTitleScale, true,
+            klangtheme::film::typography::trackingTitle));
+        title.setBounds(28, 24, 420, 22);
+
+        const int chipH = klangtheme::film::layout::buttonHeight;
+
+        // Undo/Redo stay 26 x 26 in the overlay (film::layout::buttonHeight,
+        // §12) and use the title-bar look via the LookAndFeel (filmHeaderButton
+        // + filmArrow: hover wash box + filled triangle).
+        undoButton.setBounds(225, 71, chipH, chipH);
+        redoButton.setBounds(259, 71, chipH, chipH);
+
+        // Captions mirror the title bar: 14 px Medium, width measured from
+        // the text (+10 px reserve, at least the button width), centred under
+        // the button and visible only while the matching button is hovered.
+        const auto historyCaptionFont = klangfont::filmLabelMediumFont(
+            klangtheme::film::typography::headerControlScale, 0.03f);
+        const auto placeHistoryCaption =
+            [&](juce::Label& label, const juce::Button& button,
+                const juce::String& text)
+        {
+            const int textW = juce::roundToInt(
+                juce::GlyphArrangement::getStringWidth(historyCaptionFont, text));
+            const int captionW = juce::jmax(button.getWidth(), textW + 10);
+            label.setFont(historyCaptionFont);
+            label.setBorderSize(juce::BorderSize<int>(0));
+            label.setBounds(button.getX()
+                                + (button.getWidth() - captionW) / 2,
+                            button.getBottom() + 1, captionW, 16);
+            label.setVisible(button.isMouseOver());
+        };
+        placeHistoryCaption(undoCaption, undoButton, "UNDO");
+        placeHistoryCaption(redoCaption, redoButton, "REDO");
+
+        if (ampVolume != nullptr)
+            ampVolume->setBounds(295, 59, 104, 68);
+
+        chainMasterSwitch.setBounds(394, 70, 12, 28);
+        irToggle.setBounds(412, 70, 56, 28);
+        compToggle.setBounds(496, 70, 92, 28);
+        tapeToggle.setBounds(614, 70, 80, 28);
+        chainFrame.setVisible(false);
+        chainDim.setBounds(412, 70, 282, 28);
+        erCompChevron.setVisible(false);
+        compTapeChevron.setVisible(false);
+
+        if (masterVolume != nullptr)
+            masterVolume->setBounds(683, 62, 120, 68);
+        meter.setBounds(786, 70, 14, 28);
+
+        frameEr.setVisible(false);
+        frameComp.setVisible(false);
+        frameTape.setVisible(false);
+
+        // Prototype dropdown: "IR:" prefix inside the dropdown's left edge.
+        // Both use the knob-label size (14 px) but SemiBold and uppercase,
+        // centred vertically on the PRE DELAY / LOW CUT / MIX knob row.
+        constexpr int irKnobRowY = 210;
+        constexpr int irKnobRowH = 72;
+        const int irRowCentreY = irKnobRowY + irKnobRowH / 2;
+        const int irControlH = 36;
+        const int irControlY = irRowCentreY - irControlH / 2;
+
+        irLabel.setVisible(true);
+        irLabel.setText("IR:", juce::dontSendNotification);
+        irLabel.setFont(klangfont::filmLabelFont(
+            klangtheme::film::typography::labelScale, true,
+            klangtheme::film::typography::trackingValue));
+        irLabel.setJustificationType(juce::Justification::centredLeft);
+        irLabel.setBounds(126, irControlY, 36, irControlH);
+        irBox.setBounds(162, irControlY, 284, irControlH);
+        irPrevButton.setVisible(false);
+        irNextButton.setVisible(false);
+
+        if (irPreDelay != nullptr)
+            irPreDelay->setBounds(262, irKnobRowY, 100, irKnobRowH);
+        if (irLowCut != nullptr)
+            irLowCut->setBounds(342, irKnobRowY, 100, irKnobRowH);
+        if (irMix != nullptr)
+            irMix->setBounds(422, irKnobRowY, 100, irKnobRowH);
+
+        if (compThrMid != nullptr)
+            compThrMid->setBounds(570, 180, 92, 72);
+        if (compRatioMid != nullptr)
+            compRatioMid->setBounds(662, 180, 92, 72);
+        if (compMakeupMid != nullptr)
+            compMakeupMid->setBounds(754, 180, 92, 72);
+        if (compAttackMid != nullptr)
+            compAttackMid->setBounds(570, 258, 92, 72);
+        if (compReleaseMid != nullptr)
+            compReleaseMid->setBounds(662, 258, 92, 72);
+        compAutoGainButton.setBounds(752, 263, 96, chipH);
+
+        if (tapeInGain != nullptr)
+            tapeInGain->setBounds(14, 402, 88, 72);
+        if (tapeSaturation != nullptr)
+            tapeSaturation->setBounds(122, 402, 88, 72);
+        if (tapeDrive != nullptr)
+            tapeDrive->setBounds(210, 402, 88, 72);
+        if (tapeBias != nullptr)
+            tapeBias->setBounds(298, 402, 88, 72);
+        if (tapeOutGain != nullptr)
+            tapeOutGain->setBounds(982, 402, 88, 72);
+        tapeAutoGainButton.setBounds(206, 478, 96, chipH);
+
+        ipsOffButton.setBounds(179, 541, 50, chipH);
+        ipsFifteenButton.setBounds(229, 541, 50, chipH);
+        ipsThirtyButton.setBounds(279, 541, 50, chipH);
+        ipsCaption.setBounds(179, 574, 150, 18);
+
+        wowCaption.setVisible(false);
+        flutterCaption.setVisible(false);
+
+        if (wowDepth != nullptr)
+            wowDepth->setBounds(440, 402, 96, 72);
+        if (wowRate != nullptr)
+            wowRate->setBounds(536, 402, 96, 72);
+        if (wowDivision != nullptr)
+            wowDivision->setBounds(536, 402, 96, 72);
+        wowSyncToggle.setBounds(536, 478, 96, chipH);
+        wowSyncToggle.toFront(false);
+
+        if (wowVariance != nullptr)
+            wowVariance->setBounds(440, 530, 96, 72);
+        if (wowDrift != nullptr)
+            wowDrift->setBounds(536, 530, 96, 72);
+
+        if (flutterDepth != nullptr)
+            flutterDepth->setBounds(712, 451, 104, 72);
+        if (flutterRate != nullptr)
+            flutterRate->setBounds(824, 451, 104, 72);
+        if (flutterDivision != nullptr)
+            flutterDivision->setBounds(824, 451, 104, 72);
+        flutterSyncToggle.setBounds(828, 527, 96, chipH);
+        flutterSyncToggle.toFront(false);
+
+        closeButton.setBounds(960, 638, 110, chipH);
+    }
+
     void resized() override
     {
+        if (klangtheme::filmBase)
+        {
+            resizedFilm();
+            return;
+        }
+
+        frameEr.setVisible(true);
+        frameComp.setVisible(true);
+        frameTape.setVisible(true);
+        chainFrame.setVisible(true);
+        undoCaption.setVisible(true);
+        redoCaption.setVisible(true);
+        wowCaption.setVisible(true);
+        flutterCaption.setVisible(true);
+        irLabel.setVisible(true);
+        irPrevButton.setVisible(true);
+        irNextButton.setVisible(true);
+        erCompChevron.setVisible(true);
+        compTapeChevron.setVisible(true);
         constexpr int virtWidth = designtokens::masterFx::panelW;
         constexpr int virtHeight = designtokens::masterFx::panelH;
         constexpr int pad = designtokens::masterFx::pad;
@@ -807,7 +1110,15 @@ public:
     {
         // Never restore a stale hover explanation when the overlay reopens.
         if (! isVisible())
+        {
             hoverTips.hideTip();
+
+            if (klangtheme::filmBase)
+            {
+                undoCaption.setVisible(false);
+                redoCaption.setVisible(false);
+            }
+        }
     }
 
     void mouseDown(const juce::MouseEvent& e) override
@@ -816,11 +1127,102 @@ public:
             onClose();
     }
 
+    // Film: UNDO/REDO captions follow the title-bar hover rule.
+    void mouseEnter(const juce::MouseEvent& e) override
+    {
+        if (! klangtheme::filmBase)
+            return;
+
+        if (e.eventComponent == static_cast<juce::Component*>(&undoButton))
+        {
+            undoButton.getProperties().set("filmHovered", true);
+            undoCaption.setVisible(true);
+            undoButton.repaint();
+        }
+        else if (e.eventComponent == static_cast<juce::Component*>(&redoButton))
+        {
+            redoButton.getProperties().set("filmHovered", true);
+            redoCaption.setVisible(true);
+            redoButton.repaint();
+        }
+    }
+
+    void mouseExit(const juce::MouseEvent& e) override
+    {
+        if (! klangtheme::filmBase)
+            return;
+
+        if (e.eventComponent == static_cast<juce::Component*>(&undoButton))
+        {
+            undoButton.getProperties().set("filmHovered", false);
+            undoCaption.setVisible(false);
+            undoButton.repaint();
+        }
+        else if (e.eventComponent == static_cast<juce::Component*>(&redoButton))
+        {
+            redoButton.getProperties().set("filmHovered", false);
+            redoCaption.setVisible(false);
+            redoButton.repaint();
+        }
+    }
+
 private:
     // Painted on the panel layer: the small chain chevrons and the single IPS
     // speed box with its two separators.
     void paintPanelDecoration(juce::Graphics& g)
     {
+        if (klangtheme::filmBase)
+        {
+            // Prototype geometry: crimson hero top row, flat grey section
+            // cards, tape separators, chain triangles.
+            const auto ink = klangtheme::film::whitePrimary();
+
+            g.setColour(klangtheme::film::colour::heroPanel);
+            g.fillRect(110, 48, 864, 88);
+
+            g.setColour(klangtheme::film::colour::sidePanel);
+            g.fillRect(110, 142, 422, 210);   // EARLY REFLECTIONS IR
+            g.fillRect(552, 142, 422, 210);   // COMP
+            g.fillRect(110, 364, 864, 256);   // TAPE
+
+            g.setColour(ink.withAlpha(klangtheme::film::alpha::displayBorder));
+            g.fillRect(413.0f, 378.0f, 1.0f, 228.0f);
+            g.fillRect(670.0f, 378.0f, 1.0f, 228.0f);
+
+            g.setFont(klangfont::filmLabelFont(
+                klangtheme::film::typography::panelTitleScale, true,
+                klangtheme::film::typography::trackingTitle));
+            g.setColour(ink);
+            const auto heading = [&g](const char* text, int x, int y, int w)
+            {
+                g.drawText(text, x, y, w, 20,
+                           juce::Justification::centredLeft, false);
+            };
+            heading("EARLY REFLECTIONS IR", 126, 154, 390);
+            heading("COMP", 568, 154, 390);
+            heading("TAPE", 126, 376, 200);
+            heading("WOW", 440, 376, 160);
+            heading("FLUTTER", 708, 376, 180);
+
+            const auto tri = [&g, ink](float cx, float cy)
+            {
+                const float halfW = 3.8f;
+                const float halfH = 4.8f;
+                const float ox = halfW / 3.0f;
+                juce::Path p;
+                p.startNewSubPath(cx + ox + halfW, cy);
+                p.lineTo(cx + ox - halfW, cy - halfH);
+                p.lineTo(cx + ox - halfW, cy + halfH);
+                p.closeSubPath();
+                g.setColour(ink.withAlpha(klangtheme::film::alpha::stageArrow));
+                g.fillPath(p);
+            };
+            tri(481.0f, 84.0f);
+            tri(601.0f, 84.0f);
+
+            return;
+        }
+
 if (editorUsesNewTheme()) {
         // V05: cards come from the filled MacroSixSectionFrame children, the
         // chevrons are ChainChevron children and the Stereo/M-S / IPS boxes are
@@ -1114,6 +1516,12 @@ if (editorUsesNewTheme()) {
     void setupFrame(MacroSixSectionFrame& frame, const juce::String& frameTitle)
     {
         frame.setTitle(frameTitle);
+
+        // Film keeps the untitled chain strip on the overlay surface instead
+        // of filling it like a side-panel card.
+        if (frameTitle.isEmpty())
+            frame.setFilmTransparent(true);
+
         panel.addAndMakeVisible(frame);
         frame.toBack();
     }
@@ -1134,7 +1542,7 @@ if (editorUsesNewTheme()) {
     juce::Label flutterCaption;
     juce::Label irLabel;
     juce::Label ipsCaption;
-    PresetComboBox irBox;
+    FilmIrComboBox irBox;
     juce::TextButton irPrevButton{ "<" };
     juce::TextButton irNextButton{ ">" };
 

@@ -15,8 +15,8 @@
  #define KLANG_NEW_THEME 0
 #endif
 
-// True for a theme slot that is painted with the V05 look (Dark and Paper when
-// the switch is compiled in).
+// True for a theme slot that is painted with the V05/klangtheme look (Dark,
+// Paper and Mid-Dark).
 inline bool themeUsesNewLook(int themeIndex)
 {
 #if KLANG_NEW_THEME
@@ -29,11 +29,29 @@ inline bool themeUsesNewLook(int themeIndex)
 #endif
 }
 
-// True while the editor is showing a V05 theme (Dark or Paper). Runtime state
-// set by applyEditorPalette from the selectable theme index; polytheme's
-// activeTheme holds the old styling index (1 for Terminal), so it cannot be
-// reused for this check.
+// True for the Film theme slot (compiled in only with KLANG_FILM_THEME).
+inline bool themeUsesFilmTheme(int themeIndex)
+{
+#if KLANG_FILM_THEME
+    return themeIndex == polytheme::themeFilm;
+#else
+    juce::ignoreUnused(themeIndex);
+    return false;
+#endif
+}
+
+// True while the editor is showing a V05 or Film theme. Runtime state set by
+// applyEditorPalette from the selectable theme index; polytheme's activeTheme
+// holds the old styling index (1 for Terminal), so it cannot be reused for
+// this check.
 inline bool& editorNewLookActive()
+{
+    static bool active = false;
+    return active;
+}
+
+// True while the Film theme slot is active.
+inline bool& editorFilmActive()
 {
     static bool active = false;
     return active;
@@ -43,6 +61,15 @@ inline bool editorUsesNewTheme()
 {
 #if KLANG_NEW_THEME
     return editorNewLookActive();
+#else
+    return false;
+#endif
+}
+
+inline bool editorUsesFilmTheme()
+{
+#if KLANG_NEW_THEME && KLANG_FILM_THEME
+    return editorFilmActive();
 #else
     return false;
 #endif
@@ -85,11 +112,41 @@ inline void refreshEditorLookAndFeel(juce::Component& component)
 // untouched.
 inline void applyEditorPalette(int themeIndex)
 {
-    editorNewLookActive() = themeUsesNewLook(themeIndex);
+    const bool film = themeUsesFilmTheme(themeIndex);
+    editorNewLookActive() = themeUsesNewLook(themeIndex) || film;
+    editorFilmActive() = film;
+    klangfont::filmFontActive() = film;
     klangtheme::resetColours(themeIndex);
-    klangtheme::applyPaletteOverrides(themeIndex);
+
+    if (! film)
+        klangtheme::applyPaletteOverrides(themeIndex);
 
 #if KLANG_NEW_THEME
+    if (film)
+    {
+        // Film: fixed white-ink palette, no user text/line/fill styling.
+        using namespace klangtheme;
+        namespace fc = klangtheme::film::colour;
+        polytheme::background = fc::bg;
+        polytheme::panel = fc::sidePanel;
+        polytheme::control = fc::sideWell;
+        polytheme::text = fc::textPrimary;
+        polytheme::dimText = fc::textMuted;
+        polytheme::accent = fc::textPrimary;
+        polytheme::outline = fc::sideHairline;
+        polytheme::menuSurface = fc::openList;
+        polytheme::backdropColor = fc::bg;
+        polytheme::backdropBrightness = fc::bg.getBrightness();
+        polytheme::backdropSaturation = fc::bg.getSaturation();
+        polytheme::backdropTintHue = -1.0f;
+        polytheme::activeTheme = 0; // keep dark-mode branches in roles::*
+        polytheme::atariLook = false;
+        polytheme::videoBackground = false;
+        syncActivePaletteFromSlots();
+        klangLookAndFeel().refreshColourScheme();
+        return;
+    }
+
     if (themeUsesNewLook(themeIndex))
     {
         const auto style = [](juce::Colour colour)

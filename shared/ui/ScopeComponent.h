@@ -3,8 +3,10 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <vector>
 
 #include "../UiTheme.h"
 #include "../UiFont.h"
@@ -117,6 +119,22 @@ struct ScopeFramePacer
     }
 };
 
+// Version label shown by the scope's laser-written intro ("v" + version,
+// trailing ".0" stripped like the settings about text in PluginEditor.cpp).
+inline juce::String scopeVersionLabel()
+{
+#if defined(POLY_VERSION_STRING)
+    auto version = juce::String(POLY_VERSION_STRING);
+
+    if (version.endsWith(".0"))
+        version = version.dropLastCharacters(2);
+
+    return "v" + version;
+#else
+    return "v1.6.13";
+#endif
+}
+
 template <typename ProcessorType>
 class ScopePathSwitchT : public juce::Component
 {
@@ -188,7 +206,14 @@ public:
         // handleVBlank()/timerCallback() below) instead of waking 60x/s.
         clockMode = ClockMode::Fallback;
         startTimerHz(ScopeFramePacer::fallbackHz);
+        // One-shot per plug-in instance: closing/reopening the editor window
+        // must not replay the version intro. Disabled for now (the intro felt
+        // too playful); the implementation stays behind this switch.
+        if (! scopeVersionIntroEnabled || ! processor.claimScopeIntroOnce())
+            introDone = true;
     }
+
+    static constexpr bool scopeVersionIntroEnabled = false;
 
     ~ScopeComponentT() override { stopTimer(); }
 
@@ -201,6 +226,15 @@ public:
 
     void resized() override
     {
+        // Film: the editor owns the header (SCOPE title + PRE/POST/LFO
+        // segment); this component is only the display well.
+        if (klangtheme::filmBase && framed)
+        {
+            pathSwitch.setVisible(false);
+            return;
+        }
+
+        pathSwitch.setVisible(true);
         const int switchWidth = juce::jmin(102, getWidth());
 
         // Same text box as the frame title (y 11…24): the PRE/POST/LFO labels
@@ -222,9 +256,17 @@ public:
         repaint();
     }
 
+    // Headless snapshot helper (RenderTest): pin the intro animation to a
+    // fixed elapsed time so mid-write frames can be captured. Negative = live.
+    void setIntroElapsedForSnapshot(double elapsedMs)
+    {
+        introSnapshotElapsedMs = elapsedMs;
+        repaint();
+    }
+
     void paint(juce::Graphics& g) override
     {
-        // A note ends the greeting immediately, even while the displayed
+        // A note ends the version intro immediately, even while the displayed
         // signal is still silent (for example behind a slow filter envelope).
         const auto noteOns = processor.getNoteOnCount();
 
@@ -232,7 +274,7 @@ public:
         {
             lastNoteOnCount = noteOns;
             hasSound = true;
-            finishWelcome();
+            finishIntro();
         }
 
         auto r = getLocalBounds().toFloat();
@@ -252,15 +294,30 @@ public:
         auto plot = framed ? r.reduced(8.0f, 6.0f) : r.reduced(6.0f, 22.0f);
 
         // Leave room for the PRE/POST/LFO switch above the waveform and centre
-        // the plot in the remaining area.
-        if (framed)
+        // the plot in the remaining area. Film bounds are already the display
+        // rect itself (editor layout), so the well fills them edge to edge.
+        if (framed && ! (klangtheme::filmBase))
             plot.removeFromTop(12.0f);
+        else if (framed && klangtheme::filmBase)
+            plot = r;
 
-        // Mid-Dark: a subtle horizontal centre line keeps the idle scope from
-        // reading as a blank panel. Drawn behind the welcome text and waveform
-        // using the theme's scope grid colour.
-        if (editorUsesNewTheme() && klangtheme::midDarkBase)
+        if (editorUsesNewTheme() && klangtheme::filmBase)
         {
+            // Film scope: recessed matte well, no frame line (the prototype
+            // display edge comes only from the well/panel colour step), with
+            // a minimal horizontal centre guide (grid removed).
+            g.setColour(klangtheme::film::colour::sideWell);
+            g.fillRect(plot);
+            const float y = std::round(plot.getCentreY());
+            g.setColour(klangtheme::film::whitePrimary().withAlpha(0.18f));
+            g.fillRect(juce::Rectangle<float>(plot.getX(), y, plot.getWidth(),
+                                              1.0f));
+        }
+        else if (editorUsesNewTheme() && klangtheme::midDarkBase)
+        {
+            // Mid-Dark: a subtle horizontal centre line keeps the idle scope from
+            // reading as a blank panel. Drawn behind the welcome text and waveform
+            // using the theme's scope grid colour.
             g.setColour(klangtheme::color::scope::gridZero.withAlpha(0.75f));
             const float y = std::round(plot.getCentreY());
             g.fillRect(juce::Rectangle<float>(plot.getX(), y, plot.getWidth(),
@@ -308,7 +365,7 @@ public:
         if (count < 64)
         {
             if (!lfoMode)
-                paintWelcome(g, plot);
+                paintVersionIntro(g, plot);
 
             return;
         }
@@ -340,13 +397,13 @@ public:
 
             if (peak < 1.0e-6f)
             {
-                paintWelcome(g, plot);
+                paintVersionIntro(g, plot);
                 return;
             }
 
-            // From the first note on the greeting is gone for good.
+            // From the first note on the intro is gone for good.
             hasSound = true;
-            finishWelcome();
+            finishIntro();
         }
 
         // The LFO trace deliberately keeps its absolute zero line. Removing a
@@ -446,102 +503,315 @@ public:
     }
 
 private:
-    // Until the first note the scope greets with a scrolling line of text.
-    void paintWelcome(juce::Graphics& g, juce::Rectangle<float> plot)
+    // One closed glyph contour, resampled at uniform arc length and stored in
+    // origin-centred plot coordinates. These samples are both the morph
+    // targets and the final hollow outline polyline.
+    struct IntroContour
     {
-        if (hasSound || welcomeDone)
-            return;
+        std::vector<juce::Point<float>> points;
+    };
 
-        // The greeting waits a moment after the editor opens, so the window has
-        // settled before the word starts moving.
-        if (welcomeStartMs <= 0.0)
-            welcomeStartMs = juce::Time::getMillisecondCounterHiRes();
+    // Flattened contour before arc-length resampling.
+    struct IntroRawContour
+    {
+        std::vector<juce::Point<float>> points;
+        std::vector<float> cumulative;
+        float length = 0.0f;
+    };
 
-        if (welcomeWord.isEmpty())
-        {
-            static const juce::StringArray words{
-                "HELLO", "HALLO", "HOLA", "CIAO",
-                juce::String::fromUTF8("OL\xC3\x81"), "HEJ",
-                "BONJOUR", "SALUT", "AHOJ", "HEI",
-                juce::String::fromUTF8("CZE\xC5\x9A\xC4\x86"), "MERHABA"
-            };
+    static juce::Point<float> introRawPointAt(const IntroRawContour& contour,
+                                              float distance)
+    {
+        const auto found = std::lower_bound(contour.cumulative.begin(),
+                                            contour.cumulative.end(),
+                                            distance);
 
-            const auto word =
-                words[juce::Random::getSystemRandom().nextInt(words.size())];
+        if (found == contour.cumulative.end())
+            return contour.points.back();
 
-            // No space glyphs between the letters and no extra tracking: the
-            // greeting uses the font's natural, much tighter spacing.
-            welcomeWord = word;
-        }
+        const size_t index = (size_t) (found - contour.cumulative.begin());
 
-        welcomeActive = true;
+        if (index == 0)
+            return contour.points.front();
 
-        // Build the glyph outline once per plot height instead of every frame.
-        if (welcomeGlyphPath.isEmpty()
-            || std::abs(welcomeGlyphHeight - plot.getHeight()) > 0.5f)
-        {
-            juce::GlyphArrangement glyphs;
-            glyphs.addLineOfText(
-                juce::Font(klangfont::options(
-                    100.0f, juce::Font::bold | juce::Font::italic)),
-                welcomeWord, 0.0f, 0.0f);
-
-            juce::Path path;
-            glyphs.createPath(path);
-
-            const auto bounds = path.getBounds();
-
-            if (bounds.getWidth() <= 0.0f || bounds.getHeight() <= 0.0f)
-                return;
-
-            path.applyTransform(juce::AffineTransform::scale(
-                plot.getHeight() * 0.84f / bounds.getHeight()));
-
-            welcomeGlyphPath = std::move(path);
-            welcomeGlyphHeight = plot.getHeight();
-        }
-
-        const auto bounds = welcomeGlyphPath.getBounds();
-
-        // One pass takes about 2.2 s, after a 3 s pause.
-        constexpr double delayMs = 3000.0;
-        constexpr double passMs = 2200.0;
-        const float cycle = bounds.getWidth() + plot.getWidth() + 40.0f;
-
-        const double elapsed = juce::Time::getMillisecondCounterHiRes()
-                               - welcomeStartMs - delayMs;
-
-        if (elapsed <= 0.0)
-            return;
-
-        const float x = plot.getRight() + 20.0f
-                        - (float)(elapsed * (double)cycle / passMs);
-
-        // The greeting runs through only once; afterwards the scope stays empty
-        // until the first note arrives.
-        if (x + bounds.getWidth() < plot.getX() - 20.0f)
-        {
-            finishWelcome();
-            return;
-        }
-
-        // A little below the centre so the letters keep clear of PRE/POST.
-        const auto transform = juce::AffineTransform::translation(
-            x - bounds.getX(), plot.getCentreY() + 6.0f - bounds.getCentreY());
-
-        juce::Graphics::ScopedSaveState state(g);
-        g.reduceClipRegion(plot.toNearestInt());
-        g.setColour(accent);
-        g.fillPath(welcomeGlyphPath, transform);
+        const float d0 = contour.cumulative[index - 1];
+        const float d1 = contour.cumulative[index];
+        const float t = d1 > d0 ? juce::jlimit(0.0f, 1.0f,
+                                               (distance - d0) / (d1 - d0))
+                                : 0.0f;
+        return contour.points[index - 1]
+               + (contour.points[index] - contour.points[index - 1]) * t;
     }
 
-    void finishWelcome()
+    // Build the version glyph outlines once per plot size, scaled to fit the
+    // display and centred on the origin. Each contour is flattened and then
+    // resampled at uniform arc length so the intro can morph a sampled sine
+    // wave directly into the hollow lettering.
+    void buildVersionGlyphPath(juce::Rectangle<float> plot)
     {
-        if (! welcomeActive)
+        introGlyphPlotWidth = plot.getWidth();
+        introGlyphPlotHeight = plot.getHeight();
+        introContours.clear();
+        introSampleCount = 0;
+        introGlyphBounds = {};
+
+        if (introVersionText.isEmpty())
+            introVersionText = scopeVersionLabel();
+
+        juce::GlyphArrangement glyphs;
+
+        // Film: thin, slightly condensed IBM Plex Medium matching the KLANG
+        // wordmark; other themes fall back to the regular bold UI font.
+        const juce::Font glyphFont =
+            klangtheme::filmBase
+                ? klangfont::filmLabelMediumFont(100.0f, 0.02f)
+                : juce::Font(klangfont::options(100.0f, juce::Font::bold));
+        glyphs.addLineOfText(glyphFont, introVersionText, 0.0f, 0.0f);
+
+        juce::Path path;
+        glyphs.createPath(path);
+
+        // Slightly narrower than tall (elongated lettering like the wordmark).
+        constexpr float glyphAspectX = 0.82f;
+        path.applyTransform(juce::AffineTransform::scale(glyphAspectX, 1.0f));
+
+        const auto raw = path.getBounds();
+
+        if (raw.getWidth() <= 0.0f || raw.getHeight() <= 0.0f)
             return;
 
-        welcomeActive = false;
-        welcomeDone = true;
+        const float maxWidth = plot.getWidth() * 0.74f;
+        const float maxHeight = plot.getHeight() * 0.56f;
+        const float scale =
+            juce::jmin(maxWidth / raw.getWidth(), maxHeight / raw.getHeight());
+
+        if (! (scale > 0.0f))
+            return;
+
+        const auto centre = raw.getCentre();
+        // JUCE's raw AffineTransform constructor is row-major:
+        // (mat00, mat01, mat02, mat10, mat11, mat12).
+        path.applyTransform(juce::AffineTransform(
+            scale, 0.0f, -centre.x * scale,
+            0.0f, scale, -centre.y * scale));
+        introGlyphBounds = path.getBounds();
+
+        // Flatten each glyph contour into a polyline; PathFlatteningIterator
+        // emits connected line segments, so a jump in the start point marks
+        // the next contour.
+        juce::PathFlatteningIterator it(path, juce::AffineTransform(), 0.2f);
+        std::vector<juce::Point<float>> current;
+        std::vector<IntroRawContour> rawContours;
+
+        const auto pushContour = [&]()
+        {
+            if (current.size() < 2)
+            {
+                current.clear();
+                return;
+            }
+
+            if (current.back().getDistanceFrom(current.front()) > 0.01f)
+                current.push_back(current.front());
+
+            IntroRawContour contour;
+            contour.points = std::move(current);
+            current.clear();
+            contour.cumulative.resize(contour.points.size(), 0.0f);
+
+            for (size_t i = 1; i < contour.points.size(); ++i)
+                contour.cumulative[i] =
+                    contour.cumulative[i - 1]
+                    + contour.points[i].getDistanceFrom(
+                        contour.points[i - 1]);
+
+            contour.length = contour.cumulative.back();
+
+            if (contour.length < 1.0f)
+                return;
+
+            rawContours.push_back(std::move(contour));
+        };
+
+        bool havePrevious = false;
+        float prevX = 0.0f;
+        float prevY = 0.0f;
+
+        while (it.next())
+        {
+            const bool startsNew =
+                ! havePrevious
+                || std::abs(it.x1 - prevX) > 0.01f
+                || std::abs(it.y1 - prevY) > 0.01f;
+
+            if (startsNew)
+            {
+                pushContour();
+                current.emplace_back(it.x1, it.y1);
+            }
+
+            current.emplace_back(it.x2, it.y2);
+            prevX = it.x2;
+            prevY = it.y2;
+            havePrevious = true;
+        }
+
+        pushContour();
+
+        if (rawContours.empty())
+        {
+            introGlyphBounds = {};
+            return;
+        }
+
+        constexpr float sampleSpacing = 1.25f;
+        int sampleTotal = 0;
+
+        for (const auto& rawContour : rawContours)
+        {
+            const int steps = juce::jmax(
+                2, (int) std::ceil(rawContour.length / sampleSpacing));
+
+            IntroContour contour;
+            contour.points.reserve((size_t) steps + 1);
+
+            for (int i = 0; i <= steps; ++i)
+            {
+                const float distance =
+                    rawContour.length * (float) i / (float) steps;
+                contour.points.push_back(
+                    introRawPointAt(rawContour, distance));
+            }
+
+            sampleTotal += (int) contour.points.size();
+            introContours.push_back(std::move(contour));
+        }
+
+        introSampleCount = sampleTotal;
+    }
+
+    // Until the first note (and only once per plug-in instance) the scope
+    // briefly opens the hollow plugin version outline from the centre, holds
+    // it and closes it back toward the centre. Runs once, never loops.
+    void paintVersionIntro(juce::Graphics& g, juce::Rectangle<float> plot)
+    {
+        if (hasSound || introDone)
+            return;
+
+        const double nowMs = juce::Time::getMillisecondCounterHiRes();
+
+        if (introStartMs <= 0.0)
+            introStartMs = nowMs;
+
+        const double elapsed = introSnapshotElapsedMs >= 0.0
+                                   ? introSnapshotElapsedMs
+                                   : nowMs - introStartMs;
+
+        constexpr double openMs = 650.0;
+        constexpr double holdMs = 1000.0;
+        constexpr double closeMs = 550.0;
+        constexpr double holdEndMs = openMs + holdMs;
+        constexpr double totalMs = holdEndMs + closeMs;
+
+        if (elapsed >= totalMs)
+        {
+            finishIntro();
+            return;
+        }
+
+        if (std::abs(introGlyphPlotWidth - plot.getWidth()) > 0.5f
+            || std::abs(introGlyphPlotHeight - plot.getHeight()) > 0.5f)
+            buildVersionGlyphPath(plot);
+
+        if (introContours.empty())
+            return;
+
+        const float centreX = plot.getCentreX();
+        const float centreY = plot.getCentreY();
+
+        // Vertical unfold envelope: the outline opens symmetrically upward
+        // and downward out of the horizontal centre line (ease-out), holds,
+        // then folds back onto the centre line. The horizontal width stays
+        // the full original glyph width the whole time.
+        float verticalScale = 1.0f;
+        float traceAlpha = 1.0f;
+
+        if (elapsed < openMs)
+        {
+            const float t = (float) juce::jlimit(0.0, 1.0, elapsed / openMs);
+            const float eased = 1.0f - std::pow(1.0f - t, 3.0f);
+            verticalScale = eased;
+            const float a = juce::jlimit(0.0f, 1.0f, t / 0.18f);
+            traceAlpha = a * a * (3.0f - 2.0f * a);
+        }
+        else if (elapsed > holdEndMs)
+        {
+            const float t = (float) juce::jlimit(
+                0.0, 1.0, (elapsed - holdEndMs) / closeMs);
+            const float eased = t * t * (3.0f - 2.0f * t);
+            verticalScale = 1.0f - eased;
+            const float fade =
+                juce::jlimit(0.0f, 1.0f, (t - 0.72f) / 0.28f);
+            traceAlpha = 1.0f - fade * fade * (3.0f - 2.0f * fade);
+        }
+
+        const bool film = klangtheme::filmBase;
+        const juce::Colour ink =
+            film ? klangtheme::film::whitePrimary() : accent;
+        const juce::Colour glow =
+            film ? klangtheme::film::inkGlow() : accent;
+
+        juce::Path outlinePath;
+
+        for (const auto& contour : introContours)
+        {
+            bool started = false;
+
+            for (const auto& target : contour.points)
+            {
+                const float x = centreX + target.x;
+                const float y = centreY + target.y * verticalScale;
+
+                if (! started)
+                {
+                    outlinePath.startNewSubPath(x, y);
+                    started = true;
+                }
+                else
+                {
+                    outlinePath.lineTo(x, y);
+                }
+            }
+        }
+
+        // Delicate oscilloscope trace: thin luminous line with a soft
+        // phosphor bloom, no filled glyphs and no heavy point markers.
+        if (traceAlpha > 0.0f && ! outlinePath.isEmpty())
+        {
+            juce::Graphics::ScopedSaveState traceState(g);
+            g.reduceClipRegion(plot.toNearestInt());
+
+            g.setColour(glow.withAlpha(0.05f * traceAlpha));
+            g.strokePath(outlinePath,
+                         juce::PathStrokeType(3.0f,
+                                              juce::PathStrokeType::curved,
+                                              juce::PathStrokeType::rounded));
+            g.setColour(glow.withAlpha(0.11f * traceAlpha));
+            g.strokePath(outlinePath,
+                         juce::PathStrokeType(1.5f,
+                                              juce::PathStrokeType::curved,
+                                              juce::PathStrokeType::rounded));
+            g.setColour(ink.withAlpha(0.88f * traceAlpha));
+            g.strokePath(outlinePath,
+                         juce::PathStrokeType(0.78f,
+                                              juce::PathStrokeType::curved,
+                                              juce::PathStrokeType::rounded));
+        }
+    }
+
+    void finishIntro()
+    {
+        introDone = true;
     }
 
     // Repaint pacing: driving the scope from a free-running 60 Hz timer
@@ -567,10 +837,10 @@ private:
 
         const int lfoIndex = processor.getScopeLfoIndex();
         const int recordedSource = processor.getScopeRecordedSource();
-        const bool welcomeFrames = !hasSound && !welcomeDone;
+        const bool introFrames = !hasSound && !introDone;
 
         if (repaintGate.update(processor.getScopeRevision(), mode, lfoIndex,
-                               recordedSource, welcomeFrames))
+                               recordedSource, introFrames))
             repaint();
     }
 
@@ -645,13 +915,16 @@ private:
     ScopeRepaintGate repaintGate;
     bool framed = false;
     bool hasSound = false;
-    bool welcomeDone = false;
-    bool welcomeActive = false;
-    double welcomeStartMs = 0.0;
+    bool introDone = false;
+    double introStartMs = 0.0;
+    double introSnapshotElapsedMs = -1.0;
     juce::uint32 lastNoteOnCount = 0;
-    juce::String welcomeWord;
-    juce::Path welcomeGlyphPath;
-    float welcomeGlyphHeight = -1.0f;
+    juce::String introVersionText;
+    std::vector<IntroContour> introContours;
+    int introSampleCount = 0;
+    juce::Rectangle<float> introGlyphBounds;
+    float introGlyphPlotWidth = -1.0f;
+    float introGlyphPlotHeight = -1.0f;
     int lastPathSwitchMode = -1;
     std::array<float, 32768> scopeData{};
 };

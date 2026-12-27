@@ -68,6 +68,13 @@ public:
 
     std::function<void()> onShowPopup;
 
+    // Film theme: the hover arrows around the preset name step the preset
+    // (left/right of the text); clicking the text opens the preset browser.
+    std::function<void(int)> onFilmStep;
+
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
+
     // Optional keyboard stepping for the closed combo: Up/Left call -1,
     // Down/Right call +1. When unset, the shared implementation steps through
     // the enabled combo items (wrapping around) and sends a change
@@ -105,14 +112,106 @@ public:
     // in mouseDown/mouseUp; since our overlay is a normal child component,
     // that flag was never cleared reliably and the second click closed the
     // menu again. Swallow the base mouseDown so it cannot schedule its popup.
+    bool filmPresetTitle() const
+    {
+        return klangtheme::filmBase
+               && (bool) getProperties().getWithDefault("filmPreset", false);
+    }
+
+    bool filmValueDropdown() const
+    {
+        return klangtheme::filmBase && ! filmPresetTitle();
+    }
+
+    // Same fitted text span as drawComboBox's value branch (fallback for a
+    // preset combo used as a plain value dropdown).
+    virtual void filmValueTextRange(float& textX, float& textEnd) const
+    {
+        const bool semiBold = (bool) getProperties().getWithDefault(
+            "filmValueSemiBold", false);
+        const auto font = klangfont::filmLabelFont(
+            klangtheme::film::typography::minTextScale, semiBold,
+            klangtheme::film::typography::trackingValue);
+        const float leftInset = (float) (int) getProperties().getWithDefault(
+            "filmTextLeftInset", 0);
+        auto text = getText();
+
+        if ((bool) getProperties().getWithDefault(
+                "filmValueUpperCase", false))
+            text = text.toUpperCase();
+
+        const auto glyphs = klangtheme::film::dropdown::layoutValueText(
+            font, text, getLocalBounds().toFloat(), leftInset);
+        const auto ink = glyphs.getBoundingBox(0, glyphs.getNumGlyphs(), true);
+        textX = ink.getX();
+        textEnd = ink.getRight();
+    }
+
     void mouseDown(const juce::MouseEvent& e) override
     {
+        if (filmPresetTitle() && onFilmStep != nullptr)
+        {
+            const auto font = klangfont::filmLabelFont(
+                klangtheme::film::typography::presetScale, true, 0.02f);
+            const auto inkW = juce::GlyphArrangement::getStringWidth(
+                font, getText().toUpperCase());
+            const float textX =
+                (float) klangtheme::film::listLayout::presetTextInset;
+            const float x = (float) e.x;
+
+            if (x < textX - 2.0f)
+            {
+                filmStepPending = -1;
+                return;
+            }
+
+            if (x > textX + inkW + 2.0f)
+            {
+                filmStepPending = 1;
+                return;
+            }
+        }
+        else if (filmValueDropdown() && getNumItems() > 1)
+        {
+            const float x = (float) e.x;
+            float textX = 0.0f, textEnd = 0.0f;
+            filmValueTextRange(textX, textEnd);
+            const int direction =
+                klangtheme::film::arrow::hitDirection(textX, textEnd, x);
+
+            if (direction != 0)
+            {
+                filmStepPending = direction;
+                return;
+            }
+
+            if (getNumItems() <= 2)
+            {
+                filmStepPending = 2;
+                return;
+            }
+        }
+
         if (onShowPopup == nullptr)
             juce::ComboBox::mouseDown(e);
     }
 
     void mouseUp(const juce::MouseEvent& e) override
     {
+        if (filmStepPending != 0)
+        {
+            const int delta = filmStepPending == 2 ? 1 : filmStepPending;
+            filmStepPending = 0;
+
+            if (onFilmStep != nullptr)
+                onFilmStep(delta);
+            else
+                stepSelection(delta);
+
+            repaint();
+            return;
+        }
+
         if (onShowPopup != nullptr)
         {
             onShowPopup();
@@ -123,7 +222,14 @@ public:
     }
 
 private:
+    int filmStepPending = 0;
+
     bool stepSelectionByKey (int delta)
+    {
+        return stepSelection (delta);
+    }
+
+    bool stepSelection (int delta)
     {
         if (onStepByKey != nullptr)
         {
@@ -162,6 +268,11 @@ private:
 // V05 section title font: bold with the theme's section-title tracking.
 inline juce::Font klangSectionTitleFont()
 {
+    if (klangtheme::filmBase)
+        return klangfont::filmLabelFont(
+            klangtheme::film::typography::panelTitleScale, true,
+            klangtheme::film::typography::trackingTitle);
+
     return juce::Font(klangfont::options(designtokens::typography::heading,
                                         juce::Font::bold)
                           .withKerningFactor(
@@ -200,9 +311,62 @@ public:
         repaint();
     }
 
+    // Film: hero sections (OSC, FILTER, envelopes) are matte crimson, all
+    // other sections matte anthracite.
+    void setFilmHeroSection(bool shouldBeHero)
+    {
+        filmHeroSection = shouldBeHero;
+        repaint();
+    }
+
+    // Film header helper frames (master FX chain) stay on the page background.
+    void setFilmTransparent(bool shouldBeTransparent)
+    {
+        filmTransparent = shouldBeTransparent;
+        repaint();
+    }
+
+    // Film FILTER: the filter-type dropdown replaces the static title.
+    void setFilmHideTitle(bool shouldHide)
+    {
+        filmHideTitle = shouldHide;
+        repaint();
+    }
+
     void paint(juce::Graphics& g) override
     {
 if (editorUsesNewTheme()) {
+        if (klangtheme::filmBase)
+        {
+            if (filmTransparent)
+                return;
+
+            // Film: flat matte panel, no rounding or outer border.
+            const auto rf = getLocalBounds().toFloat();
+            g.setColour(klangtheme::filmPanelFill(filmHeroSection));
+            g.fillRect(rf);
+
+            if (title.isEmpty() || filmHideTitle)
+                return;
+
+            const auto titleFont = klangSectionTitleFont();
+            g.setFont(titleFont);
+            g.setColour(klangtheme::film::whitePrimary());
+
+            // Film: 16 px SemiBold title in a 20 px header, 16 px content inset
+            // (prototype panel padding, native canvas).
+            // Static section titles are not underlined (only title/value
+            // dropdowns are).
+            constexpr int titleInset = 16;
+            constexpr int titleTop = 16; // prototype: 20 px header at y=16..36
+            constexpr int titleBoxHeight = 20;
+
+            g.drawText(title, titleInset, titleTop,
+                       getWidth() - titleInset * 2, titleBoxHeight,
+                       juce::Justification::centredLeft, false);
+            return;
+        }
+
         // V05 card: filled rounded panel with a hairline outline.
         const auto rf = getLocalBounds().toFloat();
         g.setColour(primarySection ? klangtheme::sectionHighlight::primaryPanel()
@@ -282,6 +446,9 @@ private:
     juce::String title;
     int titleLineRightInset = 0;
     bool primarySection = false;
+    bool filmHeroSection = false;
+    bool filmTransparent = false;
+    bool filmHideTitle = false;
 };
 
 class MacroSixKnob : public juce::Component
@@ -306,6 +473,7 @@ public:
         valueLabel.setJustificationType(juce::Justification::centred);
         valueLabel.setColour(juce::Label::textColourId, text);
         valueLabel.setFont(juce::Font(klangfont::options(designtokens::typography::value)));
+        valueLabel.getProperties().set("filmNumeral", true);
         valueLabel.setInterceptsMouseClicks(false, false);
         addAndMakeVisible(valueLabel);
 
@@ -547,6 +715,8 @@ public:
         centreValueLabel.setFont(juce::Font(
             klangfont::options(designtokens::typography::valueCompact,
                               juce::Font::bold)));
+        centreValueLabel.getProperties().set("filmNumeral", true);
+        centreValueLabel.getProperties().set("filmCentreNumeral", true);
         centreValueLabel.setColour(juce::Label::textColourId, text);
         centreValueLabel.setInterceptsMouseClicks(false, false);
         centreValueLabel.setBorderSize(juce::BorderSize<int>(0));
@@ -647,12 +817,25 @@ public:
                 onUserValueChange(previousValue, newValue);
         };
 
-        // Voices and Unison keep their current value visible inside the knob.
-        // Coarse and Fine do the same, but only while they are away from 0.
-        centreValueWhenNonZero = paramID == "tuning" || paramID == "fineTuning"
+        // Centre readouts only show special (non-neutral) values: VOICES and
+        // UNISON hide their neutral 1, COARSE/FINE/BEND hide 0. The pointer
+        // marker still dims at the neutral position in the look-and-feel.
+        centreValueWhenNonZero = paramID == "voiceCount"
+                                 || paramID == "unison"
+                                 || paramID == "tuning"
+                                 || paramID == "fineTuning"
                                  || paramID == "bendRange";
-        setCentreValueVisible(paramID == "voiceCount" || paramID == "unison"
-                              || centreValueWhenNonZero);
+        centreNeutralValue =
+            (paramID == "voiceCount" || paramID == "unison")
+                ? (double) slider.getMinimum()
+                : 0.0;
+        setCentreValueVisible(centreValueWhenNonZero);
+
+        // VOICES defaults to 12; anchor that default at top centre so the
+        // marker/arc sits at 12 o'clock exactly (range is 1..24).
+        if (paramID == "voiceCount")
+            slider.getProperties().set("klangRotaryAnchorValue", 12.0);
+
         slider.onRightMouse = [this](bool down)
         {
             rightShowing = down;
@@ -665,13 +848,10 @@ public:
         setLabelBelow(style == MacroSixKnobStyle::Vertical
                       || style == MacroSixKnobStyle::Rotary);
 
-        // Horizontal knobs are horizontal sliders (left/right arrow); rotary
-        // and vertical knobs/faders drag up/down (up/down arrow). The inner
-        // slider maps its own cursor by style through the look-and-feel.
-        interaction::declare(*this,
-                             style == MacroSixKnobStyle::Horizontal
-                                 ? interaction::Cursor::LeftRight
-                                 : interaction::Cursor::UpDown,
+        // Sliders, rotary knobs and vertical faders keep the standard system
+        // arrow cursor; only clickable controls use the pointing hand. The
+        // inner slider maps its cursor by style through the look-and-feel.
+        interaction::declare(*this, interaction::Cursor::Arrow,
                              interaction::Hover::Drag);
     }
 
@@ -692,6 +872,22 @@ public:
     const juce::String& getParameterId() const noexcept
     {
         return knobParameterId;
+    }
+
+    // Hover arrow-key operation (see MacroSixContent / MacroSixEditor): the
+    // knob and its inner slider delegate to MacroSixSlider's fine step.
+    bool canStepWithArrowKeys() const
+    {
+        return isEnabled() && slider.isEnabled() && slider.isVisible()
+               && slider.getMaximum() > slider.getMinimum();
+    }
+
+    bool arrowStepByKey(int delta)
+    {
+        if (! canStepWithArrowKeys())
+            return false;
+
+        return slider.arrowStep(delta);
     }
 
     void setTextBoxWidth(int width)
@@ -778,6 +974,14 @@ public:
         slider.repaint();
     }
 
+    // Film-only diameter override (e.g. AMP small 36 px / Volume 48 px)
+    // while the other themes keep the shared diameter above.
+    void setFilmStandardRotaryDiameter(float diameter)
+    {
+        slider.getProperties().set("klangFilmStandardRotaryDiameter", diameter);
+        slider.repaint();
+    }
+
     // Removes the rotary cell insets so the circle can use the full control
     // bounds (header ER mix knob in the V05 look).
     void setCompactRotary(bool shouldUse)
@@ -840,6 +1044,14 @@ public:
         updateLabelText();
     }
 
+    // Film header sliders sit on the dark page ground and need a light track
+    // plus the single 0-dB marker (prototype title bar master volume).
+    void setFilmOnDark(bool shouldUse)
+    {
+        slider.getProperties().set("filmOnDark", shouldUse);
+        slider.getProperties().set("filmHeaderSlider", shouldUse);
+    }
+
     // Subtle grey fill for the knob body (a per-control highlight, not a
     // theme role). Drawn by SquareLookAndFeel::drawRotarySlider.
     void setHighlighted(bool shouldHighlight)
@@ -882,6 +1094,29 @@ public:
         slider.getProperties().set("polyCentreValue", shouldShow);
         centreValueLabel.setVisible(shouldShow);
         updateCentreValue();
+        resized();
+    }
+
+    // Centre-readout knobs hide their value at the neutral position: VOICES/
+    // UNISON at their minimum (1), COARSE/FINE/BEND at 0.
+    void setCentreValueWhenNonZero(bool shouldUse)
+    {
+        centreValueWhenNonZero = shouldUse;
+        updateCentreValue();
+    }
+
+    // Film Voices row: PAN SPREAD uses a two-line caption (prototype). The
+    // label area grows to two 16 px lines and the text is top-centred so
+    // single-line neighbours keep the same baseline.
+    void setTwoLineCaption(bool shouldUse)
+    {
+        twoLineCaption = shouldUse;
+        label.setJustificationType((shouldUse && klangtheme::filmBase)
+                                       ? juce::Justification::centredTop
+                                       : juce::Justification::centred);
+        // Two-line film caption extends below the knob bounds (the knob
+        // body keeps the single-line position, the label moves down).
+        setPaintingIsUnclipped(shouldUse && klangtheme::filmBase);
         resized();
     }
 
@@ -929,19 +1164,54 @@ public:
 
         if (showLabel)
         {
+            const int singleLabelHeight =
+                (style == MacroSixKnobStyle::Vertical && editorUsesNewTheme()
+                     ? designtokens::knobLabelHeightV05
+                     : designtokens::knobLabelHeight);
             const int labelHeight =
-                style == MacroSixKnobStyle::Vertical && editorUsesNewTheme()
-                    ? designtokens::knobLabelHeightV05
-                    : designtokens::knobLabelHeight;
-            labelArea = labelBelow ? r.removeFromBottom(labelHeight)
-                                   : r.removeFromTop(labelHeight);
+                (twoLineCaption && klangtheme::filmBase)
+                    ? 32
+                    : singleLabelHeight;
+
+            if (twoLineCaption && klangtheme::filmBase && labelBelow)
+            {
+                // Keep the slider area (body size/centre) as with a
+                // single-line caption; the two-line label starts below
+                // the body and extends past the component bottom. First line
+                // aligns with the single-line captions of the neighbouring
+                // knobs (top line sits 4 px higher than the old +2 offset).
+                labelArea = { r.getX(), r.getBottom() - singleLabelHeight - 10,
+                              r.getWidth(), labelHeight };
+                r = r.withBottom(r.getBottom() - singleLabelHeight);
+            }
+            else
+            {
+                labelArea = labelBelow ? r.removeFromBottom(labelHeight)
+                                       : r.removeFromTop(labelHeight);
+            }
         }
 
         if (fullWidthTrack && style == MacroSixKnobStyle::Horizontal && showLabel)
             labelArea = labelArea.reduced(0, 0);
 
         if (valueBelow)
-            valueArea = r.removeFromBottom(designtokens::knobValueHeight);
+        {
+            if (compactRotary && editorUsesNewTheme()
+                && klangtheme::filmBase)
+            {
+                // Compact header knob: the value sits centred below the
+                // bounds (painted unclipped into the header gap); the
+                // slider keeps its full row height.
+                valueArea = { r.getX(), r.getBottom() + 2, r.getWidth(),
+                              designtokens::knobValueHeight };
+                setPaintingIsUnclipped(true);
+            }
+            else
+            {
+                valueArea = r.removeFromBottom(
+                    designtokens::knobValueHeight);
+            }
+        }
 
         if (style == MacroSixKnobStyle::Vertical)
         {
@@ -992,11 +1262,18 @@ public:
             const int horizontalInset = fullWidthTrack
                                             ? 0
                                             : designtokens::knobHorizontalInsetX;
-            r.reduce(horizontalInset, designtokens::knobHorizontalInsetY);
+            // Film macro rows are compact (19 px slider area); shrink the
+            // vertical inset so the 16 px thumb keeps its prototype height.
+            const int verticalInset =
+                (klangtheme::filmBase && r.getHeight() < 30)
+                    ? 1
+                    : designtokens::knobHorizontalInsetY;
+            r.reduce(horizontalInset, verticalInset);
             slider.setBounds(r.removeFromTop(designtokens::knobHorizontalSliderHeight));
         }
 
-        if (centreValueVisible)
+        if (centreValueVisible
+            || (twoLineCaption && klangtheme::filmBase))
         {
             auto valueBounds = slider.getBounds().withSizeKeepingCentre(
                 designtokens::knobCentreValueWidth,
@@ -1016,11 +1293,23 @@ private:
             return;
 
         const double value = slider.getValue();
+        const bool atNeutral =
+            std::abs(value - centreNeutralValue)
+            <= 1.0e-9 * juce::jmax(1.0, std::abs(centreNeutralValue));
         centreValueLabel.setVisible(centreValueVisible
                                     && (! centreValueWhenNonZero
-                                        || std::abs(value) > 1.0e-9));
-        centreValueLabel.setText(slider.getTextFromValue(value),
-                                 juce::dontSendNotification);
+                                        || ! atNeutral));
+        const auto text = slider.getTextFromValue(value);
+        centreValueLabel.setText(text, juce::dontSendNotification);
+
+        // Film centre readout (prototype): Chakra Petch SemiBold 16 px, or
+        // 12.5 px for three-character values such as "-12".
+        if (klangtheme::filmBase)
+            centreValueLabel.setFont(klangfont::filmNumeralFont(
+                text.length() >= 3
+                    ? klangtheme::film::typography::valueCentreCompactScale
+                    : klangtheme::film::typography::valueCentreScale,
+                false));
     }
 
     void updateLabelText()
@@ -1028,30 +1317,84 @@ private:
         const auto valueText = slider.getTextFromValue(slider.getValue());
         const bool shiftDown =
             juce::ModifierKeys::getCurrentModifiers().isShiftDown();
+
+        // Film two-line caption (PAN SPREAD): while adjusting, the value
+        // shows in the knob centre (centre readout) and the caption is
+        // fully hidden instead of partially replaced/clipped.
+        if (twoLineCaption && klangtheme::filmBase)
+        {
+            const bool showDragValue = dragging || rightShowing;
+
+            centreValueLabel.setVisible(showDragValue);
+
+            if (showDragValue)
+            {
+                centreValueLabel.setFont(klangfont::filmNumeralFont(
+                    valueText.length() >= 3
+                        ? klangtheme::film::typography::valueCentreCompactScale
+                        : klangtheme::film::typography::valueCentreScale,
+                    false));
+                centreValueLabel.setText(valueText,
+                                         juce::dontSendNotification);
+            }
+
+            label.setText(showDragValue ? juce::String() : titleText,
+                          juce::dontSendNotification);
+
+            if (onDragText != nullptr)
+                onDragText(showDragValue ? valueText : juce::String());
+
+            return;
+        }
         const bool showValue =
             valueInLabel && !centreValueVisible
             && ((dragging && (valuesEnabled || shiftDown || forceDragValue))
                 || rightShowing);
 
         if (valueBelow)
-            valueLabel.setText((dragging && (valuesEnabled || shiftDown))
-                                   || rightShowing
-                               ? valueText
-                               : juce::String(),
-                               juce::dontSendNotification);
+        {
+            // Film header controls (ER mix compact knob, master slider)
+            // always show their value while adjusting, centred below.
+            const bool filmHeaderValue =
+                klangtheme::filmBase
+                && (compactRotary
+                    || (bool) getProperties().getWithDefault(
+                           "filmHeaderValue", false));
+            const bool showHeaderValue =
+                (dragging && (valuesEnabled || shiftDown || filmHeaderValue))
+                || rightShowing;
+
+            if (compactRotary && klangtheme::filmBase)
+            {
+                // The compact title-bar knob is only 24 px wide; its value
+                // readout is placed by the editor in a dedicated label
+                // directly below the knob (centered, full width).
+                valueLabel.setText({}, juce::dontSendNotification);
+
+                if (onDragText != nullptr)
+                    onDragText(showHeaderValue ? valueText : juce::String());
+            }
+            else
+            {
+                valueLabel.setText(showHeaderValue ? valueText : juce::String(),
+                                   juce::dontSendNotification);
+            }
+        }
 
         if (showValue)
         {
             label.setText(valueText, juce::dontSendNotification);
 
-            if (onDragText != nullptr)
+            if (onDragText != nullptr
+                && ! (compactRotary && klangtheme::filmBase))
                 onDragText(valueText);
         }
         else
         {
             label.setText(titleText, juce::dontSendNotification);
 
-            if (onDragText != nullptr)
+            if (onDragText != nullptr
+                && ! (compactRotary && klangtheme::filmBase))
                 onDragText({});
         }
     }
@@ -1065,6 +1408,7 @@ private:
     juce::String knobParameterId;
     bool labelBelow = false;
     bool compactRotary = false;
+    bool twoLineCaption = false;
     bool valueInLabel = false;
     bool forceDragValue = false;
     bool valueBelow = false;
@@ -1076,6 +1420,7 @@ private:
     bool centreValueVisible = false;
     bool centreValueDimmed = false;
     bool centreValueWhenNonZero = false;
+    double centreNeutralValue = 0.0;
     double lastSliderValue = 0.0;
     RotaryAlign rotaryAlign = RotaryAlign::Centre;
     juce::Justification captionJustification = juce::Justification::centred;
@@ -1214,14 +1559,167 @@ public:
             });
     }
 
+    // Film theme: every dropdown draws the same flanking hover triangles
+    // (see drawComboBox in KlangLookAndFeel) and steps on click. Title and
+    // value hit geometry is computed here with the same font/layout helpers
+    // as the LookAndFeel paint code.
+    void mouseEnter(const juce::MouseEvent&) override { repaint(); }
+    void mouseExit(const juce::MouseEvent&) override { repaint(); }
+
+    bool filmTitleDropdown() const
+    {
+        return klangtheme::filmBase
+               && (bool) getProperties().getWithDefault("filmTitleDropdown",
+                                                        false);
+    }
+
+    bool filmTitleValue() const
+    {
+        return klangtheme::filmBase
+               && (bool) getProperties().getWithDefault("filmTitleValue",
+                                                        false);
+    }
+
+    bool filmValueDropdown() const
+    {
+        return klangtheme::filmBase && ! filmTitleDropdown()
+               && ! filmTitleValue()
+               && ! (bool) getProperties().getWithDefault("filmPreset", false);
+    }
+
+    // Closed Film model title: short Braids codes are prefixed with
+    // "Model: " (painted uppercase); the open list shows the bare names.
+    juce::String filmDisplayText() const
+    {
+        const auto text = getText();
+
+        if (! filmTitleValue())
+            return text;
+
+        return klangtheme::film::modelField::title(
+            text,
+            (bool) getProperties().getWithDefault("filmModelPrefix", false));
+    }
+
+    // Computes the film title-row text geometry in local coordinates:
+    // filmTitleDropdown = left-aligned at x = 16, filmTitleValue =
+    // right-aligned ending 16 px from the right edge.
+    void filmTextRange(float& textX, float& textEnd) const
+    {
+        const auto font = klangfont::filmLabelFont(
+            klangtheme::film::typography::panelTitleScale, true,
+            klangtheme::film::typography::trackingTitle);
+        const float textW = juce::GlyphArrangement::getStringWidth(
+            font, filmDisplayText().toUpperCase());
+
+        if ((bool) getProperties().getWithDefault("filmTitleValue", false))
+        {
+            textEnd = (float) getWidth()
+                      - (float) klangtheme::film::listLayout::titleTextInset;
+            textX = textEnd - textW;
+        }
+        else
+        {
+            textX = (float) klangtheme::film::listLayout::titleTextInset;
+            textEnd = textX + textW;
+        }
+    }
+
+    // Same fitted text span as drawComboBox's value branch, so hit zones
+    // match the drawn text (including narrow mod-matrix cells).
+    void filmValueTextRange(float& textX, float& textEnd) const
+    {
+        const bool semiBold = (bool) getProperties().getWithDefault(
+            "filmValueSemiBold", false);
+        const auto font = klangfont::filmLabelFont(
+            klangtheme::film::typography::minTextScale, semiBold,
+            klangtheme::film::typography::trackingValue);
+        const float leftInset = (float) (int) getProperties().getWithDefault(
+            "filmTextLeftInset", 0);
+        auto text = getText();
+
+        if ((bool) getProperties().getWithDefault(
+                "filmValueUpperCase", false))
+            text = text.toUpperCase();
+
+        const bool rightAlign = (bool) getProperties().getWithDefault(
+            "filmValueRightAlign", false);
+        const auto glyphs = klangtheme::film::dropdown::layoutValueText(
+            font, text, getLocalBounds().toFloat(), leftInset, rightAlign);
+        const auto ink = glyphs.getBoundingBox(0, glyphs.getNumGlyphs(), true);
+        textX = ink.getX();
+        textEnd = ink.getRight();
+    }
+
+    bool filmTitleControl() const
+    {
+        return filmTitleDropdown() || filmTitleValue();
+    }
+
     void mouseDown(const juce::MouseEvent& e) override
     {
+        if (klangtheme::filmBase)
+        {
+            const float x = (float) e.x;
+
+            if (filmTitleControl())
+            {
+                float textX = 0.0f, textEnd = 0.0f;
+                filmTextRange(textX, textEnd);
+                const int direction =
+                    klangtheme::film::arrow::hitDirection(textX, textEnd, x);
+
+                if (direction != 0)
+                {
+                    filmStepPending = direction;
+                    return;
+                }
+
+                // Prototype title dropdown: up to two entries toggle
+                // directly; three or more open the list. Title values
+                // (model) always open their list on text click.
+                if (filmTitleDropdown() && getNumItems() <= 2)
+                {
+                    filmStepPending = 2; // cycle marker
+                    return;
+                }
+            }
+            else if (filmValueDropdown() && getNumItems() > 1)
+            {
+                float textX = 0.0f, textEnd = 0.0f;
+                filmValueTextRange(textX, textEnd);
+                const int direction =
+                    klangtheme::film::arrow::hitDirection(textX, textEnd, x);
+
+                if (direction != 0)
+                {
+                    filmStepPending = direction;
+                    return;
+                }
+
+                if (getNumItems() <= 2)
+                {
+                    filmStepPending = 2; // toggle marker
+                    return;
+                }
+            }
+        }
+
         if (onShowPopup == nullptr && ! hasGlobalHook())
             juce::ComboBox::mouseDown(e);
     }
 
     void mouseUp(const juce::MouseEvent& e) override
     {
+        if (filmStepPending != 0)
+        {
+            const int pending = filmStepPending;
+            filmStepPending = 0;
+            stepItemByKey(pending == 2 ? 1 : pending);
+            repaint();
+            return;
+        }
+
         if (onShowPopup != nullptr)
         {
             onShowPopup();
@@ -1236,6 +1734,8 @@ public:
 
         juce::ComboBox::mouseUp(e);
     }
+
+    int filmStepPending = 0;
 
     void setModelItemFactory(ModelItemFactory factory)
     {
@@ -1381,6 +1881,26 @@ public:
         : state(stateIn), paramId(paramID)
     {
         box.parameterId = paramID;
+
+        // Film: value texts of the filter subtype dropdowns and the three
+        // envelope mode dropdowns always read uppercase.
+        if (paramID == "filterSubtype" || paramID == "ladderSubtype"
+            || paramID == "obxd2Subtype" || paramID == "obxd4Subtype"
+            || paramID == "diodeSubtype" || paramID == "xpanderSubtype"
+            || paramID == "cascadeLpSubtype" || paramID == "cascadeSubtype"
+            || paramID == "envMode" || paramID == "auxEnvMode"
+            || paramID == "ampEnvMode")
+            box.getProperties().set("filmValueUpperCase", true);
+
+        // Film: env-mode rows are right-aligned; the section builder adds
+        // right arrow room so the value ends flush with the content edge.
+        // The value text is SemiBold while the left label uses Regular.
+        if (paramID == "envMode" || paramID == "auxEnvMode"
+            || paramID == "ampEnvMode")
+        {
+            getProperties().set("filmValueRightAlign", true);
+            box.getProperties().set("filmValueSemiBold", true);
+        }
         label.setText(labelText.toUpperCase(), juce::dontSendNotification);
         label.setJustificationType(juce::Justification::centredLeft);
         styleCaptionLabel(label);
@@ -1391,6 +1911,15 @@ public:
         box.setColour(juce::ComboBox::outlineColourId, outline);
         box.setColour(juce::ComboBox::arrowColourId, accent);
         box.setLookAndFeel(&editorLookAndFeel());
+
+        // Film title-row dropdowns: filter type sits in the section header
+        // (filmTitleDropdown), the oscillator model on the right of the OSC
+        // header (filmTitleValue). Both are drawn by the LookAndFeel.
+        if (paramID == "filterType")
+            box.getProperties().set("filmTitleDropdown", true);
+        else if (paramID == "shape" || paramID == "lfoShape"
+                 || paramID == "lfo2Shape" || paramID == "lfo3Shape")
+            box.getProperties().set("filmTitleValue", true);
 
         if (auto* choice =
                 dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramID)))
@@ -1407,10 +1936,14 @@ public:
             button->setColour(juce::TextButton::textColourOnId, background);
             button->setLookAndFeel(&editorLookAndFeel());
             button->setVisible(false);
+            button->getProperties().set("filmHeaderButton", true);
             interaction::declare(*button, interaction::Cursor::Hand,
                                  interaction::Hover::None);
             addChildComponent(*button);
         }
+
+        prevButton.getProperties().set("filmArrow", -1);
+        nextButton.getProperties().set("filmArrow", 1);
 
         prevButton.onClick = [this]
         {
@@ -1423,6 +1956,8 @@ public:
             if (stepCallback != nullptr)
                 stepCallback (1);
         };
+
+        addMouseListener(this, true);
 
         addAndMakeVisible(box);
         attachment =
@@ -1516,6 +2051,98 @@ public:
 
     void resized() override
     {
+        // Film title-row dropdowns fill their header bounds; the caption and
+        // the square step buttons are replaced by hover triangles drawn by
+        // the LookAndFeel (prototype layout).
+        const bool filmTitle =
+            klangtheme::filmBase
+            && ((bool) box.getProperties().getWithDefault(
+                    "filmTitleDropdown", false)
+                || (bool) box.getProperties().getWithDefault(
+                       "filmTitleValue", false));
+
+        if (filmTitle)
+        {
+            label.setVisible(false);
+            prevButton.setVisible(false);
+            nextButton.setVisible(false);
+            box.setBounds(getLocalBounds());
+            return;
+        }
+
+        // Film env-mode rows: label on the left, dropdown on the right on the
+        // same 28 px line (like the early-reflections dropdown), with the
+        // measured label width so nothing overlaps.
+        if (klangtheme::filmBase && showLabel
+            && (paramId == "envMode" || paramId == "auxEnvMode"
+                || paramId == "ampEnvMode"))
+        {
+            prevButton.setVisible(false);
+            nextButton.setVisible(false);
+
+            const auto filmFont = klangfont::filmLabelFont(
+                klangtheme::film::typography::labelScale, false,
+                klangtheme::film::typography::trackingLabel);
+            label.setFont(filmFont);
+            label.setBorderSize(juce::BorderSize<int>(0));
+            label.setJustificationType(juce::Justification::centredLeft);
+
+            const int bleed = (int) getProperties().getWithDefault(
+                "filmLeftBleed", 0);
+            const auto r = getLocalBounds();
+            const int contentX = r.getX() + bleed;
+            const int labelW = juce::roundToInt(
+                juce::GlyphArrangement::getStringWidth(
+                    filmFont, label.getText().toUpperCase()));
+            constexpr int labelGap = 10;
+            const int boxX = contentX + labelW + labelGap;
+
+            label.setBounds(contentX, r.getY(), labelW, r.getHeight());
+            box.getProperties().set("filmTextLeftInset", 14);
+            box.getProperties().set("filmValueRightAlign", true);
+            box.setBounds(boxX, r.getY(),
+                          juce::jmax(1, r.getRight() - boxX), r.getHeight());
+            return;
+        }
+
+        if (klangtheme::filmBase)
+        {
+            // Film value/panel dropdowns: the combo spans the full row
+            // including the left arrow room (the section builder widens the
+            // component left by that amount, see filmLeftBleed). Caption and
+            // value text stay flush with the section content edge; hover
+            // triangles flank the text and are hit-tested inside the combo.
+            prevButton.setVisible(false);
+            nextButton.setVisible(false);
+            label.setVisible(showLabel);
+            label.setBorderSize(juce::BorderSize<int>(0));
+
+            const int bleed = (int) getProperties().getWithDefault(
+                "filmLeftBleed", 0);
+            auto r = getLocalBounds();
+
+            if (showLabel)
+            {
+                const int labelH =
+                    compact ? designtokens::choiceLabelHeightCompact
+                            : designtokens::choiceLabelHeight;
+                label.setBounds(r.getX() + bleed, r.getY(),
+                                r.getWidth() - bleed, labelH);
+                r.removeFromTop(labelH);
+            }
+
+            const int boxH =
+                compact ? designtokens::choiceBoxHeightCompact
+                        : designtokens::choiceBoxHeight;
+            box.getProperties().set("filmTextLeftInset", bleed);
+            box.setBounds(r.getX(), r.getY(), r.getWidth(), boxH);
+
+            return;
+        }
+
+        label.setVisible(showLabel);
+        updateStepButtonVisibility();
+
         auto r = getLocalBounds();
 
         if (showLabel)
@@ -1569,6 +2196,58 @@ public:
             box.onShowPopup = nullptr;
     }
 
+    // Film panel dropdowns draw their hover triangles inside the combo itself;
+    // the external step buttons belong to the other looks only.
+    void updateStepButtonVisibility()
+    {
+        if (klangtheme::filmBase)
+        {
+            prevButton.setVisible(false);
+            nextButton.setVisible(false);
+            return;
+        }
+
+        const bool show = stepCallback != nullptr;
+        prevButton.setVisible(show);
+        nextButton.setVisible(show);
+    }
+
+    void mouseEnter(const juce::MouseEvent&) override
+    {
+        if (klangtheme::filmBase)
+            return;
+
+        hovered = true;
+        updateStepButtonVisibility();
+    }
+
+    void mouseMove(const juce::MouseEvent&) override
+    {
+        if (klangtheme::filmBase)
+            return;
+
+        updateStepButtonVisibility();
+    }
+
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        if (klangtheme::filmBase)
+            return;
+
+        // Re-check after the event settles: exit events also fire when
+        // moving between children, and a stuck hover flag must not keep
+        // the arrows visible after the pointer has left.
+        juce::Component::SafePointer<MacroSixChoice> safeThis(this);
+        juce::Timer::callAfterDelay(1, [safeThis]
+        {
+            if (safeThis != nullptr)
+            {
+                safeThis->hovered = false;
+                safeThis->updateStepButtonVisibility();
+            }
+        });
+    }
+
     void setStepCallback(std::function<void(int)> callback)
     {
         stepCallback = std::move(callback);
@@ -1582,9 +2261,7 @@ public:
         else
             box.onStepByKey = nullptr;
 
-        const bool show = stepCallback != nullptr;
-        prevButton.setVisible(show);
-        nextButton.setVisible(show);
+        updateStepButtonVisibility();
         resized();
     }
 
@@ -1599,6 +2276,24 @@ public:
     {
         box.onSelectEdgeByKey = std::move(callback);
     }
+
+    // Hover arrow-key operation: the whole choice (caption and bleed area
+    // included) steps the inner dropdown through its existing key handler,
+    // so sorted/display orders and popup rules stay identical.
+    bool canStepWithArrowKeys() const
+    {
+        return isEnabled() && box.isEnabled() && box.isVisible()
+               && box.getNumItems() > 0;
+    }
+
+    bool arrowStepByKey(const juce::KeyPress& key)
+    {
+        if (! canStepWithArrowKeys())
+            return false;
+
+        return box.keyPressed(key);
+    }
+
     juce::Component& comboBox() { return box; }
     juce::Component& previousStepButton() { return prevButton; }
     juce::Component& nextStepButton() { return nextButton; }
@@ -1633,6 +2328,7 @@ private:
     std::function<void()> onShowPopup;
     bool compact = false;
     bool showLabel = true;
+    bool hovered = false;
 };
 
 class MacroSixToggle : public juce::Component
@@ -1685,6 +2381,15 @@ public:
                            : switchArea;
     }
 
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        if (hovered)
+        {
+            hovered = false;
+            repaint();
+        }
+    }
+
     // Hides the caption and lets the switch use the whole component.
     void setLabelVisible(bool shouldBeVisible)
     {
@@ -1699,6 +2404,87 @@ public:
             return;
 
         auto bounds = switchBounds;
+
+if (editorUsesNewTheme() && klangtheme::filmBase) {
+        const auto r = bounds.toFloat();
+        if (r.getWidth() <= 1.0f || r.getHeight() <= 1.0f)
+            return;
+
+        const int count = juce::jlimit(2, 4, numChoices);
+        const auto filmLabel = [this](int index)
+        {
+            auto label = choiceName(index).toUpperCase();
+            // Compact Film toggle labels: RETRIG reads clearly without
+            // squeezing the neighbouring cell.
+            if (label == "RETRIGGER")
+                label = "RETRIG";
+            return label;
+        };
+        const auto measureFont = klangfont::filmLabelFont(
+            klangtheme::film::typography::minTextScale, true,
+            klangtheme::film::typography::trackingValue);
+        float textWidths[4] = {};
+        float totalTextW = 0.0f;
+        for (int i = 0; i < count; ++i)
+        {
+            textWidths[i] = juce::GlyphArrangement::getStringWidth(
+                measureFont, filmLabel(i).toUpperCase());
+            totalTextW += textWidths[i];
+        }
+        const bool equalSecond =
+            count == 2
+            && (bool) getProperties().getWithDefault("filmEqualSecondCell",
+                                                      false);
+        float cellWidths[4] = {};
+        if (equalSecond)
+        {
+            // Same right-hand label across different toggle widths (e.g.
+            // FREE|RETRIG and CURRENT|RETRIG) gets the same cell width; the
+            // left cell absorbs the remaining group width.
+            const float secondW = juce::jlimit(
+                1.0f, juce::jmax(1.0f, r.getWidth() - 1.0f),
+                textWidths[1] + 16.0f);
+            cellWidths[0] = juce::jmax(1.0f, r.getWidth() - secondW);
+            cellWidths[1] = secondW;
+        }
+        else
+        {
+            const float extraPerCell =
+                juce::jmax(0.0f,
+                           (r.getWidth() - totalTextW) / (float) count);
+            float used = 0.0f;
+            for (int i = 0; i < count; ++i)
+            {
+                cellWidths[i] =
+                    i == count - 1
+                        ? juce::jmax(1.0f, r.getWidth() - used)
+                        : textWidths[i] + extraPerCell;
+                used += cellWidths[i];
+            }
+        }
+        float cellX = r.getX();
+
+        for (int i = 0; i < count; ++i)
+        {
+            const float cellW = cellWidths[i];
+            const auto cell = juce::Rectangle<float>(
+                cellX, r.getY(), cellW, r.getHeight());
+            cellX += cellW;
+            const bool active = i == currentIndex;
+            klangtheme::paintFilmSegmentedCell(
+                g, cell, active, hovered, false, i, count, false,
+                isEnabled());
+            g.setFont(klangfont::filmLabelFont(
+                klangtheme::film::typography::minTextScale, active,
+                klangtheme::film::typography::trackingValue));
+            g.setColour(active ? klangtheme::segmented::activeText
+                               : klangtheme::segmented::inactiveText);
+            g.drawFittedText(filmLabel(i),
+                             cell.toNearestInt().reduced(1, 0),
+                             juce::Justification::centred, 1, 0.7f);
+        }
+        return;
+    }
 
 if (editorUsesNewTheme()) {
         const auto r = bounds.toFloat();
@@ -1808,6 +2594,15 @@ if (editorUsesNewTheme()) {
 }
     }
 
+    void mouseEnter(const juce::MouseEvent&) override
+    {
+        if (! hovered)
+        {
+            hovered = true;
+            repaint();
+        }
+    }
+
     void mouseDown(const juce::MouseEvent& e) override
     {
         if (attachment == nullptr || choiceParam == nullptr
@@ -1823,6 +2618,30 @@ if (editorUsesNewTheme()) {
     // Called before a local click toggles the state. Used by SCHLAG to leave
     // Morph mode before the first user parameter edit.
     std::function<void()> onUserEditStart;
+
+    // Hover arrow-key operation: any arrow key steps the choice (up/left
+    // previous, down/right next, wrapping; with two choices this toggles).
+    bool canStepWithArrowKeys() const
+    {
+        return isEnabled() && attachment != nullptr && choiceParam != nullptr
+               && numChoices >= 2;
+    }
+
+    bool arrowStep(int delta)
+    {
+        if (! canStepWithArrowKeys() || delta == 0)
+            return false;
+
+        const int count = numChoices;
+        const int start = juce::jlimit(0, count - 1, currentIndex);
+        const int next = ((start + delta) % count + count) % count;
+
+        if (onUserEditStart != nullptr)
+            onUserEditStart();
+
+        attachment->setValueAsCompleteGesture((float) next);
+        return true;
+    }
 
 private:
     juce::String choiceName(int index) const
@@ -1840,6 +2659,7 @@ private:
     int numChoices = 0;
     int currentIndex = 0;
     bool showLabel = true;
+    bool hovered = false;
 };
 inline void drawCurveIcon(juce::Graphics& g, juce::Rectangle<float> icon,
                           int shapeIndex, bool ascending,
@@ -2065,7 +2885,7 @@ public:
         setSliderStyle(juce::Slider::LinearHorizontal);
         setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         setDoubleClickReturnValue(true, 0.0);
-        interaction::declare(*this, interaction::Cursor::LeftRight, interaction::Hover::Drag);
+        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::Drag);
         setInterceptsMouseClicks(true, false);
 
         const auto shapeID = paramID == "lfo2Curve" ? "lfo2Shape"
@@ -2107,16 +2927,27 @@ if (editorUsesNewTheme()) {
                                        : klangtheme::color::text::mutedGray;
 
         const auto frame = r.reduced(0.5f);
-        const auto frameFill = active ? klangtheme::color::surface::controlWell
-                                      : klangtheme::color::surface::panel;
-        const auto frameBorder = active
-                                     ? klangtheme::segmented::activeBorder
-                                     : klangtheme::color::border::hairline;
-        g.setColour(frameFill);
-        g.fillRoundedRectangle(frame, klangtheme::geometry::radiusControl);
-        g.setColour(frameBorder);
-        g.drawRoundedRectangle(frame, klangtheme::geometry::radiusControl,
-                               klangtheme::geometry::strokeHairline);
+
+        if (klangtheme::filmBase)
+        {
+            // Film curve strip: flat recessed well (sideWell), no frame or
+            // handle unless the selected shape supports a curve.
+            g.setColour(klangtheme::color::surface::controlWell);
+            g.fillRect(r);
+        }
+        else
+        {
+            const auto frameFill = active ? klangtheme::color::surface::controlWell
+                                          : klangtheme::color::surface::panel;
+            const auto frameBorder =
+                active ? klangtheme::segmented::activeBorder
+                       : klangtheme::color::border::hairline;
+            g.setColour(frameFill);
+            g.fillRoundedRectangle(frame, klangtheme::geometry::radiusControl);
+            g.setColour(frameBorder);
+            g.drawRoundedRectangle(frame, klangtheme::geometry::radiusControl,
+                                   klangtheme::geometry::strokeHairline);
+        }
 
         const float centreY = r.getCentreY();
         const float handleSize = r.getHeight();
@@ -2287,7 +3118,7 @@ private:
 
         setEnabled(active);
         setInterceptsMouseClicks(active, false);
-        interaction::declare(*this, interaction::Cursor::LeftRight, interaction::Hover::Drag);
+        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::Drag);
         repaint();
     }
 
@@ -2303,6 +3134,87 @@ private:
 
 // Square push button: active state is shown with bold text and a 2px
 // underline instead of a filled block (used for latched toggles).
+// Validated segmented-group lookup shared by MacroSixPushButton (main page,
+// master FX overlay) and GuiSettingsButton (settings overlay). A group only
+// matches when every cell 0..count-1 lives under the same parent, is visible,
+// shares the split axis alignment and sits contiguously next to its
+// neighbours; unrelated rows (or hidden duplicate groups) are never mixed.
+template <typename ButtonT>
+inline std::vector<ButtonT*> collectAdjacentSegmentGroup(ButtonT& self)
+{
+    std::vector<ButtonT*> empty;
+    const int count = self.getSegmentCount();
+
+    if (count <= 1)
+        return empty;
+
+    auto* parent = self.getParentComponent();
+
+    if (parent == nullptr)
+        return empty;
+
+    const bool vertical = self.isSegmentVertical();
+    const auto selfBounds = self.getBounds();
+    std::vector<ButtonT*> cells((size_t) count, nullptr);
+
+    for (auto* child : parent->getChildren())
+    {
+        auto* cell = dynamic_cast<ButtonT*>(child);
+
+        if (cell == nullptr || ! cell->isVisible())
+            continue;
+
+        if (cell->getSegmentCount() != count
+            || cell->isSegmentVertical() != vertical)
+            continue;
+
+        const auto b = cell->getBounds();
+
+        if (vertical)
+        {
+            if (std::abs(b.getX() - selfBounds.getX()) > 1
+                || std::abs(b.getWidth() - selfBounds.getWidth()) > 1)
+                continue;
+        }
+        else
+        {
+            if (std::abs(b.getY() - selfBounds.getY()) > 1
+                || std::abs(b.getHeight() - selfBounds.getHeight()) > 1)
+                continue;
+        }
+
+        const int index = cell->getSegmentIndex();
+
+        if (index >= 0 && index < count)
+            cells[(size_t) index] = cell;
+    }
+
+    const int selfIndex = self.getSegmentIndex();
+
+    if (selfIndex < 0 || selfIndex >= count
+        || cells[(size_t) selfIndex] != &self)
+        return empty;
+
+    for (int i = 0; i < count; ++i)
+    {
+        if (cells[(size_t) i] == nullptr)
+            return empty;
+
+        if (i > 0)
+        {
+            const auto a = cells[(size_t) (i - 1)]->getBounds();
+            const auto b = cells[(size_t) i]->getBounds();
+            const int gap = vertical ? (b.getY() - a.getBottom())
+                                     : (b.getX() - a.getRight());
+
+            if (gap < -2 || gap > 2)
+                return empty;
+        }
+    }
+
+    return cells;
+}
+
 class MacroSixPushButton : public juce::Button
 {
 public:
@@ -2369,6 +3281,66 @@ public:
         repaint();
     }
 
+    int getSegmentIndex() const noexcept { return segmentIndex; }
+    int getSegmentCount() const noexcept { return segmentCount; }
+    bool isSegmentVertical() const noexcept { return segmentVertical; }
+
+    // Hover arrow-key operation: clicking toggles flip on any arrow; segmented
+    // cells step to the neighbouring cell of the same validated group (based
+    // on the currently selected cell, so held/repeated keys walk the group).
+    bool canStepWithArrowKeys() const
+    {
+        return isEnabled()
+               && (getClickingTogglesState() || segmentCount > 1);
+    }
+
+    bool arrowStep(int delta)
+    {
+        if (! canStepWithArrowKeys() || delta == 0)
+            return false;
+
+        if (segmentCount > 1)
+        {
+            auto group = collectAdjacentSegmentGroup(*this);
+
+            if (group.empty())
+                return false;
+
+            int startIndex = juce::jlimit(0, segmentCount - 1, segmentIndex);
+
+            for (auto* cell : group)
+            {
+                if (cell->getToggleState())
+                {
+                    startIndex =
+                        juce::jlimit(0, segmentCount - 1,
+                                     cell->getSegmentIndex());
+                    break;
+                }
+            }
+
+            const int count = (int) group.size();
+            const int targetIndex =
+                ((startIndex + delta) % count + count) % count;
+
+            if (auto* cell = group[(size_t) targetIndex])
+            {
+                cell->triggerClick();
+                return true;
+            }
+
+            return false;
+        }
+
+        if (getClickingTogglesState())
+        {
+            triggerClick();
+            return true;
+        }
+
+        return false;
+    }
+
     // Momentary inverse feedback, e.g. for the kill button.
     void flashFor(int milliseconds = 50)
     {
@@ -2396,21 +3368,177 @@ public:
 
         juce::ignoreUnused(highlighted);
 
+if (editorUsesNewTheme() && klangtheme::filmBase)
+{
+        // Film title bar controls: frameless FX: label and stage buttons.
+        const auto rf = r.toFloat();
+        const bool stage = (bool) getProperties().getWithDefault(
+            "filmStage", false);
+        const bool fxTitle = (bool) getProperties().getWithDefault(
+            "filmFxTitle", false);
+
+        if (stage)
+        {
+            if (on)
+            {
+                // Prototype: active stage is a white-translucent fill
+                // (20 %, pressed 26 %) with white bold text.
+                g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                    down ? klangtheme::film::alpha::stagePressed
+                         : klangtheme::film::alpha::activeFill));
+                g.fillRect(rf);
+            }
+
+            if (highlighted && isEnabled() && ! on)
+            {
+                g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                    klangtheme::film::alpha::hover));
+                g.fillRect(rf);
+            }
+            else if (highlighted && on)
+            {
+                g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                    klangtheme::film::alpha::stageHover));
+                g.fillRect(rf);
+            }
+
+            if (down && isEnabled())
+            {
+                g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                    klangtheme::film::alpha::pressed));
+                g.fillRect(rf);
+            }
+
+            g.setFont(klangfont::filmLabelFont(
+                klangtheme::film::typography::minTextScale, true, 0.05f));
+            g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                getAlpha() < 0.99f ? 0.38f : (on ? 1.0f : 0.82f)));
+            g.drawFittedText(getButtonText(), r.reduced(1, 0),
+                             juce::Justification::centred, 1, 0.85f);
+            return;
+        }
+
+        if ((bool) getProperties().getWithDefault("filmSaveButton", false))
+        {
+            // SAVE / SAVE AS in the same filled style as the FX stages.
+            g.setColour(klangtheme::film::colour::stageButtonActive);
+            g.fillRect(rf);
+
+            if (highlighted && isEnabled())
+            {
+                g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                    klangtheme::film::alpha::stageHover));
+                g.fillRect(rf);
+            }
+
+            if (down && isEnabled())
+            {
+                g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                    klangtheme::film::alpha::pressed));
+                g.fillRect(rf);
+            }
+
+            g.setFont(klangfont::filmLabelMediumFont(
+                klangtheme::film::typography::headerControlScale, 0.05f));
+            g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                getAlpha() < 0.99f ? 0.38f : 1.0f));
+            g.drawFittedText(getButtonText(), r.reduced(1, 0),
+                             juce::Justification::centred, 1, 0.85f);
+            return;
+        }
+
+        if (fxTitle)
+        {
+            if (highlighted)
+            {
+                g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                    klangtheme::film::alpha::hover));
+                g.fillRect(rf);
+            }
+
+            const int textInset = (int) getProperties().getWithDefault(
+                "filmFxTitleInset", 0);
+            const auto textRect = r.reduced(1, 0).withTrimmedLeft(textInset);
+            const auto font = klangfont::filmLabelFont(
+                klangtheme::film::typography::fxTitleScale, true, 0.02f);
+            g.setFont(font);
+            g.setColour(klangtheme::film::whitePrimary());
+            g.drawFittedText(getButtonText(), textRect,
+                             juce::Justification::centredLeft, 1, 0.85f);
+
+            // Underline only "FX", not the colon (prototype detail).
+            const auto fxWidth =
+                juce::GlyphArrangement::getStringWidth(font, "FX");
+            const auto textWidth =
+                juce::GlyphArrangement::getStringWidth(font, getButtonText());
+            const float startX =
+                (float) r.getX() + 1.0f + (float) textInset;
+            g.fillRect(juce::Rectangle<float>(startX,
+                                              (float) r.getBottom() - 4.0f,
+                                              fxWidth, 1.4f));
+            juce::ignoreUnused(textWidth);
+            return;
+        }
+
+        if (! drawsBox && segmentCount == 0)
+        {
+            if (highlighted && isEnabled())
+            {
+                g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                    klangtheme::film::alpha::hover));
+                g.fillRect(rf);
+            }
+
+            g.setFont(klangfont::filmLabelFont(
+                klangtheme::film::typography::minTextScale, on || boldText,
+                klangtheme::film::typography::trackingValue));
+            g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                on ? 1.0f : (calmText ? klangtheme::film::alpha::mutedText
+                                      : klangtheme::film::alpha::labelText)));
+            g.drawFittedText(getButtonText(), r.reduced(2, 0),
+                             juce::Justification::centred, 1, 0.85f);
+            return;
+        }
+}
+
 if (editorUsesNewTheme()) {
         auto font = juce::Font(klangfont::options(
             juce::jmin(v05MaxFontHeight,
                        (float)getHeight() * designtokens::typography::heightRatio)));
 
-        if (on && !calmText)
+        if (klangtheme::filmBase)
+            font = klangfont::filmLabelFont(
+                klangtheme::film::typography::minTextScale,
+                (on && !calmText) || boldText,
+                klangtheme::film::typography::trackingValue);
+
+        if (on && !calmText && ! klangtheme::filmBase)
             font = font.boldened();
 
-        if (boldText)
+        if (boldText && ! klangtheme::filmBase)
             font = font.boldened();
 
         g.setFont(font);
 
         if (segmentCount > 0)
         {
+            if (klangtheme::filmBase)
+            {
+                // One shared segmented-cell painter: uniform frame + dividers
+                // and the same fill/hover/press washes as framed buttons.
+                klangtheme::paintFilmSegmentedCell(
+                    g, r.toFloat(), on, highlighted, down, segmentIndex,
+                    segmentCount, segmentVertical, isEnabled());
+                g.setFont(font);
+                g.setColour(flashing
+                                ? klangtheme::buttonFlashText()
+                                : (on ? klangtheme::segmented::activeText
+                                      : klangtheme::segmented::inactiveText));
+                g.drawFittedText(getButtonText(), r.reduced(1, 0),
+                                 juce::Justification::centred, 1, 0.7f);
+                return;
+            }
+
             const auto rf = r.toFloat();
             const bool active = on;
             const float rad = klangtheme::geometry::radiusControl;
@@ -2434,14 +3562,20 @@ if (editorUsesNewTheme()) {
                                       : klangtheme::buttonFill()));
             g.fillPath(bg);
 
-            if (active && !down && !flashing)
+            if (klangtheme::filmBase && highlighted && isEnabled() && ! down)
+            {
+                g.setColour(klangtheme::film::whitePrimary().withAlpha(0.08f));
+                g.fillPath(bg);
+            }
+
+            if (active && !down && !flashing && ! klangtheme::filmBase)
             {
                 g.setColour(klangtheme::color::border::bevelTop);
                 g.drawHorizontalLine((int) std::round(rf.getY()) + 1,
                                      rf.getX() + 1.0f, rf.getRight() - 1.0f);
             }
 
-            if (segmentIndex > 0)
+            if (segmentIndex > 0 && ! klangtheme::filmBase)
             {
                 g.setColour(klangtheme::color::border::hairline);
 
@@ -2453,15 +3587,52 @@ if (editorUsesNewTheme()) {
                                        rf.getY(), rf.getBottom());
             }
 
-            const auto bf = rf.reduced(0.5f);
+            const auto bf = rf.reduced(klangtheme::filmBase ? 0.8f : 0.5f);
             juce::Path border;
             border.addRoundedRectangle(bf.getX(), bf.getY(), bf.getWidth(),
                                        bf.getHeight(), rad, rad, roundTL,
                                        roundTR, roundBL, roundBR);
             g.setColour(active ? klangtheme::segmented::activeBorder
                                : klangtheme::segmented::inactiveBorder);
-            g.strokePath(border,
-                         juce::PathStrokeType(klangtheme::geometry::strokeHairline));
+
+            if (klangtheme::filmBase)
+            {
+                // Film segments: one uniform 1 px frame (no double lines at
+                // cell boundaries) with hairline dividers in the same ink.
+                const float lw = 1.0f;
+                const bool last = segmentIndex == segmentCount - 1;
+
+                if (segmentVertical)
+                {
+                    g.fillRect(rf.getX(), rf.getY(), rf.getWidth(), lw);
+                    if (last)
+                        g.fillRect(rf.getX(), rf.getBottom() - lw,
+                                   rf.getWidth(), lw);
+                    g.fillRect(rf.getX(), rf.getY(), lw, rf.getHeight());
+                    g.fillRect(rf.getRight() - lw, rf.getY(), lw,
+                               rf.getHeight());
+                }
+                else
+                {
+                    g.fillRect(rf.getX(), rf.getY(), rf.getWidth(), lw);
+                    g.fillRect(rf.getX(), rf.getBottom() - lw, rf.getWidth(),
+                               lw);
+                    // Start edge always (outer frame for the first cell,
+                    // divider for the following cells); end edge only on
+                    // the last cell so no line is drawn twice.
+                    g.fillRect(rf.getX(), rf.getY(), lw, rf.getHeight());
+
+                    if (last)
+                        g.fillRect(rf.getRight() - lw, rf.getY(), lw,
+                                   rf.getHeight());
+                }
+            }
+            else
+            {
+                g.strokePath(border,
+                             juce::PathStrokeType(
+                                 klangtheme::geometry::strokeHairline));
+            }
 
             g.setColour(flashing
                             ? klangtheme::buttonFlashText()
@@ -2475,29 +3646,51 @@ if (editorUsesNewTheme()) {
         if (drawsBox)
         {
             const auto rf = r.toFloat();
-            const auto fillColour = flashing
-                ? klangtheme::buttonFlashFill()
-                : (down
-                       ? klangtheme::buttonPressedFill()
-                       : (on ? klangtheme::buttonActiveFill()
-                             : klangtheme::buttonFill()));
-            const auto borderColour = flashing
-                ? klangtheme::color::text::primaryWhite
-                : (on ? klangtheme::segmented::activeBorder
-                      : klangtheme::segmented::inactiveBorder);
 
-            g.setColour(fillColour);
-            g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
-            g.setColour(borderColour);
-            g.drawRoundedRectangle(rf.reduced(0.5f),
-                                   klangtheme::geometry::radiusControl,
-                                   klangtheme::geometry::strokeHairline);
-
-            if (on && !down && !flashing)
+            if (klangtheme::filmBase)
             {
-                g.setColour(klangtheme::color::border::bevelTop);
-                g.drawHorizontalLine((int) std::round(rf.getY()) + 1,
-                                     rf.getX() + 1.0f, rf.getRight() - 1.0f);
+                if (flashing)
+                {
+                    g.setColour(klangtheme::buttonFlashFill());
+                    g.fillRect(rf);
+                    g.setColour(klangtheme::color::text::primaryWhite);
+                    g.drawRect(rf.reduced(klangtheme::film::frame::inset),
+                               klangtheme::film::frame::thickness);
+                }
+                else
+                {
+                    klangtheme::paintFilmFramedControlBackground(
+                        g, rf, on, highlighted, down, isEnabled());
+                }
+            }
+            else
+            {
+                const auto fillColour = flashing
+                    ? klangtheme::buttonFlashFill()
+                    : (down
+                           ? klangtheme::buttonPressedFill()
+                           : (on ? klangtheme::buttonActiveFill()
+                                 : klangtheme::buttonFill()));
+                const auto borderColour = flashing
+                    ? klangtheme::color::text::primaryWhite
+                    : (on ? klangtheme::segmented::activeBorder
+                          : klangtheme::segmented::inactiveBorder);
+
+                g.setColour(fillColour);
+                g.fillRoundedRectangle(rf,
+                                       klangtheme::geometry::radiusControl);
+                g.setColour(borderColour);
+                g.drawRoundedRectangle(
+                    rf.reduced(0.5f), klangtheme::geometry::radiusControl,
+                    klangtheme::geometry::strokeHairline);
+
+                if (on && ! down && ! flashing)
+                {
+                    g.setColour(klangtheme::color::border::bevelTop);
+                    g.drawHorizontalLine((int) std::round(rf.getY()) + 1,
+                                         rf.getX() + 1.0f,
+                                         rf.getRight() - 1.0f);
+                }
             }
 
             auto textBounds = r;
@@ -2513,7 +3706,11 @@ if (editorUsesNewTheme()) {
                 const auto dot = juce::Rectangle<float>(dotSize, dotSize)
                                      .withCentre({ startX + dotSize * 0.5f,
                                                    rf.getCentreY() });
-                g.setColour(klangtheme::color::accent::red);
+                // Film red panels: white recording dot (red would vanish on
+                // the crimson background); other themes keep the red dot.
+                g.setColour(klangtheme::filmBase
+                                ? klangtheme::film::whitePrimary()
+                                : klangtheme::color::accent::red);
                 g.fillEllipse(dot);
 
                 textBounds = juce::Rectangle<int>(
@@ -2640,8 +3837,19 @@ public:
         repaint();
     }
 
+    // Film Settings overlay: light-grey side-panel floor like the Scope
+    // section, instead of the dark open-list sheet.
+    void setFilmSideFloor(bool shouldUse)
+    {
+        filmSideFloor = shouldUse;
+        repaint();
+    }
+
     juce::Colour getFloorColour() const
     {
+        if (filmSideFloor && klangtheme::filmBase)
+            return klangtheme::film::colour::sidePanel;
+
         // V05: Settings and Master FX overlay windows use the theme's primary
         // highlight section background. Legacy themes keep their modal floor.
         if (editorUsesNewTheme())
@@ -2656,12 +3864,23 @@ public:
 
 if (editorUsesNewTheme()) {
         const auto rf = bounds.toFloat();
-        g.setColour(getFloorColour());
-        g.fillRoundedRectangle(rf, klangtheme::geometry::radiusPanel);
-        g.setColour(klangtheme::color::border::hairline);
-        g.drawRoundedRectangle(rf.reduced(0.5f),
-                               klangtheme::geometry::radiusPanel,
-                               klangtheme::geometry::strokeHairline);
+
+        if (klangtheme::filmBase)
+        {
+            g.setColour(getFloorColour());
+            g.fillRect(rf);
+            g.setColour(klangtheme::film::whitePrimary().withAlpha(0.28f));
+            g.drawRect(rf.reduced(0.5f), 1.0f);
+        }
+        else
+        {
+            g.setColour(getFloorColour());
+            g.fillRoundedRectangle(rf, klangtheme::geometry::radiusPanel);
+            g.setColour(klangtheme::color::border::hairline);
+            g.drawRoundedRectangle(rf.reduced(0.5f),
+                                   klangtheme::geometry::radiusPanel,
+                                   klangtheme::geometry::strokeHairline);
+        }
 } else {
         g.setColour(getFloorColour());
         g.fillRect(bounds);
@@ -2677,6 +3896,7 @@ if (editorUsesNewTheme()) {
 
 private:
     bool darkenedFloor = false;
+    bool filmSideFloor = false;
 };
 
 // Shared output meter. The peak source is polled at 30 Hz; a clip condition
@@ -2699,7 +3919,38 @@ public:
     {
         auto r = getLocalBounds().toFloat();
 
-if (editorUsesNewTheme()) {
+if (editorUsesNewTheme() && klangtheme::filmBase) {
+        // Film header meter: borderless well (14 % white) with white level.
+        // No frame or contour (prototype title bar).
+        g.setColour(klangtheme::film::whitePrimary().withAlpha(
+            klangtheme::film::alpha::meterWell));
+        g.fillRect(r);
+
+        const auto inner = r.reduced(2.0f, 2.0f);
+        if (inner.getWidth() <= 0.0f || inner.getHeight() <= 0.0f)
+            return;
+
+        const float db = juce::Decibels::gainToDecibels(displayLevel, -60.0f);
+        const float norm = juce::jlimit(0.0f, 1.0f, (db + 60.0f) / 66.0f);
+        const float fillH = inner.getHeight() * norm;
+
+        if (fillH > 0.5f)
+        {
+            g.setColour(klangtheme::film::whitePrimary());
+            g.fillRect(inner.withTop(inner.getBottom() - fillH));
+        }
+
+        if (clipHold > 0)
+        {
+            // Overload bar at the very top edge (like the V05 meter), so
+            // it stays visible above the level fill on the dim well.
+            const float barH = (inner.getY() - r.getY())
+                               + juce::jmin(1.5f, inner.getHeight() * 0.1f);
+            g.setColour(klangtheme::film::whitePrimary());
+            g.fillRect(juce::Rectangle<float>(r.getX(), r.getY(),
+                                              r.getWidth(), barH));
+        }
+} else if (editorUsesNewTheme()) {
         // V05 header meter: rounded recessed bar, white fill, white overload
         // bar at the top edge (clipped by the rounded frame).
         const auto frame = r.reduced(0.5f);
@@ -2777,7 +4028,11 @@ private:
         const float peak = getPeak != nullptr ? getPeak() : 0.0f;
         displayLevel = juce::jmax(peak, displayLevel * 0.92f);
 
-        if (peak >= 1.0f)
+        // Overload = output pinned at the safety ceiling (0.9886 =
+        // -0.1 dBFS, post-limiter clamp), so >= 1.0 could never trigger
+        // since the ceiling stage was introduced. 0.98 is the ceiling
+        // zone (within ~0.2 dB); hold behaviour is unchanged (30 ticks).
+        if (peak >= 0.98f)
             clipHold = 30;
         else if (clipHold > 0)
             --clipHold;
@@ -2835,7 +4090,43 @@ public:
 
     void paintButton(juce::Graphics& g, bool highlighted, bool down) override
     {
-if (editorUsesNewTheme()) {
+if (editorUsesNewTheme() && klangtheme::filmBase) {
+        const auto r = getLocalBounds().toFloat();
+        const bool flash = getToggleState();
+        const bool hot = highlighted || down || flash;
+
+        if (hot)
+        {
+            g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                down || flash ? 0.16f : 0.08f));
+            g.fillRect(r);
+        }
+
+        // Prototype header settings: three hamburger lines, wider than tall
+        // (16 x 2 px lines with 5 px centre spacing on the 1388 canvas ->
+        // 14.1 x 1.8 px with 4.4 px centre spacing here), 86 % white.
+        const auto ink = klangtheme::film::whitePrimary().withAlpha(
+            hot ? 1.0f : 0.86f);
+        const float s = klangtheme::film::layout::titlebarScale;
+        const float lineW = 16.0f * s;
+        const float lineH = juce::jmax(1.0f, 2.0f * s);
+        const float gap = 5.0f * s;
+        const float cy = r.getCentreY();
+        const float cx = r.getCentreX();
+
+        g.setColour(ink);
+        // Exact float positions (no flooring): the three line centres are
+        // exactly `gap` apart, like the prototype.
+        g.fillRect(juce::Rectangle<float>(
+            cx - lineW * 0.5f, cy - gap - lineH * 0.5f, lineW, lineH));
+        g.fillRect(juce::Rectangle<float>(
+            cx - lineW * 0.5f, cy - lineH * 0.5f, lineW, lineH));
+        g.fillRect(juce::Rectangle<float>(
+            cx - lineW * 0.5f, cy + gap - lineH * 0.5f, lineW, lineH));
+
+        return;
+}
+else if (editorUsesNewTheme()) {
         const auto r = getLocalBounds().toFloat();
         const bool flash = getToggleState();
         const bool hot = highlighted || down || flash;
@@ -2996,6 +4287,7 @@ struct GuiSettingsTexts
     juce::String theme       { "THEME" };
     juce::String valueLabels { "VALUE LABELS" };
     juce::String hint        { "Values still appear while holding shift or the right mouse button." };
+    juce::String film        { "Film" };
     juce::String paper       { "Cream" };
     juce::String midDark     { "Mid-Dark" };
     juce::String video       { "Video" };
@@ -3036,7 +4328,7 @@ struct GuiSettingsTexts
     juce::String close       { "Close" };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 25;
+inline constexpr int guiSettingsSchemaVersion = 26;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -3046,6 +4338,7 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("theme", t.theme);
     root->setProperty("valueLabels", t.valueLabels);
     root->setProperty("hint", t.hint);
+    root->setProperty("film", t.film);
     root->setProperty("paper", t.paper);
     root->setProperty("midDark", t.midDark);
     root->setProperty("video", t.video);
@@ -3123,6 +4416,7 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("theme", texts.theme);
         take("valueLabels", texts.valueLabels);
         take("hint", texts.hint);
+        take("film", texts.film);
         take("paper", texts.paper);
         take("midDark", texts.midDark);
         take("video", texts.video);
@@ -3189,6 +4483,35 @@ public:
                        (float)getHeight() * designtokens::typography::heightRatio)));
         if (on)
             font = font.boldened();
+
+        if (klangtheme::filmBase)
+        {
+            const auto rf = r.toFloat();
+
+            if (segmentCount > 0)
+            {
+                klangtheme::paintFilmSegmentedCell(
+                    g, rf, on, highlighted, down, segmentIndex, segmentCount,
+                    segmentVertical, isEnabled());
+                g.setFont(klangfont::filmLabelFont(
+                    klangtheme::film::typography::minTextScale, on,
+                    klangtheme::film::typography::trackingValue));
+            }
+            else
+            {
+                klangtheme::paintFilmFramedControlBackground(
+                    g, rf, on, highlighted, down, isEnabled());
+                g.setFont(klangfont::filmLabelMediumFont(
+                    klangtheme::film::typography::labelScale,
+                    klangtheme::film::typography::trackingValue));
+            }
+
+            g.setColour(on ? klangtheme::segmented::activeText
+                           : klangtheme::segmented::inactiveText);
+            g.drawFittedText(getButtonText(), r.reduced(2, 0),
+                             juce::Justification::centred, 1, 0.7f);
+            return;
+        }
 
 if (editorUsesNewTheme()) {
         if (segmentCount > 0)
@@ -3316,6 +4639,64 @@ if (editorUsesNewTheme()) {
         segmentCount = count;
         segmentVertical = vertical;
         repaint();
+    }
+
+    int getSegmentIndex() const noexcept { return segmentIndex; }
+    int getSegmentCount() const noexcept { return segmentCount; }
+    bool isSegmentVertical() const noexcept { return segmentVertical; }
+
+    // Hover arrow-key operation: segmented radio cells step to the neighbour
+    // of the selected cell; binary toggles (e.g. MONITOR) flip on any arrow.
+    bool canStepWithArrowKeys() const
+    {
+        return isEnabled() && (getClickingTogglesState() || segmentCount > 1);
+    }
+
+    bool arrowStep(int delta)
+    {
+        if (! canStepWithArrowKeys() || delta == 0)
+            return false;
+
+        if (segmentCount > 1)
+        {
+            auto group = collectAdjacentSegmentGroup(*this);
+
+            if (group.empty())
+                return false;
+
+            int startIndex = juce::jlimit(0, segmentCount - 1, segmentIndex);
+
+            for (auto* cell : group)
+            {
+                if (cell->getToggleState())
+                {
+                    startIndex =
+                        juce::jlimit(0, segmentCount - 1,
+                                     cell->getSegmentIndex());
+                    break;
+                }
+            }
+
+            const int count = (int) group.size();
+            const int targetIndex =
+                ((startIndex + delta) % count + count) % count;
+
+            if (auto* cell = group[(size_t) targetIndex])
+            {
+                cell->triggerClick();
+                return true;
+            }
+
+            return false;
+        }
+
+        if (getClickingTogglesState())
+        {
+            triggerClick();
+            return true;
+        }
+
+        return false;
     }
 
 private:
@@ -3728,7 +5109,8 @@ if (editorUsesNewTheme()) {
         layoutChannel(saturationLabel, saturationSlider, saturationValue, 78);
 
         body.removeFromTop(2);
-        followButton.setBounds(body.removeFromTop(26));
+        followButton.setBounds(body.removeFromTop(
+            klangtheme::filmBase ? 24 : 26));
 
         body.removeFromTop(4);
         closeButton.setBounds(body.removeFromBottom(24));
@@ -3921,6 +5303,7 @@ public:
     explicit GuiSettingsOverlay(const GuiSettingsTexts& textsIn = {})
         : texts(textsIn)
     {
+        panel.setFilmSideFloor(true);
         addAndMakeVisible(panel);
 
         // The link underline belongs to the panel now that the link is a child
@@ -3929,18 +5312,22 @@ public:
         {
             const auto linkArea = linkLabel.getBounds();
             const auto linkBorder = linkLabel.getBorderSize();
-            const juce::Font linkFont { klangfont::options(
-                designtokens::typography::body) };
-            const float textWidth = juce::GlyphArrangement::getStringWidth(
-                linkFont, linkLabel.getText());
+            const juce::Font linkFont { linkLabel.getFont() };
+            juce::GlyphArrangement linkGlyphs;
+            linkGlyphs.addLineOfText(linkFont, linkLabel.getText(), 0.0f, 0.0f);
+            const auto linkInk = linkGlyphs.getBoundingBox(
+                0, linkGlyphs.getNumGlyphs(), true);
 
-            if (textWidth > 0.0f)
+            if (linkInk.getWidth() > 0.0f)
             {
 if (editorUsesNewTheme()) {
                 g.setColour(klangtheme::color::text::labelGray);
 }
-                g.fillRect((float)(linkArea.getX() + linkBorder.getLeft()),
-                           (float)linkArea.getBottom() - 1.0f, textWidth, 1.0f);
+                const float textX =
+                    (float) linkArea.getX() + (float) linkBorder.getLeft();
+                g.fillRect(textX + linkInk.getX(),
+                           (float) linkArea.getBottom() - 1.0f,
+                           linkInk.getWidth(), 1.0f);
             }
 
             // Section title hairlines, matching MacroSixSectionFrame in the
@@ -4233,13 +5620,23 @@ if (editorUsesNewTheme()) {
             panel.addAndMakeVisible(button);
         };
 
-        // Display order: Dark (default), Mid-Dark, Cream. The experimental
-        // video theme stays last when compiled in.
-        setup(darkButton, texts.dark);
-        setup(midDarkButton, texts.midDark);
-        setup(paperButton, texts.paper);
+        // Display order: Film (when compiled in) first, then Dark, Mid-Dark,
+        // Cream. The experimental video theme stays last when compiled in.
+#if KLANG_FILM_THEME
+        setup(filmButton, texts.film);
 #if KLANG_VIDEO_THEME
-        setup(videoButton, texts.video);
+        filmButton.setV05SegmentGroup(0, 5, false);
+        darkButton.setV05SegmentGroup(1, 5, false);
+        midDarkButton.setV05SegmentGroup(2, 5, false);
+        paperButton.setV05SegmentGroup(3, 5, false);
+        videoButton.setV05SegmentGroup(4, 5, false);
+#else
+        filmButton.setV05SegmentGroup(0, 4, false);
+        darkButton.setV05SegmentGroup(1, 4, false);
+        midDarkButton.setV05SegmentGroup(2, 4, false);
+        paperButton.setV05SegmentGroup(3, 4, false);
+#endif
+#elif KLANG_VIDEO_THEME
         darkButton.setV05SegmentGroup(0, 4, false);
         midDarkButton.setV05SegmentGroup(1, 4, false);
         paperButton.setV05SegmentGroup(2, 4, false);
@@ -4248,6 +5645,12 @@ if (editorUsesNewTheme()) {
         darkButton.setV05SegmentGroup(0, 3, false);
         midDarkButton.setV05SegmentGroup(1, 3, false);
         paperButton.setV05SegmentGroup(2, 3, false);
+#endif
+        setup(darkButton, texts.dark);
+        setup(midDarkButton, texts.midDark);
+        setup(paperButton, texts.paper);
+#if KLANG_VIDEO_THEME
+        setup(videoButton, texts.video);
 #endif
         setup(hideButton, texts.hidden);
         setup(dragButton, texts.dragging);
@@ -4313,6 +5716,14 @@ if (editorUsesNewTheme()) {
         resetStyleButton.setTooltip("Reset the selected slot to its saved default");
 #if KLANG_VIDEO_THEME
         videoButton.setTooltip("Inverse palette with the looping video backdrop");
+#endif
+#if KLANG_FILM_THEME
+        filmButton.setTooltip("Film theme: 2D film grain, matte crimson panels, white ink");
+        filmButton.onClick = [this]
+        {
+            hideHighlightPicker();
+            if (onThemeSelected) onThemeSelected(polytheme::themeFilm);
+        };
 #endif
         rescanButton.onClick = [this] { if (onRescan) onRescan(); };
         openFolderButton.onClick = [this] { if (onOpenFolder) onOpenFolder(); };
@@ -4595,6 +6006,10 @@ if (editorUsesNewTheme()) {
 
     void setState(int themeIndex, int numbersMode, int animationMode)
     {
+#if KLANG_FILM_THEME
+        filmButton.setToggleState(themeIndex == polytheme::themeFilm,
+                                  juce::dontSendNotification);
+#endif
         darkButton.setToggleState(themeIndex == polytheme::themeDark,
                                   juce::dontSendNotification);
         midDarkButton.setToggleState(themeIndex == polytheme::themeMidDark,
@@ -4681,7 +6096,7 @@ if (editorUsesNewTheme()) {
         constexpr float creditsBase = 618.0f;
 #else
         constexpr float baseHeight = 410.0f;
-        constexpr float creditsBase = 418.0f;
+        constexpr float creditsBase = 426.0f; // +8 px air below the project link
 #endif
         const float virtHeight =
             creditsVisible ? (float)(creditsBase + creditsHeight) : baseHeight;
@@ -4708,7 +6123,20 @@ if (editorUsesNewTheme()) {
         themeCaption.setBounds(body.removeFromTop(14));
         body.removeFromTop(8);
 
-        auto themeRow = body.removeFromTop(30);
+        // All overlay buttons derive from the section button height token
+        // (26 px in film design pixels). This overlay's virtual 660-px canvas
+        // is scaled by filmEditorHeight / editorHeight (~1.0747) at the
+        // reference window, so the virtual row height is 24 px -> 25.8 px
+        // ≈ 26 px and scales with the rest of the UI like the sections.
+        const int buttonRowH =
+            klangtheme::filmBase
+                ? juce::jmax(1, juce::roundToInt(
+                                    (float) klangtheme::film::layout::buttonHeight
+                                    * (float) designtokens::editorHeight
+                                    / (float) klangtheme::film::layout::editorHeight))
+                : 30;
+
+        auto themeRow = body.removeFromTop(buttonRowH);
         constexpr int gap = 10;
         const auto buttonFont = juce::Font(klangfont::options(
             juce::jmin(designtokens::typography::buttonMax,
@@ -4723,13 +6151,12 @@ if (editorUsesNewTheme()) {
                                      textWidth(midDarkButton.getButtonText()));
         themeLabelW = juce::jmax(themeLabelW,
                                  textWidth(paperButton.getButtonText()));
-#if KLANG_VIDEO_THEME
+#if KLANG_FILM_THEME
         themeLabelW = juce::jmax(themeLabelW,
-                                 textWidth(videoButton.getButtonText()));
-        const int themeCells = 4;
-#else
-        const int themeCells = 3;
+                                 textWidth(filmButton.getButtonText()));
 #endif
+        constexpr int themeCells =
+            3 + (KLANG_FILM_THEME ? 1 : 0) + (KLANG_VIDEO_THEME ? 1 : 0);
         const int themeWidth = juce::jmin(
             juce::jmax(themeLabelW + 40, 104),
             juce::jmax(1, themeRow.getWidth() / themeCells));
@@ -4737,10 +6164,15 @@ if (editorUsesNewTheme()) {
         {
             button.setBounds(themeRow.removeFromLeft(themeWidth));
         };
+#if KLANG_FILM_THEME
+        placeTheme(filmButton);
+#endif
         placeTheme(darkButton);
         placeTheme(midDarkButton);
         placeTheme(paperButton);
 #if KLANG_VIDEO_THEME
+        themeLabelW = juce::jmax(themeLabelW,
+                                 textWidth(videoButton.getButtonText()));
         placeTheme(videoButton);
 #endif
 
@@ -4773,7 +6205,8 @@ if (editorUsesNewTheme()) {
 
             if (withHighlight)
             {
-                auto row = column.removeFromTop(26);
+                auto row = column.removeFromTop(
+                    klangtheme::filmBase ? buttonRowH : 26);
                 highlightCaption.setBounds(row.removeFromLeft(80));
                 highlightButton.setBounds(row);
                 column.removeFromTop(6);
@@ -4819,10 +6252,10 @@ if (editorUsesNewTheme()) {
         // three slider rows as the colour columns. The switch uses the standard
         // 30 px button height.
         {
-            auto captionCell = monitorColumn.removeFromTop(30);
+            auto captionCell = monitorColumn.removeFromTop(buttonRowH);
             monitorCaption.setBounds(captionCell.withHeight(14));
             monitorToggle.setBounds(captionCell.getRight() - 46,
-                                    captionCell.getY(), 46, 30);
+                                    captionCell.getY(), 46, buttonRowH);
             monitorColumn.removeFromTop(6);
 
             auto row = monitorColumn.removeFromTop(26);
@@ -4842,7 +6275,7 @@ if (editorUsesNewTheme()) {
 
         // One row under the sliders: note on the left, theme actions on the right.
         body.removeFromTop(8);
-        auto styleHintRow = body.removeFromTop(30);
+        auto styleHintRow = body.removeFromTop(buttonRowH);
         constexpr int themeActionWidth = 104;
         resetStyleButton.setBounds(styleHintRow.removeFromRight(110));
         styleHintRow.removeFromRight(gap);
@@ -4859,7 +6292,7 @@ if (editorUsesNewTheme()) {
         numbersCaption.setBounds(body.removeFromTop(14));
         body.removeFromTop(8);
 
-        auto numbersRow = body.removeFromTop(30);
+        auto numbersRow = body.removeFromTop(buttonRowH);
 if (editorUsesNewTheme()) {
         // Compact 2-cell segmented toggle: both cells equal width from the
         // widest label + padding, left-aligned; the rest of the row stays free.
@@ -4892,7 +6325,7 @@ if (editorUsesNewTheme()) {
         animationsCaption.setBounds(body.removeFromTop(14));
         body.removeFromTop(8);
 
-        auto animationsRow = body.removeFromTop(30);
+        auto animationsRow = body.removeFromTop(buttonRowH);
         if (editorUsesNewTheme())
         {
             const auto measureFont = juce::Font(klangfont::options(
@@ -4925,7 +6358,7 @@ if (editorUsesNewTheme()) {
         folderCaption.setBounds(body.removeFromTop(14));
         body.removeFromTop(8);
 
-        auto folderRow = body.removeFromTop(30);
+        auto folderRow = body.removeFromTop(buttonRowH);
         const int folderLabelW = juce::jmax(
             textWidth(rescanButton.getButtonText()),
             textWidth(openFolderButton.getButtonText()));
@@ -4939,19 +6372,13 @@ if (editorUsesNewTheme()) {
         body.removeFromTop(10);
         auto aboutRow = body.removeFromTop(40);
         versionLabel.setBounds(aboutRow.removeFromTop(18));
-        aboutRow.removeFromTop(4);
+        aboutRow.removeFromTop(2); // link sits closer to its version number
         linkLabel.setBounds(aboutRow.removeFromTop(18));
-
-        // The Close button sits on the right of the credits block, with its
-        // bottom edge level with the last credit line, so the overlay does not
-        // need an extra footer row underneath.
-        const int closeTop = creditsVisible ? 0 : aboutRow.getBottom() - 30;
 
         if (creditsVisible)
         {
-            body.removeFromTop(8);
+            body.removeFromTop(14); // clearer separation before credits
             auto creditsBlock = body.removeFromTop(creditsHeight);
-            const int creditsBottom = creditsBlock.getBottom();
             creditsTitle.setBounds(creditsBlock.removeFromTop(14));
             creditsBlock.removeFromTop(6);
 
@@ -4998,14 +6425,14 @@ if (editorUsesNewTheme()) {
                         creditsBlock.removeFromTop(creditLineGap);
                 }
             }
+        }
 
-            closeButton.setBounds(body.getRight() - 120, creditsBottom - 30, 120,
-                                  30);
-        }
-        else
-        {
-            closeButton.setBounds(body.getRight() - 120, closeTop, 120, 30);
-        }
+        // The Close button sits in the bottom-right corner of the panel
+        // content (same 24-virt margin as the other panel edges), not tied
+        // to the last credits line.
+        closeButton.setBounds(body.getRight() - 120,
+                              body.getBottom() - buttonRowH, 120,
+                              buttonRowH);
     }
 
     void mouseDown(const juce::MouseEvent& e) override
@@ -5230,6 +6657,9 @@ private:
     juce::Label glowCaption;
     PolyOverlayPanel panel;
     GuiSettingsButton monitorToggle;
+#if KLANG_FILM_THEME
+    GuiSettingsButton filmButton;
+#endif
     GuiSettingsButton darkButton;
     GuiSettingsButton midDarkButton;
     GuiSettingsButton paperButton;
@@ -5302,6 +6732,18 @@ public:
         repaint();
     }
 
+    // Hover arrow-key operation: any arrow key toggles the switch.
+    bool canStepWithArrowKeys() const { return isEnabled(); }
+
+    bool arrowStep()
+    {
+        if (! canStepWithArrowKeys())
+            return false;
+
+        triggerClick();
+        return true;
+    }
+
     void paintButton(juce::Graphics& g, bool highlighted, bool /*down*/) override
     {
         juce::ignoreUnused(highlighted);
@@ -5310,7 +6752,8 @@ public:
         // Mod matrix rows keep their 1 px inset; the compact master FX bar
         // gets a slightly larger one so it reads as a bar inside the frame
         // instead of a divider touching the top and bottom lines.
-        const float barInset = compactBar ? 4.0f : 1.0f;
+        const float barInset =
+            klangtheme::filmBase ? 2.0f : (compactBar ? 4.0f : 1.0f);
         const float barHeight = juce::jmax(1.0f, r.getHeight() - barInset * 2.0f);
         const auto bar = juce::Rectangle<float>(
             r.getCentreX() - barWidth * 0.5f,
@@ -5318,6 +6761,35 @@ public:
             barWidth, barHeight);
 
 if (editorUsesNewTheme()) {
+        if (klangtheme::filmBase)
+        {
+            if (! compactBar)
+            {
+                // Film mod-matrix row switch: the bounds are the exact
+                // 4 x 16 bar cell. On = filled white bar, off = hollow
+                // hairline outline (prototype disabled row).
+                if (getToggleState())
+                {
+                    g.setColour(klangtheme::film::whitePrimary());
+                    g.fillRect(r);
+                }
+                else
+                {
+                    g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                        klangtheme::film::alpha::border));
+                    g.drawRect(r.reduced(0.5f), 1.0f);
+                }
+
+                return;
+            }
+
+            // Film compact master-FX bar: flat bar, on = full ink, off = dim.
+            g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                getToggleState() ? 1.0f : 0.32f));
+            g.fillRect(bar);
+            return;
+        }
+
         // V05 status bar: indicator ink when active, dashed border tone when
         // inactive, slightly rounded (prototype mod-matrix slot).
         g.setColour(getToggleState() ? klangtheme::color::indicator::ink
@@ -5356,7 +6828,44 @@ public:
         const auto r = getLocalBounds().toFloat().reduced(1.0f);
         const float dashes[] = { 6.0f, 4.0f };
 
-if (editorUsesNewTheme()) {
+if (klangtheme::filmBase)
+        {
+            // Film: thin hairline across the row with a centred "+", no
+            // dashed box (prototype add-row). Hover brightens the whole row
+            // area (soft white wash) plus both lines and the plus.
+            const auto white = klangtheme::film::whitePrimary();
+            if (hovering)
+            {
+                g.setColour(white.withAlpha(klangtheme::film::alpha::hover));
+                g.fillRect(getLocalBounds().toFloat());
+            }
+            const float centreX = (float) getWidth() * 0.5f;
+            const float centreY = (float) getHeight() * 0.5f;
+            const float inset = 10.0f;
+            const float gap = 16.0f;
+            const float left = inset;
+            const float right = (float) getWidth() - inset;
+
+            if (right > left + gap * 2.0f + 2.0f)
+            {
+                g.setColour(white.withAlpha(
+                    hovering ? klangtheme::film::alpha::labelText
+                             : klangtheme::film::alpha::border));
+                g.fillRect(left, centreY - 0.5f,
+                           centreX - gap - left, 1.0f);
+                g.fillRect(centreX + gap, centreY - 0.5f,
+                           right - (centreX + gap), 1.0f);
+            }
+
+            const float arm = 11.0f;
+            const float thickness = 1.6f;
+            g.setColour(white.withAlpha(hovering ? 1.0f : 0.82f));
+            g.fillRect(centreX - arm * 0.5f, centreY - thickness * 0.5f,
+                       arm, thickness);
+            g.fillRect(centreX - thickness * 0.5f, centreY - arm * 0.5f,
+                       thickness, arm);
+        }
+else if (editorUsesNewTheme()) {
         // V05 dashed add slot: rounded dashed outline, 11 px plus icon; the
         // outline and plus brighten to labelGray on hover.
         juce::Path outline;
@@ -5578,6 +7087,31 @@ if (editorUsesNewTheme()) {
         }
     }
 
+    // Hover arrow-key operation (previous/next page, wrapping).
+    bool canStepWithArrowKeys() const
+    {
+        return isEnabled() && pageCount >= 2;
+    }
+
+    bool arrowStep(int delta)
+    {
+        if (! canStepWithArrowKeys() || delta == 0)
+            return false;
+
+        const int wanted = ((active + delta) % pageCount + pageCount) % pageCount;
+
+        if (wanted != active)
+        {
+            active = wanted;
+            repaint();
+
+            if (onSelect != nullptr)
+                onSelect(active);
+        }
+
+        return true;
+    }
+
 private:
     static constexpr float pageGap = 16.0f;
     int pageCount = 1;
@@ -5620,6 +7154,49 @@ public:
 
     int getActiveIndex() const noexcept { return active; }
     int getTitleCount() const noexcept { return titleCount; }
+
+    // Film theme: show only the active title as an underlined dropdown
+    // (prototype section-title logic). Clicking cycles through up to three
+    // entries; hover triangles step left/right. Inactive in other themes.
+    void setFilmDropdownMode(bool shouldUse)
+    {
+        filmDropdownMode = shouldUse;
+        repaint();
+    }
+
+    bool isFilmDropdownActive() const noexcept
+    {
+        return filmDropdownMode && klangtheme::filmBase && ! singleTitle;
+    }
+
+    // Hover arbitration with a neighbouring control (Film OSC header):
+    // while suppressed, this switch yields hit-testing entirely so the
+    // control below receives enter/move/down events in the overlap zone.
+    void setHitTestSuppressed(bool suppressed)
+    {
+        if (suppressed != hitTestSuppressed)
+        {
+            hitTestSuppressed = suppressed;
+            repaint();
+        }
+    }
+
+    bool hitTest(int x, int y) override
+    {
+        return ! hitTestSuppressed && juce::Component::hitTest(x, y);
+    }
+
+    void mouseEnter(const juce::MouseEvent&) override
+    {
+        hovered = true;
+        repaint();
+    }
+
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        hovered = false;
+        repaint();
+    }
 
     // Draws only titleA as a plain heading (no underline, no connector) and
     // disables switching. Used for the NOISE title on models without AUX OSC.
@@ -5688,10 +7265,11 @@ public:
     // Ink widths of the current titles, measured exactly as in paint().
     std::vector<float> titleInkWidths() const
     {
-        const juce::Font font = editorUsesNewTheme()
-            ? klangSectionTitleFont()
-            : juce::Font(klangfont::options(designtokens::typography::heading,
-                                            juce::Font::bold));
+        const juce::Font font =
+            editorUsesNewTheme()
+                ? klangSectionTitleFont()
+                : juce::Font(klangfont::options(designtokens::typography::heading,
+                                                juce::Font::bold));
         std::vector<float> widths;
 
         for (auto& text : currentTitleTexts())
@@ -5730,10 +7308,53 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        const juce::Font font = editorUsesNewTheme()
-            ? klangSectionTitleFont()
-            : juce::Font(klangfont::options(designtokens::typography::heading,
-                                            juce::Font::bold));
+        if (isFilmDropdownActive())
+        {
+            const juce::Font font = klangSectionTitleFont();
+            const auto texts = currentTitleTexts();
+            const juce::String text =
+                texts[(size_t) juce::jlimit(0, titleCount - 1, active)]
+                    .toUpperCase();
+
+            juce::GlyphArrangement glyphs;
+            glyphs.addLineOfText(font, text, 0.0f, 0.0f);
+            const auto ink = glyphs.getBoundingBox(
+                0, glyphs.getNumGlyphs(), true);
+
+            const float textX =
+                (float) klangtheme::film::listLayout::titleTextInset;
+            const float centreY = (float) getHeight() * 0.5f;
+            const float dy = centreY - ink.getCentreY();
+
+            {
+                juce::Graphics::ScopedSaveState state(g);
+                g.setColour(klangtheme::film::inkPrimary());
+                g.addTransform(juce::AffineTransform::translation(
+                    textX - ink.getX(), dy));
+                glyphs.draw(g);
+            }
+
+            // Underline: 1.6 px, exactly in text width, at bottom - 3
+            // (prototype title-dropdown geometry).
+            g.setColour(klangtheme::film::inkPrimary());
+            g.fillRect(juce::Rectangle<float>(
+                textX, (float) getHeight() - 3.0f, ink.getWidth(), 1.6f));
+
+            if (hovered
+                || (bool) getProperties().getWithDefault("filmForceHover",
+                                                        false))
+                klangtheme::film::arrow::drawFlanking(
+                    g, textX, textX + ink.getWidth(), centreY,
+                    klangtheme::film::inkPrimary());
+
+            return;
+        }
+
+        const juce::Font font =
+            editorUsesNewTheme()
+                ? klangSectionTitleFont()
+                : juce::Font(klangfont::options(designtokens::typography::heading,
+                                                juce::Font::bold));
         g.setFont(font);
 if (! editorUsesNewTheme()) {
         g.setColour(accent);
@@ -5781,8 +7402,12 @@ if (editorUsesNewTheme()) {
             return;
         }
 
-        const float underlineHeight = editorUsesNewTheme()
-            ? klangtheme::geometry::strokeTabIndicator : 2.0f;
+        const bool film = klangtheme::filmBase;
+        const float underlineHeight =
+            editorUsesNewTheme()
+                ? (film ? 1.6f : klangtheme::geometry::strokeTabIndicator) : 2.0f;
+        const float underlineBottom =
+            film ? (float) getHeight() - 3.0f : (float) getHeight() - 2.0f;
 
         auto drawTitle = [&](int index, float targetLeft)
         {
@@ -5795,7 +7420,7 @@ if (editorUsesNewTheme()) {
             g.addTransform(juce::AffineTransform::translation(
                 targetLeft - drawn.ink.getX(), dy));
             drawn.glyphs.draw(g);
-            drawn.underline = { targetLeft, (float)getHeight() - 2.0f,
+            drawn.underline = { targetLeft, underlineBottom,
                                 drawn.ink.getWidth(), underlineHeight };
         };
 
@@ -5841,6 +7466,34 @@ if (editorUsesNewTheme()) {
         if (singleTitle || titleCount < 2)
             return;
 
+        if (isFilmDropdownActive())
+        {
+            // Prototype title dropdowns: hover triangles step, clicking the
+            // title text cycles through the entries.
+            const float textX =
+                (float) klangtheme::film::listLayout::titleTextInset;
+            const float x = (float) e.getMouseDownX();
+            const auto widths = titleInkWidths();
+            const float textEnd =
+                textX + widths[(size_t) juce::jlimit(0, titleCount - 1, active)];
+            const int direction =
+                klangtheme::film::arrow::hitDirection(textX, textEnd, x);
+            // Arrow zones step back/forward; clicking the title text cycles
+            // to the next entry (same rule as the OSC family switch).
+            const int delta = direction != 0 ? direction : 1;
+
+            const int wanted =
+                (active + delta + titleCount) % titleCount;
+
+            active = wanted;
+            repaint();
+
+            if (onSelect != nullptr)
+                onSelect(active);
+
+            return;
+        }
+
         // Direct selection: a click on a title activates that title
         // (clicking the active title does nothing). A click on the
         // connector line between titles cycles to the next view.
@@ -5875,6 +7528,34 @@ if (editorUsesNewTheme()) {
         }
     }
 
+    // Hover arrow-key operation: steps through the same titles the click
+    // zoned handles (wrapping); the Film title dropdown follows the same
+    // cycle logic as its title-text click.
+    bool canStepWithArrowKeys() const
+    {
+        return isEnabled() && ! singleTitle && titleCount >= 2;
+    }
+
+    bool arrowStep(int delta)
+    {
+        if (! canStepWithArrowKeys() || delta == 0)
+            return false;
+
+        const int wanted = ((active + delta) % titleCount + titleCount)
+                           % titleCount;
+
+        if (wanted != active)
+        {
+            active = wanted;
+            repaint();
+
+            if (onSelect != nullptr)
+                onSelect(active);
+        }
+
+        return true;
+    }
+
 private:
     juce::String titleA { "AMP ENV" };
     juce::String titleB { "SEQ" };
@@ -5885,6 +7566,9 @@ private:
     int active = 0;
     int titleCount = 2;
     bool singleTitle = false;
+    bool filmDropdownMode = false;
+    bool hovered = false;
+    bool hitTestSuppressed = false;
 };
 
 // Running light for the step sequencer: five boxes, the current step filled.
@@ -5997,7 +7681,7 @@ public:
     SeqFaderStrip()
     {
         setInterceptsMouseClicks(true, false);
-        interaction::declare(*this, interaction::Cursor::UpDown,
+        interaction::declare(*this, interaction::Cursor::Arrow,
                              interaction::Hover::Drag);
     }
 
@@ -6036,6 +7720,14 @@ private:
 class MacroSixContent : public juce::Component
 {
 public:
+    MacroSixContent()
+    {
+        // The editor focuses the content while an arrow-operable control is
+        // hovered, so arrow keys can be routed to it; plain clicks on empty
+        // content space may focus it too without side effects.
+        setWantsKeyboardFocus(true);
+    }
+
     // Optional: a double click on empty title-bar space toggles the editor's
     // fullscreen size. Child controls consume their own mouse events, so the
     // callback only fires on the bare background. Left unset this does nothing,
@@ -6044,6 +7736,18 @@ public:
 
     // Optional overlay painted after all children (section emphasis tint).
     std::function<void(juce::Graphics&)> onPaintOverChildren;
+
+    // Optional arrow-key hook: the editor handles Up/Down/Left/Right here
+    // for the control currently hovered by the mouse pointer.
+    std::function<bool(const juce::KeyPress&)> onKeyPressed;
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        if (onKeyPressed != nullptr)
+            return onKeyPressed(key);
+
+        return false;
+    }
 
     void mouseDoubleClick(const juce::MouseEvent& e) override
     {
@@ -6068,12 +7772,29 @@ public:
     }
 };
 
+// Film section hairline (20 % white ink), used for the VOICES row dividers.
+class FilmHairline : public juce::Component
+{
+public:
+    FilmHairline() { setInterceptsMouseClicks(false, false); }
+
+    void paint(juce::Graphics& g) override
+    {
+        g.setColour(klangtheme::film::whitePrimary().withAlpha(
+            klangtheme::film::alpha::hairline));
+        g.fillRect(0, 0, getWidth(), 1);
+    }
+};
+
 class FilterSubtypeChoice : public juce::Component
 {
 public:
     explicit FilterSubtypeChoice(juce::AudioProcessorValueTreeState& s)
         : state(s)
     {
+        // Film: the value text is right-aligned; the section builder adds right
+        // arrow room so the text can end flush with the section content edge.
+        getProperties().set("filmValueRightAlign", true);
         label.setJustificationType(juce::Justification::centredLeft);
         styleCaptionLabel(label);
         addAndMakeVisible(label);
@@ -6083,7 +7804,47 @@ public:
         box.setColour(juce::ComboBox::outlineColourId, outline);
         box.setColour(juce::ComboBox::arrowColourId, accent);
         box.setLookAndFeel(&editorLookAndFeel());
+        box.getProperties().set("filmValueUpperCase", true);
+        box.getProperties().set("filmValueSemiBold", true);
         addAndMakeVisible(box);
+
+        // Prev/next step buttons (Film: visible on hover, like the
+        // other dropdowns' arrows).
+        for (auto* button : { &prevButton, &nextButton })
+        {
+            button->setColour(juce::TextButton::buttonColourId, control);
+            button->setColour(juce::TextButton::buttonOnColourId, accent);
+            button->setColour(juce::TextButton::textColourOffId, text);
+            button->setColour(juce::TextButton::textColourOnId, background);
+            button->setLookAndFeel(&editorLookAndFeel());
+            button->setVisible(false);
+            button->getProperties().set("filmHeaderButton", true);
+            addAndMakeVisible(*button);
+        }
+
+        prevButton.getProperties().set("filmArrow", -1);
+        nextButton.getProperties().set("filmArrow", 1);
+
+        const auto step = [this](int delta)
+        {
+            const int count = box.getNumItems();
+
+            if (count <= 0)
+                return;
+
+            int index = box.getSelectedItemIndex();
+
+            if (index < 0)
+                index = delta > 0 ? -1 : count;
+
+            index = ((index + delta) % count + count) % count;
+            box.setSelectedItemIndex(index, juce::sendNotificationSync);
+        };
+
+        prevButton.onClick = [this, step] { step(-1); };
+        nextButton.onClick = [this, step] { step(1); };
+
+        addMouseListener(this, true);
 
         setFilterType(0);
     }
@@ -6098,9 +7859,77 @@ public:
         setFilterType(0);
     }
 
+    void mouseEnter(const juce::MouseEvent&) override
+    {
+        if (klangtheme::filmBase)
+            return;
+
+        hovered = true;
+        resized();
+    }
+
+    void mouseMove(const juce::MouseEvent&) override
+    {
+        if (klangtheme::filmBase)
+            return;
+
+        resized();
+    }
+
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        if (klangtheme::filmBase)
+            return;
+
+        juce::Component::SafePointer<FilterSubtypeChoice> safeThis(this);
+        juce::Timer::callAfterDelay(1, [safeThis]
+        {
+            if (safeThis != nullptr)
+            {
+                safeThis->hovered = false;
+                safeThis->resized();
+            }
+        });
+    }
+
     void resized() override
     {
         auto r = getLocalBounds();
+
+        if (klangtheme::filmBase)
+        {
+            // Prototype: label on the left and the dropdown value on the same
+            // 28 px line (measured label width + gap; the combo keeps its own
+            // left arrow room). The section builder widens the component left
+            // by filmLeftBleed, so the label still sits on the content edge.
+            label.setFont(klangfont::filmLabelFont(
+                klangtheme::film::typography::labelScale, false,
+                klangtheme::film::typography::trackingLabel));
+            label.setBorderSize(juce::BorderSize<int>(0));
+            label.setJustificationType(juce::Justification::centredLeft);
+
+            const int bleed = (int) getProperties().getWithDefault(
+                "filmLeftBleed", 0);
+            const auto r = getLocalBounds();
+            const int contentX = r.getX() + bleed;
+            const int labelW = juce::roundToInt(
+                juce::GlyphArrangement::getStringWidth(
+                    label.getFont(), label.getText().toUpperCase()));
+            constexpr int labelGap = 10;
+            const int boxX = contentX + labelW + labelGap;
+
+            label.setBounds(contentX, r.getY(), labelW, r.getHeight());
+            box.getProperties().set("filmTextLeftInset", 14);
+            box.getProperties().set("filmValueRightAlign", true);
+            box.setBounds(boxX, r.getY(),
+                          juce::jmax(1, r.getRight() - boxX), r.getHeight());
+            prevButton.setVisible(false);
+            nextButton.setVisible(false);
+            return;
+        }
+
+        prevButton.setVisible(false);
+        nextButton.setVisible(false);
         label.setBounds(r.removeFromTop(18));
         box.setBounds(r.removeFromTop(28));
     }
@@ -6120,7 +7949,7 @@ public:
         switch (type)
         {
         case 1:
-            labelText = "Compensation";
+            labelText = "Comp";
             paramID = "ladderSubtype";
             break;
         case 2:
@@ -6235,12 +8064,34 @@ public:
                 sortedAttachment->sendInitialUpdate();
             }
         }
+
+        if (klangtheme::filmBase)
+            resized(); // dropdown width follows the new text
+    }
+
+    // Hover arrow-key operation: caption and bleed area step the active
+    // subtype dropdown through its existing key handler (sorted display
+    // order, notifications and filtering stay unchanged).
+    bool canStepWithArrowKeys() const
+    {
+        return isEnabled() && box.isEnabled() && box.isVisible()
+               && box.getNumItems() > 0;
+    }
+
+    bool arrowStepByKey(const juce::KeyPress& key)
+    {
+        if (! canStepWithArrowKeys())
+            return false;
+
+        return box.keyPressed(key);
     }
 
 private:
     juce::AudioProcessorValueTreeState& state;
     juce::Label label;
     ModelComboBox box;
+    juce::TextButton prevButton { "<" }, nextButton { ">" };
+    bool hovered = false;
     std::vector<int> displayToParam;
     std::unique_ptr<juce::ParameterAttachment> sortedAttachment;
     std::function<bool(const juce::String&)> keepParameterOrderPredicate =
@@ -6591,6 +8442,209 @@ private:
     float uiScale;
     float nameWidth;
 };
+
+// --- Hover arrow-key operation ----------------------------------------------
+
+// Maps Up/Left to -1 and Down/Right to +1. Other keys (including Home/End,
+// which stay keyboard-focus-only on combos) are not hover-arrow keys.
+inline bool arrowKeyDelta(const juce::KeyPress& key, int& delta)
+{
+    const int code = key.getKeyCode();
+
+    if (code == juce::KeyPress::upKey || code == juce::KeyPress::leftKey)
+    {
+        delta = -1;
+        return true;
+    }
+
+    if (code == juce::KeyPress::downKey || code == juce::KeyPress::rightKey)
+    {
+        delta = 1;
+        return true;
+    }
+
+    delta = 0;
+    return false;
+}
+
+// Slider/knob arrow direction: Right/Up increase, Left/Down decrease (unlike
+// list stepping above, Up is not "previous" here).
+inline int sliderArrowDirection(const juce::KeyPress& key)
+{
+    const int code = key.getKeyCode();
+
+    if (code == juce::KeyPress::upKey || code == juce::KeyPress::rightKey)
+        return 1;
+
+    if (code == juce::KeyPress::downKey || code == juce::KeyPress::leftKey)
+        return -1;
+
+    return 0;
+}
+
+inline bool isArrowOperableControl(juce::Component* component)
+{
+    if (component == nullptr || ! component->isVisible()
+        || ! component->isEnabled())
+        return false;
+
+    if (auto* combo = dynamic_cast<PresetComboBox*>(component))
+        return combo->getNumItems() > 0;
+
+    if (auto* combo = dynamic_cast<ModelComboBox*>(component))
+        return combo->getNumItems() > 0;
+
+    if (auto* choice = dynamic_cast<MacroSixChoice*>(component))
+        return choice->canStepWithArrowKeys();
+
+    if (auto* filter = dynamic_cast<FilterSubtypeChoice*>(component))
+        return filter->canStepWithArrowKeys();
+
+    if (auto* title = dynamic_cast<SectionTitleSwitch*>(component))
+        return title->canStepWithArrowKeys();
+
+    if (auto* page = dynamic_cast<SectionPageSwitch*>(component))
+        return page->canStepWithArrowKeys();
+
+    if (auto* toggle = dynamic_cast<MacroSixToggle*>(component))
+        return toggle->canStepWithArrowKeys();
+
+    if (auto* modSlot = dynamic_cast<ModSlotSwitch*>(component))
+        return modSlot->canStepWithArrowKeys();
+
+    if (auto* push = dynamic_cast<MacroSixPushButton*>(component))
+        return push->canStepWithArrowKeys();
+
+    if (auto* settings = dynamic_cast<GuiSettingsButton*>(component))
+        return settings->canStepWithArrowKeys();
+
+    if (auto* knob = dynamic_cast<MacroSixKnob*>(component))
+        return knob->canStepWithArrowKeys();
+
+    if (auto* slider = dynamic_cast<juce::Slider*>(component))
+        return slider->isEnabled() && slider->isVisible()
+               && slider->getMaximum() > slider->getMinimum();
+
+    return false;
+}
+
+// Walks from the component under the mouse up to the nearest allowed root and
+// returns the first arrow-operable control below that root (never the root
+// itself). Components outside every allowed root (popups, tutorial panels,
+// dialogs) resolve to nullptr.
+template <typename RootPredicate>
+inline juce::Component* resolveArrowOperableComponent(
+    juce::Component* start, RootPredicate&& isAllowedRoot)
+{
+    if (start == nullptr)
+        return nullptr;
+
+    juce::Component* root = nullptr;
+
+    for (auto* c = start; c != nullptr; c = c->getParentComponent())
+    {
+        if (isAllowedRoot(c))
+        {
+            root = c;
+            break;
+        }
+    }
+
+    if (root == nullptr)
+        return nullptr;
+
+    for (auto* c = start; c != nullptr; c = c->getParentComponent())
+    {
+        if (c == root)
+            break;
+
+        if (isArrowOperableControl(c))
+            return c;
+    }
+
+    return nullptr;
+}
+
+inline bool stepSliderByArrowKey(juce::Slider& slider, int delta)
+{
+    if (! slider.isEnabled() || delta == 0
+        || slider.getMaximum() <= slider.getMinimum())
+        return false;
+
+    if (auto* macroSlider = dynamic_cast<MacroSixSlider*>(&slider))
+        return macroSlider->arrowStep(delta);
+
+    // Generic juce::Slider fallback (none of the KLANG controls need it today,
+    // but shared widgets in other plug-ins may).
+    const double current = slider.getValue();
+    const double proportion = slider.valueToProportionOfLength(current);
+    double next = slider.proportionOfLengthToValue(
+        juce::jlimit(0.0, 1.0, proportion + (double) delta * 0.001));
+
+    if (std::abs(next - current) < 1.0e-12)
+    {
+        const double interval = slider.getInterval();
+        const double span = slider.getMaximum() - slider.getMinimum();
+        next = current
+               + (double) delta
+                     * (interval > 0.0 ? interval : span * 0.001);
+    }
+
+    next = juce::jlimit(slider.getMinimum(), slider.getMaximum(), next);
+    slider.setValue(next, juce::sendNotificationSync);
+    return true;
+}
+
+inline bool dispatchArrowKeyToControl(juce::Component* target,
+                                      const juce::KeyPress& key, int delta)
+{
+    if (target == nullptr || ! target->isShowing() || ! target->isEnabled())
+        return false;
+
+    if (auto* choice = dynamic_cast<MacroSixChoice*>(target))
+        return choice->arrowStepByKey(key);
+
+    if (auto* filter = dynamic_cast<FilterSubtypeChoice*>(target))
+        return filter->arrowStepByKey(key);
+
+    if (auto* title = dynamic_cast<SectionTitleSwitch*>(target))
+        return title->arrowStep(delta);
+
+    if (auto* page = dynamic_cast<SectionPageSwitch*>(target))
+        return page->arrowStep(delta);
+
+    if (auto* toggle = dynamic_cast<MacroSixToggle*>(target))
+        return toggle->arrowStep(delta);
+
+    if (auto* modSlot = dynamic_cast<ModSlotSwitch*>(target))
+        return modSlot->arrowStep();
+
+    if (auto* push = dynamic_cast<MacroSixPushButton*>(target))
+        return push->arrowStep(delta);
+
+    if (auto* settings = dynamic_cast<GuiSettingsButton*>(target))
+        return settings->arrowStep(delta);
+
+    if (auto* knob = dynamic_cast<MacroSixKnob*>(target))
+    {
+        const int direction = sliderArrowDirection(key);
+        return direction != 0 && knob->arrowStepByKey(direction);
+    }
+
+    if (auto* slider = dynamic_cast<juce::Slider*>(target))
+    {
+        const int direction = sliderArrowDirection(key);
+        return direction != 0 && stepSliderByArrowKey(*slider, direction);
+    }
+
+    if (auto* combo = dynamic_cast<PresetComboBox*>(target))
+        return combo->keyPressed(key);
+
+    if (auto* combo = dynamic_cast<ModelComboBox*>(target))
+        return combo->keyPressed(key);
+
+    return false;
+}
 
 } // namespace polyui
 

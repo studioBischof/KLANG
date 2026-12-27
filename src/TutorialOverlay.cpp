@@ -2441,10 +2441,14 @@ void TutorialOverlay::resized()
 
     constexpr int closeWidth = 28;
     constexpr int dockWidth = 62;
+    const int overlayButtonH =
+        klangtheme::filmBase ? klangtheme::film::layout::buttonHeight : 22;
     closeButton.setBounds(header.removeFromRight(closeWidth + 10)
-                              .withSizeKeepingCentre(closeWidth, 22));
+                              .withSizeKeepingCentre(closeWidth,
+                                                     overlayButtonH));
     dockButton.setBounds(header.removeFromRight(dockWidth + 6)
-                             .withSizeKeepingCentre(dockWidth, 22));
+                             .withSizeKeepingCentre(dockWidth,
+                                                    overlayButtonH));
     titleLabel.setBounds(32, 0, juce::jmax(20, header.getWidth() - 40),
                          headerHeight);
 

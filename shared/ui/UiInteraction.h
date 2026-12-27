@@ -5,8 +5,8 @@
 // The rule from DESIGN-SYSTEM.md §9:
 //   - pointing hand for clickable controls and areas (buttons, links,
 //     dropdowns, hidden hit areas)
-//   - vertical double arrow for rotary and vertical drag controls
-//   - horizontal double arrow for horizontal sliders
+//   - standard system arrow for everything else, including sliders, rotary
+//     knobs and vertical faders (no custom direction cursors)
 //   - hover never paints a fill, except open dropdown lists show a row
 //     highlight; only pressed states may use a wash
 //
@@ -26,9 +26,7 @@ namespace interaction
 enum class Cursor
 {
     Arrow,
-    Hand,
-    UpDown,
-    LeftRight
+    Hand
 };
 
 enum class Hover
@@ -44,8 +42,6 @@ inline const char* cursorToken(Cursor cursor)
     switch (cursor)
     {
     case Cursor::Hand: return "hand";
-    case Cursor::UpDown: return "updown";
-    case Cursor::LeftRight: return "leftright";
     case Cursor::Arrow:
     default: return "arrow";
     }
@@ -53,55 +49,28 @@ inline const char* cursorToken(Cursor cursor)
 
 inline juce::MouseCursor mouseCursorFor(Cursor cursor)
 {
-    switch (cursor)
-    {
-    case Cursor::Hand: return juce::MouseCursor::PointingHandCursor;
-    case Cursor::UpDown: return juce::MouseCursor::UpDownResizeCursor;
-    case Cursor::LeftRight: return juce::MouseCursor::LeftRightResizeCursor;
-    case Cursor::Arrow:
-    default: return juce::MouseCursor::NormalCursor;
-    }
+    return cursor == Cursor::Hand ? juce::MouseCursor::PointingHandCursor
+                                  : juce::MouseCursor::NormalCursor;
 }
 
 inline const char* cursorTokenForMouseCursor(const juce::MouseCursor& cursor)
 {
     if (cursor == juce::MouseCursor::PointingHandCursor)
         return "hand";
-    if (cursor == juce::MouseCursor::UpDownResizeCursor)
-        return "updown";
-    if (cursor == juce::MouseCursor::LeftRightResizeCursor)
-        return "leftright";
     if (cursor == juce::MouseCursor::IBeamCursor)
         return "ibeam";
     return "arrow";
 }
 
+// Drag controls (horizontal sliders, rotary knobs and vertical faders) all
+// keep the standard system arrow cursor; only clickable buttons use the
+// pointing hand.
 inline juce::MouseCursor mouseCursorForSliderStyle(juce::Slider::SliderStyle style)
 {
-    switch (style)
-    {
-    case juce::Slider::LinearHorizontal:
-    case juce::Slider::LinearBar:
-    case juce::Slider::TwoValueHorizontal:
-    case juce::Slider::ThreeValueHorizontal:
-        return juce::MouseCursor::LeftRightResizeCursor;
-
-    case juce::Slider::LinearVertical:
-    case juce::Slider::LinearBarVertical:
-    case juce::Slider::TwoValueVertical:
-    case juce::Slider::ThreeValueVertical:
-    case juce::Slider::Rotary:
-    case juce::Slider::RotaryHorizontalDrag:
-    case juce::Slider::RotaryVerticalDrag:
-    case juce::Slider::RotaryHorizontalVerticalDrag:
-        return juce::MouseCursor::UpDownResizeCursor;
-
-    case juce::Slider::IncDecButtons:
+    if (style == juce::Slider::IncDecButtons)
         return juce::MouseCursor::PointingHandCursor;
 
-    default:
-        return juce::MouseCursor::NormalCursor;
-    }
+    return juce::MouseCursor::NormalCursor;
 }
 
 inline void setHandCursorRecursive(juce::Component& component)

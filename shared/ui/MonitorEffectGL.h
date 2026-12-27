@@ -14,6 +14,9 @@
 
 #include <atomic>
 #include <memory>
+#include <vector>
+
+#include "FilmEffect.h"
 
 namespace polyui
 {
@@ -24,6 +27,28 @@ public:
     explicit MonitorEffectGL(juce::Component& targetIn)
         : target(targetIn)
     {
+        const auto grainTile = createFilmGrainTile();
+        if (grainTile.isValid() && grainTile.getWidth() > 0
+            && grainTile.getHeight() > 0)
+        {
+            const int tw = grainTile.getWidth();
+            const int th = grainTile.getHeight();
+            grainBytes.resize(256 * 256 * 3);
+
+            for (int y = 0; y < 256; ++y)
+            {
+                for (int x = 0; x < 256; ++x)
+                {
+                    const auto c = grainTile.getPixelAt(x % tw, y % th);
+                    const size_t idx =
+                        ((size_t) y * 256u + (size_t) x) * 3u;
+                    grainBytes[idx] = (juce::uint8) c.getRed();
+                    grainBytes[idx + 1] = (juce::uint8) c.getGreen();
+                    grainBytes[idx + 2] = (juce::uint8) c.getBlue();
+                }
+            }
+        }
+
         context.setRenderer(this);
         context.setComponentPaintingEnabled(true);
         context.setMultisamplingEnabled(false);
@@ -63,6 +88,21 @@ public:
                && ! shaderFailed.load(std::memory_order_relaxed);
     }
 
+    // True once the GL surface has actually presented an opaque frame
+    // (shader compiled + layered window shown). The context-ready flag
+    // alone fires long before anything is visible.
+    bool hasPresentedFrame() const noexcept
+    {
+        return context.hasPresentedFirstFrame();
+    }
+
+    // Number of successfully shader-processed frames since context
+    // creation (incremented on the GL thread per presented frame).
+    int getPresentedFrameCount() const noexcept
+    {
+        return presentedFrames.load(std::memory_order_relaxed);
+    }
+
     void setBackgroundColour(juce::Colour colour) noexcept
     {
         bgR.store((float) colour.getRed() / 255.0f, std::memory_order_relaxed);
@@ -80,6 +120,45 @@ public:
                    std::memory_order_relaxed);
         glow.store(juce::jlimit(0.0f, 1.0f, glowAmount),
                    std::memory_order_relaxed);
+    }
+
+    // Film theme mode: replaces the CRT pipeline with the film bloom + static
+    // grain pass (white-ink defaults). Set film=false for the regular CRT.
+    void setFilmParameters(bool shouldUseFilm, float grainOpacity,
+                           float whiteGlowFactor) noexcept
+    {
+        filmMode.store(shouldUseFilm, std::memory_order_relaxed);
+        filmGrain.store(juce::jlimit(0.0f, 0.25f, grainOpacity),
+                        std::memory_order_relaxed);
+        filmGlow.store(juce::jlimit(0.0f,
+                                    klangtheme::film::glow::whiteMax,
+                                    whiteGlowFactor),
+                       std::memory_order_relaxed);
+    }
+
+    // Film opening animation progress (0 = #141517, 1 = full image).
+    void setFilmIntro(float progress) noexcept
+    {
+        filmIntro.store(juce::jlimit(0.0f, 1.0f, progress),
+                        std::memory_order_relaxed);
+    }
+
+    // Dropdown backdrop halo (prototype rules): rect in film design
+    // coordinates (1388 x 748), amount 0..1. Pixels outside the rect
+    // within 26 design px get blurred + warm-glowed in the shader.
+    void setFilmHalo(juce::Rectangle<int> designRect,
+                     juce::Rectangle<int> designRect2, float amount) noexcept
+    {
+        filmHaloX.store((float) designRect.getX(), std::memory_order_relaxed);
+        filmHaloY.store((float) designRect.getY(), std::memory_order_relaxed);
+        filmHaloW.store((float) designRect.getWidth(), std::memory_order_relaxed);
+        filmHaloH.store((float) designRect.getHeight(), std::memory_order_relaxed);
+        filmHaloX2.store((float) designRect2.getX(), std::memory_order_relaxed);
+        filmHaloY2.store((float) designRect2.getY(), std::memory_order_relaxed);
+        filmHaloW2.store((float) designRect2.getWidth(), std::memory_order_relaxed);
+        filmHaloH2.store((float) designRect2.getHeight(), std::memory_order_relaxed);
+        filmHaloAmount.store(juce::jlimit(0.0f, 1.0f, amount),
+                              std::memory_order_relaxed);
     }
 
 private:
@@ -124,6 +203,8 @@ private:
 
         shader->fillRect(*out, juce::Rectangle<int>(0, 0, w, h));
 
+        presentedFrames.fetch_add(1, std::memory_order_relaxed);
+
         return true;
     }
 
@@ -132,8 +213,45 @@ private:
         compileChecked = false;
         shaderFailed.store(false, std::memory_order_relaxed);
 
+        if (! grainBytes.empty())
+        {
+            juce::gl::glGenTextures(1, &grainTexture);
+            juce::gl::glBindTexture(juce::gl::GL_TEXTURE_2D, grainTexture);
+            juce::gl::glTexParameteri(juce::gl::GL_TEXTURE_2D,
+                                      juce::gl::GL_TEXTURE_MIN_FILTER,
+                                      juce::gl::GL_NEAREST);
+            juce::gl::glTexParameteri(juce::gl::GL_TEXTURE_2D,
+                                      juce::gl::GL_TEXTURE_MAG_FILTER,
+                                      juce::gl::GL_NEAREST);
+            juce::gl::glTexParameteri(juce::gl::GL_TEXTURE_2D,
+                                      juce::gl::GL_TEXTURE_WRAP_S,
+                                      juce::gl::GL_REPEAT);
+            juce::gl::glTexParameteri(juce::gl::GL_TEXTURE_2D,
+                                      juce::gl::GL_TEXTURE_WRAP_T,
+                                      juce::gl::GL_REPEAT);
+            juce::gl::glTexImage2D(juce::gl::GL_TEXTURE_2D, 0,
+                                   juce::gl::GL_RGB, 256, 256, 0,
+                                   juce::gl::GL_RGB, juce::gl::GL_UNSIGNED_BYTE,
+                                   grainBytes.data());
+        }
+
         shader = std::make_unique<juce::OpenGLGraphicsContextCustomShader>(
             shaderCode());
+
+        // Pre-compile/link the program now (context is active on this
+        // thread) so the first presented frame does not pay the compile
+        // latency in postProcess.
+        {
+            auto out = juce::createOpenGLGraphicsContext(context, 2, 2);
+
+            if (out != nullptr)
+            {
+                compileChecked = true;
+
+                if (! shader->checkCompilation(*out).wasOk())
+                    shaderFailed.store(true, std::memory_order_relaxed);
+            }
+        }
 
         shader->onShaderActivated = [this](juce::OpenGLShaderProgram& program)
         {
@@ -141,6 +259,7 @@ private:
             const auto outH = (float) juce::jmax(1, sourceHeight);
 
             program.setUniform("tex", 0);
+            program.setUniform("grainTex", 1);
             program.setUniform("resolution", outW, outH);
             program.setUniform("curve",
                                enabled.load(std::memory_order_relaxed)
@@ -158,9 +277,35 @@ private:
                                bgR.load(std::memory_order_relaxed),
                                bgG.load(std::memory_order_relaxed),
                                bgB.load(std::memory_order_relaxed));
+            program.setUniform("filmMode",
+                               filmMode.load(std::memory_order_relaxed) ? 1.0f
+                                                                        : 0.0f);
+            program.setUniform("filmGrain",
+                               filmGrain.load(std::memory_order_relaxed));
+            program.setUniform("filmGlow",
+                               filmGlow.load(std::memory_order_relaxed));
+            program.setUniform("filmIntro",
+                               filmIntro.load(std::memory_order_relaxed));
+            program.setUniform("filmHaloRect",
+                               filmHaloX.load(std::memory_order_relaxed),
+                               filmHaloY.load(std::memory_order_relaxed),
+                               filmHaloW.load(std::memory_order_relaxed),
+                               filmHaloH.load(std::memory_order_relaxed));
+            program.setUniform("filmHaloRect2",
+                               filmHaloX2.load(std::memory_order_relaxed),
+                               filmHaloY2.load(std::memory_order_relaxed),
+                               filmHaloW2.load(std::memory_order_relaxed),
+                               filmHaloH2.load(std::memory_order_relaxed));
+            program.setUniform("filmHaloAmount",
+                               filmHaloAmount.load(std::memory_order_relaxed));
 
             if (context.extensions.glActiveTexture != nullptr)
+            {
+                context.extensions.glActiveTexture(juce::gl::GL_TEXTURE1);
+                juce::gl::glBindTexture(juce::gl::GL_TEXTURE_2D,
+                                        grainTexture);
                 context.extensions.glActiveTexture(juce::gl::GL_TEXTURE0);
+            }
 
             juce::gl::glBindTexture(juce::gl::GL_TEXTURE_2D, sourceTexture);
         };
@@ -177,6 +322,13 @@ private:
     {
         contextCreated.store(false, std::memory_order_relaxed);
         compileChecked = false;
+
+        if (grainTexture != 0)
+        {
+            juce::gl::glDeleteTextures(1, &grainTexture);
+            grainTexture = 0;
+        }
+
         shader.reset();
     }
 
@@ -184,11 +336,32 @@ private:
     {
         return R"(
             uniform sampler2D tex;
+            uniform sampler2D grainTex;
             uniform vec2 resolution;
             uniform float curve;
             uniform float scan;
             uniform float glow;
             uniform vec3 bgColour;
+            uniform float filmMode;
+            uniform float filmGrain;
+            uniform float filmGlow;
+            uniform float filmIntro;
+            uniform vec4 filmHaloRect;
+            uniform vec4 filmHaloRect2;
+            uniform float filmHaloAmount;
+
+            float luma(vec3 c)
+            {
+                return dot(c, vec3(0.299, 0.587, 0.114));
+            }
+
+            vec3 brightSample(vec2 uv)
+            {
+                vec3 c = texture2D(tex, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
+                float l = luma(c);
+                float t = clamp((l - 0.55) / 0.35, 0.0, 1.0);
+                return c * t;
+            }
 
             vec3 sampleUi(vec2 uv)
             {
@@ -201,6 +374,113 @@ private:
                 // varying: the latter shows a 1px seam along the quad diagonal.
                 vec2 uv = vec2(gl_FragCoord.x / resolution.x,
                                1.0 - gl_FragCoord.y / resolution.y);
+
+                if (filmMode > 0.5)
+                {
+                    vec2 fuv = vec2(gl_FragCoord.x / resolution.x,
+                                    gl_FragCoord.y / resolution.y);
+                    vec2 design = vec2(1388.0, 748.0);
+                    vec3 base = texture2D(tex, fuv).rgb;
+
+                    if (filmGlow > 0.001)
+                    {
+                        vec2 d = vec2(1.0) / design;
+                        vec3 inner = vec3(0.0);
+                        vec3 mid = vec3(0.0);
+                        vec3 outer = vec3(0.0);
+
+                        inner += brightSample(fuv + vec2( 1.6,  0.0) * d);
+                        inner += brightSample(fuv + vec2(-1.6,  0.0) * d);
+                        inner += brightSample(fuv + vec2( 0.0,  1.6) * d);
+                        inner += brightSample(fuv + vec2( 0.0, -1.6) * d);
+                        inner += brightSample(fuv + vec2( 1.13,  1.13) * d);
+                        inner += brightSample(fuv + vec2(-1.13,  1.13) * d);
+                        inner += brightSample(fuv + vec2( 1.13, -1.13) * d);
+                        inner += brightSample(fuv + vec2(-1.13, -1.13) * d);
+
+                        mid += brightSample(fuv + vec2( 3.5,  0.0) * d);
+                        mid += brightSample(fuv + vec2(-3.5,  0.0) * d);
+                        mid += brightSample(fuv + vec2( 0.0,  3.5) * d);
+                        mid += brightSample(fuv + vec2( 0.0, -3.5) * d);
+                        mid += brightSample(fuv + vec2( 2.48,  2.48) * d);
+                        mid += brightSample(fuv + vec2(-2.48,  2.48) * d);
+                        mid += brightSample(fuv + vec2( 2.48, -2.48) * d);
+                        mid += brightSample(fuv + vec2(-2.48, -2.48) * d);
+
+                        outer += brightSample(fuv + vec2( 7.0,  0.0) * d);
+                        outer += brightSample(fuv + vec2(-7.0,  0.0) * d);
+                        outer += brightSample(fuv + vec2( 0.0,  7.0) * d);
+                        outer += brightSample(fuv + vec2( 0.0, -7.0) * d);
+                        outer += brightSample(fuv + vec2( 4.95,  4.95) * d);
+                        outer += brightSample(fuv + vec2(-4.95,  4.95) * d);
+                        outer += brightSample(fuv + vec2( 4.95, -4.95) * d);
+                        outer += brightSample(fuv + vec2(-4.95, -4.95) * d);
+
+                        vec3 glowRgb = (inner * 1.0 + mid * 0.8 + outer * 0.6) / 19.2;
+                        float gl = luma(glowRgb);
+                        if (gl > 0.0001)
+                            glowRgb *= pow(gl, 0.55) / gl;
+                        base = clamp(base + glowRgb * (filmGlow * 0.38), 0.0, 1.0);
+                    }
+
+                    if (filmGrain > 0.0001)
+                    {
+                        vec2 gcoord = fuv * design / 256.0;
+                        float n = texture2D(grainTex, gcoord).r * 2.0 - 1.0;
+                        float cap = 1.0 - filmGrain;
+                        base = min(base, vec3(cap));
+                        base += vec3(n * filmGrain);
+                    }
+
+                    if (filmHaloAmount > 0.001 && filmHaloRect.z > 0.5)
+                    {
+                        // Dropdown backdrop halo (prototype formula):
+                        // blur + warm glow outside the list rect, feathered
+                        // over 26 design px. Design Y is top-down here.
+                        vec2 dp = vec2(fuv.x * design.x,
+                                       (1.0 - fuv.y) * design.y);
+                        float haloDist = 1e9;
+                        for (int ri = 0; ri < 2; ++ri)
+                        {
+                            vec4 hr = ri == 0 ? filmHaloRect : filmHaloRect2;
+                            if (hr.z < 0.5) continue;
+                            bool insideR = dp.x >= hr.x && dp.x < hr.x + hr.z
+                                           && dp.y >= hr.y && dp.y < hr.y + hr.w;
+                            if (insideR) { haloDist = -1.0; break; }
+                            float dxr = max(max(hr.x - dp.x, dp.x - (hr.x + hr.z)), 0.0);
+                            float dyr = max(max(hr.y - dp.y, dp.y - (hr.y + hr.w)), 0.0);
+                            haloDist = min(haloDist, length(vec2(dxr, dyr)));
+                        }
+                        if (haloDist >= 0.0 && haloDist < 26.0)
+                        {
+                            float wgt = 1.0 - haloDist / 26.0;
+                            wgt = wgt * wgt * (3.0 - 2.0 * wgt) * filmHaloAmount;
+                            vec2 rad = vec2(4.0) / design;
+                            vec2 drad = vec2(2.83) / design;
+                            vec3 c0 = texture2D(tex, fuv).rgb;
+                            vec3 r1 = texture2D(tex, fuv + vec2( rad.x, 0.0)).rgb;
+                            vec3 r2 = texture2D(tex, fuv + vec2(-rad.x, 0.0)).rgb;
+                            vec3 r3 = texture2D(tex, fuv + vec2(0.0,  rad.y)).rgb;
+                            vec3 r4 = texture2D(tex, fuv + vec2(0.0, -rad.y)).rgb;
+                            vec3 r5 = texture2D(tex, fuv + drad).rgb;
+                            vec3 r6 = texture2D(tex, fuv + vec2(-drad.x,  drad.y)).rgb;
+                            vec3 r7 = texture2D(tex, fuv + vec2( drad.x, -drad.y)).rgb;
+                            vec3 r8 = texture2D(tex, fuv - drad).rgb;
+                            vec3 blurred = (c0 * 4.0 + (r1 + r2 + r3 + r4) * 2.0
+                                            + r5 + r6 + r7 + r8) / 16.0;
+                            base = mix(base, blurred, wgt * 0.45);
+                            base = mix(base, vec3(1.0, 0.957, 0.894), wgt * 0.12);
+                        }
+                    }
+
+                    vec3 finalFilm = clamp(base, 0.0, 1.0);
+                    vec3 filmBg = vec3(20.0 / 255.0, 21.0 / 255.0,
+                                       23.0 / 255.0);
+                    gl_FragColor = vec4(
+                        mix(filmBg, finalFilm, filmIntro), 1.0);
+                    return;
+                }
+
                 vec2 p = uv * 2.0 - 1.0;
                 float r2 = dot(p, p);
 
@@ -248,10 +528,12 @@ private:
     juce::Component& target;
     juce::OpenGLContext context;
     std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> shader;
+    std::vector<juce::uint8> grainBytes;
 
     // Set from the hook just before fillRect(), read from onShaderActivated
     // (same thread, same call).
     GLuint sourceTexture = 0;
+    GLuint grainTexture = 0;
     int sourceWidth = 0;
     int sourceHeight = 0;
 
@@ -265,6 +547,21 @@ private:
     std::atomic<float> curve { 0.0f };
     std::atomic<float> scan { 0.45f };
     std::atomic<float> glow { 0.35f };
+    std::atomic<bool> filmMode { false };
+    std::atomic<float> filmGrain { klangtheme::film::grain::opacity };
+    std::atomic<float> filmGlow {
+        klangtheme::film::glow::defaultWhiteFactor };
+    std::atomic<float> filmIntro { 1.0f };
+    std::atomic<int> presentedFrames { 0 };
+    std::atomic<float> filmHaloX { 0.0f };
+    std::atomic<float> filmHaloY { 0.0f };
+    std::atomic<float> filmHaloW { 0.0f };
+    std::atomic<float> filmHaloH { 0.0f };
+    std::atomic<float> filmHaloAmount { 0.0f };
+    std::atomic<float> filmHaloX2 { 0.0f };
+    std::atomic<float> filmHaloY2 { 0.0f };
+    std::atomic<float> filmHaloW2 { 0.0f };
+    std::atomic<float> filmHaloH2 { 0.0f };
 };
 
 } // namespace polyui

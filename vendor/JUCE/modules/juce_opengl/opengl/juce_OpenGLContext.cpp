@@ -1382,6 +1382,16 @@ bool OpenGLContext::isAttached() const noexcept
     return nativeContext != nullptr;
 }
 
+bool OpenGLContext::hasPresentedFirstFrame() const noexcept
+{
+#if JUCE_WINDOWS
+    return nativeContext != nullptr
+           && nativeContext->hasPresentedFirstFrame();
+#else
+    return nativeContext != nullptr;
+#endif
+}
+
 Component* OpenGLContext::getTargetComponent() const noexcept
 {
     return attachment != nullptr ? attachment->getComponent() : nullptr;

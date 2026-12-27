@@ -16,6 +16,7 @@
 #include "FilterResponseGraph.h"
 #include "EnvelopeGraph.h"
 #include "ui/MonitorEffect.h"
+#include "ui/FilmEffect.h"
 
 // The GPU CRT path needs the patched juce_opengl component-render hook. The
 // option is only defined for the KLANG target; treat it as off elsewhere.
@@ -67,9 +68,26 @@ public:
     void paint(juce::Graphics& g) override
     {
         const auto r = getLocalBounds().toFloat();
+        const auto centre = r.getCentre();
+
+        if (editorUsesNewTheme() && klangtheme::filmBase)
+        {
+            // Film: filled stage-direction triangle, off-white ink (prototype
+            // 3.8 x 4.8 scaled by 0.879 for the 1220 canvas).
+            const float halfHeight = 4.2f;
+            const float halfWidth = 3.3f;
+            juce::Path triangle;
+            triangle.startNewSubPath(centre.x - halfWidth, centre.y - halfHeight);
+            triangle.lineTo(centre.x + halfWidth, centre.y);
+            triangle.lineTo(centre.x - halfWidth, centre.y + halfHeight);
+            triangle.closeSubPath();
+            g.setColour(klangtheme::film::whitePrimary().withAlpha(0.85f));
+            g.fillPath(triangle);
+            return;
+        }
+
         const float halfHeight = juce::jmin(5.0f, r.getHeight() * 0.32f);
         const float halfWidth = juce::jmin(3.0f, r.getWidth() * 0.32f);
-        const auto centre = r.getCentre();
 
         juce::Path chevron;
         chevron.startNewSubPath(centre.x - halfWidth, centre.y - halfHeight);
@@ -94,12 +112,505 @@ public:
     {
         g.setColour(polytheme::roles::backdropWash());
 if (editorUsesNewTheme()) {
-        g.fillRoundedRectangle(getLocalBounds().toFloat(),
-                               klangtheme::geometry::radiusControl);
+        if (klangtheme::filmBase)
+            g.fillRect(getLocalBounds());
+        else
+            g.fillRoundedRectangle(getLocalBounds().toFloat(),
+                                   klangtheme::geometry::radiusControl);
 } else {
         g.fillRect(getLocalBounds());
 }
     }
+};
+
+// Film model dropdown list: in-canvas list opening under the OSC model
+// field, in the grouped layout of the classic KLANG model menu. Entries
+// are grouped by model type with a heading row per group; each entry
+// shows the model name with its one-line description underneath, and the
+// full description (with origin) in a tooltip card beside the hovered row.
+// Width is capped at two columns (530 px), height at 470 px; the list
+// scrolls when the family has more entries than fit.
+class FilmModelListOverlay : public juce::Component
+{
+public:
+    struct Entry
+    {
+        juce::String name;
+        juce::String description;
+        juce::String group;
+        int globalIndex = 0;
+    };
+
+    FilmModelListOverlay()
+    {
+        setInterceptsMouseClicks(true, true);
+        setVisible(false);
+    }
+
+    std::function<void(int)> onSelect;
+
+    // Film backdrop halo: reports (listRect in content/design coordinates,
+    // open) so the editor postprocess can blur/glow around the list.
+    std::function<void(juce::Rectangle<int>, juce::Rectangle<int>, bool)>
+        onHaloChanged;
+
+    void showList(juce::Rectangle<int> fieldRect, float fieldTextX,
+                  std::vector<Entry> entriesIn, int selectedGlobalIndex)
+    {
+        entries = std::move(entriesIn);
+        selectedEntry = -1;
+
+        for (int i = 0; i < (int) entries.size(); ++i)
+            if (entries[(size_t) i].globalIndex == selectedGlobalIndex)
+                selectedEntry = i;
+
+        // Build display rows: a heading row whenever the group changes.
+        rows.clear();
+
+        juce::String lastGroup;
+
+        for (int i = 0; i < (int) entries.size(); ++i)
+        {
+            const auto& entry = entries[(size_t) i];
+
+            if (entry.group.isNotEmpty() && entry.group != lastGroup)
+            {
+                rows.push_back({ true, entry.group, -1, headingH });
+                lastGroup = entry.group;
+            }
+
+            rows.push_back({ false, {}, i, entryH });
+        }
+
+        hoveredRow = -1;
+        scrollPx = 0;
+
+        const auto nameFont = klangfont::filmLabelFont(
+            klangtheme::film::typography::listTitleScale, true,
+            klangtheme::film::typography::trackingValue);
+        const auto descFont = klangfont::filmLabelFont(
+            klangtheme::film::typography::listDescriptionScale, false,
+            klangtheme::film::typography::trackingValue);
+        float widest = 0.0f;
+
+        for (const auto& entry : entries)
+        {
+            widest = juce::jmax(
+                widest,
+                juce::GlyphArrangement::getStringWidth(
+                    nameFont, entry.name.toUpperCase()));
+            widest = juce::jmax(
+                widest,
+                juce::GlyphArrangement::getStringWidth(
+                    descFont, oneLine(entry.description)));
+        }
+
+        const float maxListW = 360.0f; // narrower than two columns; long
+                                       // descriptions truncate (tooltip shows all)
+        int listW = juce::roundToInt(widest) + 8 + 14;
+        listW = juce::jlimit(180, (int) maxListW, listW);
+
+        // Film dropdown rule: the list window opens flush with the left edge
+        // of the field text (first glyph); only the canvas clamp may shift it
+        // left when there is not enough room. Row content keeps its own 8 px
+        // inner padding.
+        const int listX = juce::jlimit(
+            8, juce::jmax(8, getWidth() - 8 - listW),
+            juce::roundToInt(fieldTextX));
+        listW = juce::jmin(listW, getWidth() - 8 - listX);
+
+        const int listY = fieldRect.getBottom() + 2;
+        const int totalH = totalHeight();
+        const int availH = juce::jmax(entryH, getHeight() - 8 - listY);
+        const int maxH = juce::jmin(470, availH);
+
+        listRect = { listX, listY, listW, juce::jmin(totalH, maxH) };
+
+        if (selectedEntry >= 0)
+            ensureRowVisible(rowOfEntry(selectedEntry));
+
+        setVisible(true);
+        toFront(true);
+        grabKeyboardFocus();
+
+        if (onHaloChanged)
+            onHaloChanged(listRect, {}, true);
+
+        repaint();
+    }
+
+    void hideList()
+    {
+        const bool wasVisible = isVisible();
+        setVisible(false);
+        hoveredRow = -1;
+
+        if (wasVisible && onHaloChanged && ! listRect.isEmpty())
+            onHaloChanged(listRect, {}, false);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        if (listRect.isEmpty())
+            return;
+
+        g.setColour(klangtheme::film::colour::openList);
+        g.fillRect(listRect);
+
+        {
+            juce::Graphics::ScopedSaveState state(g);
+            g.reduceClipRegion(listRect);
+
+            int y = listRect.getY() - scrollPx;
+
+        for (int r = 0; r < (int) rows.size(); ++r)
+        {
+            const auto& row = rows[(size_t) r];
+            const int rowBottom = y + row.height;
+
+            if (rowBottom > listRect.getY() && y < listRect.getBottom())
+            {
+                const auto rowRect = juce::Rectangle<int>(
+                    listRect.getX(), y, listRect.getWidth(), row.height);
+
+                if (row.isHeading)
+                {
+                    // Group heading: larger, with breathing room above it
+                    // (text sits in the lower part of the taller heading row).
+                    g.setFont(klangfont::filmLabelFont(
+                        klangtheme::film::typography::listTitleScale, true,
+                        0.04f));
+                    g.setColour(klangtheme::film::whitePrimary());
+                    g.drawText(row.heading.toUpperCase(),
+                               listRect.getX() + 8, y + 14,
+                               listRect.getWidth() - 16, 20,
+                               juce::Justification::centredLeft, false);
+                    g.setColour(juce::Colours::white.withAlpha(
+                        klangtheme::film::alpha::hairline));
+                    g.fillRect(listRect.getX() + 8, rowBottom - 1,
+                               listRect.getWidth() - 16, 1);
+                }
+                else
+                {
+                    const auto& entry = entries[(size_t) row.entryIndex];
+                    const bool isSelected = row.entryIndex == selectedEntry;
+
+                    // Film dropdown path rule: the selected entry is always
+                    // tinted with the Highlight Color (old-theme rule); hover
+                    // adds the 14 % white wash on top, and the white marker
+                    // bar stays as the selection marker.
+                    if (isSelected)
+                    {
+                        g.setColour(polytheme::roles::rowHover());
+                        g.fillRect(rowRect);
+                    }
+
+                    if (r == hoveredRow)
+                    {
+                        g.setColour(juce::Colours::white.withAlpha(
+                            klangtheme::film::alpha::rowHover));
+                        g.fillRect(rowRect);
+                    }
+
+                    if (isSelected)
+                    {
+                        // Marker bar over the full two-line row (name +
+                        // description), white (red would vanish against the
+                        // red hero panel behind the list edge).
+                        g.setColour(klangtheme::film::whitePrimary());
+                        g.fillRect(listRect.getX(), y, 3, row.height);
+                    }
+
+                    // All model titles are SemiBold; the selection is
+                    // recognised by the white marker bar alone.
+                    g.setFont(klangfont::filmLabelFont(
+                        klangtheme::film::typography::listTitleScale, true,
+                        klangtheme::film::typography::trackingValue));
+                    // All list text is full white; only the selected title
+                    // is additionally bold.
+                    g.setColour(klangtheme::film::whitePrimary());
+                    g.drawText(entry.name.toUpperCase(),
+                               listRect.getX() + 8, y + 4,
+                               listRect.getWidth() - 16, 20,
+                               juce::Justification::centredLeft, true);
+
+                    g.setFont(klangfont::filmLabelFont(
+                        klangtheme::film::typography::listDescriptionScale,
+                        false, klangtheme::film::typography::trackingValue));
+                    // Descriptions stay a step darker than the titles.
+                    g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                        klangtheme::film::alpha::listDesc));
+                    g.drawText(oneLine(entry.description),
+                               listRect.getX() + 8, y + 24,
+                               listRect.getWidth() - 16, 18,
+                               juce::Justification::centredLeft, true);
+                }
+            }
+
+            y = rowBottom;
+        }
+
+        const int totalH = totalHeight();
+
+        if (totalH > listRect.getHeight())
+        {
+            const float thumbH =
+                (float) listRect.getHeight() * (float) listRect.getHeight()
+                / (float) totalH;
+            const float thumbY =
+                (float) listRect.getY()
+                + (float) scrollPx / (float) totalH
+                      * (float) listRect.getHeight();
+            g.setColour(juce::Colours::white.withAlpha(
+                klangtheme::film::alpha::displayBorder));
+            g.fillRect(juce::Rectangle<float>(
+                           (float) (listRect.getRight() - 3), thumbY, 3.0f,
+                           thumbH));
+        }
+        }
+
+        paintTooltip(g);
+    }
+
+    void mouseMove(const juce::MouseEvent& e) override
+    {
+        const int row = rowAt(e.getPosition());
+
+        if (row != hoveredRow)
+        {
+            hoveredRow = row;
+            repaint();
+        }
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        const int row = rowAt(e.getPosition());
+
+        if (row >= 0 && ! rows[(size_t) row].isHeading
+            && onSelect != nullptr)
+        {
+            const int globalIndex =
+                entries[(size_t) rows[(size_t) row].entryIndex].globalIndex;
+            hideList();
+            onSelect(globalIndex);
+            return;
+        }
+
+        hideList();
+    }
+
+    void mouseWheelMove(const juce::MouseEvent&,
+                        const juce::MouseWheelDetails& wheel) override
+    {
+        scrollByPx(-juce::roundToInt(wheel.deltaY * 3.0f * (float) entryH));
+    }
+
+    bool keyPressed(const juce::KeyPress& key) override
+    {
+        if (key == juce::KeyPress::escapeKey)
+        {
+            hideList();
+            return true;
+        }
+
+        if (key == juce::KeyPress::downKey || key == juce::KeyPress::upKey)
+        {
+            const int delta = key == juce::KeyPress::downKey ? 1 : -1;
+            int current = hoveredRow >= 0 ? hoveredRow
+                                          : rowOfEntry(selectedEntry);
+            int next = current;
+
+            do
+            {
+                next = juce::jlimit(0, (int) rows.size() - 1, next + delta);
+            }
+            while (next != current
+                   && rows[(size_t) next].isHeading);
+
+            if (next != current)
+            {
+                hoveredRow = next;
+                ensureRowVisible(next);
+                repaint();
+            }
+
+            return true;
+        }
+
+        if (key == juce::KeyPress::returnKey && hoveredRow >= 0
+            && ! rows[(size_t) hoveredRow].isHeading
+            && onSelect != nullptr)
+        {
+            const int globalIndex =
+                entries[(size_t) rows[(size_t) hoveredRow].entryIndex]
+                    .globalIndex;
+            hideList();
+            onSelect(globalIndex);
+            return true;
+        }
+
+        return false;
+    }
+
+private:
+    struct Row
+    {
+        bool isHeading = false;
+        juce::String heading;
+        int entryIndex = -1;
+        int height = 38;
+    };
+
+    static constexpr int headingH = 40;
+    static constexpr int entryH = 48;
+
+    static juce::String oneLine(const juce::String& text)
+    {
+        return text.replaceCharacter('\n', ' ').trim();
+    }
+
+    int totalHeight() const
+    {
+        int total = 0;
+        for (const auto& row : rows)
+            total += row.height;
+        return total;
+    }
+
+    int rowOfEntry(int entryIndex) const
+    {
+        for (int r = 0; r < (int) rows.size(); ++r)
+            if (rows[(size_t) r].entryIndex == entryIndex)
+                return r;
+
+        return -1;
+    }
+
+    int rowTop(int rowIndex) const
+    {
+        int top = 0;
+        for (int r = 0; r < rowIndex && r < (int) rows.size(); ++r)
+            top += rows[(size_t) r].height;
+        return top;
+    }
+
+    void ensureRowVisible(int rowIndex)
+    {
+        if (rowIndex < 0)
+            return;
+
+        const int top = rowTop(rowIndex);
+        const int h = rows[(size_t) rowIndex].height;
+        const int maxOffset =
+            juce::jmax(0, totalHeight() - listRect.getHeight());
+
+        if (top < scrollPx)
+            scrollPx = top;
+        else if (top + h > scrollPx + listRect.getHeight())
+            scrollPx = top + h - listRect.getHeight();
+
+        scrollPx = juce::jlimit(0, maxOffset, scrollPx);
+    }
+
+    int rowAt(juce::Point<int> pos) const
+    {
+        if (! listRect.contains(pos))
+            return -1;
+
+        int y = listRect.getY() - scrollPx;
+
+        for (int r = 0; r < (int) rows.size(); ++r)
+        {
+            const int h = rows[(size_t) r].height;
+
+            if (pos.y >= y && pos.y < y + h)
+                return r;
+
+            y += h;
+        }
+
+        return -1;
+    }
+
+    void scrollByPx(int deltaPx)
+    {
+        const int maxOffset =
+            juce::jmax(0, totalHeight() - listRect.getHeight());
+        scrollPx = juce::jlimit(0, maxOffset, scrollPx + deltaPx);
+        repaint();
+    }
+
+    // Full description of the hovered entry in a tooltip card beside the
+    // list (flipped to the left when there is no room on the right).
+    void paintTooltip(juce::Graphics& g) const
+    {
+        if (hoveredRow < 0 || rows[(size_t) hoveredRow].isHeading)
+            return;
+
+        const auto& entry =
+            entries[(size_t) rows[(size_t) hoveredRow].entryIndex];
+
+        if (entry.description.isEmpty())
+            return;
+
+        // Tooltip only when the one-line description is actually truncated
+        // in the row; fully visible descriptions need no card.
+        {
+            const auto descFont = klangfont::filmLabelFont(
+                klangtheme::film::typography::presetListDescriptionScale, false,
+                klangtheme::film::typography::trackingValue);
+            const float descW = juce::GlyphArrangement::getStringWidth(
+                descFont, oneLine(entry.description));
+
+            if (descW <= (float) (listRect.getWidth() - 16))
+                return;
+        }
+
+        const auto font = klangfont::filmLabelFont(
+            klangtheme::film::typography::minTextScale, false,
+            klangtheme::film::typography::trackingValue);
+        const int cardW = juce::jmin(300, getWidth() - 16);
+        const int textW = juce::jmax(40, cardW - 20);
+
+        juce::AttributedString attributed;
+        attributed.setWordWrap(juce::AttributedString::byWord);
+        attributed.setJustification(juce::Justification::topLeft);
+        attributed.append(entry.description, font,
+                          klangtheme::film::whitePrimary().withAlpha(0.9f));
+
+        juce::TextLayout layout;
+        layout.createLayout(attributed, (float) textW, 10000.0f);
+        const int cardH = juce::roundToInt(layout.getHeight()) + 16;
+
+        int cardX = listRect.getRight() + 10;
+
+        if (cardX + cardW > getWidth() - 8)
+            cardX = listRect.getX() - cardW - 10;
+
+        cardX = juce::jlimit(8, juce::jmax(8, getWidth() - 8 - cardW), cardX);
+
+        const int rowY = listRect.getY() + rowTop(hoveredRow) - scrollPx;
+        const int cardY = juce::jlimit(
+            8, juce::jmax(8, getHeight() - 8 - cardH), rowY);
+
+        g.setColour(klangtheme::film::colour::openList);
+        g.fillRect(cardX, cardY, cardW, cardH);
+
+        juce::Graphics::ScopedSaveState state(g);
+        g.reduceClipRegion(juce::Rectangle<int>(cardX, cardY, cardW, cardH));
+        layout.draw(g, juce::Rectangle<float>((float) (cardX + 10),
+                                                  (float) (cardY + 8),
+                                                  (float) textW,
+                                                  (float) cardH));
+    }
+
+    std::vector<Entry> entries;
+    std::vector<Row> rows;
+    juce::Rectangle<int> listRect;
+    int selectedEntry = -1;
+    int hoveredRow = -1;
+    int scrollPx = 0;
 };
 
 class MacroSixEditor : public juce::AudioProcessorEditor, private juce::Timer
@@ -110,14 +621,16 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
-#if KLANG_VIDEO_THEME
     void visibilityChanged() override;
-#endif
     void toggleTheme();
     // Applies a theme without touching the saved global GUI state. Used by
     // offline snapshots so they can render every theme independently of the
     // user's gui-state.json.
     void setThemeForSnapshot(int index);
+    // Opens the film OSC model dropdown list (snapshot verification).
+    void showModelListForSnapshot();
+    // Opens the preset browser list (snapshot verification).
+    void showPresetListForSnapshot();
     // Polls the level meter once so offline snapshots show a live level.
     void refreshLevelMeterForSnapshot();
     // Refreshes the live graph displays (filter spectrum, envelope playheads)
@@ -136,6 +649,13 @@ public:
     void updateTutorialDockBounds();
     juce::Rectangle<int> overlayAreaBounds() const;
     float contentScale() const;
+    // X coordinate (in editor coordinates) of a field's first glyph: the
+    // local text start converted through the content transform. Used so
+    // film dropdown windows open flush with the field text.
+    int filmTextLeftX(juce::Component& component, int localTextX) const;
+    // True for pre-trim exact Film window sizes (724/792 high, at exact
+    // width or at the 1388:748 aspect width) left over from earlier builds.
+    bool isLegacyFilmExactSize() const;
     void rememberLoadedPresetFile(const juce::File& file);
     bool presetFileChangedSinceLoad(const juce::File& file) const;
     void savePresetToFile(const juce::File& file);
@@ -151,6 +671,8 @@ private:
     static constexpr int kModPageSize = 5;
 
     void timerCallback() override;
+    void mouseEnter(const juce::MouseEvent&) override;
+    void mouseExit(const juce::MouseEvent&) override;
     void setTheme(int index, bool saveToState);
     void updateModelText();
     juce::String modelTextFor(const juce::String& source) const;
@@ -169,7 +691,8 @@ private:
     void registerDynamicExplanationAnchor(
         juce::Component* anchor, std::function<juce::String()> textProvider,
         std::function<int()> maxWidthProvider = {},
-        const juce::String& tooltipKey = {});
+        const juce::String& tooltipKey = {},
+        std::function<juce::String()> titleProvider = {});
     void registerControlTooltipAnchors();
     void registerTooltipKey(juce::Component& component,
                             const juce::String& key);
@@ -259,6 +782,109 @@ private:
 
     // Must outlive `content`: content holds a pointer to it while enabled.
     polyui::MonitorEffect monitorEffect;
+    polyui::FilmEffect filmEffect;
+    // Film title-fade intro (150 ms ease-out from the canvas background).
+    float filmIntroProgress = 1.0f;
+    // Elapsed-time accumulation with per-tick clamping: a slow first
+    // CPU/GL frame must not skip the whole fade in one jump.
+    double filmIntroElapsedMs = 0.0;
+    double filmIntroLastMs = 0.0;
+    bool filmIntroActive = false;
+    bool filmIntroPlayed = false;
+    bool filmGpuSwitched = false; // GL film pass has taken over from CPU
+    void startFilmIntro();
+    void updateFilmIntro();
+    double filmShownAtMs = 0.0; // last show time (exact-size enforcement window)
+    // Film OSC header hover arbitration: the family title switch and the
+    // model dropdown overlap between the family text end and the model
+    // back-arrow. The current hover owner keeps hover (and hit-testing)
+    // until the pointer leaves its sticky zone (behind its back-arrow on
+    // the left or its forward-arrow on the right), so the two triangle
+    // pairs cannot fight/flip in the overlap.
+    enum class FilmHoverOwner
+    {
+        none,
+        family,
+        model
+    };
+    FilmHoverOwner filmHoverOwner = FilmHoverOwner::none;
+    void updateFilmHoverOwner(const juce::MouseEvent&);
+    struct FilmHoverListener final : public juce::MouseListener
+    {
+        MacroSixEditor& editor;
+        explicit FilmHoverListener(MacroSixEditor& e) noexcept : editor(e) {}
+        void mouseMove(const juce::MouseEvent& e) override
+        {
+            editor.updateFilmHoverOwner(e);
+        }
+        void mouseEnter(const juce::MouseEvent& e) override
+        {
+            editor.updateFilmHoverOwner(e);
+        }
+        void mouseExit(const juce::MouseEvent& e) override
+        {
+            if (e.eventComponent == &editor.content)
+                editor.updateFilmHoverOwner(e);
+        }
+    };
+    FilmHoverListener filmHoverListener { *this };
+    // Hover-based arrow-key operation for dropdowns, switches, toggles and
+    // sliders. The global mouse listener tracks which arrow-operable control
+    // sits under the pointer; while one is hovered, `content` takes keyboard
+    // focus and routes Up/Down/Left/Right to it. The previously focused
+    // control is restored when the pointer leaves all arrow targets.
+    bool isHoverArrowAllowedRoot(const juce::Component* component) const;
+    bool isHoverArrowBlocked() const;
+    bool isHoverArrowFocusRestorable(juce::Component* component) const;
+    juce::Component* hoverArrowComponentUnderMouse() const;
+    void updateHoverArrowTarget(juce::Component* componentUnderMouse);
+    void ensureHoverArrowContentFocus();
+    void scheduleHoverArrowRefresh();
+    void applyHoverArrowRefresh();
+    bool dispatchHoverArrowKey(const juce::KeyPress& key);
+    struct HoverArrowMouseListener final : public juce::MouseListener
+    {
+        MacroSixEditor& editor;
+        explicit HoverArrowMouseListener(MacroSixEditor& e) noexcept
+            : editor(e) {}
+        void mouseMove(const juce::MouseEvent& e) override
+        {
+            editor.updateHoverArrowTarget(e.eventComponent);
+        }
+        void mouseEnter(const juce::MouseEvent& e) override
+        {
+            editor.updateHoverArrowTarget(e.eventComponent);
+        }
+        void mouseExit(const juce::MouseEvent&) override
+        {
+            editor.scheduleHoverArrowRefresh();
+        }
+        void mouseUp(const juce::MouseEvent& e) override
+        {
+            editor.updateHoverArrowTarget(e.eventComponent);
+        }
+        void mouseDrag(const juce::MouseEvent& e) override
+        {
+            editor.updateHoverArrowTarget(e.eventComponent);
+        }
+    };
+    HoverArrowMouseListener hoverArrowMouseListener { *this };
+    juce::Component::SafePointer<juce::Component> hoverArrowTarget;
+    juce::Component::SafePointer<juce::Component> hoverArrowRememberedFocus;
+    bool hoverArrowRefreshPending = false;
+    // Dropdown backdrop halo state (prototype postprocess rules): rect in
+    // film design coordinates, amount fades 0 <-> 0.54 over 140 ms.
+    juce::Rectangle<int> filmHaloRectDesign;
+    juce::Rectangle<int> filmHaloRectDesign2;
+    float filmHaloAmount = 0.0f;
+    float filmHaloTarget = 0.0f;
+    double filmHaloLastMs = 0.0;
+    void setFilmHaloTarget(juce::Rectangle<int> designRect,
+                           juce::Rectangle<int> designRect2, bool open);
+    void onFilmHaloChanged(juce::Rectangle<int> windowRect,
+                           juce::Rectangle<int> windowRect2, bool open);
+    void applyFilmHaloNow();
+    void updateFilmHaloFade();
 #if KLANG_CRT_GPU
     std::unique_ptr<polyui::MonitorEffectGL> monitorGLEffect;
 #endif
@@ -329,6 +955,7 @@ private:
     SectionTitleSwitch lfoTitleSwitch;
     int lfoPanelMode = 0;
     void setLfoPanelMode(int mode, bool store);
+    void applyLfoFilmPresentation();
 
     // MACRO OSC: one family-parameterised body. Braids shows TIMBRE + COLOR,
     // Plaits shows HARMONICS + TIMBRE + MORPH; the third slot stays hidden for
@@ -342,6 +969,24 @@ private:
     std::unique_ptr<MacroSixKnob> noiseKnob;
     std::unique_ptr<MacroSixKnob> auxOscKnob;
     std::unique_ptr<MacroSixKnob> oscTrimSlider;
+    // Film OSC row: rotary TRIM in the tuning row, horizontal NOISE FILTER
+    // slider, noise row labels and the tuning divider (see
+    // layoutMacroOscBody film branch).
+    std::unique_ptr<MacroSixKnob> filmTrimKnob;
+    std::unique_ptr<MacroSixKnob> noiseTiltSlider;
+    juce::Label filmNoiseLevelLabel;
+    juce::Label filmNoiseFilterLabel;
+    polyui::HorizontalSeparator filmDivider;
+    // Film OSC model dropdown list opening under the model field.
+    std::unique_ptr<FilmModelListOverlay> filmModelList;
+    void showFilmModelList();
+    // Film SCOPE header: title label + PRE/POST/LFO segment (the scope
+    // component itself is only the display well in the film theme).
+    juce::Label scopeTitleLabel;
+    MacroSixPushButton scopePreButton{ "PRE" };
+    MacroSixPushButton scopePostButton{ "POST" };
+    MacroSixPushButton scopeLfoButton{ "LFO" };
+    void syncScopePathButtons();
     SectionTitleSwitch noiseTitleSwitch;
     juce::Label noiseOscDescription;
     enum class NoiseSliderView
@@ -400,6 +1045,29 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> glideAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         glideAlwaysAttachment;
+    // Film VOICES layout: three-way glide switch, horizontal glide-time
+    // slider, row captions and hairline dividers replacing the generic rows.
+    MacroSixPushButton filmGlideOffButton{ "OFF" };
+    MacroSixPushButton filmGlideButton{ "PORTAMENTO" };
+    MacroSixPushButton filmGlideAlwaysButton{ "ALWAYS" };
+    std::unique_ptr<MacroSixKnob> filmGlideTimeSlider;
+    juce::Label filmVoicePhaseLabel;
+    juce::Label filmStealModeLabel;
+    juce::Label filmGlideLabel;
+    juce::Label filmGlideTimeLabel;
+    juce::Label filmHoldLabel;
+    polyui::FilmHairline filmVoicesDivider1;
+    polyui::FilmHairline filmVoicesDivider2;
+    bool filmGlideOn = false;
+    bool filmGlideAlwaysOn = false;
+    std::unique_ptr<juce::ParameterAttachment> filmGlideAttachment;
+    std::unique_ptr<juce::ParameterAttachment> filmGlideAlwaysAttachment;
+    void syncFilmGlideButtons();
+    void setFilmGlideMode(int mode);
+    void layoutFilmVoices();
+    void updateFilmSliderLabel(juce::Label& label,
+                               const juce::String& title,
+                               const juce::String& valueText);
     MacroSixPushButton latchButton{ "LATCH" };
     MacroSixPushButton killButton{ "KILL" };
     // Master FX chain section in the title bar, left to right as in the
@@ -434,6 +1102,7 @@ private:
     FlashTextButton redoButton{ ">" };
     juce::Label undoLabel;
     juce::Label redoLabel;
+    juce::Label erMixValueLabel;
     std::vector<juce::File> presetFiles;
     // Shared two-column browser used by the preset and filter menus.
     std::unique_ptr<BrowserPopup> presetBrowser;
@@ -464,6 +1133,9 @@ private:
     std::vector<std::unique_ptr<juce::Component>> controls;
     std::array<std::vector<juce::Component*>, 5> columns;
     std::array<juce::Label, 5> sectionLabels;
+    // Original label/text-editor fonts swapped while the Film theme is active
+    // (per editor instance; restored when switching back).
+    std::map<juce::Component*, juce::Font> filmFontBackups;
 
     // Both mod combos use a custom popup so sections appear as submenus.
     std::array<PresetComboBox, kModSlotCount> modSourceBox;
@@ -488,6 +1160,9 @@ private:
     // The matrix starts with one row and grows on demand. Once a page is full,
     // the title switch exposes the next page of slots.
     SectionPageSwitch modPageSwitch;
+    // Film: the section title itself becomes the page dropdown
+    // ("MOD MATRIX 1" / "MOD MATRIX 2") once a second page exists.
+    SectionTitleSwitch modMatrixTitleSwitch;
     DashedAddButton modAddButton;
     int modVisibleSlots = 1;
     int modPage = 0;
@@ -538,6 +1213,7 @@ private:
     void setSeqPanelMode(int mode, bool store);
     void layoutGlideRow(juce::Rectangle<int> frame);
     void layoutModMatrixSection(juce::Rectangle<int> frame, const UiNodeSpec& node);
+    void updateFilmHeroRoles();
     juce::File voicesSectionFile() const;
     juce::File uiSectionFile(const juce::String& fileName) const;
     void installFactoryPresets();

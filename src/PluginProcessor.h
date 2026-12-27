@@ -154,6 +154,9 @@ public:
         return env.stage != env.s_complete && env.stage != env.s_eoc;
     }
 
+    // True while the key/gate is still held (not only a release tail).
+    bool isGateHeld() const noexcept { return gate; }
+
     float currentLevel() const noexcept { return lastOutput; }
 
     // Live display position for the envelope graph: stage index
@@ -618,6 +621,17 @@ public:
     bool hostStateRestored = false;
     std::atomic<juce::uint32> stateLoadGeneration { 0 };
     std::atomic<juce::uint32> hostStateGeneration { 0 };
+
+    // One-shot startup animations per plug-in instance (not persisted and not
+    // restarted when the editor window is closed and reopened by the host).
+    bool claimFilmIntroOnce()
+    {
+        return ! filmIntroClaimed.exchange(true, std::memory_order_acq_rel);
+    }
+    bool claimScopeIntroOnce()
+    {
+        return ! scopeIntroClaimed.exchange(true, std::memory_order_acq_rel);
+    }
 
 private:
     static constexpr int kMaxVoices = 24;
@@ -1217,6 +1231,8 @@ private:
     bool latchWasEnabled = false;
     bool lastKillParameter = false;
     std::atomic<bool> latchKillRequested{ false };
+    std::atomic<bool> filmIntroClaimed{ false };
+    std::atomic<bool> scopeIntroClaimed{ false };
     bool sustainPedal = false;
     double currentSampleRate = 48000.0;
     double testSignalPhase = 0.0;

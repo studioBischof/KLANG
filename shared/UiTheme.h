@@ -62,6 +62,96 @@ public:
     // (drag, wheel or double-click), so controls can implement UI-only links
     // that ignore host automation and preset loads.
     bool isUserChangeActive() const noexcept { return userChangeActive; }
+
+    // Arrow-key fine step (the keyboard equivalent of a Shift-drag): moves by
+    // about 0.1 % of the parameter range per press in proportion space, so
+    // skewed ranges keep their normal mapping. The step is never finer than
+    // the smallest legal interval or displayed unit. direction > 0 increases
+    // the value. Returns true whenever the slider accepted the key (including
+    // at the range limits, so the key is consumed while hovering).
+    bool arrowStep(int direction)
+    {
+        if (! isEnabled() || direction == 0 || getMaximum() <= getMinimum())
+            return false;
+
+        if (onUserEditStart != nullptr)
+            onUserEditStart();
+
+        const double current = getValue();
+        const double currentProportion = valueToProportionOfLength(current);
+
+        const auto proportionForValue = [this](double value)
+        {
+            return valueToProportionOfLength(
+                juce::jlimit(getMinimum(), getMaximum(), value));
+        };
+
+        // Symmetric distance so the step stays usable at both range ends
+        // (forward-only would collapse to zero at the maximum).
+        const auto stepDistance = [&](double valueStep)
+        {
+            const double forward =
+                std::abs(proportionForValue(current + valueStep)
+                         - currentProportion);
+            const double backward =
+                std::abs(proportionForValue(current - valueStep)
+                         - currentProportion);
+            return juce::jmax(forward, backward);
+        };
+
+        double stepProportion = 0.001;
+        const double interval = getInterval();
+
+        if (normalisedDisplay)
+        {
+            const double percentStep =
+                std::pow(10.0, -juce::jmax(0, percentDecimals)) / 100.0;
+            stepProportion = juce::jmax(stepProportion, percentStep);
+        }
+        else
+        {
+            const double displayStep =
+                std::pow(10.0, -juce::jmax(0, decimals))
+                / juce::jmax(0.0001, displayScale);
+            if (displayStep > 0.0)
+                stepProportion =
+                    juce::jmax(stepProportion, stepDistance(displayStep));
+        }
+
+        stepProportion = juce::jlimit(0.0, 1.0, stepProportion);
+
+        const double nextProportion = juce::jlimit(
+            0.0, 1.0, currentProportion + (double) direction * stepProportion);
+        double nextValue = juce::jlimit(
+            getMinimum(), getMaximum(),
+            proportionOfLengthToValue(nextProportion));
+
+        const bool wasUserChangeActive = userChangeActive;
+        userChangeActive = true;
+
+        bool changed = false;
+
+        if (std::abs(nextValue - current) > 1.0e-12)
+        {
+            setValue(nextValue, juce::sendNotificationSync);
+            changed = std::abs(getValue() - current) > 1.0e-12;
+        }
+
+        // Snapping to a coarse interval can land back on the current value
+        // (especially at the range ends); advance by one legal interval then.
+        if (! changed && interval > 0.0)
+        {
+            const double stepped = juce::jlimit(
+                getMinimum(), getMaximum(),
+                current + (double) direction * interval);
+
+            if (std::abs(stepped - current) > 1.0e-12)
+                setValue(stepped, juce::sendNotificationSync);
+        }
+
+        userChangeActive = wasUserChangeActive;
+        return true;
+    }
     void setValueLabels(juce::StringArray labels)
     {
         valueLabels = std::move(labels);
@@ -433,10 +523,13 @@ inline constexpr int themeDark = 0;
 inline constexpr int themePaper = 1;
 inline constexpr int themeMidDark = 2;
 inline constexpr int themeVideo = 3;
+// Film shares the next free slot (4 when the experimental Video theme is
+// compiled in, otherwise 3).
+inline constexpr int themeFilm = KLANG_FILM_THEME ? (KLANG_VIDEO_THEME ? 4 : 3) : -1;
 
 inline int themeCount()
 {
-    return KLANG_VIDEO_THEME ? 4 : 3;
+    return 3 + (KLANG_VIDEO_THEME ? 1 : 0) + (KLANG_FILM_THEME ? 1 : 0);
 }
 
 inline int clampTheme(int index)
@@ -444,10 +537,31 @@ inline int clampTheme(int index)
     return juce::jlimit(0, themeCount() - 1, index);
 }
 
-// Slot of the next theme in display order (Dark -> Mid-Dark -> Cream -> Video).
+// Slot of the next theme in the title-click cycle. Film is appended so the
+// existing Dark/Mid-Dark/Cream order keeps working unchanged: Dark ->
+// Mid-Dark -> Cream -> Film -> Dark.
 inline int nextThemeSlot(int current)
 {
-    switch (clampTheme(current))
+    const int theme = clampTheme(current);
+
+    if (KLANG_FILM_THEME)
+    {
+#if KLANG_VIDEO_THEME
+        if (theme == themeDark) return themeMidDark;
+        if (theme == themeMidDark) return themePaper;
+        if (theme == themePaper) return themeVideo;
+        if (theme == themeVideo) return themeFilm;
+        if (theme == themeFilm) return themeDark;
+#else
+        if (theme == themeFilm) return themeDark;
+        if (theme == themeDark) return themeMidDark;
+        if (theme == themeMidDark) return themePaper;
+        if (theme == themePaper) return themeFilm;
+#endif
+        return themeDark;
+    }
+
+    switch (theme)
     {
     case themeDark:  return themeMidDark;
     case themeMidDark: return themePaper;
@@ -460,6 +574,9 @@ inline int nextThemeSlot(int current)
 // with: dark/V05 0, inverse-style 1 (Video).
 inline int stylingThemeIndex(int index)
 {
+    if (KLANG_FILM_THEME && index == themeFilm)
+        return 0;
+
     switch (index)
     {
     case themeVideo:    return 1;
@@ -471,6 +588,17 @@ inline int stylingThemeIndex(int index)
 
 inline Palette paletteFor(int index)
 {
+    if (KLANG_FILM_THEME && index == themeFilm)
+    {
+        return { klangtheme::film::colour::bg,
+                 klangtheme::film::colour::sidePanel,
+                 klangtheme::film::colour::sideWell,
+                 klangtheme::film::colour::textPrimary,
+                 klangtheme::film::colour::textLabel,
+                 klangtheme::film::colour::textPrimary,
+                 klangtheme::film::colour::sideHairline };
+    }
+
     switch (clampTheme(index))
     {
     case themePaper:
@@ -545,6 +673,10 @@ inline ThemeStyleDefaults themeStyleDefaults(int index)
 
     switch (selected)
     {
+    case themeFilm:
+        // Film: baked prototype defaults, white ink only.
+        return { 100.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
+                 0.0, 20.0, 15.0, true, false };
     case themeDark:
 #if KLANG_NEW_THEME
         // V05 Neutral factory styling: the slots already carry the final V05
@@ -1038,8 +1170,8 @@ public:
 
         // Saturation ring: controls that mark a threshold (currently Amp
         // Volume) get a thin arc outside the knob outline with a clear gap.
-        // It starts at the 0 dB threshold and ends a little before the
-        // maximum, fading from transparent to the theme's contrast ink.
+        // It starts at the 0 dB threshold and ends at the maximum pointer
+        // angle (t = 1.0), fading from transparent to the theme's contrast ink.
         if (hasSatRing)
         {
             const auto startValue =
@@ -1056,7 +1188,7 @@ public:
                 // o'clock) fully transparent and fades towards the theme ink.
                 // Near the start it lies slightly outside the slider bounds,
                 // but is invisible there because the colour is transparent.
-                constexpr float arcEndT = 0.97f;
+                constexpr float arcEndT = 1.0f;
                 const float tStart = t0;
                 const float tEnd = arcEndT;
 

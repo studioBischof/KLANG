@@ -593,24 +593,24 @@ Legacy-Themes. V05-Pressed-Zustände nutzen die `segmented`-Tokens (§16.4).
 
 ### 9.1 Cursor-Regel
 
-Drei Cursor-Formen gelten konsistent im ganzen Synth (KLANG und SCHLAG):
+Zwei Cursor-Formen gelten konsistent im ganzen Synth (KLANG und SCHLAG):
 
 | Komponente | Cursor | Warum |
 |---|---|---|
 | Text-Button, Choice-Button, ComboBox/Dropdown | Hand | klickbares Ziel |
 | MacroSixToggle, Custom-Button | Hand | klickbares Ziel |
 | Custom-Klickziel (Seiten, Add, Steps, Scope-Modi, Text-Link, versteckte Hit-Flächen) | Hand | klickbares Ziel |
-| Drehregler (MacroSixKnob Rotary, MacroSixSlider Rotary, `juce::Slider` Rotary) | Senkrechter Doppelpfeil (`UpDownResizeCursor`) | Ziehen stellt den Wert oben/unten ein |
-| Vertikale Fader (MacroSixKnob Vertical, `LinearVertical`, Sequencer-Fader) | Senkrechter Doppelpfeil (`UpDownResizeCursor`) | Drag-Control vertikal |
-| Horizontale Slider (MacroSixKnob Horizontal, MacroSixSlider/LfoCurveSlider `LinearHorizontal`, `LinearBar`) | Waagerechter Doppelpfeil (`LeftRightResizeCursor`) | Ziehen stellt den Wert links/rechts ein |
+| Drehregler (MacroSixKnob Rotary, MacroSixSlider Rotary, `juce::Slider` Rotary) | Standard-Pfeil (`NormalCursor`) | Drag-Control; kein eigenes Richtungssymbol |
+| Vertikale Fader (MacroSixKnob Vertical, `LinearVertical`, Sequencer-Fader) | Standard-Pfeil (`NormalCursor`) | Drag-Control; kein eigenes Richtungssymbol |
+| Horizontale Slider (MacroSixKnob Horizontal, MacroSixSlider/LfoCurveSlider `LinearHorizontal`, `LinearBar`) | Standard-Pfeil (`NormalCursor`) | Drag-Control; kein eigenes Richtungssymbol |
 | Dekorative / nicht interaktive Fläche | Pfeil (`NormalCursor`) | kein Ziel |
 
 ### 9.2 Hover-Regel
 
-**Hover wird ausschließlich durch den Mauscursor gezeigt** (Hand bei
-Klickzielen, senkrechter bzw. waagerechter Doppelpfeil bei Drag-Controls).
-Buttons, Toggles und Flächen legen dabei **keine graue Füllung** über und ändern
-weder Geometrie noch Schriftgröße noch Bedeutung. Nur Pressed-Zustände dürfen
+**Hover wird ausschließlich durch den Mauscursor gezeigt** (Zeigefinger bei
+Klickzielen; Drag-Controls behalten den Standard-Pfeil). Buttons, Toggles
+und Flächen legen dabei **keine graue Füllung** über und ändern weder
+Geometrie noch Schriftgröße noch Bedeutung. Nur Pressed-Zustände dürfen
 weiterhin `pressedWash` verwenden.
 
 **Ausnahme:** Offene Dropdown-Listen (Preset, Filter, Modell, Mod-Matrix, IR,
@@ -624,16 +624,16 @@ das Dropdown offen ist.
 | Segmented Toggle | Zeigefinger | aktive Seite bleibt bold/unterstrichen |
 | Custom-Klickziel (Seiten, Add, Steps, Scope-Modi, Text-Link) | Zeigefinger | aktiver Zustand |
 | Offene Dropdown-Liste | Zeigefinger + Zeilen-Highlight | Auswahl |
-| Drag-Control (Slider, Knob, Fader) | Richtungspfeil (auf/ab bzw. links/rechts), kein Hover-Fill | Control bewegt sich |
+| Drag-Control (Slider, Knob, Fader) | Standard-Pfeil, kein Hover-Fill | Control bewegt sich |
 
 ### 9.3 Deklaration und Audit
 
 Standard-Controls (`juce::Button`, `juce::Slider`, `juce::ComboBox`) werden
 zentral von den Editor-LookAndFeels (`SquareLookAndFeel`, `KlangLookAndFeel`)
 über `getMouseCursorFor` → `interaction::resolveCursor` auf die richtige
-Cursor-Form abgebildet: Buttons/Combos → Hand, Rotary-/vertikale Slider →
-`UpDownResizeCursor`, horizontale Slider → `LeftRightResizeCursor`. Sie
-brauchen keine Einzel-Deklaration.
+Cursor-Form abgebildet: Buttons/Combos → Hand, alle Slider (horizontal,
+vertikal, Rotary, LinearBar) → Standard-Pfeil. Sie brauchen keine
+Einzel-Deklaration.
 
 Jede eigene interaktive Klasse deklariert ihre Politik einmal im Konstruktor:
 
@@ -646,15 +646,13 @@ Erlaubte Werte:
 
 | Cursor | Bedeutung |
 |---|---|
-| `Arrow` | dekorativ / kein Drag-Control (NormalCursor) |
+| `Arrow` | dekorativ sowie alle Drag-Controls (Slider, Drehregler, vertikale Fader): Standard-Pfeil (`NormalCursor`) |
 | `Hand` | klickbares Ziel (Button, Choice, ComboBox, Toggle, Link, Fläche) |
-| `UpDown` | Drehregler und vertikale Drag-Controls (UpDownResizeCursor) |
-| `LeftRight` | horizontale Slider (LeftRightResizeCursor) |
 
 | Hover | Bedeutung |
 |---|---|
 | `None` | Hover nur über den Cursor (Zeigefinger) |
-| `Drag` | Drag-Control, kein Hover-Fill |
+| `Drag` | Drag-Control, Standard-Pfeil, kein Hover-Fill |
 | `Underline` | Text-Link |
 | `List` | Zeilen-Highlight in offener Dropdown-Liste (Ausnahme) |
 
@@ -666,18 +664,18 @@ KLANGRender.exe --audit-interaction interaction.json
 
 Der Audit läuft den Komponentenbaum ab und prüft:
 
-- Standard-Buttons und -Combos zeigen Hand, Standard-Slider den passenden
-  Richtungspfeil (`updown`/`leftright`) – zentral über die LookAndFeels,
-  unabhängig von einer Deklaration.
-- `UpDown`/`LeftRight` (Richtungspfeile) müssen `Hover::Drag` tragen;
-  `Hand` + `Drag` ist ein Widerspruch.
+- Standard-Buttons und -Combos zeigen Hand, alle Standard-Slider den
+  Standard-Pfeil (`arrow`) – zentral über die LookAndFeels, unabhängig von
+  einer Deklaration.
+- Drag-Controls (`Hover::Drag`) tragen `Arrow`/Standard-Pfeil; `Hand` +
+  `Drag` ist ein Widerspruch.
 - Hover-Fills außerhalb offener Dropdown-Listen sind verboten; Hover zeigt
   sonst nur den passenden Mauscursor (`List` ist die Listen-Ausnahme).
 - Jede Pflichtklasse (Knob, Toggle, Shape-Icon, Curve, Push-Button, Link,
   Mod-Slot, Add, Page-/Title-Switch, Step-Light, Sequencer-Strip, Scope) muss
   deklariert sein.
 
-Stand 26.12.2026: **231 deklariert, 236 Standard, 177 Hand, 401 UpDown, 58 LeftRight, Exit 0.**
+Stand 27.12.2026: **242 deklariert, 248 Standard, 187 Hand, Exit 0.**
 Zahlen ändern sich mit neuen Controls - der Audit ist die Wahrheit.
 Eine neue interaktive Klasse wird im Konstruktor deklariert **und** in die
 Pflichtliste in `RenderTest.cpp` aufgenommen.

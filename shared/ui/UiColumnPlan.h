@@ -61,6 +61,7 @@ struct ColumnPlan
     int bottom = designtokens::columnBottom;
     int gap = designtokens::sectionGap;
     std::vector<ColumnSection> sections;
+    int width = designtokens::columnWidth;
 };
 
 inline std::vector<int> distributeSlack(int total, const std::vector<int>& weights)
@@ -133,7 +134,7 @@ inline void layoutColumn(const ColumnPlan& plan)
         const int height = naturals[(size_t) i] + shares[(size_t) i];
 
         if (slot.section != nullptr)
-            slot.section->layout({ plan.x, y, designtokens::columnWidth, height },
+            slot.section->layout({ plan.x, y, plan.width, height },
                                  slot.contentTop);
 
         y += height + plan.gap;

@@ -51,6 +51,19 @@ public:
 
     const juce::String& getText() const noexcept { return text; }
 
+    // Optional heading above the body (bold white uppercase, separated by
+    // a blank line). Empty = description-only tip as before.
+    void setTitle(const juce::String& newTitle)
+    {
+        if (title != newTitle)
+        {
+            title = newTitle;
+            repaint();
+        }
+    }
+
+    const juce::String& getTitle() const noexcept { return title; }
+
     void setFontScale(float scale) { fontScale = juce::jmax(0.5f, scale); }
     float getFontScale() const noexcept { return fontScale; }
 
@@ -88,15 +101,15 @@ public:
     // Wrapped-text height for a fixed outer width (padding included), so
     // callers can measure before placing the tip.
     static int heightForText(const juce::String& tipText, int width,
-                             const juce::Font& font, float scale)
+                             const juce::Font& font, float scale,
+                             const juce::String& tipTitle = {})
     {
         const int padX = juce::jmax(4, juce::roundToInt(10.0f * scale));
         const int padY = juce::jmax(3, juce::roundToInt(6.0f * scale));
 
-        juce::AttributedString attributed;
-        attributed.setWordWrap(juce::AttributedString::byWord);
-        attributed.setJustification(juce::Justification::topLeft);
-        attributed.append(tipText, font);
+        auto attributed = attributedFor(tipText, tipTitle, font,
+                                        juce::Colours::black,
+                                        juce::Colours::white);
 
         juce::TextLayout layout;
         layout.createLayout(attributed,
@@ -119,16 +132,19 @@ if (editorUsesNewTheme()) {
         const auto rf = box.toFloat();
         g.setColour(klangtheme::overlayFill());
         g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
-        g.setColour(klangtheme::overlayOutline());
-        g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusControl,
-                               klangtheme::geometry::strokeHairline);
+
+        if (! klangtheme::filmBase)
+        {
+            g.setColour(klangtheme::overlayOutline());
+            g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusControl,
+                                   klangtheme::geometry::strokeHairline);
+        }
 
         const auto textArea = box.reduced(paddingX(), paddingY());
         const auto font = tipFont();
-        juce::AttributedString attributed;
-        attributed.setWordWrap(juce::AttributedString::byWord);
-        attributed.setJustification(juce::Justification::topLeft);
-        attributed.append(text, font, klangtheme::color::text::labelGray);
+        auto attributed = attributedFor(text, title, font,
+                                        klangtheme::color::text::labelGray,
+                                        klangtheme::color::text::primaryWhite);
 
         juce::TextLayout layout;
         layout.createLayout(attributed,
@@ -147,10 +163,9 @@ if (editorUsesNewTheme()) {
 
         const auto textArea = box.reduced(paddingX(), paddingY());
         const auto font = tipFont();
-        juce::AttributedString attributed;
-        attributed.setWordWrap(juce::AttributedString::byWord);
-        attributed.setJustification(juce::Justification::topLeft);
-        attributed.append(text, font, roles::textPrimary());
+        auto attributed = attributedFor(text, title, font,
+                                        roles::textPrimary(),
+                                        roles::textPrimary());
 
         juce::TextLayout layout;
         layout.createLayout(attributed,
@@ -161,7 +176,28 @@ if (editorUsesNewTheme()) {
     }
 
 private:
+    // Title run (bold, uppercase, separated by a blank line) plus body.
+    static juce::AttributedString attributedFor(const juce::String& body,
+                                                const juce::String& tipTitle,
+                                                const juce::Font& font,
+                                                juce::Colour bodyColour,
+                                                juce::Colour titleColour)
+    {
+        juce::AttributedString attributed;
+        attributed.setWordWrap(juce::AttributedString::byWord);
+        attributed.setJustification(juce::Justification::topLeft);
+
+        if (tipTitle.isNotEmpty())
+            attributed.append(tipTitle.toUpperCase()
+                                  + (body.isNotEmpty() ? "\n\n" : ""),
+                              font.boldened(), titleColour);
+
+        attributed.append(body, font, bodyColour);
+        return attributed;
+    }
+
     juce::String text;
+    juce::String title;
     float fontScale = 1.0f;
 };
 
@@ -268,13 +304,15 @@ public:
     // absolute explanationCardW cap.
     void addAnchor(juce::Component* anchor,
                    std::function<juce::String()> textProvider,
-                   std::function<int()> maxWidthProvider = {})
+                   std::function<int()> maxWidthProvider = {},
+                   std::function<juce::String()> titleProvider = {})
     {
         if (anchor == nullptr)
             return;
 
         entries.push_back({ anchor, std::move(textProvider),
-                            std::move(maxWidthProvider) });
+                            std::move(maxWidthProvider),
+                            std::move(titleProvider) });
         anchor->addMouseListener(this, true);
     }
 
@@ -299,6 +337,7 @@ public:
     {
         stopTimer();
         currentAnchor = nullptr;
+        tip.setTitle({});
         tip.setVisible(false);
     }
 
@@ -403,6 +442,7 @@ private:
         juce::Component::SafePointer<juce::Component> anchor;
         std::function<juce::String()> provider;
         std::function<int()> maxWidthProvider;
+        std::function<juce::String()> titleProvider;
     };
 
     juce::Component* findAnchor(juce::Component* component) const
@@ -430,6 +470,14 @@ private:
         const auto* entry = findEntry(anchor);
         return entry != nullptr && entry->provider != nullptr
                    ? entry->provider()
+                   : juce::String();
+    }
+
+    juce::String titleFor(juce::Component* anchor) const
+    {
+        const auto* entry = findEntry(anchor);
+        return entry != nullptr && entry->titleProvider != nullptr
+                   ? entry->titleProvider()
                    : juce::String();
     }
 
@@ -465,12 +513,14 @@ private:
         }
 
         const juce::String text = textFor(currentAnchor);
+        const juce::String title = titleFor(currentAnchor);
 
-        if (text.isEmpty())
+        if (text.isEmpty() && title.isEmpty())
             return;
 
         tip.setFontScale(fontScale);
         tip.setText(text);
+        tip.setTitle(title);
 
         const auto anchorRect = parent.getLocalArea(
             currentAnchor, currentAnchor->getLocalBounds());
@@ -497,10 +547,19 @@ if (! editorUsesNewTheme()) {
                               juce::jmax(juce::roundToInt(60.0f * fontScale),
                                          parent.getWidth() - 12));
 
-        const int width = ExplanationTip::widthForTextCapped(
+        int width = ExplanationTip::widthForTextCapped(
             text, tip.tipFont(), fontScale, maxWidth);
+
+        if (title.isNotEmpty())
+            width = juce::jmax(
+                width,
+                juce::jmin(maxWidth,
+                           ExplanationTip::widthForText(
+                               title.toUpperCase(),
+                               tip.tipFont().boldened(), fontScale)));
+
         const int height = ExplanationTip::heightForText(
-            text, width, tip.tipFont(), fontScale);
+            text, width, tip.tipFont(), fontScale, title);
         const int gap = juce::jmax(
             1, juce::roundToInt(designtokens::presetPopup::explanationHoverGap * fontScale));
 

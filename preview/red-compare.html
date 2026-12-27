@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>KLANG — Rot-Vergleich</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 36px;
+    background: #23272e; color: #d8dde6;
+    font-family: "Segoe UI", -apple-system, Arial, sans-serif;
+  }
+  h1 { font-size: 1.15rem; letter-spacing: .08em; font-weight: 600; margin: 0 0 4px; }
+  p.sub { margin: 0 0 26px; color: #9aa3b2; font-size: .85rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; max-width: 920px; }
+  .card {
+    border: 1px solid #434a56; border-radius: 6px; overflow: hidden;
+    background: #2d323b;
+  }
+  .swatch { height: 190px; display: flex; align-items: flex-end; padding: 14px 16px; }
+  .swatch .hex { font: 700 1.5rem/1 "Cascadia Mono", Consolas, monospace; letter-spacing: .04em; }
+  .meta { padding: 14px 16px 16px; font-size: .8rem; line-height: 1.55; color: #9aa3b2; }
+  .meta strong { color: #d8dde6; font-weight: 600; }
+  .meta code { font-family: "Cascadia Mono", Consolas, monospace; font-size: .78rem; color: #d8dde6; }
+  .demo {
+    display: flex; align-items: center; gap: 18px;
+    margin-top: 14px; padding-top: 14px; border-top: 1px solid #434a56;
+  }
+  .demo .bgchip {
+    flex: 1; border-radius: 4px; padding: 12px; display: flex;
+    align-items: center; justify-content: center; gap: 12px;
+  }
+  .demo svg { display: block; }
+  .demo .chip-label { font-size: .68rem; color: #9aa3b2; font-family: "Cascadia Mono", Consolas, monospace; }
+  .demo .col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .diffbar {
+    margin-top: 22px; max-width: 920px; border: 1px solid #434a56; border-radius: 6px;
+    overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; height: 54px;
+  }
+  .diffbar div { display: flex; align-items: center; justify-content: center;
+    font: 600 .72rem/1 "Cascadia Mono", Consolas, monospace; letter-spacing: .06em; }
+  .caption { max-width: 920px; margin-top: 14px; font-size: .78rem; color: #748091; }
+</style>
+</head>
+<body>
+  <h1>Rot-Vergleich</h1>
+  <p class="sub">Links: Landingpage / Mid-Dark-Akzent · Rechts: Dark-Theme-Akzent (klang-logo.svg)</p>
+
+  <div class="grid">
+    <!-- LEFT -->
+    <div class="card">
+      <div class="swatch" style="background:#d93b3b"><span class="hex" style="color:#23272e">#D93B3B</span></div>
+      <div class="meta">
+        <strong>RGB</strong> 217, 59, 59 · <strong>HSL</strong> 0°, 67.8 %, 54.1 %<br>
+        <strong>Verwendung:</strong> <code>--signal</code> in <code>docs/index.html</code>,
+        Favicon-Data-URI, Wave-Mark der Landingpage.<br>
+        <strong>Quelle:</strong> Mid-Dark-Palette / Factory-Akzent.
+        <div class="demo">
+          <div class="bgchip" style="background:#23272e">
+            <div class="col">
+              <svg width="78" height="78" viewBox="0 0 204 222" fill="none" stroke="#d93b3b" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M 7 111 C 22.83 163.36, 38.67 211, 54.5 211 C 70.33 211, 86.17 163.36, 102 111 C 117.83 58.64, 133.67 11, 149.5 11 C 165.33 11, 181.17 58.64, 197 111" stroke-opacity="0.38"/>
+                <path d="M 7 111 C 22.83 149.75, 38.67 185, 54.5 185 C 70.33 185, 86.17 149.75, 102 111 C 117.83 72.25, 133.67 37, 149.5 37 C 165.33 37, 181.17 72.25, 197 111" stroke-opacity="0.62"/>
+                <path d="M 7 111 C 22.83 137.18, 38.67 161, 54.5 161 C 70.33 161, 86.17 137.18, 102 111 C 117.83 84.82, 133.67 61, 149.5 61 C 165.33 61, 181.17 84.82, 197 111" stroke-opacity="1"/>
+              </svg>
+              <span class="chip-label">auf #23272E</span>
+            </div>
+            <div class="col">
+              <svg width="48" height="48" viewBox="0 0 64 64">
+                <rect width="64" height="64" rx="8" fill="#23272e"/>
+                <text x="-1.57" y="57" font-family="Segoe UI,Arial,sans-serif" font-size="57.1" font-weight="700" fill="#d8dde6">K</text>
+                <g transform="translate(38 14) scale(0.15)" fill="none" stroke="#d93b3b" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M 7 111 C 22.83 163.36, 38.67 211, 54.5 211 C 70.33 211, 86.17 163.36, 102 111 C 117.83 58.64, 133.67 11, 149.5 11 C 165.33 11, 181.17 58.64, 197 111" stroke-opacity="0.38"/>
+                  <path d="M 7 111 C 22.83 149.75, 38.67 185, 54.5 185 C 70.33 185, 86.17 149.75, 102 111 C 117.83 72.25, 133.67 37, 149.5 37 C 165.33 37, 181.17 72.25, 197 111" stroke-opacity="0.62"/>
+                  <path d="M 7 111 C 22.83 137.18, 38.67 161, 54.5 161 C 70.33 161, 86.17 137.18, 102 111 C 117.83 84.82, 133.67 61, 149.5 61 C 165.33 61, 181.17 84.82, 197 111" stroke-opacity="1"/>
+                </g>
+              </svg>
+              <span class="chip-label">Favicon 48 px</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="card">
+      <div class="swatch" style="background:#c8372d"><span class="hex" style="color:#e5e2dc">#C8372D</span></div>
+      <div class="meta">
+        <strong>RGB</strong> 200, 55, 45 · <strong>HSL</strong> 3.9°, 63.3 %, 48.0 %<br>
+        <strong>Verwendung:</strong> <code>docs/klang-logo.svg</code> (Wave-Mark im Logo),
+        Akzent des Dark-Themes.<br>
+        <strong>Quelle:</strong> Dark-Theme-Palette (<code>accent.red</code>).
+        <div class="demo">
+          <div class="bgchip" style="background:#0e0f11">
+            <div class="col">
+              <svg width="78" height="78" viewBox="0 0 204 222" fill="none" stroke="#c8372d" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M 7 111 C 22.83 163.36, 38.67 211, 54.5 211 C 70.33 211, 86.17 163.36, 102 111 C 117.83 58.64, 133.67 11, 149.5 11 C 165.33 11, 181.17 58.64, 197 111" stroke-opacity="0.38"/>
+                <path d="M 7 111 C 22.83 149.75, 38.67 185, 54.5 185 C 70.33 185, 86.17 149.75, 102 111 C 117.83 72.25, 133.67 37, 149.5 37 C 165.33 37, 181.17 72.25, 197 111" stroke-opacity="0.62"/>
+                <path d="M 7 111 C 22.83 137.18, 38.67 161, 54.5 161 C 70.33 161, 86.17 137.18, 102 111 C 117.83 84.82, 133.67 61, 149.5 61 C 165.33 61, 181.17 84.82, 197 111" stroke-opacity="1"/>
+              </svg>
+              <span class="chip-label">auf #0E0F11</span>
+            </div>
+            <div class="col">
+              <svg width="78" height="78" viewBox="0 0 204 222" fill="none" stroke="#c8372d" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" style="background:#23272e;border-radius:6px">
+                <path d="M 7 111 C 22.83 163.36, 38.67 211, 54.5 211 C 70.33 211, 86.17 163.36, 102 111 C 117.83 58.64, 133.67 11, 149.5 11 C 165.33 11, 181.17 58.64, 197 111" stroke-opacity="0.38"/>
+                <path d="M 7 111 C 22.83 149.75, 38.67 185, 54.5 185 C 70.33 185, 86.17 149.75, 102 111 C 117.83 72.25, 133.67 37, 149.5 37 C 165.33 37, 181.17 72.25, 197 111" stroke-opacity="0.62"/>
+                <path d="M 7 111 C 22.83 137.18, 38.67 161, 54.5 161 C 70.33 161, 86.17 137.18, 102 111 C 117.83 84.82, 133.67 61, 149.5 61 C 165.33 61, 181.17 84.82, 197 111" stroke-opacity="1"/>
+              </svg>
+              <span class="chip-label">auf #23272E</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="diffbar">
+    <div style="background:#d93b3b;color:#23272e">#D93B3B</div>
+    <div style="background:#c8372d;color:#e5e2dc">#C8372D</div>
+  </div>
+  <p class="caption">
+    Direkt aneinander: #D93B3B ist etwas heller und kühler/knalliger,
+    #C8372D etwas dunkler und leicht wärmer/orange-lastiger
+    (Differenz ≈ 17 Rot, 4 Grün, 14 Blau).
+  </p>
+</body>
+</html>

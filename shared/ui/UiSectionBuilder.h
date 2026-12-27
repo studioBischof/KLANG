@@ -205,12 +205,39 @@ public:
             spec.id == "macroOsc" || spec.id == "filter"
             || spec.id == "filterEnv" || spec.id == "auxEnv"
             || spec.id == "ampEnv" || spec.id == "voices");
+        // Film hero sections are OSC, FILTER, both envelopes and VOICES;
+        // SCOPE, FILTER MODS, LFO, MOD MATRIX and AMP stay on anthracite.
+        const bool filmHero =
+            spec.id == "macroOsc" || spec.id == "filter"
+            || spec.id == "filterEnv" || spec.id == "auxEnv"
+            || spec.id == "ampEnv" || spec.id == "voices";
+        frameComponent->setFilmHeroSection(filmHero);
+        // Film FILTER: the filter-type dropdown takes the header row.
+        // Film SCOPE: the editor draws title + PRE/POST/LFO segment itself.
+        frameComponent->setFilmHideTitle(spec.id == "filter"
+                                         || spec.id == "scope");
         parent.addAndMakeVisible(*frameComponent);
+
+        std::function<void(juce::Component*, bool)> markFilmHero =
+            [&markFilmHero](juce::Component* component, bool hero)
+        {
+            if (component == nullptr)
+                return;
+
+            component->getProperties().set("filmHero", hero);
+
+            for (auto* child : component->getChildren())
+                markFilmHero(child, hero);
+        };
 
         for (const auto& node : spec.children)
         {
             std::vector<juce::Component*> made;
             buildNode(node, made);
+
+            for (auto* component : made)
+                markFilmHero(component, filmHero);
+
             nodeComponents.push_back(made);
         }
 
@@ -226,16 +253,241 @@ public:
         lastContentTop = contentTop;
         frameComponent->setBounds(frameBounds);
 
-        const int inset = designtokens::sectionInsetX;
+        // Film panels use the prototype padding scaled to this canvas
+        // (16 px on 1388 -> 14 px on 1220) on all sides.
+        const int inset = klangtheme::filmBase
+                              ? klangtheme::film::layout::edgeMargin - 8
+                              : designtokens::sectionInsetX;
         const int x = frameBounds.getX() + inset;
         const int width = frameBounds.getWidth() - inset * 2;
         int y = frameBounds.getY() + contentTop;
         nodeBounds.assign(spec.children.size(), {});
+        bool consumedFilmVoicesRow = false;
+
+        // Film LFO sections: title dropdown and wave title value share the
+        // 20 px header (placed by the editor/builder), the curve strip sits
+        // below it, then the three mode boxes and four 42 px knobs. The
+        // prototype geometry ignores the V05 JSON row heights.
+        const bool filmLfoSection =
+            klangtheme::filmBase
+            && (spec.id == "lfo" || spec.id == "lfo2"
+                || spec.id == "lfo3");
+
+        if (filmLfoSection)
+        {
+            const int frameTop = frameBounds.getY();
+            const int buttonH = klangtheme::film::layout::buttonHeight;
+
+            for (size_t i = 0; i < spec.children.size(); ++i)
+            {
+                const auto& node = spec.children[i];
+                const bool shapeChoice =
+                    node.type == "choice"
+                    && (node.parameter == "lfoShape"
+                        || node.parameter == "lfo2Shape"
+                        || node.parameter == "lfo3Shape");
+                juce::Rectangle<int> bounds;
+
+                if (shapeChoice)
+                    bounds = { x + width - 148, frameTop + 16, 160, 20 };
+                else if (node.type == "curveSwitch")
+                    bounds = { x, frameTop + 60, width, 32 };
+                else if (node.type == "componentRow")
+                    bounds = { x, frameTop + 117, width, buttonH };
+                else if (node.type == "knobRow")
+                    bounds = { x, frameTop + 154, width, 88 };
+                else
+                    bounds = { x, frameTop + 16, width, 0 };
+
+                if (i < nodeBounds.size())
+                    nodeBounds[i] = bounds;
+
+                if (i >= nodeComponents.size())
+                    continue;
+
+                auto& comps = nodeComponents[i];
+
+                if (node.type == "componentRow" && ! comps.empty())
+                {
+                    const int count = (int) comps.size();
+                    constexpr int gap = 8;
+                    const float itemWidth =
+                        ((float) bounds.getWidth()
+                         - (float) (gap * (count - 1)))
+                        / (float) count;
+
+                    for (int c = 0; c < count; ++c)
+                    {
+                        const int left = juce::roundToInt(
+                            (float) bounds.getX()
+                            + (float) c * (itemWidth + (float) gap));
+                        const int right =
+                            c == count - 1
+                                ? bounds.getRight()
+                                : juce::roundToInt(
+                                      (float) bounds.getX()
+                                      + (float) (c + 1) * itemWidth
+                                      + (float) (c * gap));
+                        comps[(size_t) c]->setBounds(left, bounds.getY(),
+                                                     right - left,
+                                                     bounds.getHeight());
+                    }
+                }
+                else if (node.type == "knobRow" && ! comps.empty())
+                {
+                    const int count = (int) comps.size();
+                    const int itemWidth = bounds.getWidth() / count;
+
+                    for (int c = 0; c < count; ++c)
+                    {
+                        if (auto* knob = dynamic_cast<MacroSixKnob*>(
+                                comps[(size_t) c]))
+                        {
+                            knob->setRotaryAlign(
+                                MacroSixKnob::RotaryAlign::Centre);
+                            knob->setCaptionJustification(
+                                juce::Justification::centred);
+                        }
+
+                        const int left = bounds.getX() + c * itemWidth;
+                        const int right = c == count - 1
+                                              ? bounds.getRight()
+                                              : left + itemWidth;
+                        comps[(size_t) c]->setBounds(left, bounds.getY(),
+                                                     right - left,
+                                                     bounds.getHeight());
+                    }
+                }
+                else
+                {
+                    for (auto* component : comps)
+                        component->setBounds(bounds);
+                }
+            }
+
+            return;
+        }
 
         for (size_t i = 0; i < spec.children.size(); ++i)
         {
             const auto& node = spec.children[i];
+
+            // Film FILTER: the filter-type choice becomes the section title
+            // dropdown in the 20 px header (prototype layout); its body row
+            // collapses so the curve keeps its top edge.
+            if (klangtheme::filmBase && spec.id == "filter"
+                && node.type == "choice" && node.parameter == "filterType")
+            {
+                const juce::Rectangle<int> header(
+                    x - 16, frameBounds.getY() + 16, width + 16, 20);
+
+                if (i < nodeBounds.size())
+                    nodeBounds[i] = header;
+
+                if (i < nodeComponents.size()
+                    && ! nodeComponents[i].empty())
+                    nodeComponents[i][0]->setBounds(header);
+
+                continue;
+            }
+
+            // Film VOICES: the second knob row is consumed by the merge above.
+            if (consumedFilmVoicesRow)
+            {
+                consumedFilmVoicesRow = false;
+
+                if (i < nodeBounds.size())
+                    nodeBounds[i] = { x, y, width, 0 };
+
+                continue;
+            }
+
+            if (klangtheme::filmBase && spec.id == "voices"
+                && node.type == "knobRow"
+                && node.parameters.contains("voiceCount")
+                && i + 1 < spec.children.size()
+                && spec.children[i + 1].type == "knobRow"
+                && spec.children[i + 1].parameters.contains("unison"))
+            {
+                // Prototype VOICES: one row of four knobs
+                // (VOICES / UNISON / DETUNE / PAN SPREAD).
+                const auto findKnob =
+                    [this](size_t nodeIndex, const juce::String& pid)
+                {
+                    if (nodeIndex >= nodeComponents.size())
+                        return (MacroSixKnob*) nullptr;
+
+                    for (auto* component : nodeComponents[nodeIndex])
+                    {
+                        auto* knob = dynamic_cast<MacroSixKnob*>(component);
+
+                        if (knob != nullptr
+                            && knob->getParameterId() == pid)
+                            return knob;
+                    }
+
+                    return (MacroSixKnob*) nullptr;
+                };
+
+                MacroSixKnob* ordered[4] = {
+                    findKnob(i, "voiceCount"),
+                    findKnob(i + 1, "unison"),
+                    findKnob(i + 1, "detune"),
+                    findKnob(i, "spread") };
+
+                constexpr int mergedHeight = 80;
+                const int itemWidth = width / 4;
+
+                if (i < nodeBounds.size())
+                    nodeBounds[i] = { x, y, width, mergedHeight };
+
+                for (int k = 0; k < 4; ++k)
+                {
+                    auto* knob = ordered[k];
+
+                    if (knob == nullptr)
+                        continue;
+
+                    knob->setRotaryAlign(MacroSixKnob::RotaryAlign::Centre);
+                    knob->setCaptionJustification(juce::Justification::centred);
+                    knob->setTwoLineCaption(k == 3);
+
+                    if (k == 3)
+                        knob->setTitleText("PAN\nSPREAD");
+
+                    // PAN SPREAD's two-line caption is wider than its column
+                    // on the narrower VST panels; widen that cell (centred on
+                    // the knob) into the section padding so "SPREAD" fits.
+                    const int compWidth =
+                        k == 3 ? itemWidth + 14 : itemWidth;
+                    const int centreX =
+                        x + k * itemWidth + itemWidth / 2;
+                    knob->setBounds(centreX - compWidth / 2, y, compWidth,
+                                    mergedHeight);
+                }
+
+                y += mergedHeight;
+                consumedFilmVoicesRow = true;
+                continue;
+            }
+
             int gapBefore = node.spaceBefore;
+
+            // Film graph sections (FILTER + envelopes): prototype rhythm —
+            // graph 140 px, 10 px to the knob row (72 px), 14 px to the
+            // choice/subtype row below.
+            const bool filmGraphSection =
+                klangtheme::filmBase
+                && (spec.id == "filter" || spec.id == "filterEnv"
+                    || spec.id == "auxEnv" || spec.id == "ampEnv");
+
+            if (filmGraphSection)
+            {
+                if (node.type == "knobRow")
+                    gapBefore = 10;
+                else if (node.type == "choice" || node.type == "component")
+                    gapBefore = 34; // single-row label/value sits on bottom padding
+            }
 
             // V05 Dark theme: the envelope fader row gains a little height and
             // the Env Mode choice below it moves up to keep the frame balanced.
@@ -266,12 +518,29 @@ public:
 
             const int nodeTop =
                 y - (v05FaderRow ? designtokens::vSliderRowTopTrimV05 : 0);
-            const int nodeHeight =
+            int nodeHeight =
                 node.height
                 + (v05FaderRow
                        ? designtokens::vSliderRowExtraV05
                              + designtokens::vSliderRowTopTrimV05
                        : (ringRow ? designtokens::knobRingRowExtraV05 : 0));
+
+            if (filmGraphSection)
+            {
+                if (node.type == "custom")
+                    nodeHeight = 140;
+                else if (node.type == "knobRow")
+                    nodeHeight = 72;
+                else if (node.type == "choice"
+                         || node.type == "component")
+                    nodeHeight = 28; // Film: label left, dropdown right, one row
+            }
+
+            // Film: toggle/segmented rows use the standard 26 px button
+            // height (prototype rule for all buttons).
+            if (klangtheme::filmBase
+                && (node.type == "toggle" || node.type == "componentRow"))
+                nodeHeight = klangtheme::film::layout::buttonHeight;
 
             if (i < nodeBounds.size())
                 nodeBounds[i] = { x, nodeTop, width, nodeHeight };
@@ -292,7 +561,7 @@ public:
                 const auto found = customLayouts.find(node.componentId);
 
                 if (found != customLayouts.end() && found->second != nullptr)
-                    found->second({ x, nodeTop, width, node.height }, node);
+                    found->second({ x, nodeTop, width, nodeHeight }, node);
 
                 y = nodeTop + nodeHeight;
                 continue;
@@ -328,6 +597,15 @@ public:
                     {
                         knob->setRotaryAlign(MacroSixKnob::RotaryAlign::Centre);
                         knob->setCaptionJustification(juce::Justification::centred);
+
+                        // Restore the single-line caption outside the film
+                        // merged Voices row.
+                        if (knob->getParameterId() == "spread")
+                        {
+                            knob->setTwoLineCaption(false);
+                            knob->setTitleText("PAN SPREAD");
+                        }
+
                         compWidth = juce::jmax(itemWidth,
                                                knob->getCaptionPreferredWidth() + 2);
                     }
@@ -405,8 +683,46 @@ public:
             }
             else
             {
+                // Film panel value dropdowns need room left of their text for
+                // the flanking hover arrow (the section content starts at the
+                // frame padding). Widen the control left by the shared arrow
+                // room; its text/caption stay on the section content edge.
+                juce::Rectangle<int> compBounds(x, nodeTop, width, nodeHeight);
+                int bleed = 0;
+
+                if (klangtheme::filmBase
+                    && (node.type == "choice" || node.type == "component"))
+                    bleed = klangtheme::film::listLayout::valueArrowRoom;
+
+                if (bleed > 0)
+                {
+                    // Right-aligned Film values keep their text flush with
+                    // the content edge; reserve the same arrow room on the
+                    // right for the flanking hover triangle so it stays
+                    // hit-testable inside the widened control.
+                    bool rightAlign = false;
+
+                    for (auto* component : comps)
+                        if (component != nullptr
+                            && (bool) component->getProperties().getWithDefault(
+                                "filmValueRightAlign", false))
+                            rightAlign = true;
+
+                    compBounds.setX(x - bleed);
+                    compBounds.setWidth(
+                        width + bleed
+                        + (rightAlign
+                               ? klangtheme::film::listLayout::valueArrowRoom
+                               : 0));
+                }
+
                 for (auto* component : comps)
-                    component->setBounds(x, nodeTop, width, nodeHeight);
+                {
+                    if (bleed > 0)
+                        component->getProperties().set("filmLeftBleed", bleed);
+
+                    component->setBounds(compBounds);
+                }
             }
 
             y = nodeTop + nodeHeight;
@@ -447,6 +763,14 @@ public:
             frameComponent->setTitleLineRightInset(inset);
     }
 
+    // Film: hides the painted section title when an editor-owned title
+    // dropdown/switch takes over the header row (ignored by other themes).
+    void setFilmHideTitle(bool shouldHide)
+    {
+        if (frameComponent != nullptr)
+            frameComponent->setFilmHideTitle(shouldHide);
+    }
+
     void setVisible(bool shouldBeVisible)
     {
         if (frameComponent != nullptr)
@@ -469,7 +793,19 @@ public:
 
     int naturalHeight(int contentTop, int contentBottom) const noexcept
     {
-        return contentTop + nodeStackHeight() + contentBottom;
+        int height = contentTop + nodeStackHeight() + contentBottom;
+
+        if (klangtheme::filmBase)
+        {
+            // Film FILTER: the filter-type row (8 + 28) moves into the header.
+            // Film VOICES: two knob rows (128) become one merged row (80).
+            if (spec.id == "filter")
+                height -= 36;
+            else if (spec.id == "voices")
+                height -= 48;
+        }
+
+        return height;
     }
 
     juce::Rectangle<int> getFrameBounds() const noexcept
