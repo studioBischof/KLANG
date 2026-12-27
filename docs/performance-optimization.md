@@ -118,6 +118,32 @@ VST3-Release-Build (LTCG, AVX2 aus) in Bitwig Studio geladen, Akkord auf
 Track 0 gespielt: Master-Peak 0,357 / RMS 0,338, Audio-Engine aktiv, keine
 Fehler; Gerät danach entfernt und GUI-State/Trackname wiederhergestellt.
 
+## Runde 27.12.2026 (Scope, MasterFX, GPU-Pfad, Filterpack)
+
+- **Scope-Anzeige:** neuester Trigger statt ältestem im 8192-Sample-Verlauf;
+  Audio-Lesefenster auf `window + 2*Periode + 8` reduziert (kein 8192-Minimum
+  mehr); Audio-/LFO-Trace auf ~2 Punkte/Pixel dezimiert; `juce::Path` als
+  Member; Scope-APVTS-Switches (`getScopeMode`) gecacht; VBlank-/Timer-Arbeit
+  pausiert bei verdecktem Editor.
+- **Scope-Publishing:** Ringcursor/Valid-Count/Revision werden nur noch einmal
+  pro Block veröffentlicht (`publishScopeHistory`), nicht mehr pro Sample;
+  die Audio-Historie bleibt dabei dieselbe. Der Filter-Spektrum-Ring wird nur
+  noch beschrieben, solange `FilterResponseGraph::setAnimationEnabled(true)`
+  einen Konsumenten aktiviert hat.
+- **Filterpack:** Kandidaten werden über die bereits vorhandene
+  `coeffGroups`-Zuordnung vorgefiltert, statt pro Chunk alle Paare über
+  `n_cm_coeffs` zu vergleichen; `sameFilterCoeffs` bleibt als exakte Absicherung.
+- **Per-Sample-Overhead:** `voiceReady`/`filteredByPack` als 32-bit-Masken
+  statt 24er-Bool-Fills; aktive Stimmenliste pro Sample aus dem
+  `chunkActive`-Snapshot statt Vollscan über alle Stimmen.
+- **MasterFX:** APVTS-Zeiger einmalig im Konstruktor gecacht (`readParam`/
+  `readBool` ohne Parameter-Map-Lookup pro Block).
+- **GPU/CPU-Film:** `FilmEffect`-Prefix-Puffer als Member; `MonitorEffectGL`
+  cacht seinen OpenGL-Graphics-Context pro Framebuffer-Größe (Reset bei
+  Context-Neustart/-Schluss).
+- **Verifikation:** `tools/run-checks.ps1` 37/37, Nulltest 11/11,
+  Bench 14/14; `--check-scope-clock`, `--check-scope-switch` OK.
+
 ---
 
 ## 2026-12-16 — Idle-Bypass, Master-FX- und Prolog-Optimierungen (klangneutral)

@@ -621,12 +621,15 @@ public:
 
     void paint(juce::Graphics&) override;
     void resized() override;
+    bool keyPressed(const juce::KeyPress& key) override;
     void visibilityChanged() override;
     void toggleTheme();
     // Applies a theme without touching the saved global GUI state. Used by
     // offline snapshots so they can render every theme independently of the
     // user's gui-state.json.
     void setThemeForSnapshot(int index);
+    // Forces the Value Labels mode for offline snapshots (0 hidden, 1 drag).
+    void setNumbersModeForSnapshot(int mode) { setNumbersMode(mode, false); }
     // Opens the film OSC model dropdown list (snapshot verification).
     void showModelListForSnapshot();
     // Opens the preset browser list (snapshot verification).
@@ -760,8 +763,12 @@ private:
     void restoreSaveDialogFromState();
     juce::String readPresetDescription(const juce::File& file) const;
     void showPresetContextMenu(int presetId, juce::Point<int> screenPosition);
+    juce::LookAndFeel* presetContextMenuLookAndFeel();
     void showRenamePresetDialog(const juce::File& file);
     void renamePresetFile(const juce::File& file, const juce::File& target);
+    void movePresetToFolder(const juce::File& file,
+                            const juce::String& folderKey);
+    void movePresetFile(const juce::File& file, const juce::File& target);
     void showDeletePresetDialog(const juce::File& file);
     void deletePresetFile(const juce::File& file);
     void showPresetFolderContextMenu(const juce::String& folderKey,
@@ -1124,6 +1131,9 @@ private:
     // Shared two-column browser used by the preset and filter menus.
     std::unique_ptr<BrowserPopup> presetBrowser;
     std::unique_ptr<BrowserPopup> filterBrowser;
+    // Dedicated LookAndFeel for the Film preset context menu: larger menu
+    // text matching the open dropdown list.
+    std::unique_ptr<juce::LookAndFeel_V4> filmPresetMenuLookAndFeel;
     std::unique_ptr<BrowserPopup> modelBrowser;
     std::unique_ptr<BrowserPopup> choiceBrowser;
     std::unique_ptr<BrowserPopup> modBrowser;

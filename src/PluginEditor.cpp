@@ -350,7 +350,11 @@ polyui::BrowserFolderNode buildModMenuTree(const juce::AudioParameterChoice& par
             continue;
 
         polyui::BrowserEntry entry;
-        entry.name = leafOf(full);
+        const auto leaf = leafOf(full);
+        const auto displayName = modSlotDisplayName(leaf);
+        entry.name = displayName;
+        entry.fullName =
+            displayName.equalsIgnoreCase(leaf) ? juce::String() : leaf;
         entry.id = j;
 
         if (full.contains("/"))
@@ -974,7 +978,13 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     seqStrip->onEditingChanged = [this](bool editing)
     {
         if (seqLight != nullptr)
-            seqLight->setShowValues(editing);
+        {
+            const bool show =
+                editing
+                && (numbersMode == 1
+                    || juce::ModifierKeys::getCurrentModifiers().isShiftDown());
+            seqLight->setShowValues(show);
+        }
     };
     content.addAndMakeVisible(*seqStrip);
 
@@ -1842,9 +1852,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     presetBox.getProperties().set("filmPreset", true);
     presetBox.setLookAndFeel(&editorLookAndFeel());
     presetBox.setTextWhenNothingSelected("Presets");
-    // Curtailed header title (fixed 24-character budget): the hover
-    // tooltip shows the complete preset name as a bold uppercase title
-    // above the description.
+    // Curtailed header title (21-character cap for the shorter preset box):
+    // the hover tooltip shows the complete preset name as a bold uppercase
+    // title above the description.
     const auto presetTitleCurtailed = [this]
     {
         const auto fullName = presetBox.getText();
@@ -1853,11 +1863,13 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         const float textBudget = juce::jmax(
             8.0f,
             (float) presetBox.getWidth()
-                - (float) klangtheme::film::listLayout::presetTextInset - 14.4f);
+                - (float) klangtheme::film::listLayout::presetTextInset - 4.0f);
 
         return fullName.isNotEmpty()
-               && juce::GlyphArrangement::getStringWidth(
-                      presetFont, fullName.toUpperCase()) > textBudget;
+               && (fullName.length()
+                       > klangtheme::film::listLayout::presetTitleMaxChars
+                   || juce::GlyphArrangement::getStringWidth(
+                          presetFont, fullName.toUpperCase()) > textBudget);
     };
 
     registerDynamicExplanationAnchor(
@@ -1900,7 +1912,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     // Film title bar: frameless text/arrow controls (see KlangLookAndFeel).
     for (auto* button : { &presetSaveButton, &presetSaveAsButton, &undoButton,
-                          &redoButton, &prevPresetButton, &nextPresetButton })
+                          &redoButton })
         button->getProperties().set("filmHeaderButton", true);
 
     undoButton.getProperties().set("filmArrow", -1);
@@ -1925,12 +1937,16 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     registerTooltipKey(prevPresetButton, "prevPreset");
     setupPresetButton(nextPresetButton, "Next preset");
     registerTooltipKey(nextPresetButton, "nextPreset");
+    // Film: the preset field shows no own hover triangles; Prev/Next are the
+    // two framed arrow buttons to its left.
+    presetBox.getProperties().set("filmPresetNoArrows", true);
 
     latchButton.setTooltip("Latch held notes");
     registerTooltipKey(latchButton, "latch");
     content.addAndMakeVisible(latchButton);
     latchButton.setClickingTogglesState(true);
     latchButton.setInverseActive(true);
+    latchButton.setFilmActivePulse(true);
     // V05 themes draw the red recording dot; legacy themes ignore this flag.
     latchButton.setRedDotWhenActive(true);
 
@@ -1997,6 +2013,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     tapeButton.setDrawsBox(false);
     fxTitleButton.setDrawsBox(false);
     fxTitleButton.setBoldText(true);
+    fxTitleButton.setPaintingIsUnclipped(true);
 
     // Text-only title that opens the master FX overlay: pointing-hand hover.
     polyui::interaction::declare(fxTitleButton,
@@ -2166,7 +2183,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     // stored preset value) stays untouched by the display order.
     auto setupModCombo = [this](PresetComboBox& combo,
                                 const juce::String& parameterId,
-                                const juce::String& tooltip,
                                 std::unique_ptr<juce::ParameterAttachment>& attachment)
     {
         combo.setColour(juce::ComboBox::backgroundColourId, control);
@@ -2183,10 +2199,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             for (int j = 0; j < fullNames.size(); ++j)
             {
                 const auto& full = fullNames[j];
-                const auto leaf = full.contains("/")
-                                      ? full.fromFirstOccurrenceOf("/", false, false)
-                                      : full;
-                combo.addItem(leaf, j + 1);
+                combo.addItem(modSlotDisplayName(full), j + 1);
             }
 
             combo.setSelectedId(param->getIndex() + 1,
@@ -2242,15 +2255,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                 nullptr);
         }
 
-        combo.setTooltip(tooltip);
-        registerExplanationAnchor(&combo, tooltip,
-                                  [this]
-                                  {
-                                      return modMatrixSection != nullptr
-                                                 ? modMatrixSection->getFrameBounds().getWidth()
-                                                 : 0;
-                                  },
-                                  parameterId);
+        // Mod-matrix controls intentionally carry no hover explanation tips.
         setComboTextFont(combo, 10.0f);
         content.addAndMakeVisible(combo);
     };
@@ -2260,9 +2265,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         const auto prefix = juce::String("mod") + juce::String(i + 1);
 
         setupModCombo(modSourceBox[(size_t)i], prefix + "Source",
-                      "Mod source", modSourceAttachment[(size_t)i]);
+                      modSourceAttachment[(size_t)i]);
         setupModCombo(modDestBox[(size_t)i], prefix + "Dest",
-                      "Mod destination", modDestAttachment[(size_t)i]);
+                      modDestAttachment[(size_t)i]);
 
         auto& amt = modAmountSlider[(size_t)i];
         amt.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
@@ -2283,8 +2288,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         amt.setDisplayDecimals(0);
         amt.setShowZeroCentre(true);
         amt.setDoubleClickReturnValue(true, 0.0);
-        amt.setTooltip("Mod amount");
-        registerTooltipKey(amt, prefix + "Amount");
         content.addAndMakeVisible(amt);
 
         auto& valueLabel = modAmountValue[(size_t)i];
@@ -2308,15 +2311,15 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                               juce::dontSendNotification);
 
             if (sliderPtr->isMouseButtonDown()
-                && (klangtheme::filmBase || numbersMode == 1
+                && (numbersMode == 1
                     || juce::ModifierKeys::getCurrentModifiers().isShiftDown()))
                 labelPtr->setVisible(true);
         };
         amt.onDragStart = [this, sliderPtr, labelPtr]
         {
-            // Film: the amount readout appears under the horizontal slider
-            // whenever it is adjusted, independent of the numbers setting.
-            if (! klangtheme::filmBase && numbersMode != 1
+            // Values hidden (numbersMode 0): only Shift + drag reveals the
+            // amount readout; right-button drag does via onRightMouse.
+            if (numbersMode != 1
                 && !juce::ModifierKeys::getCurrentModifiers().isShiftDown())
                 return;
 
@@ -2344,8 +2347,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         valueLabel.setVisible(false);
 
         auto& slotSwitch = modSlotSwitch[(size_t)i];
-        slotSwitch.setTooltip("Enable / bypass this modulation slot");
-        registerTooltipKey(slotSwitch, prefix + "Enabled");
         content.addAndMakeVisible(slotSwitch);
 
         if (auto* enabledParam = dynamic_cast<juce::AudioParameterBool*>(
@@ -2376,8 +2377,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         updateModSlotVisuals(i);
     }
 
-    modAddButton.setTooltip("Add modulation slot");
-    registerTooltipKey(modAddButton, "modAdd");
     modAddButton.onClick = [this]
     {
         if (modVisibleSlots >= kModSlotCount)
@@ -3222,10 +3221,10 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
             klangtheme::film::typography::headerControlScale, 0.03f));
         redoLabel.setFont(klangfont::filmLabelMediumFont(
             klangtheme::film::typography::headerControlScale, 0.03f));
-        // Prototype shows UNDO/REDO captions only while hovering; idle keeps
-        // the title bar clean (mouseEnter/Exit below toggle them).
-        undoLabel.setVisible(undoButton.isMouseOver());
-        redoLabel.setVisible(redoButton.isMouseOver());
+        // Film: the preset previous/next arrows are the two framed buttons
+        // left of the field; the title itself has no Undo/Redo captions.
+        undoLabel.setVisible(false);
+        redoLabel.setVisible(false);
     }
     else
     {
@@ -4109,6 +4108,31 @@ void MacroSixEditor::applyNumbersMode()
     if (noiseTiltKnob != nullptr)
         noiseTiltKnob->setValuesEnabled(showValues);
 
+    if (noiseTiltSlider != nullptr)
+        noiseTiltSlider->setValuesEnabled(showValues);
+
+    if (oscTrimSlider != nullptr)
+        oscTrimSlider->setValuesEnabled(showValues);
+
+    if (filmTrimKnob != nullptr)
+        filmTrimKnob->setValuesEnabled(showValues);
+
+    if (masterVolume != nullptr)
+        masterVolume->setValuesEnabled(showValues);
+
+    if (tuningKnob != nullptr)
+        tuningKnob->setValuesEnabled(showValues);
+
+    if (fineTuningKnob != nullptr)
+        fineTuningKnob->setValuesEnabled(showValues);
+
+    if (bendRangeKnob != nullptr)
+        bendRangeKnob->setValuesEnabled(showValues);
+
+    for (auto& fader : seqFaders)
+        if (fader != nullptr)
+            fader->setValuesEnabled(showValues);
+
     if (lfoDivisionKnob != nullptr)
         lfoDivisionKnob->setValuesEnabled(showValues);
 
@@ -4516,6 +4540,26 @@ void MacroSixEditor::showPresetMenu()
                             : -1);
 }
 
+juce::LookAndFeel* MacroSixEditor::presetContextMenuLookAndFeel()
+{
+    if (! editorUsesFilmTheme())
+        return &editorLookAndFeel();
+
+    if (filmPresetMenuLookAndFeel == nullptr)
+    {
+        auto lf = std::make_unique<klangtheme::KlangLookAndFeel>();
+        lf->setPopupMenuTextHeight(18.0f);
+        filmPresetMenuLookAndFeel = std::move(lf);
+    }
+
+    // Keep menu colours in sync with the active Film palette.
+    if (auto* klang = dynamic_cast<klangtheme::KlangLookAndFeel*>(
+            filmPresetMenuLookAndFeel.get()))
+        klang->refreshColourScheme();
+
+    return filmPresetMenuLookAndFeel.get();
+}
+
 void MacroSixEditor::showPresetContextMenu(int presetId,
                                            juce::Point<int> screenPosition)
 {
@@ -4527,11 +4571,42 @@ void MacroSixEditor::showPresetContextMenu(int presetId,
     if (! file.existsAsFile())
         return;
 
+    constexpr int moveItemBase = 1000;
+    const bool tutorial = isTutorialPresetLocation(file);
+
     juce::PopupMenu menu;
-    menu.setLookAndFeel(&editorLookAndFeel());
+    menu.setLookAndFeel(presetContextMenuLookAndFeel());
     menu.addItem(1, "Rename");
+
+    std::vector<PresetFolderOption> moveFolders;
+
+    if (! tutorial)
+    {
+        moveFolders = collectPresetFolderOptions();
+        const auto currentFolder = presetFolderKeyFor(file);
+
+        if (! moveFolders.empty())
+        {
+            juce::PopupMenu folderMenu;
+
+            for (int i = 0; i < (int) moveFolders.size(); ++i)
+            {
+                const auto& option = moveFolders[(size_t) i];
+                const bool isCurrent =
+                    option.key.equalsIgnoreCase(currentFolder);
+                const auto label = option.key.isEmpty()
+                                       ? juce::String("Presets (root)")
+                                       : option.label;
+                folderMenu.addItem(moveItemBase + i, label, ! isCurrent,
+                                   isCurrent);
+            }
+
+            menu.addSubMenu("Move to Folder...", folderMenu);
+        }
+    }
+
     menu.addItem(2, "Show File in OS");
-    menu.addItem(3, "Delete Preset", ! isTutorialPresetLocation(file));
+    menu.addItem(3, "Delete Preset", ! tutorial);
 
     if (presetBrowser != nullptr)
         presetBrowser->setContextMenuActive(true);
@@ -4543,7 +4618,7 @@ void MacroSixEditor::showPresetContextMenu(int presetId,
             .withTargetScreenArea(
                 juce::Rectangle<int>(screenPosition.x, screenPosition.y, 1, 1))
             .withMinimumWidth(170),
-        [safeThis, file](int result)
+        [safeThis, file, moveFolders, moveItemBase](int result)
         {
             if (safeThis == nullptr)
                 return;
@@ -4562,6 +4637,14 @@ void MacroSixEditor::showPresetContextMenu(int presetId,
                 safeThis->revealPresetFile(file);
             else if (result == 3)
                 safeThis->showDeletePresetDialog(file);
+            else if (result >= moveItemBase)
+            {
+                const int index = result - moveItemBase;
+
+                if (juce::isPositiveAndBelow(index, (int) moveFolders.size()))
+                    safeThis->movePresetToFolder(
+                        file, moveFolders[(size_t) index].key);
+            }
         });
 }
 
@@ -4574,7 +4657,7 @@ void MacroSixEditor::showPresetFolderContextMenu(const juce::String& folderKey,
         return;
 
     juce::PopupMenu menu;
-    menu.setLookAndFeel(&editorLookAndFeel());
+    menu.setLookAndFeel(presetContextMenuLookAndFeel());
     menu.addItem(1, "Rename", ! isTutorialFolderKey(folderKey));
     menu.addItem(2, "Show in Explorer");
     menu.addItem(3, "Delete Folder", ! isTutorialFolderKey(folderKey));
@@ -4912,7 +4995,12 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
             node.name = node.name.toUpperCase();
 
             for (auto& entry : node.entries)
+            {
                 entry.name = entry.name.toUpperCase();
+
+                if (entry.fullName.isNotEmpty())
+                    entry.fullName = entry.fullName.toUpperCase();
+            }
 
             for (auto& folder : node.folders)
                 upperTree(folder);
@@ -4939,6 +5027,11 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
                                                juce::sendNotificationSync);
                 modBrowserCombo->hidePopup();
             }
+        };
+        modBrowser->onEntryExplanation =
+            [](const BrowserEntry& entry)
+        {
+            return entry.fullName;
         };
         addChildComponent(*modBrowser);
     }
@@ -5574,6 +5667,24 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
 
     syncTutorialOverlayFromState();
     updateHistoryButtons();
+}
+
+bool MacroSixEditor::keyPressed(const juce::KeyPress& key)
+{
+    const auto mods = key.getModifiers();
+
+    if (mods.isCommandDown() && ! mods.isAltDown())
+    {
+        const int code = key.getKeyCode();
+
+        if (code == 'Z' || code == 'z')
+        {
+            requestHistoryStep(mods.isShiftDown());
+            return true;
+        }
+    }
+
+    return juce::AudioProcessorEditor::keyPressed(key);
 }
 
 void MacroSixEditor::requestHistoryStep(bool redo)
@@ -6249,6 +6360,82 @@ void MacroSixEditor::renamePresetFile(const juce::File& file,
         selectPresetByName(newKey);
 }
 
+void MacroSixEditor::movePresetToFolder(const juce::File& file,
+                                        const juce::String& folderKey)
+{
+    if (! file.existsAsFile() || isTutorialPresetLocation(file))
+        return;
+
+    if (isTutorialFolderKey(folderKey))
+        return;
+
+    const auto destination = presetFolderFor(folderKey);
+
+    if (folderKey.equalsIgnoreCase(presetFolderKeyFor(file)))
+        return;
+
+    const auto target = destination.getChildFile(file.getFileName());
+
+    if (target.getFullPathName().equalsIgnoreCase(file.getFullPathName()))
+        return;
+
+    if (target.existsAsFile())
+    {
+        showPresetDialog(
+            "Overwrite \"" + target.getFileNameWithoutExtension() + "\"?",
+            {}, {}, "Overwrite",
+            [this, file, target](const juce::String&)
+            {
+                movePresetFile(file, target);
+            });
+        return;
+    }
+
+    movePresetFile(file, target);
+}
+
+void MacroSixEditor::movePresetFile(const juce::File& file,
+                                    const juce::File& target)
+{
+    if (! file.existsAsFile()
+        || target.getFullPathName().equalsIgnoreCase(file.getFullPathName()))
+        return;
+
+    const auto selected = selectedPresetFile();
+    const bool wasSelected = selected.getFullPathName().equalsIgnoreCase(
+        file.getFullPathName());
+    const auto storedPreset =
+        processor.apvts.state.getProperty("preset", "").toString();
+    const bool statePointsToFile = storedPreset.equalsIgnoreCase(presetKey(file));
+
+    target.getParentDirectory().createDirectory();
+
+    const bool moved = target.existsAsFile() ? file.replaceFileIn(target)
+                                             : file.moveFileTo(target);
+
+    if (! moved)
+    {
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::WarningIcon, "Preset",
+            "Could not move\n" + file.getFullPathName(), "OK", this);
+        return;
+    }
+
+    const auto newKey = presetKey(target);
+    const bool affectsCurrent = wasSelected || statePointsToFile;
+
+    if (affectsCurrent)
+    {
+        processor.apvts.state.setProperty("preset", newKey, nullptr);
+        lastPresetProperty = newKey;
+    }
+
+    refreshPresetList();
+
+    if (affectsCurrent)
+        selectPresetByName(newKey);
+}
+
 void MacroSixEditor::showDeletePresetDialog(const juce::File& file)
 {
     if (! file.existsAsFile() || isTutorialPresetLocation(file))
@@ -6832,21 +7019,12 @@ void MacroSixEditor::timerCallback()
                                         .getRawParameterValue("unison")->load();
             unison->setCentreValueDimmed(unisonCount > voices);
 
-            // Multi-source models stack internal sources inside every unison
-            // voice: show the effective source count (unison x internal).
-            const int internal = modelcatalog::internalSourceCount(model);
-            const int effectiveUnison = juce::jmin(unisonCount, voices);
-            juce::String caption = "UNISON";
-
-            if (internal > 1)
-                caption = "UNISON " + juce::String(effectiveUnison) + "x"
-                          + juce::String(internal) + "="
-                          + juce::String(effectiveUnison * internal);
-
-            if (caption != lastUnisonCaption)
+            // The caption always stays the plain control name; the unison
+            // amount is shown by the knob itself (and while adjusting).
+            if (lastUnisonCaption != "UNISON")
             {
-                lastUnisonCaption = caption;
-                unison->setTitleText(caption);
+                lastUnisonCaption = "UNISON";
+                unison->setTitleText("UNISON");
             }
         }
 
@@ -10131,14 +10309,25 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
 
         if (film)
         {
+            // The source dropdown's left arrow sits beyond the slot's on/off
+            // bar (extra room to the left), while its text stays on the
+            // source column edge.
+            constexpr int sourceArrowShift = 16;
             slotSwitch.setBounds(x, rowY + 6, 4, 16);
 
-            src.getProperties().set("filmTextLeftInset", arrowRoom);
+            src.getProperties().set("filmTextLeftInset",
+                                    arrowRoom + sourceArrowShift);
+            src.getProperties().set("filmLeftArrowShift", sourceArrowShift);
             dst.getProperties().set("filmTextLeftInset", arrowRoom);
+            dst.getProperties().remove("filmLeftArrowShift");
             // Film mod-matrix source/destination names read uppercase.
             src.getProperties().set("filmValueUpperCase", true);
             dst.getProperties().set("filmValueUpperCase", true);
-            const int srcLeft = sourceX - arrowRoom;
+            // Short slot names are sized to fit at full width; never
+            // horizontally condense the already-small 14 px lettering.
+            src.getProperties().set("filmValueNoCondense", true);
+            dst.getProperties().set("filmValueNoCondense", true);
+            const int srcLeft = sourceX - arrowRoom - sourceArrowShift;
             const int dstLeft = destX - arrowRoom;
             src.setBounds(srcLeft, rowY, dstLeft - srcLeft, 28);
             dst.setBounds(dstLeft, rowY, amountX - dstLeft, 28);
@@ -10463,9 +10652,9 @@ void MacroSixEditor::resized()
     // like the prototype).
     const int brandX = filmHeader ? (edgeMargin - 5) : 18;
     const int subtitleX = filmHeader ? (edgeMargin - 5) : 20;
-    titleLabel.setBounds(brandX, filmHeader ? 12 : 11, titleWidthWithWaves,
-                         filmHeader ? 28 : 30);
-    subtitleLabel.setBounds(subtitleX, filmHeader ? filmPx(39) : 40,
+    titleLabel.setBounds(brandX, filmHeader ? 9 : 11, titleWidthWithWaves,
+                         filmHeader ? 31 : 30);
+    subtitleLabel.setBounds(subtitleX, filmHeader ? filmPx(37) : 40,
                             subtitleWidth, filmHeader ? filmPx(18) : 14);
     const int brandRight = juce::jmax(brandX + titleWidthWithWaves,
                                       subtitleX + subtitleWidth);
@@ -10479,13 +10668,16 @@ void MacroSixEditor::resized()
     const int voicesColumnX = columnX(4);
     const int sectionWidth = colWidth;
 
-    // Undo/redo form their own block. Film aligns its left edge with the
-    // left column edge of column 2 (FILTER); V05 uses the fixed mockup
-    // position.
+    // Undo/redo form their own block in V05. In Film the same two arrow
+    // slots are the audible-visible Preset Previous/Next buttons (framed),
+    // left-aligned with column 2; Undo/Redo itself lives on Ctrl+Z /
+    // Ctrl+Shift+Z (keyboard only).
     const int historyButtonWidth = filmHeader ? filmPx(28) : 28;
     const int historyButtonGap = filmHeader ? filmPx(2) : 2;
     const int historyX =
         filmHeader ? columnX(1) : 244;
+    undoButton.setVisible(! filmHeader);
+    redoButton.setVisible(! filmHeader);
     undoButton.setBounds(historyX, headerRowY, historyButtonWidth, headerRowH);
     redoButton.setBounds(historyX + historyButtonWidth + historyButtonGap,
                          headerRowY, historyButtonWidth, headerRowH);
@@ -10494,74 +10686,99 @@ void MacroSixEditor::resized()
 
     if (filmHeader)
     {
-        // Captions (UNDO/REDO) are wider than the 28 px arrow buttons:
-        // measure them and centre each under its button so they stay
-        // readable instead of being cut to the button width.
-        const auto captionFont = klangfont::filmLabelMediumFont(
-            klangtheme::film::typography::labelScale, 0.03f);
-        const auto placeHistoryCaption =
-            [&](juce::Label& label, const juce::Button& button,
-                const juce::String& text)
-        {
-            const int textW = juce::roundToInt(
-                juce::GlyphArrangement::getStringWidth(captionFont, text));
-            const int captionW = juce::jmax(button.getWidth(), textW + 10);
-            label.setBounds(button.getX()
-                                + (button.getWidth() - captionW) / 2,
-                            historyCaptionY, captionW, historyCaptionH);
-        };
-        placeHistoryCaption(undoLabel, undoButton, "UNDO");
-        placeHistoryCaption(redoLabel, redoButton, "REDO");
+        // No UNDO/REDO captions in Film: these are preset prev/next now.
+        undoLabel.setVisible(false);
+        redoLabel.setVisible(false);
     }
     else
     {
+        undoLabel.setVisible(true);
+        redoLabel.setVisible(true);
         undoLabel.setBounds(undoButton.getX(), historyCaptionY,
                             historyButtonWidth, historyCaptionH);
         redoLabel.setBounds(redoButton.getX(), historyCaptionY,
                             historyButtonWidth, historyCaptionH);
     }
 
-    const int presetNavWidth = filmHeader ? 16 : 28;
+    const int presetNavWidth = filmHeader ? filmPx(28) : 28;
     const int presetSaveWidth = filmHeader ? filmPx(58) : 56;
     const int presetSaveAsWidth = filmHeader ? filmPx(76) : 74;
     const int presetGap = filmHeader ? filmPx(6) : 6;
-    const int presetNavGap = filmHeader ? 1 : 2;
-    // Left-anchored so the group ends exactly on the right edge of the FILTER
-    // ENVELOPE section (x = 722) for V05.
-    const int presetGroupX =
-        filmHeader ? (redoButton.getRight() + filmPx(14)) : 316;
+    const int presetNavGap = filmHeader ? filmPx(2) : 2;
 
-    // Film preset box: fixed budget for 24 characters (same cap as the
-    // dropdown lists) of the 20 px SemiBold preset font, plus the 18 px
-    // left inset and the right hover-triangle reserve. Longer titles are
-    // curtailed with "..." in drawComboBox and shown in full by the hover
-    // tooltip. SAVE / SAVE AS follow the box; the FX group follows SAVE AS.
-    const int filmPresetTextBudget =
-        filmHeader
-            ? juce::roundToInt(juce::GlyphArrangement::getStringWidth(
-                  klangfont::filmLabelFont(
-                      klangtheme::film::typography::presetScale, true, 0.02f),
-                  juce::String("2 MASTERFX LAB STEREO CO")))
-            : 138;
-    const int filmPresetWidth =
-        filmHeader ? filmPx(18 + filmPresetTextBudget + 15) : 200;
-    const int filmSaveX = presetGroupX + filmPresetWidth + filmPx(6);
+    // V05: left-anchored so the group ends on the right edge of the FILTER
+    // ENVELOPE section.
+    // Film: two framed Preset Previous/Next buttons start flush with column 2
+    // and the preset title closes directly to their right; SAVE starts flush
+    // with the left edge of column 3. The resulting preset box is 217 px
+    // wide: 21 characters fit (195 px text budget, arrow reserve is gone),
+    // from the 22nd character the title is curtailed with "...".
+    int presetGroupX = 316;
+    int filmPresetWidth = 200;
+    int filmSaveX = 0;
+
+    if (filmHeader)
+    {
+        const int presetNavX = columnX(1);
+        prevPresetButton.setBounds(presetNavX, headerRowY, presetNavWidth,
+                                   headerRowH);
+        nextPresetButton.setBounds(presetNavX + presetNavWidth + presetNavGap,
+                                   headerRowY, presetNavWidth, headerRowH);
+        // Preset title starts visually close to the buttons (7 px glyph gap):
+        // the box itself starts a bit left because its text inset is 18 px;
+        // the buttons stay above it in z-order.
+        const int presetVisualGap = filmPx(7);
+        presetGroupX = presetNavX + 2 * presetNavWidth + presetNavGap
+                       + presetVisualGap
+                       - klangtheme::film::listLayout::presetTextInset;
+
+        // Preset box ends a 6 px gap before the (text-aligned) SAVE label;
+        // the box spans the full column 3 approach and keeps its 217 px
+        // width so the 21-character preset budget is unchanged.
+        const int presetSaveTextOffset = [&]()
+        {
+            const auto saveFont = klangfont::filmLabelFont(
+                klangtheme::film::typography::panelTitleScale, true, 0.05f);
+            const float saveTextW = juce::GlyphArrangement::getStringWidth(
+                saveFont, "SAVE");
+            // drawButtonText centres inside bounds.reduced(2, 0).
+            return 2 + juce::roundToInt(
+                           ((float) presetSaveWidth - 4.0f - saveTextW) * 0.5f);
+        }();
+
+        filmPresetWidth = juce::jmax(
+            1, (columnX(2) - presetGap) - presetGroupX);
+        // Test: the glyph "S" of SAVE starts flush with the left edge of
+        // column 3; the button box itself moves left by its inner centring
+        // padding (the preset box underneath ends 6 px before column 3).
+        filmSaveX = columnX(2) - presetSaveTextOffset - 1;
+    }
+    else
+    {
+        filmSaveX = presetGroupX + filmPresetWidth + filmPx(6);
+    }
+
     const int presetWidth = filmPresetWidth;
 
     const int presetBoxX = presetGroupX;
     presetBox.setBounds(presetBoxX, headerRowY, presetWidth,
                         filmHeader ? headerRowH : 28);
-    prevPresetButton.setVisible(! filmHeader);
-    nextPresetButton.setVisible(! filmHeader);
-    const int presetNavX = presetBoxX + presetWidth + presetGap;
-    prevPresetButton.setBounds(presetNavX, headerRowY, presetNavWidth,
-                               filmHeader ? headerRowH : 28);
-    nextPresetButton.setBounds(presetNavX + presetNavWidth + presetNavGap,
-                               headerRowY, presetNavWidth,
-                               filmHeader ? headerRowH : 28);
+    prevPresetButton.setVisible(true);
+    nextPresetButton.setVisible(true);
+
+    if (! filmHeader)
+    {
+        const int presetNavX = presetBoxX + presetWidth + presetGap;
+        prevPresetButton.setBounds(presetNavX, headerRowY, presetNavWidth,
+                                   headerRowH);
+        nextPresetButton.setBounds(presetNavX + presetNavWidth + presetNavGap,
+                                   headerRowY, presetNavWidth, headerRowH);
+    }
+
     const int presetSaveX = filmHeader
                                 ? filmSaveX
-                                : (presetNavX + presetNavWidth + presetNavGap
+                                : (presetBoxX + presetWidth + presetGap
+                                   + presetNavWidth + presetNavGap
                                    + presetNavWidth + presetGap);
     presetSaveButton.setBounds(presetSaveX, headerRowY, presetSaveWidth,
                                filmHeader ? headerRowH : 28);
@@ -10600,9 +10817,9 @@ void MacroSixEditor::resized()
         if (levelMeter != nullptr)
             levelMeter->setBounds(meterX, headerRowY, meterWidth, headerRowH);
 
-        // [bar] FX: ER (knob) > COMP > TAPE - prototype proportions (284 px
-        // on the 1388 canvas -> 250 px), centred between Save As and master
-        // volume, exact 7 px gaps.
+        // Original 284 px module (8 px internal gaps). Its ER stage button is
+        // flush with the left edge of column 4 (AMP ENVELOPE column), so the
+        // chain block before it (bar + FX:) sits to the left of the grid line.
         const int switchW = filmPx(6);
         const int gap = filmPx(8);
         const int fxTitleW = filmPx(28);
@@ -10614,19 +10831,26 @@ void MacroSixEditor::resized()
         const int fxWidth = switchW + gap + fxTitleW + gap + erW + gap
                             + knobW + gap + arrowW + gap + compW + gap
                             + arrowW + gap + tapeW;
-        const int fxFree = masterTrackStart - presetSaveAsButton.getRight();
-        const int fxLeft = presetSaveAsButton.getRight()
-                           + juce::jmax(0, (fxFree - fxWidth) / 2);
+        const int erLeftInModule = switchW + gap + fxTitleW + gap;
+        const int fxLeft = columnX(3) - erLeftInModule;
 
         int x = fxLeft;
         masterFxSwitch.setBounds(x, headerRowY, switchW, headerRowH);
         x += switchW + gap;
-        // FX: hover wash / hit area extends through both gaps up to the
-        // right edge of the bar button on the left and the left edge of the
-        // ER stage button on the right (labels/positions stay unchanged).
+        // FX: hover wash / hit area runs from the bar button on the left to
+        // the right edge of column 3 (flush with that column's right grid
+        // line), leaving the column gap before ER. Text and underline keep
+        // their left alignment.
+        // Keep the label at its natural width even though the hover box now
+        // ends at the right edge of column 3 (unclipped paint, extra text
+        // room carried by property).
         fxTitleButton.getProperties().set("filmFxTitleInset", gap);
-        fxTitleButton.setBounds(x - gap, headerRowY, fxTitleW + 2 * gap,
-                                headerRowH);
+        fxTitleButton.getProperties().set("filmFxTitleTextExtra", colGap);
+        const int fxHoverLeft = x - gap;
+        const int fxHoverRight = columnX(2) + colWidth;
+        fxTitleButton.setBounds(
+            fxHoverLeft, headerRowY,
+            juce::jmax(1, fxHoverRight - fxHoverLeft), headerRowH);
         x += fxTitleW + gap;
         erButton.setBounds(x, headerRowY, erW, headerRowH);
         x += erW + gap;
@@ -10944,10 +11168,15 @@ void MacroSixEditor::resized()
 
         const int innerX = ampEnvRect.getX() + designtokens::sectionInsetX;
         const int innerW = ampEnvRect.getWidth() - 2 * designtokens::sectionInsetX;
-        const int faderTop = ampEnvRect.getY() + 26;
-        const int faderHeight = editorUsesNewTheme()
-                                    ? designtokens::seqFaderHeightV05
-                                    : 146;
+        // Film: leave more air between the SEQUENCER title band and the top
+        // of the step faders, make the faders longer and spread the step
+        // lights + Sync/knob row into the free lower panel space.
+        const bool filmSeq = editorUsesFilmTheme();
+        const int faderTop = ampEnvRect.getY() + (filmSeq ? 40 : 26);
+        const int faderHeight =
+            filmSeq ? 190
+                    : (editorUsesNewTheme() ? designtokens::seqFaderHeightV05
+                                            : 146);
         const int cellWidth = innerW / 5;
 
         for (int i = 0; i < 5; ++i)
@@ -10961,17 +11190,23 @@ void MacroSixEditor::resized()
             seqLight->setBounds(innerX, lightY, innerW, 12);
 
         const int seqSyncH = editorUsesFilmTheme() ? 26 : 28;
-        seqSyncButton.setBounds(innerX + 5, lightY + 46 + (28 - seqSyncH) / 2,
-                                44, seqSyncH);
+        const int seqKnobY = lightY + (filmSeq ? 30 : 28);
+        // The rotary knob circle is centred 25 px below its component top
+        // (13 px = half the 26 px Sync button height).
+        seqSyncButton.setBounds(
+            innerX + 5,
+            filmSeq ? seqKnobY + 12
+                    : lightY + 46 + (28 - seqSyncH) / 2,
+            44, seqSyncH);
 
         if (seqRangeKnob != nullptr)
-            seqRangeKnob->setBounds(innerX + 53, lightY + 28, 68, 64);
+            seqRangeKnob->setBounds(innerX + 53, seqKnobY, 68, 64);
 
         if (seqRateKnob != nullptr)
-            seqRateKnob->setBounds(innerX + 127, lightY + 28, 68, 64);
+            seqRateKnob->setBounds(innerX + 127, seqKnobY, 68, 64);
 
         if (seqDivisionKnob != nullptr)
-            seqDivisionKnob->setBounds(innerX + 127, lightY + 28, 68, 64);
+            seqDivisionKnob->setBounds(innerX + 127, seqKnobY, 68, 64);
 
         if (seqStrip != nullptr)
             seqStrip->setBounds(innerX, faderTop, innerW, faderHeight);

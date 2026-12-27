@@ -141,7 +141,10 @@ public:
             text = text.toUpperCase();
 
         const auto glyphs = klangtheme::film::dropdown::layoutValueText(
-            font, text, getLocalBounds().toFloat(), leftInset);
+            font, text, getLocalBounds().toFloat(), leftInset, false,
+            (bool) getProperties().getWithDefault("filmValueNoCondense", false)
+                ? 1.0f
+                : klangtheme::film::dropdown::valueTextMinScale);
         const auto ink = glyphs.getBoundingBox(0, glyphs.getNumGlyphs(), true);
         textX = ink.getX();
         textEnd = ink.getRight();
@@ -149,7 +152,10 @@ public:
 
     void mouseDown(const juce::MouseEvent& e) override
     {
-        if (filmPresetTitle() && onFilmStep != nullptr)
+        const bool noPresetArrows = (bool) getProperties().getWithDefault(
+            "filmPresetNoArrows", false);
+
+        if (filmPresetTitle() && onFilmStep != nullptr && ! noPresetArrows)
         {
             const auto font = klangfont::filmLabelFont(
                 klangtheme::film::typography::presetScale, true, 0.02f);
@@ -176,8 +182,11 @@ public:
             const float x = (float) e.x;
             float textX = 0.0f, textEnd = 0.0f;
             filmValueTextRange(textX, textEnd);
+            const float leftArrowShift = (float) getProperties().getWithDefault(
+                "filmLeftArrowShift", 0.0f);
             const int direction =
-                klangtheme::film::arrow::hitDirection(textX, textEnd, x);
+                klangtheme::film::arrow::hitDirectionWithLeftArrow(
+                    textX, textEnd, x, leftArrowShift);
 
             if (direction != 0)
             {
@@ -839,6 +848,7 @@ public:
         slider.onRightMouse = [this](bool down)
         {
             rightShowing = down;
+            updateCentreValue();
             updateLabelText();
         };
 
@@ -1041,7 +1051,9 @@ public:
     void setValuesEnabled(bool shouldShow)
     {
         valuesEnabled = shouldShow;
+        updateCentreValue();
         updateLabelText();
+        repaint();
     }
 
     // Film header sliders sit on the dark page ground and need a light track
@@ -1278,7 +1290,16 @@ public:
             auto valueBounds = slider.getBounds().withSizeKeepingCentre(
                 designtokens::knobCentreValueWidth,
                 designtokens::knobCentreValueHeight);
-            valueBounds.translate(0, designtokens::knobCentreValueOffsetY);
+            // Film: centre readout digits sit 1.5 px above the rotary circle
+            // centre with the old -1 offset (the ring arc's optical centre is
+            // the geometric centre, not its bounding box). Offset 0 puts the
+            // digit ink centre within 0.5 px of the circle centre for both
+            // 2- and 3-character readouts.
+            const int centreOffset =
+                klangtheme::filmBase
+                    ? 0
+                    : designtokens::knobCentreValueOffsetY;
+            valueBounds.translate(0, centreOffset);
             centreValueLabel.setBounds(valueBounds);
         }
 
@@ -1296,7 +1317,14 @@ private:
         const bool atNeutral =
             std::abs(value - centreNeutralValue)
             <= 1.0e-9 * juce::jmax(1.0, std::abs(centreNeutralValue));
-        centreValueLabel.setVisible(centreValueVisible
+
+        // Hidden value labels: centre readouts also disappear; only Shift or
+        // a right-button drag may reveal them temporarily.
+        const bool shiftDown =
+            juce::ModifierKeys::getCurrentModifiers().isShiftDown();
+        const bool valuesVisible = valuesEnabled || rightShowing || shiftDown;
+
+        centreValueLabel.setVisible(centreValueVisible && valuesVisible
                                     && (! centreValueWhenNonZero
                                         || ! atNeutral));
         const auto text = slider.getTextFromValue(value);
@@ -1323,11 +1351,25 @@ private:
         // of appearing in the centre readout.
         if (twoLineCaption && klangtheme::filmBase)
         {
-            const bool showDragValue = dragging || rightShowing;
+            const bool showDragValue =
+                rightShowing || (dragging && (valuesEnabled || shiftDown));
+            const auto newText =
+                showDragValue ? valueText : titleText;
+            const bool textChanged = newText != label.getText();
 
             centreValueLabel.setVisible(false);
-            label.setText(showDragValue ? valueText : titleText,
-                          juce::dontSendNotification);
+            label.setText(newText, juce::dontSendNotification);
+
+            // The two-line label extends below this component's bounds (the
+            // knob row is only 86 px high while the caption reaches 8 px
+            // below it). When the text collapses to a one-line value, the
+            // parent must invalidate the whole label area too, otherwise the
+            // lower line ("SPREAD") stays behind as stale pixels.
+            if (textChanged)
+                if (auto* parentComponent = getParentComponent())
+                    parentComponent->repaint(
+                        parentComponent->getLocalArea(this,
+                                                      label.getBounds()));
 
             if (onDragText != nullptr)
                 onDragText(showDragValue ? valueText : juce::String());
@@ -1336,21 +1378,15 @@ private:
         }
         const bool showValue =
             valueInLabel && !centreValueVisible
-            && ((dragging && (valuesEnabled || shiftDown || forceDragValue))
-                || rightShowing);
+            && (rightShowing || (dragging && (valuesEnabled || shiftDown)));
 
         if (valueBelow)
         {
-            // Film header controls (ER mix compact knob, master slider)
-            // always show their value while adjusting, centred below.
-            const bool filmHeaderValue =
-                klangtheme::filmBase
-                && (compactRotary
-                    || (bool) getProperties().getWithDefault(
-                           "filmHeaderValue", false));
+            // Film header controls (ER mix compact knob, master slider):
+            // values appear while adjusting only when Value Labels are shown
+            // or Shift/right-click asks for them.
             const bool showHeaderValue =
-                (dragging && (valuesEnabled || shiftDown || filmHeaderValue))
-                || rightShowing;
+                rightShowing || (dragging && (valuesEnabled || shiftDown));
 
             if (compactRotary && klangtheme::filmBase)
             {
@@ -1633,7 +1669,10 @@ public:
         const bool rightAlign = (bool) getProperties().getWithDefault(
             "filmValueRightAlign", false);
         const auto glyphs = klangtheme::film::dropdown::layoutValueText(
-            font, text, getLocalBounds().toFloat(), leftInset, rightAlign);
+            font, text, getLocalBounds().toFloat(), leftInset, rightAlign,
+            (bool) getProperties().getWithDefault("filmValueNoCondense", false)
+                ? 1.0f
+                : klangtheme::film::dropdown::valueTextMinScale);
         const auto ink = glyphs.getBoundingBox(0, glyphs.getNumGlyphs(), true);
         textX = ink.getX();
         textEnd = ink.getRight();
@@ -1676,8 +1715,11 @@ public:
             {
                 float textX = 0.0f, textEnd = 0.0f;
                 filmValueTextRange(textX, textEnd);
+                const float leftArrowShift = (float)
+                    getProperties().getWithDefault("filmLeftArrowShift", 0.0f);
                 const int direction =
-                    klangtheme::film::arrow::hitDirection(textX, textEnd, x);
+                    klangtheme::film::arrow::hitDirectionWithLeftArrow(
+                        textX, textEnd, x, leftArrowShift);
 
                 if (direction != 0)
                 {
@@ -2423,8 +2465,17 @@ if (editorUsesNewTheme() && klangtheme::filmBase) {
             count == 2
             && (bool) getProperties().getWithDefault("filmEqualSecondCell",
                                                       false);
+        const bool splitEven =
+            count == 2
+            && (bool) getProperties().getWithDefault("filmSplitEven", false);
         float cellWidths[4] = {};
-        if (equalSecond)
+        if (splitEven)
+        {
+            // Exact 50/50 split (centreline in the middle of the control).
+            cellWidths[0] = r.getWidth() * 0.5f;
+            cellWidths[1] = r.getWidth() - cellWidths[0];
+        }
+        else if (equalSecond)
         {
             // Same right-hand label across different toggle widths (e.g.
             // FREE|RETRIG and CURRENT|RETRIG) gets the same cell width; the
@@ -3203,12 +3254,37 @@ inline std::vector<ButtonT*> collectAdjacentSegmentGroup(ButtonT& self)
     return cells;
 }
 
-class MacroSixPushButton : public juce::Button
+class MacroSixPushButton : public juce::Button, private juce::Timer
 {
 public:
     explicit MacroSixPushButton(const juce::String& text) : juce::Button(text)
     {
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
+    }
+
+    ~MacroSixPushButton() override { stopTimer(); }
+
+    // Film: gently pulses the active fill (e.g. LATCH while latched) without
+    // changing the button geometry or text weight.
+    void setFilmActivePulse(bool shouldPulse)
+    {
+        activePulse = shouldPulse;
+        updatePulseTimer();
+        repaint();
+    }
+
+    void buttonStateChanged() override
+    {
+        updatePulseTimer();
+        repaint();
+    }
+
+    void timerCallback() override
+    {
+        if (activePulse && getToggleState())
+            repaint();
+        else
+            stopTimer();
     }
 
     // Latched toggles in the title bar are only a word with an underline, so
@@ -3354,6 +3430,9 @@ public:
         const bool on = getToggleState();
         const bool inverseOn = on && inverseActive;
 
+        if (activePulse && on && klangtheme::filmBase && ! isTimerRunning())
+            startTimerHz(30);
+
         juce::ignoreUnused(highlighted);
 
 if (editorUsesNewTheme() && klangtheme::filmBase)
@@ -3446,7 +3525,10 @@ if (editorUsesNewTheme() && klangtheme::filmBase)
 
             const int textInset = (int) getProperties().getWithDefault(
                 "filmFxTitleInset", 0);
-            const auto textRect = r.reduced(1, 0).withTrimmedLeft(textInset);
+            const int textExtra = (int) getProperties().getWithDefault(
+                "filmFxTitleTextExtra", 0);
+            auto textRect = r.reduced(1, 0).withTrimmedLeft(textInset);
+            textRect.setWidth(textRect.getWidth() + textExtra);
             const auto font = klangfont::filmLabelFont(
                 klangtheme::film::typography::fxTitleScale, true, 0.02f);
             g.setFont(font);
@@ -3649,6 +3731,18 @@ if (editorUsesNewTheme()) {
                 {
                     klangtheme::paintFilmFramedControlBackground(
                         g, rf, on, highlighted, down, isEnabled());
+
+                    if (activePulse && on && ! down)
+                    {
+                        const double nowMs =
+                            juce::Time::getMillisecondCounterHiRes();
+                        const float phase = 0.5f + 0.5f * (float) std::cos(
+                            juce::MathConstants<double>::twoPi
+                            * std::fmod(nowMs, 1400.0) / 1400.0);
+                        g.setColour(klangtheme::film::whitePrimary().withAlpha(
+                            0.05f + 0.11f * phase));
+                        g.fillRect(rf);
+                    }
                 }
             }
             else
@@ -3795,12 +3889,23 @@ if (editorUsesNewTheme()) {
     }
 
 private:
+    void updatePulseTimer()
+    {
+        const bool shouldRun = activePulse && klangtheme::filmBase
+                               && getToggleState();
+        if (shouldRun && ! isTimerRunning())
+            startTimerHz(30);
+        else if (! shouldRun && isTimerRunning())
+            stopTimer();
+    }
+
     bool flashing = false;
     bool drawsBox = true;
     bool calmText = false;
     bool boldText = false;
     bool inverseActive = false;
     bool redDotWhenActive = false;
+    bool activePulse = false;
     float v05MaxFontHeight = designtokens::typography::buttonMax;
     int segmentIndex = 0;
     int segmentCount = 0;

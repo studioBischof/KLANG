@@ -142,21 +142,6 @@ double hysteresisDeriv(double xN, double xN1, double xdN1, double T)
     return ((1.0 + dAlpha) / T) * (xN - xN1) - dAlpha * xdN1;
 }
 
-float readParam(const juce::AudioProcessorValueTreeState& state, const char* id,
-                float fallback)
-{
-    if (const auto* value = state.getRawParameterValue(id))
-        return value->load();
-
-    return fallback;
-}
-
-bool readBool(const juce::AudioProcessorValueTreeState& state, const char* id,
-              bool fallback)
-{
-    return readParam(state, id, fallback ? 1.0f : 0.0f) > 0.5f;
-}
-
 // Odd, stateless input-drive saturation used by processAmp for Amp Volume
 // above 0 dB (see the cached tanh terms there): the gain rise above unity
 // feeds an increasingly driven tanh stage; normalising by tanh(g * drive)
@@ -169,6 +154,34 @@ bool readBool(const juce::AudioProcessorValueTreeState& state, const char* id,
 MasterFxChain::MasterFxChain(juce::AudioProcessorValueTreeState& state)
     : apvts(state)
 {
+    static constexpr const char* ids[] = {
+        "ampVolume", "masterFxEnabled", "irEnabled", "irMix", "irPreDelay",
+        "irLowCut", "irModel", "compEnabled", "compThrMid", "compRatioMid",
+        "compAttackMid", "compReleaseMid", "compMakeupMid", "tapeEnabled",
+        "tapeDrive", "tapeSaturation", "tapeBias", "tapeInGain", "tapeOutGain",
+        "tapeSpeed", "wowDepth", "wowRate", "wowSync", "wowDivision",
+        "wowVariance", "wowDrift", "flutterDepth", "flutterRate", "flutterSync",
+        "flutterDivision" };
+
+    cachedParams.reserve(std::size(ids));
+
+    for (const auto* id : ids)
+        cachedParams.emplace(std::string_view(id),
+                             apvts.getRawParameterValue(id));
+}
+
+float MasterFxChain::readParam(const char* id, float fallback) const
+{
+    if (const auto it = cachedParams.find(std::string_view(id));
+        it != cachedParams.end() && it->second != nullptr)
+        return it->second->load();
+
+    return fallback;
+}
+
+bool MasterFxChain::readBool(const char* id, bool fallback) const
+{
+    return readParam(id, fallback ? 1.0f : 0.0f) > 0.5f;
 }
 
 void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
@@ -182,7 +195,7 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
 
     ampSmooth.reset(sampleRate, 0.02);
     ampSmooth.setCurrentAndTargetValue(
-        juce::jlimit(0.0f, 2.0f, readParam(apvts, "ampVolume", 1.0f)));
+        juce::jlimit(0.0f, 2.0f, readParam("ampVolume", 1.0f)));
     ampDcBlockCoeff = 1.0 - std::exp(-juce::MathConstants<double>::twoPi * 25.0
                                      / juce::jmax(1.0, sampleRate));
     ampDcBlockState[0] = 0.0;
@@ -193,22 +206,22 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
 
     tapeDriveSmooth.reset(sampleRate, 0.02);
     tapeDriveSmooth.setCurrentAndTargetValue(
-        juce::jlimit(0.2f, 1.0f, readParam(apvts, "tapeDrive", 0.2f)));
+        juce::jlimit(0.2f, 1.0f, readParam("tapeDrive", 0.2f)));
     tapeSatSmooth.reset(sampleRate, 0.02);
     tapeSatSmooth.setCurrentAndTargetValue(
-        juce::jlimit(0.0f, 1.0f, readParam(apvts, "tapeSaturation", 0.25f)));
+        juce::jlimit(0.0f, 1.0f, readParam("tapeSaturation", 0.25f)));
     tapeBiasSmooth.reset(sampleRate, 0.02);
     tapeBiasSmooth.setCurrentAndTargetValue(
-        juce::jlimit(0.0f, 1.0f, readParam(apvts, "tapeBias", 0.0f)));
+        juce::jlimit(0.0f, 1.0f, readParam("tapeBias", 0.0f)));
 
     wowDepthSmooth.reset(sampleRate, 0.05);
     flutterDepthSmooth.reset(sampleRate, 0.05);
     wowGateSmooth.reset(sampleRate, 0.01);
 
     const float wowDepth =
-        juce::jlimit(0.0f, 1.0f, readParam(apvts, "wowDepth", 0.0f));
+        juce::jlimit(0.0f, 1.0f, readParam("wowDepth", 0.0f));
     const float flutterDepth =
-        juce::jlimit(0.0f, 1.0f, readParam(apvts, "flutterDepth", 0.3f));
+        juce::jlimit(0.0f, 1.0f, readParam("flutterDepth", 0.3f));
 
     // The slew values follow the same non-linear depth curves as the LFOs.
     wowDepthSmooth.setCurrentAndTargetValue((float)juce::jmax(
@@ -257,7 +270,7 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     tapeLossFadeCount = 0;
     tapeLossActive = 0;
     tapeSpeedMode = juce::jlimit(
-        0, 2, juce::roundToInt(readParam(apvts, "tapeSpeed", 0.0f)));
+        0, 2, juce::roundToInt(readParam("tapeSpeed", 0.0f)));
     prepareTapeLossCoefficients();
     configureTapeLoss(0, tapeSpeedMode);
     tapeLoss[1].reset();
@@ -282,12 +295,12 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
 
     irPreDelaySmooth.reset(sampleRate, 0.02);
     irPreDelaySmooth.setCurrentAndTargetValue(
-        juce::jlimit(0.0f, 50.0f, readParam(apvts, "irPreDelay", 15.0f))
+        juce::jlimit(0.0f, 50.0f, readParam("irPreDelay", 15.0f))
         * (float)sampleRate / 1000.0f);
 
     irLowCutSmooth.reset(sampleRate, 0.02);
     irLowCutSmooth.setCurrentAndTargetValue(
-        juce::jlimit(20.0f, 1000.0f, readParam(apvts, "irLowCut", 53.0f)));
+        juce::jlimit(20.0f, 1000.0f, readParam("irLowCut", 53.0f)));
 
     // Fresh instances clear any stale filter state.
     irLowCutFilter[0] = juce::dsp::IIR::Filter<float>();
@@ -298,7 +311,7 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
 
     compMakeupMidSmooth.reset(sampleRate, 0.02);
     compMakeupMidSmooth.setCurrentAndTargetValue(juce::jlimit(
-        -12.0f, 24.0f, readParam(apvts, "compMakeupMid", 1.1f)));
+        -12.0f, 24.0f, readParam("compMakeupMid", 1.1f)));
     compAutoGainWasActive = false;
     compAutoPrevEnabled = false;
     compAutoPrevThr = compAutoPrevRatio = 0.0f;
@@ -310,14 +323,14 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     compAutoCompPower = 0.0;
 
     compEnableSmooth.reset(sampleRate, 0.02);
-    const bool compActive = readBool(apvts, "compEnabled", true)
-                            && readBool(apvts, "masterFxEnabled", true);
+    const bool compActive = readBool("compEnabled", true)
+                            && readBool("masterFxEnabled", true);
     compEnableSmooth.setCurrentAndTargetValue(compActive ? 1.0f : 0.0f);
 
     tapeEnableSmooth.reset(sampleRate, 0.03);
     tapeEnableSmooth.setCurrentAndTargetValue(
-        readBool(apvts, "tapeEnabled", true)
-                && readBool(apvts, "masterFxEnabled", true)
+        readBool("tapeEnabled", true)
+                && readBool("masterFxEnabled", true)
             ? 1.0f
             : 0.0f);
     tapeAutoGainWasActive = false;
@@ -333,13 +346,13 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
 
     tapeSatWetSmooth.reset(sampleRate, 0.01);
     const float initialSat =
-        juce::jlimit(0.0f, 1.0f, readParam(apvts, "tapeSaturation", 0.25f));
+        juce::jlimit(0.0f, 1.0f, readParam("tapeSaturation", 0.25f));
     tapeSatWetSmooth.setCurrentAndTargetValue(initialSat <= 1.0e-6f ? 0.0f
                                                                    : 1.0f);
 
     tapeToneSmooth.reset(sampleRate, 0.02);
     tapeToneSmooth.setCurrentAndTargetValue(
-        juce::jlimit(0, 2, juce::roundToInt(readParam(apvts, "tapeSpeed", 0.0f)))
+        juce::jlimit(0, 2, juce::roundToInt(readParam("tapeSpeed", 0.0f)))
                 == 0
             ? 0.0f
             : 1.0f);
@@ -428,13 +441,13 @@ void MasterFxChain::reset()
     tapeLossFadeCount = 0;
     tapeLossActive = 0;
     tapeSpeedMode = juce::jlimit(
-        0, 2, juce::roundToInt(readParam(apvts, "tapeSpeed", 0.0f)));
+        0, 2, juce::roundToInt(readParam("tapeSpeed", 0.0f)));
     configureTapeLoss(0, tapeSpeedMode);
     tapeLoss[1].reset();
     tapeLossFadeBuffer.clear();
     tapeToneSmooth.setCurrentAndTargetValue(tapeSpeedMode == 0 ? 0.0f : 1.0f);
     tapeDcBlockSmooth.setCurrentAndTargetValue(
-        juce::jlimit(0.0f, 1.0f, readParam(apvts, "tapeSaturation", 0.25f))
+        juce::jlimit(0.0f, 1.0f, readParam("tapeSaturation", 0.25f))
                 <= 1.0e-6f
             ? 0.0f
             : 1.0f);
@@ -442,7 +455,7 @@ void MasterFxChain::reset()
     dcBlockState[0] = 0.0;
     dcBlockState[1] = 0.0;
     compMakeupMidSmooth.setCurrentAndTargetValue(juce::jlimit(
-        -12.0f, 24.0f, readParam(apvts, "compMakeupMid", 1.1f)));
+        -12.0f, 24.0f, readParam("compMakeupMid", 1.1f)));
     compAutoGainWasActive = false;
     compAutoPrevEnabled = false;
     compAutoPrevThr = compAutoPrevRatio = 0.0f;
@@ -454,14 +467,14 @@ void MasterFxChain::reset()
     compAutoCompPower = 0.0;
     compEnableSmooth.reset(currentSampleRate, 0.02);
     compEnableSmooth.setCurrentAndTargetValue(
-        readBool(apvts, "compEnabled", true)
-                && readBool(apvts, "masterFxEnabled", true)
+        readBool("compEnabled", true)
+                && readBool("masterFxEnabled", true)
             ? 1.0f
             : 0.0f);
     tapeEnableSmooth.reset(currentSampleRate, 0.03);
     tapeEnableSmooth.setCurrentAndTargetValue(
-        readBool(apvts, "tapeEnabled", true)
-                && readBool(apvts, "masterFxEnabled", true)
+        readBool("tapeEnabled", true)
+                && readBool("masterFxEnabled", true)
             ? 1.0f
             : 0.0f);
     tapeAutoGainWasActive = false;
@@ -481,7 +494,7 @@ int MasterFxChain::selectedIrPreset() const
 {
     return juce::jlimit(
         0, klangir::presetCount - 1,
-        juce::roundToInt(readParam(apvts, "irModel",
+        juce::roundToInt(readParam("irModel",
                                    (float)klangir::defaultPresetIndex)));
 }
 
@@ -578,8 +591,8 @@ void MasterFxChain::process(juce::AudioBuffer<float>& buffer, int numSamples)
             idleBypassActive = true;
     }
 
-    const bool masterOn = readBool(apvts, "masterFxEnabled", true);
-    const bool irEnabled = readBool(apvts, "irEnabled", true) && masterOn;
+    const bool masterOn = readBool("masterFxEnabled", true);
+    const bool irEnabled = readBool("irEnabled", true) && masterOn;
 
     processAmp(buffer, numSamples);
 
@@ -592,7 +605,7 @@ void MasterFxChain::process(juce::AudioBuffer<float>& buffer, int numSamples)
     // reset its detector before being enabled again.
     processCompressor(buffer, numSamples);
 
-    const bool tapeOn = readBool(apvts, "tapeEnabled", true) && masterOn;
+    const bool tapeOn = readBool("tapeEnabled", true) && masterOn;
 
     if (idleBypassActive)
         advanceTapeSilence(buffer, numSamples, tapeOn);
@@ -617,7 +630,7 @@ void MasterFxChain::process(juce::AudioBuffer<float>& buffer, int numSamples)
 void MasterFxChain::processAmp(juce::AudioBuffer<float>& buffer, int numSamples)
 {
     const float target =
-        juce::jlimit(0.0f, 2.0f, readParam(apvts, "ampVolume", 1.0f));
+        juce::jlimit(0.0f, 2.0f, readParam("ampVolume", 1.0f));
     ampSmooth.setTargetValue(target);
 
     const int numChannels = buffer.getNumChannels();
@@ -695,7 +708,7 @@ void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
     const float target = enabled
                              ? juce::jlimit(
                                    0.0f, 25.0f,
-                                   readParam(apvts, "irMix", 10.0f)) * 0.01f
+                                   readParam("irMix", 10.0f)) * 0.01f
                              : 0.0f;
 
     irMixSmooth.setTargetValue(target);
@@ -703,10 +716,10 @@ void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
     // Wet-path pre-delay (in samples) and low cut. Both are smoothed so
     // turning the knobs does not zipper.
     irPreDelaySmooth.setTargetValue(
-        juce::jlimit(0.0f, 50.0f, readParam(apvts, "irPreDelay", 15.0f))
+        juce::jlimit(0.0f, 50.0f, readParam("irPreDelay", 15.0f))
         * (float)currentSampleRate / 1000.0f);
     irLowCutSmooth.setTargetValue(
-        juce::jlimit(20.0f, 1000.0f, readParam(apvts, "irLowCut", 53.0f)));
+        juce::jlimit(20.0f, 1000.0f, readParam("irLowCut", 53.0f)));
 
     if (!irAvailable)
     {
@@ -833,15 +846,15 @@ void MasterFxChain::advanceIrSilence(juce::AudioBuffer<float>& buffer,
     const float target = enabled
                              ? juce::jlimit(
                                    0.0f, 25.0f,
-                                   readParam(apvts, "irMix", 10.0f)) * 0.01f
+                                   readParam("irMix", 10.0f)) * 0.01f
                              : 0.0f;
 
     irMixSmooth.setTargetValue(target);
     irPreDelaySmooth.setTargetValue(
-        juce::jlimit(0.0f, 50.0f, readParam(apvts, "irPreDelay", 15.0f))
+        juce::jlimit(0.0f, 50.0f, readParam("irPreDelay", 15.0f))
         * (float)currentSampleRate / 1000.0f);
     irLowCutSmooth.setTargetValue(
-        juce::jlimit(20.0f, 1000.0f, readParam(apvts, "irLowCut", 53.0f)));
+        juce::jlimit(20.0f, 1000.0f, readParam("irLowCut", 53.0f)));
 
     const auto skipIrSmoothers = [this, numSamples]
     {
@@ -888,8 +901,8 @@ void MasterFxChain::advanceIrSilence(juce::AudioBuffer<float>& buffer,
 void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
                                       int numSamples)
 {
-    const bool enabled = readBool(apvts, "compEnabled", true)
-                         && readBool(apvts, "masterFxEnabled", true);
+    const bool enabled = readBool("compEnabled", true)
+                         && readBool("masterFxEnabled", true);
     const bool autoGainActive = getCompressorAutoGain();
 
     compEnableSmooth.setTargetValue(enabled ? 1.0f : 0.0f);
@@ -897,13 +910,13 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     // Parameters are updated even while bypassed so the detector stays warm
     // and the next enable does not jump.
     const float thr =
-        juce::jlimit(-30.0f, 0.0f, readParam(apvts, "compThrMid", -15.9f));
+        juce::jlimit(-30.0f, 0.0f, readParam("compThrMid", -15.9f));
     const float ratio =
-        juce::jlimit(1.0f, 10.0f, readParam(apvts, "compRatioMid", 5.1f));
+        juce::jlimit(1.0f, 10.0f, readParam("compRatioMid", 5.1f));
     const float attack =
-        juce::jlimit(1.0f, 100.0f, readParam(apvts, "compAttackMid", 20.8f));
+        juce::jlimit(1.0f, 100.0f, readParam("compAttackMid", 20.8f));
     const float release = juce::jlimit(
-        10.0f, 1000.0f, readParam(apvts, "compReleaseMid", 601.0f));
+        10.0f, 1000.0f, readParam("compReleaseMid", 601.0f));
 
     compStereo.setParameters(thr, ratio, attack, release);
 
@@ -913,7 +926,7 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     wasCompEnabled = enabled;
 
     const float makeupDb =
-        juce::jlimit(-12.0f, 24.0f, readParam(apvts, "compMakeupMid", 1.1f));
+        juce::jlimit(-12.0f, 24.0f, readParam("compMakeupMid", 1.1f));
     compMakeupMidSmooth.setTargetValue(makeupDb);
 
     // One-shot Auto Gain: while the assistant is active, a change of the
@@ -1096,13 +1109,13 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
 
     const float driveTarget =
         juce::jlimit(0.2f, 1.0f,
-                     readParam(apvts, "tapeDrive", 0.2f) + tapeDriveMod);
+                     readParam("tapeDrive", 0.2f) + tapeDriveMod);
     const float satTarget =
         juce::jlimit(0.0f, 1.0f,
-                     readParam(apvts, "tapeSaturation", 0.25f) + tapeSatMod);
+                     readParam("tapeSaturation", 0.25f) + tapeSatMod);
     const float biasTarget =
         juce::jlimit(0.0f, 1.0f,
-                     readParam(apvts, "tapeBias", 0.0f) + tapeBiasMod);
+                     readParam("tapeBias", 0.0f) + tapeBiasMod);
 
     tapeDriveSmooth.setTargetValue(driveTarget);
     tapeSatSmooth.setTargetValue(satTarget);
@@ -1114,12 +1127,12 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     // values, not modulation) and (re)start a short measurement window. Input
     // level changes alone never retrigger; the result is handed to the editor
     // once and then held in the normal Output parameter.
-    const float rawDrive = readParam(apvts, "tapeDrive", 0.2f);
-    const float rawSat = readParam(apvts, "tapeSaturation", 0.25f);
-    const float rawBias = readParam(apvts, "tapeBias", 0.0f);
-    const float rawInGain = readParam(apvts, "tapeInGain", 0.0f);
+    const float rawDrive = readParam("tapeDrive", 0.2f);
+    const float rawSat = readParam("tapeSaturation", 0.25f);
+    const float rawBias = readParam("tapeBias", 0.0f);
+    const float rawInGain = readParam("tapeInGain", 0.0f);
     const int rawSpeed = juce::jlimit(
-        0, 2, juce::roundToInt(readParam(apvts, "tapeSpeed", 0.0f)));
+        0, 2, juce::roundToInt(readParam("tapeSpeed", 0.0f)));
     const bool controlsChanged =
         rawDrive != tapeAutoPrevDrive || rawSat != tapeAutoPrevSat
         || rawBias != tapeAutoPrevBias || rawInGain != tapeAutoPrevInGain
@@ -1155,10 +1168,10 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
 
     const float wowDepthTarget =
         juce::jlimit(0.0f, 1.0f,
-                     readParam(apvts, "wowDepth", 0.0f) + wowDepthMod);
+                     readParam("wowDepth", 0.0f) + wowDepthMod);
     const float flutterDepthTarget =
         juce::jlimit(0.0f, 1.0f,
-                     readParam(apvts, "flutterDepth", 0.3f) + flutterDepthMod);
+                     readParam("flutterDepth", 0.3f) + flutterDepthMod);
 
     // The depth slew follows the same non-linear curves as the LFOs (see the
     // ChowTape wow/flutter process). A small floor keeps the multiplicative
@@ -1246,12 +1259,12 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
 
     double wowRate =
         (double)juce::jlimit(0.05f, 5.0f,
-                             readParam(apvts, "wowRate", 1.0f) + wowRateMod);
+                             readParam("wowRate", 1.0f) + wowRateMod);
 
-    if (readBool(apvts, "wowSync", false))
+    if (readBool("wowSync", false))
     {
         const int division = juce::jlimit(
-            0, 14, (int)readParam(apvts, "wowDivision", 9.0f));
+            0, 14, (int)readParam("wowDivision", 9.0f));
         wowRate = (hostBpm / 60.0) / divisionBeats[division];
 
         // Keep the synced LFO inside the range the free control offers, so
@@ -1262,7 +1275,7 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     // Wow drift: a fresh random speed offset per block.
     const double wowDrift =
         (double)juce::jlimit(0.0f, 1.0f,
-                             readParam(apvts, "wowDrift", 0.0f) + wowDriftMod);
+                             readParam("wowDrift", 0.0f) + wowDriftMod);
 
     if (wowDrift > 0.0)
         wowRate *= 1.0
@@ -1272,10 +1285,10 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     // 0.1..100 Hz, exactly like ChowTape (0.1 * pow(1000, rate)).
     double flutterFreq = 0.0;
 
-    if (readBool(apvts, "flutterSync", false))
+    if (readBool("flutterSync", false))
     {
         const int division = juce::jlimit(
-            0, 14, (int)readParam(apvts, "flutterDivision", 10.0f));
+            0, 14, (int)readParam("flutterDivision", 10.0f));
         flutterFreq = (hostBpm / 60.0) / divisionBeats[division];
         flutterFreq = juce::jlimit(0.1, 100.0, flutterFreq);
     }
@@ -1283,7 +1296,7 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     {
         const double flutterRate =
             (double)juce::jlimit(0.0f, 1.0f,
-                                 readParam(apvts, "flutterRate", 0.3f)
+                                 readParam("flutterRate", 0.3f)
                                      + flutterRateMod);
         flutterFreq = 0.1 * std::pow(1000.0, flutterRate);
     }
@@ -1291,7 +1304,7 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     // Wow variance: Ornstein-Uhlenbeck noise added to the wow LFO.
     const double wowVariance =
         (double)juce::jlimit(0.0f, 1.0f,
-                             readParam(apvts, "wowVariance", 0.0f) + wowVarMod);
+                             readParam("wowVariance", 0.0f) + wowVarMod);
     const double ohAmt = std::pow(wowVariance, 1.25);
     const double ohDamping = ohAmt * 20.0 + 1.0;
     const double ohMean = ohAmt;
@@ -1353,7 +1366,7 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
         // amount of drive can be set independently of the drive parameter.
         const double inGainDb =
             (double)juce::jlimit(-20.0f, 20.0f,
-                                 readParam(apvts, "tapeInGain", 0.0f)
+                                 readParam("tapeInGain", 0.0f)
                                      + tapeInGainMod);
         const double inGain = juce::Decibels::decibelsToGain(inGainDb);
 
@@ -1405,7 +1418,7 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     // The fixed 7 kHz +6 dB shelf compensates the IPS loss; IPS Off crossfades
     // it out so the tape stays neutral without speed colouration.
     const int toneSpeedMode = juce::jlimit(
-        0, 2, juce::roundToInt(readParam(apvts, "tapeSpeed", 0.0f)));
+        0, 2, juce::roundToInt(readParam("tapeSpeed", 0.0f)));
     tapeToneSmooth.setTargetValue(toneSpeedMode == 0 ? 0.0f : 1.0f);
 
     const double toneGain = juce::Decibels::decibelsToGain(6.0);
@@ -1426,7 +1439,7 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     // Output gain after the tone shelf (ChowTape's "Output Gain").
     const double outGainDb =
         (double)juce::jlimit(-15.0f, 45.0f,
-                             readParam(apvts, "tapeOutGain", 15.0f)
+                             readParam("tapeOutGain", 15.0f)
                                  + tapeOutGainMod);
     const double outGain = juce::Decibels::decibelsToGain(outGainDb);
 
@@ -1666,13 +1679,13 @@ void MasterFxChain::advanceTapeSilence(juce::AudioBuffer<float>& buffer,
     // Block-level parameter targets, in processTape's order.
     const float driveTarget = juce::jlimit(
         0.2f, 1.0f,
-        readParam(apvts, "tapeDrive", 0.2f) + tapeDriveMod);
+        readParam("tapeDrive", 0.2f) + tapeDriveMod);
     const float satTarget = juce::jlimit(
         0.0f, 1.0f,
-        readParam(apvts, "tapeSaturation", 0.25f) + tapeSatMod);
+        readParam("tapeSaturation", 0.25f) + tapeSatMod);
     const float biasTarget = juce::jlimit(
         0.0f, 1.0f,
-        readParam(apvts, "tapeBias", 0.0f) + tapeBiasMod);
+        readParam("tapeBias", 0.0f) + tapeBiasMod);
 
     tapeDriveSmooth.setTargetValue(driveTarget);
     tapeSatSmooth.setTargetValue(satTarget);
@@ -1682,10 +1695,10 @@ void MasterFxChain::advanceTapeSilence(juce::AudioBuffer<float>& buffer,
 
     const float wowDepthTarget = juce::jlimit(
         0.0f, 1.0f,
-        readParam(apvts, "wowDepth", 0.0f) + wowDepthMod);
+        readParam("wowDepth", 0.0f) + wowDepthMod);
     const float flutterDepthTarget = juce::jlimit(
         0.0f, 1.0f,
-        readParam(apvts, "flutterDepth", 0.3f) + flutterDepthMod);
+        readParam("flutterDepth", 0.3f) + flutterDepthMod);
 
     const double curDepthWow = std::pow((double)wowDepthTarget, 3.0);
     const double curDepthFlutter =
@@ -1713,7 +1726,7 @@ void MasterFxChain::advanceTapeSilence(juce::AudioBuffer<float>& buffer,
         delayActive = false;
 
     const int toneSpeedMode = juce::jlimit(
-        0, 2, juce::roundToInt(readParam(apvts, "tapeSpeed", 0.0f)));
+        0, 2, juce::roundToInt(readParam("tapeSpeed", 0.0f)));
     tapeToneSmooth.setTargetValue(toneSpeedMode == 0 ? 0.0f : 1.0f);
 
     // Any transition or ramp in flight (a knob moved during the silence, or
@@ -1748,12 +1761,12 @@ void MasterFxChain::advanceTapeSilence(juce::AudioBuffer<float>& buffer,
 
     double wowRate =
         (double)juce::jlimit(0.05f, 5.0f,
-                             readParam(apvts, "wowRate", 1.0f) + wowRateMod);
+                             readParam("wowRate", 1.0f) + wowRateMod);
 
-    if (readBool(apvts, "wowSync", false))
+    if (readBool("wowSync", false))
     {
         const int division = juce::jlimit(
-            0, 14, (int)readParam(apvts, "wowDivision", 9.0f));
+            0, 14, (int)readParam("wowDivision", 9.0f));
         wowRate = (hostBpm / 60.0) / divisionBeats[division];
         wowRate = juce::jlimit(0.05, 5.0, wowRate);
     }
@@ -1762,7 +1775,7 @@ void MasterFxChain::advanceTapeSilence(juce::AudioBuffer<float>& buffer,
     // path, so the random sequence and the phase increments stay identical.
     const double wowDrift =
         (double)juce::jlimit(0.0f, 1.0f,
-                             readParam(apvts, "wowDrift", 0.0f) + wowDriftMod);
+                             readParam("wowDrift", 0.0f) + wowDriftMod);
 
     if (wowDrift > 0.0)
         wowRate *= 1.0
@@ -1770,10 +1783,10 @@ void MasterFxChain::advanceTapeSilence(juce::AudioBuffer<float>& buffer,
 
     double flutterFreq = 0.0;
 
-    if (readBool(apvts, "flutterSync", false))
+    if (readBool("flutterSync", false))
     {
         const int division = juce::jlimit(
-            0, 14, (int)readParam(apvts, "flutterDivision", 10.0f));
+            0, 14, (int)readParam("flutterDivision", 10.0f));
         flutterFreq = (hostBpm / 60.0) / divisionBeats[division];
         flutterFreq = juce::jlimit(0.1, 100.0, flutterFreq);
     }
@@ -1781,7 +1794,7 @@ void MasterFxChain::advanceTapeSilence(juce::AudioBuffer<float>& buffer,
     {
         const double flutterRate =
             (double)juce::jlimit(0.0f, 1.0f,
-                                 readParam(apvts, "flutterRate", 0.3f)
+                                 readParam("flutterRate", 0.3f)
                                      + flutterRateMod);
         flutterFreq = 0.1 * std::pow(1000.0, flutterRate);
     }
@@ -1789,7 +1802,7 @@ void MasterFxChain::advanceTapeSilence(juce::AudioBuffer<float>& buffer,
     // Wow variance: Ornstein-Uhlenbeck noise added to the wow LFO.
     const double wowVariance =
         (double)juce::jlimit(0.0f, 1.0f,
-                             readParam(apvts, "wowVariance", 0.0f) + wowVarMod);
+                             readParam("wowVariance", 0.0f) + wowVarMod);
     const double ohAmt = std::pow(wowVariance, 1.25);
     const double ohDamping = ohAmt * 20.0 + 1.0;
     const double ohMean = ohAmt;
@@ -1949,7 +1962,7 @@ void MasterFxChain::processTapeLoss(juce::AudioBuffer<double>& buffer,
         return;
 
     const int speedMode = juce::jlimit(
-        0, 2, juce::roundToInt(readParam(apvts, "tapeSpeed", 0.0f)));
+        0, 2, juce::roundToInt(readParam("tapeSpeed", 0.0f)));
 
     // Every mode change (including Off <-> ips) is crossfaded.
     if (speedMode != tapeSpeedMode && tapeLossFadeCount == 0)

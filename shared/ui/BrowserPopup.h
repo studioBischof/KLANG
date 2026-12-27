@@ -37,6 +37,10 @@ struct BrowserEntry
     juce::String folder;      // relative folder key; empty at root
     juce::String name;        // display name
     juce::String description; // optional second line (model menu)
+    // Unabbreviated name when the display name is shortened (mod-matrix
+    // slots): shown as the explanation-card tooltip. Empty when the display
+    // name is already the full name.
+    juce::String fullName;
     int id = -1;              // flat preset index / filter-type index
     // Draws a subtle top divider above this row. Used by the model menu to
     // separate the original standard models from later additions.
@@ -2650,20 +2654,28 @@ private:
                                       ? onEntryExplanation(*entry)
                                       : entry->description;
 
-        // Film preset browser: if the entry name is ellipsized in its
-        // (capped) row, the card carries the full name as its bold title
-        // — also when the preset has no description text at all.
+        // Film browser: if the entry name is ellipsized in its (capped) row,
+        // the card carries the full name as its bold title — also for
+        // single-line lists (mod matrix, choices, IR) and for presets without
+        // any description text.
         juce::String cardTitle;
 
-        if (filmTwoLineRows && klangtheme::filmBase)
+        if (klangtheme::filmBase)
         {
             const auto& hoverRow = rowsFor(column)[(size_t) rowIndex];
             const int indent = scaled(10) + hoverRow.depth * scaled(14);
             const int availNameW = rowBounds(column, rowIndex).getWidth()
                                    - indent - scaled(26);
+            const bool hasDescription =
+                entry->description.isNotEmpty();
+            const bool boldRow = hasDescription
+                                 || (hierarchicalFolders
+                                         ? false
+                                         : (int) entry->id == selectedId)
+                                 || (int) entry->id == selectedId;
 
             if (juce::GlyphArrangement::getStringWidth(
-                    rowFont(true), entry->name) > availNameW)
+                    rowFont(boldRow), entry->name) > availNameW)
                 cardTitle = entry->name;
         }
 

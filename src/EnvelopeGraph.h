@@ -44,6 +44,8 @@ public:
                                      polyui::interaction::Hover::None);
         setWantsKeyboardFocus(false);
         setMouseCursor(juce::MouseCursor::NormalCursor);
+        lastSlotValues.fill(-1.0f);
+        lastSlotVelocity.fill(0.0f);
         refreshFromParameters();
         timerRateHz = kIdleTimerHz;
         startTimerHz(timerRateHz);
@@ -303,55 +305,124 @@ public:
         }
 
         // Live note playheads: one dot per active voice at its current stage
-        // position, on the displayed envelope curve.
-        if (animationEnabled && livePointCount > 0)
+        // position, on the displayed envelope curve. Voices whose release has
+        // completed leave a short tail that keeps moving out of the graph.
+        if (animationEnabled && (livePointCount > 0 || ! leavingDots.empty()))
         {
             constexpr float dotRadius = 2.4f;
-            g.setColour(klangtheme::color::text::primaryWhite);
+            const auto ink = klangtheme::color::text::primaryWhite;
 
-            for (int i = 0; i < livePointCount; ++i)
+            const auto pointForStageProgress =
+                [this](float sp) -> juce::Point<float>
             {
-                const float sp =
-                    juce::jlimit(0.0f, 3.9999f, liveStageProgress[(size_t) i]);
                 const int stage = juce::jlimit(0, 3, (int) sp);
-                const float progress = juce::jlimit(0.0f, 1.0f, sp - (float) stage);
-
+                const float progress =
+                    juce::jlimit(0.0f, 1.0f, sp - (float) stage);
                 const float xNorm =
                     segmentBounds[(size_t) stage]
                     + progress
                           * (segmentBounds[(size_t) stage + 1]
                              - segmentBounds[(size_t) stage]);
-
                 float yNorm = stateDisplay.sustain;
 
                 if (stage == 0)
-                {
                     yNorm = shapeProgress(stateDisplay.attackCurve, progress,
                                           true, stateDisplay.digital);
-                }
                 else if (stage == 1)
-                {
                     yNorm = 1.0f
                             + (stateDisplay.sustain - 1.0f)
                                   * shapeProgress(stateDisplay.decayCurve,
                                                   progress, false,
                                                   stateDisplay.digital);
-                }
                 else if (stage == 3)
-                {
                     yNorm = stateDisplay.sustain
                             * (1.0f
                                - shapeProgress(stateDisplay.releaseCurve,
                                                progress, false,
                                                stateDisplay.digital));
-                }
 
-                const float x = plot.getX() + xNorm * plot.getWidth();
-                const float y =
-                    plot.getBottom() - yNorm * plot.getHeight();
+                return { xNorm, yNorm };
+            };
+
+            g.setColour(ink);
+
+            for (int i = 0; i < livePointCount; ++i)
+            {
+                const float sp = juce::jlimit(
+                    0.0f, 3.9999f, liveStageProgress[(size_t) i]);
+                const auto n = pointForStageProgress(sp);
+                const float x = plot.getX() + n.x * plot.getWidth();
+                const float y = plot.getBottom() - n.y * plot.getHeight();
 
                 g.fillEllipse(x - dotRadius, y - dotRadius, dotRadius * 2.0f,
                               dotRadius * 2.0f);
+            }
+
+            if (! leavingDots.empty())
+            {
+                const auto releasePoint = [this](float p) -> juce::Point<float>
+                {
+                    p = juce::jlimit(0.0f, 1.0f, p);
+                    const float xNorm =
+                        segmentBounds[3]
+                        + p * (segmentBounds[4] - segmentBounds[3]);
+                    const float yNorm =
+                        stateDisplay.sustain
+                        * (1.0f
+                           - shapeProgress(stateDisplay.releaseCurve, p,
+                                           false, stateDisplay.digital));
+                    return { xNorm, yNorm };
+                };
+
+                const auto endPoint = releasePoint(1.0f);
+                const auto beforeEnd = releasePoint(0.98f);
+                juce::Point<float> tangent {
+                    (endPoint.x - beforeEnd.x) / 0.02f,
+                    (endPoint.y - beforeEnd.y) / 0.02f
+                };
+
+                if ((! std::isfinite(tangent.x) || ! std::isfinite(tangent.y)
+                     || (std::abs(tangent.x) < 1.0e-4f
+                         && std::abs(tangent.y) < 1.0e-4f)))
+                    tangent = { segmentBounds[4] - segmentBounds[3],
+                                -stateDisplay.sustain };
+
+                for (const auto& dot : leavingDots)
+                {
+                    float xNorm = 0.0f;
+                    float yNorm = 0.0f;
+                    float alpha = 1.0f;
+
+                    if (dot.stageProgress <= 4.0f)
+                    {
+                        const auto n =
+                            releasePoint(dot.stageProgress - 3.0f);
+                        xNorm = n.x;
+                        yNorm = n.y;
+                    }
+                    else
+                    {
+                        const float extra = dot.stageProgress - 4.0f;
+                        xNorm = endPoint.x + tangent.x * extra;
+                        yNorm = endPoint.y + tangent.y * extra;
+                        // Walk visibly out of the corner first, then fade in
+                        // the invisible area outside before being removed.
+                        constexpr float fadeStart = 0.18f;
+                        const float fadeRange =
+                            juce::jmax(0.01f, exitExtraLimit - fadeStart);
+                        alpha = extra <= fadeStart
+                                    ? 1.0f
+                                    : juce::jlimit(
+                                          0.0f, 1.0f,
+                                          1.0f - (extra - fadeStart) / fadeRange);
+                    }
+
+                    const float x = plot.getX() + xNorm * plot.getWidth();
+                    const float y = plot.getBottom() - yNorm * plot.getHeight();
+                    g.setColour(ink.withAlpha(alpha));
+                    g.fillEllipse(x - dotRadius, y - dotRadius,
+                                  dotRadius * 2.0f, dotRadius * 2.0f);
+                }
             }
         }
 
@@ -471,6 +542,12 @@ public:
     void refreshFromParameters()
     {
         bool changed = false;
+        const double nowMs = juce::Time::getMillisecondCounterHiRes();
+        const double dtSec =
+            lastSlotRefreshMs > 0.0
+                ? juce::jlimit(0.0, 0.1, (nowMs - lastSlotRefreshMs) / 1000.0)
+                : 0.0;
+        lastSlotRefreshMs = nowMs;
 
         const float attack = rawValue(attackId);
         const float decay = rawValue(decayId);
@@ -526,12 +603,92 @@ public:
                 liveStageProgress.fill(-1.0f);
                 changed = true;
             }
+
+            if (! leavingDots.empty())
+            {
+                leavingDots.clear();
+                changed = true;
+            }
+
+            lastSlotValues.fill(-1.0f);
+            lastSlotVelocity.fill(0.0f);
         }
         else
         {
+            float rawSlots[klangenv::kMaxDisplayVoices] {};
+            const int slotCount = displayState.readSlots(
+                envelopeIndex, rawSlots, klangenv::kMaxDisplayVoices);
+            const float fdt = (float) dtSec;
+
+            // Track voices by slot: when a voice finishes its release, keep
+            // its playhead as a leaving dot that wanders out of the graph
+            // instead of popping away on the release endpoint.
+            for (int i = 0; i < slotCount; ++i)
+            {
+                const float newValue = rawSlots[i];
+                const float oldValue = lastSlotValues[(size_t) i];
+
+                if (newValue >= 0.0f && oldValue >= 0.0f && fdt > 1.0e-4f)
+                {
+                    const float delta = newValue - oldValue;
+
+                    if (delta > 0.0f && (int) oldValue == (int) newValue)
+                        lastSlotVelocity[(size_t) i] = delta / fdt;
+                    else if (delta <= 0.0f)
+                        lastSlotVelocity[(size_t) i] = 0.0f;
+                }
+
+                // The Surge envelope stays in the analog residual release
+                // stage with phase clamped at ~1 after the audible release:
+                // treat reaching that endpoint (>=3.99) like the disappearance
+                // so the playhead leaves the corner immediately instead of
+                // sitting there for the residual tail.
+                constexpr float releaseEndThreshold = 3.99f;
+                const bool reachedReleaseEnd =
+                    newValue >= 0.0f && newValue >= releaseEndThreshold;
+                const bool disappearedAtRelease =
+                    newValue < 0.0f && oldValue >= 3.0f
+                    && oldValue < releaseEndThreshold;
+
+                if (oldValue < releaseEndThreshold
+                    && (reachedReleaseEnd || disappearedAtRelease))
+                {
+                    LeavingDot dot;
+                    dot.stageProgress = 4.0f;
+                    dot.velocity = exitBeyondSpeed;
+                    leavingDots.push_back(dot);
+                    changed = true;
+                }
+
+                lastSlotValues[(size_t) i] = newValue;
+            }
+
+            for (int i = slotCount; i < klangenv::kMaxDisplayVoices; ++i)
+                lastSlotValues[(size_t) i] = -1.0f;
+
+            if (! leavingDots.empty())
+            {
+                for (size_t i = 0; i < leavingDots.size();)
+                {
+                    auto& dot = leavingDots[i];
+                    dot.stageProgress += exitBeyondSpeed * fdt;
+
+                    if (dot.stageProgress >= 4.0f + exitExtraLimit)
+                        leavingDots.erase(leavingDots.begin()
+                                          + (std::ptrdiff_t) i);
+                    else
+                        ++i;
+
+                    changed = true;
+                }
+            }
+
             float fresh[klangenv::kMaxDisplayVoices];
-            const int count = displayState.read(
-                envelopeIndex, fresh, klangenv::kMaxDisplayVoices);
+            int count = 0;
+
+            for (int i = 0; i < slotCount; ++i)
+                if (rawSlots[i] >= 0.0f && rawSlots[i] < 3.99f)
+                    fresh[count++] = rawSlots[i];
 
             // Unison voices usually share the exact same envelope state;
             // keep only distinct playhead positions.
@@ -818,6 +975,12 @@ private:
         repaint();
     }
 
+    struct LeavingDot
+    {
+        float stageProgress = 4.0f; // 3 + release progress; >4 walks outside
+        float velocity = 1.5f;      // release progress units per second
+    };
+
     juce::AudioProcessorValueTreeState& state;
     const klangenv::EnvelopeDisplayState& displayState;
     int envelopeIndex = klangenv::kAmpEnvelope;
@@ -834,6 +997,12 @@ private:
     std::array<float, 5> segmentBounds { 0.0f, 0.25f, 0.5f, 0.72f, 1.0f };
     std::vector<juce::Point<float>> points;
     std::array<float, klangenv::kMaxDisplayVoices> liveStageProgress {};
+    std::vector<LeavingDot> leavingDots;
+    std::array<float, klangenv::kMaxDisplayVoices> lastSlotValues {};
+    std::array<float, klangenv::kMaxDisplayVoices> lastSlotVelocity {};
+    double lastSlotRefreshMs = 0.0;
+    static constexpr float exitExtraLimit = 0.62f;
+    static constexpr float exitBeyondSpeed = 3.2f;
     juce::Path cachedCurvePath;
     bool curvePathValid = false;
     int livePointCount = 0;

@@ -122,7 +122,7 @@ public:
     {
         const auto box = getLocalBounds();
 
-        if (box.isEmpty() || text.isEmpty())
+        if (box.isEmpty() || (text.isEmpty() && title.isEmpty()))
             return;
 
 if (editorUsesNewTheme()) {

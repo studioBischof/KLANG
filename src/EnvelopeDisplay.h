@@ -46,6 +46,24 @@ public:
             stageAndProgress, std::memory_order_relaxed);
     }
 
+    // One value per voice slot (negative = idle), aligned to slot index. Lets
+    // the envelope graph track each voice across frames (e.g. to keep a
+    // completed release playhead moving out of the graph).
+    int readSlots(int envelope, float* out, int maxSlots) const noexcept
+    {
+        if (envelope < 0 || envelope >= kEnvelopeCount || out == nullptr)
+            return 0;
+
+        const int limit = maxSlots < kMaxDisplayVoices ? maxSlots
+                                                       : kMaxDisplayVoices;
+
+        for (int i = 0; i < limit; ++i)
+            out[i] = stageProgress[(size_t) envelope][(size_t) i].load(
+                std::memory_order_relaxed);
+
+        return limit;
+    }
+
     // Returns the number of active voices written to out (stage*1 + progress,
     // negative = idle). maxPoints is clamped to kMaxDisplayVoices.
     int read(int envelope, float* out, int maxPoints) const noexcept

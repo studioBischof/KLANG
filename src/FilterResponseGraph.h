@@ -68,7 +68,11 @@ public:
         startTimerHz(timerRateHz);
     }
 
-    ~FilterResponseGraph() override { stopTimer(); }
+    ~FilterResponseGraph() override
+    {
+        processor.setFilterSpectrumConsumerActive(false);
+        stopTimer();
+    }
 
     void resized() override { responsePathValid = false; }
 
@@ -254,6 +258,7 @@ public:
             return;
 
         animationEnabled = enabled;
+        processor.setFilterSpectrumConsumerActive(animationEnabled);
 
         if (! animationEnabled)
         {

@@ -39,7 +39,7 @@ Designwerten gilt das Designsystem-Dokument.
 | White Glow | `0.20x` (max `0.50x`) |
 | Dropdown-/Black-Glow | `0.50x` (Black-Glow in Weißmodus nicht aktiv) |
 | White Level | `1.00x` (0.20–1.50x) |
-| Intro-Fade | 150 ms Ease-out-cubic aus `#141517` (CPU-`FilmEffect` + GL-Shader) |
+| Intro-Fade | 500 ms Ease-out-cubic aus `#141517` (CPU-`FilmEffect` + GL-Shader) |
 
 ## Design-Abgleich mit dem Prototyp (Runde 1, 26.12.2026)
 
@@ -82,7 +82,7 @@ Bereits angeglichen (nur Film-Theme, Dark/Mid-Dark/Cream bleiben unverändert):
   unterstrichene Textfelder; Film-Werte in Chakra Petch 15,5 px (soweit die
   vorhandenen V05-Zeilenhöhen es zulassen); Slide-Werte/Bezeichner folgen der
   14-px-Mindestgröße, wo der Rahmen Platz bietet.
-- **Intro:** 150 ms Ease-out-cubic aus `#141517` in `FilmEffect` (CPU) und
+- **Intro:** 500 ms Ease-out-cubic aus `#141517` in `FilmEffect` (CPU) und
   `MonitorEffectGL` (GPU), ausgelöst beim ersten Anzeigen und beim Wechsel ins
   Film-Theme; Snapshots bleiben unverändert (Fortschritt 1,0).
 

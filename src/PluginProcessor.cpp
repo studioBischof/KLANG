@@ -668,6 +668,56 @@ float envTimeFromNorm(float norm) noexcept
 }
 } // namespace
 
+juce::String modSlotDisplayName(const juce::String& fullOrLeaf)
+{
+    const auto leaf = fullOrLeaf.contains("/")
+                          ? fullOrLeaf.fromFirstOccurrenceOf("/", false, false)
+                          : fullOrLeaf;
+
+    // Mod-matrix slot display abbreviations (Film: 14 px, 49 px source /
+    // 63 px destination text budget, no horizontal condensation). The full
+    // names stay in the parameter choices and the opened browser lists.
+    static const std::pair<const char*, const char*> abbreviations[] = {
+        { "Env Filter", "Env Flt" },
+        { "Filter Strength", "Flt Str" },
+        { "Amp Strength", "Amp Str" },
+        { "Aux Strength", "Aux Str" },
+        // Plaits-specific oscillator destinations use the P_ prefix.
+        { "Level Accent", "P_Level" },
+        { "Plaits Decay", "P_Decay" },
+        { "LPG Colour", "P_LPG" },
+        { "Harmonics", "P_Harm" },
+        { "Morph", "P_Morph" },
+        { "FM Att", "P_FM" },
+        { "Timbre Att", "P_Timbre" },
+        { "Morph Att", "P_MorphA" },
+        { "Aux OSC", "P_Aux" },
+        // Braids-specific oscillator destinations use the B_ prefix.
+        { "Coarse", "B_Coarse" },
+        { "Color", "B_Color" },
+        // LFO fade in/out pair.
+        { "LFO1Fade", "LFO1 FIn" },
+        { "LFO2Fade", "LFO2 FIn" },
+        { "LFO3Fade", "LFO3 FIn" },
+        { "LFO1FadeOut", "LFO1 FOut" },
+        { "LFO2FadeOut", "LFO2 FOut" },
+        { "LFO3FadeOut", "LFO3 FOut" },
+        { "Noise Filter", "Noise Flt" },
+        { "Bend Range", "Bend Rng" },
+        { "Pan Spread", "Pan Sprd" },
+        { "Wow Depth", "Wow Dep" },
+        { "Filter Trig", "Flt Trig" },
+        { "Resonance", "Reson" },
+        { "Flut Depth", "Flut Dep" },
+    };
+
+    for (const auto& entry : abbreviations)
+        if (leaf.equalsIgnoreCase(entry.first))
+            return juce::String(entry.second);
+
+    return leaf;
+}
+
 float MacroSixAudioProcessor::advanceDividedLfo(
     DividedLfoState& state, double phaseInc, float rateScale, int numSamples,
     int shape, bool sampleHold, bool smoothRandom, float shapeExponent,
@@ -1445,6 +1495,10 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
         sample.store(0.0f, std::memory_order_relaxed);
     for (auto& sample : filterSpectrumBuffer)
         sample.store(0.0f, std::memory_order_relaxed);
+    scopeWriteCursor = 0;
+    scopeValidCursor = 0;
+    scopeHistoryDirty = false;
+    filterSpectrumWasActiveAudio = false;
     gainSmooth.setCurrentAndTargetValue(0.0f);
     oscTrimSmooth.setCurrentAndTargetValue(1.0f);
 
@@ -1849,8 +1903,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"ladderSubtype", 1}, "Compensation",
-        juce::StringArray{"Type 1 Comp. (CPU)", "Type 2 Comp.",
-                          "Type 3 Comp.", "Type 1 (CPU)", "Type 2",
+        juce::StringArray{"Type 1 Comp. (CPU+)", "Type 2 Comp.",
+                          "Type 3 Comp.", "Type 1 (CPU+)", "Type 2",
                           "Type 3"}, 0));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
@@ -3956,6 +4010,15 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     if (numSamples <= 0 || numChannels == 0)
         return;
 
+    const bool filterSpectrumActive =
+        filterSpectrumConsumerActive.load(std::memory_order_relaxed);
+
+    if (filterSpectrumActive != filterSpectrumWasActiveAudio)
+    {
+        filterSpectrumWasActiveAudio = filterSpectrumActive;
+        filterSpectrumPeak.store(0.0f, std::memory_order_relaxed);
+    }
+
     constexpr int maxVoices = kMaxVoices;
     const float spreadBase = juce::jlimit(
         0.0f, 1.0f, cachedParam.p_spread->load());
@@ -5289,6 +5352,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     std::array<float, kMaxVoices> voicePanUnisonPos;
     std::array<float, kMaxVoices> voicePanSpread;
     std::array<CoeffMakerSnapshot, kMaxVoices> coeffGroups;
+    std::array<int, kMaxVoices> coeffGroupOfVoice;
     std::array<int, kMaxVoices> filterEnvLeader;
     std::array<int, kMaxVoices> auxEnvLeader;
     std::array<float, kMaxVoices> chunkFilterEnvValue;
@@ -5323,8 +5387,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     std::array<float, kMaxVoices> voiceFilteredSample;
     std::array<float, kMaxVoices> voiceFilteredSampleR;
     std::array<float, kMaxVoices> voiceDriveG;
-    std::array<bool, kMaxVoices> voiceReady;
-    std::array<bool, kMaxVoices> filteredByPack;
     std::array<bool, kMaxVoices> voiceInternalStereo;
     std::array<VoiceLfoValues, kMaxVoices> chunkLfoValues;
 
@@ -6191,6 +6253,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         // Unison voices share identical filter parameters and smoothing state,
         // so MakeCoeffs only needs to run once per unique state per chunk.
         int coeffGroupCount = 0;
+        coeffGroupOfVoice.fill(-1);
 
         // Share the per-chunk filter/aux envelope advance between voices that
         // start the chunk with an identical envelope state (unison lockstep).
@@ -7440,6 +7503,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         v.coeffTargetType = (int)activeType;
                         v.coeffTargetSubType = (int)activeSubType;
                         v.coeffTargetSampleRate = filterRate;
+                        coeffGroupOfVoice[(size_t)vi] = g;
                         sharedCoeffs = true;
                         break;
                     }
@@ -7448,6 +7512,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             if (!sharedCoeffs)
             {
+                coeffGroupOfVoice[(size_t)vi] = coeffGroupCount;
                 auto& group = coeffGroups[(size_t)coeffGroupCount++];
                 snapshotCoeffMaker(v.coeffMaker, noteNum, resonanceValue,
                                    v.coeffMakerFirstRun, vi, group);
@@ -7532,6 +7597,11 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     || voicePackIndex[(size_t)vi] >= 0)
                     continue;
 
+                const int coeffGroup = coeffGroupOfVoice[(size_t)vi];
+
+                if (coeffGroup < 0)
+                    continue;
+
                 int members[4] = { vi, -1, -1, -1 };
                 int count = 1;
 
@@ -7539,6 +7609,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                      ++aj)
                 {
                     const int vj = chunkActive[aj];
+
+                    if (coeffGroupOfVoice[(size_t)vj] != coeffGroup)
+                        continue;
+
                     const auto& candidate = voices[vj];
 
                     if (candidate.filterNeedsCoeffs
@@ -8330,17 +8404,22 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             }
             else
             {
-            // Build the active voice list once per sample so all three phases
-            // only touch active voices.
+            // Build the active voice list from the chunk snapshot (voices that
+            // finished their envelope are skipped; no new voice starts inside
+            // a chunk), so the per-sample scan only visits chunkActive.
             int activeVoices[kMaxVoices];
             int activeVoiceCount = 0;
 
-            for (int vi = 0; vi < maxVoices; ++vi)
+            for (int ai = 0; ai < chunkActiveCount; ++ai)
+            {
+                const int vi = chunkActive[ai];
+
                 if (voices[vi].active)
                     activeVoices[activeVoiceCount++] = vi;
+            }
 
             // Phase 1: envelopes, voice resampling and noise.
-            voiceReady.fill(false);
+            uint32_t voiceReadyMask = 0u;
 
             for (int ai = 0; ai < activeVoiceCount; ++ai)
             {
@@ -8470,12 +8549,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 voiceFilterInputR[(size_t)vi] = sampleRight;
                 voiceFilteredSample[(size_t)vi] = sample;
                 voiceFilteredSampleR[(size_t)vi] = sampleRight;
-                voiceReady[(size_t)vi] = true;
+                voiceReadyMask |= (1u << (unsigned)vi);
             }
 
             // Phase 2: filter. Lockstep groups of up to four voices share one
             // SSE call per filter step; everything else uses the scalar path.
-            filteredByPack.fill(false);
+            uint32_t filteredByPackMask = 0u;
 
             if (filterPtr != nullptr)
             {
@@ -8492,7 +8571,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     {
                         const int vi = pack.members[m];
 
-                        if (!voiceReady[(size_t)vi]
+                        if (!(voiceReadyMask & (1u << (unsigned)vi))
                             || voices[vi].filterNeedsCoeffs)
                         {
                             canProcess = false;
@@ -8559,7 +8638,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                             }
 
                             voiceFilteredSample[(size_t)vi] = out;
-                            filteredByPack[(size_t)vi] = true;
+                            filteredByPackMask |= (1u << (unsigned)vi);
                         }
                     }
                     else
@@ -8591,7 +8670,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                             }
 
                             voiceFilteredSample[(size_t)vi] = out;
-                            filteredByPack[(size_t)vi] = true;
+                            filteredByPackMask |= (1u << (unsigned)vi);
                         }
                     }
                 }
@@ -8600,8 +8679,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 {
                     const int vi = activeVoices[ai];
 
-                    if (!voiceReady[(size_t)vi]
-                        || filteredByPack[(size_t)vi])
+                    if (!(voiceReadyMask & (1u << (unsigned)vi))
+                        || (filteredByPackMask & (1u << (unsigned)vi)))
                         continue;
 
                     auto& v = voices[vi];
@@ -8679,7 +8758,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             {
                 const int vi = activeVoices[ai];
 
-                if (!voiceReady[(size_t)vi])
+                if (!(voiceReadyMask & (1u << (unsigned)vi)))
                     continue;
 
                 const bool stereo = voiceInternalStereo[(size_t)vi];
@@ -8850,7 +8929,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 right[offset + i] = outR;
 
             // Live spectrum tap: voice-filtered mix before the master FX chain.
-            pushFilterSpectrumSample((outL + outR) * 0.5f);
+            if (filterSpectrumActive)
+                pushFilterSpectrumSample((outL + outR) * 0.5f);
         }
 
         for (int p = 0; p < filterPackCount; ++p)
@@ -9041,7 +9121,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         }
     }
 
-    commitFilterSpectrumWrite();
+    if (filterSpectrumActive)
+        commitFilterSpectrumWrite();
+
+    publishScopeHistory();
     publishEnvelopeDisplayState();
 
     const float previousPeak = outputPeak.load(std::memory_order_relaxed);

@@ -1027,6 +1027,13 @@ private:
 
             auto toggle = std::make_unique<MacroSixToggle>(apvts, node.parameter, text);
             toggle->setLabelVisible(false);
+
+            // Film Filter Mods Poly|Paraphonic: split the two cells exactly
+            // at the centreline so the toggle does not lean toward the longer
+            // Paraphonic label.
+            if (node.parameter == "filterMode")
+                toggle->getProperties().set("filmSplitEven", true);
+
             add(std::move(toggle), node.parameter);
             return;
         }

@@ -7,8 +7,9 @@
 //     dropdowns, hidden hit areas)
 //   - standard system arrow for everything else, including sliders, rotary
 //     knobs and vertical faders (no custom direction cursors)
-//   - hover never paints a fill, except open dropdown lists show a row
-//     highlight; only pressed states may use a wash
+//   - hover uses the documented film/theme washes where the design system
+//     specifies them (e.g. 8 % white on film controls); open dropdown lists
+//     also show a row highlight
 //
 // Every custom interactive class declares its policy once in the constructor.
 // The editor look-and-feels route standard JUCE controls (Button, Slider,

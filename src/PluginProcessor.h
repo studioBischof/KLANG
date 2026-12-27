@@ -27,6 +27,11 @@
 
 #include "EnvelopeDisplay.h"
 
+// Short UI label for a mod-matrix source/destination entry (accepts either
+// the full "Section/Name" choice string or the bare leaf). Long names are
+// abbreviated so the Film slot titles never have to be condensed.
+juce::String modSlotDisplayName(const juce::String& fullOrLeaf);
+
 // Surge-style ADSR using the same envelope code as Surge XT's EGs.
 class SurgeVoiceEnvelope
 {
@@ -533,11 +538,33 @@ public:
     {
         return scopeRevision.load(std::memory_order_acquire);
     }
+
+    // Filter spectrum publishing is only needed while a response-graph
+    // consumer is actually showing the live spectrum animation. Disabled by
+    // default so idle/editor-less processing skips the per-sample ring stores.
+    void setFilterSpectrumConsumerActive(bool active) noexcept
+    {
+        filterSpectrumConsumerActive.store(active, std::memory_order_relaxed);
+    }
+    // Cached APVTS scope switches: avoids two parameter-map lookups on every
+    // scope repaint/vblank tick.
+    int getScopeMode() const noexcept
+    {
+        if (cachedParam.p_scopeLfo != nullptr
+            && cachedParam.p_scopeLfo->load() > 0.5f)
+            return 2;
+
+        if (cachedParam.p_scopePost != nullptr
+            && cachedParam.p_scopePost->load() > 0.5f)
+            return 1;
+
+        return 0;
+    }
+
     float getScopeFrequency() const
     {
-        const auto* lfo = apvts.getRawParameterValue("scopeLfo");
-
-        if (lfo != nullptr && lfo->load() > 0.5f)
+        if (cachedParam.p_scopeLfo != nullptr
+            && cachedParam.p_scopeLfo->load() > 0.5f)
         {
             const int index = scopeLfoIndex.load();
 
@@ -1327,6 +1354,11 @@ private:
     // Atomic so the message thread can read the ring without locking the audio
     // thread; ordering is provided by the release/acquire write position.
     std::array<std::atomic<float>, kScopeBufferSize> scopeBuffer;
+    // Audio-thread-only ring cursors; published atomically once per block
+    // (publishScopeHistory) instead of touching three atomics per sample.
+    int scopeWriteCursor = 0;
+    int scopeValidCursor = 0;
+    bool scopeHistoryDirty = false;
     std::atomic<int> scopeWritePos{0};
     // Number of samples written since the last source switch. The scope must
     // not show data from a different source (or from before the switch).
@@ -1338,6 +1370,8 @@ private:
     int filterSpectrumWriteCursor = 0;
     float filterSpectrumBlockPeak = 0.0f;
     std::atomic<float> filterSpectrumPeak{0.0f};
+    std::atomic<bool> filterSpectrumConsumerActive{false};
+    bool filterSpectrumWasActiveAudio = false;
     std::atomic<int> scopeRecordedSource{-1};
     std::atomic<int> scopeVoice{-1};
     std::atomic<float> scopeFrequency{261.63f};
@@ -1636,27 +1670,37 @@ private:
 
     // Scope ring buffer (audio thread only). Each write counts towards the
     // valid history, so switching the displayed source can hide old contents.
+    // Only the buffer itself is written per sample; write position, valid
+    // count and revision are published once per block in publishScopeHistory().
     void pushScopeSample(float value)
     {
-        const int pos = scopeWritePos.load(std::memory_order_relaxed);
-        // Sanitise once on the audio side (48 kHz) instead of checking every
-        // sample again in the message-thread copy loop (up to 32k per frame).
-        scopeBuffer[(size_t)pos].store(std::isfinite(value) ? value : 0.0f,
-                                       std::memory_order_relaxed);
-        scopeWritePos.store((pos + 1) % kScopeBufferSize,
-                            std::memory_order_release);
+        scopeBuffer[(size_t) scopeWriteCursor].store(
+            std::isfinite(value) ? value : 0.0f, std::memory_order_relaxed);
+        scopeWriteCursor = (scopeWriteCursor + 1) & (kScopeBufferSize - 1);
 
-        const int valid = scopeValidSamples.load(std::memory_order_relaxed);
+        if (scopeValidCursor < kScopeBufferSize)
+            ++scopeValidCursor;
 
-        if (valid < kScopeBufferSize)
-            scopeValidSamples.store(valid + 1, std::memory_order_release);
+        scopeHistoryDirty = true;
+    }
 
+    void publishScopeHistory()
+    {
+        if (! scopeHistoryDirty)
+            return;
+
+        scopeHistoryDirty = false;
+        scopeWritePos.store(scopeWriteCursor, std::memory_order_release);
+        scopeValidSamples.store(scopeValidCursor, std::memory_order_release);
         scopeRevision.store(scopeRevision.load(std::memory_order_relaxed) + 1,
                             std::memory_order_relaxed);
     }
 
     void resetScopeHistory()
     {
+        scopeWriteCursor = 0;
+        scopeValidCursor = 0;
+        scopeHistoryDirty = false;
         scopeWritePos.store(0, std::memory_order_release);
         scopeValidSamples.store(0, std::memory_order_release);
         scopeRevision.store(scopeRevision.load(std::memory_order_relaxed) + 1,

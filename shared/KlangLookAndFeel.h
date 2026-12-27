@@ -445,9 +445,14 @@ public:
             font.setHeight(maxFontHeight);
 
         if (filmBase)
+        {
+            const float textHeight = popupMenuTextHeight > 0.0f
+                                         ? popupMenuTextHeight
+                                         : film::typography::minTextScale;
             font = klangfont::filmLabelFont(
-                film::typography::minTextScale, isTicked,
+                textHeight, isTicked,
                 film::typography::trackingValue);
+        }
         else if (isTicked)
             font = font.boldened();
 
@@ -673,7 +678,7 @@ public:
         const auto font =
             saveButton
                 ? klangfont::filmLabelFont(
-                      klangtheme::film::typography::headerControlScale,
+                      klangtheme::film::typography::panelTitleScale,
                       true, 0.05f)
                 : klangfont::filmLabelMediumFont(
                       klangtheme::film::typography::headerControlScale, 0.06f);
@@ -726,21 +731,26 @@ public:
 
             if (preset)
             {
-                // Title bar preset: uppercase 17.6 px SemiBold (prototype
-                // 20 px scaled to the 1220 canvas), underline directly under
-                // the glyphs, hover arrows left/right of the text only.
+                // Title bar preset: uppercase SemiBold. Fixed character cap
+                // (presetTitleMaxChars = 20) plus pixel budget: longer titles
+                // end with "..." instead of being hard-clipped; the full name
+                // is shown by the hover tooltip (explanation anchor in the
+                // editor).
                 const auto font = klangfont::filmLabelFont(
                     klangtheme::film::typography::presetScale, true, 0.02f);
-                const auto text = box.getText().toUpperCase();
-                // Fixed 24-character budget (same cap as the dropdown lists;
-                // 18 px left inset + 14.4 px right triangle reserve): longer
-                // titles end with "..." instead of being hard-clipped; the
-                // full name is shown by the hover tooltip (explanation anchor
-                // in the editor).
+                auto text = box.getText().toUpperCase();
+                const int maxChars =
+                    film::listLayout::presetTitleMaxChars;
+
+                if (text.length() > maxChars)
+                    text = text.substring(0, maxChars) + "...";
+
+                // No hover-arrow reserve any more: only a small right margin
+                // keeps the text off the box edge (195 px at 217 px width).
                 const float textBudget = juce::jmax(
                     8.0f,
                     bounds.getWidth() - (float) film::listLayout::presetTextInset
-                        - 14.4f);
+                        - 4.0f);
                 juce::GlyphArrangement glyphs;
                 glyphs.addCurtailedLineOfText(font, text, 0.0f, 0.0f,
                                               textBudget, true);
@@ -772,11 +782,13 @@ public:
                     textX, underlineY,
                     juce::jmax(1.0f, inkBox.getWidth()), 1.6f));
 
-                if (filmHovered)
-                {
-                    const float arrowGap = 11.4f;
-                    const float halfW = 3.0f;
-                    const float halfH = 4.0f;
+            if (filmHovered
+                && ! (bool) box.getProperties().getWithDefault(
+                    "filmPresetNoArrows", false))
+            {
+                const float arrowGap = 11.4f;
+                const float halfW = 3.0f;
+                const float halfH = 4.0f;
 
                     const auto drawArrow = [&](float cx, bool left)
                     {
@@ -908,8 +920,11 @@ public:
                                                 "filmTextLeftInset", 0);
             const bool rightAlign = (bool) box.getProperties().getWithDefault(
                 "filmValueRightAlign", false);
+            const bool noCondense = (bool) box.getProperties().getWithDefault(
+                "filmValueNoCondense", false);
             auto glyphs = film::dropdown::layoutValueText(
-                font, text, bounds, leftInset, rightAlign);
+                font, text, bounds, leftInset, rightAlign,
+                noCondense ? 1.0f : film::dropdown::valueTextMinScale);
             const auto inkBox = glyphs.getBoundingBox(
                 0, glyphs.getNumGlyphs(), true);
 
@@ -924,8 +939,28 @@ public:
                 film::dropdown::valueUnderlineThickness));
 
             if (filmHovered && box.getNumItems() > 1)
-                film::arrow::drawFlanking(g, inkBox.getX(), inkBox.getRight(),
-                                          bounds.getCentreY(), ink);
+            {
+                const float leftArrowShift = (float)
+                    box.getProperties().getWithDefault("filmLeftArrowShift",
+                                                       0.0f);
+
+                if (leftArrowShift > 0.0f)
+                {
+                    film::arrow::drawTriangle(
+                        g, inkBox.getX() - film::arrow::textGap
+                               - leftArrowShift,
+                        bounds.getCentreY(), true, ink);
+                    film::arrow::drawTriangle(
+                        g, inkBox.getRight() + film::arrow::textGap,
+                        bounds.getCentreY(), false, ink);
+                }
+                else
+                {
+                    film::arrow::drawFlanking(g, inkBox.getX(),
+                                              inkBox.getRight(),
+                                              bounds.getCentreY(), ink);
+                }
+            }
 
             return;
         }
@@ -1000,10 +1035,46 @@ public:
 #endif
     }
 
+    // Optional larger menu text (e.g. the Film preset context menu, which
+    // matches the open dropdown list font size). 0 keeps the usual 14 px.
+    void setPopupMenuTextHeight(float height)
+    {
+        popupMenuTextHeight = juce::jmax(0.0f, height);
+    }
+
+    float getPopupMenuTextHeight() const noexcept
+    {
+        return popupMenuTextHeight;
+    }
+
+    void getIdealPopupMenuItemSize(const juce::String& text,
+                                   const bool isSeparator,
+                                   int standardMenuItemHeight,
+                                   int& idealWidth, int& idealHeight) override
+    {
+        juce::LookAndFeel_V4::getIdealPopupMenuItemSize(
+            text, isSeparator, standardMenuItemHeight, idealWidth, idealHeight);
+
+        if (! isSeparator && filmBase && popupMenuTextHeight > 0.0f
+            && standardMenuItemHeight <= 0)
+        {
+            const auto font = getPopupMenuFont();
+            idealHeight = juce::roundToInt(font.getHeight() * 1.55f);
+            idealWidth = juce::GlyphArrangement::getStringWidthInt(font, text)
+                         + idealHeight * 2;
+        }
+    }
+
     juce::Font getPopupMenuFont() override
     {
         if (klangfont::filmFontActive())
-            return klangfont::filmLabelFont(film::typography::minTextScale, false, film::typography::trackingValue);
+        {
+            const float textHeight = popupMenuTextHeight > 0.0f
+                                         ? popupMenuTextHeight
+                                         : film::typography::minTextScale;
+            return klangfont::filmLabelFont(textHeight, false,
+                                            film::typography::trackingValue);
+        }
 #if KLANG_CUSTOM_FONT
         return klangfont::font(13.0f);
 #else
@@ -1610,12 +1681,12 @@ public:
                 }
 
                 // Capsule marker near the rim. Centre-readout knobs use a
-                // shorter marker sitting further out, leaving the middle free
-                // for the value; other Film knobs keep the longer bar.
+                // shorter marker but keep the same distance to the outer rim
+                // as the other Film knobs; their inner end reaches 2 px
+                // further in so the short bar stays readable.
                 const float markerInner =
-                    centreReadout ? R * 0.72f - 1.0f : R * 0.48f - 1.0f;
-                const float markerOuter =
-                    centreReadout ? R * 0.92f - 1.0f : R * 0.84f - 1.0f;
+                    centreReadout ? R * 0.72f - 3.0f : R * 0.48f - 1.0f;
+                const float markerOuter = R * 0.84f - 1.0f;
                 const juce::Point<float> dir(std::sin(angle), -std::cos(angle));
                 const juce::Point<float> from = centre + dir * markerInner;
                 const juce::Point<float> to = centre + dir * markerOuter;
@@ -1874,6 +1945,8 @@ public:
                                           juce::PathStrokeType::curved,
                                           juce::PathStrokeType::rounded));
     }
+
+    float popupMenuTextHeight = 0.0f;
 };
 
 inline KlangLookAndFeel& klangLookAndFeel()

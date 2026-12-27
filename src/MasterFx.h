@@ -7,6 +7,8 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <string_view>
+#include <unordered_map>
 
 // Master effect chain that sits between the voice mix and the final master
 // volume:
@@ -191,6 +193,13 @@ private:
         juce::dsp::FIR::Coefficients<double>::Ptr fir;
         juce::dsp::IIR::Coefficients<double>::Ptr bump;
     };
+
+    // Cached APVTS raw-parameter pointers (resolved once in the constructor)
+    // so the audio thread does not run a parameter-map lookup for every
+    // readParam()/readBool() call.
+    std::unordered_map<std::string_view, std::atomic<float>*> cachedParams;
+    float readParam(const char* id, float fallback) const;
+    bool readBool(const char* id, bool fallback) const;
 
     void prepareTapeLossCoefficients();
 

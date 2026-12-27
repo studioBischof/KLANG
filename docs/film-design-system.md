@@ -15,7 +15,7 @@ gestalterische Vorlage.
 - **Flach und randlos, wo es geht:** Sektionen sind flache Farbflächen ohne
   Rahmen. Rahmen/Hairlines nur für:
   - gerahmte Buttons/Segmente (einheitlich 1,0 px, s. §8),
-  - Displays (1 px, 28 % Ink) – **Ausnahme SCOPE: gar keine Linie**,
+  - Displays (1 px, 30 % Ink) – **Ausnahme SCOPE: gar keine Linie**,
   - Sheets (1 px, 28 % Weiß, nur Master-FX-Sheet; Settings-Sheet randlos).
 - Titelleiste, offene Dropdown-Listen, Tooltips: kein Rahmen. Hover nur über
   Füll-Highlights (8 % Weiß, gedrückt 16 %).
@@ -74,7 +74,7 @@ Regeln:
 | `textMuted` | 60 % Weiß | Sekundäre Labels |
 | `track` | 30 % Schwarz | Slider-Groove (inaktive Spur) |
 | Hairlines | 20 % Weiß | Trenner in Sektionen |
-| Display-Rahmen | 28 % Weiß | Nur Filter/Envelope-Displays |
+| Display-Rahmen | 30 % Weiß | Nur Filter/Envelope-Displays |
 | `openList` | `#242122` | Offene Dropdown-Listen, Tooltip-Sheets (ohne Rahmen) |
 | `menuSurface` | `#1D2024` | Master-FX-Sheet (1 px Hairline 28 %) |
 | `logoRed` | `#C34444` | Wellenlogo |
@@ -90,7 +90,7 @@ Eingebettet: **IBM Plex Sans** (Regular/Medium/SemiBold) für Texte,
 
 | Größe | Font | Verwendung |
 |---|---|---|
-| 22 px SemiBold, Tracking 0,01 | IBM Plex | KLANG-Wortmarke |
+| 26 px SemiBold, Tracking 0,01 | IBM Plex | KLANG-Wortmarke |
 | 20 px SemiBold | IBM Plex | Preset-Name (Titelleiste) |
 | **16 px SemiBold, Tracking 0,08** | IBM Plex | **Alle Sektionstitel**, Titel-Dropdowns, hervorgehobene Titelwerte (OSC-Modell, LFO-Wave, Filtertyp), Overlay-Titel |
 | 16 px SemiBold | Chakra Petch | Center-Readouts kurz (< 3 Zeichen) |
@@ -158,7 +158,10 @@ Wertbogen **3,2 px**, Marker **2,4 px** rund. ER-Mix (Titelleiste, Ø 20):
   nur wo nötig (`PAN\nSPREAD`): der zweizeilige Block sitzt mittig zur
   einzeiligen Caption-Reihe (Blockmitte = Caption-Mitte, erste Zeile über,
   zweite Zeile unter der Bezugslinie), nicht tiefer gesetzt.
-- Wert beim Regeln ersetzt die Caption (15,5 px Chakra).
+- Wert beim Regeln ersetzt die Caption (15,5 px Chakra). Die zweizeilige
+  PAN/SPREAD-Caption ragt unter die Knob-Bounds; wechselt sie auf den
+  einzeiligen Wert, wird die ganze Label-Fläche (inkl. Eltern-Repaint)
+  geleert, damit die zweite Zeile (`SPREAD`) nicht stehen bleibt.
 - Center-Readout (`COARSE`, `FINE`, `VOICES`, `UNISON`, `BEND`): Wert in
   der Kreismitte, 16 px (12,5 px ab 3 Zeichen), nur bei Werten außerhalb des
   Neutralzustands (VOICES/UNISON `1`, COARSE/FINE/BEND `0`); am Neutralwert
@@ -386,13 +389,13 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
 ## 10. Titelleiste
 
 - Höhe 64 px, immer helle Ink (auch bei dunkler Panel-Ink). Primäre
-  Control-Zeile y = 18..46 (28 px, Mitte 32). **Undo-/Redo-Block:** linke
-  Kante bündig mit dem Spaltenrand von Spalte 2 (`columnX(1)` = x 294);
-  die Captions `UNDO`/`REDO` erscheinen bei Hover mittig unter dem
-  jeweiligen Button (14 px Medium, y = 47..63). Die Caption-Breite wird
-  aus der Textbreite + 10 px Reserve bestimmt (mindestens Buttonbreite),
-  damit `UNDO`/`REDO` nicht abgeschnitten werden (Buttons selbst bleiben
-  28 × 28 px).
+  Control-Zeile y = 18..46 (28 px, Mitte 32). **Preset Vor/Zurück + Preset-Titel:**
+  In Film sitzen an den beiden Plätzen links in Spalte 2 (`columnX(1)` = 294)
+  zwei gerahmte Preset-Prev/Next-Buttons (28 × 28, 2 px Abstand, Dreiecke).
+  Rechts daneben (10 px) beginnt der Preset-Titel; das Feld zeichnet keine
+  eigenen Hover-Pfeile (`filmPresetNoArrows`). **Undo/Redo** sind keine Buttons
+  mehr und laufen nur noch über **Ctrl+Z / Ctrl+Shift+Z**; UNDO/REDO-Captions
+  entfallen in Film (V05 behält seine Undo/Redo-Buttons).
 - Marke: `KLANG` 22 SemiBold + Wellenlogo (20 px), Untertitel
   `MI INSPIRED POLYPHONIC SYNTHESIZER` 14 Medium Tracking 0,12.
   Logo/Untertitel glyphbündig mit der Sektion darunter (Content-Kante).
@@ -401,8 +404,7 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   Dropdown-Textlängen; Referenzbreite gemessen aus 24 Großbuchstaben im
   Preset-Font), darüber Kürzung mit `...` und Vollname im Hover-Tooltip.
   Kein generischer Tooltip wie „Load preset“; der Hover-Tooltip erscheint
-  nur mit Inhalt (Beschreibung bzw. Vollname bei Kürzung). Der Abstand der
-  Preset-Gruppe zum Undo/Redo-Block beträgt 14 px.
+  nur mit Inhalt (Beschreibung bzw. Vollname bei Kürzung).
 - `FX:` 16 SemiBold, Unterstrich 1,6 px nur unter `FX` (y = 42).
   Stage-Buttons 28 px hoch (ER 42 / COMP 56 / TAPE 48), Kettenbalken
   6 × 24, gefüllte Ketten-Dreiecke, ER-Mix-Knob Ø 20. Der ER-Mix-Wert
@@ -470,7 +472,20 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   (am Balken) bzw. rechts; Pfeile schalten in der sortierten
   Mod-Tree-Reihenfolge, Textklick öffnet den Mod-Browser am linken Textrand.
   Source-/Dest-Namen (geschlossen und in der offenen Liste samt Ordnernamen)
-  werden im Film nur in Großbuchstaben dargestellt. AMOUNT ist ein horizontaler Slider (dünne Linie, weißer vertikaler Thumb);
+  werden im Film nur in Großbuchstaben dargestellt. Im geschlossenen Slot
+  werden zu lange Namen abgekürzt statt horizontal gestaucht: bei 14 px
+  Regular/0,02 Tracking passen ohne Verschmälerung 49 px in die Quellen-
+  und 63 px in die Ziel-Spalte (rund 7 bzw. 9 Zeichen); Menü und
+  geschlossener Slot zeigen dasselbe Kürzel, die Tooltip-Karte der offenen
+  Liste nennt den vollen Namen (`BrowserEntry::fullName`). Kürzel zentral in
+  `modSlotDisplayName`
+  (`PluginProcessor.cpp`), z. B. `Plaits Decay` → `P_Decay`, `Filter
+  Strength` → `Flt Str`, `Env Filter` → `Env Flt`. Modellspezifische Ziele
+  tragen `P_` (Plaits) bzw. `B_` (Braids), z. B. `P_LPG`, `P_Level`, `P_FM`,
+  `P_Timbre`, `P_Morph`, `P_MorphA`, `P_Harm`, `P_Aux` sowie `B_Coarse`,
+  `B_Color`; die LFO-Fade-Paare heißen `LFO1/2/3 FIn` und `LFO1/2/3 FOut`.
+  Lange, abgeschnittene Listentitel (auch der Mod-Matrix-Liste) zeigen die
+  Vollform als Tooltip-Karte. AMOUNT ist ein horizontaler Slider (dünne Linie, weißer vertikaler Thumb);
   der Wert erscheint nur beim Regeln mittig unter dem Slider (16 px Zeile).
   Die Zeile zum Hinzufügen ist eine dünne Hairline mit mittigem `+`; beim
   Hovern hellt die ganze Zeilenfläche auf (8 % Weiß-Wash) und Linien/Plus
@@ -514,9 +529,10 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
 
 - Sheets zentriert, Scrim `#141517` ~70 % Alpha, Ecken 0, Schließen per
   Button, Klick außerhalb, `Esc`.
-- **MASTER FX CHAIN** (1084 × 682, `menuSurface`, 1-px-Hairline 28 %):
-  Titel 16 SemiBold bei (28, 24); rotes Kopfband x = 110..974, y = 48..136
-  bündig mit den Sektionen darunter; Sektionen `sidePanel` ohne Rahmen
+- **MASTER FX CHAIN** (Film: 920 × 682, Karteninhalte 864 px mit je 28 px
+  Seitenrand; V05 620 × 588, `menuSurface`, 1-px-Hairline 28 %):
+  Titel 16 SemiBold bei (28, 24), linksbündig mit den Karten; rotes Kopfband
+  y = 48..136, x = 28..892 bündig mit den Sektionen darunter; Sektionen `sidePanel` ohne Rahmen
   (ER/COMP 422 × 210, TAPE 864 × 256); alle Knobs 42 px; Chips/Segmente
   26 px (`AUTO GAIN`/`SYNC` 96 × 26, `IPS SPEED` 150 × 26); `CLOSE`
   110 × 26 rechts unten; Undo/Redo 26 × 26 mit Hover-Caption `UNDO`/`REDO`
@@ -527,6 +543,11 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   IR):** Label `IR:` und Dropdown-Wert in Knob-Label-Größe (14 px) aber
   SemiBold und Großbuchstaben, vertikal auf die Mitte der Knob-Reihe
   ausgerichtet; Dropdown mit Unterstrich und flankierenden Hover-Pfeilen.
+  **TAPE-Karte (Film):** wieder Normallänge x=28..892 (864 × 256, bündig mit
+  ER/COMP); Input und Output darin integriert (Input-Gruppe links x=44..396,
+  WOW mitte x=428..620, Flutter rechts). Flutter: Depth oben links, Output
+  rechts daneben; Flutter Rate mit Sync-Button darunter unter der Depth;
+  rechter Rand 16 px Innenabstand. Zwei Hairlines bei x=412 und x=644.
 - **GUI OPTIONS** (760 × 600 im Prototyp-Raster; Code: 660 virt. × 610/618
   + Credits, skaliert mit der Editorfläche): komplett `sidePanel`, ohne
   Rahmen. Titel 16 SemiBold bei (28, 24); Captions 14 Medium +
@@ -552,7 +573,7 @@ Reihenfolge (GPU `MonitorEffectGL`, CPU `FilmEffect` identisch):
    (Default 0,20×, fest eingebaut).
 2. **Grain:** statisches 256×256-Tile, Seed `0x4B4C414E`, Opacity 0,04.
    **Keine Grain-Animation** im Plugin.
-3. **Intro:** 150 ms Ease-out-cubic aus `#141517` einmalig pro
+3. **Intro:** 500 ms Ease-out-cubic aus `#141517` einmalig pro
    Plug-in-Instanz beim ersten Start des VSTs (nicht beim Schließen und
    Wiederöffnen des Editorfensters und nicht bei späteren Theme-Wechseln;
    Claim-Flag `filmIntroClaimed` im Processor). Auslöser ist
@@ -561,7 +582,7 @@ Reihenfolge (GPU `MonitorEffectGL`, CPU `FilmEffect` identisch):
    Snapshots pinnen den Fortschritt auf 1,0. Vor dem ersten präsentierten
    GL-Frame läuft der Fade auf dem CPU-Pfad bis max. 85 % vor; danach wird
    zeitbasiert mit gedeckelten Deltas (≤ 50 ms) weitergezählt statt per
-   präsentiertem Frame – der 150-ms-Fade bleibt so unabhängig von der
+   präsentiertem Frame – der 500-ms-Fade bleibt so unabhängig von der
    Bildwiederholrate und kann bei einem Message-Loop-Stall nicht
    übersprungen werden. Präsentiert der GL-Kontext nach 2 s keinen ersten
    Frame, übernimmt der CPU-Pfad nahtlos vom erreichten Fortschritt

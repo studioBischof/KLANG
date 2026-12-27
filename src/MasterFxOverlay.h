@@ -699,12 +699,13 @@ public:
         g.fillAll(polytheme::roles::scrim());
     }
 
-    // Film layout follows the Feel prototype overlay exactly: 1084 x 682
-    // sheet centred on the 1388 canvas, crimson hero top row, flat grey
-    // section cards, prototype control positions.
+    // Film layout follows the Feel prototype overlay: 920 x 682 sheet (the
+    // 864-wide content plus uniform 28 px side margins, title left-aligned
+    // and Close right-aligned with the cards), crimson hero top row, flat
+    // grey section cards, prototype control positions.
     void resizedFilm()
     {
-        constexpr int panelW = 1084;
+        constexpr int panelW = 920;
         constexpr int panelH = 682;
         const float scale = juce::jmin((float) getWidth() / 1388.0f,
                                        (float) getHeight() / 748.0f);
@@ -723,13 +724,20 @@ public:
             klangtheme::film::typography::trackingTitle));
         title.setBounds(28, 24, 420, 22);
 
+        // Film: Undo/Redo are keyboard-only (Ctrl+Z / Ctrl+Shift+Z); the
+        // overlay header shows no history buttons or captions.
+        undoButton.setVisible(false);
+        redoButton.setVisible(false);
+        undoCaption.setVisible(false);
+        redoCaption.setVisible(false);
+
         const int chipH = klangtheme::film::layout::buttonHeight;
 
         // Undo/Redo stay 26 x 26 in the overlay (film::layout::buttonHeight,
         // §12) and use the title-bar look via the LookAndFeel (filmHeaderButton
         // + filmArrow: hover wash box + filled triangle).
-        undoButton.setBounds(225, 71, chipH, chipH);
-        redoButton.setBounds(259, 71, chipH, chipH);
+        undoButton.setBounds(143, 71, chipH, chipH);
+        redoButton.setBounds(177, 71, chipH, chipH);
 
         // Captions mirror the title bar: 14 px Medium, width measured from
         // the text (+10 px reserve, at least the button width), centred under
@@ -754,20 +762,20 @@ public:
         placeHistoryCaption(redoCaption, redoButton, "REDO");
 
         if (ampVolume != nullptr)
-            ampVolume->setBounds(295, 59, 104, 68);
+            ampVolume->setBounds(213, 59, 104, 68);
 
-        chainMasterSwitch.setBounds(394, 70, 12, 28);
-        irToggle.setBounds(412, 70, 56, 28);
-        compToggle.setBounds(496, 70, 92, 28);
-        tapeToggle.setBounds(614, 70, 80, 28);
+        chainMasterSwitch.setBounds(312, 70, 12, 28);
+        irToggle.setBounds(330, 70, 56, 28);
+        compToggle.setBounds(414, 70, 92, 28);
+        tapeToggle.setBounds(532, 70, 80, 28);
         chainFrame.setVisible(false);
-        chainDim.setBounds(412, 70, 282, 28);
+        chainDim.setBounds(330, 70, 282, 28);
         erCompChevron.setVisible(false);
         compTapeChevron.setVisible(false);
 
         if (masterVolume != nullptr)
-            masterVolume->setBounds(683, 62, 120, 68);
-        meter.setBounds(786, 70, 14, 28);
+            masterVolume->setBounds(601, 59, 120, 68);
+        meter.setBounds(704, 70, 14, 28);
 
         frameEr.setVisible(false);
         frameComp.setVisible(false);
@@ -790,74 +798,79 @@ public:
             klangtheme::film::typography::labelScale, true,
             klangtheme::film::typography::trackingValue));
         irLabel.setJustificationType(juce::Justification::centredLeft);
-        irLabel.setBounds(126, irControlY, 36, irControlH);
-        irBox.setBounds(162, irControlY, 284, irControlH);
+        irLabel.setBounds(44, irControlY, 36, irControlH);
+        irBox.setBounds(80, irControlY, 284, irControlH);
         irPrevButton.setVisible(false);
         irNextButton.setVisible(false);
 
         if (irPreDelay != nullptr)
-            irPreDelay->setBounds(262, irKnobRowY, 100, irKnobRowH);
+            irPreDelay->setBounds(180, irKnobRowY, 100, irKnobRowH);
         if (irLowCut != nullptr)
-            irLowCut->setBounds(342, irKnobRowY, 100, irKnobRowH);
+            irLowCut->setBounds(260, irKnobRowY, 100, irKnobRowH);
         if (irMix != nullptr)
-            irMix->setBounds(422, irKnobRowY, 100, irKnobRowH);
+            irMix->setBounds(340, irKnobRowY, 100, irKnobRowH);
 
         if (compThrMid != nullptr)
-            compThrMid->setBounds(566, 186, 92, 72);
+            compThrMid->setBounds(484, 186, 92, 72);
         if (compRatioMid != nullptr)
-            compRatioMid->setBounds(658, 186, 92, 72);
+            compRatioMid->setBounds(576, 186, 92, 72);
         if (compMakeupMid != nullptr)
-            compMakeupMid->setBounds(750, 186, 92, 72);
+            compMakeupMid->setBounds(668, 186, 92, 72);
         if (compAttackMid != nullptr)
-            compAttackMid->setBounds(566, 264, 92, 72);
+            compAttackMid->setBounds(484, 264, 92, 72);
         if (compReleaseMid != nullptr)
-            compReleaseMid->setBounds(658, 264, 92, 72);
-        compAutoGainButton.setBounds(748, 269, 96, chipH);
+            compReleaseMid->setBounds(576, 264, 92, 72);
+        compAutoGainButton.setBounds(666, 269, 96, chipH);
 
+        // Tape card is back at the normal section width (110..974). Input and
+        // Output are integrated inside it; Flutter stacks Rate+Sync under
+        // Depth and places Output to the right of Depth.
         if (tapeInGain != nullptr)
-            tapeInGain->setBounds(14, 408, 88, 72);
+            tapeInGain->setBounds(44, 408, 88, 72);
         if (tapeSaturation != nullptr)
-            tapeSaturation->setBounds(122, 408, 88, 72);
+            tapeSaturation->setBounds(132, 408, 88, 72);
         if (tapeDrive != nullptr)
-            tapeDrive->setBounds(210, 408, 88, 72);
+            tapeDrive->setBounds(220, 408, 88, 72);
         if (tapeBias != nullptr)
-            tapeBias->setBounds(298, 408, 88, 72);
+            tapeBias->setBounds(308, 408, 88, 72);
         if (tapeOutGain != nullptr)
-            tapeOutGain->setBounds(982, 408, 88, 72);
-        tapeAutoGainButton.setBounds(206, 484, 96, chipH);
+            tapeOutGain->setBounds(772, 408, 104, 72);
+        tapeAutoGainButton.setBounds(216, 484, 96, chipH);
 
-        ipsOffButton.setBounds(179, 547, 50, chipH);
-        ipsFifteenButton.setBounds(229, 547, 50, chipH);
-        ipsThirtyButton.setBounds(279, 547, 50, chipH);
-        ipsCaption.setBounds(179, 580, 150, 18);
+        ipsOffButton.setBounds(189, 547, 50, chipH);
+        ipsFifteenButton.setBounds(239, 547, 50, chipH);
+        ipsThirtyButton.setBounds(289, 547, 50, chipH);
+        ipsCaption.setBounds(189, 580, 150, 18);
 
         wowCaption.setVisible(false);
         flutterCaption.setVisible(false);
 
         if (wowDepth != nullptr)
-            wowDepth->setBounds(440, 408, 96, 72);
+            wowDepth->setBounds(428, 408, 96, 72);
         if (wowRate != nullptr)
-            wowRate->setBounds(536, 408, 96, 72);
+            wowRate->setBounds(524, 408, 96, 72);
         if (wowDivision != nullptr)
-            wowDivision->setBounds(536, 408, 96, 72);
-        wowSyncToggle.setBounds(536, 484, 96, chipH);
+            wowDivision->setBounds(524, 408, 96, 72);
+        wowSyncToggle.setBounds(524, 484, 96, chipH);
         wowSyncToggle.toFront(false);
 
         if (wowVariance != nullptr)
-            wowVariance->setBounds(440, 536, 96, 72);
+            wowVariance->setBounds(428, 536, 96, 72);
         if (wowDrift != nullptr)
-            wowDrift->setBounds(536, 536, 96, 72);
+            wowDrift->setBounds(524, 536, 96, 72);
 
+        // Flutter: Depth top-left, Output to its right; Flutter Rate with the
+        // Sync button beneath the Depth.
         if (flutterDepth != nullptr)
-            flutterDepth->setBounds(712, 457, 104, 72);
+            flutterDepth->setBounds(660, 408, 104, 72);
         if (flutterRate != nullptr)
-            flutterRate->setBounds(824, 457, 104, 72);
+            flutterRate->setBounds(660, 484, 104, 72);
         if (flutterDivision != nullptr)
-            flutterDivision->setBounds(824, 457, 104, 72);
-        flutterSyncToggle.setBounds(828, 533, 96, chipH);
+            flutterDivision->setBounds(660, 484, 104, 72);
+        flutterSyncToggle.setBounds(664, 560, 96, chipH);
         flutterSyncToggle.toFront(false);
 
-        closeButton.setBounds(960, 638, 110, chipH);
+        closeButton.setBounds(782, 638, 110, chipH);
     }
 
     void resized() override
@@ -872,6 +885,8 @@ public:
         frameComp.setVisible(true);
         frameTape.setVisible(true);
         chainFrame.setVisible(true);
+        undoButton.setVisible(true);
+        redoButton.setVisible(true);
         undoCaption.setVisible(true);
         redoCaption.setVisible(true);
         wowCaption.setVisible(true);
@@ -1180,16 +1195,17 @@ private:
             const auto ink = klangtheme::film::whitePrimary();
 
             g.setColour(klangtheme::film::colour::heroPanel);
-            g.fillRect(110, 48, 864, 88);
+            g.fillRect(28, 48, 864, 88);
 
             g.setColour(klangtheme::film::colour::sidePanel);
-            g.fillRect(110, 148, 426, 210);   // EARLY REFLECTIONS IR
-            g.fillRect(548, 148, 426, 210);   // COMP
-            g.fillRect(110, 370, 864, 256);   // TAPE
-
+            g.fillRect(28, 148, 426, 210);   // EARLY REFLECTIONS IR
+            g.fillRect(466, 148, 426, 210);   // COMP
+            // TAPE is back at the normal section width (aligned with the
+            // upper cards); Input and Output are integrated inside.
+            g.fillRect(28, 370, 864, 256);   // TAPE
             g.setColour(ink.withAlpha(klangtheme::film::alpha::displayBorder));
-            g.fillRect(413.0f, 384.0f, 1.0f, 228.0f);
-            g.fillRect(670.0f, 384.0f, 1.0f, 228.0f);
+            g.fillRect(412.0f, 384.0f, 1.0f, 228.0f);
+            g.fillRect(644.0f, 384.0f, 1.0f, 228.0f);
 
             g.setFont(klangfont::filmLabelFont(
                 klangtheme::film::typography::panelTitleScale, true,
@@ -1200,11 +1216,11 @@ private:
                 g.drawText(text, x, y, w, 20,
                            juce::Justification::centredLeft, false);
             };
-            heading("EARLY REFLECTIONS IR", 126, 160, 390);
-            heading("COMP", 564, 160, 390);
-            heading("TAPE", 126, 382, 200);
-            heading("WOW", 440, 382, 160);
-            heading("FLUTTER", 708, 382, 180);
+            heading("EARLY REFLECTIONS IR", 44, 160, 390);
+            heading("COMP", 482, 160, 390);
+            heading("TAPE", 44, 382, 200);
+            heading("WOW", 428, 382, 160);
+            heading("FLUTTER", 660, 382, 180);
 
             const auto tri = [&g, ink](float cx, float cy)
             {
@@ -1219,8 +1235,8 @@ private:
                 g.setColour(ink.withAlpha(klangtheme::film::alpha::stageArrow));
                 g.fillPath(p);
             };
-            tri(481.0f, 84.0f);
-            tri(601.0f, 84.0f);
+            tri(399.0f, 84.0f);
+            tri(519.0f, 84.0f);
 
             return;
         }

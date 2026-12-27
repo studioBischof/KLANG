@@ -21,13 +21,7 @@ using namespace polytheme;
 template <typename ProcessorType>
 int scopeModeFor(ProcessorType& processor)
 {
-    const auto* lfo = processor.apvts.getRawParameterValue("scopeLfo");
-
-    if (lfo != nullptr && lfo->load() > 0.5f)
-        return 2;
-
-    const auto* post = processor.apvts.getRawParameterValue("scopePost");
-    return (post != nullptr && post->load() > 0.5f) ? 1 : 0;
+    return processor.getScopeMode();
 }
 
 template <typename ProcessorType>
@@ -354,14 +348,16 @@ public:
         auto& samples = scopeData;
 
         // Keep enough history for the trigger search, but not more than
-        // necessary so the display stays reasonably close to "live".
+        // necessary so the display stays reasonably close to "live". The
+        // search needs two extra periods before the displayed window; the old
+        // 8192-sample minimum delayed the visible trace by ~170 ms at 48 kHz.
         int readCount = 0;
 
         if (lfoMode)
             readCount = juce::jlimit(64, (int)samples.size(), window + 8);
         else
             readCount = juce::jlimit(
-                8192, (int)samples.size(),
+                64, (int)samples.size(),
                 window + (int)(period * 2.0) + 8);
 
         const int count = processor.readScopeSamples(samples.data(), readCount);
@@ -425,17 +421,25 @@ public:
             // the old low threshold.
             auto findTrigger = [&](float threshold)
             {
+                // Use the newest matching trigger in the search history so
+                // the drawn window ends at the live audio instead of replaying
+                // a ~170 ms old buffer region.
                 bool armed = false;
+                int found = -1;
+                const int limit = count - window;
 
-                for (int i = 1; i < count - window; ++i)
+                for (int i = 1; i < limit; ++i)
                 {
                     if (samples[(size_t)i] < -threshold)
                         armed = true;
                     else if (armed && samples[(size_t)i] > threshold)
-                        return i;
+                    {
+                        found = i;
+                        armed = false;
+                    }
                 }
 
-                return -1;
+                return found;
             };
 
             const float usablePeak = juce::jmin(posPeak, negPeak);
@@ -462,19 +466,19 @@ public:
         const float xStep =
             plot.getWidth() / (float)juce::jmax(1, sampleSpan);
 
-        // LFO traces can span up to 32,000 samples while the plot is only a
-        // few hundred pixels wide. Plotting one vertex per sample at up to
-        // 120 fps saturates the message thread and starves the audio engine.
-        // Decimate to at most ~2 points per pixel; this keeps the visible
-        // waveform and trigger shape while making paint cost independent of
-        // the LFO period.
+        // Audio and LFO traces can both span thousands of samples while the
+        // plot is only a few hundred pixels wide. Plotting one vertex per
+        // sample at up to 60 fps needlessly bloats the path (and at 120 fps in
+        // some hosts starves the message thread). Decimate to at most ~2
+        // points per pixel; the visible waveform and trigger shape stay
+        // intact while paint cost becomes independent of the period.
         const int maxPoints =
-            lfoMode ? juce::jmax(64, (int)std::ceil(plot.getWidth()) * 2)
-                    : juce::jmax(1, available);
+            juce::jmax(64, (int)std::ceil(plot.getWidth()) * 2);
         const int step =
             juce::jmax(1, (available + maxPoints - 1) / maxPoints);
 
-        juce::Path path;
+        auto& path = scopePath;
+        path.clear();
         path.preallocateSpace((maxPoints + 2) * 3);
 
         int lastDrawn = -1;
@@ -868,6 +872,9 @@ private:
 
     void handleVBlank(double timestampSec)
     {
+        if (! isShowing() || ! isVisible())
+            return;
+
         // Vblank has taken over; stop the 60 Hz fallback wakes.
         startWatchdogClock();
 
@@ -894,6 +901,9 @@ private:
 
     void timerCallback() override
     {
+        if (! isShowing() || ! isVisible())
+            return;
+
         const double now = juce::Time::getMillisecondCounterHiRes();
 
         if (vblankSeen
@@ -937,6 +947,7 @@ private:
     float introGlyphPlotHeight = -1.0f;
     int lastPathSwitchMode = -1;
     std::array<float, 32768> scopeData{};
+    juce::Path scopePath;
 };
 
 } // namespace polyui

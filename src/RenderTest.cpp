@@ -396,6 +396,77 @@ int runKlangRender(int argc, char** argv)
     if (argc > 1 && juce::String(argv[1]) == "--unit-tests")
         return runKlangUnitTests();
 
+    if (argc > 1 && juce::String(argv[1]) == "--preset-budget-probe")
+    {
+        const bool wasActive = klangfont::filmFontActive();
+        klangfont::filmFontActive() = true;
+        const auto font = klangfont::filmLabelFont(
+            klangtheme::film::typography::presetScale, true, 0.02f);
+        const juce::StringArray samples {
+            "2 MASTERFX LAB ST...",
+            "2 MASTERFX LAB STE...",
+            "2 MASTERFX LAB STER...",
+            "2 MASTERFX LAB STERE...",
+            "2 MASTERFX LAB STEREO",
+            "2 MASTERFX LAB STEREO ...",
+            "2 MASTERFX LAB STEREO CO"
+        };
+        for (const auto& s : samples)
+            std::cout << s.length() << " [" << s << "] "
+                      << juce::GlyphArrangement::getStringWidth(font, s)
+                      << "\n";
+        klangfont::filmFontActive() = wasActive;
+        return 0;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--film-mod-probe")
+    {
+        const bool wasActive = klangfont::filmFontActive();
+        klangfont::filmFontActive() = true;
+        auto processor = std::make_unique<MacroSixAudioProcessor>();
+        const auto font = klangfont::filmLabelFont(
+            klangtheme::film::typography::minTextScale, false,
+            klangtheme::film::typography::trackingValue);
+        // Film layoutModMatrixSection (228 px content column, 14 px text,
+        // tracking 0.02):
+        //   source text box = 89 - (12 + 16) - 12 = 49 px
+        //   destination text box = 87 - 12 - 12 = 63 px
+        auto dump = [&](const char* paramId, float budget)
+        {
+            auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+                processor->apvts.getParameter(paramId));
+            std::cout << "== " << paramId << " budget=" << budget << " px ==\n";
+            if (choice == nullptr)
+                return;
+
+            struct Row { juce::String leaf; float width; };
+            std::vector<Row> rows;
+            for (const auto& full : choice->getAllValueStrings())
+            {
+                const auto leaf =
+                    full.contains("/")
+                        ? full.fromFirstOccurrenceOf("/", false, false)
+                        : full;
+                auto display = modSlotDisplayName(full);
+                display = display.toUpperCase();
+                const float w = (float) juce::GlyphArrangement::getStringWidth(
+                    font, display);
+                rows.push_back({ display, w });
+            }
+            std::sort(rows.begin(), rows.end(),
+                      [](const Row& a, const Row& b)
+                      { return a.width > b.width; });
+            for (const auto& r : rows)
+                std::cout << (r.width > budget ? "OVER " : "fit  ")
+                          << juce::String(r.width, 1) << " px  ["
+                          << r.leaf << "]\n";
+        };
+        dump("mod1Source", 49.0f);
+        dump("mod1Dest", 63.0f);
+        klangfont::filmFontActive() = wasActive;
+        return 0;
+    }
+
     constexpr double sampleRate = 48000.0;
     constexpr int blockSize = 512;
 
@@ -552,8 +623,23 @@ int runKlangRender(int argc, char** argv)
         setStyle("textSaturation", 9);
         setStyle("backdropSaturation", 10);
         processor->apvts.state.setProperty("settingsOpen", showSettings, nullptr);
+        // Optional verification overrides: argv[13] = SEQ panel (0/1),
+        // argv[14] = Value Labels mode (0 hidden / 1 drag).
+        if (argc > 13)
+            processor->apvts.state.setProperty(
+                "seqPanel", parseIntArg(argv[13]), nullptr);
+        if (argc > 14)
+        {
+            processor->apvts.state.setProperty(
+                "numbersMode", parseIntArg(argv[14]), nullptr);
+        }
 
         auto editor = std::make_unique<MacroSixEditor>(*processor);
+
+        // loadGuiState() inside the editor may restore the saved numbers
+        // mode; force the requested verification override afterwards.
+        if (argc > 14)
+            editor->setNumbersModeForSnapshot(parseIntArg(argv[14]));
         // The editor loads the global gui-state (which can contain another
         // saved theme); force the requested slot for this snapshot.
         editor->setThemeForSnapshot(theme);

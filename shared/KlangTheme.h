@@ -318,6 +318,22 @@ inline int hitDirection (float textX, float textEnd, float x)
         return 1;
     return 0;
 }
+
+// Same as hitDirection, but the left arrow can sit further left than the
+// usual text gap (e.g. beyond a neighbouring slot on/off bar).
+inline int hitDirectionWithLeftArrow (float textX, float textEnd, float x,
+                                      float leftArrowShift)
+{
+    const float leftArrowX = textX - textGap - leftArrowShift;
+
+    if (x >= leftArrowX - textGap && x < leftArrowX + textGap)
+        return -1;
+
+    if (x > textEnd && x <= textEnd + hitReach)
+        return 1;
+
+    return 0;
+}
 } // namespace arrow
 
 // Film alpha roles for white-ink controls (divide by 255 in the colour
@@ -372,6 +388,11 @@ namespace listLayout
 {
 inline constexpr int titleTextInset  = 16; // section-title / title-value fields
 inline constexpr int presetTextInset = 18; // titlebar preset field
+// Maximum characters shown in the Film title-bar preset field (computed for
+// the 217 px box next to the preset prev/next buttons: with the freed arrow
+// reserve the text budget is 195 px; 21 chars fit fully (194.3 px), from the
+// 22nd character the title is curtailed with "...").
+inline constexpr int presetTitleMaxChars = 21;
 inline constexpr int rowIndent       = 10; // first text column inside a list
 inline constexpr int nestedIndent    = 14; // extra indent per folder depth
 inline constexpr int markerWidth     = 3;  // selection marker bar
@@ -399,7 +420,9 @@ inline juce::GlyphArrangement layoutValueText (const juce::Font& font,
                                                const juce::String& text,
                                                juce::Rectangle<float> bounds,
                                                float leftInset,
-                                               bool rightAlign = false)
+                                               bool rightAlign = false,
+                                               float minimumHorizontalScale
+                                                   = valueTextMinScale)
 {
     juce::GlyphArrangement glyphs;
     glyphs.addFittedText (
@@ -411,7 +434,7 @@ inline juce::GlyphArrangement layoutValueText (const juce::Font& font,
         bounds.getHeight(),
         rightAlign ? juce::Justification::centredRight
                    : juce::Justification::centredLeft,
-        1, valueTextMinScale);
+        1, minimumHorizontalScale);
     return glyphs;
 }
 } // namespace dropdown
@@ -422,7 +445,7 @@ inline constexpr float listTitleScale       = 18.0f;
 inline constexpr float listDescriptionScale = 17.0f;
 inline constexpr float presetListTitleScale = 16.0f;
 inline constexpr float presetListDescriptionScale = 15.0f;
-inline constexpr float headerTitleScale = 22.0f;
+inline constexpr float headerTitleScale = 26.0f;
 inline constexpr float presetScale = 20.0f;
 inline constexpr float valueScale = 15.5f;
 inline constexpr float valueCentreScale = 16.0f;

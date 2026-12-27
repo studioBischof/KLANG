@@ -166,7 +166,7 @@ public:
 
         if (hasBloom)
         {
-            bloom.assign((size_t) sw * (size_t) sh * 3u, 0.0f);
+            bloom.resize((size_t) sw * (size_t) sh * 3u);
             constexpr float threshold = 0.55f;
 
             for (int sy = 0; sy < sh; ++sy)
@@ -451,15 +451,16 @@ public:
 private:
     static constexpr int grainTileSize = 256;
 
-    static void boxBlur(const std::vector<float>& in,
-                        std::vector<float>& out, int w, int h, int radius,
-                        bool horizontal)
+    void boxBlur(const std::vector<float>& in,
+                 std::vector<float>& out, int w, int h, int radius,
+                 bool horizontal)
     {
-        out.assign(in.size(), 0.0f);
+        out.resize(in.size());
 
         if (horizontal)
         {
-            std::vector<float> prefix((size_t) w + 1u);
+            auto& prefix = blurPrefix;
+            prefix.resize((size_t) w + 1u);
 
             for (int y = 0; y < h; ++y)
             {
@@ -488,7 +489,8 @@ private:
         }
         else
         {
-            std::vector<float> prefix((size_t) h + 1u);
+            auto& prefix = blurPrefix;
+            prefix.resize((size_t) h + 1u);
 
             for (int x = 0; x < w; ++x)
             {
@@ -520,6 +522,7 @@ private:
     std::vector<float> noise;
     std::vector<float> bloomBuffer;
     std::vector<float> bloomScratch;
+    std::vector<float> blurPrefix;
     juce::Image resultImage;
     bool hasNoise = false;
     bool enabled = false;

@@ -91,7 +91,7 @@ Gegenprüfung aller Anfragen dieser Session gegen den Code-Stand. Status-Legende
 | 500 ms + CPU-Vorlauf | Fade sichtbar, Flackern im Ablauf |
 | Guard gegen Doppelstart, Start erst bei Paint/Show, Vorlauf-Cap | im Video danach: Flash→Dip→Fade (Video war Vor-Guard-Stand) |
 | DeepSeek-Folgeanalyse: Pass-through-Bug (leeres FBO → schwarzes Grain-Fenster) + Baseline-Klemmung beim Hand-over | ✅ gefixt (Bild durchreichen statt leer returnen; Fortschritt über Handover-Offset stetig fortsetzen) – im deployed Build enthalten |
-| Optimierung 26.12.2026: Fade nach GL-Hand-over zeitbasiert (dt ≤ 50 ms) statt Frame-Count; Warm-up-Pre-Run auf 85 % gedeckelt; 2-s-Fallback auch bei „Kontext ready, aber kein präsentierter Frame“; CPU-Fallback ohne Rücksprung; Timer-Kadenz berücksichtigt Halo-Fade | ✅ umgesetzt (refreshunabhängig: 144 Hz/30 Hz verändern die 150 ms nicht mehr; kein 60-Hz-Spin bei fehlendem GL-Frame) |
+| Optimierung 26.12.2026: Fade nach GL-Hand-over zeitbasiert (dt ≤ 50 ms) statt Frame-Count; Warm-up-Pre-Run auf 85 % gedeckelt; 2-s-Fallback auch bei „Kontext ready, aber kein präsentierter Frame“; CPU-Fallback ohne Rücksprung; Timer-Kadenz berücksichtigt Halo-Fade | ✅ umgesetzt (refreshunabhängig: 144 Hz/30 Hz verändern die 500 ms nicht mehr; kein 60-Hz-Spin bei fehlendem GL-Frame) |
 | Verbleibend | reine GL-Warm-up-Zeit (~0,3–0,5 s bis zum ersten Frame) ist hostbedingt; Fade startet jetzt am ersten präsentierten Frame bzw. läuft im CPU-Pre-Run sichtbar. **Status 26.12.2026 (Abend): vom Nutzer als aktuell stabil gemeldet.** |
 
 ## ❌ Noch nicht umgesetzt
@@ -147,7 +147,7 @@ Gegenprüfung aller Anfragen dieser Session gegen den Code-Stand. Status-Legende
   Variante (hohle Versionskontur `v1.6.13` klappt vertikal aus der Mittellinie
   auf, Breite konstant, Hold, faltet zurück; einmalig pro VST-Instanz per
   `scopeIntroClaimed`) bleibt hinter dem Schalter erhalten. Der Film-Fade-In
-  (150 ms) läuft weiterhin nur einmal pro VST-Instanz (`filmIntroClaimed`),
+  (500 ms) läuft weiterhin nur einmal pro VST-Instanz (`filmIntroClaimed`),
   nicht bei jedem erneuten Öffnen des Editorfensters.
 - **Noise-Reihe (Film OSC):** Rechter halbbreiter Slider heißt `NOISE LP`
   (statt `NOISE FILTER`).
@@ -192,7 +192,7 @@ Gegenprüfung aller Anfragen dieser Session gegen den Code-Stand. Status-Legende
   `klangRotaryAnchorValue` in `KlangLookAndFeel::drawRotarySlider`, Parameter
   und Doppelklick-Default bleiben unverändert.
 - **Center-Readout neutral:** `VOICES`/`UNISON` blenden bei `1` den Wert aus, `COARSE`/`FINE`/`BEND` bei `0`; Marker bleibt gedimmt. Markierung der Center-Readout-Knobs 0,72–0,92 R (kürzer), Fontverhalten unverändert (3-stellig 12,5 px).
-- **Filter/Env-Dropdowns einzeilig:** `COMP` links, Wert rechtsbündig bündig an der Content-/Graphkante auf 28-px-Zeile (Label gemessen, 34 px unter Knobs, 16 px Fußabstand); für die Hover-Pfeile reserviert der Section-Builder rechts denselben 12-px-`valueArrowRoom` wie links, sodass der Text trotzdem exakt an der Kante endet. Ladder-Texte auf `TYPE 1 COMP. (CPU)` / `TYPE 2 COMP.` / `TYPE 3 COMP.` / `TYPE 1 (CPU)` / `TYPE 2` / `TYPE 3`, Cascade-LP `DRIVEN COMP.`; Env Mode ohne Kürzung.
+- **Filter/Env-Dropdowns einzeilig:** `COMP` links, Wert rechtsbündig bündig an der Content-/Graphkante auf 28-px-Zeile (Label gemessen, 34 px unter Knobs, 16 px Fußabstand); für die Hover-Pfeile reserviert der Section-Builder rechts denselben 12-px-`valueArrowRoom` wie links, sodass der Text trotzdem exakt an der Kante endet. Ladder-Texte auf `TYPE 1 COMP. (CPU+)` / `TYPE 2 COMP.` / `TYPE 3 COMP.` / `TYPE 1 (CPU+)` / `TYPE 2` / `TYPE 3`, Cascade-LP `DRIVEN COMP.`; Env Mode ohne Kürzung.
 - **VOICES / AMP Prototyp-Layout:** VOICES folgt der Prototyp-Anordnung (4 Knobs 42 px ab y+50, PAN/SPREAD-Zweizeilen-Caption; beim Regeln ersetzt der Wert die Caption unter dem Regler statt einer Center-Anzeige, VOICE PHASE / STEAL MODE / PORTAMENTO / HOLD als Label-links + rechtsbündige Segmente 26 px, VOICE PHASE FREE|RETRIG 125 px, STEAL MODE CURRENT|RETRIG 137 px mit proportionalen Zellbreiten und RETRIG-Kürzel (RETRIG-Zellen 16 px Textluft), Glide-Toggle OFF|PORTAMENTO|ALWAYS mit 16 px Innenluft für OFF/ALWAYS, GLIDE TIME als horizontale Slider-Zeile, Hairlines bei y+268/y+389; alte Glide-Buttons im Film versteckt). AMP: 36-px-Kleinregler gestapelt links, 48-px-Volume rechts (80×84 px Zelle), gemäß Prototyp-Koordinaten; V05 unverändert. Sättigungsring der Amp-Volume endet am Maximal-Zeigerwinkel (1,0); Film-Ring 3,2 px stark, 8,5 px außerhalb des Wertbogens.
 - **Titelleiste/Master-FX inaktive Pfeile:** Auch deaktivierte Arrow-Buttons (`REDO` ohne Historie) zeigen im Hover die 8-%-Wash-Fläche; Pfeil bleibt gedimmt.
 - **OSC-Modelltext:** `preventWidowLine` verhindert Einzelwort-Waisen in Zeile 2 (z. B. Classic VA endet mit „hard sync“).
@@ -201,18 +201,52 @@ Gegenprüfung aller Anfragen dieser Session gegen den Code-Stand. Status-Legende
 - **Cursor für Slider/Regler:** Horizontale Slider, Rotary und vertikale Fader zeigen wieder den Standard-Mauspfeil (`NormalCursor`); die eigenen Richtungspfeil-Cursor sind entfernt. Zeigefinger bleibt nur auf klickbaren Hover-Flächen/Buttons/Dropdowns. `UiInteraction.h` enthält keine eigenen Cursor-Bitmaps mehr; Audit-Tokens auf `arrow`/`hand` reduziert. Designregel in `docs/design-system.md` §9 und `docs/film-design-system.md` §8.
 - **Titelleiste:** Undo/Redo-Block links am Spaltenrand von Spalte 2; `UNDO`/`REDO`-Captions bei Hover mittig unter dem Button in gemessener Breite (lesbar statt abgeschnitten). Preset-Budget auf **24 Zeichen** erhöht. ER-Mix-Wert erscheint beim Regeln mittig unter dem Knopf (`erMixValueLabel`, Chakra 15,5 px).
 - **ADSR-Grafik-Hover:** hoverbare A/D/R-Segmente werden im Film als durchgehende Linie hervorgehoben, die beim Hover-Eintritt maximal breit startet und dann in Dicke/Helligkeit/Glow pulsiert (2,8–4,4 px, 1,1 s); andere Themes rot gestrichelt 1,8 px. Snapshot-Prüfung: `KLANGRender --snapshot-film-hover out.png [segment] [pulse]`.
+- **Titelleiste (Film, aktueller Stand):** Master-FX-Chain wieder mit
+  Originalbreite **284 px** (8-px-Abstände), zentriert zwischen SAVE AS und
+  Master-Volume. **Undo/Redo** sind als Buttons entfernt und nur noch über
+  Tastatur erreichbar: **Ctrl+Z** / **Ctrl+Shift+Z** (`MacroSixEditor::
+  keyPressed` → `requestHistoryStep`). Die beiden Buttonplätze links in Spalte 2
+  (`columnX(1)` = 294) sind jetzt zwei **gerahmte Preset-Prev/Next-Buttons**
+  (28 × 28, 2 px Abstand, Dreieck-Ink statt `UNDO`/`REDO`-Label). Direkt rechts
+  daneben beginnt der Preset-Titel (10 px Abstand zur Box). Das Preset-Feld
+  zeichnet **keine eigenen Hover-Pfeile** mehr (`filmPresetNoArrows`); die
+  Navigation läuft ausschließlich über die beiden Buttons.
+- **VOICES / UNISON:** Das Label bleibt immer `UNISON` (kein angehängter
+  Wert wie `1x2=2`); den Wert zeigt der Regler selbst.
+- **Mod-Matrix (Film):** Der Linkspfeil der Quelle steht jetzt links hinter dem
+  On/Off-Balken des Slots (eigener `filmLeftArrowShift` = 16 px, Kombo nach
+  links erweitert, Text bleibt auf der Quellspalte; Trefferzone folgt dem
+  Pfeil). Tooltips/Hover-Erklärungen in der Mod-Matrix (Quelle, Ziel, Amount,
+  Slot-Schalter, Add) sind entfernt.
+- **Preset-Kontextmenü (Rechtsklick):** Unter `Rename` öffnet `Move to
+  Folder...` eine Ordner-Übersichtsliste (einschließlich Root = `Presets
+  (root)`, Tutorial-Ordner ausgenommen); der aktuelle Ordner ist markiert und
+  deaktiviert. Zielordner werden bei Bedarf angelegt, Namenskonflikte fragen
+  vor dem Überschreiben, die Auswahl wird nach dem Verschieben (auch als
+  aktueller Preset-Pfad im State) beibehalten. Das Kontextmenü nutzt 18-px-
+  Text (wie die offene Dropdown-Liste, eigene LookAndFeel-Instanz mit
+  `setPopupMenuTextHeight`).
+- **Titelleiste (Film):** Undo/Redo 24 px weiter links (Abstand zum Untertitel
+  statt an der Spaltenkante), Preset-Titel 56 px nach dem Redo-Button (18 px
+  weiter rechts); die FX-Gruppe bleibt zentriert zwischen Save As und
+  Master-Volume.
+- **Ladder-Texte:** `TYPE 1 COMP. (CPU+)` und `TYPE 1 (CPU+)` statt `(CPU)`
+  (Choice-Labels in `PluginProcessor.cpp`).
 - **Settings-Overlay / Master-FX-Overlay:** Im Film-Theme randlos – die
   dünne 1-px-Kontur um das Panel entfällt, da der Hintergrund bereits
   abgedimmt ist. Im Master-FX-Overlay sind alle Kartenabstände auf **12 px**
   vereinheitlicht (roter Header → ER/COMP, ER ↔ COMP, ER/COMP → TAPE; ER und
   COMP je 426 px breit), Steuerungen und Trennlinien entsprechend mitgeführt.
+- **Latch-Button:** Im Film-Theme pulsiert der aktive Latch-Button dezent
+  (weißer Aufhell-Wash 5–16 %, 1,4 s Periode, 30 Hz nur solange aktiv), ohne
+  Geometrie oder Textstärke zu ändern.
 - **Settings-Overlay:** Close-Button in die rechte untere Ecke des Panel-Inhalts (24-virt.-Rand) verschoben.
 - **Button-Höhen-Token:** `film::layout::buttonHeight = 26` zentral für Sektions-Toggles, Master-FX-Chips/Close/Undo-Redo und Settings-Buttons (Settings: 24 virt. px ≈ 26 px im Referenzfenster); damit sind Theme, Value Labels, Animations, IPS Speed, Auto Gain und Sync auf derselben Höhe (26 px bei 1388 × 748). Auto Gain/Sync nutzen dasselbe Token wie IPS Speed.
 - **Intro-Optimierung:** Fade nach GL-Hand-over zeitbasiert statt Frame-Count (refreshunabhängig, Stall-sicher durch dt-Cap), Warm-up-Pre-Run auf 85 % gedeckelt, 2-s-Fallback auch bei fehlendem präsentiertem GL-Frame, CPU-Fallback setzt am erreichten Fortschritt fort, Timer bleibt bei aktivem Dropdown-Halo auf 60 Hz.
 
 ## Update 27.12.2026 – konsolidierter Stand
 
-- **Eingangsanimationen:** Der Film-Fade-In (150 ms) und die Scope-Intro
+- **Eingangsanimationen:** Der Film-Fade-In (500 ms) und die Scope-Intro
   (`scopeIntroClaimed`) laufen nur noch einmal pro VST-Instanz, nicht beim
   erneuten Öffnen des Editorfensters. Die Scope-Versionsanimation ist vorerst
   deaktiviert (`scopeVersionIntroEnabled = false`); die letzte Variante
@@ -246,6 +280,29 @@ Gegenprüfung aller Anfragen dieser Session gegen den Code-Stand. Status-Legende
 - **Weitere Details:** Undo/Redo deaktiviert mit Hover-Wash; Master-Volume
   bündig an Spalte 5; `NOISE LP`; Settings-Link 2 px unter Version; Filter-
   Response-Linien bis zum Rand.
+
+## Feinschliff 27.12.2026 (Abend)
+
+- **ADSR-Live-Punkte:** Voice-Slots werden einzeln verfolgt (`EnvelopeDisplay::readSlots`); nach abgeschlossenem Release wandert der Punkt entlang der Release-Tangente weiter aus dem Graphen (Fade, 60 Hz) statt am Endpunkt zu verschwinden.
+- **Value Labels = Hidden:** Alle Werte verschwinden wirklich, auch Center-Readouts (VOICES/UNISON/COARSE/FINE/BEND), ADSR-/Envelope-Werte (`forceDragValue`), Mod-Amount, Sequencer- und Header-Werte (ER/Master). Nur Shift+Drag oder Rechtsklick-Drag zeigen Werte.
+- **Center-Readout-Marker:** gleicher Außenabstand zum Ring wie normale Film-Knobs (`markerOuter = 0.84R - 1`), Innenende für Center-Knobs 2 px weiter innen (`0.72R - 3`).
+- **Center-Readout-Zahlen vertikal:** Im Film-Theme Label-Offset 0 statt −1 (V05 bleibt bei −1): die Ziffernmitte liegt damit (2-stellig 16 px und 3-stellig 12,5 px identisch) bei y=464,5 vs. Kreiszentrum y=465 – innerhalb 0,5 px mittig, unabhängig vom Wert.
+- **Logo:** Film-Wortmarke `KLANG` auf **26 px** vergrößert (Wellen skalieren mit), Titelband y=9..40; Untertitel auf y=37 hochgezogen, sodass er näher unter dem größeren Logo sitzt.
+- **Titelleiste:** Preset-Prev/Next-Buttons und Preset-Text enger (7 px sichtbarer Abstand; Box rückt dafür um den 18-px-Text-Inset nach links). Master-FX-Chain 284 px (8-px-Abstände); die linke Kante des `ER`-Buttons ist bündig mit Spalte 4 (`columnX(3)` = 834). Die linke Kante des `SAVE`-Buttons liegt bündig mit Spalte 3 (`columnX(2)` = 564); Testweise ist der **Text** `SAVE` so weit nach links geschoben, dass sein „S“ exakt bei x=564 beginnt (Button-Box um das innere Zentrier-Padding nach links versetzt, SAVE AS folgt mit 6 px). Die 217-px-Presetbox endet unverändert 6 px vor Spalte 3; die daraus folgende 217-px-Presetbox hat nach Wegfall der Hover-Pfeile ein Textbudget von 195 px (nur 4 px rechter Rand): **21 Zeichen** passen vollständig (`2 MASTERFX LAB STEREO` = 194,3 px), ab dem 22. Zeichen wird mit `...` gekürzt (`film::listLayout::presetTitleMaxChars = 21`); die Pixel-Kürzung nutzt den Platz bis 19 Zeichen + `...` aus. Der `FX:`-Hoverbereich endet rechts bündig an der rechten Kante von Spalte 3 (`columnX(2) + colWidth` = 824), der Text bleibt unverändert breit.
+- **Tooltips bei gekürzten Presets ohne Beschreibung:** `ExplanationTip::paint` zeichnet jetzt auch reine Titel-Tips (`title` gesetzt, `text` leer). Damit erscheinen Vollname-Tooltips für gekürzte Presets ohne XML-Beschreibung sowohl am Header-Titel als auch als Karte in der offenen Liste (z. B. „Plaits FM Controls Reso“).
+- **Master-FX-Overlay (Film, Tape):** TAPE-Karte auf Normallänge (x=28..892, 864 × 256) und links/rechts bündig mit ER/COMP/Hero; `TAPE`-Titel bei x=44. Input integriert in der linken Sektion (Input/Saturation/Drive/Bias x=44/132/220/308, je 88 px; Auto Gain darunter bei x=216, IPS Speed ab x=189); Trennlinien bei x=412/644. WOW bei x=428/524 (Sync y=484, Variance/Drift y=536). FLUTTER: Depth bei (660,408), Output rechts daneben bei (772,408), Flutter Rate (und Division) darunter bei (660,484), Sync-Button darunter bei (664,560); rechte Kante mit 16 px Karten-Innenabstand (Zellen enden x=876) bündig zum Master-Rand.
+- **ADSR-Auslaufpunkte:** Sobald die Release-Phase den Endpunkt erreicht (auch beim Eintritt in die analoge Residual-Release-Stufe, die Surge mit Phase ~1 hält, `>= 3.99`), wird der Live-Punkt ausgeblendet und als Tail am Endpunkt (4.0) gestartet; dieser wandert mit 3,2/s bis 0,62 Extra-Einheiten weiter, bleibt auf die Graph-Bounds geclippt (kein `setPaintingIsUnclipped`) und wird im unsichtbaren Außenbereich entfernt. Kein Punkt bleibt in der rechten unteren Ecke liegen.
+- **Master-FX-Overlay (Film):** Die Undo/Redo-Pfeile samt Captions im roten Kopfband sind entfernt (Undo/Redo nur noch per Ctrl+Z / Ctrl+Shift+Z); V05 behält sie.
+- **Sequencer (Film):** mehr Luft unter dem Titel (Fader-Top y+40), vertikale Fader 190 px lang, Lauflichter tiefer, Sync + RANGE/RATE tiefer; Sync-Textmitte auf Höhe der Reglermitte (`seqKnobY + 12`).
+- **PAN/SPREAD-Caption:** Beim Wechsel von der zweizeiligen Caption auf den einzeiligen Wert (und zurück) wird zusätzlich der Elternbereich in Label-Größe neu gezeichnet; die untere `SPREAD`-Zeile bleibt nicht mehr als Rest stehen.
+- **Mod-Matrix-Slots (keine Stauchung):** Film-Textbudget im geschlossenen Slot bei 14 px/0,02 Tracking: **49 px Quelle / 63 px Ziel** (ca. 7 bzw. 9 Zeichen). `filmValueNoCondense` setzt `minimumHorizontalScale = 1.0`; alle Quell-/Zielnamen werden per `modSlotDisplayName` abgekürzt, sodass jeder Slot-Titel voll passt. Parameter-Choices behalten die Vollnamen; das Mod-Matrix-Menü zeigt dieselben Kürzel wie der Slot (keine zweite Benennung) und die Tooltip-Karte nennt über `BrowserEntry::fullName` den ausführlichen Namen. Kürzel: `Env Filter`→`Env Flt`, `Filter Strength`→`Flt Str`, `Amp Strength`→`Amp Str`, `Aux Strength`→`Aux Str`, LFO-Fade-Paare `LFO1/2/3Fade`→`LFO1/2/3 FIn` und `LFO1/2/3FadeOut`→`LFO1/2/3 FOut`; Plaits-spezifisch mit `P_`: `Level Accent`→`P_Level`, `Plaits Decay`→`P_Decay`, `LPG Colour`→`P_LPG`, `Harmonics`→`P_Harm`, `Morph`→`P_Morph`, `FM Att`→`P_FM`, `Timbre Att`→`P_Timbre`, `Morph Att`→`P_MorphA`, `Aux OSC`→`P_Aux`; Braids-spezifisch mit `B_`: `Coarse`→`B_Coarse`, `Color`→`B_Color`; außerdem `Noise Filter`→`Noise Flt`, `Bend Range`→`Bend Rng`, `Pan Spread`→`Pan Sprd`, `Wow Depth`→`Wow Dep`, `Filter Trig`→`Flt Trig`, `Resonance`→`Reson`, `Flut Depth`→`Flut Dep`. Regression: `--unit-tests` (`testModMatrixSlotLabels`) und `KLANGRender --film-mod-probe`.
+- **Tooltips in offenen Film-Listen:** Die Titel-Karte entsteht für alle Film-Listen (nicht nur die zweizeilige Preset-Liste) und prüft die tatsächlich verwendete Zeilenschrift (Regular/SemiBold je nach Beschreibung/Auswahl). Zusätzlich liefert `BrowserEntry::fullName` für abgekürzte Mod-Matrix-Einträge den ungekürzten Namen als Tooltip-Karte; abgeschnittene Listentitel (auch Mod-Matrix) zeigen weiter den vollen Namen als Karte.
+- **Mod-Matrix-Menü = Slot-Namen:** Das Mod-Matrix-Menü (`buildModMenuTree`) verwendet dieselben Kürzel wie die geschlossenen Slots; keine zweite Benennung mehr. Abgekürzte Einträge tragen den vollen Namen in `BrowserEntry::fullName` für die Tooltip-Karte.
+- **Master-FX-Overlay (Film):** `MASTER VOLUME`-Label/Knob-Zelle auf dieselbe Oberkante wie `AMP VOLUME` gezogen (`y = 59` statt `62`), damit beide Header-Label auf gleicher Höhe sitzen.
+- **Master-FX-Overlay (Film, Rahmen):** Panel auf **920 × 682** verkleinert (vorher 1084); die 864-px-Karteninhalte behalten ihre Screen-Position, bekommen aber einheitlich **28 px** Seitenrand. Titel `MASTER FX CHAIN` bei x = 28 linksbündig mit den Karten, Close-Button (110 px) rechtsbündig bis x = 892 (`x = 782`) mit demselben 28-px-Abstand zur Panelkante.
+- **FILTER MODS Toggle (Film):** `POLY | PARAPHONIC` wird exakt 50/50 geteilt (Eigenschaft `filmSplitEven` am Filter-Mode-Toggle, Mittellinie in der Mitte); die VOICES-Toggles mit `filmEqualSecondCell` behalten ihre feste rechteste Zellbreite.
+- **Scope-Latenz & Paint-Optimierung:** Die Audio-Trigger-Suche nimmt jetzt den **neuesten** passenden Nulldurchgang (statt des ältesten im 8192-Sample-Verlauf) und liest im Audio-Modus nur noch `window + 2*Periode + 8` Samples (kein 8192-Sample-Minimum mehr). Damit zeigt der Scope eine Änderung statt ~170 ms später in wenigen Perioden (~20–35 ms inkl. Frame/Block). Audio- und LFO-Pfade werden auf ~2 Punkte pro Pixel dezimiert; der `juce::Path` wird als Member wiederverwendet. Zusätzlich: Scope-APVTS-Switches (`getScopeMode`) gecacht, VBlank-/Timer-Callbacks pausieren bei verdecktem Editor.
+- **Performance-Quick-Wins (Audio/GPU):** `MasterFxChain` cacht alle APVTS-Parameterzeiger einmalig im Konstruktor (`readParam`/`readBool` ohne Map-Lookup pro Block). `FilmEffect` verwendet den Prefix-Puffer als Member und verzichtet auf Neu-Allokationen/Null-Fills pro Frame. `MonitorEffectGL` cacht den OpenGL-Graphics-Context für die aktuelle Framebuffer-Größe statt ihn pro präsentiertem Frame neu zu erzeugen (Reset bei Context-Neuerstellung/-Schluss).
 
 ## Einstieg für die nächste Session
 

@@ -245,7 +245,22 @@ private:
 
         juce::gl::glViewport(0, 0, w, h);
 
-        auto out = juce::createOpenGLGraphicsContext(context, w, h);
+        // Reuse the OpenGL low-level context/framebuffer wrapper for the same
+        // target size instead of constructing one on every presented frame.
+        if (outContext == nullptr || outContextW != w || outContextH != h
+            || outContextFramebuffer != context.getFrameBufferID())
+        {
+            outContext = juce::createOpenGLGraphicsContext(context, w, h);
+            outContextW = w;
+            outContextH = h;
+            outContextFramebuffer = context.getFrameBufferID();
+        }
+
+        auto& out = outContext;
+
+        if (out == nullptr)
+            return false;
+
         out->clipToRectangle(juce::Rectangle<int>(0, 0, w, h));
 
         if (! compileChecked)
@@ -273,6 +288,10 @@ private:
 
     void newOpenGLContextCreated() override
     {
+        outContext.reset();
+        outContextW = 0;
+        outContextH = 0;
+        outContextFramebuffer = 0;
         compileChecked = false;
         shaderFailed.store(false, std::memory_order_relaxed);
 
@@ -383,6 +402,10 @@ private:
 
     void openGLContextClosing() override
     {
+        outContext.reset();
+        outContextW = 0;
+        outContextH = 0;
+        outContextFramebuffer = 0;
         contextCreated.store(false, std::memory_order_relaxed);
         compileChecked = false;
 
@@ -591,6 +614,10 @@ private:
     juce::Component& target;
     juce::OpenGLContext context;
     std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> shader;
+    std::unique_ptr<juce::LowLevelGraphicsContext> outContext;
+    int outContextW = 0;
+    int outContextH = 0;
+    GLuint outContextFramebuffer = 0;
     std::vector<juce::uint8> grainBytes;
 
     // Set from the hook just before fillRect(), read from onShaderActivated

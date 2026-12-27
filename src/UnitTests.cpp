@@ -6,6 +6,9 @@
 #include "PresetFileUtils.h"
 #include "core/ModelCatalog.h"
 
+#include "../shared/KlangTheme.h"
+#include "../shared/UiFont.h"
+
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -735,6 +738,7 @@ void testEnvelopeDisplayPositions(TestRun& t)
     // amp and filter envelopes.
     auto processor = std::make_unique<MacroSixAudioProcessor>();
     processor->prepareToPlay(48000.0, 256);
+    processor->setFilterSpectrumConsumerActive(true);
 
     juce::AudioBuffer<float> buffer(2, 256);
     juce::MidiBuffer midi;
@@ -789,6 +793,73 @@ void testTapeHysteresisInvariant(TestRun& t)
 }
 } // namespace
 
+void testModMatrixSlotLabels(TestRun& t)
+{
+    const bool wasActive = klangfont::filmFontActive();
+    klangfont::filmFontActive() = true;
+
+    auto processor = std::make_unique<MacroSixAudioProcessor>();
+    const auto font = klangfont::filmLabelFont(
+        klangtheme::film::typography::minTextScale, false,
+        klangtheme::film::typography::trackingValue);
+
+    // Film mod-matrix slots show 14 px uppercase value labels at their full
+    // width (no horizontal condensation): 49 px source / 63 px destination.
+    auto checkGroup = [&](const char* paramId, float budget)
+    {
+        auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+            processor->apvts.getParameter(paramId));
+        t.check(choice != nullptr, std::string(paramId) + " choice exists");
+
+        if (choice == nullptr)
+            return;
+
+        for (const auto& full : choice->getAllValueStrings())
+        {
+            const auto display = modSlotDisplayName(full).toUpperCase();
+            const float width = (float) juce::GlyphArrangement::getStringWidth(
+                font, display);
+            const bool fits = display.isNotEmpty() && width <= budget;
+
+            if (! fits)
+                std::cout << "  FAIL unit: " << paramId << " slot label ["
+                          << display << "] is " << width << " px (budget "
+                          << budget << ")\n";
+
+            t.check(fits, std::string(paramId) + " slot label fits: "
+                              + display.toStdString());
+        }
+    };
+
+    // The width budgets only apply to the embedded IBM Plex Film fonts; a
+    // build without the embedded font data (e.g. legacy/CI default build)
+    // falls back to a wider system font and would report false positives.
+    if (klangfont::filmRegularTypeface() != nullptr)
+    {
+        checkGroup("mod1Source", 49.0f);
+        checkGroup("mod1Dest", 63.0f);
+    }
+
+    t.eq(modSlotDisplayName("Osc/Plaits Decay").toStdString(), "P_Decay",
+         "Plaits Decay slot abbreviation");
+    t.eq(modSlotDisplayName("Env Filter").toStdString(), "Env Flt",
+         "Env Filter slot abbreviation");
+    t.eq(modSlotDisplayName("Osc/Level Accent").toStdString(), "P_Level",
+         "Plaits Level Accent slot abbreviation");
+    t.eq(modSlotDisplayName("Osc/Morph Att").toStdString(), "P_MorphA",
+         "Plaits Morph Att slot abbreviation");
+    t.eq(modSlotDisplayName("Osc/Coarse").toStdString(), "B_Coarse",
+         "Braids Coarse slot abbreviation");
+    t.eq(modSlotDisplayName("Osc/Color").toStdString(), "B_Color",
+         "Braids Color slot abbreviation");
+    t.eq(modSlotDisplayName("LFO/LFO1Fade").toStdString(), "LFO1 FIn",
+         "LFO1 fade-in slot abbreviation");
+    t.eq(modSlotDisplayName("LFO/LFO1FadeOut").toStdString(), "LFO1 FOut",
+         "LFO1 fade-out slot abbreviation");
+
+    klangfont::filmFontActive() = wasActive;
+}
+
 int runKlangUnitTests()
 {
     TestRun t;
@@ -800,6 +871,7 @@ int runKlangUnitTests()
     testPresetUndoRoundtrip(t);
     testEnvelopeDisplayPositions(t);
     testTapeHysteresisInvariant(t);
+    testModMatrixSlotLabels(t);
 
     std::cout << "unit-tests: pass=" << t.pass << " fail=" << t.fail << "\n";
 
