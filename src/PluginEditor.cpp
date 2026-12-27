@@ -7535,7 +7535,17 @@ void MacroSixEditor::paintOverChildren(juce::Graphics& g)
     if (target == nullptr || ! target->isVisible() || ! target->isEnabled())
         return;
 
-    const auto r = getLocalArea(target, target->getLocalBounds());
+    auto r = getLocalArea(target, target->getLocalBounds());
+
+    if (target == &presetBox)
+    {
+        // The preset field starts under the prev/next buttons so its text
+        // inset lands 7 px after them; trim the focus outline left edge to a
+        // clean gap after the next-preset button instead of crossing it.
+        const auto nextRight = getLocalArea(
+            &nextPresetButton, nextPresetButton.getLocalBounds()).getRight();
+        r.setLeft(juce::jmax(r.getX(), nextRight + 3));
+    }
 
     if (r.isEmpty())
         return;
