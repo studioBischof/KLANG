@@ -3855,10 +3855,9 @@ if (editorUsesNewTheme()) {
 
         if (klangtheme::filmBase)
         {
+            // Film overlays sit on a dimmed backdrop and stay borderless.
             g.setColour(getFloorColour());
             g.fillRect(rf);
-            g.setColour(klangtheme::film::whitePrimary().withAlpha(0.28f));
-            g.drawRect(rf.reduced(0.5f), 1.0f);
         }
         else
         {
