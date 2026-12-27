@@ -665,13 +665,10 @@ public:
         setLabelBelow(style == MacroSixKnobStyle::Vertical
                       || style == MacroSixKnobStyle::Rotary);
 
-        // Horizontal knobs are horizontal sliders (left/right arrow); rotary
-        // and vertical knobs/faders drag up/down (up/down arrow). The inner
-        // slider maps its own cursor by style through the look-and-feel.
-        interaction::declare(*this,
-                             style == MacroSixKnobStyle::Horizontal
-                                 ? interaction::Cursor::LeftRight
-                                 : interaction::Cursor::UpDown,
+        // Sliders, rotary knobs and vertical faders keep the standard system
+        // arrow cursor; only clickable controls use the pointing hand. The
+        // inner slider maps its cursor by style through the look-and-feel.
+        interaction::declare(*this, interaction::Cursor::Arrow,
                              interaction::Hover::Drag);
     }
 
@@ -2065,7 +2062,7 @@ public:
         setSliderStyle(juce::Slider::LinearHorizontal);
         setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         setDoubleClickReturnValue(true, 0.0);
-        interaction::declare(*this, interaction::Cursor::LeftRight, interaction::Hover::Drag);
+        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::Drag);
         setInterceptsMouseClicks(true, false);
 
         const auto shapeID = paramID == "lfo2Curve" ? "lfo2Shape"
@@ -2287,7 +2284,7 @@ private:
 
         setEnabled(active);
         setInterceptsMouseClicks(active, false);
-        interaction::declare(*this, interaction::Cursor::LeftRight, interaction::Hover::Drag);
+        interaction::declare(*this, interaction::Cursor::Arrow, interaction::Hover::Drag);
         repaint();
     }
 
@@ -5997,7 +5994,7 @@ public:
     SeqFaderStrip()
     {
         setInterceptsMouseClicks(true, false);
-        interaction::declare(*this, interaction::Cursor::UpDown,
+        interaction::declare(*this, interaction::Cursor::Arrow,
                              interaction::Hover::Drag);
     }
 
