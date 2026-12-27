@@ -1319,26 +1319,14 @@ private:
             juce::ModifierKeys::getCurrentModifiers().isShiftDown();
 
         // Film two-line caption (PAN SPREAD): while adjusting, the value
-        // shows in the knob centre (centre readout) and the caption is
-        // fully hidden instead of partially replaced/clipped.
+        // replaces the caption below the knob (like every other knob) instead
+        // of appearing in the centre readout.
         if (twoLineCaption && klangtheme::filmBase)
         {
             const bool showDragValue = dragging || rightShowing;
 
-            centreValueLabel.setVisible(showDragValue);
-
-            if (showDragValue)
-            {
-                centreValueLabel.setFont(klangfont::filmNumeralFont(
-                    valueText.length() >= 3
-                        ? klangtheme::film::typography::valueCentreCompactScale
-                        : klangtheme::film::typography::valueCentreScale,
-                    false));
-                centreValueLabel.setText(valueText,
-                                         juce::dontSendNotification);
-            }
-
-            label.setText(showDragValue ? juce::String() : titleText,
+            centreValueLabel.setVisible(false);
+            label.setText(showDragValue ? valueText : titleText,
                           juce::dontSendNotification);
 
             if (onDragText != nullptr)
