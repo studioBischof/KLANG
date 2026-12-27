@@ -193,8 +193,20 @@ endif()
 add_subdirectory(vendor/JUCE)
 
 # Shared V05 design system / UI kit (canonical source: this directory).
-# SCHLAG and future VSTs consume the same klang_ui target.
+# Products choose their theme family explicitly: klang_ui_legacy (SCHLAG /
+# old theme family) or klang_ui_film (KLANG / future Film products). The
+# neutral klang_ui target is the common base and carries no theme defaults.
+# Transitional until Phase A: the Film target is selected when
+# KLANG_FILM_THEME is configured ON; the normal KLANG build still links the
+# legacy family until Film becomes the KLANG default.
 add_subdirectory(shared)
+
+if (KLANG_FILM_THEME)
+    set(KLANG_UI_TARGET klang_ui_film)
+else()
+    set(KLANG_UI_TARGET klang_ui_legacy)
+endif()
+message(STATUS "KLANG UI kit API ${KLANG_UI_API_VERSION}, theme family target: ${KLANG_UI_TARGET}")
 
 if (KLANG_CLAP_PROTOTYPE)
     add_subdirectory(vendor/clap-juce-extensions EXCLUDE_FROM_ALL)
@@ -418,7 +430,7 @@ target_compile_definitions(KLANG PRIVATE
 )
 
 target_link_libraries(KLANG PRIVATE
-    klang_ui
+    ${KLANG_UI_TARGET}
     KlangPresets
     KlangThemes
     KlangIRs
@@ -529,7 +541,7 @@ target_compile_definitions(KLANGRender PRIVATE
 )
 
 target_link_libraries(KLANGRender PRIVATE
-    klang_ui
+    ${KLANG_UI_TARGET}
     KlangPresets
     KlangThemes
     KlangIRs
@@ -651,7 +663,7 @@ target_sources(KLANGThemePreview PRIVATE
 )
 
 target_link_libraries(KLANGThemePreview PRIVATE
-    klang_ui
+    ${KLANG_UI_TARGET}
     juce::juce_gui_basics
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags
@@ -715,7 +727,7 @@ if (WIN32 AND KLANG_FILM_TEST)
     )
 
     target_link_libraries(KLANG_FILM PRIVATE
-        klang_ui
+        klang_ui_film
         KlangPresets
         KlangThemes
         KlangIRs

@@ -50,15 +50,24 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
 
 ## 2. Offen / geplant
 
-### P0 — Shared-Library-/Theme-Grenze (vor KLANG-Umstellung)
-- [ ] `shared/CMakeLists.txt` auf neutrale Defaults umstellen;
+### P0 - Shared-Library-/Theme-Grenze (vor KLANG-Umstellung) — umgesetzt 27.12.2026
+- [x] `shared/CMakeLists.txt` auf neutrale Defaults umgestellt;
       `KLANG_UI_API_VERSION` 1 → 2; klare Produkt-Flags in KLANG (Film) und
       SCHLAG (Legacy).
-- [ ] Zwei Shared Libraries aufbauen:
-      - **Film-Theme-Library** für KLANG und künftige Film-Projekte
-      - **Legacy-Theme-Library** für SCHLAG (alte Themes)
-      gemeinsame Basis-Komponenten sauber teilen.
-- [ ] SCHLAG-Pin/Submodul absichern und Build-Matrix (KLANG × SCHLAG) prüfen.
+- [x] Zwei Shared Libraries aufgebaut (Interface-Targets, gemeinsame Basis):
+      - **Film-Theme-Library** (`klang_ui_film`) für KLANG und künftige
+        Film-Projekte
+      - **Legacy-Theme-Library** (`klang_ui_legacy`) für SCHLAG (alte Themes)
+      - **Neutraler Kern** (`klang_ui`) mit Includes/JUCE-Deps, ohne
+        Theme-Feature-Defaults
+      Übergang bis Phase A: `KLANG_FILM_THEME=ON` (Film-Build) linkt
+      `klang_ui_film`; der normale KLANG-Build mit `KLANG_FILM_THEME=OFF`
+      linkt bis zur Film-only-Umstellung noch `klang_ui_legacy`; `KLANG_FILM`
+      immer `klang_ui_film`.
+- [x] SCHLAG setzt explizit Legacy-Flags, verlangt API 2 und linkt
+      `klang_ui_legacy`; Build gegen lokalen KLANG-Stand (`SCHLAGRender`)
+      geprüft. Submodul-Pin muss nach dem KLANG-Push auf den neuen Commit
+      gehoben werden.
 
 ### P1 — KLANG Film-only & Altlasten abbauen
 - [ ] Film im KLANG-Build zum Default machen; `currentTheme`/Default und

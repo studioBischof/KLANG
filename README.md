@@ -143,6 +143,11 @@ data is never overwritten.
 | `KLANG_SANITIZE_UNDEFINED` | `OFF` | Build with UndefinedBehaviorSanitizer (Clang/GCC only; ignored for MSVC). |
 
 All options are compile-time switches. With `OFF` the build is unchanged.
+The shared UI kit itself defaults every theme option to `OFF`; products select
+their family explicitly via `klang_ui_legacy` (SCHLAG) or `klang_ui_film`
+(KLANG Film). `KLANG_FILM_THEME=ON` selects the Film target in this repository
+(transitionally, the default KLANG build still links `klang_ui_legacy` until
+Film-only lands).
 
 ## Layout
 
@@ -155,8 +160,9 @@ KLANG/
     PluginEditor.*        one editor, parameterised per family
     MasterFx.*            IR, compressor, tape
   shared/                 UI kit (theme, widgets, layout builders, BrowserPopup)
-                          built as CMake target `klang_ui`; canonical design
-                          reference for SCHLAG and future VSTs
+                          API 2: neutral core `klang_ui`, legacy theme family
+                          `klang_ui_legacy` (SCHLAG), Film theme family
+                          `klang_ui_film` (KLANG and future Film VSTs)
   vendor/                 JUCE, Mutable eurorack DSP, sst-*
   presets/                factory bank (Init + Braids/ + Plaits/)
   themes/                 factory theme XML files
