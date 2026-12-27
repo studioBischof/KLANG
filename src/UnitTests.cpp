@@ -146,6 +146,7 @@ void testParameterFormatting(TestRun& t)
     const juce::NormalisableRange<float> cutoff(20.0f, 20000.0f, 0.0f);
     const juce::NormalisableRange<float> driveRange(0.0f, 100.0f, 1.0f);
     const juce::NormalisableRange<float> tapeOutRange(-15.0f, 45.0f, 0.5f);
+    const juce::NormalisableRange<float> envRange(1.0f / 256.0f, 32.0f, 0.0f);
 
     auto fmt = [](const char* id, float value,
                   const juce::NormalisableRange<float>& range)
@@ -181,6 +182,13 @@ void testParameterFormatting(TestRun& t)
     t.eq(fmt("oscTrim", 0.0f, unit), "0 dB", "oscTrim neutral");
     t.eq(fmt("oscTrim", 4.2f, unit), "+4.2 dB", "oscTrim positive");
     t.eq(fmt("oscTrim", -3.3f, unit), "-3.3 dB", "oscTrim negative");
+    t.eq(fmt("ampAttack", 0.004f, unit), "4.00 ms", "ampAttack ms");
+    t.eq(fmt("filterDecay", 0.428f, unit), "428 ms", "filterDecay ms");
+    t.eq(fmt("auxRelease", 2.36f, unit), "2.36 s", "auxRelease seconds");
+    t.near(parseValue("ampAttack", "500 ms", envRange), 0.5, 1.0e-6,
+           "parseValue ampAttack ms");
+    t.near(parseValue("filterRelease", "2.00 s", envRange), 2.0, 1.0e-6,
+           "parseValue filterRelease seconds");
 
     t.check(isEnvelopeId("filterAttack"), "isEnvelopeId filterAttack");
     t.check(isEnvelopeId("auxRelease"), "isEnvelopeId auxRelease");

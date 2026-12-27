@@ -37,6 +37,30 @@ inline juce::String formatValue(const juce::String& id, float value,
         return text;
     };
 
+    // Envelope times are stored in seconds (log range ~3.9 ms .. 32 s).
+    // Show real time with enough decimals to reflect the fine-drag resolution:
+    // <10 ms two decimals, <100 ms one decimal, below 1 s integer ms, from
+    // 1 s two decimals in seconds.
+    auto formatEnvelopeTime = [&](float seconds)
+    {
+        const float clamped = juce::jmax(0.0f, seconds);
+
+        if (clamped < 1.0f)
+        {
+            const float ms = clamped * 1000.0f;
+
+            if (ms < 10.0f)
+                return withUnit(fixed(ms, 2), "ms");
+
+            if (ms < 100.0f)
+                return withUnit(fixed(ms, 1), "ms");
+
+            return withUnit(fixed(ms, 0), "ms");
+        }
+
+        return withUnit(fixed(clamped, 2), "s");
+    };
+
     // Fine noise mix: keep the raw +-0.5 range, three decimals for trimming.
     if (id == "noise")
         return fixed(value, 3);
@@ -160,7 +184,7 @@ inline juce::String formatValue(const juce::String& id, float value,
     if (isEnvelopeId(id)
         && (id.endsWith("Attack") || id.endsWith("Decay")
             || id.endsWith("Release")))
-        return fixed(range.convertTo0to1(value) * 100.0f, 0);
+        return formatEnvelopeTime(value);
 
     if (isEnvelopeId(id) && id.endsWith("Sustain"))
         return fixed(value, 0);
@@ -218,9 +242,19 @@ inline float parseValue(const juce::String& id, const juce::String& text,
     if (isEnvelopeId(id)
         && (id.endsWith("Attack") || id.endsWith("Decay")
             || id.endsWith("Release")))
-        return juce::jlimit(range.start, range.end,
-                            range.convertFrom0to1(juce::jlimit(0.0f, 1.0f,
-                                                               value / 100.0f)));
+    {
+        const auto trimmed = text.trim();
+        const auto lower = trimmed.toLowerCase();
+
+        if (lower.endsWith("ms"))
+            return clamp(trimmed.dropLastCharacters(2).getDoubleValue()
+                         / 1000.0f);
+
+        if (lower.endsWith("s"))
+            return clamp(trimmed.dropLastCharacters(1).getDoubleValue());
+
+        return clamp(trimmed.getDoubleValue());
+    }
 
     return clamp(value);
 }

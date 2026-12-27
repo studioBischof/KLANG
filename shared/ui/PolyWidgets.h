@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "../UiTheme.h"
+#include "../ParameterFormatting.h"
 #include "../PluginLookAndFeel.h"
 #include "../DesignTokens.h"
 #include "../UiFont.h"
@@ -577,8 +578,22 @@ public:
                                 || paramID.endsWith("Decay")
                                 || paramID.endsWith("Release")))
             {
+                // Envelope times are shown as real time (ms/s), matching the
+                // host/automation formatting in ParameterFormatting.h.
                 slider.setNormalisedDisplay(true);
                 decimals = 0;
+                const auto rangeCopy = range;
+                slider.textFromValueFunction = [paramID, rangeCopy](double value)
+                {
+                    return polyparam::formatValue(
+                        paramID, (float) value, rangeCopy);
+                };
+                slider.valueFromTextFunction = [paramID, rangeCopy](
+                                                   const juce::String& text)
+                {
+                    return (double) polyparam::parseValue(
+                        paramID, text, rangeCopy);
+                };
             }
             else if (isAdsrParam && paramID.endsWith("Sustain"))
             {

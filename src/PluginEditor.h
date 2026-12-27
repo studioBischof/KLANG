@@ -620,6 +620,7 @@ public:
     ~MacroSixEditor() override;
 
     void paint(juce::Graphics&) override;
+    void paintOverChildren(juce::Graphics&) override;
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
     void visibilityChanged() override;
@@ -866,6 +867,29 @@ private:
     void scheduleHoverArrowRefresh();
     void applyHoverArrowRefresh();
     bool dispatchHoverArrowKey(const juce::KeyPress& key);
+
+    // Keyboard-only focus navigation (Tab / Shift+Tab): highlights the
+    // currently focused control with a white outline and routes arrow/Enter
+    // keys to it without stealing the host's focus.
+    bool handleTabKey(bool reverse);
+    bool dispatchTabFocusKey(const juce::KeyPress& key);
+    void clearTabFocusHighlight();
+    void collectTabTargets(juce::Component& root,
+                           std::vector<juce::Component*>& out);
+    juce::Component* tabFocusRoot() const;
+    struct FocusMouseListener final : public juce::MouseListener
+    {
+        MacroSixEditor& editor;
+        explicit FocusMouseListener(MacroSixEditor& e) noexcept : editor(e) {}
+        void mouseDown(const juce::MouseEvent&) override
+        {
+            editor.clearTabFocusHighlight();
+        }
+    };
+    FocusMouseListener focusMouseListener { *this };
+    juce::Component::SafePointer<juce::Component> tabFocusTarget;
+    bool tabFocusVisible = false;
+
     struct HoverArrowMouseListener final : public juce::MouseListener
     {
         MacroSixEditor& editor;

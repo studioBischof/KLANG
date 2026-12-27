@@ -2863,8 +2863,15 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     // control is hovered and routes Up/Down/Left/Right to it.
     content.onKeyPressed = [this](const juce::KeyPress& key)
     {
+        if (key.getKeyCode() == juce::KeyPress::tabKey)
+            return handleTabKey(key.getModifiers().isShiftDown());
+
+        if (dispatchTabFocusKey(key))
+            return true;
+
         return dispatchHoverArrowKey(key);
     };
+    content.addMouseListener(&focusMouseListener, true);
     juce::Desktop::getInstance().addGlobalMouseListener(&hoverArrowMouseListener);
 }
 
@@ -5680,6 +5687,12 @@ bool MacroSixEditor::keyPressed(const juce::KeyPress& key)
 {
     const auto mods = key.getModifiers();
 
+    if (key.getKeyCode() == juce::KeyPress::tabKey)
+        return handleTabKey(mods.isShiftDown());
+
+    if (dispatchTabFocusKey(key))
+        return true;
+
     if (mods.isCommandDown() && ! mods.isAltDown())
     {
         const int code = key.getKeyCode();
@@ -7510,6 +7523,184 @@ void MacroSixEditor::paint(juce::Graphics& g)
 #else
     g.fillAll(background);
 #endif
+}
+
+void MacroSixEditor::paintOverChildren(juce::Graphics& g)
+{
+    if (! tabFocusVisible)
+        return;
+
+    auto* target = tabFocusTarget.getComponent();
+
+    if (target == nullptr || ! target->isVisible() || ! target->isEnabled())
+        return;
+
+    const auto r = getLocalArea(target, target->getLocalBounds());
+
+    if (r.isEmpty())
+        return;
+
+    g.setColour(juce::Colours::white.withAlpha(0.82f));
+    g.drawRect(r.expanded(2), 2);
+}
+
+juce::Component* MacroSixEditor::tabFocusRoot() const
+{
+    if (settingsOverlay != nullptr && settingsOverlay->isVisible())
+        return settingsOverlay.get();
+
+    if (masterFxOverlay != nullptr && masterFxOverlay->isVisible())
+        return masterFxOverlay.get();
+
+    if (tutorialOverlay != nullptr && tutorialOverlay->isVisible())
+        return tutorialOverlay.get();
+
+    return const_cast<MacroSixContent*>(&content);
+}
+
+void MacroSixEditor::collectTabTargets(juce::Component& root,
+                                       std::vector<juce::Component*>& out)
+{
+    const auto isFocusable = [](juce::Component& c)
+    {
+        if (dynamic_cast<MacroSixKnob*>(&c) != nullptr
+            || dynamic_cast<MacroSixChoice*>(&c) != nullptr
+            || dynamic_cast<MacroSixToggle*>(&c) != nullptr
+            || dynamic_cast<FilterSubtypeChoice*>(&c) != nullptr
+            || dynamic_cast<SectionTitleSwitch*>(&c) != nullptr
+            || dynamic_cast<SectionPageSwitch*>(&c) != nullptr
+            || dynamic_cast<ModSlotSwitch*>(&c) != nullptr)
+            return true;
+
+        if (dynamic_cast<juce::Button*>(&c) != nullptr
+            || dynamic_cast<juce::ComboBox*>(&c) != nullptr
+            || dynamic_cast<juce::Slider*>(&c) != nullptr)
+            return true;
+
+        return false;
+    };
+
+    for (auto* child : root.getChildren())
+    {
+        if (child == nullptr || ! child->isVisible() || ! child->isEnabled())
+            continue;
+
+        if (isFocusable(*child))
+        {
+            out.push_back(child);
+            continue;
+        }
+
+        collectTabTargets(*child, out);
+    }
+}
+
+bool MacroSixEditor::handleTabKey(bool reverse)
+{
+    auto* root = tabFocusRoot();
+
+    if (root == nullptr)
+        return false;
+
+    std::vector<juce::Component*> targets;
+    collectTabTargets(*root, targets);
+
+    if (targets.empty())
+    {
+        clearTabFocusHighlight();
+        return true;
+    }
+
+    const bool rootIsContent = (root == &content);
+    std::sort(targets.begin(), targets.end(),
+              [root, rootIsContent](juce::Component* a, juce::Component* b)
+              {
+                  const auto ra = root->getLocalArea(a, a->getLocalBounds());
+                  const auto rb = root->getLocalArea(b, b->getLocalBounds());
+                  const auto keyFor = [rootIsContent](const juce::Rectangle<int>& r)
+                  {
+                      if (! rootIsContent)
+                          return std::array<int, 4>{ 0, 0, r.getY(), r.getX() };
+
+                      const bool header = r.getY() < 70;
+                      if (header)
+                          return std::array<int, 4>{ 0, 0, 0, r.getX() };
+
+                      const int column = juce::jlimit(0, 4, (r.getX() - 24) / 270);
+                      return std::array<int, 4>{ 1, column, r.getY(), r.getX() };
+                  };
+                  return keyFor(ra) < keyFor(rb);
+              });
+
+    auto* current = tabFocusTarget.getComponent();
+    auto it = std::find(targets.begin(), targets.end(), current);
+    int index = 0;
+
+    if (it == targets.end())
+        index = reverse ? (int) targets.size() - 1 : 0;
+    else
+    {
+        index = (int) (it - targets.begin())
+                + (reverse ? -1 : 1);
+
+        if (index < 0)
+            index = (int) targets.size() - 1;
+        else if (index >= (int) targets.size())
+            index = 0;
+    }
+
+    tabFocusTarget = targets[(size_t) index];
+    tabFocusVisible = true;
+
+    if (auto* peer = getPeer(); peer != nullptr && peer->isFocused())
+        content.grabKeyboardFocus();
+
+    repaint();
+    return true;
+}
+
+bool MacroSixEditor::dispatchTabFocusKey(const juce::KeyPress& key)
+{
+    if (! tabFocusVisible)
+        return false;
+
+    auto* target = tabFocusTarget.getComponent();
+
+    if (target == nullptr || ! target->isVisible() || ! target->isEnabled())
+        return false;
+
+    int delta = 0;
+
+    if (polyui::arrowKeyDelta(key, delta))
+        return polyui::dispatchArrowKeyToControl(target, key, delta);
+
+    if (key.getKeyCode() == juce::KeyPress::returnKey
+        || key.getKeyCode() == juce::KeyPress::spaceKey)
+    {
+        if (auto* button = dynamic_cast<juce::Button*>(target))
+        {
+            button->triggerClick();
+            return true;
+        }
+    }
+
+    if (key.getKeyCode() == juce::KeyPress::escapeKey)
+    {
+        clearTabFocusHighlight();
+        return true;
+    }
+
+    return false;
+}
+
+void MacroSixEditor::clearTabFocusHighlight()
+{
+    if (! tabFocusVisible && tabFocusTarget == nullptr)
+        return;
+
+    tabFocusVisible = false;
+    tabFocusTarget = nullptr;
+    repaint();
 }
 
 void MacroSixEditor::updateFilmHoverOwner(const juce::MouseEvent& e)
