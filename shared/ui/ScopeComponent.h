@@ -196,7 +196,11 @@ class ScopeComponentT : public juce::Component, private juce::Timer
 public:
     explicit ScopeComponentT(ProcessorType& p)
         : pathSwitch(p), processor(p),
-          vblankAttachment(this, [this] { handleVBlank(); })
+          vblankAttachment(this,
+                           [this](double timestampSec)
+                           {
+                               handleVBlank(timestampSec);
+                           })
     {
         setInterceptsMouseClicks(true, true);
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
@@ -862,12 +866,18 @@ private:
         }
     }
 
-    void handleVBlank()
+    void handleVBlank(double timestampSec)
     {
         // Vblank has taken over; stop the 60 Hz fallback wakes.
         startWatchdogClock();
 
-        const double now = juce::Time::getMillisecondCounterHiRes();
+        // Use the timestamp captured by JUCE's vblank thread (same monotonic
+        // clock as getMillisecondCounterHiRes) instead of the time when the
+        // async update reaches the message thread. Delivery jitter must not
+        // disturb the measured refresh period or the watchdog window.
+        const double now = timestampSec > 0.0
+                               ? timestampSec * 1000.0
+                               : juce::Time::getMillisecondCounterHiRes();
         const double delta =
             vblankSeen && lastVBlankMs > 0.0 ? now - lastVBlankMs : 0.0;
         vblankSeen = true;

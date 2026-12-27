@@ -5,10 +5,18 @@
 // The editor's whole component tree (page plus overlays) is rendered by JUCE's
 // incremental GL component renderer into an off-screen framebuffer, which is
 // only repainted in the areas that actually changed. This class installs a
-// post-process hook on the context: once per frame the hook runs a single
-// full-screen fragment shader that reads that framebuffer texture and writes
-// the warped/scanlined result to the window. No snapshots, no per-component
-// buffering, no timer.
+// post-process hook on the context: once per needed frame the hook runs a
+// single full-screen fragment shader that reads that framebuffer texture and
+// writes the warped/scanlined result to the window. No snapshots, no
+// per-component buffering, no timer.
+//
+// Rendering is strictly on demand. Continuous repainting made the render thread
+// present a frame at every display refresh even when the UI was idle; that
+// extra work competed with vblank-synchronised scope updates (the GL render
+// thread was usually blocked in swapBuffers when the scope invalidation
+// arrived), adding frame-to-frame jitter and latency. Component repaints
+// already trigger the render thread; uniform-only animations (film intro,
+// dropdown halo) call triggerRepaint() through the setters below.
 
 #include <juce_opengl/juce_opengl.h>
 
@@ -52,7 +60,7 @@ public:
         context.setRenderer(this);
         context.setComponentPaintingEnabled(true);
         context.setMultisamplingEnabled(false);
-        context.setContinuousRepainting(true);
+        context.setContinuousRepainting(false);
 
         // Must be installed before attachTo(); it runs on the GL thread.
         context.postProcessComponentRender =
@@ -62,6 +70,10 @@ public:
             };
 
         context.attachTo(target);
+        // Attachment normally invalidates, but an explicit request also covers
+        // hosts that attach without a repaint (e.g. hidden-then-shown peer
+        // windows) so the first frame is presented promptly.
+        context.triggerRepaint();
     }
 
     ~MonitorEffectGL() override
@@ -70,11 +82,13 @@ public:
         context.detach();
     }
 
-    // These only touch atomics: safe from any thread, no repaint needed (the
-    // context repaints continuously).
+    // These touch atomics from the message thread: safe for the GL thread,
+    // and request exactly one frame when a value actually changes.
     void setEnabled(bool shouldBeEnabled) noexcept
     {
-        enabled.store(shouldBeEnabled, std::memory_order_relaxed);
+        if (enabled.exchange(shouldBeEnabled, std::memory_order_relaxed)
+            != shouldBeEnabled)
+            context.triggerRepaint();
     }
 
     bool isEnabled() const noexcept
@@ -105,21 +119,37 @@ public:
 
     void setBackgroundColour(juce::Colour colour) noexcept
     {
-        bgR.store((float) colour.getRed() / 255.0f, std::memory_order_relaxed);
-        bgG.store((float) colour.getGreen() / 255.0f,
-                  std::memory_order_relaxed);
-        bgB.store((float) colour.getBlue() / 255.0f, std::memory_order_relaxed);
+        const auto r = (float) colour.getRed() / 255.0f;
+        const auto g = (float) colour.getGreen() / 255.0f;
+        const auto b = (float) colour.getBlue() / 255.0f;
+
+        if (bgR.load(std::memory_order_relaxed) != r
+            || bgG.load(std::memory_order_relaxed) != g
+            || bgB.load(std::memory_order_relaxed) != b)
+        {
+            bgR.store(r, std::memory_order_relaxed);
+            bgG.store(g, std::memory_order_relaxed);
+            bgB.store(b, std::memory_order_relaxed);
+            context.triggerRepaint();
+        }
     }
 
     void setAmounts(float curveAmount, float scanAmount,
                     float glowAmount) noexcept
     {
-        curve.store(juce::jlimit(0.0f, 1.0f, curveAmount),
-                    std::memory_order_relaxed);
-        scan.store(juce::jlimit(0.0f, 1.0f, scanAmount),
-                   std::memory_order_relaxed);
-        glow.store(juce::jlimit(0.0f, 1.0f, glowAmount),
-                   std::memory_order_relaxed);
+        const float c = juce::jlimit(0.0f, 1.0f, curveAmount);
+        const float s = juce::jlimit(0.0f, 1.0f, scanAmount);
+        const float g = juce::jlimit(0.0f, 1.0f, glowAmount);
+
+        if (curve.load(std::memory_order_relaxed) != c
+            || scan.load(std::memory_order_relaxed) != s
+            || glow.load(std::memory_order_relaxed) != g)
+        {
+            curve.store(c, std::memory_order_relaxed);
+            scan.store(s, std::memory_order_relaxed);
+            glow.store(g, std::memory_order_relaxed);
+            context.triggerRepaint();
+        }
     }
 
     // Film theme mode: replaces the CRT pipeline with the film bloom + static
@@ -127,20 +157,32 @@ public:
     void setFilmParameters(bool shouldUseFilm, float grainOpacity,
                            float whiteGlowFactor) noexcept
     {
-        filmMode.store(shouldUseFilm, std::memory_order_relaxed);
-        filmGrain.store(juce::jlimit(0.0f, 0.25f, grainOpacity),
-                        std::memory_order_relaxed);
-        filmGlow.store(juce::jlimit(0.0f,
-                                    klangtheme::film::glow::whiteMax,
-                                    whiteGlowFactor),
-                       std::memory_order_relaxed);
+        const float grain = juce::jlimit(0.0f, 0.25f, grainOpacity);
+        const float glow = juce::jlimit(0.0f,
+                                        klangtheme::film::glow::whiteMax,
+                                        whiteGlowFactor);
+
+        if (filmMode.load(std::memory_order_relaxed) != shouldUseFilm
+            || filmGrain.load(std::memory_order_relaxed) != grain
+            || filmGlow.load(std::memory_order_relaxed) != glow)
+        {
+            filmMode.store(shouldUseFilm, std::memory_order_relaxed);
+            filmGrain.store(grain, std::memory_order_relaxed);
+            filmGlow.store(glow, std::memory_order_relaxed);
+            context.triggerRepaint();
+        }
     }
 
     // Film opening animation progress (0 = #141517, 1 = full image).
     void setFilmIntro(float progress) noexcept
     {
-        filmIntro.store(juce::jlimit(0.0f, 1.0f, progress),
-                        std::memory_order_relaxed);
+        const float p = juce::jlimit(0.0f, 1.0f, progress);
+
+        if (filmIntro.load(std::memory_order_relaxed) != p)
+        {
+            filmIntro.store(p, std::memory_order_relaxed);
+            context.triggerRepaint();
+        }
     }
 
     // Dropdown backdrop halo (prototype rules): rect in film design
@@ -149,16 +191,37 @@ public:
     void setFilmHalo(juce::Rectangle<int> designRect,
                      juce::Rectangle<int> designRect2, float amount) noexcept
     {
-        filmHaloX.store((float) designRect.getX(), std::memory_order_relaxed);
-        filmHaloY.store((float) designRect.getY(), std::memory_order_relaxed);
-        filmHaloW.store((float) designRect.getWidth(), std::memory_order_relaxed);
-        filmHaloH.store((float) designRect.getHeight(), std::memory_order_relaxed);
-        filmHaloX2.store((float) designRect2.getX(), std::memory_order_relaxed);
-        filmHaloY2.store((float) designRect2.getY(), std::memory_order_relaxed);
-        filmHaloW2.store((float) designRect2.getWidth(), std::memory_order_relaxed);
-        filmHaloH2.store((float) designRect2.getHeight(), std::memory_order_relaxed);
-        filmHaloAmount.store(juce::jlimit(0.0f, 1.0f, amount),
-                              std::memory_order_relaxed);
+        const float x = (float) designRect.getX();
+        const float y = (float) designRect.getY();
+        const float w = (float) designRect.getWidth();
+        const float h = (float) designRect.getHeight();
+        const float x2 = (float) designRect2.getX();
+        const float y2 = (float) designRect2.getY();
+        const float w2 = (float) designRect2.getWidth();
+        const float h2 = (float) designRect2.getHeight();
+        const float a = juce::jlimit(0.0f, 1.0f, amount);
+
+        if (filmHaloX.load(std::memory_order_relaxed) == x
+            && filmHaloY.load(std::memory_order_relaxed) == y
+            && filmHaloW.load(std::memory_order_relaxed) == w
+            && filmHaloH.load(std::memory_order_relaxed) == h
+            && filmHaloX2.load(std::memory_order_relaxed) == x2
+            && filmHaloY2.load(std::memory_order_relaxed) == y2
+            && filmHaloW2.load(std::memory_order_relaxed) == w2
+            && filmHaloH2.load(std::memory_order_relaxed) == h2
+            && filmHaloAmount.load(std::memory_order_relaxed) == a)
+            return;
+
+        filmHaloX.store(x, std::memory_order_relaxed);
+        filmHaloY.store(y, std::memory_order_relaxed);
+        filmHaloW.store(w, std::memory_order_relaxed);
+        filmHaloH.store(h, std::memory_order_relaxed);
+        filmHaloX2.store(x2, std::memory_order_relaxed);
+        filmHaloY2.store(y2, std::memory_order_relaxed);
+        filmHaloW2.store(w2, std::memory_order_relaxed);
+        filmHaloH2.store(h2, std::memory_order_relaxed);
+        filmHaloAmount.store(a, std::memory_order_relaxed);
+        context.triggerRepaint();
     }
 
 private:

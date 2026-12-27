@@ -4013,7 +4013,13 @@ private:
     void updateFromPeak()
     {
         const float peak = getPeak != nullptr ? getPeak() : 0.0f;
+        const float oldLevel = displayLevel;
+        const int oldClipHold = clipHold;
+
         displayLevel = juce::jmax(peak, displayLevel * 0.92f);
+
+        if (displayLevel < 1.0e-5f)
+            displayLevel = 0.0f;
 
         // Overload = output pinned at the safety ceiling (0.9886 =
         // -0.1 dBFS, post-limiter clamp), so >= 1.0 could never trigger
@@ -4024,7 +4030,12 @@ private:
         else if (clipHold > 0)
             --clipHold;
 
-        repaint();
+        // Idle/silent meters (and settled clip markers) must not invalidate
+        // the canvas 30 times per second; in the Film GPU path every
+        // invalidation would also run a full-screen post-process frame.
+        if (std::abs(displayLevel - oldLevel) > 1.0e-5f
+            || clipHold != oldClipHold)
+            repaint();
     }
 
     std::function<float()> getPeak;
@@ -7654,10 +7665,37 @@ public:
     }
 
 private:
-    void timerCallback() override { repaint(); }
+    void timerCallback() override
+    {
+        // The running light only changes when the sequencer advances or a
+        // step enable/value display changes. Polling at 30 Hz and repainting
+        // unconditionally invalidated the whole canvas (and triggered a full
+        // Film post-process frame) even on a stopped/slow sequence.
+        const int active = getStep != nullptr ? getStep() : 0;
+        std::array<bool, 5> enabled {};
+
+        for (int i = 0; i < 5; ++i)
+            enabled[(size_t) i] = isStepEnabled == nullptr
+                                      || isStepEnabled(i);
+
+        bool changed = ! haveLightState || active != lastActive
+                       || showValues != lastShowValues
+                       || enabled != lastEnabled;
+        lastActive = active;
+        lastShowValues = showValues;
+        lastEnabled = enabled;
+        haveLightState = true;
+
+        if (changed)
+            repaint();
+    }
 
     std::function<int()> getStep;
     bool showValues = false;
+    bool haveLightState = false;
+    int lastActive = 0;
+    bool lastShowValues = false;
+    std::array<bool, 5> lastEnabled {};
 };
 
 // Invisible strip over the sequencer faders: dragging the mouse across it
