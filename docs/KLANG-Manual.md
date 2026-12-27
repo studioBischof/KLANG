@@ -2222,6 +2222,19 @@ subtype parameter and ignores `filterSubtype`.
 All other models run at host rate; their nonlinear behaviour is part of the
 intended character.
 
+### Surge XT 1.4 Filters
+
+Two of the filters introduced with Surge XT 1.4 are part of the filter set:
+the **Multi Xpander** (15-mode Oberheim-Xpander-style filter) and the
+**LP Vintage Ladder Type 3** (the more CPU-efficient third ladder model,
+selectable in the Compensation dropdown). The third Surge XT 1.4 filter,
+**Fast SVF** (a fast six-mode Cytomic state-variable filter), is intentionally
+not exposed: it is a cheap, well-behaved utility filter for fast modulation
+sweeps rather than a distinct sound character, and that role is already
+covered by the **OB-Xd 12 dB** models and the **Cascade 24 dB** family. The
+Fast SVF DSP exists in the vendored filter library but is not wired into the
+filter-type parameter or menu. Details: `docs/surge-xt-1.4-filters.md`.
+
 ### Filter Classes
 
 #### LP K35
