@@ -598,9 +598,9 @@ int runKlangRender(int argc, char** argv)
             juce::String(argv[1]) == "--snapshot-film-model";
         const bool filmPresetSnapshot =
             juce::String(argv[1]) == "--snapshot-film-presets";
-        const int theme = (filmModelSnapshot || filmPresetSnapshot)
-                              ? 3
-                              : (argc > 3 ? parseIntArg(argv[3]) : 0);
+        // KLANG is Film-only: the optional legacy theme argument is ignored.
+        juce::ignoreUnused(filmModelSnapshot, filmPresetSnapshot);
+        const int theme = polytheme::themeFilm;
         const bool showSettings = argc > 6 ? parseIntArg(argv[6]) != 0 : false;
 
         // Both objects are large enough to overflow the stack.
@@ -646,11 +646,8 @@ int runKlangRender(int argc, char** argv)
 
         // Optional render size (argv 11/12) for the landing-page screenshot.
         // Film uses the 1388 x 748 prototype canvas by default.
-        const bool filmTheme = theme == polytheme::themeFilm;
-        const int width = argc > 11 ? parseIntArg(argv[11])
-                                    : (filmTheme ? 1388 : 1220);
-        const int height = argc > 12 ? parseIntArg(argv[12])
-                                     : (filmTheme ? 748 : 696);
+        const int width = argc > 11 ? parseIntArg(argv[11]) : 1388;
+        const int height = argc > 12 ? parseIntArg(argv[12]) : 748;
         editor->setSize(width, height);
         editor->setVisible(true);
 
@@ -758,7 +755,9 @@ int runKlangRender(int argc, char** argv)
 
         auto state = juce::ValueTree::fromXml(*xml);
         state.removeProperty("theme", nullptr);
-        proc->loadPresetState(state, preset.getFileNameWithoutExtension(),
+        // Store the bare file name so selectPresetByName() resolves the preset
+        // in the editor and the title bar shows it in landing-page snapshots.
+        proc->loadPresetState(state, preset.getFileName(),
                               "Load Preset "
                                   + preset.getFileNameWithoutExtension());
 
@@ -1444,7 +1443,7 @@ int runKlangRender(int argc, char** argv)
 
         auto processor = std::make_unique<MacroSixAudioProcessor>();
         auto editor = std::make_unique<MacroSixEditor>(*processor);
-        editor->setSize(1220, 696);
+        editor->setSize(1388, 748); // Film canvas (KLANG is Film-only)
         editor->setVisible(true);
 
         const auto dump = editor->dumpLayout();
@@ -3818,7 +3817,7 @@ int runKlangRender(int argc, char** argv)
         auto* noiseTilt = p->apvts.getParameter("noiseTilt");
         bool ok = noiseLevel != nullptr && noiseTilt != nullptr;
         float levelQuarter = 0.0f, tiltMin = 0.0f, tiltMid = 0.0f, tiltMax = 0.0f;
-        float tiltFrom50 = 0.0f, levelFromText = 0.0f;
+        float tiltFromHalf = 0.0f, levelFromText = 0.0f;
         juce::String tiltMinText, tiltMidText, tiltMaxText;
 
         if (ok)
@@ -3836,14 +3835,15 @@ int runKlangRender(int argc, char** argv)
             tiltMinText = noiseTilt->getText(0.0f, 0);
             tiltMidText = noiseTilt->getText(0.5f, 0);
             tiltMaxText = noiseTilt->getText(1.0f, 0);
-            tiltFrom50 = noiseTilt->getValueForText("50");
+            tiltFromHalf = noiseTilt->getValueForText("0.5");
             levelFromText = noiseLevel->getValueForText("0.25");
             ok = ok && approx(levelQuarter, 0.25f)
                  && approx(tiltMin, 0.5f) && approx(tiltMid, 0.75f)
                  && approx(tiltMax, 1.0f)
-                 && tiltMinText == "0" && tiltMidText == "50"
-                 && tiltMaxText == "100"
-                 && approx(tiltFrom50, 0.5f) && approx(levelFromText, 0.25f);
+                 && tiltMinText == "0.000" && tiltMidText == "0.500"
+                 && tiltMaxText == "1.000"
+                 && approx(tiltFromHalf, 0.5f)
+                 && approx(levelFromText, 0.25f);
         }
 
         std::cout << "noiseLevelQuarter=" << levelQuarter
@@ -3851,7 +3851,7 @@ int runKlangRender(int argc, char** argv)
                   << "/" << tiltMax
                   << " tiltText=" << tiltMinText << "/" << tiltMidText
                   << "/" << tiltMaxText
-                  << " tiltFrom50=" << tiltFrom50
+                  << " tiltFromHalf=" << tiltFromHalf
                   << " levelFrom025=" << levelFromText
                   << " result=" << (ok ? "ok" : "bad") << "\n";
         return ok ? 0 : 1;
@@ -5303,37 +5303,50 @@ int runKlangRender(int argc, char** argv)
 #if KLANG_FILM_THEME
         auto proc = std::make_unique<MacroSixAudioProcessor>();
         auto editor = std::make_unique<MacroSixEditor>(*proc);
-        editor->setSize(1220, 696);
-        editor->setVisible(true);
+
+        const bool filmOn = editorUsesFilmTheme() && klangtheme::filmBase
+                            && klangfont::filmFontActive();
+        const int filmStateTheme =
+            (int) proc->apvts.state.getProperty("theme", -1);
 
         auto snapshot = [&editor]()
         {
             return editor->createComponentSnapshot(editor->getLocalBounds());
         };
-        auto difference = [](const juce::Image& a, const juce::Image& b)
+        editor->setThemeForSnapshot(polytheme::themeFilm);
+        const auto firstFilm = snapshot();
+        // A legacy snapshot theme index must not leave Film (KLANG is
+        // Film-only): setThemeForSnapshot ignores the index.
+        editor->setThemeForSnapshot(polytheme::themeMidDark);
+        const bool stillFilm = editorUsesFilmTheme() && klangtheme::filmBase
+                               && klangfont::filmFontActive();
+        const auto secondFilm = snapshot();
+
+        long long diff = 0;
+
+        if (firstFilm.getWidth() != secondFilm.getWidth()
+            || firstFilm.getHeight() != secondFilm.getHeight())
         {
-            if (a.getWidth() != b.getWidth() || a.getHeight() != b.getHeight())
-                return (long long) 1 << 30;
-
-            long long diff = 0;
+            diff = (long long) 1 << 30;
+        }
+        else
+        {
             const juce::Image::BitmapData da(
-                a, juce::Image::BitmapData::readOnly);
+                firstFilm, juce::Image::BitmapData::readOnly);
             const juce::Image::BitmapData db(
-                b, juce::Image::BitmapData::readOnly);
+                secondFilm, juce::Image::BitmapData::readOnly);
 
-            for (int y = 0; y < a.getHeight(); ++y)
+            for (int y = 0; y < firstFilm.getHeight(); ++y)
             {
                 const auto* pa = da.getPixelPointer(0, y);
                 const auto* pb = db.getPixelPointer(0, y);
 
-                for (int x = 0; x < a.getWidth(); ++x)
+                for (int x = 0; x < firstFilm.getWidth(); ++x)
                 {
-                    const auto* ca =
-                        reinterpret_cast<const juce::PixelARGB*>(pa
-                                                                 + x * da.pixelStride);
-                    const auto* cb =
-                        reinterpret_cast<const juce::PixelARGB*>(pb
-                                                                 + x * db.pixelStride);
+                    const auto* ca = reinterpret_cast<const juce::PixelARGB*>(
+                        pa + x * da.pixelStride);
+                    const auto* cb = reinterpret_cast<const juce::PixelARGB*>(
+                        pb + x * db.pixelStride);
 
                     if (ca->getRed() != cb->getRed()
                         || ca->getGreen() != cb->getGreen()
@@ -5341,39 +5354,15 @@ int runKlangRender(int argc, char** argv)
                         ++diff;
                 }
             }
+        }
 
-            return diff;
-        };
-
-        editor->setThemeForSnapshot(polytheme::themeMidDark);
-        const auto firstMidDark = snapshot();
-        editor->setThemeForSnapshot(polytheme::themeFilm);
-        const bool filmOn = editorUsesFilmTheme() && klangtheme::filmBase
-                            && klangfont::filmFontActive();
-        const auto firstFilm = snapshot();
-        editor->setThemeForSnapshot(polytheme::themeMidDark);
-        const bool filmOff = ! editorUsesFilmTheme() && ! klangtheme::filmBase
-                             && ! klangfont::filmFontActive();
-        const auto midDark = snapshot();
-        editor->setThemeForSnapshot(polytheme::themeFilm);
-        const bool filmAgain = editorUsesFilmTheme() && klangtheme::filmBase
-                               && klangfont::filmFontActive();
-        const auto secondFilm = snapshot();
-
-        const long long backDiff = difference(firstFilm, secondFilm);
-        const long long midDarkDiff = difference(firstMidDark, midDark);
-        const long long crossDiff = difference(firstFilm, midDark);
         std::cout << "filmOn=" << (filmOn ? 1 : 0)
-                  << " filmOff=" << (filmOff ? 1 : 0)
-                  << " filmAgain=" << (filmAgain ? 1 : 0)
-                  << " backDiff=" << backDiff
-                  << " midDarkDiff=" << midDarkDiff
-                  << " crossDiff=" << crossDiff << "\n";
-        // One anti-aliased curve pixel can differ by a rounding step after the
-        // layout width round-trip (Film 228 px <-> Mid-Dark 224 px); anything
-        // larger is a real state leak.
-        return filmOn && filmOff && filmAgain && backDiff <= 1
-                       && midDarkDiff == 0 && crossDiff > 1000
+                  << " stillFilm=" << (stillFilm ? 1 : 0)
+                  << " stateTheme=" << filmStateTheme
+                  << " backDiff=" << diff << "\n";
+        return filmOn && stillFilm
+                       && filmStateTheme == polytheme::themeFilm
+                       && diff == 0
                    ? 0
                    : 1;
 #else
@@ -5387,23 +5376,25 @@ int runKlangRender(int argc, char** argv)
         auto editor = std::unique_ptr<juce::AudioProcessorEditor>(processor->createEditor());
         auto* macro = dynamic_cast<MacroSixEditor*>(editor.get());
 
-        if (macro != nullptr)
-        {
-            macro->toggleTheme();
-            macro->toggleTheme();
-        }
+        if (macro == nullptr)
+            return 1;
 
-        std::cout << "theme="
-                  << (int)processor->apvts.state.getProperty("theme", -1) << "\n";
+        const int theme = (int)processor->apvts.state.getProperty("theme", -1);
+        const bool filmActive = editorUsesFilmTheme() && klangtheme::filmBase;
+
+        std::cout << "theme=" << theme
+                  << " filmActive=" << (filmActive ? 1 : 0) << "\n";
 
         juce::MemoryBlock state;
         processor->getStateInformation(state);
         const std::string xml((const char*)state.getData(), state.getSize());
+        const std::string expectedTheme =
+            "theme=\"" + std::to_string((int) polytheme::themeFilm) + "\"";
+        const bool savedTheme = xml.find(expectedTheme) != std::string::npos;
 
-        std::cout << "savedTheme="
-                  << (xml.find("theme=\"0\"") != std::string::npos) << "\n";
+        std::cout << "savedTheme=" << (savedTheme ? 1 : 0) << "\n";
 
-        return 0;
+        return theme == polytheme::themeFilm && filmActive && savedTheme ? 0 : 1;
     }
 
     if (argc > 1 && juce::String(argv[1]) == "--check-preset-theme")
@@ -5418,31 +5409,33 @@ int runKlangRender(int argc, char** argv)
             return 1;
         }
 
-        macro->toggleTheme();
-        macro->toggleTheme(); // 1 -> 0
-
         juce::MemoryBlock state;
         processor->getStateInformation(state);
         const std::string xml((const char*)state.getData(), state.getSize());
-        std::cout << "stateHasTheme="
-                  << (xml.find("theme=\"0\"") != std::string::npos) << "\n";
+        const std::string expectedTheme =
+            "theme=\"" + std::to_string((int) polytheme::themeFilm) + "\"";
+        const bool stateHasTheme = xml.find(expectedTheme) != std::string::npos;
+        std::cout << "stateHasTheme=" << (stateHasTheme ? 1 : 0) << "\n";
 
         auto tmp = juce::File::getSpecialLocation(juce::File::tempDirectory)
                        .getChildFile("KLANG_theme_test.xml");
         macro->savePresetToFile(tmp);
 
         auto presetXml = juce::XmlDocument::parse(tmp);
-        std::cout << "presetHasTheme="
-                  << (presetXml != nullptr && presetXml->hasAttribute("theme"))
-                  << "\n";
+        const bool presetHasTheme =
+            presetXml != nullptr && presetXml->hasAttribute("theme");
+        std::cout << "presetHasTheme=" << (presetHasTheme ? 1 : 0) << "\n";
 
-        macro->toggleTheme(); // 2 -> 0
         macro->loadPresetFromFile(tmp);
-        std::cout << "themeAfterLoad="
-                  << (int)processor->apvts.state.getProperty("theme", -1) << "\n";
+        const int themeAfterLoad =
+            (int)processor->apvts.state.getProperty("theme", -1);
+        std::cout << "themeAfterLoad=" << themeAfterLoad << "\n";
 
         tmp.deleteFile();
-        return 0;
+        return stateHasTheme && ! presetHasTheme
+                       && themeAfterLoad == polytheme::themeFilm
+                   ? 0
+                   : 1;
     }
 
     if (argc > 1 && juce::String(argv[1]) == "--check-preset-fade")
@@ -5879,7 +5872,8 @@ int runKlangRender(int argc, char** argv)
         bool shown = false;
 
         for (auto* l : labels)
-            if (l->getText() == expected)
+            if (l->getText() == expected
+                || l->getText().endsWith("  " + expected))
                 shown = true;
 
         slider->onDragEnd();
@@ -6137,10 +6131,12 @@ int runKlangRender(int argc, char** argv)
         {
             if (auto* s = dynamic_cast<SectionTitleSwitch*>(&c))
             {
-                const auto texts = s->currentTitleTexts();
+                auto texts = s->currentTitleTexts();
 
-                if (texts.size() == 3 && texts[0] == "LFO1"
-                    && texts[1] == "LFO2" && texts[2] == "LFO3")
+                if (texts.size() == 3 && texts[0].removeCharacters(" ")
+                        == "LFO1"
+                    && texts[1].removeCharacters(" ") == "LFO2"
+                    && texts[2].removeCharacters(" ") == "LFO3")
                     lfoSwitch = s;
             }
 
@@ -6995,8 +6991,7 @@ int runKlangRender(int argc, char** argv)
 
         if (snapTheme > 0)
             if (auto* macro = dynamic_cast<MacroSixEditor*>(editor.get()))
-                for (int i = 0; i < snapTheme; ++i)
-                    macro->toggleTheme();
+                macro->setThemeForSnapshot(snapTheme);
 
 
         const auto image = editor->createComponentSnapshot(editor->getLocalBounds());

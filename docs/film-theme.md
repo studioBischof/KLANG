@@ -1,8 +1,11 @@
-# Film-Theme / Test-VST „KLANG-Film“
+# Film-Theme (KLANG)
 
-Stand: 26.12.2026. Das **Film**-Theme (2D-Film-Look aus dem
-NeuerLook-Prototyp, Branch `feel-prototype`) ist additiv in KLANG integriert
-und wird als eigener Test-VST3 **KLANG-Film** gebaut.
+Stand: 28.12.2026. Das **Film**-Theme (2D-Film-Look aus dem
+NeuerLook-Prototyp, Branch `feel-prototype`) ist seit 1.7.0 die einzige
+visuelle Identität von KLANG und der Default des normalen KLANG-Builds
+(`KLANG.vst3` / `KLANG.clap`). Der frühere Test-VST `KLANG-Film` und die
+alten Themes im KLANG-Build sind retired; SCHLAG nutzt die Legacy-Familie
+weiterhin über `klang_ui_legacy`.
 
 **Verbindliche Designregeln: `docs/film-design-system.md`** (Spalten-,
 Abstands-, Typografie-, Knob-, Slider-, Dropdown- und Overlay-Regeln).
@@ -11,14 +14,13 @@ Designwerten gilt das Designsystem-Dokument.
 
 ## Status
 
-- **Film** erscheint in den GUI-Options als **erstes** Theme und ist im
-  Test-VST vorausgewählt. Die bestehenden Themes **Dark**, **Mid-Dark** und
-  **Cream** bleiben unverändert (Farben, Anordnung, Bedienung) und lassen
-  sich live umschalten.
-- Der Test-Build fasst das eigentliche KLANG-VST nicht an: Er hat ein eigenes
-  Target (`KLANG_FILM_VST3`), einen eigenen Produktnamen und einen eigenen
-  State-Dateinamen (`Documents/KLANG/ui/gui-state-film.json`). Die
-  ausgelieferte `../VST3/KLANG.vst3` bleibt unverändert.
+- **Film** ist das einzige Theme in KLANG. Es gibt keinen Theme-Umschalter,
+  keinen Titel-Klick-Zyklus, keine Theme-XML/Paletten-Installation und keine
+  Style/CRT-Spalten mehr; GUI OPTIONS enthält nur Value Labels, Animations,
+  User Folder und Credits.
+- `Documents/KLANG/ui/gui-state.json` (v10) speichert nur theme-neutrale
+  Optionen. Alte `gui-state.json`- und `gui-state-film.json`-Dateien werden
+  beim Laden migriert (Theme-/Style-/Monitor-Keys werden gestrippt).
 - Der Prototyp-Editorbar (GRAIN/WHITE LEVEL/GLOW-Slider, TEXT-Toggle) wurde
   bewusst **nicht** übernommen. Die Default-Werte sind fest eingebaut.
 - Es gibt nur den **Weißmodus** (off-white Ink auf matten Crimson-/Anthrazit-
@@ -218,28 +220,31 @@ Bewusst noch offen für den sektionsweisen Durchgang:
   zusätzlich einen dezenten warm-weißen Glow direkt um jede Box
   (`film::dropdown::glow`).
 
-## Build (Test-VST)
+## Build
 
 ```powershell
-cmake -S . -B build-film -DKLANG_FILM_THEME=ON -DKLANG_FILM_TEST=ON
-cmake --build build-film --config Release --target KLANG_FILM_VST3
+cmake -S . -B build -DKLANG_FILM_THEME=ON -DKLANG_FILM_TEST=ON
+cmake --build build --config Release --target KLANG_VST3
 ```
 
 Ergebnis:
 
-- `build-film/KLANG_FILM_artefacts/Release/VST3/KLANG-Film.vst3`
-- Deploy nach `../VST3/KLANG-Film.vst3` (Post-Build-Schritt; `KLANG.vst3`
-  wird nicht angefasst).
+- `build/KLANG_artefacts/Release/VST3/KLANG.vst3`
+- Deploy nach `../VST3/KLANG.vst3` (Post-Build-Schritt).
 
-Ohne `-DKLANG_FILM_THEME=ON` bleibt der normale KLANG-Build unverändert
-(`KLANG_FILM_THEME` ist standardmäßig `OFF`).
+`KLANG_FILM_THEME=ON`, `KLANG_NEW_THEME=ON`, `KLANG_VIDEO_THEME=OFF` und
+`KLANG_THEME_CUSTOMIZATION=OFF` sind in `CMakeLists.txt` fest verdrahtet
+(gemischte alte Build-Caches werden per `FORCE` aktualisiert). Der frühere
+`KLANG_FILM_VST3`/`KLANG-Film`-Testtarget existiert nicht mehr; für
+Entwicklung und Release wird `KLANG_VST3` bzw. `KLANG_CLAP` gebaut.
 
 ## Umschalten
 
-- **Settings → THEME**: Reihenfolge `Film`, `Dark`, `Mid-Dark`, `Cream`.
-- **Titel-Klick**: `Film → Dark → Mid-Dark → Cream → Film`.
-- Jedes Theme behält seine eigenen Einstellungen (Text/CRT je Theme separat);
-  Film verwendet feste weiße Ink-Farben und den Film-Postprocess statt CRT.
+- Kein Umschalten mehr: Film ist das einzige Theme. `setTheme()` und
+  `setThemeForSnapshot()` erzwingen Film unabhängig von alten State- oder
+  Snapshot-Theme-Werten.
+- Film verwendet feste weiße Ink-Farben und den Film-Postprocess
+  (CPU-Fallback / GPU) statt CRT.
 
 ## Implementierung
 
@@ -254,36 +259,30 @@ Ohne `-DKLANG_FILM_THEME=ON` bleibt der normale KLANG-Build unverändert
 | Graphen, Scope, Graph-Icons | `src/FilterResponseGraph.h`, `src/EnvelopeGraph.h`, `shared/ui/ScopeComponent.h`, `src/GraphToggleButton.h` |
 | Film-Postprocess (CPU/Snapshot) | `shared/ui/FilmEffect.h` |
 | Film-Postprocess (GPU, im CRT-GL-Hook) | `shared/ui/MonitorEffectGL.h` |
-| Editor-Lebenszyklus, Theme-Wechsel, Test-VST-Isolation | `src/PluginEditor.cpp/.h` |
-| Build-Optionen, `KLANG_FILM`-Target, Font-Binary-Data | `CMakeLists.txt`, `shared/CMakeLists.txt` |
+| Editor-Lebenszyklus, Film-only-Theme, gui-state v10 | `src/PluginEditor.cpp/.h` |
+| Build-Optionen (Film-only gesetzt), Font-Binary-Data | `CMakeLists.txt`, `shared/CMakeLists.txt` |
 
 ## Verifikation
 
-Test-Builds (laufende Entwicklung): nur `KLANG_FILM_VST3` bauen/deployen,
-`--check-film-theme` und ein Snapshot prüfen. Die volle Pipeline mit
-Audio-Safety/Nulltest/Benchmark (`run-checks.ps1`) läuft erst vor einem
-Release – nicht bei jedem Test-Build.
-
 ```powershell
-# Headless-Snapshot des Film-Themes (Theme-Index 3 im Film-Build, 1388x748)
-build-film\KLANGRender_artefacts\Release\KLANGRender.exe `
-    --theme-snapshot out-film.png 3
+# Headless-Snapshot des Film-Themes (immer 1388x748)
+build\KLANGRender_artefacts\Release\KLANGRender.exe `
+    --theme-snapshot out-film.png
 
-# Live-Wechsel Mid-Dark -> Film -> Mid-Dark -> Film muss pixelgleich bleiben
-build-film\KLANGRender_artefacts\Release\KLANGRender.exe --check-film-theme
+# Film-only / gui-state / alte Theme-Indizes bleiben Film
+build\KLANGRender_artefacts\Release\KLANGRender.exe --check-film-theme
 
-# Volle Pipeline (nur vor Release)
-pwsh tools/run-checks.ps1 -SkipBuild -BuildDir build-film
+# Volle Pipeline
+pwsh tools/run-checks.ps1
 ```
 
-Hinweis: `KLANGRender`-Snapshots schreiben in `Documents/KLANG/ui/gui-state.json`;
-`run-checks.ps1` sichert/restoriert die Datei. Manuelle Snapshots daher mit
-Backup oder gegen das Test-VST-State-File (`gui-state-film.json`) laufen
-lassen.
+Hinweis: `KLANGRender`-Snapshots schreiben in
+`Documents/KLANG/ui/gui-state.json`; `run-checks.ps1` sichert/restoriert die
+Datei. Manuelle Snapshots daher mit Backup laufen lassen.
 
-## Offen bis zur offiziellen Integration
+## Offen
 
-- Film als Default in den normalen KLANG-Build übernehmen
-  (`KLANG_FILM_THEME` Default / Release-Paket / Doku / Screenshots).
 - Optional: Fine-Tuning der Referenz-Anordnung (das aktuelle Raster bleibt
   funktional erhalten) und der späteren Werte-Editierbarkeit.
+- Phase B/C der Designsprache: physische Trennung der Shared-Libraries und
+  weitere Token-/Builder-Konsolidierung (siehe `docs/roadmap.md`).

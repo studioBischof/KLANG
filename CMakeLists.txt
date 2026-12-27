@@ -1,34 +1,19 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KLANG VERSION 1.6.13 LANGUAGES C CXX)
+project(KLANG VERSION 1.7.0 LANGUAGES C CXX)
 
-# Experimental looping video background ("Video" theme). Off by default:
-# see docs/video-theme.md. Enabling it requires the packed frame blob from
-# tools/pack-theme-video.ps1.
-option(KLANG_VIDEO_THEME "Build the experimental video background theme" OFF)
-
-# Film theme (2D film grain / matte panel look). Runs in white-ink mode with
-# baked prototype defaults. Off by default so the normal KLANG build stays
-# untouched; the KLANG-Film test VST enables it.
-option(KLANG_FILM_THEME "Build the Film theme slot" OFF)
-option(KLANG_FILM_TEST "Build the separate KLANG-Film test VST3" OFF)
-
-if (KLANG_FILM_THEME AND NOT KLANG_NEW_THEME)
-    message(FATAL_ERROR "KLANG_FILM_THEME requires KLANG_NEW_THEME=ON")
-endif()
-
-# Optional theme customization UI in GUI OPTIONS (style columns, highlight
-# picker, load/save/reset theme). Internal option, off by default like the
-# video background theme.
-option(KLANG_THEME_CUSTOMIZATION "Show theme style controls and theme file actions in GUI OPTIONS" OFF)
+# KLANG is Film-only: the Film theme is the product identity, legacy themes
+# (Dark/Mid-Dark/Cream/Video) are not selectable and their GUI customization
+# controls are not compiled in. These cache values are forced ON/OFF so an
+# old build directory cannot keep a legacy configuration alive.
+set(KLANG_FILM_THEME ON CACHE BOOL "KLANG is Film-only (Film theme)" FORCE)
+set(KLANG_NEW_THEME ON CACHE BOOL "Use the klangtheme LookAndFeel" FORCE)
+set(KLANG_VIDEO_THEME OFF CACHE BOOL "Experimental video theme (retired)" FORCE)
+set(KLANG_THEME_CUSTOMIZATION OFF CACHE BOOL "Legacy theme style controls (retired)" FORCE)
 
 # Optional custom UI font (JetBrains Mono). Off by default; when OFF the UI is
 # pixel-identical to the previous default font. See docs/font-option.md.
 option(KLANG_CUSTOM_FONT "Use a custom UI font (JetBrains Mono)" OFF)
-
-# New LookAndFeel switch (shared/KlangLookAndFeel.h, klangtheme). Off by
-# default; when OFF the UI keeps using polytheme/squareLookAndFeel unchanged.
-option(KLANG_NEW_THEME "Use the new klangtheme LookAndFeel for the Dark theme" ON)
 
 # GPU CRT post-process path for the editor (MONITOR). It uses a small hook
 # in the vendored juce_opengl component renderer (see
@@ -196,16 +181,10 @@ add_subdirectory(vendor/JUCE)
 # Products choose their theme family explicitly: klang_ui_legacy (SCHLAG /
 # old theme family) or klang_ui_film (KLANG / future Film products). The
 # neutral klang_ui target is the common base and carries no theme defaults.
-# Transitional until Phase A: the Film target is selected when
-# KLANG_FILM_THEME is configured ON; the normal KLANG build still links the
-# legacy family until Film becomes the KLANG default.
+# KLANG links the Film family unconditionally (Film-only).
 add_subdirectory(shared)
 
-if (KLANG_FILM_THEME)
-    set(KLANG_UI_TARGET klang_ui_film)
-else()
-    set(KLANG_UI_TARGET klang_ui_legacy)
-endif()
+set(KLANG_UI_TARGET klang_ui_film)
 message(STATUS "KLANG UI kit API ${KLANG_UI_API_VERSION}, theme family target: ${KLANG_UI_TARGET}")
 
 if (KLANG_CLAP_PROTOTYPE)
@@ -671,88 +650,6 @@ target_link_libraries(KLANGThemePreview PRIVATE
 
 if (KLANG_FILM_THEME)
     target_link_libraries(KLANGThemePreview PRIVATE KlangFilmFonts)
-endif()
-
-# Separate KLANG-Film test VST3 (same synth, Film theme present and selected
-# by default). Does not replace or touch ../VST3/KLANG.vst3.
-if (WIN32 AND KLANG_FILM_TEST)
-    if (NOT KLANG_FILM_THEME)
-        message(FATAL_ERROR "KLANG_FILM_TEST requires KLANG_FILM_THEME=ON")
-    endif()
-
-    juce_add_plugin(KLANG_FILM
-        COMPANY_NAME "studioBischof"
-        PRODUCT_NAME "KLANG-Film"
-        VERSION ${PROJECT_VERSION}
-        BUNDLE_ID "com.studiobischof.klang-film"
-        IS_SYNTH TRUE
-        NEEDS_MIDI_INPUT TRUE
-        NEEDS_MIDI_OUTPUT FALSE
-        IS_MIDI_EFFECT FALSE
-        EDITOR_WANTS_KEYBOARD_FOCUS TRUE
-        COPY_PLUGIN_AFTER_BUILD FALSE
-        PLUGIN_MANUFACTURER_CODE Bjrn
-        PLUGIN_CODE KlFm
-        FORMATS VST3
-        VST3_CATEGORIES "Instrument"
-    )
-
-    target_sources(KLANG_FILM PRIVATE
-        src/PluginProcessor.cpp
-        src/PluginEditor.cpp
-        src/MasterFx.cpp
-        src/TutorialOverlay.cpp
-        src/core/ModelCatalog.cpp
-    )
-
-    target_include_directories(KLANG_FILM PRIVATE
-        src
-        ${KLANG_GENERATED_DIR}
-    )
-    target_include_directories(KLANG_FILM SYSTEM PRIVATE
-        vendor/eurorack
-        vendor/sst-filters/include
-        vendor/sst-basic-blocks/include
-    )
-
-    target_compile_definitions(KLANG_FILM PRIVATE
-        POLY_VERSION_STRING="${PROJECT_VERSION}"
-        KLANG_CRT_GPU=$<BOOL:${KLANG_CRT_GPU}>
-        KLANG_FILM_TEST=1
-        JUCE_WEB_BROWSER=0
-        JUCE_USE_CURL=0
-        JUCE_VST3_CAN_REPLACE_VST2=0
-        JUCE_REPORT_APP_USAGE=0
-        SIMDE_UNAVAILABLE=${KLANG_SIMDE_UNAVAILABLE}
-    )
-
-    target_link_libraries(KLANG_FILM PRIVATE
-        klang_ui_film
-        KlangPresets
-        KlangThemes
-        KlangIRs
-        KlangTutorials
-        KlangFilmFonts
-        plaits_dsp
-        braids_dsp
-        juce::juce_audio_utils
-        juce::juce_dsp
-        juce::juce_audio_formats
-        juce::juce_gui_extra
-        juce::juce_opengl
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags
-    )
-
-    set(KLANG_FILM_DEPLOY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../VST3")
-    add_custom_command(TARGET KLANG_FILM_VST3 POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${KLANG_FILM_DEPLOY_DIR}"
-        COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
-                "${CMAKE_CURRENT_SOURCE_DIR}/cmake/deploy-vst3.ps1"
-                "${CMAKE_CURRENT_BINARY_DIR}/KLANG_FILM_artefacts/$<CONFIG>/VST3/KLANG-Film.vst3"
-                "${KLANG_FILM_DEPLOY_DIR}/KLANG-Film.vst3"
-        COMMENT "Deploying KLANG-Film.vst3 -> ${KLANG_FILM_DEPLOY_DIR}"
-        VERBATIM)
 endif()
 
 # Link-time code generation (/GL + /LTCG) was tested and measured slower for

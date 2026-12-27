@@ -1,7 +1,7 @@
 # KLANG Film-Theme — Designsystem
 
-Stand: 26.12.2026. Verbindliche Regeln für das Film-Theme (2D-Film-Look) im
-Test-VST `KLANG-Film`. Quelle ist der Prototyp (`KLANGPrototype`,
+Stand: 28.12.2026. Verbindliche Regeln für das Film-Theme (2D-Film-Look) in
+KLANG (Film-only seit 1.7.0; früher Test-VST `KLANG-Film`). Quelle ist der Prototyp (`KLANGPrototype`,
 `docs/feel-prototype-design-system.md` im feel-prototype-Worktree); die
 Werte hier sind die am VST verifizierten Umsetzungen inkl. aller Korrekturen
 aus der Sektion-für-Sektion-Abnahme. Bei Widersprüchen zu diesem Dokument

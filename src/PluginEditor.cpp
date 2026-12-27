@@ -434,6 +434,7 @@ void removePerThemeStyleProperties(juce::ValueTree& state)
     state.removeProperty("monitorCurve", nullptr);
     state.removeProperty("monitorScan", nullptr);
     state.removeProperty("monitorGlow", nullptr);
+    state.removeProperty("theme", nullptr);
 }
 
 // Resolves the per-theme background colour. New files store the colour as an
@@ -570,9 +571,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     setSize(designtokens::editorWidth, designtokens::editorHeight);
 
     // GUI style is global to the user, not part of the DAW project: load the
-    // last global values before anything reads the theme or value mode.
+    // last global values before anything reads the value mode. KLANG is
+    // Film-only; legacy theme palettes are not loaded.
     loadGuiState();
-    loadThemePaletteOverrides();
     loadControlTooltips();
     currentPresetDescription =
         processor.apvts.state.getProperty("description", "").toString().trim();
@@ -670,27 +671,18 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                                                     juce::Font::bold)));
     titleLabel.setColour(juce::Label::textColourId, accent);
     titleLabel.setJustificationType(juce::Justification::centredLeft);
-    titleLabel.setInterceptsMouseClicks(true, false);
-    polyui::interaction::declare(titleLabel, polyui::interaction::Cursor::Hand,
-                                 polyui::interaction::Hover::None);
-    titleLabel.setTooltip("Click to change theme");
-    registerTooltipKey(titleLabel, "theme");
-    // Test build: the sine-wave mark replaces the red full stop.
+    titleLabel.setInterceptsMouseClicks(false, false);
+    // Film-only: the wordmark is not a theme switch.
     titleLabel.setShowTitleWaves(true);
-    titleLabel.onClick = [this] { toggleTheme(); };
     content.addAndMakeVisible(titleLabel);
 
-    subtitleLabel.setText("MI inspired polyphonic Synthesizer",
+    subtitleLabel.setText("MI INSPIRED POLYPHONIC SYNTHESIZER",
                           juce::dontSendNotification);
-    subtitleLabel.setFont(juce::Font(klangfont::options(10.5f)));
+    subtitleLabel.setFont(klangfont::filmLabelMediumFont(
+        klangtheme::film::typography::headerSubtitleScale, 0.12f));
     subtitleLabel.setColour(juce::Label::textColourId, dimText);
     subtitleLabel.setJustificationType(juce::Justification::centredLeft);
-    subtitleLabel.setInterceptsMouseClicks(true, false);
-    polyui::interaction::declare(subtitleLabel, polyui::interaction::Cursor::Hand,
-                                 polyui::interaction::Hover::None);
-    subtitleLabel.setTooltip("Click to change theme");
-    registerTooltipKey(subtitleLabel, "theme");
-    subtitleLabel.onClick = [this] { toggleTheme(); };
+    subtitleLabel.setInterceptsMouseClicks(false, false);
     content.addAndMakeVisible(subtitleLabel);
 
     auto addChoice = [&](int column, const juce::String& id, const juce::String& name)
@@ -2173,7 +2165,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     presetSaveAsButton.onClick = [this] { showSavePresetDialog(true); };
 
     installFactoryPresets();
-    installFactoryThemes();
     installFactoryTutorials();
     refreshPresetList();
 
@@ -2652,10 +2643,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         loadControlTooltips();
         loadOpenSourceCredits();
         loadGuiState();
-        loadThemePaletteOverrides();
-        const int guiTheme =
-            (int) processor.apvts.state.getProperty("theme", currentTheme);
-        setTheme(guiTheme, false);
+        setTheme(polytheme::themeFilm, false);
         const int guiNumbers = (int) processor.apvts.state.getProperty(
             "numbersMode", numbersMode);
 
@@ -2805,15 +2793,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     {
         lastHostStateGeneration = processor.getHostStateGeneration();
         loadGuiState();
-        // Test VST: Film is the first theme and starts selected on a fresh
-        // install. Saved gui-state files keep their choice.
-#if KLANG_FILM_TEST
-        constexpr int defaultTheme = polytheme::themeFilm;
-#else
-        constexpr int defaultTheme = polytheme::themeMidDark;
-#endif
-        setTheme((int)processor.apvts.state.getProperty("theme", defaultTheme),
-                 false);
+        // KLANG is Film-only: legacy theme values are migrated on load.
+        setTheme(polytheme::themeFilm, false);
         applyMonitorSettings(false);
 
         if (processor.getHostStateGeneration() == lastHostStateGeneration)
@@ -3065,14 +3046,10 @@ juce::var MacroSixEditor::dumpInteraction() const
     return juce::var(root);
 }
 
-void MacroSixEditor::toggleTheme()
-{
-    setTheme(polytheme::nextThemeSlot(currentTheme), true);
-}
-
 void MacroSixEditor::setThemeForSnapshot(int index)
 {
-    setTheme(polytheme::clampTheme(index), false);
+    juce::ignoreUnused(index);
+    setTheme(polytheme::themeFilm, false);
 
     // Snapshots must be deterministic: pin the film intro at full opacity
     // instead of depending on how much real time the 150 ms fade has run.
@@ -3150,11 +3127,11 @@ void MacroSixEditor::applyGraphAnimationSettings()
 
 void MacroSixEditor::setTheme(int index, bool saveToState)
 {
-    const int previousTheme = currentTheme;
-    currentTheme = polytheme::clampTheme(index);
+    juce::ignoreUnused(index);
+    currentTheme = polytheme::themeFilm;
 
-    // Each theme carries its own text/line/fill, background and CRT styling.
-    // A theme that has never been adjusted starts with its factory defaults.
+    // Film-only: per-theme style/monitor properties from older versions are
+    // ignored and stripped by loadGuiState(); the Film palette is fixed.
     const auto defaults = polytheme::themeStyleDefaults(currentTheme);
 
     const auto themeKey = [this](const char* name)
@@ -3202,12 +3179,12 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
             : -1.0f;
 
     const bool wasNewThemeLook = editorUsesNewTheme();
-    // Previous theme of THIS editor (not the process-global film flag,
-    // which a previously closed Film editor may have left set).
-    const bool wasFilmLook =
-        previousTheme == klangtheme::filmBaseSlot;
+    // First setTheme() enters Film (and switches the canvas to 1388 x 748);
+    // all later calls are re-applies of the Film palette.
+    const bool wasFilmLook = filmThemeApplied;
 
     applyEditorPalette(currentTheme);
+    filmThemeApplied = true;
     const bool isNewThemeLook = editorUsesNewTheme();
     const bool isFilmLook = editorUsesFilmTheme();
     applyFilmFonts(*this, isFilmLook, filmFontBackups);
@@ -8341,18 +8318,32 @@ juce::File MacroSixEditor::voicesSectionFile() const
 
 juce::File MacroSixEditor::guiStateFile() const
 {
-    // The KLANG-Film test VST keeps its own GUI state file so theme/number/
-    // animation choices never touch the regular KLANG VST's gui-state.json.
-#if KLANG_FILM_TEST
-    return uiSectionFile("gui-state-film.json");
-#else
+    // KLANG is Film-only: one canonical GUI state file. The old Film test
+    // VST file (gui-state-film.json) is read once as a migration source when
+    // gui-state.json does not exist yet.
     return uiSectionFile("gui-state.json");
-#endif
 }
 
 void MacroSixEditor::loadGuiState()
 {
+    auto& state = processor.apvts.state;
+
+    // Strip every legacy theme/style/monitor key from host/project state and
+    // pin the only supported theme. Old gui-state files are migrated v10:
+    // only theme-neutral options (Value Labels, Animations, graph toggles)
+    // survive; theme/style/monitor keys are ignored.
+    removePerThemeStyleProperties(state);
+    state.setProperty("theme", polytheme::themeFilm, nullptr);
+
     auto file = guiStateFile();
+
+    if (! file.existsAsFile())
+    {
+        const auto legacyFilmFile = uiSectionFile("gui-state-film.json");
+
+        if (legacyFilmFile.existsAsFile())
+            file = legacyFilmFile;
+    }
 
     if (! file.existsAsFile())
         return;
@@ -8363,9 +8354,6 @@ void MacroSixEditor::loadGuiState()
     if (obj == nullptr)
         return;
 
-    const auto versionValue = obj->getProperty("version");
-    const int version = versionValue.isVoid() ? 1 : (int) versionValue;
-
     auto apply = [this, obj](const juce::String& key)
     {
         const auto value = obj->getProperty(key);
@@ -8374,121 +8362,6 @@ void MacroSixEditor::loadGuiState()
             processor.apvts.state.setProperty(key, value, nullptr);
     };
 
-    if (version < 4)
-    {
-        // Version 4 introduced the Paper theme as slot 1; Terminal, Atari and
-        // Inverse were removed by later schemas, leaving only the optional
-        // Video theme (old slot 4 -> new slot 2). Remap the active theme and
-        // every per-theme value.
-        static const char* styleNames[] = {
-            "highlightColor", "highlightFollowTextStyle", "textBrightness",
-            "textSaturation", "textTint", "backdropColor",
-            "backdropBrightness", "backdropSaturation", "backdropTint"
-        };
-        static const char* monitorNames[] = {
-            "monitorCurve", "monitorScan", "monitorGlow"
-        };
-        static const char* allNames[] = {
-            "highlightColor", "highlightFollowTextStyle", "textBrightness",
-            "textSaturation", "textTint", "backdropColor",
-            "backdropBrightness", "backdropSaturation", "backdropTint",
-            "monitorCurve", "monitorScan", "monitorGlow"
-        };
-
-        auto& state = processor.apvts.state;
-
-        for (int slot = 0; slot < 5; ++slot)
-            for (const char* name : allNames)
-                state.removeProperty(juce::String(name) + juce::String(slot),
-                                     nullptr);
-
-        // Old slot -> new slot. Old 1 (Terminal), old 2 (Atari) and old 3
-        // (Inverse) are dropped; Video only survives when compiled in.
-        const int videoSlot =
-            polytheme::themeCount() > polytheme::themeVideo ? polytheme::themeVideo
-                                                            : -1;
-        const int slotMap[5] = { 0, -1, -1, -1, videoSlot };
-        const bool dropLegacyDarkStyle = version < 3;
-
-        for (int oldSlot = 0; oldSlot < 5; ++oldSlot)
-        {
-            const int newSlot = slotMap[oldSlot];
-
-            if (newSlot < 0)
-                continue;
-
-            const auto oldSuffix = juce::String(oldSlot);
-            const auto newSuffix = juce::String(newSlot);
-
-            if (! (dropLegacyDarkStyle && newSlot == 0))
-            {
-                for (const char* name : styleNames)
-                {
-                    const auto value =
-                        obj->getProperty(juce::String(name) + oldSuffix);
-
-                    if (! value.isVoid())
-                        state.setProperty(juce::String(name) + newSuffix,
-                                          value, nullptr);
-                }
-            }
-
-            for (const char* name : monitorNames)
-            {
-                const auto value =
-                    obj->getProperty(juce::String(name) + oldSuffix);
-
-                if (! value.isVoid())
-                    state.setProperty(juce::String(name) + newSuffix, value,
-                                      nullptr);
-            }
-        }
-
-        const auto oldThemeValue = obj->getProperty("theme");
-
-        if (! oldThemeValue.isVoid())
-        {
-            const int oldTheme = (int) oldThemeValue;
-            int newTheme = 0;
-
-            if (oldTheme == 4
-                && polytheme::themeCount() > polytheme::themeVideo)
-                newTheme = polytheme::themeVideo;
-
-            state.setProperty("theme", newTheme, nullptr);
-        }
-
-        apply("numbersMode");
-
-        // The old global CRT monitor flag belonged to the classic Terminal
-        // theme, which no longer exists; the remaining themes start with their
-        // own defaults.
-
-        // Move the legacy per-slot default XML files: only old Video (slot 4)
-        // survives as the optional new slot 2; old Terminal/Atari/Inverse
-        // defaults (1.xml, 2.xml, 3.xml) are dropped. Paper starts fresh.
-        auto defaultsDir = uiSectionFile("theme-defaults");
-
-        if (defaultsDir.isDirectory())
-        {
-            for (const char* obsolete : { "1.xml", "2.xml", "3.xml" })
-            {
-                const auto obsoleteFile = defaultsDir.getChildFile(obsolete);
-
-                if (obsoleteFile.existsAsFile())
-                    obsoleteFile.deleteFile();
-            }
-
-            const auto oldFour = defaultsDir.getChildFile("4.xml");
-
-            if (oldFour.existsAsFile())
-                oldFour.moveFileTo(defaultsDir.getChildFile("3.xml"));
-        }
-
-        return;
-    }
-
-    apply("theme");
     apply("numbersMode");
     apply("animationMode");
     apply("filterAnim");
@@ -8496,305 +8369,27 @@ void MacroSixEditor::loadGuiState()
     apply("auxEnvAnim");
     apply("ampEnvAnim");
 
-    for (int i = 0; i < polytheme::themeCount(); ++i)
-    {
-        const auto suffix = juce::String(i);
-
-        apply("monitorOn" + suffix);
-        apply("highlightColor" + suffix);
-        apply("highlightFollowTextStyle" + suffix);
-        apply("textBrightness" + suffix);
-        apply("textSaturation" + suffix);
-        apply("textTint" + suffix);
-        apply("backdropColor" + suffix);
-        apply("backdropBrightness" + suffix);
-        apply("backdropSaturation" + suffix);
-        apply("backdropTint" + suffix);
-        apply("monitorCurve" + suffix);
-        apply("monitorScan" + suffix);
-        apply("monitorGlow" + suffix);
-    }
-
-    if (version < 6)
-    {
-        // Schema 6 changes the Paper ink from near-black (#211F1C) to the
-        // warm grey #6D6962. Saved styles still carrying the old factory
-        // highlight follow the new default.
-        const auto key = "highlightColor" + juce::String(polytheme::themePaper);
-        const auto stored = processor.apvts.state.getProperty(key);
-
-        if (stored.isVoid()
-            || stored.toString().equalsIgnoreCase("211f1c"))
-            processor.apvts.state.setProperty(key, "6d6962", nullptr);
-    }
-
-    if (version < 7)
-    {
-        // Schema 7 removes the Atari theme: old slot 3 is dropped and the
-        // optional Video slot moves from 4 to 3. An active Atari choice falls
-        // back to Dark; an active Video choice follows the new slot (or Dark
-        // when the video theme is not compiled in).
-        static const char* names[] = {
-            "highlightColor", "highlightFollowTextStyle", "textBrightness",
-            "textSaturation", "textTint", "backdropColor",
-            "backdropBrightness", "backdropSaturation", "backdropTint",
-            "monitorOn", "monitorCurve", "monitorScan", "monitorGlow"
-        };
-        auto& state = processor.apvts.state;
-
-        for (const char* name : names)
-        {
-            const auto base = juce::String(name);
-            state.removeProperty(base + "3", nullptr);
-            state.removeProperty(base + "4", nullptr);
-
-            const auto oldVideo = obj->getProperty(base + "4");
-
-            if (! oldVideo.isVoid())
-                state.setProperty(base + "3", oldVideo, nullptr);
-        }
-
-        const int oldTheme = (int) state.getProperty("theme", 0);
-
-        if (oldTheme == 3)
-            state.setProperty("theme", 0, nullptr);
-        else if (oldTheme == 4)
-            state.setProperty(
-                "theme",
-                polytheme::themeCount() > polytheme::themeVideo
-                    ? polytheme::themeVideo : 0,
-                nullptr);
-
-        auto defaultsDir = uiSectionFile("theme-defaults");
-
-        if (defaultsDir.isDirectory())
-        {
-            const auto oldAtari = defaultsDir.getChildFile("3.xml");
-
-            if (oldAtari.existsAsFile())
-                oldAtari.deleteFile();
-
-            const auto oldVideo = defaultsDir.getChildFile("4.xml");
-
-            if (oldVideo.existsAsFile())
-            {
-                const auto dest = defaultsDir.getChildFile("3.xml");
-
-                if (dest.existsAsFile())
-                    dest.deleteFile();
-
-                oldVideo.moveFileTo(dest);
-            }
-        }
-    }
-
-    if (version < 8)
-    {
-        // Schema 8 removes the Terminal theme: old slot 2 is dropped and the
-        // optional Video slot moves from 3 to 2. An active Terminal choice
-        // falls back to Dark; an active Video choice follows the new slot (or
-        // Dark when the video theme is not compiled in).
-        static const char* names[] = {
-            "highlightColor", "highlightFollowTextStyle", "textBrightness",
-            "textSaturation", "textTint", "backdropColor",
-            "backdropBrightness", "backdropSaturation", "backdropTint",
-            "monitorOn", "monitorCurve", "monitorScan", "monitorGlow"
-        };
-        auto& state = processor.apvts.state;
-
-        for (const char* name : names)
-        {
-            const auto base = juce::String(name);
-            state.removeProperty(base + "2", nullptr);
-            state.removeProperty(base + "3", nullptr);
-
-            const auto oldVideo = obj->getProperty(base + "3");
-
-            if (! oldVideo.isVoid())
-                state.setProperty(base + "2", oldVideo, nullptr);
-        }
-
-        const int oldTheme = (int) state.getProperty("theme", 0);
-
-        if (oldTheme == 2)
-            state.setProperty("theme", 0, nullptr);
-        else if (oldTheme == 3)
-            state.setProperty(
-                "theme",
-                polytheme::themeCount() > polytheme::themeVideo
-                    ? polytheme::themeVideo : 0,
-                nullptr);
-
-        auto defaultsDir = uiSectionFile("theme-defaults");
-
-        if (defaultsDir.isDirectory())
-        {
-            const auto oldTerminal = defaultsDir.getChildFile("2.xml");
-
-            if (oldTerminal.existsAsFile())
-                oldTerminal.deleteFile();
-
-            const auto oldVideo = defaultsDir.getChildFile("3.xml");
-
-            if (oldVideo.existsAsFile())
-            {
-                const auto dest = defaultsDir.getChildFile("2.xml");
-
-                if (dest.existsAsFile())
-                    dest.deleteFile();
-
-                oldVideo.moveFileTo(dest);
-            }
-        }
-    }
-
-    if (version < 9)
-    {
-        // Schema 9 adds the Mid-Dark theme as slot 2 (between Dark 0 and
-        // Cream 1) and moves the optional Video theme from old slot 2 to slot
-        // 3. Cream keeps its slot and stays untouched; Mid-Dark starts with
-        // its factory defaults.
-        static const char* names[] = {
-            "highlightColor", "highlightFollowTextStyle", "textBrightness",
-            "textSaturation", "textTint", "backdropColor",
-            "backdropBrightness", "backdropSaturation", "backdropTint",
-            "monitorOn", "monitorCurve", "monitorScan", "monitorGlow"
-        };
-        auto& state = processor.apvts.state;
-        const bool hasVideo =
-            polytheme::themeCount() > polytheme::themeVideo;
-
-        for (const char* name : names)
-        {
-            const auto base = juce::String(name);
-            const auto oldVideo = state.getProperty(base + "2");
-
-            state.removeProperty(base + "3", nullptr);
-
-            if (hasVideo && ! oldVideo.isVoid())
-                state.setProperty(base + "3", oldVideo, nullptr);
-
-            state.removeProperty(base + "2", nullptr);
-        }
-
-        const int oldTheme = (int) state.getProperty("theme", 0);
-        int newTheme = oldTheme;
-
-        if (oldTheme == 2)
-            newTheme = hasVideo ? polytheme::themeVideo : polytheme::themeDark;
-        else if (oldTheme == 3 && ! hasVideo)
-            newTheme = polytheme::themeDark;
-
-        state.setProperty("theme", newTheme, nullptr);
-
-        auto defaultsDir = uiSectionFile("theme-defaults");
-
-        if (defaultsDir.isDirectory())
-        {
-            const auto oldVideo = defaultsDir.getChildFile("2.xml");
-
-            if (oldVideo.existsAsFile())
-            {
-                if (hasVideo)
-                {
-                    const auto dest = defaultsDir.getChildFile("3.xml");
-
-                    if (dest.existsAsFile())
-                        dest.deleteFile();
-
-                    oldVideo.moveFileTo(dest);
-                }
-                else
-                {
-                    oldVideo.deleteFile();
-                }
-            }
-            else if (! hasVideo)
-            {
-                const auto obsolete = defaultsDir.getChildFile("3.xml");
-
-                if (obsolete.existsAsFile())
-                    obsolete.deleteFile();
-            }
-        }
-    }
-
     applyGraphAnimationSettings();
 }
 
 void MacroSixEditor::saveGuiState()
 {
+    auto& state = processor.apvts.state;
+    removePerThemeStyleProperties(state);
+    state.setProperty("theme", polytheme::themeFilm, nullptr);
+
     auto* root = new juce::DynamicObject();
-    root->setProperty("version", 9);
-    root->setProperty("theme", currentTheme);
+    root->setProperty("version", 10);
     root->setProperty("numbersMode", numbersMode);
     root->setProperty("animationMode", animationMode);
     root->setProperty("filterAnim",
-                      (bool) processor.apvts.state.getProperty("filterAnim",
-                                                              false));
+                      (bool) state.getProperty("filterAnim", false));
     root->setProperty("filterEnvAnim",
-                      (bool) processor.apvts.state.getProperty("filterEnvAnim",
-                                                              false));
+                      (bool) state.getProperty("filterEnvAnim", false));
     root->setProperty("auxEnvAnim",
-                      (bool) processor.apvts.state.getProperty("auxEnvAnim",
-                                                              false));
+                      (bool) state.getProperty("auxEnvAnim", false));
     root->setProperty("ampEnvAnim",
-                      (bool) processor.apvts.state.getProperty("ampEnvAnim",
-                                                              false));
-
-    auto read = [this](const juce::String& key, double fallback)
-    {
-        return (double) processor.apvts.state.getProperty(key, fallback);
-    };
-    auto readString = [this](const juce::String& key,
-                             const juce::String& fallback)
-    {
-        const auto value = processor.apvts.state.getProperty(key);
-        return value.isVoid() ? fallback : value.toString();
-    };
-
-    for (int i = 0; i < polytheme::themeCount(); ++i)
-    {
-        const auto suffix = juce::String(i);
-        const auto defaults = polytheme::themeStyleDefaults(i);
-
-        root->setProperty(
-            "highlightColor" + suffix,
-            readString("highlightColor" + suffix,
-                       polytheme::colourToHexString(
-                           polytheme::themeDefaultHighlightColour(i))));
-        root->setProperty(
-            "highlightFollowTextStyle" + suffix,
-            (bool) processor.apvts.state.getProperty(
-                "highlightFollowTextStyle" + suffix,
-                defaults.highlightFollowTextStyle));
-        root->setProperty("textBrightness" + suffix,
-                          read("textBrightness" + suffix,
-                               defaults.textBrightness));
-        root->setProperty("textSaturation" + suffix,
-                          read("textSaturation" + suffix,
-                               defaults.textSaturation));
-        root->setProperty("textTint" + suffix,
-                          read("textTint" + suffix, defaults.textTint));
-        root->setProperty(
-            "backdropColor" + suffix,
-            polytheme::colourToHexString(
-                resolveBackdropColour(processor.apvts.state, i, false)));
-
-        root->setProperty("monitorOn" + suffix,
-                          (bool) processor.apvts.state.getProperty(
-                              "monitorOn" + suffix, defaults.monitorOn));
-        root->setProperty("monitorCurve" + suffix,
-                          read("monitorCurve" + suffix,
-                               defaults.monitorCurve));
-        root->setProperty("monitorScan" + suffix,
-                          read("monitorScan" + suffix,
-                               defaults.monitorScan));
-        root->setProperty("monitorGlow" + suffix,
-                          juce::jlimit(0.0, 50.0,
-                                       read("monitorGlow" + suffix,
-                                            defaults.monitorGlow)));
-    }
+                      (bool) state.getProperty("ampEnvAnim", false));
 
     auto file = guiStateFile();
     file.getParentDirectory().createDirectory();

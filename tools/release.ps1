@@ -9,7 +9,7 @@ docs/screenshots that ship with the release:
   KLANG.clap                                  (from build-clap)
   KLANG-Manual.md
   Clap+Mod-Matrix-Desitinations.md
-  screenshot-dark.png / screenshot-light.png / screenshot-middark.png
+  screenshot-film.png
 
 Usage:
   pwsh tools/release.ps1
@@ -61,9 +61,7 @@ $requiredFiles = @(
     @{ Source = (Join-Path $repo 'docs\KLANG-Manual.md'); Name = 'KLANG-Manual.md' },
     @{ Source = (Join-Path $repo 'docs\klang-logo.svg'); Name = 'klang-logo.svg' },
     @{ Source = (Join-Path $repo 'docs\Clap+Mod-Matrix-Desitinations.md'); Name = 'Clap+Mod-Matrix-Desitinations.md' },
-    @{ Source = (Join-Path $repo 'docs\screenshot-dark.png'); Name = 'screenshot-dark.png' },
-    @{ Source = (Join-Path $repo 'docs\screenshot-light.png'); Name = 'screenshot-light.png' },
-    @{ Source = (Join-Path $repo 'docs\screenshot-middark.png'); Name = 'screenshot-middark.png' }
+    @{ Source = (Join-Path $repo 'docs\screenshot-film.png'); Name = 'screenshot-film.png' }
 )
 
 if (-not (Test-Path -LiteralPath $vst3Source)) {

@@ -1,9 +1,14 @@
 # KLANG — Konzept: Einheitliche Werteanzeige
 
-Stand: 27.12.2026. Entscheidungen aus dem Design-Review vom 27.12.2026 sind
-eingearbeitet: **keine Prozentdarstellung im UI**, **rein numerische Werte mit
-Einheit wo sinnvoll**, **Nachkommastellen aus der tatsächlich erreichbaren
-Feinheit**.
+Stand: 27.12.2026, **umgesetzt 28.12.2026** in
+`shared/ParameterFormatting.h` + `MacroSixKnob` (`shared/ui/PolyWidgets.h`).
+Entscheidungen aus dem Design-Review vom 27.12.2026 sind eingearbeitet:
+**keine Prozentdarstellung im UI**, **rein numerische Werte mit Einheit wo
+sinnvoll**, **Nachkommastellen aus der tatsächlich erreichbaren Feinheit**.
+Editor und Host/DAW nutzen `formatValue`/`parseValue`; die kompakten
+Center-Readouts für Coarse/Fine/Bend nutzen `formatValueCompact` (ohne Einheit,
+Host behält `st`/`ct`). Tabellen- und Roundtrip-Tests liegen in
+`src/UnitTests.cpp` (`testParameterFormatting`).
 
 ## 1. Ist-Befund (Kurzfassung)
 
@@ -109,7 +114,7 @@ Abweichungen (Auswahl):
 | `tapeDrive`, `tapeSaturation`, `tapeBias`, `wowDepth`, `flutterDepth`, `wowVariance`, `wowDrift` | normiert unipolar (Auflösung 2–3 Dez.) | `0.50`, `0.25` |
 | `tapeInGain`, `tapeOutGain` | dB (Output relativ zur +15-dB-Neutralstellung) | `0.0 dB`, `-15.0 dB` |
 | `wowRate`, `flutterRate` | Hz | `1.00 Hz`, `0.79 Hz` |
-| `seqRate` | Hz | `2.000 Hz` |
+| `seqRate` | Hz (0.01-Hz-Schritt → 2 Dez.) | `2.00 Hz` |
 | `seqStep1..5` | normiert unipolar (Schritt 0.1/100 = 0.001 → 3 Dez.) | `0.500` |
 | `seqRange` | Ganzzahl | `5` |
 | Choice-Parameter (Shape, Filtertyp, Division, Speed, Sync, Mode …) | Choice-Name | `1/4`, `30 IPS`, `Free` |

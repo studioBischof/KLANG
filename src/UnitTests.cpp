@@ -147,6 +147,30 @@ void testParameterFormatting(TestRun& t)
     const juce::NormalisableRange<float> driveRange(0.0f, 100.0f, 1.0f);
     const juce::NormalisableRange<float> tapeOutRange(-15.0f, 45.0f, 0.5f);
     const juce::NormalisableRange<float> envRange(1.0f / 256.0f, 32.0f, 0.0f);
+    const juce::NormalisableRange<float> amountRange(-100.0f, 100.0f, 1.0f);
+    const juce::NormalisableRange<float> oscFmRange(-100.0f, 100.0f, 0.1f);
+    const juce::NormalisableRange<float> irMixRange(0.0f, 25.0f, 0.5f);
+    const juce::NormalisableRange<float> sustainRange(0.0f, 100.0f, 0.1f);
+    const juce::NormalisableRange<float> lfoDelayRange(0.0f, 7.5f, 0.01f);
+    const juce::NormalisableRange<float> glideRange(0.0f, 2.0f, 0.001f);
+    const juce::NormalisableRange<float> oscTrimRange(-24.0f, 24.0f, 0.1f);
+    const juce::NormalisableRange<float> gainRange(-60.0f, 12.0f, 0.1f);
+    const juce::NormalisableRange<float> ampVolumeRange(0.0f, 2.0f, 0.001f);
+    const juce::NormalisableRange<float> tapeInRange(-20.0f, 20.0f, 0.5f);
+    const juce::NormalisableRange<float> compThrRange(-30.0f, 0.0f, 0.1f);
+    const juce::NormalisableRange<float> compMakeupRange(-12.0f, 24.0f, 0.1f);
+    const juce::NormalisableRange<float> compRatioRange(1.0f, 10.0f, 0.1f);
+    const juce::NormalisableRange<float> compAttackRange(1.0f, 100.0f, 0.1f);
+    const juce::NormalisableRange<float> compReleaseRange(10.0f, 1000.0f, 1.0f);
+    const juce::NormalisableRange<float> irPreDelayRange(0.0f, 50.0f, 0.5f);
+    const juce::NormalisableRange<float> lfoRateRange(0.01f, 50.0f, 0.001f);
+    const juce::NormalisableRange<float> wowRateRange(0.05f, 5.0f, 0.01f);
+    const juce::NormalisableRange<float> tapeNRange(0.0f, 1.0f, 0.01f);
+    const juce::NormalisableRange<float> detuneRange(0.0f, 100.0f, 0.1f);
+    const juce::NormalisableRange<float> tuningRange(-2.0f, 2.0f, 1.0f / 12.0f);
+    const juce::NormalisableRange<float> fineTuneRange(-100.0f, 100.0f, 1.0f);
+    const juce::NormalisableRange<float> bendRangeRange(0.0f, 12.0f, 1.0f);
+    const juce::NormalisableRange<float> spreadRange(0.0f, 1.0f, 0.01f);
 
     auto fmt = [](const char* id, float value,
                   const juce::NormalisableRange<float>& range)
@@ -154,66 +178,140 @@ void testParameterFormatting(TestRun& t)
         return formatValue(juce::String(id), value, range).toStdString();
     };
 
-    t.eq(fmt("noiseTilt", 1.0f, noiseTilt), "100", "noiseTilt open");
-    t.eq(fmt("noiseTilt", 0.5f, noiseTilt), "0", "noiseTilt closed");
-    t.eq(fmt("auxOscLevel", 0.5f, unit), "50.00%", "auxOscLevel 50");
-    t.eq(fmt("tuning", 1.0f, bipolar), "12 st", "tuning octave -> semitones");
-    t.eq(fmt("fineTuning", -12.0f, bipolar), "-12 ct", "fineTuning cents");
-    t.eq(fmt("bendRange", 12.0f, unit), "12 st", "bendRange semitones");
-    t.eq(fmt("cutoff", 12000.0f, cutoff), "12000 Hz", "cutoff Hz");
-    t.eq(fmt("resonance", 0.5f, unit), "50.0", "resonance percent");
-    t.eq(fmt("spread", 0.25f, unit), "25", "spread percent");
-    t.eq(fmt("filterEnvAmount", 0.5f, bipolar), "50",
-         "filterEnvAmount percent");
-    t.eq(fmt("keytrack", 0.5f, bipolar), "50", "keytrack percent");
-    t.eq(fmt("drive", 50.0f, unit), "9.0 dB", "drive -> dB");
-    t.eq(fmt("gain", -6.0f, unit), "-6.0 dB", "gain dB");
-    t.eq(fmt("ampVolume", 0.0f, unit), "-60.0 dB", "ampVolume floor");
-    t.eq(fmt("ampVolume", 1.0f, unit), "0.0 dB", "ampVolume 0 dB");
-    t.eq(fmt("tapeOutGain", 15.0f, unit), "0.0 dB", "tapeOutGain null");
-    t.eq(fmt("tapeOutGain", 45.0f, unit), "30.0 dB", "tapeOutGain +30");
-    t.eq(fmt("tapeOutGain", 0.0f, unit), "-15.0 dB", "tapeOutGain -15");
-    t.eq(fmt("tapeInGain", 20.0f, unit), "20.0 dB", "tapeInGain dB");
-    t.eq(fmt("lfoRate", 1.5f, unit), "1.50 Hz", "lfoRate Hz");
-    t.eq(fmt("lfoDelay", 0.5f, unit), "500 ms", "lfoDelay ms");
-    t.eq(fmt("flutterRate", 0.5f, unit), "3.16 Hz", "flutterRate log mapping");
-    t.eq(fmt("tapeBias", 0.25f, unit), "0.25", "tapeBias decimals");
-    t.eq(fmt("noise", 0.125f, unit), "0.125", "noise fine decimals");
-    t.eq(fmt("oscTrim", 0.0f, unit), "0 dB", "oscTrim neutral");
-    t.eq(fmt("oscTrim", 4.2f, unit), "+4.2 dB", "oscTrim positive");
-    t.eq(fmt("oscTrim", -3.3f, unit), "-3.3 dB", "oscTrim negative");
-    t.eq(fmt("ampAttack", 0.004f, unit), "4.00 ms", "ampAttack ms");
-    t.eq(fmt("filterDecay", 0.428f, unit), "428 ms", "filterDecay ms");
-    t.eq(fmt("auxRelease", 2.36f, unit), "2.36 s", "auxRelease seconds");
-    t.near(parseValue("ampAttack", "500 ms", envRange), 0.5, 1.0e-6,
-           "parseValue ampAttack ms");
-    t.near(parseValue("filterRelease", "2.00 s", envRange), 2.0, 1.0e-6,
-           "parseValue filterRelease seconds");
+    // Normalised unitless values: no percent signs or percent scaling.
+    t.eq(fmt("noiseTilt", 1.0f, noiseTilt), "1.000", "noiseTilt open");
+    t.eq(fmt("noiseTilt", 0.5f, noiseTilt), "0.000", "noiseTilt closed");
+    t.eq(fmt("auxOscLevel", 0.5f, unit), "0.500", "auxOscLevel normalised");
+    t.eq(fmt("resonance", 0.5f, unit), "0.500", "resonance normalised");
+    t.eq(fmt("spread", 0.25f, spreadRange), "0.25", "spread resolution 0.01");
+    t.eq(fmt("filterSustain", 30.7f, sustainRange), "0.307",
+         "sustain 0..100 -> 0..1");
+    t.eq(fmt("seqStep1", 50.0f, sustainRange), "0.500",
+         "seqStep 0..100 -> 0..1");
+    t.eq(fmt("filterEnvAmount", 0.5f, bipolar), "+0.500",
+         "filterEnvAmount bipolar normalised");
+    t.eq(fmt("keytrack", 0.5f, bipolar), "+0.500",
+         "keytrack bipolar normalised");
+    t.eq(fmt("velocityToCutoff", 27.0f, amountRange), "+0.27",
+         "velocityToCutoff 0..100 range -> 2 decimals");
+    t.eq(fmt("oscFm", 25.0f, oscFmRange), "+0.250",
+         "oscFm resolution 0.1/100 -> 3 decimals");
+    t.eq(fmt("mod1Amount", 50.0f, amountRange), "+0.50",
+         "mod amount range -> 2 decimals");
+    t.eq(fmt("pan", -0.5f, bipolar), "-0.500", "pan bipolar normalised");
+    t.eq(fmt("irMix", 10.0f, irMixRange), "0.40",
+         "irMix 0..25 -> 0..1, step 0.02");
+
+    // Physical units.
+    t.eq(fmt("tuning", 1.0f, tuningRange), "+12 st", "tuning octave -> semitones");
+    t.eq(fmt("fineTuning", -12.0f, fineTuneRange), "-12 ct", "fineTuning cents");
+    t.eq(fmt("bendRange", 12.0f, bendRangeRange), "12 st", "bendRange semitones");
+    t.eq(fmt("detune", 28.0f, detuneRange), "28.0 ct", "detune cents");
+    t.eq(fmt("cutoff", 12000.0f, cutoff), "12.00 kHz", "cutoff kHz");
+    t.eq(fmt("cutoff", 70.1f, cutoff), "70 Hz", "cutoff Hz");
+    t.eq(fmt("irLowCut", 999.0f, cutoff), "999 Hz", "irLowCut Hz");
+    t.eq(fmt("irLowCut", 1000.0f, cutoff), "1.00 kHz", "irLowCut kHz");
+    t.eq(fmt("drive", 50.0f, driveRange), "+9.00 dB", "drive -> dB, 2 decimals");
+    t.eq(fmt("gain", -6.0f, gainRange), "-6.0 dB", "gain dB");
+    t.eq(fmt("ampVolume", 0.0f, ampVolumeRange), "-60.00 dB", "ampVolume floor");
+    t.eq(fmt("ampVolume", 1.0f, ampVolumeRange), "0.00 dB", "ampVolume 0 dB");
+    t.eq(fmt("ampVolume", 2.0f, ampVolumeRange), "+6.02 dB", "ampVolume positive");
+    t.eq(fmt("tapeOutGain", 15.0f, tapeOutRange), "0.0 dB", "tapeOutGain null");
+    t.eq(fmt("tapeOutGain", 45.0f, tapeOutRange), "+30.0 dB", "tapeOutGain +30");
+    t.eq(fmt("tapeOutGain", 0.0f, tapeOutRange), "-15.0 dB", "tapeOutGain -15");
+    t.eq(fmt("tapeInGain", 20.0f, tapeInRange), "+20.0 dB", "tapeInGain dB");
+    t.eq(fmt("compThrMid", -15.9f, compThrRange), "-15.9 dB", "comp threshold dB");
+    t.eq(fmt("compMakeupMid", 1.1f, compMakeupRange), "+1.1 dB", "comp makeup dB");
+    t.eq(fmt("compRatioMid", 5.1f, compRatioRange), "5.1:1", "comp ratio");
+    t.eq(fmt("lfoRate", 1.5f, lfoRateRange), "1.500 Hz", "lfoRate Hz");
+    t.eq(fmt("wowRate", 1.0f, wowRateRange), "1.00 Hz", "wowRate Hz");
+    t.eq(fmt("flutterRate", 0.5f, tapeNRange), "3.16 Hz", "flutterRate log mapping");
+    t.eq(fmt("lfoDelay", 0.5f, lfoDelayRange), "500 ms", "lfoDelay ms");
+    t.eq(fmt("lfoDelay", 1.5f, lfoDelayRange), "1.50 s", "lfoDelay seconds");
+    t.eq(fmt("glideTime", 1.25f, glideRange), "1.250 s",
+         "glideTime seconds resolution 1 ms");
+    t.eq(fmt("compAttackMid", 20.8f, compAttackRange), "20.8 ms", "comp attack ms");
+    t.eq(fmt("compReleaseMid", 601.0f, compReleaseRange), "601 ms", "comp release ms");
+    t.eq(fmt("irPreDelay", 15.0f, irPreDelayRange), "15.0 ms", "irPreDelay ms");
+    t.eq(fmt("tapeBias", 0.25f, tapeNRange), "0.25", "tapeBias decimals");
+    t.eq(fmt("noise", 0.125f, unit), "0.125", "noise fallback decimals");
+    t.eq(fmt("oscTrim", 0.0f, oscTrimRange), "0.0 dB", "oscTrim neutral");
+    t.eq(fmt("oscTrim", 4.2f, oscTrimRange), "+4.2 dB", "oscTrim positive");
+    t.eq(fmt("oscTrim", -3.3f, oscTrimRange), "-3.3 dB", "oscTrim negative");
+    t.eq(fmt("ampAttack", 0.004f, envRange), "4.00 ms", "ampAttack ms");
+    t.eq(fmt("filterDecay", 0.428f, envRange), "428 ms", "filterDecay ms");
+    t.eq(fmt("auxRelease", 2.36f, envRange), "2.36 s", "auxRelease seconds");
+    t.eq(formatValueCompact("tuning", 1.0f, tuningRange).toStdString(), "+12",
+         "compact tuning drops unit");
+    t.eq(formatValueCompact("fineTuning", -12.0f, fineTuneRange).toStdString(),
+         "-12", "compact fine tuning drops unit");
 
     t.check(isEnvelopeId("filterAttack"), "isEnvelopeId filterAttack");
     t.check(isEnvelopeId("auxRelease"), "isEnvelopeId auxRelease");
     t.check(! isEnvelopeId("lfoRate"), "isEnvelopeId rejects lfoRate");
 
-    t.near(parseValue("tuning", "12", bipolar), 1.0, 1.0e-6,
+    // Parse mirrors format, accepts display units and clamps to the range.
+    t.near(parseValue("ampAttack", "500 ms", envRange), 0.5, 1.0e-6,
+           "parseValue ampAttack ms");
+    t.near(parseValue("filterRelease", "2.00 s", envRange), 2.0, 1.0e-6,
+           "parseValue filterRelease seconds");
+    t.near(parseValue("tuning", "+12 st", tuningRange), 1.0, 1.0e-6,
            "parseValue tuning semitones");
-    t.near(parseValue("auxOscLevel", "50", unit), 0.5, 1.0e-6,
+    t.near(parseValue("auxOscLevel", "0.5", unit), 0.5, 1.0e-6,
            "parseValue auxOscLevel");
-    t.near(parseValue("resonance", "50", unit), 0.5, 1.0e-6,
+    t.near(parseValue("resonance", "0.5", unit), 0.5, 1.0e-6,
            "parseValue resonance");
-    t.near(parseValue("drive", "9", driveRange), 50.0, 1.0e-4,
+    t.near(parseValue("drive", "+9.00 dB", driveRange), 50.0, 1.0e-4,
            "parseValue drive from dB");
-    t.near(parseValue("ampVolume", "0", unit), 1.0, 1.0e-6,
+    t.near(parseValue("ampVolume", "0 dB", ampVolumeRange), 1.0, 1.0e-6,
            "parseValue ampVolume 0 dB");
-    t.near(parseValue("tapeOutGain", "0", tapeOutRange), 15.0, 1.0e-6,
+    t.near(parseValue("tapeOutGain", "0 dB", tapeOutRange), 15.0, 1.0e-6,
            "parseValue tapeOutGain relative 0 dB");
-    t.near(parseValue("lfoDelay", "500", unit), 0.5, 1.0e-6,
+    t.near(parseValue("lfoDelay", "500 ms", lfoDelayRange), 0.5, 1.0e-6,
            "parseValue lfoDelay ms");
-    t.near(parseValue("noiseTilt", "100", noiseTilt), 1.0, 1.0e-6,
+    t.near(parseValue("lfoDelay", "1.50 s", lfoDelayRange), 1.5, 1.0e-6,
+           "parseValue lfoDelay seconds");
+    t.near(parseValue("cutoff", "12.00 kHz", cutoff), 12000.0, 1.0e-4,
+           "parseValue cutoff kHz");
+    t.near(parseValue("noiseTilt", "1.0", noiseTilt), 1.0, 1.0e-6,
            "parseValue noiseTilt open");
     t.near(parseValue("noiseTilt", "0", noiseTilt), 0.5, 1.0e-6,
            "parseValue noiseTilt closed");
-    t.near(parseValue("flutterRate", "3.1623", unit), 0.5, 1.0e-4,
+    t.near(parseValue("flutterRate", "3.1623 Hz", tapeNRange), 0.5, 1.0e-4,
            "parseValue flutterRate inverse");
+    t.near(parseValue("mod1Amount", "+0.50", amountRange), 50.0, 1.0e-4,
+           "parseValue mod amount");
+
+    // Host text and shared formatter are the same source of truth for every
+    // float parameter, and parsing the display text round-trips within the
+    // parameter's finest display step.
+    auto processor = std::make_unique<MacroSixAudioProcessor>();
+
+    for (auto* parameter : processor->getParameters())
+    {
+        auto* floatParam =
+            dynamic_cast<polyparam::PolyFloatParameter*>(parameter);
+
+        if (floatParam == nullptr)
+            continue;
+
+        const auto& range = floatParam->getNormalisableRange();
+        const float normalised = 0.37f;
+        const float raw = range.convertFrom0to1(normalised);
+        const auto id = floatParam->getParameterID();
+        const auto hostText = floatParam->getText(normalised, 0);
+        const auto sharedText = formatValue(id, raw, range);
+        t.check(hostText == sharedText,
+                "host == formatter for " + id.toStdString());
+
+        const float parsed = parseValue(id, sharedText, range);
+        const float tolerance =
+            juce::jmax(range.interval, (range.end - range.start) * 0.002f);
+        t.check(std::abs(parsed - raw) <= tolerance,
+                "parse roundtrip " + id.toStdString() + " got="
+                    + std::to_string(parsed) + " expected="
+                    + std::to_string(raw));
+    }
 }
 
 juce::ValueTree makeParam(const char* id, double value)

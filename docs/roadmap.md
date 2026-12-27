@@ -1,6 +1,6 @@
 # KLANG Fahrplan / Offene Punkte
 
-Stand: 27.12.2026. Diese Liste fasst den aktuellen Umsetzungsstand und die
+Stand: 28.12.2026. Diese Liste fasst den aktuellen Umsetzungsstand und die
 geplanten Arbeitspakete für KLANG (Film-Theme, Performance, Designsprache,
 Werteanzeige) zusammen. Details zu den Designregeln stehen in
 [`film-design-system.md`](film-design-system.md) und
@@ -45,8 +45,8 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
   Prev/Next-Buttons.
 
 ### Verifikation
-- `pwsh tools/run-checks.ps1`: 37/37 OK, Nulltest 11/11, Bench 14/14.
-- Letzter Deploy `KLANG-Film.vst3`: 27.12.2026 23:43:08.
+- `pwsh tools/run-checks.ps1`: 38/38 OK, Nulltest 11/11, Bench 14/14.
+- Release 1.7.0 vorbereitet: `KLANG.vst3`/`KLANG.clap` (28.12.2026) und `out/KLANG-1.7.0-win64.zip`; Landingpage und Manual auf Film-only/Werteanzeige umgestellt.
 
 ## 2. Offen / geplant
 
@@ -70,35 +70,35 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
       gehoben werden.
 
 ### P1 — KLANG Film-only & Altlasten abbauen
-- [ ] Film im KLANG-Build zum Default machen; `currentTheme`/Default und
+- [x] Film im KLANG-Build zum Default machen; `currentTheme`/Default und
       Titlebar-Klick-Zyklus entfernen.
-- [ ] `gui-state`-Migration **v10**: alte `theme`-/Style-/Monitor-Keys → Film,
+- [x] `gui-state`-Migration **v10**: alte `theme`-/Style-/Monitor-Keys → Film,
       Style-Keys beim Laden/Speichern strippen, `gui-state-film.json` als
       Quelle akzeptieren, Doppeldatei-Gabel entfernen.
-- [ ] `GUI OPTIONS` auf theme-neutrale Optionen reduzieren (Value Labels,
+- [x] `GUI OPTIONS` auf theme-neutrale Optionen reduzieren (Value Labels,
       Animations, User Folder, Credits); Theme-/Style-/CRT-/Highlight-Spalten
       und Theme-XML-/Paletten-Aktionen entfernen.
-- [ ] `KLANG-Film`-Test-Target in normale KLANG-Identität überführen;
+- [x] `KLANG-Film`-Test-Target in normale KLANG-Identität überführen;
       `KLANG_THEME_CUSTOMIZATION` streichen.
-- [ ] KLANG-only Altlasten entfernen: Video-Theme, Theme-XML-/Paletten-
+- [ ] KLANG-only Altlasten entfernen (User-visible erledigt; Code-Abbau/Phase B offen): Video-Theme, Theme-XML-/Paletten-
       Infrastruktur, alter CPU-CRT-Pfad, alte KLANG-eigene Paint-Zweige.
       Legacy-Pfade für SCHLAG in der Legacy-Library erhalten.
-- [ ] Tests/Doku/Screenshots auf Film-only umstellen (`--check-theme`,
+- [x] Tests/Doku/Screenshots auf Film-only umstellen (`--check-theme`,
       `--check-preset-theme`, `--check-film-theme`, `--theme-snapshot`,
       `measure_spacing.py`, README, Manual, Website).
 
 ### P1 — Werteanzeige-Konzept vollständig umsetzen
-- [ ] Zentrale Formatierung: `polyparam::formatValue`/`parseValue` als
+- [x] Zentrale Formatierung: `polyparam::formatValue`/`parseValue` als
       einzige Quelle für UI + Host.
-- [ ] Kein Prozent im UI: dimensionslose Werte als reine Zahlen
+- [x] Kein Prozent im UI: dimensionslose Werte als reine Zahlen
       (`0.000…1.000` / `-1.000…+1.000`); Einheiten nur fachlich sinnvoll
       (`dB`, `Hz/kHz`, `ms/s`, `st/ct`, `:1`).
-- [ ] Nachkommastellen aus der feinsten erreichbaren Feinmodus-Änderung
+- [x] Nachkommastellen aus der feinsten erreichbaren Feinmodus-Änderung
       (keine Null-Nachkommastellen ohne Regelbarkeit); ADSR ist bereits
       umgestellt.
-- [ ] Editor-Overrides in `PolyWidgets.h` entfernen; Legacy-Formatter-IDs
+- [x] Editor-Overrides in `PolyWidgets.h` entfernen; Legacy-Formatter-IDs
       aufräumen.
-- [ ] Tabellentests „Host-Text == Editor-Text“ + Parse-Roundtrip.
+- [x] Tabellentests "Host-Text == Editor-Text" + Parse-Roundtrip.
 
 ### P1 — GPU/Performance nächste Runde
 - [ ] Zwei-Pass-Film-Bloom (Bright-Pass → kleiner FBO-/Mip-Blur →

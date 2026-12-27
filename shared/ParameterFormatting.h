@@ -5,8 +5,17 @@
 #include <cmath>
 
 // Shared value formatting for the plugin UI and for the host's parameter
-// list. Keeping both on the same function avoids the situation where the
-// editor shows "50" while the DAW automation lane shows "0.500".
+// list. One parameter shows the same text in the editor, in the DAW
+// automation lane and in host automation envelopes.
+//
+// Rules (docs/value-display-concept.md):
+//  - no percent signs or percent scaling: unitless parameters use raw
+//    normalised numbers (0.000 .. 1.000 or -1.000 .. +1.000)
+//  - physical units where meaningful: dB, Hz/kHz, ms/s, st/ct, :1
+//  - decimal places derive from the finest step reachable in fine mode
+//    (the parameter interval mapped into display units)
+//  - bipolar values (dB, st, ct, normalised +-1) carry a '+' for positives;
+//    zero never carries a sign
 namespace polyparam
 {
 
@@ -16,247 +25,363 @@ inline bool isEnvelopeId(const juce::String& id)
         || id.startsWith("aux");
 }
 
+inline bool isEnvelopeTimeId(const juce::String& id)
+{
+    return isEnvelopeId(id)
+        && (id.endsWith("Attack") || id.endsWith("Decay")
+            || id.endsWith("Release"));
+}
+
+inline bool isTimeId(const juce::String& id)
+{
+    if (isEnvelopeTimeId(id))
+        return true;
+
+    return id == "irPreDelay" || id.startsWith("compAttack")
+        || id.startsWith("compRelease") || id == "lfoDelay"
+        || id == "lfoFade" || id == "lfoFadeOut" || id == "lfo2Delay"
+        || id == "lfo2Fade" || id == "lfo2FadeOut" || id == "lfo3Delay"
+        || id == "lfo3Fade" || id == "lfo3FadeOut" || id == "glideTime";
+}
+
+inline bool isNormalisedUnipolarId(const juce::String& id)
+{
+    if (id == "color" || id == "noiseLevel" || id == "noiseTilt"
+        || id == "auxOscLevel" || id == "resonance" || id == "spread"
+        || id == "filterSustain" || id == "ampSustain" || id == "auxSustain"
+        || id == "envAmpTrig" || id == "envFilterTrig" || id == "envAuxTrig"
+        || id == "lfoRound" || id == "lfo2Round" || id == "lfo3Round"
+        || id == "irMix" || id == "tapeDrive" || id == "tapeSaturation"
+        || id == "tapeBias" || id == "wowDepth" || id == "flutterDepth"
+        || id == "wowVariance" || id == "wowDrift"
+        || id == "oscTriggerGate" || id == "plaitsDecay"
+        || id == "plaitsLpgColour" || id == "plaitsLevel")
+        return true;
+
+    return id.startsWith("seqStep") && ! id.startsWith("seqStepOn");
+}
+
+inline bool isNormalisedBipolarId(const juce::String& id)
+{
+    if (id == "harmonics" || id == "timbre" || id == "morph"
+        || id == "oscFm" || id == "plaitsFmAmount"
+        || id == "plaitsTimbreAmount" || id == "plaitsMorphAmount"
+        || id == "keytrack" || id == "filterEnvAmount"
+        || id == "velocityToCutoff" || id == "velocityToAmp"
+        || id == "envAmpStrength" || id == "envFilterStrength"
+        || id == "envAuxStrength" || id == "seqNotes" || id == "seqPitch"
+        || id == "lfoCurve" || id == "lfo2Curve" || id == "lfo3Curve"
+        || id == "lfoAmount" || id == "lfoToAmp" || id == "lfo2Amount"
+        || id == "lfo2ToAmp" || id == "lfo3Amount" || id == "lfo3ToAmp"
+        || id == "pan")
+        return true;
+
+    return id.startsWith("mod") && id.endsWith("Amount");
+}
+
+inline bool isDecibelId(const juce::String& id)
+{
+    return id == "oscTrim" || id == "drive" || id == "gain"
+        || id == "ampVolume" || id == "voiceAmp" || id == "tapeInGain"
+        || id == "tapeOutGain" || id.startsWith("compThr")
+        || id.startsWith("compMakeup");
+}
+
+inline bool isHertzId(const juce::String& id)
+{
+    return id == "cutoff" || id == "irLowCut" || id == "lfoRate"
+        || id == "lfo2Rate" || id == "lfo3Rate" || id == "wowRate"
+        || id == "seqRate";
+}
+
+inline bool isIntegerId(const juce::String& id)
+{
+    return id == "voiceCount" || id == "unison" || id == "seqRange";
+}
+
+inline int decimalsForStep(float step)
+{
+    if (! (step > 0.0f) || ! std::isfinite(step))
+        return 3;
+
+    const float logStep = -std::log10(step);
+    const int decimals = (int) std::ceil(logStep - 1.0e-5f);
+    return juce::jlimit(0, 3, decimals);
+}
+
+inline juce::String fixed(float value, int decimals, bool forcePlus = false)
+{
+    const double scale = std::pow(10.0, (double) juce::jmax(0, decimals));
+    const double rounded = std::round((double) value * scale) / scale;
+
+    if (std::abs(rounded) < 0.5 / scale)
+    {
+        if (decimals <= 0)
+            return "0";
+
+        return juce::String(0.0, decimals);
+    }
+
+    juce::String text;
+    const bool positive = rounded > 0.0;
+
+    if (forcePlus && positive)
+        text += "+";
+
+    if (decimals <= 0)
+        text += juce::String((int) std::llround(rounded));
+    else
+        text += juce::String(rounded, decimals);
+
+    return text;
+}
+
+inline juce::String withUnit(juce::String text, const char* unit)
+{
+    if (unit != nullptr && *unit != 0)
+        text += juce::String(" ") + unit;
+
+    return text;
+}
+
+inline juce::String formatEnvelopeTime(float seconds)
+{
+    const float clamped = juce::jmax(0.0f, seconds);
+
+    if (clamped < 1.0f)
+    {
+        const float ms = clamped * 1000.0f;
+
+        if (ms < 10.0f)
+            return withUnit(fixed(ms, 2), "ms");
+
+        if (ms < 100.0f)
+            return withUnit(fixed(ms, 1), "ms");
+
+        return withUnit(fixed(ms, 0), "ms");
+    }
+
+    return withUnit(fixed(clamped, 2), "s");
+}
+
+inline juce::String formatShortTime(float seconds, int decimals)
+{
+    const float clamped = juce::jmax(0.0f, seconds);
+
+    if (clamped < 1.0f)
+        return withUnit(fixed(clamped * 1000.0f, 0), "ms");
+
+    return withUnit(fixed(clamped, decimals), "s");
+}
+
+inline juce::String formatFrequency(float hz)
+{
+    if (std::abs(hz) >= 999.5f)
+        return withUnit(fixed(hz / 1000.0f, 2), "kHz");
+
+    return withUnit(fixed(hz, 0), "Hz");
+}
+
 inline juce::String formatValue(const juce::String& id, float value,
                                 const juce::NormalisableRange<float>& range)
 {
-    auto fixed = [](float v, int decimals)
-    {
-        // juce::String(v, 0) means "use significant digits", not "no
-        // decimals", so round explicitly for the integer case.
-        if (decimals <= 0)
-            return juce::String(juce::roundToInt(v));
+    const float span = juce::jmax(1.0e-9f, range.end - range.start);
+    const float interval = range.interval;
 
-        return juce::String(v, decimals);
-    };
+    if (isIntegerId(id))
+        return juce::String(juce::roundToInt(value));
 
-    auto withUnit = [](juce::String text, const char* unit)
-    {
-        if (unit != nullptr && *unit != 0)
-            text += juce::String(" ") + unit;
+    if (isEnvelopeTimeId(id))
+        return formatEnvelopeTime(value);
 
-        return text;
-    };
-
-    // Envelope times are stored in seconds (log range ~3.9 ms .. 32 s).
-    // Show real time with enough decimals to reflect the fine-drag resolution:
-    // <10 ms two decimals, <100 ms one decimal, below 1 s integer ms, from
-    // 1 s two decimals in seconds.
-    auto formatEnvelopeTime = [&](float seconds)
-    {
-        const float clamped = juce::jmax(0.0f, seconds);
-
-        if (clamped < 1.0f)
-        {
-            const float ms = clamped * 1000.0f;
-
-            if (ms < 10.0f)
-                return withUnit(fixed(ms, 2), "ms");
-
-            if (ms < 100.0f)
-                return withUnit(fixed(ms, 1), "ms");
-
-            return withUnit(fixed(ms, 0), "ms");
-        }
-
-        return withUnit(fixed(clamped, 2), "s");
-    };
-
-    // Fine noise mix: keep the raw +-0.5 range, three decimals for trimming.
-    if (id == "noise")
-        return fixed(value, 3);
-
-    // Coarse is stored in octaves but was always meant to read in semitones.
     if (id == "tuning")
-        return withUnit(fixed(value * 12.0f, 0), "st");
+        return withUnit(fixed(value * 12.0f, 0, true), "st");
 
     if (id == "fineTuning")
-        return withUnit(fixed(value, 0), "ct");
+        return withUnit(fixed(value, 0, true), "ct");
 
     if (id == "bendRange")
         return withUnit(fixed(value, 0), "st");
 
-    if (id == "oscTrim")
-    {
-        if (std::abs(value) < 0.05f)
-            return juce::String("0 dB");
-
-        return (value > 0.0f ? juce::String("+") : juce::String())
-               + withUnit(fixed(value, 1), "dB");
-    }
-
-    if (id == "cutoff")
-        return withUnit(fixed(value, 0), "Hz");
-
-    // Noise filter cutoff is stored 0.5..1 (log sweep ~775 Hz..20 kHz from the
-    // old 50 % point to open) and shown remapped to 0..100 %: the new 0 % is
-    // the old 50 % position, 100 % is fully open.
-    if (id == "noiseTilt")
-        return fixed(range.convertTo0to1(value) * 100.0f, 0);
-
-    // AUX OSC blend: 0 = main only, 50 = main + AUX, 100 = AUX only.
-    if (id == "auxOscLevel")
-        return fixed(range.convertTo0to1(value) * 100.0f, 2) + "%";
-
-    if (id == "resonance")
-        return fixed(range.convertTo0to1(value) * 100.0f, 1);
-
-    if (id == "spread")
-        return fixed(range.convertTo0to1(value) * 100.0f, 0);
-
-    if (id == "filterEnvAmount" || id == "velocityToCutoff"
-        || id == "velocityToAmp")
-        return fixed(value * 100.0f, 0);
-
-    if (id == "keytrack" || id == "pan")
-        return fixed(value * 100.0f, 0);
+    if (id == "detune")
+        return withUnit(fixed(value, decimalsForStep(interval), false), "ct");
 
     if (id == "drive")
-        return withUnit(fixed(value * 0.18f, 1), "dB");
-
-    if (id == "detune")
-        return fixed(value, 1);
-
-    if (id == "gain")
-        return withUnit(fixed(value, 1), "dB");
-
-    // Amp is a linear input gain. 1.0 is the neutral 0 dB point; the lower
-    // end is clamped to -60 dB instead of printing -inf.
-    if (id == "ampVolume")
     {
-        const float db = 20.0f * std::log10(juce::jmax(0.001f, value));
-        return withUnit(fixed(db, 1), "dB");
+        // 0..100 maps to 0..18 dB in 0.18 dB steps: two decimals keep every
+        // detented step visible.
+        return withUnit(fixed(value * 0.18f, 2, true), "dB");
     }
 
-    if (id == "irLowCut")
-        return withUnit(fixed(value, 0), "Hz");
+    if (id == "ampVolume" || id == "voiceAmp")
+    {
+        const float db = 20.0f * std::log10(juce::jmax(0.001f, value));
+        return withUnit(fixed(db, 2, true), "dB");
+    }
 
-    if (id == "irPreDelay")
-        return withUnit(fixed(value, 1), "ms");
+    if (id == "tapeInGain")
+        return withUnit(fixed(value, decimalsForStep(interval), true), "dB");
 
-    if (id == "irMix")
-        return fixed(value, 0);
+    if (id == "tapeOutGain")
+        return withUnit(fixed(value - 15.0f,
+                              decimalsForStep(interval), true), "dB");
 
-    if (id.startsWith("compRelease") || id.startsWith("compAttack"))
-        return withUnit(fixed(value, 0), "ms");
+    if (isDecibelId(id))
+        return withUnit(fixed(value, decimalsForStep(interval), true), "dB");
 
-    if (id.startsWith("compThr") || id.startsWith("compMakeup"))
-        return withUnit(fixed(value, 1), "dB");
+    if (id == "cutoff" || id == "irLowCut")
+        return formatFrequency(value);
 
     if (id == "lfoRate" || id == "lfo2Rate" || id == "lfo3Rate")
-        return withUnit(fixed(value, 2), "Hz");
+        return withUnit(fixed(value, decimalsForStep(interval)), "Hz");
 
-    if (id == "lfoDelay" || id == "lfoFade" || id == "lfoFadeOut"
-        || id == "lfo2Delay" || id == "lfo2Fade" || id == "lfo2FadeOut"
-        || id == "lfo3Delay" || id == "lfo3Fade" || id == "lfo3FadeOut"
-        || id == "glideTime")
-        return withUnit(fixed(value * 1000.0f, 0), "ms");
+    if (id == "wowRate" || id == "seqRate")
+        return withUnit(fixed(value, decimalsForStep(interval)), "Hz");
 
-    if (id == "wowRate")
-        return withUnit(fixed(value, 2), "Hz");
-
-    // Flutter is stored as 0..1 and mapped logarithmically to 0.1..100 Hz,
-    // exactly like the DSP (0.1 * 1000^rate).
     if (id == "flutterRate")
     {
         const float hz = 0.1f * std::pow(1000.0f, value);
         return withUnit(fixed(hz, hz < 10.0f ? 2 : 1), "Hz");
     }
 
-    if (id == "tapeInGain")
-        return withUnit(fixed(value, 1), "dB");
+    if (id == "lfoDelay" || id == "lfoFade" || id == "lfoFadeOut"
+        || id == "lfo2Delay" || id == "lfo2Fade" || id == "lfo2FadeOut"
+        || id == "lfo3Delay" || id == "lfo3Fade" || id == "lfo3FadeOut")
+        return formatShortTime(value, decimalsForStep(interval));
 
-    // The tape output's neutral point is +15 dB (the stage compensates its
-    // own level loss there), so the display is relative to that null.
-    if (id == "tapeOutGain")
-        return withUnit(fixed(value - 15.0f, 1), "dB");
+    if (id == "glideTime")
+        return formatShortTime(value, decimalsForStep(interval));
 
-    if (id == "compLink" || id == "compMix"
-        || id == "fxIrMix" || id == "tapeMix")
-        return fixed(value, 0);
+    if (id == "irPreDelay")
+        return withUnit(fixed(value, decimalsForStep(interval)), "ms");
 
-    if (id.startsWith("compOutput") || id.startsWith("compRatio")
-        || id == "fxIrLevel" || id == "tapeAmount")
-        return fixed(value, 1);
+    if (id.startsWith("compAttack") || id.startsWith("compRelease"))
+        return withUnit(fixed(value, decimalsForStep(interval)), "ms");
 
-    if (id == "tapeBias" || id == "tapeSaturation" || id == "tapeDrive")
-        return fixed(value, 2);
+    if (id.startsWith("compRatio"))
+        return fixed(value, decimalsForStep(interval)) + ":1";
 
-    if (isEnvelopeId(id)
-        && (id.endsWith("Attack") || id.endsWith("Decay")
-            || id.endsWith("Release")))
-        return formatEnvelopeTime(value);
+    if (isNormalisedUnipolarId(id))
+    {
+        const float norm = range.convertTo0to1(value);
+        const int decimals = decimalsForStep(interval / span);
+        return fixed(norm, decimals);
+    }
 
-    if (isEnvelopeId(id) && id.endsWith("Sustain"))
-        return fixed(value, 0);
+    if (isNormalisedBipolarId(id))
+    {
+        const float norm = range.convertTo0to1(value) * 2.0f - 1.0f;
+        const int decimals = decimalsForStep(interval / span * 2.0f);
+        return fixed(norm, decimals, true);
+    }
 
-    const int decimals = range.interval >= 1.0f ? 0
-                       : (range.end >= 1000.0f ? 1 : 3);
+    // Unknown/legacy float parameter: raw value, resolution from interval.
+    return fixed(value, decimalsForStep(interval));
+}
 
-    return fixed(value, decimals);
+// Editor centre readouts for COARSE / FINE / BEND drop the unit when the
+// compact display is used; the host and drag labels keep it.
+inline juce::String formatValueCompact(const juce::String& id, float value,
+                                       const juce::NormalisableRange<float>& range)
+{
+    auto text = formatValue(id, value, range);
+
+    if (id == "tuning" || id == "bendRange")
+    {
+        if (text.endsWith(" st"))
+            text = text.dropLastCharacters(3);
+    }
+    else if (id == "fineTuning")
+    {
+        if (text.endsWith(" ct"))
+            text = text.dropLastCharacters(3);
+    }
+
+    return text;
 }
 
 inline float parseValue(const juce::String& id, const juce::String& text,
                         const juce::NormalisableRange<float>& range)
 {
-    const float value = (float) text.getDoubleValue();
+    const auto trimmed = text.trim();
+    const auto lower = trimmed.toLowerCase();
+    const float numeric = (float) trimmed.getDoubleValue();
 
     auto clamp = [&range](float v)
     {
         return juce::jlimit(range.start, range.end, v);
     };
 
+    if (isIntegerId(id))
+        return clamp((float) juce::roundToInt(numeric));
+
+    if (isEnvelopeTimeId(id))
+    {
+        if (lower.endsWith("ms"))
+            return clamp(trimmed.dropLastCharacters(2).getDoubleValue()
+                         / 1000.0);
+
+        if (lower.endsWith("s"))
+            return clamp(trimmed.dropLastCharacters(1).getDoubleValue());
+
+        return clamp(numeric);
+    }
+
     if (id == "tuning")
-        return clamp(value / 12.0f);
+        return clamp(numeric / 12.0f);
 
-    if (id == "noiseTilt")
-        return clamp(range.convertFrom0to1(
-            juce::jlimit(0.0f, 1.0f, value / 100.0f)));
-
-    if (id == "auxOscLevel")
-        return clamp(value / 100.0f);
-
-    if (id == "resonance" || id == "spread"
-        || id == "filterEnvAmount" || id == "velocityToCutoff"
-        || id == "velocityToAmp" || id == "keytrack" || id == "pan")
-        return clamp(value / 100.0f);
-
-    if (id == "ampVolume")
-        return clamp(std::pow(10.0f, value / 20.0f));
+    if (id == "detune" || id == "fineTuning" || id == "bendRange")
+        return clamp(numeric);
 
     if (id == "drive")
-        return clamp(value / 0.18f);
+        return clamp(numeric / 0.18f);
+
+    if (id == "ampVolume" || id == "voiceAmp")
+        return clamp(std::pow(10.0f, numeric / 20.0f));
+
+    if (id == "tapeOutGain")
+        return clamp(numeric + 15.0f);
+
+    if (isDecibelId(id))
+        return clamp(numeric);
+
+    if (id == "cutoff" || id == "irLowCut")
+    {
+        if (lower.contains("khz") || lower.endsWith("k"))
+            return clamp(numeric * 1000.0f);
+
+        return clamp(numeric);
+    }
 
     if (id == "flutterRate")
-        return clamp(std::log(juce::jmax(0.1f, value) / 0.1f)
+        return clamp(std::log(juce::jmax(0.1f, numeric) / 0.1f)
                      / std::log(1000.0f));
 
     if (id == "lfoDelay" || id == "lfoFade" || id == "lfoFadeOut"
         || id == "lfo2Delay" || id == "lfo2Fade" || id == "lfo2FadeOut"
         || id == "lfo3Delay" || id == "lfo3Fade" || id == "lfo3FadeOut"
         || id == "glideTime")
-        return clamp(value / 1000.0f);
-
-    if (id == "tapeOutGain")
-        return clamp(value + 15.0f);
-
-    if (isEnvelopeId(id)
-        && (id.endsWith("Attack") || id.endsWith("Decay")
-            || id.endsWith("Release")))
     {
-        const auto trimmed = text.trim();
-        const auto lower = trimmed.toLowerCase();
-
         if (lower.endsWith("ms"))
             return clamp(trimmed.dropLastCharacters(2).getDoubleValue()
-                         / 1000.0f);
+                         / 1000.0);
 
         if (lower.endsWith("s"))
             return clamp(trimmed.dropLastCharacters(1).getDoubleValue());
 
-        return clamp(trimmed.getDoubleValue());
+        // Legacy unitless input was milliseconds.
+        return clamp(numeric / 1000.0f);
     }
 
-    return clamp(value);
+    if (isNormalisedUnipolarId(id))
+        return clamp(range.convertFrom0to1(
+            juce::jlimit(0.0f, 1.0f, numeric)));
+
+    if (isNormalisedBipolarId(id))
+        return clamp(range.convertFrom0to1(
+            juce::jlimit(0.0f, 1.0f, (numeric + 1.0f) * 0.5f)));
+
+    return clamp(numeric);
 }
 
 // AudioParameterFloat whose text is formatted for the host (parameter list,

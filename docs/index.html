@@ -3,54 +3,69 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KLANG — Polyphonic macro oscillator synthesizer</title>
-<meta name="description" content="KLANG is a polyphonic macro oscillator synthesizer combining Braids and Plaits DSP with Surge filter models and a master FX chain. VST3 and CLAP for Windows x64.">
-<meta property="og:title" content="KLANG — Polyphonic macro oscillator synthesizer">
-<meta property="og:description" content="Polyphonic Braids and Plaits in one instrument: 108 oscillator models, 16 filter types, master FX chain with convolution IR, compressor and tape stage. VST3 + CLAP.">
-<meta property="og:image" content="https://raw.githubusercontent.com/studioBischof/KLANG/main/docs/screenshot-middark.png?v=886ea0d9">
+<title>KLANG - Film Theme - Polyphonic macro oscillator synthesizer</title>
+<meta name="description" content="KLANG 1.7.0: a polyphonic macro oscillator synthesizer with the Film theme, unified numeric value display, Braids and Plaits DSP, Surge filter models and a master FX chain. VST3 and CLAP for Windows x64.">
+<meta property="og:title" content="KLANG - Film Theme - Polyphonic macro oscillator synthesizer">
+<meta property="og:description" content="KLANG 1.7.0 unites 108 Braids/Plaits models, 16 filter types and a master FX chain in one Film-themed instrument with a unified numeric value display. VST3 + CLAP.">
+<meta property="og:image" content="https://raw.githubusercontent.com/studioBischof/KLANG/main/docs/screenshot-film.png">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A//www.w3.org/2000/svg'%20viewBox%3D'0%200%2064%2064'%3E%3Crect%20width%3D'64'%20height%3D'64'%20rx%3D'8'%20fill%3D'%2323272e'/%3E%3Ctext%20x%3D'-1.57'%20y%3D'57'%20font-family%3D'Segoe%20UI,Arial,sans-serif'%20font-size%3D'57.1'%20font-weight%3D'700'%20fill%3D'%23d8dde6'%3EK%3C/text%3E%3Cg%20transform%3D'translate(38%2014)%20scale(0.15)'%20fill%3D'none'%20stroke%3D'%23d93b3b'%20stroke-width%3D'12'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M%207%20111%20C%2022.83%20163.36,%2038.67%20211,%2054.5%20211%20C%2070.33%20211,%2086.17%20163.36,%20102%20111%20C%20117.83%2058.64,%20133.67%2011,%20149.5%2011%20C%20165.33%2011,%20181.17%2058.64,%20197%20111'%20stroke-opacity%3D'0.38'/%3E%3Cpath%20d%3D'M%207%20111%20C%2022.83%20149.75,%2038.67%20185,%2054.5%20185%20C%2070.33%20185,%2086.17%20149.75,%20102%20111%20C%20117.83%2072.25,%20133.67%2037,%20149.5%2037%20C%20165.33%2037,%20181.17%2072.25,%20197%20111'%20stroke-opacity%3D'0.62'/%3E%3Cpath%20d%3D'M%207%20111%20C%2022.83%20137.18,%2038.67%20161,%2054.5%20161%20C%2070.33%20161,%2086.17%20137.18,%20102%20111%20C%20117.83%2084.82,%20133.67%2061,%20149.5%2061%20C%20165.33%2061,%20181.17%2084.82,%20197%20111'%20stroke-opacity%3D'1.0'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A//www.w3.org/2000/svg'%20viewBox%3D'0%200%2064%2064'%3E%3Crect%20width%3D'64'%20height%3D'64'%20rx%3D'8'%20fill%3D'%23141517'/%3E%3Ctext%20x%3D'6'%20y%3D'48'%20font-family%3D'Segoe%20UI%2CArial%2Csans-serif'%20font-size%3D'44'%20font-weight%3D'700'%20fill%3D'%23f5f2ed'%3EK%3C/text%3E%3Cpath%20d%3D'M42%2036%20Q47%2026%2052%2036%20T62%2036'%20fill%3D'none'%20stroke%3D'%23c34444'%20stroke-width%3D'4'%20stroke-linecap%3D'round'/%3E%3C/svg%3E">
 <style>
   :root {
-    /* Mid-Dark palette (factory default theme, mirror of theme-palettes.json) */
-    --bg: #23272e;
-    --topbar: #272b33;
-    --panel: #2d323b;
-    --control: #20242b;
-    --cap: #343a44;
-    --line: #434a56;
-    --line-strong: #667082;
-    --text: #d8dde6;
-    --label: #9aa3b2;
-    --muted: #748091;
-    --signal: #d93b3b;
-    --radius-panel: 6px;
-    --radius-control: 4px;
-    --sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", Arial, sans-serif;
+    /* Film theme tokens: deep black anthracite, matte crimson, cool side grey,
+       warm off-white ink. Mirrors shared/KlangTheme.h (klangtheme::film::colour). */
+    --bg: #141517;
+    --bg-elevated: #1b1d20;
+    --bg-list: #1d2024;
+    --hero: #ac2f25;
+    --hero-deep: #95251d;
+    --hero-bright: #c4453a;
+    --side: #74777c;
+    --side-well: #5e6166;
+    --ink: #f5f2ed;
+    --label: rgba(245, 242, 237, 0.90);
+    --muted: rgba(245, 242, 237, 0.62);
+    --faint: rgba(245, 242, 237, 0.40);
+    --line: rgba(245, 242, 237, 0.16);
+    --line-strong: rgba(245, 242, 237, 0.32);
+    --signal: #c34444;
+    --radius-panel: 4px;
+    --radius-control: 3px;
+    --sans: "IBM Plex Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", "Helvetica Neue", Arial, sans-serif;
+    --display: "Chakra Petch", "Segoe UI", "Arial Narrow", Arial, sans-serif;
     --mono: "Cascadia Mono", Consolas, "Liberation Mono", ui-monospace, monospace;
   }
 
   * { box-sizing: border-box; }
-
   html { scroll-behavior: smooth; }
 
   body {
     margin: 0;
-    background: var(--bg);
-    color: var(--text);
+    background:
+      radial-gradient(1100px 520px at 50% -160px, rgba(172, 47, 37, 0.20), transparent 65%),
+      var(--bg);
+    color: var(--ink);
     font-family: var(--sans);
     font-size: 16px;
     line-height: 1.65;
     -webkit-font-smoothing: antialiased;
   }
 
-  a { color: var(--text); text-decoration: none; }
+  /* Thin animated-free film grain overlay */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    opacity: 0.045;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  }
+
+  a { color: var(--ink); text-decoration: none; }
   a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 
-  .wrap {
-    width: min(1120px, 100% - 40px);
-    margin: 0 auto;
-  }
+  .wrap { width: min(1180px, 100% - 40px); margin: 0 auto; position: relative; z-index: 1; }
 
   /* ---------- Header ---------- */
   .site-header {
@@ -58,50 +73,44 @@
     align-items: center;
     justify-content: space-between;
     gap: 20px;
-    padding: 18px 0;
+    padding: 20px 0;
     border-bottom: 1px solid var(--line);
   }
 
   .brand {
+    display: inline-flex;
+    align-items: baseline;
+    font-family: var(--display);
     font-weight: 700;
-    letter-spacing: 0.18em;
-    font-size: 1.05rem;
-    color: var(--text);
+    letter-spacing: 0.14em;
+    font-size: 1.08rem;
+    color: var(--ink);
   }
 
-  .wave-mark {
-    color: var(--signal);
-    overflow: visible;
-  }
+  .wave-mark { color: var(--signal); overflow: visible; }
 
   .brand .wave-mark {
     display: inline-block;
-    /* Synth proportions: 1.54 x cap height, centred on the cap, 2.2 px gap (at 26 px) */
-    width: 1.01em;
-    height: 1.099em;
-    margin-left: -0.077em;
-    vertical-align: -0.192em;
+    width: 0.92em;
+    height: 1.0em;
+    margin-left: 0.10em;
+    vertical-align: -0.15em;
   }
-
-  .brand:hover { text-decoration: none; color: #fff; }
 
   .site-nav {
     display: flex;
     flex-wrap: wrap;
     gap: 22px;
-    font-size: 0.78rem;
-    letter-spacing: 0.12em;
+    font-size: 0.74rem;
+    letter-spacing: 0.13em;
     text-transform: uppercase;
   }
 
   .site-nav a { color: var(--label); }
-  .site-nav a:hover { color: var(--text); text-decoration: none; }
+  .site-nav a:hover { color: #fff; text-decoration: none; }
 
   /* ---------- Hero ---------- */
-  .hero {
-    padding: 74px 0 48px;
-    text-align: center;
-  }
+  .hero { padding: 72px 0 44px; text-align: center; }
 
   .eyebrow {
     display: inline-flex;
@@ -109,53 +118,56 @@
     justify-content: center;
     gap: 8px;
     margin: 0 0 24px;
+    font-family: var(--display);
     font-size: 0.72rem;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.13em;
     text-transform: uppercase;
     color: var(--label);
   }
 
   .eyebrow span {
-    border: 1px solid var(--line);
-    background: var(--panel);
+    border: 1px solid var(--line-strong);
+    background: rgba(29, 32, 36, 0.86);
     padding: 5px 11px;
     border-radius: var(--radius-control);
   }
 
-  .eyebrow span strong { color: var(--text); font-weight: 600; }
-  .eyebrow span:first-child { border-color: var(--line-strong); }
-  .eyebrow span:first-child strong { color: var(--signal); }
+  .eyebrow span strong { color: var(--ink); font-weight: 600; }
+  .eyebrow span:first-child { border-color: var(--signal); }
+  .eyebrow span:first-child strong { color: var(--ink); }
 
   h1 {
     margin: 0;
-    font-size: clamp(3rem, 10vw, 6rem);
-    line-height: 1;
+    font-family: var(--display);
+    font-size: clamp(3.4rem, 11vw, 6.8rem);
+    line-height: 0.95;
     letter-spacing: 0.12em;
-    color: var(--text);
+    color: var(--ink);
     font-weight: 700;
   }
 
   h1 .wave-mark {
     display: inline-block;
-    /* Synth proportions: 1.54 x cap height, centred on the cap, 2.2 px gap (at 26 px) */
-    width: 1.001em;
-    height: 1.089em;
-    margin-left: -0.017em;
-    vertical-align: -0.19em;
+    width: 0.95em;
+    height: 1.04em;
+    margin-left: 0.05em;
+    vertical-align: -0.17em;
   }
 
   .tagline {
     margin: 18px auto 0;
-    font-size: clamp(1.02rem, 2.2vw, 1.3rem);
-    color: var(--label);
-    letter-spacing: 0.02em;
+    font-family: var(--display);
+    font-size: clamp(1rem, 2.1vw, 1.22rem);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink);
   }
 
   .lead {
-    margin: 16px auto 0;
-    max-width: 660px;
-    color: var(--label);
-    font-size: 0.96rem;
+    margin: 18px auto 0;
+    max-width: 680px;
+    color: var(--muted);
+    font-size: 1rem;
   }
 
   .actions {
@@ -163,349 +175,328 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 12px;
-    margin-top: 34px;
+    margin-top: 30px;
   }
 
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    padding: 11px 20px;
-    border: 1px solid var(--line-strong);
+    min-height: 42px;
+    padding: 0 20px;
     border-radius: var(--radius-control);
-    font-family: inherit;
-    font-size: 0.82rem;
+    border: 1px solid var(--line-strong);
+    font-family: var(--display);
     font-weight: 600;
-    letter-spacing: 0.08em;
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
-    transition: background 120ms ease, color 120ms ease, border-color 120ms ease, transform 120ms ease;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
   }
+
+  .btn:hover { text-decoration: none; border-color: var(--ink); color: #fff; }
 
   .btn-primary {
-    background: var(--text);
-    border-color: var(--text);
-    color: var(--bg);
+    background: var(--hero);
+    border-color: var(--hero);
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 10px 28px rgba(0, 0, 0, 0.35);
   }
 
-  .btn-primary:hover {
-    background: #fff;
-    border-color: #fff;
-    color: var(--bg);
-    text-decoration: none;
-    transform: translateY(-1px);
-  }
+  .btn-primary:hover { background: var(--hero-bright); border-color: var(--hero-bright); }
 
-  .btn-secondary {
-    color: var(--text);
-    background: var(--panel);
-    border-color: var(--line);
-  }
-
-  .btn-secondary:hover {
-    background: var(--cap);
-    border-color: var(--line-strong);
-    color: var(--text);
-    text-decoration: none;
-  }
+  .btn-secondary { background: rgba(29, 32, 36, 0.72); color: var(--ink); }
 
   .hero-note {
-    margin-top: 14px;
-    font-size: 0.76rem;
-    color: var(--muted);
+    margin-top: 18px;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    color: var(--faint);
   }
 
   /* ---------- Screenshot ---------- */
   .shot {
-    width: fit-content;
-    max-width: calc(100% - 40px);
-    margin: 0 auto;
-    padding: 12px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-panel);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    margin: 8px auto 0;
+    padding: 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  .shot-frame {
+    background: linear-gradient(180deg, rgba(172, 47, 37, 0.55), rgba(29, 32, 36, 0.9));
+    padding: 1px;
+    border-radius: 5px;
+    box-shadow: 0 34px 90px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(245, 242, 237, 0.05);
   }
 
   .shot img {
     display: block;
-    width: auto;
-    max-width: 100%;
+    width: 100%;
+    max-width: 1388px;
     height: auto;
-    border-radius: var(--radius-control);
-    border: 1px solid var(--line);
-    cursor: pointer;
+    margin: 0 auto;
+    border-radius: 4px;
+    border: 1px solid rgba(0, 0, 0, 0.55);
+    background: #0f1012;
   }
 
-  .shot img:focus-visible {
-    outline: 2px solid var(--signal);
-    outline-offset: 3px;
-  }
-
-  .shot-caption-text {
-    white-space: nowrap;
-  }
-
-  /* Reserve room for the longer theme name so neither the caption nor the
-     toggle shifts when switching between Dark, Mid-Dark and Cream. */
-  .shot-theme-name {
-    display: inline-block;
-    width: 9.5em;
-    text-align: left;
-  }
-
-  .shot figcaption {
+  figcaption {
     display: flex;
-    align-items: center;
-    justify-content: center;
     flex-wrap: wrap;
-    gap: 8px 14px;
-    padding: 12px 4px 2px;
-    font-size: 0.74rem;
-    letter-spacing: 0.06em;
-    color: var(--label);
-    text-align: center;
-    text-transform: uppercase;
-  }
-
-  .theme-switch {
-    display: inline-flex;
-    overflow: hidden;
-    background: var(--control);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-  }
-
-  .theme-switch-btn {
-    appearance: none;
-    border: 0;
-    margin: 0;
-    width: 68px;
-    padding: 4px 0;
-    text-align: center;
-    background: transparent;
-    color: var(--label);
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 0 4px;
     font-family: var(--mono);
-    font-size: 0.68rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    font-size: 0.74rem;
+    color: var(--muted);
   }
 
-  .theme-switch-btn + .theme-switch-btn { border-left: 1px solid var(--line); }
-  .theme-switch-btn:hover { color: var(--text); }
-  .theme-switch-btn.is-active { background: var(--text); color: var(--bg); font-weight: 600; }
-  .theme-switch-btn:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
+  .shot-caption-text strong { color: var(--ink); font-weight: 600; }
 
   /* ---------- Sections ---------- */
-  section { padding: 70px 0 0; }
+  section { scroll-margin-top: 18px; }
+
+  .section { padding: 74px 0 0; }
 
   h2 {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 0 0 10px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    letter-spacing: 0.16em;
+    margin: 0 0 20px;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(1.65rem, 4vw, 2.35rem);
+    letter-spacing: 0.10em;
     text-transform: uppercase;
-    color: var(--text);
+    color: var(--ink);
   }
 
   h2::after {
     content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--line);
+    display: block;
+    width: 56px;
+    height: 3px;
+    margin-top: 12px;
+    background: var(--signal);
   }
 
-  .section-intro {
-    margin: 0 0 28px;
-    max-width: 660px;
-    color: var(--label);
-    font-size: 0.92rem;
+  .section-intro { max-width: 720px; margin: 0 0 26px; color: var(--muted); }
+
+  /* ---------- What's new ---------- */
+  .release-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr;
+    gap: 16px;
   }
 
+  .release-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    padding: 24px;
+  }
+
+  .release-card.is-hero {
+    background: linear-gradient(160deg, var(--hero) 0%, var(--hero-deep) 100%);
+    border-color: rgba(255, 255, 255, 0.20);
+  }
+
+  .release-card h3 {
+    margin: 10px 0 10px;
+    font-family: var(--display);
+    font-size: 1.14rem;
+    letter-spacing: 0.06em;
+    color: var(--ink);
+  }
+
+  .release-card p { margin: 0; color: var(--label); font-size: 0.94rem; }
+  .release-card.is-hero p { color: rgba(245, 242, 237, 0.88); }
+
+  .kicker {
+    font-family: var(--mono);
+    font-size: 0.70rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  .release-card.is-hero .kicker { color: rgba(245, 242, 237, 0.68); }
+
+  /* ---------- Features ---------- */
   .features {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
   }
 
   .card {
-    padding: 22px 22px 20px;
-    background: var(--panel);
+    background: rgba(29, 32, 36, 0.78);
     border: 1px solid var(--line);
     border-radius: var(--radius-panel);
-    transition: border-color 120ms ease, background 120ms ease;
+    padding: 24px;
+    transition: border-color 160ms ease, transform 160ms ease, background 160ms ease;
   }
 
-  .card:hover { border-color: var(--line-strong); background: #323741; }
+  .card:hover {
+    border-color: var(--line-strong);
+    background: rgba(34, 37, 42, 0.92);
+    transform: translateY(-2px);
+  }
 
   .card .num {
-    display: block;
-    margin-bottom: 12px;
+    font-family: var(--mono);
     font-size: 0.68rem;
-    letter-spacing: 0.14em;
-    color: var(--muted);
+    letter-spacing: 0.12em;
+    color: var(--signal);
+    text-transform: uppercase;
   }
 
   .card h3 {
-    margin: 0 0 8px;
-    font-size: 0.98rem;
-    letter-spacing: 0.02em;
-    color: var(--text);
-    font-weight: 600;
+    margin: 10px 0 10px;
+    font-family: var(--display);
+    font-size: 1.08rem;
+    letter-spacing: 0.04em;
+    color: var(--ink);
   }
 
-  .card p {
-    margin: 0;
-    font-size: 0.84rem;
-    line-height: 1.62;
-    color: var(--label);
-  }
+  .card p { margin: 0; color: var(--muted); font-size: 0.93rem; }
 
-  /* ---------- Install ---------- */
+  /* ---------- Download ---------- */
   .install {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-    gap: 28px;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 26px;
     align-items: start;
   }
 
   .steps {
-    margin: 0;
-    padding: 0;
-    list-style: none;
     counter-reset: step;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 14px;
   }
 
   .steps li {
-    position: relative;
-    padding: 0 0 22px 46px;
     counter-increment: step;
-    font-size: 0.9rem;
-    color: var(--label);
+    position: relative;
+    padding: 18px 20px 18px 62px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    color: var(--muted);
+    font-size: 0.93rem;
   }
-
-  .steps li:last-child { padding-bottom: 0; }
 
   .steps li::before {
-    content: counter(step);
+    content: counter(step, decimal-leading-zero);
     position: absolute;
-    left: 0;
-    top: 0;
-    width: 28px;
-    height: 28px;
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-control);
-    background: var(--control);
-    color: var(--text);
-    font-size: 0.76rem;
-    font-weight: 600;
+    left: 18px;
+    top: 17px;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--signal);
   }
 
-  .steps li strong { display: block; color: var(--text); font-weight: 600; margin-bottom: 2px; }
-  .steps li:not(:last-child)::after {
-    content: "";
-    position: absolute;
-    left: 14px;
-    top: 34px;
-    bottom: 4px;
-    width: 1px;
-    background: var(--line);
-  }
-
-  code, .path {
+  .steps strong { display: block; color: var(--ink); margin-bottom: 4px; }
+  code {
     font-family: var(--mono);
-    font-size: 0.82em;
-    background: var(--control);
+    font-size: 0.86em;
+    color: var(--ink);
+    background: rgba(245, 242, 237, 0.08);
     border: 1px solid var(--line);
-    border-radius: 3px;
+    border-radius: 2px;
     padding: 1px 5px;
-    color: var(--text);
-    word-break: break-word;
   }
+  .path { font-family: var(--mono); font-size: 0.86em; color: var(--label); }
 
   .specs {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.84rem;
+    background: var(--bg-elevated);
     border: 1px solid var(--line);
     border-radius: var(--radius-panel);
     overflow: hidden;
-    background: var(--panel);
+    font-size: 0.9rem;
   }
 
   .specs th, .specs td {
-    padding: 10px 13px;
-    text-align: left;
+    padding: 11px 14px;
     border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
   }
-
   .specs tr:last-child th, .specs tr:last-child td { border-bottom: 0; }
-  .specs th { color: var(--label); font-weight: 400; width: 42%; }
-  .specs td { color: var(--text); }
-
-  /* ---------- Links / Footer ---------- */
-  .doc-links {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+  .specs th {
+    width: 42%;
+    font-family: var(--display);
+    font-size: 0.72rem;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
   }
+  .specs td { color: var(--ink); }
+
+  /* ---------- Docs ---------- */
+  .doc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 
   .doc-link {
     display: block;
-    padding: 16px 18px;
+    padding: 20px 22px;
+    background: var(--bg-elevated);
     border: 1px solid var(--line);
+    border-left: 3px solid var(--hero);
     border-radius: var(--radius-panel);
-    background: var(--panel);
-    color: var(--text);
-    font-size: 0.86rem;
-    transition: border-color 120ms ease, background 120ms ease;
+    transition: border-color 160ms ease, background 160ms ease;
   }
 
-  .doc-link span { display: block; margin-top: 3px; color: var(--label); font-size: 0.76rem; }
-  .doc-link:hover { border-color: var(--line-strong); background: #323741; text-decoration: none; }
+  .doc-link:hover {
+    text-decoration: none;
+    border-color: var(--line-strong);
+    border-left-color: var(--signal);
+    background: #22252a;
+  }
 
+  .doc-link span {
+    display: block;
+    margin-top: 4px;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+
+  /* ---------- Footer ---------- */
   .site-footer {
-    margin-top: 76px;
-    padding: 26px 0 42px;
-    border-top: 1px solid var(--line);
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 14px;
-    font-size: 0.78rem;
+    gap: 16px;
+    margin-top: 80px;
+    padding: 26px 0 36px;
+    border-top: 1px solid var(--line);
+    font-size: 0.8rem;
     color: var(--muted);
   }
 
   .site-footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
   .site-footer a { color: var(--label); }
-  .site-footer a:hover { color: var(--text); }
-  .site-footer a.partner-link {
-    color: var(--text);
-    text-decoration: underline;
-    text-decoration-color: var(--signal);
-    text-underline-offset: 3px;
-  }
+  .partner-link { color: var(--signal) !important; }
 
   @media (max-width: 900px) {
-    .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .release-grid { grid-template-columns: 1fr; }
+    .features { grid-template-columns: repeat(2, 1fr); }
     .install { grid-template-columns: 1fr; }
-    .doc-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .doc-links { grid-template-columns: 1fr; }
   }
 
-  @media (max-width: 560px) {
-    .hero { padding: 52px 0 36px; }
+  @media (max-width: 600px) {
+    .hero { padding: 48px 0 32px; }
+    .section { padding-top: 54px; }
     .features { grid-template-columns: 1fr; }
-    .doc-links { grid-template-columns: 1fr; }
     .site-header { align-items: flex-start; flex-direction: column; }
     .site-nav { gap: 14px; }
-    .shot { padding: 8px; }
+    h2 { letter-spacing: 0.07em; }
+    figcaption { flex-direction: column; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -519,6 +510,7 @@
 <header class="wrap site-header">
   <a class="brand" href="#top">KLANG<svg class="wave-mark" viewBox="0 0 204 222" width="204" height="222" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M 7 111 C 22.83 163.36, 38.67 211, 54.5 211 C 70.33 211, 86.17 163.36, 102 111 C 117.83 58.64, 133.67 11, 149.5 11 C 165.33 11, 181.17 58.64, 197 111" stroke-opacity="0.38"/><path d="M 7 111 C 22.83 149.75, 38.67 185, 54.5 185 C 70.33 185, 86.17 149.75, 102 111 C 117.83 72.25, 133.67 37, 149.5 37 C 165.33 37, 181.17 72.25, 197 111" stroke-opacity="0.62"/><path d="M 7 111 C 22.83 137.18, 38.67 161, 54.5 161 C 70.33 161, 86.17 137.18, 102 111 C 117.83 84.82, 133.67 61, 149.5 61 C 165.33 61, 181.17 84.82, 197 111" stroke-opacity="1"/></svg></a>
   <nav class="site-nav" aria-label="Main navigation">
+    <a href="#whats-new">What's new</a>
     <a href="#features">Features</a>
     <a href="#download">Download</a>
     <a href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">Manual</a>
@@ -529,83 +521,126 @@
 <main id="top">
   <section class="hero wrap">
     <p class="eyebrow">
-      <span><strong>v1.6.13</strong></span>
+      <span><strong>v1.7.0</strong></span>
+      <span>Film Theme</span>
       <span>Windows x64</span>
       <span>VST3 + CLAP</span>
     </p>
     <h1>KLANG<svg class="wave-mark" viewBox="0 0 204 222" width="204" height="222" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M 7 111 C 22.83 163.36, 38.67 211, 54.5 211 C 70.33 211, 86.17 163.36, 102 111 C 117.83 58.64, 133.67 11, 149.5 11 C 165.33 11, 181.17 58.64, 197 111" stroke-opacity="0.38"/><path d="M 7 111 C 22.83 149.75, 38.67 185, 54.5 185 C 70.33 185, 86.17 149.75, 102 111 C 117.83 72.25, 133.67 37, 149.5 37 C 165.33 37, 181.17 72.25, 197 111" stroke-opacity="0.62"/><path d="M 7 111 C 22.83 137.18, 38.67 161, 54.5 161 C 70.33 161, 86.17 137.18, 102 111 C 117.83 84.82, 133.67 61, 149.5 61 C 165.33 61, 181.17 84.82, 197 111" stroke-opacity="1"/></svg></h1>
     <p class="tagline">MI inspired polyphonic Synthesizer</p>
     <p class="lead">
-      A polyphonic synthesizer built around the Braids and Plaits DSP engines —
+      A polyphonic synthesizer built around the Braids and Plaits DSP engines -
       born from the wish for a polyphonic Braids clone, with Plaits added
       alongside it. Surge filter models and a master FX chain with convolution
-      IR, compressor and tape saturation give this single OSC a very organic sound, and the
-      CLAP build adds per-voice polyphonic modulation to explore possibilities beyond the internal modulation matrix.
+      IR, compressor and tape saturation give this single OSC an organic sound,
+      while the CLAP build adds per-voice polyphonic modulation.
     </p>
     <div class="actions">
-      <a class="btn btn-primary" href="https://github.com/studioBischof/KLANG/releases/download/v1.6.13/KLANG-1.6.13-win64.zip">Download v1.6.13</a>
+      <a class="btn btn-primary" href="https://github.com/studioBischof/KLANG/releases/download/v1.7.0/KLANG-1.7.0-win64.zip">Download v1.7.0</a>
       <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">Read the manual</a>
       <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG">View source</a>
     </div>
-    <p class="hero-note">Free and open source · AGPL-3.0 · Presets and themes included</p>
+    <p class="hero-note">Free and open source &middot; AGPL-3.0 &middot; Presets included &middot; Film Theme</p>
   </section>
 
   <figure class="shot wrap">
-    <img src="screenshot-middark.png?v=886ea0d9" width="1220" height="696" role="button" tabindex="0" draggable="false" title="Click to switch between Mid-Dark, Dark and Cream theme" alt="KLANG synthesizer interface in the Mid-Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.">
+    <div class="shot-frame">
+      <img src="screenshot-film.png?v=170" width="1388" height="748" draggable="false" alt="KLANG 1.7.0 synthesizer interface in the Film theme, showing the matte crimson hero panels, grey side panels, live scope and filter spectrum, envelopes, LFOs, mod matrix, voices and amp sections.">
+    </div>
     <figcaption>
-      <span class="shot-caption-text">KLANG v1.6.13 - <span id="shot-theme-name" class="shot-theme-name">Mid-Dark theme</span></span>
-      <span class="theme-switch" role="group" aria-label="Screenshot theme">
-        <button type="button" class="theme-switch-btn" data-theme="dark" aria-pressed="false">Dark</button>
-        <button type="button" class="theme-switch-btn is-active" data-theme="midDark" aria-pressed="true">Mid-Dark</button>
-        <button type="button" class="theme-switch-btn" data-theme="paper" aria-pressed="false">Cream</button>
-      </span>
+      <span class="shot-caption-text"><strong>KLANG v1.7.0</strong> &middot; Film Theme</span>
+      <span>Matte crimson &middot; white ink &middot; subtle film grain &middot; one numeric value language</span>
     </figcaption>
   </figure>
 
-  <section class="wrap" id="features">
+  <section class="section wrap" id="whats-new">
+    <h2>What's new in 1.7.0</h2>
+    <p class="section-intro">
+      This release gives KLANG one visual identity, one value language and a
+      faster, calmer interface. Every preset and all sound parameters remain
+      compatible with earlier versions.
+    </p>
+    <div class="release-grid">
+      <article class="release-card is-hero">
+        <span class="kicker">01 / Film-only</span>
+        <h3>One theme, fully committed</h3>
+        <p>
+          Film is now KLANG's only theme: matte crimson hero sections, cool grey
+          side panels, warm white ink and a subtle grain/glow post-process.
+          Theme switching, the title-bar click cycle and legacy style controls
+          are gone; GUI OPTIONS is reduced to Value Labels, Animations, User
+          Folder and Credits.
+        </p>
+      </article>
+      <article class="release-card">
+        <span class="kicker">02 / Values</span>
+        <h3>Numbers you can trust</h3>
+        <p>
+          Editor and host/DAW share one formatter. No percentages: unitless
+          controls show normalised values, physical controls show
+          <code>dB</code>, <code>Hz/kHz</code>, <code>ms/s</code>,
+          <code>st/ct</code> or <code>:1</code> - with decimals derived from
+          the finest fine-mode step. ADSR times show real milliseconds and
+          seconds.
+        </p>
+      </article>
+      <article class="release-card">
+        <span class="kicker">03 / Feel</span>
+        <h3>Faster scope, clearer focus</h3>
+        <p>
+          The scope now reacts within a few periods, the filter-pack and voice
+          paths are lighter, and docked windows get correct Film bloom and grain
+          scaling. Tab / Shift+Tab navigation highlights the focused control
+          with a white outline only when the keyboard is used.
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section wrap" id="features">
     <h2>Features</h2>
     <div class="features">
       <article class="card">
-        <span class="num">01 / OSCILLATORS</span>
+        <span class="num">01 / Oscillators</span>
         <h3>108 macro oscillator models</h3>
-        <p>Choose between 49 Braids and 59 Plaits models, including the original Plaits engines and the extra Plaits variants. Beyond the usual oscillator controls, a NOISE slider adds a mixable noise source with its own filter, and on Plaits models with an independent AUX output that signal can be blended in too.</p>
+        <p>Choose between 49 Braids and 59 Plaits models, including the original Plaits engines and extra Plaits variants. A mixable noise source with its own low-pass filter and, on Plaits models with an independent AUX output, an additional AUX blend extend the sound palette.</p>
       </article>
       <article class="card">
-        <span class="num">02 / FILTERS</span>
+        <span class="num">02 / Filters</span>
         <h3>16 filter models</h3>
-        <p>Surge filter models covering the classic LP Vintage Ladder, the full and characterful K35 (with selectable saturation and 2× oversampling) and the clean Cytomic Cascade, plus OB-Xd, diode and Xpander multimode filters.</p>
+        <p>Surge filter models covering the classic LP Vintage Ladder, the full and characterful K35 with selectable saturation and 2x oversampling, the clean Cytomic Cascade, plus OB-Xd, diode, Xpander and multimode filters.</p>
       </article>
       <article class="card">
-        <span class="num">03 / MASTER FX</span>
+        <span class="num">03 / Master FX</span>
         <h3>Convolution IR, compressor &amp; tape</h3>
         <p>Early-reflections convolution IR with five selectable rooms, pre-delay and low cut, a stereo compressor with Auto Gain, and a tape stage with saturation, bias, Auto Gain and wow/flutter.</p>
       </article>
       <article class="card">
         <span class="num">04 / UX</span>
         <h3>Made to explain synthesis</h3>
-        <p>A core goal of KLANG is to make sound synthesis approachable and easy to understand for beginners. Every oscillator model and parameter comes with a description text, and the scope shows the oscillator output before and after the filter — or lets you display the LFOs, so you can see modulation as it happens.</p>
+        <p>A core goal of KLANG is to make sound synthesis approachable for beginners. Every oscillator model and parameter comes with a description, and the scope shows the oscillator output before and after the filter - or the LFOs, so modulation becomes visible.</p>
       </article>
       <article class="card">
-        <span class="num">05 / MODULATION</span>
+        <span class="num">05 / Modulation</span>
         <h3>Three envelopes, three LFOs &amp; a deep mod matrix</h3>
-        <p>Three envelopes, three LFOs and a step sequencer feed an extensive modulation matrix with 84 destinations. In CLAP, parameters can be modulated per voice by the host (polyphonic modulation).</p>
+        <p>Three envelopes, three LFOs and a step sequencer feed an extensive modulation matrix with 84 destinations. In CLAP, host modulators can additionally target parameters per voice (polyphonic modulation).</p>
       </article>
       <article class="card">
-        <span class="num">06 / SAFETY &amp; PERFORMANCE</span>
+        <span class="num">06 / Safety &amp; performance</span>
         <h3>Tested every release, optimized continuously</h3>
-        <p>Every release is checked for audio issues and other problem cases — from null tests and audio-safety checks to regression tests — before it ships. We also continuously optimize the plugin's performance across DSP, CPU load and the interface.</p>
+        <p>Every release is checked for audio safety, null-test identity and regressions before it ships. DSP, CPU load and the interface are optimized continuously - without changing the Film look or the sound.</p>
       </article>
     </div>
   </section>
 
-  <section class="wrap" id="download">
+  <section class="section wrap" id="download">
     <h2>Download &amp; install</h2>
-    <p class="section-intro">KLANG 1.6.13 ships the VST3 bundle, the CLAP bundle and the manual in one Windows x64 archive.</p>
+    <p class="section-intro">KLANG 1.7.0 ships the VST3 bundle, the CLAP bundle, the manual and the Film screenshot in one Windows x64 archive.</p>
     <div class="install">
       <ol class="steps">
         <li>
           <strong>Download the archive</strong>
-          Grab <a href="https://github.com/studioBischof/KLANG/releases/download/v1.6.13/KLANG-1.6.13-win64.zip">KLANG-1.6.13-win64.zip</a> from the latest release.
+          Grab <a href="https://github.com/studioBischof/KLANG/releases/download/v1.7.0/KLANG-1.7.0-win64.zip">KLANG-1.7.0-win64.zip</a> from the latest release.
         </li>
         <li>
           <strong>Install the plugin bundles</strong>
@@ -613,35 +648,36 @@
         </li>
         <li>
           <strong>Rescan in your DAW</strong>
-          On first start, factory presets and themes are installed into <code>Documents/KLANG</code>. Existing user data is never overwritten. The manual is included in the download and available online as <a href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">KLANG-Manual.md</a>.
+          On first start, factory presets are installed into <code>Documents/KLANG</code>. Existing user data is never overwritten. The manual is included in the download and available online as <a href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">KLANG-Manual.md</a>.
         </li>
       </ol>
       <table class="specs" aria-label="Release details">
         <tbody>
-          <tr><th>Version</th><td>1.6.13</td></tr>
+          <tr><th>Version</th><td>1.7.0</td></tr>
+          <tr><th>Theme</th><td>Film (only)</td></tr>
           <tr><th>Formats</th><td>VST3, CLAP</td></tr>
           <tr><th>Platform</th><td>Windows x64</td></tr>
           <tr><th>Presets</th><td>Factory bank included</td></tr>
           <tr><th>License</th><td><a href="https://github.com/studioBischof/KLANG/blob/main/LICENSE">AGPL-3.0</a></td></tr>
-          <tr><th>Download size</th><td>9.3 MB</td></tr>
+          <tr><th>Download size</th><td>10.2 MB</td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
-  <section class="wrap" id="docs">
+  <section class="section wrap" id="docs">
     <h2>Documentation</h2>
     <p class="section-intro">Manual, changelog and README are all in the repository.</p>
     <div class="doc-links">
-      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">KLANG Manual<span>All oscillator models, filters, FX chain and panel reference</span></a>
-      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.6.13</span></a>
+      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">KLANG Manual<span>All oscillator models, filters, FX chain, Film theme and value reference</span></a>
+      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.7.0</span></a>
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/README.md">README<span>Build instructions, architecture and feature overview</span></a>
     </div>
   </section>
 </main>
 
 <footer class="wrap site-footer">
-  <span>KLANG — by studioBischof · Released under AGPL-3.0</span>
+  <span>KLANG - by studioBischof &middot; Released under AGPL-3.0</span>
   <nav aria-label="Footer links">
     <a href="https://github.com/studioBischof/KLANG">Repository</a>
     <a href="https://github.com/studioBischof/KLANG/releases">Releases</a>
@@ -650,98 +686,6 @@
     <a class="partner-link" href="https://studiobischof.github.io/SCHLAG/">Partner Project: SCHLAG Drum Synthesizer</a>
   </nav>
 </footer>
-
-<script>
-(() => {
-  const img = document.querySelector('.shot img');
-  const label = document.getElementById('shot-theme-name');
-  const buttons = Array.from(document.querySelectorAll('.theme-switch-btn'));
-  if (!img || buttons.length === 0) return;
-
-  const themes = {
-    dark: {
-      src: 'screenshot-dark.png?v=6d7762ab',
-      label: 'Dark theme',
-      alt: 'KLANG synthesizer interface in the Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
-    },
-    midDark: {
-      src: 'screenshot-middark.png?v=886ea0d9',
-      label: 'Mid-Dark theme',
-      alt: 'KLANG synthesizer interface in the Mid-Dark theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
-    },
-    paper: {
-      src: 'screenshot-light.png?v=0398f7dc',
-      label: 'Cream theme',
-      alt: 'KLANG synthesizer interface in the Cream theme, showing the macro oscillator, filter, envelopes, LFOs, mod matrix, voices and amp sections.'
-    }
-  };
-
-  let currentTheme = 'midDark';
-
-  function selectTheme(theme) {
-    const key = themes[theme] ? theme : 'midDark';
-    const next = themes[key];
-    currentTheme = key;
-    img.src = next.src;
-    img.alt = next.alt;
-    if (label) label.textContent = next.label;
-    buttons.forEach(button => {
-      const active = button.dataset.theme === key;
-      button.classList.toggle('is-active', active);
-      button.setAttribute('aria-pressed', active ? 'true' : 'false');
-    });
-  }
-
-  // Show the screenshot at one image pixel per device pixel so the native
-  // editor capture stays razor sharp on HiDPI/zoomed displays and is never
-  // scaled up by the layout. Smaller viewports still cap it via max-width.
-  function syncShotSize() {
-    const naturalWidth = img.naturalWidth || Number(img.getAttribute('width'));
-    if (!naturalWidth) return;
-    const ratio = window.devicePixelRatio || 1;
-    img.style.width = `${naturalWidth / ratio}px`;
-  }
-
-  let dprQuery = null;
-  function onDprChange() {
-    syncShotSize();
-    watchDpr();
-  }
-  function watchDpr() {
-    if (dprQuery) {
-      if (dprQuery.removeEventListener) dprQuery.removeEventListener('change', onDprChange);
-      else if (dprQuery.removeListener) dprQuery.removeListener(onDprChange);
-    }
-    dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
-    if (dprQuery.addEventListener) dprQuery.addEventListener('change', onDprChange);
-    else if (dprQuery.addListener) dprQuery.addListener(onDprChange);
-  }
-
-  if (img.complete) syncShotSize();
-  img.addEventListener('load', syncShotSize);
-  watchDpr();
-
-  buttons.forEach(button => {
-    button.addEventListener('click', () => selectTheme(button.dataset.theme));
-  });
-
-  const cycleThemes = {
-    dark: 'midDark',
-    midDark: 'paper',
-    paper: 'dark'
-  };
-  const nextTheme = () => cycleThemes[currentTheme] || 'midDark';
-  img.addEventListener('click', () => {
-    selectTheme(nextTheme());
-  });
-  img.addEventListener('keydown', event => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      selectTheme(nextTheme());
-    }
-  });
-})();
-</script>
 
 </body>
 </html>

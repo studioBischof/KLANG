@@ -40,78 +40,76 @@ Each reference entry follows the same structure:
 
 ## Theme and Appearance
 
-Open **GUI OPTIONS** from the title bar (the small gear button, or click the
-**KLANG** title to cycle themes) to change the look of the editor. KLANG has
-three themes: **Mid-Dark** (default, a mid-dark slate between Dark and Cream),
-**Dark** and **Cream**. The five main sections (OSC, FILTER, FILTER
-ENVELOPE/AUX ENVELOPE, AMP ENVELOPE/SEQUENCER and VOICES) use the theme's
-highlight background while the other sections recede slightly; in Cream the
-Filter and Envelope graph wells are also lighter. The Settings and Master FX
-overlays use the same highlight background. FILTER, FILTER ENVELOPE and AMP
-ENVELOPE form the taller top row; FILTER MODS, LFO and MOD MATRIX sit below;
-VOICES and AMP share the right column. Contrast refinements keep the three
-themes clearly separated: Dark lifts the primary cards slightly, Mid-Dark
-uses minimally darker knob caps and a subtle idle scope grid, and Cream
-gives inactive buttons a clearer 1 px contour with slightly darker helper
-text and inactive tab labels.
+KLANG uses the **Film** theme as its only visual identity: matte crimson hero
+sections, neutral grey side panels, white ink, thin hairlines and a subtle
+film-grain/glow post-process over the whole editor. The primary sections
+(OSC, FILTER, FILTER ENVELOPE/AUX ENVELOPE, AMP ENVELOPE/SEQUENCER and
+VOICES) carry the red hero fill; secondary sections and the graph wells stay
+neutral grey. The **GUI OPTIONS** overlay matches the same flat, high-contrast
+Film language. There is no theme switch: the wordmark is not clickable and the
+legacy Dark/Mid-Dark/Cream themes are not compiled into KLANG.
+
+### Values and Units
+
+Values use one shared formatter for the editor and the host/DAW automation
+lane. The display is purely numeric: no percent signs or percent scaling.
+
+- **Unitless parameters** show raw normalised numbers: `0.000 ... 1.000` for
+  unipolar controls and `-1.000 ... +1.000` for bipolar controls. For example
+  `timbre`, `harmonics` and `morph` are bipolar; `color`, `resonance` and
+  `spread` are unipolar.
+- **Physical units** are shown where meaningful: `dB` for gains and levels
+  (positive values carry `+`), `Hz`/`kHz` for frequencies and rates,
+  `ms`/`s` for times, `st`/`ct` for tuning and detune, and `:1` for
+  compressor ratio. Examples: `-6.0 dB`, `+9.00 dB`, `12.00 kHz`, `428 ms`,
+  `2.36 s`, `+12 st`, `28.0 ct`, `5.1:1`.
+- **Decimals follow the finest reachable change** in fine mode (Shift or
+  right-button drag), never extra zero digits. Examples: `0.001` resolution
+  gives three decimals, a 0.1 dB parameter gives one decimal, Filter Drive
+  (0.18 dB steps) gives two decimals, and `ampVolume` gives two decimals.
+- **Envelope times** (Attack, Decay, Release) show real time for Amp, Filter
+  and Aux envelopes: `4.00 ms`, `42.8 ms`, `428 ms`, `2.36 s`. Sustain is a
+  level and stays normalised (`0.307`).
+- **Centre readouts** for Coarse, Fine and Bend omit the unit where the compact
+  readout has no room; the host parameter list keeps `st`/`ct`. Drag labels
+  and host automation use the same number and decimals.
+- **LFO timing and rates:** LFO Delay/Fade/Fade Out and Glide Time use `ms`
+  below one second and `s` above; rate controls use `Hz`.
 
 ### Storage and Preset Independence
 
 Theme and appearance are **user-global GUI settings**, not part of the sound
 preset:
 
-- **Dark**, **Mid-Dark** and **Cream** keep their own independent settings in
-  `Documents/KLANG/ui/gui-state.json` (per-theme keys such as
-  `highlightColor0`, `textTint0`, `backdropColor0`, `monitorOn0`,
-  `monitorCurve0`, ...; slots 0 Dark, 1 Cream, 2 Mid-Dark) plus the graph
-  animation settings (`animationMode`, `filterAnim`, `filterEnvAnim`,
-  `auxEnvAnim`, `ampEnvAnim`).
-- Presets store the sound only. When saving a preset, all per-theme style keys
-  (`highlightColor*`, `highlightFollowTextStyle*`, `textBrightness*`,
-  `textSaturation*`, `textTint*`, `backdropColor*`, `backdropBrightness*`,
-  `backdropSaturation*`, `backdropTint*`, `monitorOn*`, `monitorCurve*`,
-  `monitorScan*`, `monitorGlow*`), the graph animation settings and the active
-  `theme` key are stripped.
-  Loading a preset ignores/removes any style keys an older preset file may
-  contain, and the current theme and appearance stay unchanged.
-- When the DAW restores a project state, the global GUI style from
-  `gui-state.json` wins as well, so the look does not jump between projects
-  just because a preset was saved with a different theme.
+- `Documents/KLANG/ui/gui-state.json` (schema version 10) stores only the
+  theme-neutral options: Value Labels mode, graph animation mode and the
+  per-graph animation toggles.
+- Older `gui-state.json` files and the former Film test file
+  `gui-state-film.json` are accepted as migration sources. Legacy `theme`,
+  per-theme colour/style and CRT/monitor keys are ignored and stripped; the
+  next save writes the compact v10 file.
+- Presets store the sound only. Theme/style keys and the active `theme` key
+  are stripped when saving; loading an older preset ignores them. A preset
+  never changes the theme or appearance.
+- When the DAW restores a project state, the global GUI options from
+  `gui-state.json` win as well, so the look does not jump between projects.
 
 ### Settings Sections at a Glance
 
-- **THEME** - Switch between the **Mid-Dark** (default), **Dark** and
-  **Cream** themes (toggle row Dark | Mid-Dark | Cream). Each theme keeps its
-  own independent colour and monitor settings.
-- **VALUE LABELS** - Switch value popups between **Hidden** and **While Dragging**.
-- **ANIMATIONS** - Choose **Off | On | Icon** for the live graph animations:
+- **VALUE LABELS** - Switch value popups between **Hidden** and **While
+  Dragging**. Values still appear while holding Shift or using the right mouse
+  button.
+- **ANIMATIONS** - Choose **Off | On | Icon** for live graph animations:
   **Off** hides all animations and hover icons, **On** runs them permanently
   without icons, and **Icon** (default) shows a hover icon on each graph to
-  toggle that graph individually. The mode and per-graph icon states are saved
-  globally in `gui-state.json`.
-- **USER FOLDER** - **Rescan Folder** refreshes presets, tooltip texts and
-  UI/theme state from `Documents/KLANG`; **Open Folder** opens the user folder
-  `Documents/KLANG` (Presets, Themes, ui).
-- **Footer** - Version, project link, open-source credits and **Close** for
-  the overlay.
+  toggle that graph individually.
+- **USER FOLDER** - **Rescan Folder** refreshes presets, tooltip texts,
+  tutorials and GUI state from `Documents/KLANG`; **Open Folder** opens
+  `Documents/KLANG` (Presets, Tutorials, ui).
+- **Footer** - Version, project link, open-source credits and **Close**.
 
-Custom theme styling (colour and CRT controls), theme load/save/reset and
-theme XML exchange are internal build options (like the optional video
-background); they are not shown in standard builds. Theme state files in
-`Documents/KLANG/Themes` and `Documents/KLANG/ui/theme-defaults/` are kept
-when present.
-
-### Live palette colours (no rebuild)
-
-On first start KLANG writes `Documents/KLANG/ui/theme-palettes.json` with all
-V05 colour slots for `dark`, `cream` and `midDark` (background, panel, well,
-overlay, borders, text roles, accent, scope, segmented/button and list
-colours). Edit any hex value (`RRGGBB` or `AARRGGBB`), then choose
-**Settings -> USER FOLDER -> Rescan Folder** (or reopen the plugin) to apply
-the palette without rebuilding. Missing or invalid entries keep the built-in
-factory colours. A background colour set with the internal BACKGROUND
-controls keeps priority over the palette file; unchanged backgrounds follow
-the palette file.
+The Film theme is fixed; legacy theme XML/palette customization controls are
+not available in KLANG.
 
 ## Presets and the Preset Browser
 
@@ -153,9 +151,9 @@ parameter edits and preset switches. Loading a preset is one undoable step:
 description, and **Redo** switches forward again. Loading a
 DAW project state still starts a fresh history.
 
-Clicking directly on the **KLANG** title or subtitle cycles Dark → Mid-Dark → Cream;
-double-clicking the empty title-bar space to the right of the text toggles
-the fullscreen/maximized editor size.
+Double-clicking the empty title-bar space to the right of the text toggles
+the fullscreen/maximized editor size. The **KLANG** wordmark is not a theme
+switch; KLANG is Film-only.
 
 ### Preset descriptions and tooltip texts
 
@@ -2113,7 +2111,7 @@ below).
   without affecting pitch or cutoff. Double-click resets it to `0 dB`.
 - **Noise** mixes white noise into the signal before the filter, so the
   filter shapes the noise together with the oscillator. The slider is linear
-  across `0 … 1` (`0 … 100 %` mix) with `0.001` steps: the first quarter of
+  across `0.000 ... 1.000` (normalised mix) with `0.001` steps: the first quarter of
   the travel covers `0 … 0.25`, while the upper ranges step directly toward
   `1`.
 - **AUX OSC (Plaits):** models whose AUX output is an independent sound
@@ -2122,9 +2120,9 @@ below).
   **AUX OSC** and **NOISE**; in AUX OSC mode the FILTER knob is hidden, the
   description under the title names what this model's AUX output adds, and
   the slider blends between main and AUX output (`0 . 100 %`). The default
-  is `0 %` (main output only, so existing presets keep their sound); `50 %`
+  is `0.000` (main output only, so existing presets keep their sound); `0.500`
   mixes main and AUX both at the engine's native post-processed level (the
-  slider marks this centre position with a tick), and `100 %` outputs AUX
+  slider marks this centre position with a tick), and `1.000` outputs AUX
   only. The AUX oscillator is available on the
   original 16 Plaits models, VA + VCF, Phase Distortion, Wave Terrain,
   Chiptune and the fixed MAIN/AUX Palette models (Pulsar, Spectral Spiral,
@@ -2137,9 +2135,9 @@ below).
   available to AUX OSC: Chords blends the root/alternate voice group and
   Swarm blends the sine swarm layer into both stereo channels while the
   spread stays intact.
-- The **FILTER** knob is a lowpass cutoff for that noise (12 dB/oct). `100`
-  is fully open white noise. The knob's `0 … 100` scale remaps the old open
-  half: its new `0` is the old 50 % cutoff point (about 775 Hz), and the full
+- The **FILTER** knob is a lowpass cutoff for that noise (12 dB/oct). `1.000`
+  is fully open white noise. The knob's normalised `0.000 ... 1.000` scale remaps the old open
+  half: its `0.000` is the old 50 % cutoff point (about 775 Hz), and the full
   travel sweeps logarithmically from there up to 20 kHz. Matrix modulation
   can still darken below the new `0` down to 30 Hz. There is no
   bright-boost side.
@@ -2152,11 +2150,11 @@ below).
   adjustable even when Noise is at zero, because a matrix/CLAP modulation of
   Noise Level can still bring noise in.
 
-**Settings worth trying:** for a breathy attack, Noise `5-15 %` with the
-Filter open (`80-100`) and a short amp envelope. For wind and drone textures,
-Noise `30-60 %` with the main filter opened and the noise Filter kept in
+**Settings worth trying:** for a breathy attack, Noise `0.05-0.15` with the
+Filter open (`0.80-1.00`) and a short amp envelope. For wind and drone textures,
+Noise `0.30-0.60` with the main filter opened and the noise Filter kept in
 slow motion through the matrix (`Osc/Noise Filter`). For a dark rumble under
-the note, keep Noise low and turn the noise Filter down toward `0-25` on its
+the note, keep Noise low and turn the noise Filter down toward `0.000-0.250` on its
 new scale (matrix modulation can darken further below `0`) so the pitch stays
 dominant. <a id="filter"></a>
 
@@ -2634,7 +2632,7 @@ The **SEQUENCER** panel is behind the **AMP ENVELOPE** title — click the title
 to switch panels and back. It is a simple forward-running 5-step sequencer
 that can modulate any parameter or play short melodic patterns.
 
-- Drag the five step faders (`0 … 100 %`) to set the values. The running
+- Drag the five step faders (`0.000 ... 1.000`, `0.001` steps) to set the values. The running
   light shows the current step; click a step light to switch that step on or
   off.
 - **Range** sets the last step of the loop (`1 … 5`). Disabled steps inside
@@ -2649,9 +2647,9 @@ can be routed to any destination — cutoff, timbre, pan, tape drive and so on.
 
 Special case: route `Seq/SEQ T` to **Seq/Notes** or **Seq/Pitch** and the
 sequencer plays actual transposed notes instead of a continuous modulation
-value. The root is the last MIDI note you played; a step value of `50 %` is
+value. The root is the last MIDI note you played; a step value of `0.500` is
 the root, lower steps play below it and higher steps above it (about ±2
-octaves at `100 %` amount). Each step advance starts the next note, so keep
+octaves at `1.000` amount). Each step advance starts the next note, so keep
 the amp release short for clear steps. Stopping the transport while synced,
 or removing the routing, releases the playing note.
 
@@ -2668,10 +2666,10 @@ the destination entries).
 
 **Settings worth trying:**
 
-- **Filter pattern:** steps `20 / 80 / 40 / 100 / 60 %`, `Seq/SEQ` →
+- **Filter pattern:** steps `0.20 / 0.80 / 0.40 / 1.00 / 0.60`, `Seq/SEQ` →
   `Filter/Cutoff` at `30–60 %` amount, synced `1/8` or free `4–8 Hz`.
-- **Melodic loop:** `Seq/SEQ T` → `Seq/Pitch` at `100 %` with steps around
-  `50 %` (e.g. `50 / 58 / 67 / 75 / 62 %`), Range 4, synced `1/4`; shorten the
+- **Melodic loop:** `Seq/SEQ T` → `Seq/Pitch` at `+1.000` with steps around
+  `0.500` (e.g. `0.50 / 0.58 / 0.67 / 0.75 / 0.62`), Range 4, synced `1/4`; shorten the
   amp release so each step speaks as its own note.
 - **Evolving length:** modulate `Seq/Range` with a slow LFO so the loop
   breathes between two and five steps. <a id="lfos"></a>
@@ -3071,7 +3069,7 @@ note plays. <a id="modulation sources"></a>
 
 The modulation matrix has ten slots (shown in two pages of five; the `+`
 button reveals the next slot). Each slot has an enable switch, a **Source**
-dropdown, a **Destination** dropdown and an **Amount** knob (`-100 … +100 %`;
+dropdown, a **Destination** dropdown and an **Amount** knob (`-1.000 ... +1.000`;
 negative values invert the modulation, double-click resets to `0`). A slot's
 amount can itself be modulated with a `Matrix/MODnAm` destination.
 

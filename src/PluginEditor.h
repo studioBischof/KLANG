@@ -624,10 +624,8 @@ public:
     void resized() override;
     bool keyPressed(const juce::KeyPress& key) override;
     void visibilityChanged() override;
-    void toggleTheme();
-    // Applies a theme without touching the saved global GUI state. Used by
-    // offline snapshots so they can render every theme independently of the
-    // user's gui-state.json.
+    // KLANG is Film-only: snapshots always render the Film theme. The index
+    // argument is kept for the existing snapshot CLI call sites.
     void setThemeForSnapshot(int index);
     // Forces the Value Labels mode for offline snapshots (0 hidden, 1 drag).
     void setNumbersModeForSnapshot(int mode) { setNumbersMode(mode, false); }
@@ -945,7 +943,8 @@ private:
     FullscreenButton fullscreenButton;
     LogoLabel titleLabel;
     LogoLabel subtitleLabel;
-    int currentTheme = 2; // factory default: Mid-Dark (slots 0 Dark, 1 Cream, 2 Mid-Dark)
+    int currentTheme = polytheme::themeFilm; // KLANG is Film-only
+    bool filmThemeApplied = false;
     int numbersMode = 1;
     int animationMode = 2; // 0 Off, 1 On, 2 Icon (hover toggle)
     bool monitorOn = true;

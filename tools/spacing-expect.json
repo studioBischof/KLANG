@@ -1,35 +1,35 @@
 {
-  "_comment": "Verbindliche Zielgeometrie des KLANG-Haupteditors (1220x696, Themes 0/1/2). Erzeugt aus DESIGN-SPACING-BRIEFING.md, Abschnitt 7. Pruefen mit: python tools/measure_spacing.py snapshot.png --expect tools/spacing-expect.json",
-  "editor": [1220, 696],
-  "contentTop": 64,
-  "columnBottom": 678,
-  "sectionGap": 16,
-  "outerMargin": { "left": 18, "right": 18 },
+  "_comment": "Verbindliche Zielgeometrie des KLANG-Film-Editors (1388x748, Film-only). Geprueft mit: KLANGRender --verify-layout tools/spacing-expect.json und python tools/measure_spacing.py snapshot.png --expect tools/spacing-expect.json",
+  "editor": [1388, 748],
+  "contentTop": 76,
+  "columnBottom": 724,
+  "sectionGap": 10,
+  "outerMargin": { "left": 24, "right": 24 },
   "columns": [
     {
-      "x": 18, "width": 224, "bottom": 678,
+      "x": 24, "width": 260, "bottom": 724,
       "sections": ["macroOsc", "scope"],
-      "heights": [436, 162]
+      "heights": [448, 190]
     },
     {
-      "x": 258, "width": 224, "bottom": 678,
+      "x": 294, "width": 260, "bottom": 724,
       "sections": ["filter", "filterMods"],
-      "heights": [338, 260]
+      "heights": [350, 288]
     },
     {
-      "x": 498, "width": 224, "bottom": 678,
+      "x": 564, "width": 260, "bottom": 724,
       "sections": ["filterEnv", "lfo"],
-      "heights": [338, 260]
+      "heights": [350, 288]
     },
     {
-      "x": 738, "width": 224, "bottom": 678,
+      "x": 834, "width": 260, "bottom": 724,
       "sections": ["ampEnv", "modMatrix"],
-      "heights": [338, 260]
+      "heights": [350, 288]
     },
     {
-      "x": 978, "width": 224, "bottom": 678,
+      "x": 1104, "width": 260, "bottom": 724,
       "sections": ["voices", "amp"],
-      "heights": [436, 162]
+      "heights": [448, 190]
     }
   ]
 }

@@ -23,6 +23,10 @@
  #define KLANG_THEME_CUSTOMIZATION 0
 #endif
 
+#ifndef KLANG_UI_THEME_FAMILY_FILM
+ #define KLANG_UI_THEME_FAMILY_FILM 0
+#endif
+
 namespace polyui
 {
 using namespace polytheme;
@@ -521,7 +525,6 @@ public:
                          roles::selectionFill());
         slider.setLookAndFeel(&editorLookAndFeel());
 
-        int decimals = 2;
         double centreValue = 0.0;
 
         if (auto* p = state.getParameter(paramID))
@@ -529,197 +532,73 @@ public:
             const auto range = p->getNormalisableRange();
             slider.setRange(range.start, range.end, range.interval);
 
-            // Parameter ranges (including any skew) are copied by the
-            // SliderAttachment when it is constructed below.
-            decimals = range.interval >= 1.0f ? 0 : (range.end >= 1000.0f ? 1 : 3);
+            // One formatter for host and editor (ParameterFormatting.h):
+            // numeric-only values with units where meaningful and decimals
+            // derived from the finest reachable step.
+            const auto rangeCopy = range;
+            const bool compactCentreUnit =
+                paramID == "tuning" || paramID == "fineTuning"
+                || paramID == "bendRange";
+            slider.textFromValueFunction =
+                [paramID, rangeCopy, compactCentreUnit](double value)
+            {
+                return compactCentreUnit
+                           ? polyparam::formatValueCompact(
+                                 paramID, (float) value, rangeCopy)
+                           : polyparam::formatValue(
+                                 paramID, (float) value, rangeCopy);
+            };
+            slider.valueFromTextFunction = [paramID, rangeCopy](
+                                               const juce::String& text)
+            {
+                return (double) polyparam::parseValue(
+                    paramID, text, rangeCopy);
+            };
+
+            // Fine drag and arrow keys work in proportion space for every
+            // APVTS control, independent of the displayed unit/scale.
+            slider.setNormalisedDisplay(true);
+            slider.setPercentDecimals(3);
 
             if (paramID == "gain")
             {
-                decimals = 1;
-                slider.setValueSuffix(" dB");
+                // Master Volume marks 0 dB like the other bipolar controls.
                 slider.setShowZeroMarkerOnly(true);
             }
-            else if (paramID.startsWith("seqStep"))
+            else if (paramID == "tapeOutGain")
             {
-                // Sequencer steps are percentages; one decimal is plenty for
-                // the readout under each step fader.
-                decimals = 1;
-            }
-            else if (paramID.startsWith("compMakeup"))
-            {
-                // Makeup gains are dB values like the master gain.
-                decimals = 1;
-                slider.setValueSuffix(" dB");
-            }
-            else if (paramID == "tapeInGain" || paramID == "tapeOutGain")
-            {
-                // Tape input/output gains are dB values as well. The tape
-                // output's neutral point is +15 dB (the stage compensates its
-                // own level loss there), so the control ranges 30 dB around it
-                // on both sides.
-                decimals = 1;
-                slider.setValueSuffix(" dB");
-
-                if (paramID == "tapeOutGain")
-                {
-                    // Display is relative to the +15 dB null: the centre shows
-                    // 0 dB, the ends read -30 / +30 dB.
-                    centreValue = 15.0;
-                    slider.setDisplayOffset(-15.0);
-                }
-            }
-
-            // Envelope times and sustain are shown on a 0..100 scale.
-            const bool isAdsrParam =
-                paramID.startsWith("filter") || paramID.startsWith("amp")
-                || paramID.startsWith("aux");
-
-            if (isAdsrParam && (paramID.endsWith("Attack")
-                                || paramID.endsWith("Decay")
-                                || paramID.endsWith("Release")))
-            {
-                // Envelope times are shown as real time (ms/s), matching the
-                // host/automation formatting in ParameterFormatting.h.
-                slider.setNormalisedDisplay(true);
-                decimals = 0;
-                const auto rangeCopy = range;
-                slider.textFromValueFunction = [paramID, rangeCopy](double value)
-                {
-                    return polyparam::formatValue(
-                        paramID, (float) value, rangeCopy);
-                };
-                slider.valueFromTextFunction = [paramID, rangeCopy](
-                                                   const juce::String& text)
-                {
-                    return (double) polyparam::parseValue(
-                        paramID, text, rangeCopy);
-                };
-            }
-            else if (isAdsrParam && paramID.endsWith("Sustain"))
-            {
-                slider.setNormalisedDisplay(true);
-                slider.setPercentDecimals(0);
-                decimals = 0;
-            }
-            else if (paramID == "cutoff" || paramID == "resonance"
-                     || paramID == "spread")
-            {
-                slider.setNormalisedDisplay(true);
-                slider.setPercentDecimals(paramID == "cutoff" ? 2 : 1);
-                decimals = 0;
+                // Display is relative to the +15 dB null: the centre shows
+                // 0 dB, the ends read -30 / +30 dB.
+                centreValue = 15.0;
             }
             else if (paramID == "noiseTilt")
             {
-                // 0 = new minimum (old 50 % cutoff point), 100 = fully open
-                // white noise. The parameter stores 0.5..1.0 and the full knob
-                // travel maps that old open half onto 0..100 %.
-                slider.setNormalisedDisplay(true);
-                slider.setPercentDecimals(0);
-                decimals = 0;
                 slider.getProperties().set("polyZeroValue", 1.0);
             }
             else if (paramID == "auxOscLevel")
             {
-                // 0 = main output only, 50 = main + AUX, 100 = AUX only.
-                // The centre tick marks the 50-50 mix position.
-                slider.setNormalisedDisplay(true);
-                slider.setPercentDecimals(2);
-                slider.setValueSuffix("%");
+                // 0 = main output only, 0.5 = main + AUX, 1 = AUX only.
                 slider.setShowZeroCentre(true);
                 slider.setShowZeroMarkerOnly(true);
                 slider.setCentreValue(0.5);
-                decimals = 0;
             }
-            else if (paramID == "filterEnvAmount" || paramID == "velocityToCutoff"
+            else if (paramID == "filterEnvAmount"
+                     || paramID == "velocityToCutoff"
                      || paramID == "keytrack" || paramID == "pan")
             {
-                slider.setDisplayScale(100.0);
-                decimals = 0;
                 slider.setShowZeroCentre(true);
-            }
-            else if (paramID == "velocityToAmp")
-            {
-                slider.setDisplayScale(100.0);
-                decimals = 0;
             }
             else if (paramID == "tuning")
             {
-                // Stored as octaves, displayed as semitones (-24..+24).
-                slider.setDisplayScale(12.0);
-                decimals = 0;
                 slider.setShowZeroCentre(true);
-            }
-            else if (paramID == "lfoRate" || paramID == "lfo2Rate"
-                     || paramID == "lfo3Rate")
-            {
-                // Fine drag in 0.01 Hz steps; the text formatter shows Hz.
-                decimals = 2;
             }
             else if (paramID == "ampVolume")
             {
-                // Fine drag follows the perceived gain, not the linear value.
-                slider.setNormalisedDisplay(true);
                 // 0 dB sits at gain 1.0 in the middle: dim the marker there
                 // like the zero markers on bipolar controls. Saturation starts
                 // at the same point and fades towards the theme ink.
                 slider.getProperties().set("polyZeroValue", 1.0);
                 slider.getProperties().set("polySatStart", 1.0f);
-            }
-            else if (paramID == "detune")
-            {
-                // Detune is stored in 0.1-cent steps; one decimal is enough.
-                decimals = 1;
-            }
-            else if (paramID == "irPreDelay")
-            {
-                // Stored in milliseconds; one decimal is plenty.
-                decimals = 1;
-                slider.setValueSuffix(" ms");
-            }
-            else if (paramID == "irLowCut")
-            {
-                decimals = 0;
-                slider.setValueSuffix(" Hz");
-            }
-            else if (paramID == "irMix")
-            {
-                decimals = 1;
-                slider.setValueSuffix(" %");
-            }
-            else if (paramID == "tapeBias" || paramID == "tapeSaturation"
-                     || paramID == "tapeDrive" || paramID == "wowRate"
-                     || paramID == "flutterRate")
-            {
-                decimals = 2;
-            }
-            else if (paramID.startsWith("compThr")
-                     || paramID.startsWith("compOutput")
-                     || paramID.startsWith("compRatio")
-                     || paramID == "fxIrLevel"
-                     || paramID == "tapeAmount")
-            {
-                decimals = 1;
-            }
-            else if (paramID == "lfoDelay" || paramID == "lfoFade"
-                     || paramID == "lfoFadeOut" || paramID == "lfo2Delay"
-                     || paramID == "lfo2Fade" || paramID == "lfo2FadeOut"
-                     || paramID == "lfo3Delay" || paramID == "lfo3Fade"
-                     || paramID == "lfo3FadeOut"
-                     || paramID == "glideTime")
-            {
-                // Stored in seconds, displayed as milliseconds.
-                slider.setDisplayScale(1000.0);
-                slider.setValueSuffix(" ms");
-                decimals = 0;
-            }
-            else if (paramID.startsWith("compAttack")
-                     || paramID.startsWith("compRelease")
-                     || paramID == "compLink"
-                     || paramID == "compMix"
-                     || paramID == "fxIrMix"
-                     || paramID == "tapeMix")
-            {
-                decimals = 0;
             }
 
             if (range.start < 0.0f && range.end > 0.0f)
@@ -727,8 +606,7 @@ public:
                 slider.setDoubleClickReturnValue(true, centreValue);
                 slider.setCentreValue(centreValue);
 
-                // Master Volume also marks 0 dB, like the Noise control; the
-                // tape output marks its +15 dB neutral point.
+                // Bipolar ranges mark their 0 dB / 0 value.
                 slider.setShowZeroCentre(true);
             }
         }
@@ -747,60 +625,10 @@ public:
         centreValueLabel.setVisible(false);
         addAndMakeVisible(centreValueLabel);
 
-        slider.setDisplayDecimals(decimals);
         attachment =
             std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
                 state, paramID, slider);
         lastSliderValue = slider.getValue();
-
-        // COARSE/FINE are small rotary knobs whose value sits in a 36 px
-        // centre readout. Units do not fit there, so the editor shows the
-        // number only. The host parameter list keeps the full "st"/"ct" text.
-        if (paramID == "tuning")
-        {
-            slider.textFromValueFunction = [](double value)
-            {
-                return juce::String(juce::roundToInt(value * 12.0));
-            };
-        }
-        else if (paramID == "fineTuning")
-        {
-            slider.textFromValueFunction = [](double value)
-            {
-                return juce::String(juce::roundToInt(value));
-            };
-        }
-        else if (paramID == "bendRange")
-        {
-            slider.textFromValueFunction = [](double value)
-            {
-                return juce::String(juce::roundToInt(value));
-            };
-        }
-        else if (paramID == "fxFilter")
-        {
-            // Master filter: stored 0..127 with 64 = neutral/open, displayed
-            // symmetrically as -63 (LP) .. 0 .. +63 (HP).
-            slider.textFromValueFunction = [](double value)
-            {
-                const int v = juce::jlimit(0, 127, juce::roundToInt(value));
-                const int sym = v >= 64
-                                    ? v - 64
-                                    : juce::roundToInt((double)(v - 64) * 63.0 / 64.0);
-                return sym > 0 ? "+" + juce::String(sym) : juce::String(sym);
-            };
-        }
-        else if (paramID == "oscTrim")
-        {
-            slider.textFromValueFunction = [](double value)
-            {
-                if (std::abs(value) < 0.05)
-                    return juce::String("0 dB");
-
-                return juce::String(value > 0.0 ? "+" : "")
-                       + juce::String(value, 1) + " dB";
-            };
-        }
 
         // Tape Bias defaults to 0 (clean). Pin the double-click target
         // explicitly so a host that cached an older default cannot override it.
@@ -5963,6 +5791,52 @@ if (editorUsesNewTheme()) {
                static_cast<juce::Component*>(&highlightPicker) })
             component->setVisible(false);
 #endif
+#if KLANG_UI_THEME_FAMILY_FILM
+        // Film family: KLANG is Film-only. The settings overlay keeps the
+        // theme-neutral options (Value Labels, Animations, User Folder,
+        // Credits) and never shows legacy theme, style or CRT controls.
+        for (auto* component :
+             { static_cast<juce::Component*>(&themeCaption),
+               static_cast<juce::Component*>(&textStyleCaption),
+               static_cast<juce::Component*>(&highlightCaption),
+               static_cast<juce::Component*>(&highlightButton),
+               static_cast<juce::Component*>(&brightnessCaption),
+               static_cast<juce::Component*>(&brightnessSlider),
+               static_cast<juce::Component*>(&tintCaption),
+               static_cast<juce::Component*>(&tintSlider),
+               static_cast<juce::Component*>(&textSaturationCaption),
+               static_cast<juce::Component*>(&textSaturationSlider),
+               static_cast<juce::Component*>(&backdropCaption),
+               static_cast<juce::Component*>(&backdropBrightnessCaption),
+               static_cast<juce::Component*>(&backdropBrightnessSlider),
+               static_cast<juce::Component*>(&backdropTintCaption),
+               static_cast<juce::Component*>(&backdropTintSlider),
+               static_cast<juce::Component*>(&backdropSaturationCaption),
+               static_cast<juce::Component*>(&backdropSaturationSlider),
+               static_cast<juce::Component*>(&monitorCaption),
+               static_cast<juce::Component*>(&monitorToggle),
+               static_cast<juce::Component*>(&curveCaption),
+               static_cast<juce::Component*>(&curveSlider),
+               static_cast<juce::Component*>(&scanCaption),
+               static_cast<juce::Component*>(&scanSlider),
+               static_cast<juce::Component*>(&glowCaption),
+               static_cast<juce::Component*>(&glowSlider),
+               static_cast<juce::Component*>(&styleHintLabel),
+               static_cast<juce::Component*>(&loadThemeButton),
+               static_cast<juce::Component*>(&saveThemeButton),
+               static_cast<juce::Component*>(&resetStyleButton),
+               static_cast<juce::Component*>(&highlightPicker),
+               static_cast<juce::Component*>(&darkButton),
+               static_cast<juce::Component*>(&midDarkButton),
+               static_cast<juce::Component*>(&paperButton) })
+            component->setVisible(false);
+#if KLANG_FILM_THEME
+        filmButton.setVisible(false);
+#endif
+#if KLANG_VIDEO_THEME
+        videoButton.setVisible(false);
+#endif
+#endif
     }
 
     std::function<void(int)> onThemeSelected;
@@ -6209,7 +6083,10 @@ if (editorUsesNewTheme()) {
                 ? 14 + 6 + creditRows * creditLineHeight
                       + (creditRows > 0 ? (creditRows - 1) * creditLineGap : 0)
                 : 0;
-#if KLANG_THEME_CUSTOMIZATION
+#if KLANG_UI_THEME_FAMILY_FILM
+        constexpr float baseHeight = 346.0f;
+        constexpr float creditsBase = 362.0f;
+#elif KLANG_THEME_CUSTOMIZATION
         constexpr float baseHeight = 610.0f;
         constexpr float creditsBase = 618.0f;
 #else
@@ -6238,8 +6115,10 @@ if (editorUsesNewTheme()) {
         title.setBounds(body.removeFromTop(20));
         body.removeFromTop(18);
 
+#if ! KLANG_UI_THEME_FAMILY_FILM
         themeCaption.setBounds(body.removeFromTop(14));
         body.removeFromTop(8);
+#endif
 
         // All overlay buttons derive from the section button height token
         // (26 px in film design pixels). This overlay's virtual 660-px canvas
@@ -6254,17 +6133,18 @@ if (editorUsesNewTheme()) {
                                     / (float) klangtheme::film::layout::editorHeight))
                 : 30;
 
-        auto themeRow = body.removeFromTop(buttonRowH);
         constexpr int gap = 10;
         const auto buttonFont = juce::Font(klangfont::options(
             juce::jmin(designtokens::typography::buttonMax,
-                       (float) themeRow.getHeight()
+                       (float) buttonRowH
                            * designtokens::typography::heightRatio)));
         const auto textWidth = [&buttonFont](const juce::String& text)
         {
             return juce::roundToInt(
                 juce::GlyphArrangement::getStringWidth(buttonFont, text));
         };
+#if ! KLANG_UI_THEME_FAMILY_FILM
+        auto themeRow = body.removeFromTop(buttonRowH);
         int themeLabelW = juce::jmax(textWidth(darkButton.getButtonText()),
                                      textWidth(midDarkButton.getButtonText()));
         themeLabelW = juce::jmax(themeLabelW,
@@ -6293,8 +6173,9 @@ if (editorUsesNewTheme()) {
                                  textWidth(videoButton.getButtonText()));
         placeTheme(videoButton);
 #endif
+#endif
 
-#if KLANG_THEME_CUSTOMIZATION
+#if KLANG_THEME_CUSTOMIZATION && ! KLANG_UI_THEME_FAMILY_FILM
         body.removeFromTop(14);
 
         // Title row is 30 px high so the MONITOR button can use the standard
@@ -6404,6 +6285,8 @@ if (editorUsesNewTheme()) {
         styleHintLabel.setBounds(styleHintRow);
 
         body.removeFromTop(10);
+#elif KLANG_UI_THEME_FAMILY_FILM
+        body.removeFromTop(2);
 #else
         body.removeFromTop(18);
 #endif

@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.7.0 - 2026-12-28
+
+### Changes
+
+- **KLANG is Film-only:** the Film theme is the only visual identity and the
+  default of the normal KLANG build. The title-bar theme click and the theme
+  selection/style/CRT controls in **GUI OPTIONS** are gone; the overlay keeps
+  Value Labels, Animations, User Folder and Credits. The separate `KLANG-Film`
+  test VST is retired -- `KLANG.vst3` / `KLANG.clap` are the Film build.
+- **GUI state v10:** `Documents/KLANG/ui/gui-state.json` stores only
+  theme-neutral options (Value Labels, Animations and graph toggles). Legacy
+  `theme`, per-theme style and CRT/monitor keys are ignored and stripped;
+  `gui-state-film.json` is accepted once as a migration source when
+  `gui-state.json` does not exist. Presets remain sound-only.
+- **Unified numeric value display:** editor and host/DAW use one formatter
+  (`shared/ParameterFormatting.h`). No percent signs or percent scaling:
+  unitless values are normalised (`0.000 … 1.000` / `-1.000 … +1.000`),
+  physical values carry meaningful units (`dB`, `Hz`/`kHz`, `ms`/`s`,
+  `st`/`ct`, `:1`), decimals derive from the finest fine-mode resolution, and
+  positive dB/st/ct/bipolar values carry `+`. ADSR times show real `ms`/`s`
+  for Amp, Filter and Aux envelopes. Values are parsed back from the same
+  display notation.
+- **Keyboard focus layer:** Tab / Shift+Tab walks the visible controls in
+  visual order and highlights the focused control with a white focus outline
+  only for keyboard navigation; arrow keys edit the focused control,
+  Enter/Space activates buttons, Esc or a mouse click clears the highlight.
+- **Performance and robustness:** faster scope trigger/window and paint path,
+  batched scope publishing, filter-pack prefiltering and bitmask voice
+  tracking, cached Master FX parameter pointers, cached FilmEffect prefix
+  buffer, GPU `designSize` uniform for docked windows, plus the OpenGL
+  graphics-context resize crash fix. Film look quality is unchanged.
+- **Shared UI kit API 2:** neutral `klang_ui` core, explicit
+  `klang_ui_legacy` (SCHLAG, old themes) and `klang_ui_film` (KLANG/Film)
+  targets; SCHLAG selects the legacy family explicitly.
+- **Docs, screenshots and landing page:** the landing page and manual are
+  redesigned for the Film identity and new numeric display; the release
+  package includes `screenshot-film.png` instead of the legacy theme
+  screenshots.
+
 ## 1.6.13 - 2026-12-25
 
 ### Changes
