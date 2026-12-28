@@ -42,6 +42,9 @@
   tracking, cached Master FX parameter pointers, cached FilmEffect prefix
   buffer, GPU `designSize` uniform for docked windows, plus the OpenGL
   graphics-context resize crash fix. Film look quality is unchanged.
+- **UI polish:** popup-menu text colour, menu height and rec-dot spacing
+  refined; consistent cursor policy (hand for buttons/links/dropdowns,
+  standard arrow for sliders/rotary/vertical controls) across the shared UI.
 - **Shared UI kit API 2:** neutral `klang_ui` core, explicit
   `klang_ui_legacy` (SCHLAG, old themes) and `klang_ui_film` (KLANG/Film)
   targets; SCHLAG selects the legacy family explicitly.

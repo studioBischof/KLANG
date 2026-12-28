@@ -9,8 +9,8 @@ Befehle und die offenen Punkte.
   KLANG.clap), gui-state v10, einheitliche numerische Werteanzeige mit
   Einheiten und Feinmodus-Dezimalen, Tab-Fokusrahmen, Performance-Runde,
   neues Film-Landingpage/Manual/Screenshot. Release-Paket:
-  out/KLANG-1.7.0-win64.zip (10.715.279 Bytes, SHA-256
-  B988EF0AE49DC204C3F00512D563E584A9FB5F392D2FFE9B2DB5C9C7E4470A7E).
+  out/KLANG-1.7.0-win64.zip (10.715.202 Bytes, SHA-256
+  DF27D7D0DCC85D72F6C4B37859A65788F68F937C4E86982BC6EDD3F26D3F473B).
 - Deployt: ../VST3/KLANG.vst3 und ../Clap/KLANG.clap; der alte Test-VST
   KLANG-Film.vst3 wurde aus ../VST3 entfernt.
 - Verifikation: pwsh tools/run-checks.ps1 -> **39/39 OK**, Nulltest 11/11,
