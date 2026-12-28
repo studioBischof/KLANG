@@ -11,6 +11,7 @@
 
 #include "PluginLookAndFeel.h"
 #include "ui/ExplanationTooltip.h"
+#include "ui/FilmLayout.h"
 #include "ui/PolyWidgets.h"
 
 namespace polyui
@@ -177,6 +178,8 @@ public:
         this->tapeAutoGainSource = std::move(tapeAutoGainSource);
         onTapeAutoGainChanged = std::move(tapeAutoGainSink);
 
+        setTitle("MASTER FX CHAIN");
+        setDescription("Master FX chain overlay");
         addAndMakeVisible(panel);
         panel.setDarkenedFloor(true);
         panel.addAndMakeVisible(meter);
@@ -272,6 +275,8 @@ public:
         irBox.setColour(juce::ComboBox::textColourId, text);
         irBox.setColour(juce::ComboBox::outlineColourId, outline);
         irBox.setColour(juce::ComboBox::arrowColourId, accent);
+        irBox.setTitle("Early reflections IR");
+        irBox.setDescription("Impulse response selection");
         irBox.setLookAndFeel(&editorLookAndFeel());
         // Film draws the IR name uppercase (bold, knob-label size); the flag
         // also keeps PresetComboBox's hover-arrow text range in sync.
@@ -647,7 +652,8 @@ public:
         title.setFont(klangfont::filmLabelFont(
             klangtheme::film::typography::panelTitleScale, true,
             klangtheme::film::typography::trackingTitle));
-        title.setBounds(28, 24, 420, 22);
+        title.setBounds(klangtheme::film::layout::overlayContentInset,
+                        klangtheme::film::layout::overlayPadding, 420, 22);
 
         // Film: Undo/Redo are keyboard-only (Ctrl+Z / Ctrl+Shift+Z); the
         // overlay header shows no history buttons or captions.
@@ -689,6 +695,15 @@ public:
         if (ampVolume != nullptr)
             ampVolume->setBounds(213, 59, 104, 68);
 
+        chainMasterSwitch.setTitle("Master FX chain");
+        chainMasterSwitch.setDescription("Enable or bypass the whole master FX chain");
+        irToggle.setTitle("ER");
+        irToggle.setDescription("Toggle early reflections");
+        compToggle.setTitle("COMP");
+        compToggle.setDescription("Toggle the compressor");
+        tapeToggle.setTitle("TAPE");
+        tapeToggle.setDescription("Toggle the tape stage");
+
         chainMasterSwitch.setBounds(312, 70, 12, 28);
         irToggle.setBounds(330, 70, 56, 28);
         compToggle.setBounds(414, 70, 92, 28);
@@ -723,8 +738,11 @@ public:
             klangtheme::film::typography::labelScale, true,
             klangtheme::film::typography::trackingValue));
         irLabel.setJustificationType(juce::Justification::centredLeft);
-        irLabel.setBounds(44, irControlY, 36, irControlH);
-        irBox.setBounds(80, irControlY, 284, irControlH);
+        filmPlaceLabelValueRow(
+            { klangtheme::film::layout::overlayContentInset
+                  + klangtheme::film::layout::panelPadding,
+              irControlY, 320, irControlH },
+            irLabel, irBox, 36, 0);
         irPrevButton.setVisible(false);
         irNextButton.setVisible(false);
 
@@ -796,6 +814,51 @@ public:
         flutterSyncToggle.toFront(false);
 
         closeButton.setBounds(782, 638, 110, chipH);
+
+        // Explicit Tab order: top row left-to-right, then the section cards
+        // in their visual order (ER -> COMP -> TAPE), each row left-to-right.
+        int order = 0;
+        const auto markOrder = [&order](juce::Component* component)
+        {
+            if (component != nullptr)
+                component->getProperties().set("tabOrder", order++);
+        };
+        markOrder(ampVolume);
+        markOrder(&chainMasterSwitch);
+        markOrder(&irToggle);
+        markOrder(&compToggle);
+        markOrder(&tapeToggle);
+        markOrder(masterVolume);
+        markOrder(&irBox);
+        markOrder(irPreDelay);
+        markOrder(irLowCut);
+        markOrder(irMix);
+        markOrder(compThrMid);
+        markOrder(compRatioMid);
+        markOrder(compMakeupMid);
+        markOrder(compAttackMid);
+        markOrder(compReleaseMid);
+        markOrder(&compAutoGainButton);
+        markOrder(tapeInGain);
+        markOrder(tapeSaturation);
+        markOrder(tapeDrive);
+        markOrder(tapeBias);
+        markOrder(wowDepth);
+        markOrder(wowRate);
+        markOrder(wowDivision);
+        markOrder(flutterDepth);
+        markOrder(flutterRate);
+        markOrder(flutterDivision);
+        markOrder(tapeOutGain);
+        markOrder(&tapeAutoGainButton);
+        markOrder(&wowSyncToggle);
+        markOrder(wowVariance);
+        markOrder(wowDrift);
+        markOrder(&ipsOffButton);
+        markOrder(&ipsFifteenButton);
+        markOrder(&ipsThirtyButton);
+        markOrder(&flutterSyncToggle);
+        markOrder(&closeButton);
     }
 
     void resized() override
@@ -862,15 +925,16 @@ private:
         // cards, tape separators, chain triangles.
         const auto ink = klangtheme::film::whitePrimary();
 
+        const int side = klangtheme::film::layout::overlayContentInset;
         g.setColour(klangtheme::film::colour::heroPanel);
-        g.fillRect(28, 48, 864, 88);
+        g.fillRect(side, 48, 864, 88);
 
         g.setColour(klangtheme::film::colour::sidePanel);
-        g.fillRect(28, 148, 426, 210);   // EARLY REFLECTIONS IR
-        g.fillRect(466, 148, 426, 210);   // COMP
+        g.fillRect(side, 148, 426, 210);   // EARLY REFLECTIONS IR
+        g.fillRect(side + 438, 148, 426, 210);   // COMP
         // TAPE is back at the normal section width (aligned with the
         // upper cards); Input and Output are integrated inside.
-        g.fillRect(28, 370, 864, 256);   // TAPE
+        g.fillRect(side, 370, 864, 256);   // TAPE
         g.setColour(ink.withAlpha(klangtheme::film::alpha::displayBorder));
         g.fillRect(412.0f, 384.0f, 1.0f, 228.0f);
         g.fillRect(644.0f, 384.0f, 1.0f, 228.0f);

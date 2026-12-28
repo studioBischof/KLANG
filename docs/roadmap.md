@@ -103,12 +103,20 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
 
 ### P1 — GPU/Performance nächste Runde
 - [x] Zwei-Pass-Film-Bloom (Bright-Pass -> halb aufgeloester FBO-Blur -> Composite) statt 24 Taps pro Pixel (implementiert 28.12.2026).
-- [ ] Halo per Scissor/Bounding-Box; Optik gegen CPU-Referenz und Bitwig pruefen.
-- [ ] CPU/GPU-Bloom-/Grain-Parität prüfen und Doku ehrlich angleichen
-      (aktuell unterschiedliche Bloom-Verfahren).
-- [ ] Optional: `MonitorEffectGL`-Retry bei neuem `visibilityChanged` nach
-      Context-Verlust; Scope-Publishing/Triple-Buffer als weitere Audio-
-      Optimierung; `filterSpectrum`-Details prüfen.
+- [x] Dropdown-Halo als eigener begrenzter Bounding-Box-Pass (GPU-Clip und
+      CPU-26-Design-px-Box) umgesetzt; Optik headless gegen die CPU-Referenz
+      geprueft.
+- [ ] GPU-Look einmal im Bitwig-Host gegen die CPU-Referenz sichten
+      (manueller Host-Check).
+- [x] CPU/GPU-Bloom-/Grain-Paritaet umgesetzt und Doku angeglichen:
+      `FilmEffect` nutzt denselben halb aufgeloesten 2x2-Bright-Pass,
+      9-Tap-Gaussian, bilineares Upsampling, Design-Koordinaten-Grain und
+      denselben begrenzten bilinearen Halo wie `MonitorEffectGL`
+      (`docs/performance-optimization.md`).
+- [x] Optional: `MonitorEffectGL`-Retry nach Context-Verlust (Timer und
+      `visibilityChanged`/`reconnect()`), Scope-Publishing/Triple-Buffer
+      (lock-free einmal pro Block dokumentiert) und `filterSpectrum`-Details
+      geprueft.
 - [x] Optional: weitere Audio-Mikrohebel aus dem Review (umgesetzt):
       `prepareTapeLossCoefficients` strikt in `prepare()`, Tape-Tone-Shelf
       ebenfalls in `prepare()`, IR-Low-Cut-Koeffizienten in-place ohne
@@ -116,21 +124,28 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
       Nulltest 11/11).
 
 ### P2 — Designsystem / Baukasten / UX-Feinschliff
-- [ ] Tokens in `KlangTheme.h` bündeln: `film::space` (4/8/12/16/20/24/32),
+- [x] Tokens in `KlangTheme.h` bündeln: `film::space` (4/8/12/16/20/24/32),
       `film::layout` (Header/Content/Graph/BlockGap/RowGap/
-      OverlayPadding), `film::state` (inkl. `focusVisible`).
-- [ ] Builder-Helfer für neue Module (`filmHeaderRow`, `filmRow`,
+      OverlayPadding + Content-Inset/MinHit), `film::state` (inkl.
+      `focusVisible`, Disabled-Kontraste).
+- [x] Builder-Helfer für neue Module (`filmHeaderRow`, `filmRow`,
       `filmPlaceKnobs`, `filmPlaceLabelValueRow`, `filmPlaceSegmented`,
-      `filmDivider`); Magic Numbers in LFO/Voices/Mod-Matrix/Sequencer
-      ersetzen.
-- [ ] Overlay-Padding vereinheitlichen (24/32 bzw. tokenisiert), Hit-Bounds
-      ≥ 32 px, Disabled-Kontrast (Text 42–50 %, Icons 32 %), Empty States
-      (Scope/Mod-Matrix), Tooltip-Policy dokumentieren.
-- [ ] Tab-/Fokus-Schicht vervollständigen: alle Custom-Controls und Overlay-
-      Fokus-Falle, Fokus nur per Tastatur sichtbar, Screenreader-/A11y-
-      Beschriftungen, Tests.
-- [ ] `docs/film-theme.md` / veraltete Design-Doku auf aktuellen Stand
-      bringen oder als historisch markieren.
+      `filmDivider`, `filmHitBounds`); Magic Numbers in
+      LFO/Voices/Mod-Matrix/Sequencer ersetzen.
+- [x] Overlay-Padding vereinheitlichen (24/32/28 tokenisiert), Hit-Policy
+      32 px (`filmHitBounds`, Ausnahmen dokumentiert), Disabled-Kontrast
+      (Text 42–50 %, Icons 32 %), Empty States (Scope/Mod-Matrix),
+      Tooltip-Policy dokumentieren.
+- [x] Tab-/Fokus-Schicht vervollstaendigen: alle Custom-Controls (inkl.
+      Graphen, Add-Row, Envelope-Curve, Link, Chain-Pfeile) und Overlay-/
+      Popup-Fokusfalle, Fokus nur per Tastatur sichtbar (Maus/Esc loescht),
+      Screenreader-/A11y-Titel/Beschreibungen/Werte/Aktionen via
+      `UiAccessibility.h`, Tests in `--audit-interaction` (Tab-Reihenfolge,
+      Overlay-Fallen, Enter/Esc, A11y-Labels).
+- [x] `docs/film-theme.md` auf Film-only-Stand angeglichen; veraltete
+      Design-Doku historisch markiert (`docs/archive/design-system-legacy.md`,
+      `video-theme.md`, `crt-monitor-legacy.md`) und aktuelle
+      Postprocess-Doku `docs/ui/film-postprocess.md` angelegt.
 
 ## 3. Empfohlene Reihenfolge
 

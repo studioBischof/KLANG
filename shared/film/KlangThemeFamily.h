@@ -79,6 +79,18 @@ namespace intro
 inline constexpr int durationMs = 500; // spans GL warm-up + first presented frames
 } // namespace intro
 
+// Shared 4 px spacing scale (design system §5).
+namespace space
+{
+inline constexpr int xxs = 4;
+inline constexpr int xs  = 8;
+inline constexpr int sm  = 12;
+inline constexpr int md  = 16;
+inline constexpr int lg  = 20;
+inline constexpr int xl  = 24;
+inline constexpr int xxl = 32;
+} // namespace space
+
 // Film editor metrics on the prototype canvas (1388 px wide, prototype
 // layout 1:1; editor window resizes on theme switch, all other themes
 // keep the 1220 x 696 V05 canvas). Panels end at y = 724 like the
@@ -100,6 +112,19 @@ inline constexpr int panelPadding = 16; // section frame padding on all sides
 inline constexpr int panelContentWidth = columnWidth - 2 * panelPadding; // 228: filter title dropdown list width, reused by its lower value menus
 inline constexpr int controlHeight = 28;
 inline constexpr int buttonHeight = 26; // framed toggles/chips/overlay buttons
+inline constexpr int sectionHeaderHeight = 20; // title / title-dropdown row
+inline constexpr int contentTopGraph = 50;    // first graph row (FILTER / envelopes)
+inline constexpr int contentTopDefault = 44;  // other content rows
+inline constexpr int graphHeight = 140;       // filter response / envelope display
+inline constexpr int blockGap = 10;           // graph -> knob row
+inline constexpr int rowGap = 8;              // compact row spacing
+inline constexpr int overlayPadding = 24;        // title top / settings sheet inset
+inline constexpr int overlayPaddingWide = 32;    // wide modal / tutorial inset
+inline constexpr int overlayContentInset = 28;   // master FX card side margin / title x
+inline constexpr int minHitSize = 32;            // minimum interactive hit target
+inline constexpr int knobStandardDiameter = 42;
+inline constexpr int knobSmallDiameter = 36;
+inline constexpr int knobLargeDiameter = 48;
 } // namespace layout
 
 // Flanking hover arrows shared by every Film dropdown and dropdown-style
@@ -189,6 +214,15 @@ inline constexpr float divider       = 0.16f; // graph segment dividers
 inline constexpr float listDesc      = 0.62f; // description text in lists
 inline constexpr float underline     = 0.48f; // panel value dropdown underline
 } // namespace alpha
+
+// Interaction/state rules shared by Film controls.
+namespace state
+{
+inline constexpr float disabledTextMin = 0.42f; // disabled label/caption ink range
+inline constexpr float disabledTextMax = 0.50f;
+inline constexpr float disabledIcon    = 0.32f; // disabled icon / arrow ink
+inline constexpr float focusVisible    = 0.82f; // keyboard focus outline alpha
+} // namespace state
 
 // Framed controls (buttons, chips, segmented cells) share one geometry:
 // 1.0 px frame inset 0.5 px, square corners.
@@ -500,6 +534,8 @@ namespace frame = film::frame;
 namespace layout = film::layout;
 namespace listLayout = film::listLayout;
 namespace modelField = film::modelField;
+namespace space = film::space;
+namespace state = film::state;
 namespace typography = film::typography;
 using film::whitePrimary;
 using film::inkPrimary;

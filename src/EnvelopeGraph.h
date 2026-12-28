@@ -15,6 +15,7 @@
 #include "UiFont.h"
 #include "UiTheme.h"
 #include "ui/UiInteraction.h"
+#include "ui/UiAccessibility.h"
 
 // Interactive ADSR envelope display for the FILTER / AUX / AMP envelope
 // panels. It mirrors the current envelope parameters, shows the Analog /
@@ -43,6 +44,8 @@ public:
         polyui::interaction::declare(*this, polyui::interaction::Cursor::Hand,
                                      polyui::interaction::Hover::None);
         setWantsKeyboardFocus(false);
+        setTitle("Envelope graph");
+        setDescription("Attack, decay and release curve graph");
         setMouseCursor(juce::MouseCursor::NormalCursor);
         lastSlotValues.fill(-1.0f);
         lastSlotVelocity.fill(0.0f);
@@ -449,8 +452,12 @@ public:
             return;
         }
 
-        const int segment = segmentAt(e.position);
-        if (segment < 0)
+        cycleCurveSegment(segmentAt(e.position));
+    }
+
+    void cycleCurveSegment(int segment)
+    {
+        if (segment != 0 && segment != 1 && segment != 3)
             return;
 
         const juce::String& id = segment == 0 ? attackCurveId
@@ -466,6 +473,54 @@ public:
             (choice->getIndex() + 1) % choice->choices.size();
         choice->setValueNotifyingHost(choice->convertTo0to1((float) next));
         refreshFromParameters();
+    }
+
+    // Keyboard focus support (Tab/Focus layer in the editor): left/right
+    // selects one of the editable segments, Enter/Space cycles its curve.
+    bool canAcceptTabFocus() const { return true; }
+
+    bool keyboardTabArrow(int delta)
+    {
+        if (delta == 0)
+            return false;
+
+        static constexpr int segments[] = { 0, 1, 3 };
+        int current = effectiveHoverSegment();
+        int index = 0;
+
+        if (current == 0)
+            index = 0;
+        else if (current == 1)
+            index = 1;
+        else if (current == 3)
+            index = 2;
+
+        index = ((index + (delta > 0 ? 1 : -1)) % 3 + 3) % 3;
+        setHoverSegment(segments[index]);
+        return true;
+    }
+
+    bool keyboardActivate()
+    {
+        const int current = effectiveHoverSegment();
+        const int segment =
+            (current == 0 || current == 1 || current == 3) ? current : 0;
+        cycleCurveSegment(segment);
+        return true;
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return polyui::makeActionAccessibility(
+            *this, juce::AccessibilityRole::button,
+            [this] { keyboardActivate(); },
+            [] { return juce::String("Envelope graph"); },
+            [] {
+                return juce::String(
+                    "Attack, decay and release curves. Left/right select a "
+                    "stage, Enter cycles its curve.");
+            },
+            {}, false);
     }
 
     void mouseExit(const juce::MouseEvent&) override

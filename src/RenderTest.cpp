@@ -339,6 +339,41 @@ int auditInteraction(const juce::var& dump)
 
         if (cursor == "hand" && hover == "drag")
             fail(type + ": Hand + Drag widersprechen sich");
+
+        const char* a11yTypes[] = {
+            "MacroSixKnob", "MacroSixChoice", "MacroSixToggle",
+            "FilterSubtypeChoice", "SectionTitleSwitch", "SectionPageSwitch",
+            "ModSlotSwitch", "DashedAddButton", "EnvelopeShapeButton",
+            "MacroSixLinkLabel", "EnvelopeGraph", "FilterResponseGraph",
+            "FxChainArrow"
+        };
+        bool customA11y = false;
+
+        for (const auto* needle : a11yTypes)
+            if (type.contains(needle))
+                customA11y = true;
+
+        if (customA11y)
+        {
+            if (obj->getProperty("a11yTitle").toString().isEmpty())
+                fail(type + ": fehlender Accessibility-Titel");
+
+            if (obj->getProperty("a11yDescription").toString().isEmpty())
+                fail(type + ": fehlende Accessibility-Beschreibung");
+
+            if (! (bool) obj->getProperty("a11yPress")
+                && ! type.contains("MacroSixKnob"))
+                fail(type + ": keine Accessibility-Press-Aktion");
+
+            if ((type.contains("MacroSixKnob")
+                 || type.contains("MacroSixChoice")
+                 || type.contains("MacroSixToggle")
+                 || type.contains("SectionTitleSwitch")
+                 || type.contains("SectionPageSwitch")
+                 || type.contains("EnvelopeShapeButton"))
+                && ! (bool) obj->getProperty("a11yHasValue"))
+                fail(type + ": kein Accessibility-Wert");
+        }
     }
 
     const char* required[] = {
@@ -369,6 +404,354 @@ int auditInteraction(const juce::var& dump)
 
     return errors;
 }
+int auditFocus(MacroSixEditor& editor, MacroSixAudioProcessor& processor)
+{
+    int errors = 0;
+    auto fail = [&errors](const juce::String& text)
+    {
+        std::cout << "  - Fokus: " << text << "\n";
+        ++errors;
+    };
+
+    auto isDescendant = [](const juce::Component* child,
+                           const juce::Component* root)
+    {
+        for (const auto* c = child; c != nullptr; c = c->getParentComponent())
+            if (c == root)
+                return true;
+
+        return false;
+    };
+
+    auto pressKey = [&editor](int keyCode)
+    {
+        return editor.keyPressed(juce::KeyPress(keyCode));
+    };
+
+    auto checkA11yLabel = [&fail](juce::Component* target,
+                                  const juce::String& scope)
+    {
+        if (target == nullptr)
+            return;
+
+        auto handler = target->createAccessibilityHandler();
+
+        if (handler == nullptr)
+        {
+            fail(scope + ": Control ohne Accessibility-Handler");
+            return;
+        }
+
+        if (handler->getTitle().isEmpty()
+            && handler->getDescription().isEmpty())
+            fail(scope + ": Control ohne Accessibility-Label ("
+                 + juce::String(typeid(*target).name()) + ")");
+    };
+
+    editor.clearTabFocusForTest();
+    editor.clearTabFocusForTest();
+
+    std::vector<juce::Component*> mainTargets;
+    bool sawAdd = false;
+    bool sawFxArrow = false;
+    bool sawEnvGraph = false;
+    bool sawFilterGraph = false;
+    bool sawTitleSwitch = false;
+    bool sawModSwitch = false;
+    auto* mainRoot = editor.getTabFocusRootForTest();
+
+    for (int i = 0; i < 500; ++i)
+    {
+        if (! pressKey(juce::KeyPress::tabKey))
+        {
+            fail("Tab im Hauptbereich nicht behandelt");
+            break;
+        }
+
+        auto* target = editor.getTabFocusTargetForTest();
+
+        if (target == nullptr)
+        {
+            fail("Tab ohne Fokusziel");
+            break;
+        }
+
+        if (! isDescendant(target, mainRoot))
+            fail("Fokusziel ausserhalb des Hauptbereichs");
+
+        if (! editor.isTabFocusVisibleForTest())
+            fail("Fokusring nicht sichtbar");
+
+        checkA11yLabel(target, "Hauptbereich");
+
+        if (! mainTargets.empty() && target == mainTargets.front())
+            break;
+
+        mainTargets.push_back(target);
+        sawAdd = sawAdd || dynamic_cast<polyui::DashedAddButton*>(target) != nullptr;
+        sawFxArrow = sawFxArrow || dynamic_cast<FxChainArrow*>(target) != nullptr;
+        sawEnvGraph = sawEnvGraph || dynamic_cast<EnvelopeGraph*>(target) != nullptr;
+        sawFilterGraph =
+            sawFilterGraph || dynamic_cast<FilterResponseGraph*>(target) != nullptr;
+        sawTitleSwitch =
+            sawTitleSwitch || dynamic_cast<polyui::SectionTitleSwitch*>(target) != nullptr;
+        sawModSwitch =
+            sawModSwitch || dynamic_cast<polyui::ModSlotSwitch*>(target) != nullptr;
+    }
+
+    if (mainTargets.size() < 15)
+        fail("zu wenige Tab-Ziele im Hauptbereich ("
+             + juce::String((int) mainTargets.size()) + ")");
+    if (! sawAdd)
+        fail("DashedAddButton fehlt in der Tab-Reihenfolge");
+    if (! sawFxArrow)
+        fail("FxChainArrow fehlt in der Tab-Reihenfolge");
+    if (! sawEnvGraph)
+        fail("EnvelopeGraph fehlt in der Tab-Reihenfolge");
+    if (! sawFilterGraph)
+        fail("FilterResponseGraph fehlt in der Tab-Reihenfolge");
+    if (! sawTitleSwitch)
+        fail("SectionTitleSwitch fehlt in der Tab-Reihenfolge");
+    if (! sawModSwitch)
+        fail("ModSlotSwitch fehlt in der Tab-Reihenfolge");
+
+    // Focused Add-row activates with Enter and expands the mod matrix.
+    editor.clearTabFocusForTest();
+    bool addFocused = false;
+
+    for (int i = 0; i < 500; ++i)
+    {
+        pressKey(juce::KeyPress::tabKey);
+        auto* target = editor.getTabFocusTargetForTest();
+
+        if (dynamic_cast<polyui::DashedAddButton*>(target) != nullptr)
+        {
+            addFocused = true;
+            break;
+        }
+
+        if (i > 0 && ! mainTargets.empty()
+            && target == mainTargets.front())
+            break;
+    }
+
+    if (! addFocused)
+        fail("Add-Row nicht per Tab erreichbar");
+    else
+    {
+        const int before = (int) processor.apvts.state.getProperty("modSlotCount", 1);
+
+        if (! pressKey(juce::KeyPress::returnKey))
+            fail("Enter aktiviert Add-Row nicht");
+
+        const int after = (int) processor.apvts.state.getProperty("modSlotCount", 1);
+
+        if (after <= before)
+            fail("Enter auf Add-Row fuegt keinen Slot hinzu");
+
+        processor.apvts.state.setProperty("modSlotCount", before, nullptr);
+    }
+
+    // Envelope graph: arrow keys select a curve stage, Enter cycles its shape.
+    editor.clearTabFocusForTest();
+    bool envFocused = false;
+
+    for (int i = 0; i < 500; ++i)
+    {
+        pressKey(juce::KeyPress::tabKey);
+        auto* target = editor.getTabFocusTargetForTest();
+
+        if (dynamic_cast<EnvelopeGraph*>(target) != nullptr)
+        {
+            envFocused = true;
+            break;
+        }
+
+        if (i > 0 && ! mainTargets.empty()
+            && target == mainTargets.front())
+            break;
+    }
+
+    if (! envFocused)
+        fail("EnvelopeGraph nicht fokussierbar");
+    else
+    {
+        if (! pressKey(juce::KeyPress::rightKey))
+            fail("Pfeiltaste auf EnvelopeGraph nicht behandelt");
+
+        if (! pressKey(juce::KeyPress::returnKey))
+            fail("Enter auf EnvelopeGraph nicht behandelt");
+    }
+
+    // Escape clears the keyboard focus ring.
+    if (! pressKey(juce::KeyPress::escapeKey))
+        fail("Esc im Fokusring nicht behandelt");
+    if (editor.isTabFocusVisibleForTest()
+        || editor.getTabFocusTargetForTest() != nullptr)
+        fail("Esc loescht den Fokusring nicht");
+
+    // Settings overlay: Tab stays inside the overlay and cycles its controls.
+    if (! editor.openSettingsOverlayForTest())
+        fail("GUI-Options-Overlay oeffnet nicht");
+    else
+    {
+        auto* root = editor.getTabFocusRootForTest();
+        std::vector<juce::Component*> overlayTargets;
+
+        for (int i = 0; i < 200; ++i)
+        {
+            pressKey(juce::KeyPress::tabKey);
+            auto* target = editor.getTabFocusTargetForTest();
+
+            if (target == nullptr)
+            {
+                fail("Settings-Overlay: kein Fokusziel");
+                break;
+            }
+
+            if (! isDescendant(target, root))
+                fail("Settings-Overlay: Fokus verlaesst das Overlay");
+
+            checkA11yLabel(target, "Settings-Overlay");
+
+            if (! overlayTargets.empty() && target == overlayTargets.front())
+                break;
+
+            overlayTargets.push_back(target);
+        }
+
+        if (overlayTargets.empty())
+            fail("Settings-Overlay: keine Tab-Ziele");
+
+        if (overlayTargets.size() > 0 && root == nullptr)
+            fail("Settings-Overlay: kein Fokus-Root");
+    }
+
+    editor.closeOverlaysForTest();
+
+    // Master FX overlay: same trap.
+    if (! editor.openMasterFxOverlayForTest())
+        fail("Master-FX-Overlay oeffnet nicht");
+    else
+    {
+        auto* root = editor.getTabFocusRootForTest();
+        std::vector<juce::Component*> overlayTargets;
+
+        for (int i = 0; i < 250; ++i)
+        {
+            pressKey(juce::KeyPress::tabKey);
+            auto* target = editor.getTabFocusTargetForTest();
+
+            if (target == nullptr)
+            {
+                fail("Master-FX-Overlay: kein Fokusziel");
+                break;
+            }
+
+            if (! isDescendant(target, root))
+                fail("Master-FX-Overlay: Fokus verlaesst das Overlay");
+
+            checkA11yLabel(target, "Master-FX-Overlay");
+
+            if (! overlayTargets.empty() && target == overlayTargets.front())
+                break;
+
+            overlayTargets.push_back(target);
+        }
+
+        if (overlayTargets.empty())
+            fail("Master-FX-Overlay: keine Tab-Ziele");
+
+        if (overlayTargets.size() >= 10 && root != nullptr)
+        {
+            const auto titleOf = [](juce::Component* target)
+            {
+                auto handler = target->createAccessibilityHandler();
+                return handler != nullptr ? handler->getTitle()
+                                          : juce::String();
+            };
+            const auto indexOfTitle = [&](const juce::String& title)
+            {
+                for (size_t i = 0; i < overlayTargets.size(); ++i)
+                    if (titleOf(overlayTargets[i]) == title)
+                        return (int) i;
+
+                return -1;
+            };
+
+            // First row left-to-right: Amp Volume, FX switch, ER, COMP, TAPE,
+            // Master Volume (not Master Volume before the stage toggles).
+            const char* topTitles[] = { "AMP VOLUME", "Master FX chain", "ER",
+                                        "COMP", "TAPE", "MASTER VOLUME" };
+
+            for (int i = 0; i < 6; ++i)
+            {
+                if ((int) overlayTargets.size() <= i
+                    || titleOf(overlayTargets[(size_t) i]) != topTitles[i])
+                    fail(juce::String("Master-FX-Kopfzeile falsch sortiert bei ")
+                         + juce::String(i) + ": erwartet " + topTitles[i]
+                         + ", gefunden "
+                         + (i < (int) overlayTargets.size()
+                                ? titleOf(overlayTargets[(size_t) i])
+                                : juce::String("(Ende)")));
+            }
+
+            int lastX = -1;
+
+            for (int i = 0; i < 6 && i < (int) overlayTargets.size(); ++i)
+            {
+                const auto r = root->getLocalArea(
+                    overlayTargets[(size_t) i],
+                    overlayTargets[(size_t) i]->getLocalBounds());
+
+                if (r.getX() <= lastX)
+                    fail("Master-FX-Kopfzeile nicht von links nach rechts");
+
+                lastX = r.getX();
+            }
+
+            const int erIdx = indexOfTitle("Early reflections IR");
+            const int preIdx = indexOfTitle("PRE DELAY");
+            const int lowIdx = indexOfTitle("LOW CUT");
+            const int mixIdx = indexOfTitle("MIX");
+            const int thrIdx = indexOfTitle("THRESH");
+            const int ratioIdx = indexOfTitle("RATIO");
+            const int makeupIdx = indexOfTitle("MAKEUP");
+            const int inputIdx = indexOfTitle("INPUT");
+            const int closeIdx = indexOfTitle("Close");
+
+            if (erIdx < 0 || preIdx < 0 || lowIdx < 0 || mixIdx < 0
+                || thrIdx < 0 || ratioIdx < 0 || makeupIdx < 0
+                || inputIdx < 0 || closeIdx < 0)
+                fail("Master-FX-Overlay: Sektionstitel fehlen in der Tab-Reihenfolge");
+            else if (! (erIdx < preIdx && preIdx < lowIdx && lowIdx < mixIdx
+                        && mixIdx < thrIdx && thrIdx < ratioIdx
+                        && ratioIdx < makeupIdx && makeupIdx < inputIdx
+                        && inputIdx < closeIdx))
+                fail("Master-FX-Overlay: Sektionsreihenfolge ER->COMP->TAPE nicht eingehalten");
+        }
+    }
+
+    editor.closeOverlaysForTest();
+
+    // Open dropdown/model lists keep Tab trapped in their own keyboard handler.
+    editor.showModelListForSnapshot();
+    editor.clearTabFocusForTest();
+
+    if (! pressKey(juce::KeyPress::tabKey))
+        fail("Tab im offenen Modell-Popup nicht abgefangen");
+
+    if (editor.getTabFocusTargetForTest() != nullptr)
+        fail("Fokusring wandert hinter offenes Modell-Popup");
+
+    editor.closeOverlaysForTest();
+
+    std::cout << "Fokus: " << mainTargets.size()
+              << " Hauptziele, Overlays getestet, Esc/Aktivierung OK.\n";
+
+    return errors;
+}
+
 } // namespace
 
 #if defined(_WIN32)
@@ -1523,7 +1906,9 @@ int runKlangRender(int argc, char** argv)
         }
 
         const int errors = auditInteraction(dump);
-        return errors == 0 ? 0 : 1;
+        editor->setSize(1388, 748);
+        const int focusErrors = auditFocus(*editor, *processor);
+        return errors == 0 && focusErrors == 0 ? 0 : 1;
     }
 
     // Development helper: measure processBlock time for a few voice/FX

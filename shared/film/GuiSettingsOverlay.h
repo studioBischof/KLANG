@@ -11,6 +11,8 @@ public:
     explicit GuiSettingsOverlay(const GuiSettingsTexts& textsIn = {})
         : texts(textsIn)
     {
+        setTitle("GUI OPTIONS");
+        setDescription("GUI options overlay");
         panel.setFilmSideFloor(true);
         addAndMakeVisible(panel);
 
@@ -63,7 +65,8 @@ public:
                 }
             };
 
-            const int fullEnd = panel.getWidth() - 24;
+            const int fullEnd = panel.getWidth()
+                                - klangtheme::film::layout::overlayPadding;
             drawTitleRule(numbersCaption, fullEnd);
             drawTitleRule(animationsCaption, fullEnd);
             drawTitleRule(folderCaption, fullEnd);
@@ -375,7 +378,7 @@ public:
                                juce::roundToInt(virtHeight * scale) };
 
         auto body = juce::Rectangle<int>(0, 0, (int)virtWidth, (int)virtHeight)
-                        .reduced(24);
+                        .reduced(klangtheme::film::layout::overlayPadding);
 
         title.setBounds(body.removeFromTop(20));
         body.removeFromTop(18);

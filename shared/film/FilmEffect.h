@@ -157,8 +157,8 @@ public:
         const juce::Image::BitmapData srcData(
             sourceImage, juce::Image::BitmapData::readOnly);
 
-        // ---- 1. Global bloom pass (quarter resolution, two box blurs) ------
-        constexpr int down = 4;
+        // ---- 1. Two-pass bloom (half resolution, GPU-equivalent kernel) ----
+        constexpr int down = 2;
         const int sw = juce::jmax(1, (w + down - 1) / down);
         const int sh = juce::jmax(1, (h + down - 1) / down);
         const bool hasBloom = whiteGlow > 0.0001f;
@@ -171,55 +171,102 @@ public:
 
             for (int sy = 0; sy < sh; ++sy)
             {
-                const int y0 = sy * down;
-                const int y1 = juce::jmin(h, y0 + down);
+                const int y0 = juce::jmin(h - 1, sy * down);
+                const int y1 = juce::jmin(h - 1, y0 + 1);
 
                 for (int sx = 0; sx < sw; ++sx)
                 {
-                    const int x0 = sx * down;
-                    const int x1 = juce::jmin(w, x0 + down);
+                    const int x0 = juce::jmin(w - 1, sx * down);
+                    const int x1 = juce::jmin(w - 1, x0 + 1);
                     float r = 0.0f, g = 0.0f, b = 0.0f;
-                    int count = 0;
 
-                    for (int yy = y0; yy < y1; ++yy)
+                    // Bright-pass with per-sample contrast threshold, same as
+                    // the GPU bright-pass shader (2x2 source coverage).
+                    for (int yy : { y0, y1 })
                     {
-                        for (int xx = x0; xx < x1; ++xx)
+                        for (int xx : { x0, x1 })
                         {
                             const auto* p =
                                 reinterpret_cast<const juce::PixelARGB*>(
                                     srcData.getPixelPointer(xx, yy));
-                            r += (float) p->getRed();
-                            g += (float) p->getGreen();
-                            b += (float) p->getBlue();
-                            ++count;
+                            const float sr = (float) p->getRed() / 255.0f;
+                            const float sg = (float) p->getGreen() / 255.0f;
+                            const float sb = (float) p->getBlue() / 255.0f;
+                            const float luma =
+                                0.299f * sr + 0.587f * sg + 0.114f * sb;
+                            const float t = juce::jlimit(
+                                0.0f, 1.0f, (luma - threshold) / 0.35f);
+                            r += sr * t;
+                            g += sg * t;
+                            b += sb * t;
                         }
                     }
 
-                    if (count <= 0)
-                        continue;
-
-                    const float inv = 1.0f / (255.0f * (float) count);
-                    r *= inv;
-                    g *= inv;
-                    b *= inv;
-                    const float luma = 0.299f * r + 0.587f * g + 0.114f * b;
-                    const float t = juce::jlimit(
-                        0.0f, 1.0f, (luma - threshold) / 0.35f);
                     const size_t idx =
                         ((size_t) sy * (size_t) sw + (size_t) sx) * 3u;
-                    bloom[idx] = r * t;
-                    bloom[idx + 1] = g * t;
-                    bloom[idx + 2] = b * t;
+                    bloom[idx] = r * 0.25f;
+                    bloom[idx + 1] = g * 0.25f;
+                    bloom[idx + 2] = b * 0.25f;
                 }
             }
 
+            // Separable 9-tap Gaussian-like kernel at half resolution:
+            // identical weights and support as the two GPU blur passes.
             auto& scratch = bloomScratch;
-            const int blurRadius = juce::jmax(1, juce::roundToInt(safeScale));
+            scratch.resize(bloom.size());
+            constexpr float weights[5] = { 0.224f, 0.192f, 0.121f,
+                                           0.056f, 0.019f };
 
-            for (int pass = 0; pass < 2; ++pass)
+            for (int y = 0; y < sh; ++y)
             {
-                boxBlur(bloom, scratch, sw, sh, blurRadius, true);
-                boxBlur(scratch, bloom, sw, sh, blurRadius, false);
+                for (int x = 0; x < sw; ++x)
+                {
+                    for (int c = 0; c < 3; ++c)
+                    {
+                        const auto sample = [&](int px)
+                        {
+                            px = juce::jlimit(0, sw - 1, px);
+                            return bloom[((size_t) y * (size_t) sw
+                                          + (size_t) px)
+                                             * 3u
+                                         + (size_t) c];
+                        };
+                        float sum = sample(x) * weights[0];
+
+                        for (int k = 1; k <= 4; ++k)
+                            sum += (sample(x + k) + sample(x - k))
+                                   * weights[k];
+
+                        scratch[((size_t) y * (size_t) sw + (size_t) x) * 3u
+                                + (size_t) c] = sum;
+                    }
+                }
+            }
+
+            for (int y = 0; y < sh; ++y)
+            {
+                for (int x = 0; x < sw; ++x)
+                {
+                    for (int c = 0; c < 3; ++c)
+                    {
+                        const auto sample = [&](int py)
+                        {
+                            py = juce::jlimit(0, sh - 1, py);
+                            return scratch[((size_t) py * (size_t) sw
+                                            + (size_t) x)
+                                               * 3u
+                                           + (size_t) c];
+                        };
+                        float sum = sample(y) * weights[0];
+
+                        for (int k = 1; k <= 4; ++k)
+                            sum += (sample(y + k) + sample(y - k))
+                                   * weights[k];
+
+                        bloom[((size_t) y * (size_t) sw + (size_t) x) * 3u
+                              + (size_t) c] = sum;
+                    }
+                }
             }
         }
 
@@ -240,11 +287,49 @@ public:
         const float grainAmplitude = grainAmount;
         const float invScale = 1.0f / safeScale;
         const bool useGrain = hasNoise && grainAmount > 0.0001f;
+        const bool useHalo =
+            haloAmount > 0.0001f
+            && (! haloRect.isEmpty() || ! haloRect2.isEmpty());
+        int haloX0 = 0, haloY0 = 0, haloX1 = 0, haloY1 = 0;
+
+        if (useHalo)
+        {
+            // Restrict the halo SDF/tap evaluation to the 26-design-px band
+            // around the open list rects (the GPU does the same via its
+            // bounded halo pass).
+            constexpr float haloMargin = 26.0f;
+            float minX = 1.0e9f, minY = 1.0e9f;
+            float maxX = -1.0e9f, maxY = -1.0e9f;
+
+            for (const auto& rect : { haloRect, haloRect2 })
+            {
+                if (rect.isEmpty())
+                    continue;
+
+                minX = juce::jmin(minX, (float) rect.getX() - haloMargin);
+                minY = juce::jmin(minY, (float) rect.getY() - haloMargin);
+                maxX = juce::jmax(maxX, (float) rect.getRight() + haloMargin);
+                maxY = juce::jmax(maxY, (float) rect.getBottom() + haloMargin);
+            }
+
+            if (maxX > minX && maxY > minY)
+            {
+                haloX0 = juce::jmax(
+                    0, (int) std::floor(minX * safeScale) - 1);
+                haloY0 = juce::jmax(
+                    0, (int) std::floor(minY * safeScale) - 1);
+                haloX1 = juce::jmin(
+                    w, (int) std::ceil(maxX * safeScale) + 1);
+                haloY1 = juce::jmin(
+                    h, (int) std::ceil(maxY * safeScale) + 1);
+            }
+        }
 
         for (int y = 0; y < h; ++y)
         {
             const int ty = useGrain
-                               ? (((int) std::floor((float) y * invScale))
+                               ? (((int) std::floor(((float) (h - 1 - y) + 0.5f)
+                                                   * invScale))
                                   & (grainTileSize - 1))
                                : 0;
 
@@ -314,8 +399,9 @@ public:
                     r = juce::jmin(r, cap);
                     g = juce::jmin(g, cap);
                     b = juce::jmin(b, cap);
-                    const int tx = ((int) std::floor((float) x * invScale))
-                                   & (grainTileSize - 1);
+                    const int tx =
+                        ((int) std::floor(((float) x + 0.5f) * invScale))
+                        & (grainTileSize - 1);
                     const float n =
                         noise[(size_t) ty * (size_t) grainTileSize
                               + (size_t) tx]
@@ -325,13 +411,27 @@ public:
                     b += n;
                 }
 
-                if (haloAmount > 0.0001f
-                    && (! haloRect.isEmpty() || ! haloRect2.isEmpty()))
+                if (introProgress < 0.999f)
+                {
+                    // Intro fade-in from the canvas background colour (#141517).
+                    constexpr float bgR = 20.0f / 255.0f;
+                    constexpr float bgG = 21.0f / 255.0f;
+                    constexpr float bgB = 23.0f / 255.0f;
+                    r = bgR + (juce::jlimit(0.0f, 1.0f, r) - bgR)
+                                 * introProgress;
+                    g = bgG + (juce::jlimit(0.0f, 1.0f, g) - bgG)
+                                 * introProgress;
+                    b = bgB + (juce::jlimit(0.0f, 1.0f, b) - bgB)
+                                 * introProgress;
+                }
+
+                if (useHalo && x >= haloX0 && x < haloX1 && y >= haloY0
+                    && y < haloY1)
                 {
                     // Dropdown backdrop: blur + warm glow in a feathered
                     // halo around the open list(s) (prototype formula).
-                    const float designX = (float) x * invScale;
-                    const float designY = (float) y * invScale;
+                    const float designX = ((float) x + 0.5f) * invScale;
+                    const float designY = ((float) y + 0.5f) * invScale;
                     const auto rectDist = [&](const juce::Rectangle<int>& rr)
                     {
                         const float left = (float) rr.getX();
@@ -364,37 +464,70 @@ public:
                             float wgt = 1.0f - dist / 26.0f;
                             wgt = wgt * wgt * (3.0f - 2.0f * wgt) * haloAmount;
 
-                            const int rad = juce::jmax(
-                                1, juce::roundToInt(4.0f * safeScale));
-                            const int drad = juce::jmax(
-                                1, juce::roundToInt(2.83f * safeScale));
-                            const auto sampleAt = [&](int xx, int yy,
+                            const float rad = 4.0f * safeScale;
+                            const float drad = 2.83f * safeScale;
+                            const auto sampleAt = [&](float fx, float fy,
                                                       float& sr, float& sg,
                                                       float& sb)
                             {
-                                xx = juce::jlimit(0, w - 1, xx);
-                                yy = juce::jlimit(0, h - 1, yy);
-                                const auto* q =
-                                    reinterpret_cast<const juce::PixelARGB*>(
+                                fx = juce::jlimit(0.5f, (float) w - 0.5f, fx);
+                                fy = juce::jlimit(0.5f, (float) h - 0.5f, fy);
+                                const float px = fx - 0.5f;
+                                const float py = fy - 0.5f;
+                                const int x0 = (int) std::floor(px);
+                                const int y0 = (int) std::floor(py);
+                                const int x1 = juce::jmin(w - 1, x0 + 1);
+                                const int y1 = juce::jmin(h - 1, y0 + 1);
+                                const float ax = px - (float) x0;
+                                const float ay = py - (float) y0;
+                                const auto at = [&](int xx, int yy)
+                                {
+                                    return reinterpret_cast<const juce::PixelARGB*>(
                                         srcData.getPixelPointer(xx, yy));
-                                sr = (float) q->getRed() / 255.0f;
-                                sg = (float) q->getGreen() / 255.0f;
-                                sb = (float) q->getBlue() / 255.0f;
+                                };
+                                const auto* c00 = at(x0, y0);
+                                const auto* c10 = at(x1, y0);
+                                const auto* c01 = at(x0, y1);
+                                const auto* c11 = at(x1, y1);
+                                const auto channel = [](const juce::PixelARGB* c,
+                                                        int ch)
+                                {
+                                    return (float) (ch == 0 ? c->getRed()
+                                                              : ch == 1 ? c->getGreen()
+                                                                        : c->getBlue());
+                                };
+                                const auto bilinear = [&](int ch)
+                                {
+                                    const float top =
+                                        channel(c00, ch)
+                                        + (channel(c10, ch) - channel(c00, ch))
+                                              * ax;
+                                    const float bot =
+                                        channel(c01, ch)
+                                        + (channel(c11, ch) - channel(c01, ch))
+                                              * ax;
+                                    return (top + (bot - top) * ay) / 255.0f;
+                                };
+                                sr = bilinear(0);
+                                sg = bilinear(1);
+                                sb = bilinear(2);
                             };
 
+                            const float cx = (float) x + 0.5f;
+                            const float cy = (float) y + 0.5f;
                             float c0r, c0g, c0b;
                             float r1, g1, b1, r2, g2, b2, r3, g3, b3;
                             float r4, g4, b4, r5, g5, b5, r6, g6, b6;
                             float r7, g7, b7, r8, g8, b8;
-                            sampleAt(x, y, c0r, c0g, c0b);
-                            sampleAt(x + rad, y, r1, g1, b1);
-                            sampleAt(x - rad, y, r2, g2, b2);
-                            sampleAt(x, y + rad, r3, g3, b3);
-                            sampleAt(x, y - rad, r4, g4, b4);
-                            sampleAt(x + drad, y + drad, r5, g5, b5);
-                            sampleAt(x - drad, y + drad, r6, g6, b6);
-                            sampleAt(x + drad, y - drad, r7, g7, b7);
-                            sampleAt(x - drad, y - drad, r8, g8, b8);
+                            sampleAt(cx, cy, c0r, c0g, c0b);
+                            sampleAt(cx + rad, cy, r1, g1, b1);
+                            sampleAt(cx - rad, cy, r2, g2, b2);
+                            sampleAt(cx, cy + rad, r3, g3, b3);
+                            sampleAt(cx, cy - rad, r4, g4, b4);
+                            sampleAt(cx + drad, cy + drad, r5, g5, b5);
+                            sampleAt(cx - drad, cy + drad, r6, g6, b6);
+                            sampleAt(cx + drad, cy - drad, r7, g7, b7);
+                            sampleAt(cx - drad, cy - drad, r8, g8, b8);
 
                             const float br = (c0r * 4.0f
                                               + (r1 + r2 + r3 + r4) * 2.0f
@@ -414,20 +547,6 @@ public:
                             g += (0.957f - g) * (wgt * 0.12f);
                             b += (0.894f - b) * (wgt * 0.12f);
                         }
-                }
-
-                if (introProgress < 0.999f)
-                {
-                    // Intro fade-in from the canvas background colour (#141517).
-                    constexpr float bgR = 20.0f / 255.0f;
-                    constexpr float bgG = 21.0f / 255.0f;
-                    constexpr float bgB = 23.0f / 255.0f;
-                    r = bgR + (juce::jlimit(0.0f, 1.0f, r) - bgR)
-                                 * introProgress;
-                    g = bgG + (juce::jlimit(0.0f, 1.0f, g) - bgG)
-                                 * introProgress;
-                    b = bgB + (juce::jlimit(0.0f, 1.0f, b) - bgB)
-                                 * introProgress;
                 }
 
                 auto* dp = reinterpret_cast<juce::PixelARGB*>(
@@ -451,78 +570,9 @@ public:
 private:
     static constexpr int grainTileSize = 256;
 
-    void boxBlur(const std::vector<float>& in,
-                 std::vector<float>& out, int w, int h, int radius,
-                 bool horizontal)
-    {
-        out.resize(in.size());
-
-        if (horizontal)
-        {
-            auto& prefix = blurPrefix;
-            prefix.resize((size_t) w + 1u);
-
-            for (int y = 0; y < h; ++y)
-            {
-                for (int c = 0; c < 3; ++c)
-                {
-                    prefix[0] = 0.0f;
-
-                    for (int x = 0; x < w; ++x)
-                        prefix[(size_t) x + 1u] =
-                            prefix[(size_t) x]
-                            + in[((size_t) y * (size_t) w + (size_t) x) * 3u
-                                 + (size_t) c];
-
-                    for (int x = 0; x < w; ++x)
-                    {
-                        const int x0 = juce::jmax(0, x - radius);
-                        const int x1 = juce::jmin(w - 1, x + radius);
-                        const float sum = prefix[(size_t) x1 + 1u]
-                                          - prefix[(size_t) x0];
-                        out[((size_t) y * (size_t) w + (size_t) x) * 3u
-                            + (size_t) c] =
-                            sum / (float) (x1 - x0 + 1);
-                    }
-                }
-            }
-        }
-        else
-        {
-            auto& prefix = blurPrefix;
-            prefix.resize((size_t) h + 1u);
-
-            for (int x = 0; x < w; ++x)
-            {
-                for (int c = 0; c < 3; ++c)
-                {
-                    prefix[0] = 0.0f;
-
-                    for (int y = 0; y < h; ++y)
-                        prefix[(size_t) y + 1u] =
-                            prefix[(size_t) y]
-                            + in[((size_t) y * (size_t) w + (size_t) x) * 3u
-                                 + (size_t) c];
-
-                    for (int y = 0; y < h; ++y)
-                    {
-                        const int y0 = juce::jmax(0, y - radius);
-                        const int y1 = juce::jmin(h - 1, y + radius);
-                        const float sum = prefix[(size_t) y1 + 1u]
-                                          - prefix[(size_t) y0];
-                        out[((size_t) y * (size_t) w + (size_t) x) * 3u
-                            + (size_t) c] =
-                            sum / (float) (y1 - y0 + 1);
-                    }
-                }
-            }
-        }
-    }
-
     std::vector<float> noise;
     std::vector<float> bloomBuffer;
     std::vector<float> bloomScratch;
-    std::vector<float> blurPrefix;
     juce::Image resultImage;
     bool hasNoise = false;
     bool enabled = false;

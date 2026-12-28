@@ -18,6 +18,7 @@
 #include "PluginProcessor.h"
 #include "UiTheme.h"
 #include "ui/UiInteraction.h"
+#include "ui/UiAccessibility.h"
 
 // Live filter response display for the FILTER section.
 //
@@ -51,6 +52,8 @@ public:
                                      polyui::interaction::Hover::None);
         setInterceptsMouseClicks(true, true);
         setWantsKeyboardFocus(false);
+        setTitle("Filter animation");
+        setDescription("Toggle filter graph animation");
         setMouseCursor(juce::MouseCursor::NormalCursor);
 
         spectrumLevels.assign((size_t) kCurvePoints, 0.0f);
@@ -297,6 +300,28 @@ public:
         buttonHovered = false;
         setMouseCursor(juce::MouseCursor::NormalCursor);
         repaint();
+    }
+
+    // Keyboard focus support for the in-graph animation button (icon mode).
+    bool canAcceptTabFocus() const { return iconModeEnabled; }
+
+    bool keyboardActivate()
+    {
+        if (! isEnabled())
+            return false;
+
+        toggleAnimation();
+        return true;
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return polyui::makeActionAccessibility(
+            *this, juce::AccessibilityRole::toggleButton,
+            [this] { keyboardActivate(); },
+            [] { return juce::String("Filter animation"); },
+            [] { return juce::String("Toggle filter graph animation"); },
+            {}, true, [this] { return isAnimationEnabled(); });
     }
 
     void timerCallback() override

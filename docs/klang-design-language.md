@@ -246,7 +246,7 @@ Diese Liste ist die gemeinsame Sprache für Anmerkungen zum Film-Theme
 | **Readout** | Wert in der Kreismitte (`centreValueLabel`) |
 | **Wert-Flash** | temporäre Wertanzeige beim Regeln/Shift/Rechtsklick-Drag |
 | **Hover-Wash** | 8-%-Weiß-Füllung (Film), Pressed 16 %, Selected 20 % |
-| **Focus-Visible** | geplanter Tastatur-Fokusring (nur bei Tab-Fokus, nicht bei Maus-Hover) |
+| **Focus-Visible** | Tastatur-Fokusring (2 px, 82 % Weiss; nur bei Tab-Fokus, nicht bei Maus-Hover, Esc/Klick loescht ihn) |
 
 ### 6.3 Unschärfen / kollidierende Begriffe (verbindlich auflösen)
 

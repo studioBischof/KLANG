@@ -47,6 +47,8 @@ public:
         setInterceptsMouseClicks(true, false);
         polyui::interaction::declare(*this, polyui::interaction::Cursor::Hand,
                                      polyui::interaction::Hover::None);
+        setTitle("Open master FX chain");
+        setDescription("Open the master FX overlay");
     }
 
     std::function<void()> onClick;
@@ -55,6 +57,28 @@ public:
     {
         if (onClick != nullptr)
             onClick();
+    }
+
+    bool activateWithKey(const juce::KeyPress& key)
+    {
+        if (key.getKeyCode() != juce::KeyPress::returnKey
+            && key.getKeyCode() != juce::KeyPress::spaceKey)
+            return false;
+
+        if (onClick != nullptr)
+            onClick();
+
+        return true;
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return polyui::makeActionAccessibility(
+            *this, juce::AccessibilityRole::button,
+            [this] { if (onClick != nullptr) onClick(); },
+            [] { return juce::String("Open master FX chain"); },
+            [] { return juce::String("Open the master FX overlay"); },
+            {}, false);
     }
 
     void mouseEnter(const juce::MouseEvent&) override { repaint(); }
@@ -643,6 +667,23 @@ public:
     // --dump-layout / --verify-layout and by the spacing acceptance protocol.
     juce::var dumpLayout() const;
     juce::var dumpInteraction() const;
+
+    // Keyboard-focus / accessibility verification hooks (KLANGRender checks).
+    juce::Component* getTabFocusTargetForTest() const noexcept
+    {
+        return tabFocusTarget.getComponent();
+    }
+    juce::Component* getTabFocusRootForTest() const;
+    bool isTabFocusVisibleForTest() const noexcept { return tabFocusVisible; }
+    bool simulateTabKeyForTest(bool reverse) { return handleTabKey(reverse); }
+    bool simulateFocusedControlKeyForTest(const juce::KeyPress& key)
+    {
+        return dispatchTabFocusKey(key);
+    }
+    void clearTabFocusForTest() { clearTabFocusHighlight(); }
+    bool openSettingsOverlayForTest();
+    bool openMasterFxOverlayForTest();
+    void closeOverlaysForTest();
 
 private:
     static constexpr int kModSlotCount = 10;

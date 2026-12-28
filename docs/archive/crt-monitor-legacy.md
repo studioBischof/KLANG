@@ -1,3 +1,9 @@
+> **Historisch / Legacy:** Diese Notizen beschreiben den frueheren
+> CRT-Monitor-Effekt mit eigenen Reglern (`MONITOR`-Sektion in GUI OPTIONS,
+> Curvature/Scanlines/Glow). Dieser Effekt und seine Regler sind in KLANG
+> entfernt (gui-state v10 strippt `monitor*`-Keys). Aktuell ist der
+> Film-Postprocess: [`docs/ui/film-postprocess.md`](../ui/film-postprocess.md).
+
 # CRT-Monitor-Effekt (`MONITOR (GPU)`)
 
 **Status:** aktiv, standardmäßig an; pro Nutzer umschaltbar.

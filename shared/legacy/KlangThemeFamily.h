@@ -473,14 +473,49 @@ inline constexpr float thickness = 1.0f;
 inline constexpr float inset     = 0.5f;
 } // namespace frame
 
+namespace space
+{
+inline constexpr int xxs = 4;
+inline constexpr int xs  = 8;
+inline constexpr int sm  = 12;
+inline constexpr int md  = 16;
+inline constexpr int lg  = 20;
+inline constexpr int xl  = 24;
+inline constexpr int xxl = 32;
+} // namespace space
+
 namespace layout
 {
 inline constexpr float titlebarScale = 1.0f;
 inline constexpr int editorWidth = 1388;
 inline constexpr int editorHeight = 748;
+inline constexpr int columnWidth = 260;
 inline constexpr int edgeMargin = 24;
+inline constexpr int panelPadding = 16;
+inline constexpr int panelContentWidth = columnWidth - 2 * panelPadding;
 inline constexpr int buttonHeight = 26;
+inline constexpr int sectionHeaderHeight = 20;
+inline constexpr int contentTopGraph = 50;
+inline constexpr int contentTopDefault = 44;
+inline constexpr int graphHeight = 140;
+inline constexpr int blockGap = 10;
+inline constexpr int rowGap = 8;
+inline constexpr int overlayPadding = 24;
+inline constexpr int overlayPaddingWide = 32;
+inline constexpr int overlayContentInset = 28;
+inline constexpr int minHitSize = 32;
+inline constexpr int knobStandardDiameter = 42;
+inline constexpr int knobSmallDiameter = 36;
+inline constexpr int knobLargeDiameter = 48;
 } // namespace layout
+
+namespace state
+{
+inline constexpr float disabledTextMin = 0.42f;
+inline constexpr float disabledTextMax = 0.50f;
+inline constexpr float disabledIcon    = 0.32f;
+inline constexpr float focusVisible    = 0.82f;
+} // namespace state
 
 namespace listLayout
 {

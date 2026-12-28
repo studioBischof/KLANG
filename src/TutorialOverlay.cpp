@@ -1983,6 +1983,8 @@ TutorialOverlay::TutorialOverlay()
     setOpaque(true);
     setWantsKeyboardFocus(true);
     setName("TutorialOverlay");
+    setTitle("Tutorial");
+    setDescription("Tutorial window");
 
     content = std::make_unique<TutorialMarkdownContent>();
     viewport.setViewedComponent(content.get(), false);
@@ -2666,6 +2668,8 @@ TutorialImageViewer::TutorialImageViewer()
 {
     setWantsKeyboardFocus(true);
     setName("TutorialImageViewer");
+    setTitle("Tutorial image");
+    setDescription("Enlarged tutorial figure");
 }
 
 TutorialImageViewer::~TutorialImageViewer() = default;

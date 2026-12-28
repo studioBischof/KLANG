@@ -18,6 +18,7 @@
 #include "../DesignTokens.h"
 #include "../UiFont.h"
 #include "UiInteraction.h"
+#include "UiAccessibility.h"
 
 #ifndef KLANG_THEME_CUSTOMIZATION
  #define KLANG_THEME_CUSTOMIZATION 0
@@ -475,6 +476,8 @@ public:
     {
         titleText = labelText.toUpperCase();
         knobParameterId = paramID;
+        setTitle(labelText.isNotEmpty() ? labelText.toUpperCase() : paramID);
+        setDescription("Knob");
         label.setText(titleText, juce::dontSendNotification);
         label.setJustificationType(style == MacroSixKnobStyle::Vertical
                                        || style == MacroSixKnobStyle::Rotary
@@ -780,6 +783,7 @@ public:
     void setTitleText(const juce::String& newTitle)
     {
         titleText = newTitle;
+        setTitle(titleText.replace("\n", " "));
         updateLabelText();
     }
 
@@ -942,7 +946,10 @@ public:
     {
         setEnabled(shouldEnable);
         setInterceptsMouseClicks(shouldEnable, shouldEnable);
-        setAlpha(shouldEnable ? 1.0f : 0.35f);
+        setAlpha(shouldEnable ? 1.0f
+                              : (klangtheme::filmBase
+                                     ? klangtheme::ui::state::disabledTextMin
+                                     : 0.35f));
         slider.setEnabled(shouldEnable);
         slider.setInterceptsMouseClicks(shouldEnable, false);
     }
@@ -1159,6 +1166,19 @@ public:
 
         label.setBounds(labelArea);
         valueLabel.setBounds(valueArea);
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return makeActionAccessibility(
+            *this, juce::AccessibilityRole::slider, {},
+            [this] {
+                const auto text = titleText.replace("\n", " ");
+                return text.isNotEmpty() ? text : knobParameterId;
+            },
+            [] { return juce::String("Knob"); },
+            [this] { return slider.getTextFromValue(slider.getValue()); },
+            false);
     }
 
 private:
@@ -1796,6 +1816,8 @@ public:
         label.setText(labelText.toUpperCase(), juce::dontSendNotification);
         label.setJustificationType(juce::Justification::centredLeft);
         styleCaptionLabel(label);
+        setTitle(label.getText().isNotEmpty() ? label.getText() : paramID);
+        setDescription("Dropdown");
         addAndMakeVisible(label);
 
         box.setColour(juce::ComboBox::backgroundColourId, control);
@@ -2206,6 +2228,31 @@ public:
         box.itemFilter = std::move(filter);
     }
 
+    bool activateWithKey(const juce::KeyPress& key)
+    {
+        if (! canStepWithArrowKeys())
+            return false;
+
+        if (key.getKeyCode() == juce::KeyPress::returnKey
+            || key.getKeyCode() == juce::KeyPress::spaceKey)
+            return box.keyPressed(juce::KeyPress(juce::KeyPress::returnKey));
+
+        return false;
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return makeActionAccessibility(
+            *this, juce::AccessibilityRole::comboBox,
+            [this] { box.keyPressed(juce::KeyPress(juce::KeyPress::returnKey)); },
+            [this] {
+                const auto text = label.getText();
+                return text.isNotEmpty() ? text : paramId;
+            },
+            [] { return juce::String("Dropdown"); },
+            [this] { return box.getText(); }, false);
+    }
+
 private:
     juce::AudioProcessorValueTreeState& state;
     juce::Label label;
@@ -2232,6 +2279,8 @@ public:
         label.setText(labelText, juce::dontSendNotification);
         label.setJustificationType(juce::Justification::centredLeft);
         styleCaptionLabel(label);
+        setTitle(labelText.isNotEmpty() ? labelText.toUpperCase() : "Toggle");
+        setDescription("Toggle");
         addAndMakeVisible(label);
 
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
@@ -2544,6 +2593,29 @@ if (editorUsesNewTheme()) {
         return true;
     }
 
+    bool activateWithKey(const juce::KeyPress& key)
+    {
+        if (key.getKeyCode() != juce::KeyPress::returnKey
+            && key.getKeyCode() != juce::KeyPress::spaceKey)
+            return false;
+
+        return arrowStep(1);
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return makeActionAccessibility(
+            *this, juce::AccessibilityRole::toggleButton,
+            [this] { arrowStep(1); },
+            [this] {
+                const auto text = label.getText();
+                return text.isNotEmpty() ? text : juce::String("Toggle");
+            },
+            [] { return juce::String("Toggle"); },
+            [this] { return choiceName(currentIndex); }, true,
+            [this] { return numChoices == 2 && currentIndex != 0; });
+    }
+
 private:
     juce::String choiceName(int index) const
     {
@@ -2675,9 +2747,18 @@ class EnvelopeShapeButton : public juce::Component
 public:
     EnvelopeShapeButton(juce::AudioProcessorValueTreeState& state,
                         const juce::String& paramID, bool shouldAscend)
-        : ascending(shouldAscend)
+        : ascending(shouldAscend), parameterId(paramID)
     {
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
+        auto title = juce::String("Envelope curve");
+        if (paramID.containsIgnoreCase("attack"))
+            title = "Attack curve";
+        else if (paramID.containsIgnoreCase("decay"))
+            title = "Decay curve";
+        else if (paramID.containsIgnoreCase("release"))
+            title = "Release curve";
+        setTitle(title);
+        setDescription("Envelope curve shape");
 
         if (auto* choice =
                 dynamic_cast<juce::AudioParameterChoice*>(state.getParameter(paramID)))
@@ -2744,15 +2825,59 @@ public:
     }
 
     // Advances to the next shape: linear -> curve up -> curve down.
-    void cycle()
+    void cycle() { step(1); }
+
+    void step(int delta)
     {
-        if (choiceParam == nullptr || attachment == nullptr)
+        if (choiceParam == nullptr || attachment == nullptr || numChoices <= 0
+            || delta == 0)
             return;
 
-        const int next = numChoices > 0 ? (currentIndex + 1) % numChoices : 0;
+        const int next = ((currentIndex + delta) % numChoices + numChoices)
+                         % numChoices;
         currentIndex = next;
         repaint();
         attachment->setValueAsCompleteGesture((float)next);
+    }
+
+    bool canStepWithArrowKeys() const
+    {
+        return isEnabled() && choiceParam != nullptr && attachment != nullptr;
+    }
+
+    bool arrowStep(int delta)
+    {
+        if (! canStepWithArrowKeys() || delta == 0)
+            return false;
+
+        step(delta);
+        return true;
+    }
+
+    bool activateWithKey(const juce::KeyPress& key)
+    {
+        if (key.getKeyCode() != juce::KeyPress::returnKey
+            && key.getKeyCode() != juce::KeyPress::spaceKey)
+            return false;
+
+        return arrowStep(1);
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return makeActionAccessibility(
+            *this, juce::AccessibilityRole::button,
+            [this] { step(1); },
+            [this] { return getTitle(); },
+            [] { return juce::String("Envelope curve shape"); },
+            [this] {
+                if (choiceParam != nullptr
+                    && juce::isPositiveAndBelow(currentIndex,
+                                                choiceParam->choices.size()))
+                    return choiceParam->choices[currentIndex];
+                return juce::String();
+            },
+            false);
     }
 
 private:
@@ -2767,6 +2892,7 @@ private:
         repaint();
     }
 
+    juce::String parameterId;
     juce::AudioParameterChoice* choiceParam = nullptr;
     std::unique_ptr<juce::ParameterAttachment> attachment;
     int numChoices = 0;
@@ -3086,7 +3212,8 @@ if (editorUsesNewTheme() && klangtheme::filmBase)
             g.setFont(klangfont::filmLabelFont(
                 klangtheme::ui::typography::minTextScale, true, 0.05f));
             g.setColour(klangtheme::ui::whitePrimary().withAlpha(
-                getAlpha() < 0.99f ? 0.38f : (on ? 1.0f : 0.82f)));
+                getAlpha() < 0.99f ? klangtheme::ui::state::disabledTextMin
+                                   : (on ? 1.0f : 0.82f)));
             g.drawFittedText(getButtonText(), r.reduced(1, 0),
                              juce::Justification::centred, 1, 0.85f);
             return;
@@ -3115,7 +3242,8 @@ if (editorUsesNewTheme() && klangtheme::filmBase)
             g.setFont(klangfont::filmLabelMediumFont(
                 klangtheme::ui::typography::headerControlScale, 0.05f));
             g.setColour(klangtheme::ui::whitePrimary().withAlpha(
-                getAlpha() < 0.99f ? 0.38f : 1.0f));
+                getAlpha() < 0.99f ? klangtheme::ui::state::disabledTextMin
+                                   : 1.0f));
             g.drawFittedText(getButtonText(), r.reduced(1, 0),
                              juce::Justification::centred, 1, 0.85f);
             return;
@@ -3640,12 +3768,37 @@ public:
     {
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::Underline);
         setJustificationType(juce::Justification::centredLeft);
+        setDescription("Link");
     }
 
     void mouseUp(const juce::MouseEvent& e) override
     {
         if (contains(e.getPosition()) && onClick != nullptr)
             onClick();
+    }
+
+    bool activateWithKey(const juce::KeyPress& key)
+    {
+        if (key.getKeyCode() != juce::KeyPress::returnKey
+            && key.getKeyCode() != juce::KeyPress::spaceKey)
+            return false;
+
+        if (onClick != nullptr)
+            onClick();
+
+        return true;
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return makeActionAccessibility(
+            *this, juce::AccessibilityRole::hyperlink,
+            [this] { if (onClick != nullptr) onClick(); },
+            [this] {
+                const auto text = getText();
+                return text.isNotEmpty() ? text : juce::String("Link");
+            },
+            [] { return juce::String("Link"); }, {}, false);
     }
 };
 
@@ -4171,6 +4324,9 @@ inline bool isArrowOperableControl(juce::Component* component)
     if (familyCanStepWithArrowKeys(component))
         return true;
 
+    if (auto* shape = dynamic_cast<EnvelopeShapeButton*>(component))
+        return shape->canStepWithArrowKeys();
+
     if (auto* toggle = dynamic_cast<MacroSixToggle*>(component))
         return toggle->canStepWithArrowKeys();
 
@@ -4272,6 +4428,9 @@ inline bool dispatchArrowKeyToControl(juce::Component* target,
     if (familyHandled)
         return familyResult;
 
+    if (auto* shape = dynamic_cast<EnvelopeShapeButton*>(target))
+        return shape->arrowStep(delta);
+
     if (auto* toggle = dynamic_cast<MacroSixToggle*>(target))
         return toggle->arrowStep(delta);
 
@@ -4297,6 +4456,59 @@ inline bool dispatchArrowKeyToControl(juce::Component* target,
         return combo->keyPressed(key);
 
     if (auto* combo = dynamic_cast<ModelComboBox*>(target))
+        return combo->keyPressed(key);
+
+    return false;
+}
+
+// Enter/Space activation for both standard JUCE controls and the custom
+// clickable controls (choices, toggles, section switches, add row, links).
+inline bool activateControlWithKey(juce::Component* target,
+                                   const juce::KeyPress& key)
+{
+    if (target == nullptr || ! target->isVisible()
+        || ! target->isEnabled())
+        return false;
+
+    const bool activate = key.getKeyCode() == juce::KeyPress::returnKey
+                          || key.getKeyCode() == juce::KeyPress::spaceKey;
+
+    if (! activate)
+        return false;
+
+    if (auto* choice = dynamic_cast<MacroSixChoice*>(target))
+        return choice->activateWithKey(key);
+
+#if KLANG_UI_THEME_FAMILY_FILM
+    if (auto* filter = dynamic_cast<FilterSubtypeChoice*>(target))
+        return filter->activateWithKey(key);
+
+    if (auto* title = dynamic_cast<SectionTitleSwitch*>(target))
+        return title->activateWithKey(key);
+
+    if (auto* page = dynamic_cast<SectionPageSwitch*>(target))
+        return page->activateWithKey(key);
+
+    if (auto* add = dynamic_cast<DashedAddButton*>(target))
+        return add->activateWithKey(key);
+#endif
+
+    if (auto* toggle = dynamic_cast<MacroSixToggle*>(target))
+        return toggle->activateWithKey(key);
+
+    if (auto* shape = dynamic_cast<EnvelopeShapeButton*>(target))
+        return shape->activateWithKey(key);
+
+    if (auto* link = dynamic_cast<MacroSixLinkLabel*>(target))
+        return link->activateWithKey(key);
+
+    if (auto* button = dynamic_cast<juce::Button*>(target))
+    {
+        button->triggerClick();
+        return true;
+    }
+
+    if (auto* combo = dynamic_cast<juce::ComboBox*>(target))
         return combo->keyPressed(key);
 
     return false;

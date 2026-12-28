@@ -197,6 +197,8 @@ public:
                            })
     {
         setInterceptsMouseClicks(true, true);
+        setTitle("Scope");
+        setDescription("Scope waveform display");
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
         addAndMakeVisible(pathSwitch);
         // Start with the 60 Hz fallback until the first vblank arrives; once

@@ -1,3 +1,7 @@
+> **Historisch / Legacy:** Das experimentelle Video-Theme ist in KLANG
+> entfernt (Phase B; `KLANG_VIDEO_THEME`/`VideoBackdrop` nicht mehr Teil des
+> Produkts). Diese Notizen bleiben nur als Historie erhalten.
+
 # Video-Theme (experimentell, standardmäßig aus)
 
 Das optionale GUI-Theme **"Video"** (Theme-Index 2) legt einen stummen,

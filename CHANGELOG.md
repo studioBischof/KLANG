@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.7.2 - 2026-12-28
+
+### Changes
+
+- **Design system / UI kit:** shared Film tokens (`film::space`,
+  `film::layout`, `film::state`) and layout helpers (`shared/core/ui/FilmLayout.h`)
+  replace magic numbers in LFO, Voices, Mod Matrix and Sequencer layouts;
+  overlay paddings are tokenized; disabled contrast is aligned to 42-50 %
+  text / 32 % icons; tooltip policy and empty states are documented.
+- **Keyboard focus & accessibility:** every custom control (including
+  envelope/filter graphs, add-row, curve buttons, link labels and chain
+  arrows) is reachable by Tab/Shift+Tab, operates with arrows and Enter/Space,
+  and exposes a title, description, value and action through JUCE
+  accessibility (`shared/core/ui/UiAccessibility.h`). Overlays, dialogs and
+  open lists trap focus; the Master FX overlay tab order follows its top row
+  left-to-right (Amp Volume, FX switch, ER, COMP, TAPE, Master Volume) and
+  then the sections ER -> COMP -> TAPE. The focus ring appears only during
+  keyboard use and clears on Esc or mouse click. `--audit-interaction` now
+  checks tab order, focus traps, activation and accessibility labels.
+- **CPU/GPU parity:** the CPU Film post-process (`FilmEffect`, snapshots and
+  CPU-only builds) now uses the same half-resolution 2x2 bright pass,
+  separable 9-tap Gaussian blur, bilinear composite, design-space grain with
+  the GPU Y orientation, and bounded bilinear dropdown halo as the GPU path;
+  the `MonitorEffectGL` context-loss retry is covered by timer and
+  `visibilityChanged` reconnect.
+- **Docs & landing page:** obsolete legacy design/CRT/video docs are archived
+  and linked; `docs/ui/film-postprocess.md` documents the current Film
+  post-process; landing page feature 04 now highlights accessibility and UX
+  with shortened feature copy; screenshot refreshed.
+
 ## 1.7.1 - 2026-12-28
 
 ### Changes

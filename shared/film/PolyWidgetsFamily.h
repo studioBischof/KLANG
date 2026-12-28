@@ -11,6 +11,10 @@ public:
                    const juce::String& paramID)
         : statePtr(&state), curveParamId(paramID)
     {
+        setTitle(paramID.startsWith("lfo2") ? "LFO 2 curve"
+                 : paramID.startsWith("lfo3") ? "LFO 3 curve"
+                                              : "LFO 1 curve");
+        setDescription("LFO curve shape");
         roundParamId = paramID == "lfo2Curve" ? "lfo2Round"
                      : paramID == "lfo3Curve" ? "lfo3Round"
                                               : "lfoRound";
@@ -603,6 +607,8 @@ public:
     {
         setClickingTogglesState(true);
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
+        setTitle("Mod slot enabled");
+        setDescription("On/off switch");
     }
 
     // Compact bar for the master FX group in the title bar: the vertical bar
@@ -699,6 +705,8 @@ public:
     DashedAddButton()
     {
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
+        setTitle("Add");
+        setDescription("Add");
     }
 
     std::function<void()> onClick;
@@ -805,6 +813,30 @@ else if (editorUsesNewTheme()) {
         setHovering(contains(getMouseXYRelative()));
     }
 
+    bool activateWithKey(const juce::KeyPress& key)
+    {
+        if (key.getKeyCode() != juce::KeyPress::returnKey
+            && key.getKeyCode() != juce::KeyPress::spaceKey)
+            return false;
+
+        if (onClick != nullptr)
+            onClick();
+
+        return true;
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return makeActionAccessibility(
+            *this, juce::AccessibilityRole::button,
+            [this] { if (onClick != nullptr) onClick(); },
+            [this] {
+                const auto text = getTitle();
+                return text.isNotEmpty() ? text : juce::String("Add");
+            },
+            [] { return juce::String("Add"); }, {}, false);
+    }
+
 private:
     void setHovering(bool shouldHover)
     {
@@ -824,6 +856,8 @@ public:
     SectionPageSwitch()
     {
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
+        setTitle("Section page");
+        setDescription("Change section page");
     }
 
     void setPageCount(int count)
@@ -990,6 +1024,32 @@ if (editorUsesNewTheme()) {
         return true;
     }
 
+    bool activateWithKey(const juce::KeyPress& key)
+    {
+        if (key.getKeyCode() != juce::KeyPress::returnKey
+            && key.getKeyCode() != juce::KeyPress::spaceKey)
+            return false;
+
+        return arrowStep(1);
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return makeActionAccessibility(
+            *this, juce::AccessibilityRole::button,
+            [this] { arrowStep(1); },
+            [this] {
+                const auto text = getTitle();
+                return text.isNotEmpty() ? text : juce::String("Section page");
+            },
+            [] { return juce::String("Section page"); },
+            [this] {
+                return juce::String(active + 1) + " / "
+                       + juce::String(pageCount);
+            },
+            false);
+    }
+
 private:
     static constexpr float pageGap = 16.0f;
     int pageCount = 1;
@@ -1002,6 +1062,8 @@ public:
     SectionTitleSwitch()
     {
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
+        setTitle("Section");
+        setDescription("Section switch");
     }
 
     void setTitles(const juce::String& first, const juce::String& second)
@@ -1414,6 +1476,44 @@ if (editorUsesNewTheme()) {
         return isEnabled() && ! singleTitle && titleCount >= 2;
     }
 
+    bool activateWithKey(const juce::KeyPress& key)
+    {
+        if (key.getKeyCode() != juce::KeyPress::returnKey
+            && key.getKeyCode() != juce::KeyPress::spaceKey)
+            return false;
+
+        return arrowStep(1);
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return makeActionAccessibility(
+            *this, juce::AccessibilityRole::button,
+            [this] { arrowStep(1); },
+            [this] {
+                const auto texts = currentTitleTexts();
+                if (! texts.empty())
+                {
+                    const auto& text =
+                        texts[(size_t) juce::jlimit(0, titleCount - 1, active)];
+                    if (text.isNotEmpty())
+                        return text.toUpperCase();
+                }
+
+                const auto text = getTitle();
+                return text.isNotEmpty() ? text : juce::String("Section");
+            },
+            [] { return juce::String("Section switch"); },
+            [this] {
+                const auto texts = currentTitleTexts();
+                if (! texts.empty())
+                    return texts[(size_t) juce::jlimit(0, titleCount - 1,
+                                                      active)];
+                return juce::String();
+            },
+            false);
+    }
+
     bool arrowStep(int delta)
     {
         if (! canStepWithArrowKeys() || delta == 0)
@@ -1698,6 +1798,8 @@ public:
         getProperties().set("filmValueRightAlign", true);
         label.setJustificationType(juce::Justification::centredLeft);
         styleCaptionLabel(label);
+        setTitle("Filter subtype");
+        setDescription("Dropdown");
         addAndMakeVisible(label);
 
         box.setColour(juce::ComboBox::backgroundColourId, control);
@@ -1891,6 +1993,7 @@ public:
 
         label.setText(juce::String(labelText).toUpperCase(),
                       juce::dontSendNotification);
+        setTitle(label.getText());
 
         box.parameterId = paramID;
         sortedAttachment.reset();
@@ -1985,6 +2088,31 @@ public:
             return false;
 
         return box.keyPressed(key);
+    }
+
+    bool activateWithKey(const juce::KeyPress& key)
+    {
+        if (! canStepWithArrowKeys())
+            return false;
+
+        if (key.getKeyCode() == juce::KeyPress::returnKey
+            || key.getKeyCode() == juce::KeyPress::spaceKey)
+            return box.keyPressed(juce::KeyPress(juce::KeyPress::returnKey));
+
+        return false;
+    }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return makeActionAccessibility(
+            *this, juce::AccessibilityRole::comboBox,
+            [this] { box.keyPressed(juce::KeyPress(juce::KeyPress::returnKey)); },
+            [this] {
+                const auto text = label.getText();
+                return text.isNotEmpty() ? text : juce::String("Filter subtype");
+            },
+            [] { return juce::String("Dropdown"); },
+            [this] { return box.getText(); }, false);
     }
 
 private:

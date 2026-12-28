@@ -78,15 +78,23 @@ Tape-Signalverarbeitung blieb bewusst unverändert.
   präsentierten Frames) wechselt der Editor temporär auf den CPU-Film-Effekt
   und verbindet den GL-Kontext per `reconnect()` erneut, statt dauerhaft auf
   CPU zu bleiben.
-- **CPU/GPU-Parität (ehrlich):** Der Live-CPU-Fallback (GPU nicht verfügbar
-  oder `filmCpuFallback` in `gui-state.json`) zeichnet bewusst nur das
-  gecachte Grain-Tile ohne Bloom/Halo. Der CPU-Snapshot (`FilmEffect`)
-  verwendet für die Dokumentation weiterhin einen angenäherten Bloom
-  (viertel aufgelöst, 4x4-Downsample, zwei Box-Blurs, bilineares Upsampling)
-  und ein Nearest-Grain-Tile; die GPU nutzt halb aufgelöstes 2x2-Bright,
-  separablen 9-Tap-Gaussian und ein gefiltertes Grain-Tile plus Gamma-Boost.
-  Die Verfahren sind visuell nah, aber nicht pixelidentisch; Referenz für den
-  Live-Look ist der GPU-Pfad, Snapshots sind eine CPU-Approximation.
+- **CPU/GPU-Parität (umgesetzt, 28.12.2026):** `FilmEffect` (CPU/Snapshot)
+  bildet den GPU-Bloom jetzt mit denselben Schritten nach: halb aufgelöster
+  2x2-Bright-Pass mit Luminanz-Schwelle pro Quell-Sample (`0.55`, Divisor
+  `0.35`), separabler 9-Tap-Gaussian in H/V (`0.224 / 0.192 / 0.121 / 0.056 /
+  0.019`, Support 8 Design-px bei 1x) und bilineares Upsampling im Composite
+  mit demselben Gamma-Boost (`pow(luma, 0.55)`). Grain nutzt wie der Shader
+  die Design-Koordinaten (`designSize`) inkl. GL-basierter Y-Orientierung
+  (CPU-Tile-Zeile gespiegelt zur Top-down-Bildzeile). Der Dropdown-Halo läuft
+  auf der CPU nur noch innerhalb der 26-Design-px-Bounding-Box der offenen
+  Rects (wie der begrenzte GPU-Pass), mit bilinearen Taps und derselben
+  premultiplied-Mischung; der Intro-Fade wird vor dem Halo angewandt wie im
+  GPU-Blend. Der schlanke Live-CPU-Fallback (GPU nicht verfügbar oder
+  `filmCpuFallback`) bleibt bewusst ohne Bloom/Halo (nur gecachtes Grain-Tile).
+  Restunterschiede: GPU-Float-/GL-Filter-Rundung und die im GPU-Pfad
+  dokumentierte Skalierung der Halo/Bloom-Supportbreite bei HiDPI; Snapshots
+  sind die CPU-Referenz.
+
 - **Scope-Publishing:** Der Scope-Ring (32.768 Samples) ist bereits lock-free:
   der Audio-Thread schreibt pro Sample atomar und veröffentlicht Schreib-/
   Gültigkeitsposition einmal pro Block per Release; die UI liest in höchstens
@@ -234,9 +242,10 @@ Fehler; Gerät danach entfernt und GUI-State/Trackname wiederhergestellt.
   `chunkActive`-Snapshot statt Vollscan über alle Stimmen.
 - **MasterFX:** APVTS-Zeiger einmalig im Konstruktor gecacht (`readParam`/
   `readBool` ohne Parameter-Map-Lookup pro Block).
-- **GPU/CPU-Film:** `FilmEffect`-Prefix-Puffer als Member; `MonitorEffectGL`
-  cacht seinen OpenGL-Graphics-Context pro Framebuffer-Größe (Reset bei
-  Context-Neustart/-Schluss).
+- **GPU/CPU-Film:** `FilmEffect`-Prefix-Puffer als Member (keine
+  Neu-Allokation pro Frame); `MonitorEffectGL` cached die Bloom-FBOs pro
+  Geometrie, hält den Fullscreen-Graphics-Context aber pro Frame frisch
+  (Clip-Zustand darf nicht über Frames persistieren, siehe 28.12.2026).
 - **Verifikation:** `tools/run-checks.ps1` 37/37, Nulltest 11/11,
   Bench 14/14; `--check-scope-clock`, `--check-scope-switch` OK.
 

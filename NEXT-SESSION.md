@@ -53,28 +53,54 @@ Befehle und die offenen Punkte.
   VST3/CLAP/CPU/Render/ThemePreview gebaut, run-checks 39/39).
 
 ### 2. Design-Tokens / Builder-Helfer
-- [ ] `film::space`, `film::layout`, `film::state` in `KlangTheme.h` buendeln.
-- [ ] Builder-Helfer fuer neue Module (`filmHeaderRow`, `filmRow`,
+- [x] `film::space`, `film::layout`, `film::state` in `KlangTheme.h` buendeln
+  (`space` 4/8/12/16/20/24/32; `layout` Header/Content/Graph/BlockGap/RowGap/
+  Overlay-Padding/Content-Inset/MinHit/Knob-Durchmesser; `state` inkl.
+  `focusVisible`, `disabledTextMin/Max`, `disabledIcon`; Legacy-Spiegel in
+  `shared/legacy/KlangThemeFamily.h`).
+- [x] Builder-Helfer fuer neue Module (`filmHeaderRow`, `filmRow`,
   `filmPlaceKnobs`, `filmPlaceLabelValueRow`, `filmPlaceSegmented`,
-  `filmDivider`); Magic Numbers in LFO/Voices/Mod-Matrix/Sequencer ersetzen.
-- [ ] Overlay-Padding vereinheitlichen, Hit-Bounds >= 32 px, Disabled-
-  Kontraste (Text 42-50 %, Icons 32 %), Empty States (Scope/Mod-Matrix),
-  Tooltip-Policy dokumentieren.
+  `filmDivider`, `filmHitBounds`) in `shared/core/ui/FilmLayout.h`;
+  Magic Numbers in LFO (Builder), Voices (Editor + Builder), Mod-Matrix
+  (Header/Zeilenraster/Switch) und Sequencer (AMP-Env) ersetzt.
+- [x] Overlay-Padding ueber Tokens (`overlayPadding` 24,
+  `overlayPaddingWide` 32, `overlayContentInset` 28; GUI-Options und
+  Master-FX-Titel/Karten/IR-Zeile), Disabled-Kontraste (Text 42-50 %,
+  Icons 32 %) in LookAndFeel/Buttons angeglichen, Hit-Policy 32 px
+  (`filmHitBounds`, dokumentierte Ausnahmen) sowie Empty States
+  (Scope: ruhige `sideWell`-Flaeche mit Mittellinie; Mod-Matrix:
+  inaktiver Slot + Add-Row) und Tooltip-Policy in
+  `docs/film-design-system.md` dokumentiert.
 
 ### 3. Veraltete Design-Doku historisch markieren (nach Phase B/C)
-- [ ] `docs/design-system.md`, `docs/video-theme.md` und alte CRT-/Theme-
-  Notizen erst nach der Library-Trennung nach `docs/archive/` verschieben
-  bzw. als Legacy/historisch markieren; bis dahin nur Scope-Hinweis
-  (Legacy V05 fuer SCHLAG, KLANG nutzt Film).
+- [x] `docs/design-system.md` nach `docs/archive/design-system-legacy.md`
+  verschoben (Legacy V05/Dark/Mid-Dark/Cream fuer SCHLAG, Banner + Links
+  aktualisiert), `docs/video-theme.md` bereits archiviert und markiert,
+  alter CRT-Monitor-Aufsatz nach `docs/archive/crt-monitor-legacy.md`
+  verschoben; aktuelle Postprocess-Doku neu in
+  `docs/ui/film-postprocess.md` (GPU `MonitorEffectGL`, CPU `FilmEffect`,
+  CPU-Fallback). `docs/film-theme.md` an den Film-only-Stand angeglichen,
+  README/Archiv-Index/Querverweise (AGENTS, preset-browser, state-machines)
+  nachgezogen.
 
 ### 4. Weitere optionale Punkte (nicht release-blockierend)
-- [ ] Dropdown-Halo per Scissor/Bounding-Box optimieren; GPU-Look einmal in
-  Bitwig gegen CPU-Referenz pruefen.
-- [ ] CPU/GPU-Bloom-/Grain-Paritaet pruefen und Doku angleichen.
-- [ ] Tab-/Fokus-Schicht vervollstaendigen: alle Custom-Controls, Overlay-
-  Fokusfalle, Fokus nur per Tastatur sichtbar, Screenreader/A11y, Tests.
-- [ ] Optional: `MonitorEffectGL`-Retry nach Context-Verlust,
-  Scope-Publishing/Triple-Buffer.
+- [x] Dropdown-Halo per Bounding-Box/Clip optimieren (GPU + CPU); Optik
+  headless gegen CPU-Referenz geprueft.
+- [ ] GPU-Look einmal im Bitwig-Host gegen CPU-Referenz sichten (manueller
+  Host-Check).
+- [x] CPU/GPU-Bloom-/Grain-Paritaet umgesetzt (halb aufgeloester 2x2-Bright,
+  9-Tap-Gaussian, bilineares Upsampling, Design-Grain inkl. Y-Orientierung,
+  begrenzter bilinearer Halo) und Doku in
+  `docs/performance-optimization.md` / `docs/ui/film-postprocess.md`
+  angeglichen.
+- [x] Tab-/Fokus-Schicht vervollstaendigen: Custom-Controls inkl. Graphen,
+  Add-Row, Envelope-Curve, Link und Chain-Pfeile; Overlay-/Popup-Fokusfalle;
+  Fokus nur per Tastatur sichtbar; Screenreader-/A11y-Beschriftungen;
+  `--audit-interaction` prueft Tab-Reihenfolge, Overlay-Fallen,
+  Enter/Aktivierung, Esc und A11y-Labels.
+- [x] Optional: `MonitorEffectGL`-Retry nach Context-Verlust (Timer +
+  `visibilityChanged`/`reconnect()`), Scope-Publishing/Triple-Buffer
+  (lock-free dokumentiert) und `filterSpectrum`-Details geprueft.
 - [x] Audio-Mikro-Paket: `prepareTapeLossCoefficients` strikt in `prepare()`,
   Tape-Tone-Shelf/IR-Low-Cut ohne Audio-Thread-Allokation, Tape-Loss-Fastpaths
   (klangneutral, Nulltest 11/11).

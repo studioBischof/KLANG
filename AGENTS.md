@@ -139,4 +139,4 @@ Mehrfacheinträge.
 - Testvarianten in separaten Worktrees bauen; Quellen/Patches unter
   `polyMutable/klang-crt-src/` dokumentieren.
 - Keine Commits/Pushes ohne Freigabe.
-- Details zum CRT-Effekt: `docs/ui/crt-monitor.md`.
+- Details zum Film-Postprocess (GPU/CPU): `docs/ui/film-postprocess.md`.

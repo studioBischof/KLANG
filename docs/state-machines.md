@@ -53,9 +53,11 @@ Code und die Tests; bei Änderungen an den genannten Pfaden zuerst hier die
   Parameteränderungen davor bleiben in der History erhalten.
 - Host-State-Laden/Startup/Init (`loadState`) ersetzt den State und **setzt die
   Undo-History zurück** (`stateLoadGeneration` zählt hoch).
-- Globale UI-Eigenschaften (`theme`, `numbersMode`, `monitor*`,
-  `settingsOpen`, `masterFxOpen`, Style-Keys) sind keine Preset-Parameter und
-  werden beim Preset-Wechsel erhalten; Preset-Dateien speichern sie nicht.
+- Globale UI-Eigenschaften (`theme` fest Film, `numbersMode`, `animationMode`,
+  Graph-Animationstoggles, `settingsOpen`, `masterFxOpen`) sind keine
+  Preset-Parameter und werden beim Preset-Wechsel erhalten; Preset-Dateien
+  speichern sie nicht. Alte Style-/Theme-/`monitor*`-Keys werden beim Laden
+  entfernt (gui-state v10).
 - Tutorial-Presets sind Factory-Referenzcontent und werden nie überschrieben.
 
 ## 3. Migrations-Orders (Preset-/Host-State-Kompatibilität)

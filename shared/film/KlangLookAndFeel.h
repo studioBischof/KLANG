@@ -393,7 +393,8 @@ public:
                                                                : (isMouseOverButton
                                                                       ? 1.0f
                                                                       : 0.9f))
-                                 : film::whitePrimary().withAlpha(0.32f);
+                                 : film::whitePrimary().withAlpha(
+                                       film::state::disabledIcon);
             const auto c = bounds.getCentre();
             const float halfH = 4.6f;
             const float halfW = 3.5f;
@@ -440,7 +441,7 @@ public:
                       klangtheme::film::typography::headerControlScale, 0.06f);
         g.setFont(font);
         g.setColour(film::whitePrimary().withAlpha(
-            button.isEnabled() ? 0.92f : 0.38f));
+            button.isEnabled() ? 0.92f : film::state::disabledTextMin));
 
         // Arrow buttons (undo/redo, steppers): filled triangle, no border.
         const int arrowDir = (int) button.getProperties()

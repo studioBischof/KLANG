@@ -1,3 +1,9 @@
+> **Historisch / Legacy (Stand 25.12.2026):** Dieses Dokument beschreibt die
+> alte V05-/Dark-/Mid-Dark-/Cream-Designsprache. Es ist in KLANG (Film-only
+> seit 1.7.0) **nicht mehr aktiv** und wird nicht mehr gepflegt; aktuell ist
+> [`docs/film-design-system.md`](../film-design-system.md). Aufbewahrt als
+> Referenz fuer die Legacy-Theme-Library (`shared/legacy`) und SCHLAG.
+
 # KLANG Design System — Document of Truth
 
 **Status:** verbindlich ab 13.12.2026

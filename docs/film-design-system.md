@@ -140,6 +140,14 @@ Regeln:
   oder an der Vorlage der Sektion ausrichten (§11).
 - Mehrspaltige Knob-Reihen nutzen gleiche Spaltenbreiten `contentWidth / n`
   mit zentrierten Knobs.
+- **Tokens & Builder-Helfer:** Die 4-px-Skala liegt als `film::space`
+  (`xxs` 4, `xs` 8, `sm` 12, `md` 16, `lg` 20, `xl` 24, `xxl` 32) bereit;
+  Sektionsmaße (Header 20, Graph-Top 50, Default-Top 44, Graph 140,
+  BlockGap 10, RowGap 8, Panel-Padding 16, Button 26, Control 28,
+  Overlay-Padding 24/32, Content-Inset 28, MinHit 32) stehen in
+  `film::layout`. Neue Layouts nutzen `shared/core/ui/FilmLayout.h`:
+  `filmHeaderRow`, `filmRow`, `filmPlaceKnobs`, `filmPlaceLabelValueRow`,
+  `filmPlaceSegmented`, `filmDivider` und `filmHitBounds`.
 
 ## 6. Drehregler
 
@@ -227,7 +235,33 @@ Wertbogen **3,2 px**, Marker **2,4 px** rund. ER-Mix (Titelleiste, Ø 20):
   Hover die 8-%-Wash-Fläche; der Pfeil selbst bleibt gedimmt (32 %).
 - **Overlay-Textbuttons** (`CLOSE`, `RESCAN FOLDER`, `OPEN FOLDER`):
   26 px hoch, 1,0-px-Rahmen (42 %), Text 14 px Medium.
-- Alle Zustände nur über Füllung; keine Fokus-Outline; Ecken immer 0.
+- **Disabled-Kontrast (Film):** deaktivierte Texte/Captions zeichnen mit
+  42–50 % Weiß (`film::state::disabledTextMin` / `disabledTextMax`),
+  deaktivierte Icons/Pfeile mit 32 % (`film::state::disabledIcon`). Aktive
+  gesteuerte Controls fallen nie unter den Textwert; der Fokusrahmen
+  (Tab-Fokus, `film::state::focusVisible` = 82 %) bleibt den Textwerten
+  vorbehalten.
+- **Hit-Bounds:** Interaktive Ziele zielen auf mindestens 32 × 32 px
+  (`film::layout::minHitSize`, `filmHitBounds`). Die optische Höhe bleibt
+  tokenisiert (Buttons 26, Zeilen 28, Header 20); wo sichtbare Körper
+  kleiner sind (4 × 16 Mod-Matrix-Balken, 16-px-Dropdown-Pfeilzonen),
+  erweitert der umgebende Zeilen-/Trefferbereich die Fläche, statt das
+  Control optisch zu vergrößern. Neue Module planen ihre Trefferflächen
+  von vornherein mit ≥ 32 px und dokumentieren Ausnahmen.
+- **Tastatur-Fokus (pruefbar):** Tab/Shift+Tab wandert durch alle sichtbaren
+  Controls in visueller Reihenfolge (inkl. Custom-Controls, Graphen, Add-Row
+  und Overlay-Controls); der 2-px-Fokusrahmen (`film::state::focusVisible`)
+  erscheint nur nach Tastatur-Navigation und verschwindet bei Mausklick/Esc.
+  Pfeiltasten justieren/schalten, Enter/Space aktiviert (Drehen, Oeffnen,
+  Umschalten, Graphen-Segment). Solange ein Overlay/Dialog/eine offene Liste
+  sichtbar ist, bleibt der Fokus darin gefangen (`--audit-interaction` prueft
+  Tab-Reihenfolge, Overlay-Fallen, Aktivierung und A11y-Labels headless).
+- **Accessibility-Beschriftungen:** Jedes Custom-Control traegt einen
+  dynamischen Titel und eine kurze Beschreibung sowie Wert/Checked-Zustand
+  (`shared/core/ui/UiAccessibility.h`, `createAccessibilityHandler`);
+  Standard-Controls/JUCE-Buttons liefern ihre Texte. Slider/Knobs/Chooser
+  melden ihren aktuellen formatierten Wert, Schalter ihren Toggle-Zustand.
+- Alle Zustaende nur ueber Fuellung; keine dauerhafte Fokus-Outline (Ausnahme: der Tastatur-Fokusrahmen oben); Ecken immer 0.
 - **Mauszeiger:** Alle Drag-Controls (horizontale Slider, Drehregler,
   vertikale Fader) zeigen den Standard-Mauspfeil (`NormalCursor`), keine
   eigenen Richtungssymbole. Klickbare Flächen und Hover-Ziele wechseln
@@ -386,6 +420,31 @@ Herkunft) erscheint im Tooltip neben der Zeile. Breite nach längstem
 Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
  (scrollbar), nie die volle Fensterhöhe.
 
+### Tooltip-Policy (Film)
+
+- **Zweck:** Tooltips/Tooltip-Karten erklären nur, was nicht dauerhaft in
+  der Fläche lesbar ist – gekürzte Texte, Abkürzungen oder
+  Parameterbeschreibungen. Keine generischen Handlungs-Hinweise (z. B.
+  nicht “Load preset”), keine doppelten Titel, keine Tooltips auf
+  vollständig sichtbarem Text.
+- **Control-Beschreibungen:** Parameter-/Control-Tooltips kommen aus
+  `Documents/KLANG/Tooltips.json` (Schlüssel = Control-/Parameter-ID); der
+  Text wird beim Laden/Rescan gebunden. Sie erscheinen als Hover-Hinweis
+  nach kurzer Verzögerung, nie dauerhaft in der Fläche.
+- **Listen & Karten:** Abgeschnittene Einträge (z. B. Mod-Matrix-Kürzel
+  `P_Decay`, lange Preset-/Modellnamen) tragen den vollen Namen in
+  `BrowserEntry::fullName` bzw. im Header-Titel; die Tooltip-Karte
+  (`ExplanationTip`) zeigt Vollname (SemiBold, weiß, uppercase) und ggf.
+  die volle Beschreibung. Kurze, vollständig sichtbare Einträge zeigen
+  keine Karte.
+- **Geöffnete Listen:** Die Karte erscheint nur bei abgeschnittener Zeile
+  oder Zeile mit Beschreibung, neben dem Eintrag; sie ist kein Ersatz für
+  die Zeile und übernimmt keine Klickaktion.
+- **Titelleiste/Overlays:** Gekürzte Preset-Titel zeigen den vollen Namen
+  im Hover; Overlay-History-Buttons (Undo/Redo) zeigen ihre Caption nur bei
+  Hover, wenn die Buttons sichtbar sind. Tooltip-Karten liegen über
+  Panels, aber unter offenen Menüs/Dialogen und blockieren keine Klicks.
+
 ## 10. Titelleiste
 
 - Höhe 64 px, immer helle Ink (auch bei dunkler Panel-Ink). Primäre
@@ -438,9 +497,11 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
 - **SCOPE (fertig):** Titel links (statisch, ohne Unterstrich),
   Segment `PRE|POST|LFO` rechts (132 × 22). Display: `sideWell`-Fläche in
   voller Inhaltsbreite bis 16 px zum Panelboden, nur horizontale
-  Mittellinie, **keine Rahmenlinie**. Bis zur ersten Note läuft die
-  kursive Scroll-Begrüßung **„WILLKOMMEN“** (wie die Grußworte der übrigen
-  Themes, einmaliger Durchlauf, kein statisches Wort).
+  Mittellinie, **keine Rahmenlinie**. **Leerzustand:** ohne Signal bleibt
+  die ruhige `sideWell`-Fläche mit Mittellinie (kein statischer Text, kein
+  Dauer-Welcome; die optionale Versions-Einblendung bleibt hinter
+  `scopeVersionIntroEnabled = false` deaktiviert); sobald ein Signal
+  anliegt, wächst die Spur aus dem rechten Rand.
 - **FILTER / FILTER-ENV / AUX-ENV / AMP-ENV (Dropdown-Pfeile umgesetzt):**
   Filtertyp als Titel-Dropdown und die beiden Envelope-Titelschalter
   (FILTER ENVELOPE ↔ AUX ENVELOPE, AMP ENVELOPE ↔ SEQUENCER) zeigen im
@@ -492,7 +553,11 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   werden voll weiß.
   Bei mehr als einer Seite wird der Titel `MOD MATRIX` zum Titel-Dropdown
   (`MOD MATRIX 1` / `MOD MATRIX 2`, Pfeile/Cycle wie andere Titel), sonst
-  bleibt der statische Titel stehen. V05 behält das bisherige Layout.
+  bleibt der statische Titel stehen. **Leerzustand:** standardmäßig wird
+  ein inaktiver Slot (`NONE`/`NONE`, gedimmter Balken) plus die
+  Hinzufügen-Zeile (Hairline mit mittigem `+`, 32 px hoch) gezeigt; die
+  Add-Zeile ist das einzige dauerhafte Leerzustands-Element und wächst
+  zeilenweise um weitere Slots. V05 behält das bisherige Layout.
 - **VOICES (Prototyp-Layout umgesetzt):** Vier 42-px-Knobs (VOICES,
   UNISON, DETUNE, PAN SPREAD) in einer Reihe ab Frame-y + 50 (Höhe 86);
   PAN/SPREAD zweizeilig, Blockmitte auf der Caption-Reihe. Darunter:
@@ -528,7 +593,10 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
 ## 12. Overlays
 
 - Sheets zentriert, Scrim `#141517` ~70 % Alpha, Ecken 0, Schließen per
-  Button, Klick außerhalb, `Esc`.
+  Button, Klick außerhalb, `Esc`. Gemeinsame Padding-Tokens:
+  `film::layout::overlayPadding` = 24 (Sheet-Innenabstand, Titel-Oberkante,
+  GUI-Options), `overlayPaddingWide` = 32 (breite Modale/Tutorial),
+  `overlayContentInset` = 28 (Master-FX-Karten seitlich und Titel-x).
 - **MASTER FX CHAIN** (Film: 920 × 682, Karteninhalte 864 px mit je 28 px
   Seitenrand; V05 620 × 588, `menuSurface`, 1-px-Hairline 28 %):
   Titel 16 SemiBold bei (28, 24), linksbündig mit den Karten; rotes Kopfband
@@ -575,7 +643,7 @@ Reihenfolge (GPU `MonitorEffectGL`, CPU `FilmEffect` identisch):
    **Keine Grain-Animation** im Plugin.
 3. **Intro:** 500 ms Ease-out-cubic aus `#141517` einmalig pro
    Plug-in-Instanz beim ersten Start des VSTs (nicht beim Schließen und
-   Wiederöffnen des Editorfensters und nicht bei späteren Theme-Wechseln;
+   Wiederöffnen des Editorfensters (einmal pro Plug-in-Instanz);
    Claim-Flag `filmIntroClaimed` im Processor). Auslöser ist
    `visibilityChanged` **plus** ein Timer-Fallback im Editor-Timer (der
    Host kann `visibilityChanged` melden, bevor `isShowing()` true ist) –
@@ -594,23 +662,27 @@ Reihenfolge (GPU `MonitorEffectGL`, CPU `FilmEffect` identisch):
    (OSC-Modell-Liste, BrowserPopup-Listen); native Popup-Fenster bekommen
    nur das dunkle Sheet ohne Rahmen (kein Halo möglich).
 
-## 14. Implementierungsregeln (Theme-Umschaltung!)
+## 14. Implementierungsregeln (Theme-Familien & Legacy-Paritaet)
 
-- Film-Anpassungen an geteilten Widgets müssen sich beim Zurückschalten
-  **exakt restaurieren** (Sichtbarkeit, Text, Font, Bounds, FullWidthTrack,
-  Center-Modus). Gate: `--check-film-theme` muss pixelgleich bleiben
-  (Film↔Film und Mid-Dark↔Mid-Dark, Rundungs-Differenz ≤ 1 px erlaubt).
-- Font-Wechsel laufen über `applyFilmFonts` (Backup-Mechanismus pro
-  Editor-Instanz). Neue Labels mit Bounds-Höhe 0 werden wie 14-px-Labels
-  behandelt. Direkte `setFont`-Aufrufe im Film-Layout sind nur sicher,
-  wenn das Backup vorher den Originalfont gesichert hat.
-- Keine Rekursion über `resized()`: `applyNoiseOscControls()` endet in
-  `resized()` – aus Layout-Code heraus nie aufrufen, Sichtbarkeiten inline
+- KLANG ist **Film-only**; im KLANG-Editor gibt es kein Zurueckschalten mehr.
+  Gemeinsame Widgets im neutralen Kern (`shared/core`) unterscheiden die
+  Familien ueber `klangtheme::filmBase`/die Family-Fassaden; SCHLAG kompiliert
+  die Legacy-Familie (`shared/legacy`, `klang_ui_legacy`) mit denselben
+  Basiskomponenten.
+- Aenderungen an gemeinsamen Widgets/Layouts muessen die Legacy-Darstellung
+  von SCHLAG pixelgleich halten (SCHLAG-Snapshot-/Render-Paritaet).
+  KLANG-Gate: `--check-film-theme` prueft Film-only, gui-state-Migration und
+  alte Theme-Indizes.
+- Font-Wechsel laufen ueber `applyFilmFonts` (Backup-Mechanismus pro
+  Editor-Instanz). Neue Labels mit Bounds-Hoehe 0 werden wie 14-px-Labels
+  behandelt. Direkte `setFont`-Aufrufe im Film-Layout sind nur sicher, wenn
+  das Backup vorher den Originalfont gesichert hat.
+- Keine Rekursion ueber `resized()`: `applyNoiseOscControls()` endet in
+  `resized()` - aus Layout-Code heraus nie aufrufen, Sichtbarkeiten inline
   restaurieren.
-- Alle neuen Film-Controls werden im Editor explizit erstellt, im
-  Nicht-Film-Layout versteckt und im Film-Layout gezeigt (Muster:
-  `filmTrimKnob`, `noiseTiltSlider`, `filmNoise*Label`, `filmDivider`,
-  Scope-Segment-Buttons).
+- Film-Controls werden im Editor explizit erstellt und in Nicht-Film-Pfaden
+  versteckt bzw. im Film-Layout gezeigt (Muster: `filmTrimKnob`,
+  `noiseTiltSlider`, `filmNoise*Label`, `filmDivider`, Scope-Segment-Buttons).
 
 ## 15. Checkliste für neue Controls / Sektions-Umbauten
 

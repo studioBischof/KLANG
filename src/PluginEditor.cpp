@@ -6,6 +6,7 @@
 #include "KlangTutorialsData.h"
 
 #include "ScopeComponent.h"
+#include "FilmLayout.h"
 #include "ui/TextWrap.h"
 #include "ui/UiColumnPlan.h"
 
@@ -25,6 +26,17 @@ namespace
 using klang::parsePresetXmlFile;
 using klang::sanitizePresetFileName;
 using klang::validatePresetNameInput;
+
+// Visibility through the whole parent chain (unlike isShowing(), which also
+// requires a native peer; headless checks have no peer).
+bool isEffectivelyVisible(const juce::Component* component)
+{
+    for (const auto* c = component; c != nullptr; c = c->getParentComponent())
+        if (! c->isVisible())
+            return false;
+
+    return component != nullptr;
+}
 
 // Film theme label fonts are swapped at runtime without losing the original
 // font of every widget. The backup map lives in the editor (one per instance)
@@ -1645,6 +1657,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     presetBox.setColour(juce::ComboBox::arrowColourId, accent);
     presetBox.getProperties().set("filmHeader", true);
     presetBox.getProperties().set("filmPreset", true);
+    presetBox.setTitle("Preset");
+    presetBox.setDescription("Preset selection");
     presetBox.setLookAndFeel(&editorLookAndFeel());
     presetBox.setTextWhenNothingSelected("Presets");
     // Curtailed header title (21-character cap for the shorter preset box):
@@ -1792,6 +1806,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     registerTooltipKey(fxTitleButton, "fxTitle");
 
     masterFxSwitch.setCompactBar(true);
+    masterFxSwitch.setTitle("Master FX chain");
+    masterFxSwitch.setDescription("Enable or bypass the whole master FX chain");
 
     erButton.setClickingTogglesState(true);
     compButton.setClickingTogglesState(true);
@@ -1979,6 +1995,11 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         combo.setColour(juce::ComboBox::outlineColourId, outline);
         combo.setColour(juce::ComboBox::arrowColourId, accent);
         combo.setLookAndFeel(&editorLookAndFeel());
+        combo.setTitle(
+            (parameterId.endsWith("Dest") ? "Modulation destination "
+                                          : "Modulation source ")
+            + parameterId.retainCharacters("0123456789"));
+        combo.setDescription("Modulation matrix dropdown");
 
         if (auto* param = dynamic_cast<juce::AudioParameterChoice*>(
                 processor.apvts.getParameter(parameterId)))
@@ -2059,6 +2080,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                       modDestAttachment[(size_t)i]);
 
         auto& amt = modAmountSlider[(size_t)i];
+        amt.setTitle("Modulation slot " + juce::String(i + 1) + " amount");
+        amt.setDescription("Modulation amount");
         amt.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
         amt.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         amt.setRotaryParameters(juce::MathConstants<float>::pi * 1.2f,
@@ -2136,6 +2159,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         valueLabel.setVisible(false);
 
         auto& slotSwitch = modSlotSwitch[(size_t)i];
+        slotSwitch.setTitle("Modulation slot " + juce::String(i + 1));
+        slotSwitch.setDescription("Enable or disable modulation slot "
+                                  + juce::String(i + 1));
         content.addAndMakeVisible(slotSwitch);
 
         if (auto* enabledParam = dynamic_cast<juce::AudioParameterBool*>(
@@ -2166,6 +2192,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         updateModSlotVisuals(i);
     }
 
+    modAddButton.setTitle("Add modulation slot");
+    modAddButton.setDescription("Add another modulation matrix row");
     modAddButton.onClick = [this]
     {
         if (modVisibleSlots >= kModSlotCount)
@@ -2195,6 +2223,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         resized();
     };
 
+    modPageSwitch.setTitle("MOD MATRIX page");
     modPageSwitch.setPageCount(2);
     modPageSwitch.onSelect = selectModPage;
     content.addAndMakeVisible(modPageSwitch);
@@ -2625,7 +2654,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
         return dispatchHoverArrowKey(key);
     };
-    content.addMouseListener(&focusMouseListener, true);
+    addMouseListener(&focusMouseListener, true);
     juce::Desktop::getInstance().addGlobalMouseListener(&hoverArrowMouseListener);
 }
 
@@ -2796,6 +2825,25 @@ juce::var MacroSixEditor::dumpInteraction() const
                          polyui::interaction::actualCursorName(component));
         obj->setProperty("hover",
                          polyui::interaction::hoverName(component));
+
+        if (component.isVisible())
+        {
+            if (auto handler =
+                    const_cast<juce::Component&>(component)
+                        .createAccessibilityHandler())
+            {
+                obj->setProperty("a11yTitle", handler->getTitle());
+                obj->setProperty("a11yDescription",
+                                 handler->getDescription());
+                obj->setProperty("a11yRole", (int) handler->getRole());
+                obj->setProperty("a11yHasValue",
+                                 handler->getValueInterface() != nullptr);
+                obj->setProperty(
+                    "a11yPress",
+                    handler->getActions().contains(
+                        juce::AccessibilityActionType::press));
+            }
+        }
 
         const auto bounds = component.getBounds();
         juce::Array<juce::var> rect;
@@ -7047,7 +7095,8 @@ void MacroSixEditor::paintOverChildren(juce::Graphics& g)
     {
         auto* target = tabFocusTarget.getComponent();
 
-        if (target != nullptr && target->isVisible() && target->isEnabled())
+        if (target != nullptr && isEffectivelyVisible(target)
+            && target->isEnabled())
         {
             auto r = getLocalArea(target, target->getLocalBounds());
 
@@ -7065,7 +7114,8 @@ void MacroSixEditor::paintOverChildren(juce::Graphics& g)
 
             if (! r.isEmpty())
             {
-                g.setColour(juce::Colours::white.withAlpha(0.82f));
+                g.setColour(juce::Colours::white.withAlpha(
+                    klangtheme::film::state::focusVisible));
                 g.drawRect(r.expanded(2), 2);
             }
         }
@@ -7079,8 +7129,16 @@ void MacroSixEditor::paintOverChildren(juce::Graphics& g)
     }
 }
 
+juce::Component* MacroSixEditor::getTabFocusRootForTest() const
+{
+    return tabFocusRoot();
+}
+
 juce::Component* MacroSixEditor::tabFocusRoot() const
 {
+    if (presetDialog != nullptr && presetDialog->isVisible())
+        return presetDialog.get();
+
     if (settingsOverlay != nullptr && settingsOverlay->isVisible())
         return settingsOverlay.get();
 
@@ -7093,6 +7151,41 @@ juce::Component* MacroSixEditor::tabFocusRoot() const
     return const_cast<MacroSixContent*>(&content);
 }
 
+bool MacroSixEditor::openSettingsOverlayForTest()
+{
+    if (settingsButton.onClick != nullptr)
+        settingsButton.onClick();
+
+    return settingsOverlay != nullptr && settingsOverlay->isVisible();
+}
+
+bool MacroSixEditor::openMasterFxOverlayForTest()
+{
+    if (fxTitleButton.onClick != nullptr)
+        fxTitleButton.onClick();
+
+    return masterFxOverlay != nullptr && masterFxOverlay->isVisible();
+}
+
+void MacroSixEditor::closeOverlaysForTest()
+{
+    if (settingsOverlay != nullptr)
+        settingsOverlay->setVisible(false);
+    if (masterFxOverlay != nullptr)
+        masterFxOverlay->setVisible(false);
+    if (tutorialOverlay != nullptr)
+        tutorialOverlay->setVisible(false);
+    if (tutorialImageViewer != nullptr)
+        tutorialImageViewer->setVisible(false);
+    if (filmModelList != nullptr)
+        filmModelList->hideList();
+    if (presetDialog != nullptr)
+        presetDialog->setVisible(false);
+
+    closeBrowserPopups();
+    clearTabFocusHighlight();
+}
+
 void MacroSixEditor::collectTabTargets(juce::Component& root,
                                        std::vector<juce::Component*>& out)
 {
@@ -7101,15 +7194,27 @@ void MacroSixEditor::collectTabTargets(juce::Component& root,
         if (dynamic_cast<MacroSixKnob*>(&c) != nullptr
             || dynamic_cast<MacroSixChoice*>(&c) != nullptr
             || dynamic_cast<MacroSixToggle*>(&c) != nullptr
+            || dynamic_cast<EnvelopeShapeButton*>(&c) != nullptr
+            || dynamic_cast<MacroSixLinkLabel*>(&c) != nullptr
+            || dynamic_cast<DashedAddButton*>(&c) != nullptr
+            || dynamic_cast<FxChainArrow*>(&c) != nullptr
+            || dynamic_cast<PresetFolderBox*>(&c) != nullptr
             || dynamic_cast<FilterSubtypeChoice*>(&c) != nullptr
             || dynamic_cast<SectionTitleSwitch*>(&c) != nullptr
             || dynamic_cast<SectionPageSwitch*>(&c) != nullptr
             || dynamic_cast<ModSlotSwitch*>(&c) != nullptr)
             return true;
 
+        if (auto* graph = dynamic_cast<FilterResponseGraph*>(&c))
+            return graph->canAcceptTabFocus();
+
+        if (auto* graph = dynamic_cast<EnvelopeGraph*>(&c))
+            return graph->canAcceptTabFocus();
+
         if (dynamic_cast<juce::Button*>(&c) != nullptr
             || dynamic_cast<juce::ComboBox*>(&c) != nullptr
-            || dynamic_cast<juce::Slider*>(&c) != nullptr)
+            || dynamic_cast<juce::Slider*>(&c) != nullptr
+            || dynamic_cast<juce::TextEditor*>(&c) != nullptr)
             return true;
 
         return false;
@@ -7132,6 +7237,21 @@ void MacroSixEditor::collectTabTargets(juce::Component& root,
 
 bool MacroSixEditor::handleTabKey(bool reverse)
 {
+    // Open dropdown/model lists own the keyboard (arrow navigation + Esc) and
+    // the tutorial image viewer closes on Enter/Esc. Keep Tab trapped there
+    // instead of moving the hidden editor focus ring behind the modal layer.
+    const auto modalOpen = [](const juce::Component* component)
+    {
+        return component != nullptr && component->isVisible();
+    };
+
+    if (modalOpen(presetBrowser.get()) || modalOpen(filterBrowser.get())
+        || modalOpen(modelBrowser.get()) || modalOpen(choiceBrowser.get())
+        || modalOpen(modBrowser.get()) || modalOpen(irBrowser.get())
+        || modalOpen(filmModelList.get())
+        || modalOpen(tutorialImageViewer.get()))
+        return true;
+
     auto* root = tabFocusRoot();
 
     if (root == nullptr)
@@ -7152,10 +7272,20 @@ bool MacroSixEditor::handleTabKey(bool reverse)
               {
                   const auto ra = root->getLocalArea(a, a->getLocalBounds());
                   const auto rb = root->getLocalArea(b, b->getLocalBounds());
-                  const auto keyFor = [rootIsContent](const juce::Rectangle<int>& r)
+                  const auto keyFor = [rootIsContent](juce::Component* component,
+                                                      const juce::Rectangle<int>& r)
                   {
                       if (! rootIsContent)
-                          return std::array<int, 4>{ 0, 0, r.getY(), r.getX() };
+                      {
+                          const int order = (int) component->getProperties()
+                                                .getWithDefault("tabOrder", -1);
+
+                          if (order >= 0)
+                              return std::array<int, 4>{ 0, order, r.getY(),
+                                                         r.getX() };
+
+                          return std::array<int, 4>{ 1, 0, r.getY(), r.getX() };
+                      }
 
                       const bool header = r.getY() < 70;
                       if (header)
@@ -7164,7 +7294,7 @@ bool MacroSixEditor::handleTabKey(bool reverse)
                       const int column = juce::jlimit(0, 4, (r.getX() - 24) / 270);
                       return std::array<int, 4>{ 1, column, r.getY(), r.getX() };
                   };
-                  return keyFor(ra) < keyFor(rb);
+                  return keyFor(a, ra) < keyFor(b, rb);
               });
 
     auto* current = tabFocusTarget.getComponent();
@@ -7187,7 +7317,15 @@ bool MacroSixEditor::handleTabKey(bool reverse)
     tabFocusTarget = targets[(size_t) index];
     tabFocusVisible = true;
 
-    if (auto* peer = getPeer(); peer != nullptr && peer->isFocused())
+    // Overlay/dialog roots: real text editors need real keyboard focus for
+    // typing; all other controls keep the content-level key router alive.
+    if (dynamic_cast<juce::TextEditor*>(tabFocusTarget.getComponent()) != nullptr)
+    {
+        if (auto* editor =
+                dynamic_cast<juce::TextEditor*>(tabFocusTarget.getComponent()))
+            editor->grabKeyboardFocus();
+    }
+    else if (auto* peer = getPeer(); peer != nullptr && peer->isFocused())
         content.grabKeyboardFocus();
 
     repaint();
@@ -7201,22 +7339,40 @@ bool MacroSixEditor::dispatchTabFocusKey(const juce::KeyPress& key)
 
     auto* target = tabFocusTarget.getComponent();
 
-    if (target == nullptr || ! target->isVisible() || ! target->isEnabled())
+    if (target == nullptr || ! isEffectivelyVisible(target)
+        || ! target->isEnabled())
         return false;
 
     int delta = 0;
 
     if (polyui::arrowKeyDelta(key, delta))
+    {
+        if (auto* graph = dynamic_cast<EnvelopeGraph*>(target))
+            return graph->keyboardTabArrow(delta);
+
         return polyui::dispatchArrowKeyToControl(target, key, delta);
+    }
 
     if (key.getKeyCode() == juce::KeyPress::returnKey
         || key.getKeyCode() == juce::KeyPress::spaceKey)
     {
-        if (auto* button = dynamic_cast<juce::Button*>(target))
-        {
-            button->triggerClick();
+        if (dynamic_cast<juce::TextEditor*>(target) != nullptr)
+            return false;
+
+        if (auto* graph = dynamic_cast<EnvelopeGraph*>(target))
+            return graph->keyboardActivate();
+
+        if (auto* graph = dynamic_cast<FilterResponseGraph*>(target))
+            return graph->keyboardActivate();
+
+        if (auto* arrow = dynamic_cast<FxChainArrow*>(target))
+            return arrow->activateWithKey(key);
+
+        if (auto* folder = dynamic_cast<PresetFolderBox*>(target))
+            return folder->keyPressed(key);
+
+        if (polyui::activateControlWithKey(target, key))
             return true;
-        }
     }
 
     if (key.getKeyCode() == juce::KeyPress::escapeKey)
@@ -8336,20 +8492,22 @@ void MacroSixEditor::layoutFilmVoices()
 
     MacroSixKnob* knobs[4] = { getKnob("voiceCount"), getKnob("unison"),
                                getKnob("detune"), getKnob("spread") };
-    const int itemWidth = w / 4;
 
     // Film VOICES: the knob circles align with the top edge of the graph
-    // sections (FILTER / envelopes use contentTop = 50). The knob component
+    // sections (FILTER / envelopes use contentTopGraph). The knob component
     // is taller than its circle because the caption sits below the slider;
-    // subtract that inset so the circle, not the component box, hits y = 50.
-    constexpr int graphContentTop = 50;
+    // subtract that inset so the circle, not the component box, hits the
+    // graph edge.
     constexpr int knobRowHeight = 86;
-    constexpr float knobDiameter = 42.0f;
+    const float knobDiameter = (float) klangtheme::film::layout::knobStandardDiameter;
     constexpr int knobLabelHeight = designtokens::knobLabelHeight;
-    constexpr int knobVisualTopInset =
+    const int knobVisualTopInset =
         (knobRowHeight - knobLabelHeight) / 2
-        - (int) knobDiameter / 2; // 15 px
-    const int knobRowTop = fy + graphContentTop - knobVisualTopInset;
+        - klangtheme::film::layout::knobStandardDiameter / 2; // 15 px
+    const int knobRowTop = fy + klangtheme::film::layout::contentTopGraph - knobVisualTopInset;
+
+    juce::Component* knobComponents[4] = { knobs[0], knobs[1], knobs[2],
+                                           knobs[3] };
 
     for (int k = 0; k < 4; ++k)
     {
@@ -8364,24 +8522,24 @@ void MacroSixEditor::layoutFilmVoices()
         if (k == 3)
             knob->setTitleText("PAN\nSPREAD");
         knob->setFilmStandardRotaryDiameter(knobDiameter);
-
-        const int compWidth = k == 3 ? itemWidth + 14 : itemWidth;
-        const int centreX = x + k * itemWidth + itemWidth / 2;
-        knob->setBounds(centreX - compWidth / 2, knobRowTop, compWidth,
-                        knobRowHeight);
     }
+
+    filmPlaceKnobs({ x, knobRowTop, w, knobRowHeight }, knobComponents, 4, 14);
 
     // Lower rows: the knob row moved up by 15 px; the gained height is spread
     // across the gaps between the rows so the HOLD row keeps its original
     // bottom-anchored position and bottom padding stays unchanged.
     const int phaseTop = knobRowTop + knobRowHeight + 36; // 157
-    const int stealTop = phaseTop + 26 + 33; // 216
-    const int divider1Y = stealTop + 26 + 16; // 258
-    const int glideTop = divider1Y + 1 + 16; // 275
-    const int glideTimeLabelTop = glideTop + 26 + 31; // 332
-    const int glideTimeSliderTop = glideTimeLabelTop + 18; // 350
-    const int divider2Y = glideTimeSliderTop + 23 + 15; // 388
-    const int holdTop = divider2Y + 1 + 15; // 404
+    juce::Rectangle<int> body(x, phaseTop, w,
+                              frame.getBottom() - phaseTop);
+    auto phaseRow = filmRow(body, klangtheme::film::layout::buttonHeight, 0, 33);
+    auto stealRow = filmRow(body, klangtheme::film::layout::buttonHeight, 0, 0);
+    polyui::filmDivider(filmVoicesDivider1, body, klangtheme::film::space::md, klangtheme::film::space::md);
+    auto glideRow = filmRow(body, klangtheme::film::layout::buttonHeight, 0, 31);
+    auto glideTimeLabelRow = filmRow(body, 18, 0, 0);
+    auto glideSliderRow = filmRow(body, 23, 0, 15);
+    polyui::filmDivider(filmVoicesDivider2, body, 0, 15);
+    auto holdRow = filmRow(body, klangtheme::film::layout::buttonHeight);
 
     if (auto* phase = dynamic_cast<MacroSixToggle*>(
             voicesSection->getControlForParameter("oscTrigger")))
@@ -8391,7 +8549,8 @@ void MacroSixEditor::layoutFilmVoices()
         // both RETRIG cells share the same fixed right-cell width and right
         // edge.
         phase->getProperties().set("filmEqualSecondCell", true);
-        phase->setBounds(frame.getX() + 119, phaseTop, 125, 26);
+        phase->setBounds(frame.getX() + 119, phaseRow.getY(), 125,
+                         klangtheme::film::layout::buttonHeight);
     }
 
     if (auto* steal = dynamic_cast<MacroSixToggle*>(
@@ -8399,14 +8558,15 @@ void MacroSixEditor::layoutFilmVoices()
     {
         steal->setVisible(true);
         steal->getProperties().set("filmEqualSecondCell", true);
-        steal->setBounds(frame.getX() + 107, stealTop, 137, 26);
+        steal->setBounds(frame.getX() + 107, stealRow.getY(), 137,
+                         klangtheme::film::layout::buttonHeight);
     }
 
-    filmVoicePhaseLabel.setBounds(x, phaseTop, 112, 26);
-    filmStealModeLabel.setBounds(x, stealTop, 98, 26);
-    filmGlideLabel.setBounds(x, glideTop, 52, 26);
-    filmGlideTimeLabel.setBounds(x, glideTimeLabelTop, w, 18);
-    filmHoldLabel.setBounds(x, holdTop, 80, 26);
+    filmVoicePhaseLabel.setBounds(x, phaseRow.getY(), 112, klangtheme::film::layout::buttonHeight);
+    filmStealModeLabel.setBounds(x, stealRow.getY(), 98, klangtheme::film::layout::buttonHeight);
+    filmGlideLabel.setBounds(x, glideRow.getY(), 52, klangtheme::film::layout::buttonHeight);
+    filmGlideTimeLabel.setBounds(x, glideTimeLabelRow.getY(), w, 18);
+    filmHoldLabel.setBounds(x, holdRow.getY(), 80, klangtheme::film::layout::buttonHeight);
 
     // OFF | PORTAMENTO | ALWAYS: OFF/ALWAYS keep breathing room left and
     // right; PORTAMENTO takes the remaining cell width and fits its text
@@ -8436,20 +8596,22 @@ void MacroSixEditor::layoutFilmVoices()
         const int w2 = juce::roundToInt(tw2 + outerPad);
         const int w1 = juce::jmax(1, segW - w0 - w2);
 
-        filmGlideOffButton.setBounds(segX, glideTop, w0, 26);
-        filmGlideButton.setBounds(segX + w0, glideTop, w1, 26);
-        filmGlideAlwaysButton.setBounds(segX + w0 + w1, glideTop, w2, 26);
+        filmGlideOffButton.setBounds(segX, glideRow.getY(), w0,
+                                     klangtheme::film::layout::buttonHeight);
+        filmGlideButton.setBounds(segX + w0, glideRow.getY(), w1,
+                                  klangtheme::film::layout::buttonHeight);
+        filmGlideAlwaysButton.setBounds(segX + w0 + w1, glideRow.getY(), w2,
+                                        klangtheme::film::layout::buttonHeight);
     }
     syncFilmGlideButtons();
 
     if (filmGlideTimeSlider != nullptr)
-        filmGlideTimeSlider->setBounds(x, glideTimeSliderTop, w, 23);
+        filmGlideTimeSlider->setBounds(x, glideSliderRow.getY(), w, 23);
 
-    latchButton.setBounds(frame.getX() + 101, holdTop, 82, 26);
-    killButton.setBounds(frame.getX() + 188, holdTop, 56, 26);
-
-    filmVoicesDivider1.setBounds(x, divider1Y, w, 1);
-    filmVoicesDivider2.setBounds(x, divider2Y, w, 1);
+    latchButton.setBounds(frame.getX() + 101, holdRow.getY(), 82,
+                          klangtheme::film::layout::buttonHeight);
+    killButton.setBounds(frame.getX() + 188, holdRow.getY(), 56,
+                         klangtheme::film::layout::buttonHeight);
 }
 
 void MacroSixEditor::showFilmModelList()
@@ -8792,11 +8954,14 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
     // the content edge.
     const int amountW = 64;
     const int amountX = x + contentW - amountW;
-    const int sourceX = x + 16;
+    const int sourceX = x + klangtheme::film::layout::panelPadding;
     const int destX = x + 89;
-    const int headerY = y + 46;
+    const int headerY = y + klangtheme::film::layout::panelPadding
+                        + klangtheme::film::layout::sectionHeaderHeight
+                        + klangtheme::film::layout::blockGap; // 46
     const int rowOffset = 25;
-    const int rowGap = 40;
+    const int rowGap =
+        klangtheme::film::space::xxl + klangtheme::film::space::xs; // 40
 
     // The default Label border shifts text right by 5 px; move the header
     // boxes left by that amount so headers align with the column text.
@@ -8848,8 +9013,9 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
         // The source dropdown's left arrow sits beyond the slot's on/off
         // bar (extra room to the left), while its text stays on the
         // source column edge.
-        constexpr int sourceArrowShift = 16;
-        slotSwitch.setBounds(x, rowY + 6, 4, 16);
+        const int sourceArrowShift = klangtheme::film::space::md;
+        slotSwitch.setBounds(x, rowY + 6, klangtheme::film::space::xxs,
+                             klangtheme::film::space::md);
 
         src.getProperties().set("filmTextLeftInset",
                                 arrowRoom + sourceArrowShift);
@@ -8865,8 +9031,8 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
         dst.getProperties().set("filmValueNoCondense", true);
         const int srcLeft = sourceX - arrowRoom - sourceArrowShift;
         const int dstLeft = destX - arrowRoom;
-        src.setBounds(srcLeft, rowY, dstLeft - srcLeft, 28);
-        dst.setBounds(dstLeft, rowY, amountX - dstLeft, 28);
+        src.setBounds(srcLeft, rowY, dstLeft - srcLeft, klangtheme::film::layout::controlHeight);
+        dst.setBounds(dstLeft, rowY, amountX - dstLeft, klangtheme::film::layout::controlHeight);
 
         if (amt.getSliderStyle() != juce::Slider::LinearHorizontal)
         {
@@ -8875,12 +9041,13 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
         }
 
         amt.getProperties().set("polyFullTrack", true);
-        amt.setBounds(amountX, rowY, amountW, 28);
+        amt.setBounds(amountX, rowY, amountW, klangtheme::film::layout::controlHeight);
         // Value readout centred under the horizontal slider (hidden until
         // the slider is adjusted, see onDragStart/onValueChange).
         value.setFont(klangfont::filmNumeralFont(
             klangtheme::film::typography::valueScale, false));
-        value.setBounds(amountX + amountW / 2 - 24, rowY + 28, 48, 16);
+        value.setBounds(amountX + amountW / 2 - 24,
+                        rowY + klangtheme::film::layout::controlHeight, 48, klangtheme::film::space::md);
 
         updateModSlotVisuals(i);
     }
@@ -8894,7 +9061,7 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
     {
         const int addCentreY =
             headerY + rowOffset + 14 + pageSlots * rowGap;
-        modAddButton.setBounds(x, addCentreY - 16, contentW, 32);
+        modAddButton.setBounds(x, addCentreY - klangtheme::film::space::md, contentW, klangtheme::film::space::xxl);
     }
 
     // The page index only appears once a second page actually exists.
@@ -8913,9 +9080,10 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
         if (showPages)
         {
             const auto panel = modMatrixSection->getFrameBounds();
-            modMatrixTitleSwitch.setBounds(panel.getX(),
-                                           panel.getY() + 16,
-                                           panel.getWidth() - 16, 20);
+            modMatrixTitleSwitch.setBounds(
+                panel.getX(), panel.getY() + klangtheme::film::space::md,
+                panel.getWidth() - klangtheme::film::layout::panelPadding,
+                klangtheme::film::layout::sectionHeaderHeight);
             modMatrixTitleSwitch.setActiveIndex(modPage);
         }
     }
@@ -9315,9 +9483,9 @@ void MacroSixEditor::resized()
         if (section == filterSection.get()
             || section == filterEnvSection.get()
             || section == ampEnvSection.get())
-            return 50;
+            return klangtheme::film::layout::contentTopGraph;
 
-        return 44;
+        return klangtheme::film::layout::contentTopDefault;
     };
 
     auto contentSlot = [this, filmContentTopFor](polyui::UiSectionBuilder* section, int flex = 0)
@@ -9360,10 +9528,8 @@ void MacroSixEditor::resized()
     // button cell at panel x = 0, text at x = 16).
     auto filmDropdownBounds = [](juce::Rectangle<int> frame)
     {
-        return juce::Rectangle<int>(
-            frame.getX(),
-            frame.getY() + 16,
-            frame.getWidth() - 32 + 16, 20);
+        return polyui::filmHeaderRow(
+            frame, klangtheme::film::layout::panelPadding, 0);
     };
 
     polyui::ColumnPlan column1 { columnX(0), colTop, colBottom, colGap, {
@@ -9473,37 +9639,43 @@ void MacroSixEditor::resized()
         // Film: leave more air between the SEQUENCER title band and the top
         // of the step faders, make the faders longer and spread the step
         // lights + Sync/knob row into the free lower panel space.
-        const int faderTop = ampEnvRect.getY() + 40;
-        const int faderHeight = 190;
-        const int cellWidth = innerW / 5;
+        const int faderTop = ampEnvRect.getY() + klangtheme::film::space::xxl + klangtheme::film::space::xs; // 40
+        constexpr int faderHeight = 190;
+        constexpr int faderCount = 5;
+        constexpr int stepKnobWidth = 68;
+        constexpr int stepKnobHeight = 64;
+        const int cellWidth = innerW / faderCount;
 
-        for (int i = 0; i < 5; ++i)
+        for (int i = 0; i < faderCount; ++i)
             if (seqFaders[(size_t)i] != nullptr)
                 seqFaders[(size_t)i]->setBounds(innerX + i * cellWidth, faderTop,
                                                 cellWidth, faderHeight);
 
-        const int lightY = faderTop + faderHeight + 4;
+        const int lightY = faderTop + faderHeight + klangtheme::film::space::xxs;
 
         if (seqLight != nullptr)
-            seqLight->setBounds(innerX, lightY, innerW, 12);
+            seqLight->setBounds(innerX, lightY, innerW, klangtheme::film::space::sm);
 
-        const int seqSyncH = 26;
+        const int seqSyncH = klangtheme::film::layout::buttonHeight;
         const int seqKnobY = lightY + 30;
         // The rotary knob circle is centred 25 px below its component top
         // (13 px = half the 26 px Sync button height).
         seqSyncButton.setBounds(
             innerX + 5,
-            seqKnobY + 12,
+            seqKnobY + klangtheme::film::space::sm,
             44, seqSyncH);
 
         if (seqRangeKnob != nullptr)
-            seqRangeKnob->setBounds(innerX + 53, seqKnobY, 68, 64);
+            seqRangeKnob->setBounds(innerX + 53, seqKnobY,
+                                    stepKnobWidth, stepKnobHeight);
 
         if (seqRateKnob != nullptr)
-            seqRateKnob->setBounds(innerX + 127, seqKnobY, 68, 64);
+            seqRateKnob->setBounds(innerX + 127, seqKnobY,
+                                   stepKnobWidth, stepKnobHeight);
 
         if (seqDivisionKnob != nullptr)
-            seqDivisionKnob->setBounds(innerX + 127, seqKnobY, 68, 64);
+            seqDivisionKnob->setBounds(innerX + 127, seqKnobY,
+                                       stepKnobWidth, stepKnobHeight);
 
         if (seqStrip != nullptr)
             seqStrip->setBounds(innerX, faderTop, innerW, faderHeight);

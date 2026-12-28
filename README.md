@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.7.1** - [`KLANG-1.7.1-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.7.1/KLANG-1.7.1-win64.zip)
+Latest release: **KLANG 1.7.2** - [`KLANG-1.7.2-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.7.2/KLANG-1.7.2-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`), the
 manual and the Film-theme screenshot. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -66,10 +66,12 @@ overwritten.
   values carry `+`. Decimals follow the finest fine-mode resolution. ADSR
   Attack/Decay/Release show real `ms`/`s` time. See
   `docs/value-display-concept.md`.
-- **Keyboard focus layer:** Tab / Shift+Tab traverses visible controls in
-  visual order and highlights the focused control with a white outline;
-  arrows edit it, Enter/Space activates buttons, Esc or a mouse click clears
-  the highlight.
+- **Keyboard & accessibility:** Tab / Shift+Tab traverses every visible
+  control in visual order (including graphs, overlays and open lists keep
+  focus trapped); the white focus ring appears only for keyboard navigation,
+  arrows edit the focused control, Enter/Space activates it, Esc or a mouse
+  click clears the ring. Custom controls expose names, descriptions, values
+  and actions to screen readers.
 - **Polyphony & unison:** up to 24 voices with round-robin allocation and
   current/retrigger voice stealing; unison stacks up to the voice count with
   spread, detune and equal-power panning; glide/legato and voice hold/latch
@@ -130,7 +132,8 @@ overwritten.
 
 | Option | Default | Description |
 |---|---|---|
-| `KLANG_CRT_GPU` | `ON` | GPU CRT monitor post-process; OFF falls back to the CPU effect. |
+| `KLANG_CRT_GPU` | `ON` | GPU Film post-process (`MonitorEffectGL`, historical option name); OFF builds the CPU `FilmEffect` path only. |
+| `KLANG_CPU_VARIANT` | `OFF` | Build a separate `KLANG_CPU` VST3 variant with the GPU Film path off (CPU fallback test). |
 | `KLANG_RUN_CHECKS_AFTER_BUILD` | `OFF` | Windows only: when enabled, after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (39 KLANGRender checks + doc sync + nulltest + benchmark, ~2-3 min). Off by default for fast local builds; run `pwsh tools/run-checks.ps1` in CI/release or pass `-DKLANG_RUN_CHECKS_AFTER_BUILD=ON`. Needs `pwsh` 7. |
 | `KLANG_MSVC_ANALYZE` | `OFF` | Apply MSVC `/analyze` to the project's own source files (separate analysis build). See `docs/static-analysis.md`. |
 | `KLANG_SANITIZE_ADDRESS` | `OFF` | Build with AddressSanitizer (`/fsanitize=address` / `-fsanitize=address`) in a separate build directory. |
@@ -210,8 +213,8 @@ size and SHA-256. It does not build the plugins itself.
 - **Screenshots must not steal focus:** never raise a window just to capture it.
   Prefer the headless `KLANGRender` snapshots; for visible windows use Windows
   Graphics Capture, with `PrintWindow` only after checking it is not black.
-- Full agent rules: `AGENTS.md`. CRT implementation and test details:
-  `docs/ui/crt-monitor.md`.
+- Full agent rules: `AGENTS.md`. Film post-process (GPU/CPU) details:
+  `docs/ui/film-postprocess.md`.
 
 ## Presets
 
@@ -233,16 +236,19 @@ size and SHA-256. It does not build the plugins itself.
 - `docs/audio-safety.md` — audio safety stages, single-source limits, 225-case matrix, failure policy
 - `docs/state-machines.md` — voice lifecycle/steal, preset read-only/undo, migration-order states and invariants
 - `docs/static-analysis.md` — optional clang-tidy, MSVC /analyze and ASan/UBSan builds (`tools/run-static-analysis.ps1`)
-- `docs/design-system.md` - current Dark/Mid-Dark/Cream design rules, layout, controls and legacy theme notes
+- `docs/film-design-system.md` - binding Film design rules (layout, spacing, typography, controls, overlays)
+- `docs/film-theme.md` - Film theme overview: defaults, renderer status, build and verification
+- `docs/klang-design-language.md` - shared design language, terminology and architecture decisions
+- `docs/archive/design-system-legacy.md` - archived legacy V05/Dark/Mid-Dark/Cream design rules (SCHLAG reference)
 - `docs/preset-browser.md` — preset browser internals and tag extension
 - `docs/filter-oversampling-ab.md` — filter oversampling A/B measurements
 - `docs/performance-optimization.md` — performance notes and measurements
 - `docs/r4-klangneutral-plan.md` — historical plan/results for sound-neutral R4 optimization
 - `docs/ports.md` — macOS/Linux port notes (x86_64/SSE2 requirement)
-- `docs/ui/crt-monitor.md` — CRT monitor effect (GPU postprocess, CPU fallback)
+- `docs/ui/film-postprocess.md` — Film post-process (GPU `MonitorEffectGL`, CPU `FilmEffect`, CPU fallback)
 - `docs/Clap+Mod-Matrix-Desitinations.md` — English reference for all modulation-matrix destinations
 - `docs/KLANG-Manual.md` — combined manual: all Braids/Plaits oscillator modes, CLAP polyphonic parameters, filter classes, master FX chain and modulation-matrix destinations
-- `docs/archive/` — historical, unmaintained snapshots (legacy development notes, old status/merge/spacing records)
+- `docs/archive/` — historical, unmaintained snapshots (legacy design system, video theme, CRT notes, old status/merge/spacing records)
 - Release builds stage both `KLANG-Manual.md` and `Clap+Mod-Matrix-Desitinations.md` next to the VST3 artefact and in the shared `VST3` folder.
 
 ## Credits

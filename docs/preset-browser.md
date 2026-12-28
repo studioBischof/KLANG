@@ -10,9 +10,10 @@ verwendet: Preset, Filter-Typ, OSC-Modell, Choice-Dropdowns (inkl. Env Mode
 u. ä.), IR-Auswahl sowie Mod-Matrix-Quelle/-Ziel. Native `juce::PopupMenu`-
 Menüs gibt es nur noch als Kontextmenüs (z. B. Rename/Delete).
 
-Die verbindlichen Geometrie- und Interaktionsregeln stehen zentral in
-`docs/design-system.md`, Abschnitt 14. Dieses Dokument beschreibt die
-Umsetzung im Preset-Browser.
+Die verbindlichen Geometrie- und Interaktionsregeln stehen zentral im
+`docs/film-design-system.md` (§9, Dropdowns/Listen); die frueheren
+V05-Regeln liegen archiviert in `docs/archive/design-system-legacy.md`.
+Dieses Dokument beschreibt die Umsetzung im Preset-Browser.
 
 ## Aufbau
 
@@ -184,4 +185,4 @@ und das optionale Video folgen automatisch.
 Neue Einträge oder Metadaten gehören in `buildPresetTree()` /
 `buildFilterTree()` und `BrowserEntry`; die Zeichnung erfolgt zentral in
 `BrowserPopup::paintColumn()`. Neue Dropdown-Menüs verwenden `BrowserPopup`
-mit denselben Regeln aus `docs/design-system.md`, Abschnitt 14.
+mit denselben Regeln aus `docs/film-design-system.md` (§9).

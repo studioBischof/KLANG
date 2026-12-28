@@ -2,6 +2,7 @@
 
 #include "PolyWidgets.h"
 #include "UiLayout.h"
+#include "FilmLayout.h"
 
 #include "../DesignTokens.h"
 #include "../UiFont.h"
@@ -278,6 +279,18 @@ public:
             const int frameTop = frameBounds.getY();
             const int buttonH = klangtheme::ui::layout::buttonHeight;
 
+            // Prototype rhythm: 20 px header at 16, curve strip 32 px at 60,
+            // mode boxes (26) at 117, four 42 px knobs in an 88 px row at 154.
+            const int headerTop = frameTop + klangtheme::ui::space::md;
+            const int curveTop =
+                headerTop + klangtheme::ui::layout::sectionHeaderHeight + klangtheme::ui::space::xl; // 60
+            const int curveHeight = klangtheme::ui::space::xxl;                  // 32
+            const int modeTop = curveTop + curveHeight + klangtheme::ui::space::xl + 1; // 117
+            const int knobTop = modeTop + buttonH + klangtheme::ui::space::sm - 1; // 154
+            const int knobRowHeight = 88;
+            const int shapeW = 160;
+            const int shapeRightOverhang = klangtheme::ui::space::sm; // 12
+
             for (size_t i = 0; i < spec.children.size(); ++i)
             {
                 const auto& node = spec.children[i];
@@ -289,15 +302,17 @@ public:
                 juce::Rectangle<int> bounds;
 
                 if (shapeChoice)
-                    bounds = { x + width - 148, frameTop + 16, 160, 20 };
+                    bounds = { x + width - shapeW + shapeRightOverhang,
+                               headerTop, shapeW,
+                               klangtheme::ui::layout::sectionHeaderHeight };
                 else if (node.type == "curveSwitch")
-                    bounds = { x, frameTop + 60, width, 32 };
+                    bounds = { x, curveTop, width, curveHeight };
                 else if (node.type == "componentRow")
-                    bounds = { x, frameTop + 117, width, buttonH };
+                    bounds = { x, modeTop, width, buttonH };
                 else if (node.type == "knobRow")
-                    bounds = { x, frameTop + 154, width, 88 };
+                    bounds = { x, knobTop, width, knobRowHeight };
                 else
-                    bounds = { x, frameTop + 16, width, 0 };
+                    bounds = { x, headerTop, width, 0 };
 
                 if (i < nodeBounds.size())
                     nodeBounds[i] = bounds;
@@ -309,39 +324,16 @@ public:
 
                 if (node.type == "componentRow" && ! comps.empty())
                 {
-                    const int count = (int) comps.size();
-                    constexpr int gap = 8;
-                    const float itemWidth =
-                        ((float) bounds.getWidth()
-                         - (float) (gap * (count - 1)))
-                        / (float) count;
-
-                    for (int c = 0; c < count; ++c)
-                    {
-                        const int left = juce::roundToInt(
-                            (float) bounds.getX()
-                            + (float) c * (itemWidth + (float) gap));
-                        const int right =
-                            c == count - 1
-                                ? bounds.getRight()
-                                : juce::roundToInt(
-                                      (float) bounds.getX()
-                                      + (float) (c + 1) * itemWidth
-                                      + (float) (c * gap));
-                        comps[(size_t) c]->setBounds(left, bounds.getY(),
-                                                     right - left,
-                                                     bounds.getHeight());
-                    }
+                    std::vector<juce::Component*> cells(comps.begin(),
+                                                        comps.end());
+                    filmPlaceSegmented(bounds, cells.data(), (int) cells.size(),
+                                       klangtheme::ui::space::xs);
                 }
                 else if (node.type == "knobRow" && ! comps.empty())
                 {
-                    const int count = (int) comps.size();
-                    const int itemWidth = bounds.getWidth() / count;
-
-                    for (int c = 0; c < count; ++c)
-                    {
-                        if (auto* knob = dynamic_cast<MacroSixKnob*>(
-                                comps[(size_t) c]))
+                    for (auto* component : comps)
+                        if (auto* knob =
+                                dynamic_cast<MacroSixKnob*>(component))
                         {
                             knob->setRotaryAlign(
                                 MacroSixKnob::RotaryAlign::Centre);
@@ -349,14 +341,9 @@ public:
                                 juce::Justification::centred);
                         }
 
-                        const int left = bounds.getX() + c * itemWidth;
-                        const int right = c == count - 1
-                                              ? bounds.getRight()
-                                              : left + itemWidth;
-                        comps[(size_t) c]->setBounds(left, bounds.getY(),
-                                                     right - left,
-                                                     bounds.getHeight());
-                    }
+                    std::vector<juce::Component*> knobs(comps.begin(),
+                                                        comps.end());
+                    filmPlaceKnobs(bounds, knobs.data(), (int) knobs.size());
                 }
                 else
                 {
@@ -378,8 +365,9 @@ public:
             if (klangtheme::filmBase && spec.id == "filter"
                 && node.type == "choice" && node.parameter == "filterType")
             {
-                const juce::Rectangle<int> header(
-                    x - 16, frameBounds.getY() + 16, width + 16, 20);
+                const juce::Rectangle<int> header =
+                    filmHeaderRow(frameBounds,
+                                  klangtheme::ui::layout::panelPadding, 0);
 
                 if (i < nodeBounds.size())
                     nodeBounds[i] = header;
@@ -436,7 +424,7 @@ public:
                     findKnob(i, "spread") };
 
                 constexpr int mergedHeight = 80;
-                const int itemWidth = width / 4;
+                constexpr int panSpreadExtraWidth = 14;
 
                 if (i < nodeBounds.size())
                     nodeBounds[i] = { x, y, width, mergedHeight };
@@ -454,17 +442,15 @@ public:
 
                     if (k == 3)
                         knob->setTitleText("PAN\nSPREAD");
-
-                    // PAN SPREAD's two-line caption is wider than its column
-                    // on the narrower VST panels; widen that cell (centred on
-                    // the knob) into the section padding so "SPREAD" fits.
-                    const int compWidth =
-                        k == 3 ? itemWidth + 14 : itemWidth;
-                    const int centreX =
-                        x + k * itemWidth + itemWidth / 2;
-                    knob->setBounds(centreX - compWidth / 2, y, compWidth,
-                                    mergedHeight);
                 }
+
+                // PAN SPREAD's two-line caption is wider than its column
+                // on the narrower VST panels; widen that cell (centred on
+                // the knob) into the section padding so "SPREAD" fits.
+                juce::Component* knobComponents[4] = { ordered[0], ordered[1],
+                                                       ordered[2], ordered[3] };
+                filmPlaceKnobs({ x, y, width, mergedHeight }, knobComponents,
+                               4, panSpreadExtraWidth);
 
                 y += mergedHeight;
                 consumedFilmVoicesRow = true;
@@ -473,7 +459,7 @@ public:
 
             int gapBefore = node.spaceBefore;
 
-            // Film graph sections (FILTER + envelopes): prototype rhythm —
+            // Film graph sections (FILTER + envelopes): prototype rhythm -
             // graph 140 px, 10 px to the knob row (72 px), 14 px to the
             // choice/subtype row below.
             const bool filmGraphSection =
@@ -484,9 +470,10 @@ public:
             if (filmGraphSection)
             {
                 if (node.type == "knobRow")
-                    gapBefore = 10;
+                    gapBefore = klangtheme::ui::layout::blockGap;
                 else if (node.type == "choice" || node.type == "component")
-                    gapBefore = 34; // single-row label/value sits on bottom padding
+                    gapBefore = klangtheme::ui::layout::buttonHeight
+                                + klangtheme::ui::space::xs; // 34
             }
 
             // V05 Dark theme: the envelope fader row gains a little height and
@@ -528,12 +515,13 @@ public:
             if (filmGraphSection)
             {
                 if (node.type == "custom")
-                    nodeHeight = 140;
+                    nodeHeight = klangtheme::ui::layout::graphHeight;
                 else if (node.type == "knobRow")
                     nodeHeight = 72;
                 else if (node.type == "choice"
                          || node.type == "component")
-                    nodeHeight = 28; // Film: label left, dropdown right, one row
+                    nodeHeight =
+                        klangtheme::ui::layout::controlHeight; // Film: label left, value right
             }
 
             // Film: toggle/segmented rows use the standard 26 px button

@@ -12,3 +12,7 @@ weiteren im README-Abschnitt "Documentation" verlinkten Dateien.
 | `spacing-acceptance-2026-12-13.md` | Spacing-Abnahme T4-T12 (Anker: `tools/spacing-expect.json`) |
 | `next-session-2026-12-18.md` | Session-Handoff 18.12.2026 (Braidforge/Modellkatalog) |
 | `param-text-dump.md` | entfernter `--param-text`-Helfer (1.0.4) |
+| `font-option.md` | fruehere `KLANG_CUSTOM_FONT`-Option (entfernt 1.7.x) |
+| `video-theme.md` | experimentelles Video-Theme (entfernt in Phase B) |
+| `crt-monitor-legacy.md` | frueherer CRT-Monitor-Effekt mit eigenen Reglern (abgeloest durch Film-Postprocess) |
+| `design-system-legacy.md` | altes V05-/Dark-/Mid-Dark-/Cream-Designsystem (Legacy-Referenz fuer `shared/legacy`/SCHLAG) |

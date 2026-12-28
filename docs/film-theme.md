@@ -12,6 +12,11 @@ Abstands-, Typografie-, Knob-, Slider-, Dropdown- und Overlay-Regeln).
 Status/Build/Verifikation stehen unten; bei Widersprüchen zu den
 Designwerten gilt das Designsystem-Dokument.
 
+Hinweis (Abgleich 28.12.2026): Dieses Dokument ist die Theme-/Runtime-
+Uebersicht (Defaults, Renderer, Build, Verifikation). Verbindlich fuer alle
+Pixel-, Layout- und Interaktionsregeln ist `docs/film-design-system.md`;
+ueberholte Zwischenstaende sind unten als historisch markiert.
+
 ## Status
 
 - **Film** ist das einzige Theme in KLANG. Es gibt keinen Theme-Umschalter,
@@ -41,11 +46,13 @@ Designwerten gilt das Designsystem-Dokument.
   `"filmCpuFallback": true` in `Documents/KLANG/ui/gui-state.json` erzwingen
   (Rescan oder Plugin neu öffnen); `false` stellt die automatische GPU-Wahl
   wieder her. Headless-Snapshots zeigen weiterhin die volle Referenz mit Glow.
-- Das Film-Theme nutzt die **1388 × 748-Leinwand** (Prototyp-Breite/-Layout; Panel-Ende 724 + 24 px Unterrand wie die Seitenränder statt der 68-px-Test-Bar-Zone; feste Proportion 1388:748 beim Skalieren) (Fenster wird beim
-  Theme-Wechsel auf diese Größe gesetzt); Dark/Mid-Dark/Cream bleiben beim
-  1220 × 696-Raster. Alle Sektionen (OSC, Filter, Envelopes, LFO, Scope,
-  Mod Matrix, Voices, Amp, Master FX, Settings, Browser, Tooltips, Tutorials)
-  sind weiterhin vorhanden.
+- Das Film-Theme nutzt die **1388 × 748-Leinwand** (Prototyp-Layout 1:1:
+  Panel-Ende 724 + 24 px Unterrand wie die Seitenraender; feste Proportion
+  1388:748 beim Skalieren; gedockte Fenster behalten die Hoehe und skalieren
+  die Designgroesse). Da KLANG Film-only ist, gibt es keinen Rueckwechsel auf
+  das 1220 × 696-V05-Raster. Alle Sektionen (OSC, Filter, Envelopes, LFO,
+  Scope, Mod Matrix, Voices, Amp, Master FX, Settings, Browser, Tooltips,
+  Tutorials) sind vorhanden.
 
 ## Eingebaute Defaults (vorerst fest)
 
@@ -57,9 +64,15 @@ Designwerten gilt das Designsystem-Dokument.
 | White Level | `1.00x` (0.20–1.50x) |
 | Intro-Fade | 500 ms Ease-out-cubic aus `#141517` (CPU-`FilmEffect` + GL-Shader) |
 
-## Design-Abgleich mit dem Prototyp (Runde 1, 26.12.2026)
+## Design-Abgleich mit dem Prototyp (Runde 1, 26.12.2026) - historisch
 
-Bereits angeglichen (nur Film-Theme, Dark/Mid-Dark/Cream bleiben unverändert):
+> **Historische Abgleichsnotiz.** Die damaligen Zwischenstaende sind
+> ueberholt; massgeblich sind `docs/film-design-system.md` und der Film-only-
+> Stand seit 1.7.0. Einzelne Zahlen unten wurden nachgezogen, wo sie
+> irrefuehrend waeren.
+
+Erster Abgleich (Film-Theme; V05/Dark/Mid-Dark/Cream bleiben als Legacy in
+`shared/legacy` fuer SCHLAG erhalten):
 
 - **Titelleiste:** native Prototyp-Geometrie auf der 1388er-Leinwand: Höhe
   64 px, Panels bei y = 76, Hairline bei y = 64 über die Inhaltsbreite
@@ -87,157 +100,60 @@ Bereits angeglichen (nur Film-Theme, Dark/Mid-Dark/Cream bleiben unverändert):
   Titel-Dropdown-Logik wie im Prototyp: OSC-Familie links / Modell rechts
   (gleicher 16-px-Titelstil, Unterstrich exakt in Textbreite, Hover-Dreiecke
   8 px neben dem Text, Klick auf den Text öffnet die Liste), FILTER-Typ als
-  Titel-Dropdown (3 Einträge: Klick zykliert), FILTER/AUX ENVELOPE und
+  Titel-Dropdown (3 Einträge: Klick öffnet die Liste), FILTER/AUX ENVELOPE und
   AMP ENVELOPE/SEQUENCER als einzelnes Titel-Dropdown (2 Einträge: Klick
   toggelt, Pfeile bei Hover). VOICES als eine 4er-Knob-Reihe
   (VOICES/UNISON mit Center-Readout 16 px bzw. 12,5 px ab 3 Zeichen, DETUNE,
   PAN SPREAD zweizeilig).
-- **Controls/Listen:** gerahmte Segmente/Buttons 1,6-px-Rahmen (42 %, 0,8 px
+- **Controls/Listen:** gerahmte Segmente/Buttons 1,0-px-Rahmen (42 %, 0,5 px
   eingerückt), aktive Füllung 20 % Weiß, Hover 8 %; offene Dropdown-Listen
   `#242122` ohne Rahmen, 3-px-Marker, Hover 14 %; Modell-/Wert-Dropdowns als
   unterstrichene Textfelder; Film-Werte in Chakra Petch 15,5 px (soweit die
   vorhandenen V05-Zeilenhöhen es zulassen); Slide-Werte/Bezeichner folgen der
   14-px-Mindestgröße, wo der Rahmen Platz bietet.
 - **Intro:** 500 ms Ease-out-cubic aus `#141517` in `FilmEffect` (CPU) und
-  `MonitorEffectGL` (GPU), ausgelöst beim ersten Anzeigen und beim Wechsel ins
-  Film-Theme; Snapshots bleiben unverändert (Fortschritt 1,0).
+  `MonitorEffectGL` (GPU), ausgelöst beim ersten Anzeigen (einmal pro Plug-in-Instanz); Snapshots bleiben unverändert (Fortschritt 1,0).
 
-## Verbindliche Film-Designregeln (Prototyp-Vorlage + VST-Abgleich)
+## Aktueller Designstand (Kurzfassung)
 
-Quelle ist der Prototyp (`docs/feel-prototype-design-system.md` im
-feel-prototype-Worktree, Canvas 1388×792) – das Film-Theme rendert auf
-**derselben Leinwand 1388×792** (kein Skalieren der Werte; das Editorfenster
-wird beim Wechsel ins Film-Theme auf 1388×748 gesetzt, beim Zurückschalten
-auf 1220×696, jeweils nur aus der exakten Design-Größe). Diese Regeln gelten
-ab sofort für jede weitere Sektion; Abweichungen nur bewusst und hier
-dokumentiert.
+Verbindlich sind die Regeln in `docs/film-design-system.md`; diese
+Kurzfassung verweist nur auf die wichtigsten Tokens/Dateien:
 
-### Raster
+- **Leinwand:** 1388 × 748, feste Proportion; Aussenmargin 24, 5 Spalten
+  × 260 px, Gap 10, Panel-Top 76, Panel-Bottom 724.
+- **Sektionen:** Panel-Padding 16, Header 20 px bei y = Panel-Top + 16,
+  Content ab +44 (Graphen ab +50), Graph 140, BlockGap 10, RowGap 8; Tokens
+  in `film::space` / `film::layout` (`shared/film/KlangThemeFamily.h`),
+  Builder-Helfer in `shared/core/ui/FilmLayout.h`.
+- **Typografie:** IBM Plex Sans + Chakra Petch; Titel 16 SemiBold, Labels
+  14 Medium/Regular, Werte 15,5 Chakra, Center-Readouts 16/12,5 px.
+- **Regler/Slider:** 42 px Standard, 48 px LFO/AMP-Volume, 36 px AMP klein;
+  Slider-Spur 3 px, Thumb 4 × 16, um den Thumb-Radius eingerueckt.
+- **Buttons/Segmente:** 1,0-px-Rahmen (42 %, 0,5 px Inset), Haehe 26 px
+  (Titelleiste 28, SCOPE 22); aktiv 20 % Fuellung, Hover 8 %, Press 16 %;
+  Titelleiste rahmenlos.
+- **Dropdowns:** = 2 Eintraege klicken direkt, ab 3 Eintraegen oeffnet die
+  Liste; Hover-Dreiecke 8 px links/rechts mit 16-px-Trefferzonen; offene
+  Listen `#242122` ohne Rahmen mit Glow/Halo.
+- **Overlays:** Sheets zentriert, Scrim ~70 %, Ecken 0; Tokens
+  `overlayPadding` 24, `overlayPaddingWide` 32, `overlayContentInset` 28;
+  MASTER FX 920 × 682 (Karten 864 px), GUI OPTIONS 660 virt. px.
+- **Zustaende:** Disabled-Text 42-50 %, Icons 32 %, Fokusrahmen 82 %,
+  Hit-Ziel 32 px (`filmHitBounds`), Tooltip-Policy in
+  `docs/film-design-system.md` (Dropdowns).
+- **Postprocess:** GPU `MonitorEffectGL` (Zwei-Pass-Bloom, Grain, Intro,
+  Dropdown-Halo) mit CPU-Fallback; Details in
+  `docs/ui/film-postprocess.md`.
 
-- Außenmargin 24, Spalten 5 × 260, Gap 10, Panel-Top y = 76, Panel-Bottom
-  y = 724 (darunter die freie Test-Bar-Zone der Vorlage, im Plugin leer).
-- **Panel-Padding 16 px auf allen Seiten**: Inhalt, Titel und Labels
-  beginnen 16 px vom Panelrand; die unterste Control-Zeile endet 16 px
-  über dem Panelboden. Sektionshöhe an den echten Frame-Bounds verankern
-  (nicht an JSON-Nodehöhen – der OSC-Body ist z. B. 404 px hoch, die
-  Sektion im Film 448 px).
-- Headerzeile 20 px hoch bei y = PanelTop + 16; Trennlinien/Hairlines in
-  der Panelmitte zwischen Blöcken (1 px, 20 % Weiß).
-- Sektionshöhen wie Prototyp: OSC/VOICES 448, FILTER/Envelopes 350,
-  FILTER MODS/LFO/MOD MATRIX 288, SCOPE/AMP 190 (Spalte füllt 76..724).
-
-### Typografie
-
-- Eingebettet: IBM Plex Sans (Regular/Medium/SemiBold) + Chakra Petch
-  SemiBold. **Alle** Labels, Titel, Captions und Buttons in Großbuchstaben.
-- Sektionstitel und Titel-Dropdowns: **16 px SemiBold, Tracking 0,08**,
-  immer gleich (kein horizontales Stauchen). Statische Titel ohne
-  Unterstrich; Dropdowns mit 1,6-px-Unterstrich exakt in Textbreite bei
-  `bottom - 3`.
-- Labels/Captions: **14 px Medium** (Knob-Captions Tracking 0,02, Makro-/
-  Noise-Zeilen Tracking 0,10). Werte beim Regeln: **15,5 px Chakra Petch**,
-  ersetzt die Caption auf derselben Grundlinie (Noise-Zeilen: mittig über
-  dem Slider). Center-Readouts: 16 px Chakra, ab 3 Zeichen 12,5 px.
-- Beschreibungstexte/Dropdown-Werte: 14 px Regular. Kleinste Schrift
-  14 px – in der Titelleiste gelten die nativen Prototyp-Werte (Wortmarke
-  22 px, Preset 20 px, Untertitel/Controls 14 px, FX: 16 px).
-- JUCE-`Label` zeichnet Glyphen ~5 px rechts der Bounds: Film-Zeilenlabels
-  (Makros, Noise, TUNING, AUX) werden mit `x - 5` gesetzt, damit die Glyphen
-  bündig mit der Content-Kante (Content + 1 px Bearing) stehen wie die
-  Titel-Dropdowns. Ausnahme: Labels mit explizitem Border 0 (OSC-Beschreibung)
-  nicht verschieben.
-
-### Drehregler
-
-- NeuerLook-Geometrie: 270°-Sweep, unten abgeschnitten: der Rim endet
-  exakt bei `cy + 0,707·R` (Sweep-Enden 135°/405°) – bei Min/Max ist nichts
-  vom Kreis unterhalb dieser Linie sichtbar. Dünner Rim 1,5 px (62 % Ink),
-  Wertbogen 3,2 px, Marker 2,4 px (rund).
-  Größen: 42 px Standard, 48 px LFO/AMP-Volume, 36 px AMP klein;
-  ER-Mix in der Titelleiste Ø 18 px mit skalierten Strichen (1,3/2,6/2,0).
-- Caption immer unter dem Regler, zentriert. Center-Readout nur wo der
-  Prototyp ihn vorsieht (COARSE, FINE, VOICES, UNISON) – BEND zeigt den
-  Wert im Film-Theme ebenfalls mittig (bewusste Abweichung), TRIM nicht.
-
-### Slider
-
-- **Spur um den Thumb-Radius eingerückt** (9 px wie Prototyp/JUCE-Layout) –
-  im Film-Theme **kein** FullWidthTrack. Dadurch ist der Thumb (4 × 16 px)
-  auch an den Enden voll sichtbar. Track 3 px (30 % Schwarz), Füllung = Ink.
-
-### Dropdowns & Titelzeilen-Logik
-
-- Titel-Dropdown (links) und hervorgehobener Titelwert (rechts, z. B.
-  OSC-Modell) in gleicher 16-px-SemiBold-Geometrie, Unterstrich 1,6 px in
-  exakter Textbreite.
-- **≤ 3 Einträge: Klick auf den Text zykliert/toggelt** (keine Liste);
-  **ab 4 Einträgen öffnet sich die Liste**. Hover-Dreiecke (16-px-Zellen,
-  Glyphe ~6 × 8 px) erscheinen 8 px links/rechts vom Text und schalten
-  direkt, ohne den Text zu verschieben.
-- Normale Wert-Dropdowns in Sektionen: 14 px Regular, 1-px-Unterstrich bei
-  `centreY + 8,5`, exakte Textbreite, kein Chevron/Kasten.
-
-### Panels, Displays, Buttons
-
-- Hero = OSC/FILTER/Envelopes/VOICES in `#AC2F25`, Side = Rest in `#74777C`;
-  Wells `#95251D`/`#5E6166`. Keine Rahmen um Sektionen, keine Rundung,
-  keine Schatten.
-- Displays (Filter/Envelope) mit 1-px-Rahmen 28 % Ink; **SCOPE ohne Linie**
-  (nur Well-Kante + horizontale Mittellinie).
-- Gerahmte Segmente/Chips: im Film-Theme **ein einheitlicher 1-px-Rahmen**
-  (42 % Ink) um die ganze Gruppe, Trennlinien zwischen den Zellen ebenfalls
-  1 px in derselben Farbe (keine Doppel-Linien durch Einzelrahmen),
-  aktiv 20 % Weiß-Füllung, Hover 8 %, Press 16 %. Titelleisten-Controls
-  rahmenlos (nur Füll-Highlights), Stage-Buttons aktiv `#5C5F64`.
-- Scope-Segment `PRE|POST|LFO` 116 × 20 wie alle Segmente (Ausnahmehöhe
-  wie Prototyp 22 px skaliert).
-
-### Implementierungsregeln (Theme-Umschaltung!)
-
-- Jede Film-Anpassung an einem geteilten Widget muss sich beim
-  Zurückschalten exakt restaurieren (Sichtbarkeit, Text, Font, Bounds):
-  `--check-film-theme` muss pixelgleich bleiben (Mid-Dark und Film).
-- Film-Fonts kommen aus den Backup-Mechanismen von `applyFilmFonts`
-  (Labels mit Höhe 0 werden wie 14-px-Labels behandelt); direkte
-  `setFont`-Aufrufe im Film-Layout sind nur sicher, wenn das Backup
-  vorher den Originalfont gesichert hat.
-- Snapshots pinnen den Intro-Fortschritt auf 1,0 (`setThemeForSnapshot`),
-  damit sie zeitunabhängig sind.
-
-Bewusst noch offen für den sektionsweisen Durchgang:
-
-- **Raster/Gesamtlayout:** Film nutzt die 1388 × 792-Leinwand mit den
-  Prototyp-Maßen (Margin 24, Spalten 260, Gap 10, Panel-Top 76, Bottom 724).
-  Offen bleiben die inneren Layouts der Spalten 2–5 (FILTER, Envelopes,
-  FILTER MODS, LFO, MOD MATRIX, VOICES-Innenlayout, AMP) – sie laufen noch
-  mit ihren V05-JSON-Höhen in den breiteren Spalten.
-- **Innere Sektionslayouts (Spalte 1 fertig):** OSC wie Prototyp – Panel-Padding
-  16 px auf allen Seiten, Beschreibung ohne Herkunftssuffix
-  („- MI“ nur noch in der Modellliste), Makrozeilen nur mit Beschreibungslabel
-  in Großbuchstaben (NOTCH WIDTH statt TIMBRE/Notch width), NOISE LEVEL und
-  NOISE FILTER als zwei halbbreite Slider, Hairline-Trenner, TUNING mit vier
-  Knobs (COARSE/FINE/BEND mit Center-Wert, TRIM als vierter Rotary-Knob statt
-  Trim-Slider im Noise-Bereich). Slider-Spuren sind um den Thumb-Radius
-  eingerückt, Labels bündig mit der Content-Kante (`x - 5` gegen den
-  JUCE-Label-Inset). Sektionenhöhe OSC 448 / SCOPE 190. SCOPE: Titel links,
-  `PRE|POST|LFO`-Segment rechts (132 × 22), Display-Well randbündig in voller
-  Inhaltsbreite darunter, ohne Rahmenlinie.
-- **Reglergrößen:** Standard 42 px, LFO/AMP-Volume 48 px, AMP klein 36 px (aktuell
-  erbt der Film-Look die V05-Größen aus den Sektions-JSONs).
-- **Typografie in Sektionen:** Labels/Captions 14 px Medium, Werte 15,5 px Chakra,
-  Center-Readouts 16 / 12,5 px; dafür müssen die Zeilenhöhen mitwachsen.
-- **Overlays:** Master FX (1084 × 682, rotes Kopfband, graue Sektionen) und
-  GUI OPTIONS (760 × 600, komplett `sidePanel`) sind noch das V05-Overlay mit
-  Film-Farben; Layout/Inhalte folgen im Overlay-Durchgang.
-- **Dropdown-Halo:** Der Postprocess-Halo um offene Listen bleibt zusätzlich
-  aktiv; die offenen Listen sind randlos und zeichnen seit 27.12.2026
-  zusätzlich einen dezenten warm-weißen Glow direkt um jede Box
-  (`film::dropdown::glow`).
+Die frueheren Abschnitte "Raster/Typografie/Dropdowns/Panels" und die Liste
+"Bewusst noch offen" waren Zwischenstaende des sektionsweisen Durchgangs und
+sind abgeschlossen; offene Punkte fuehren `NEXT-SESSION.md` und
+`docs/roadmap.md`.
 
 ## Build
 
 ```powershell
-cmake -S . -B build -DKLANG_FILM_THEME=ON -DKLANG_FILM_TEST=ON
+cmake -S . -B build -G "Visual Studio 18 2026" -A x64
 cmake --build build --config Release --target KLANG_VST3
 ```
 
@@ -273,7 +189,7 @@ Entwicklung und Release wird `KLANG_VST3` bzw. `KLANG_CLAP` gebaut.
 | Film-Settings-Overlay (GUI OPTIONS) | `shared/film/GuiSettingsOverlay.h` |
 | Graphen, Scope, Graph-Icons | `src/FilterResponseGraph.h`, `src/EnvelopeGraph.h`, `shared/film/ScopeComponent.h`, `src/GraphToggleButton.h` |
 | Film-Postprocess (CPU/Snapshot) | `shared/film/FilmEffect.h` |
-| Film-Postprocess (GPU, im CRT-GL-Hook) | `shared/film/MonitorEffectGL.h` |
+| Film-Postprocess (GPU, OpenGL-Hook) | `shared/film/MonitorEffectGL.h` (Details: `docs/ui/film-postprocess.md`) |
 | Editor-Lebenszyklus, Film-only-Theme, gui-state v10 | `src/PluginEditor.cpp/.h` |
 | Build-Optionen (Film-only gesetzt), Font-Binary-Data | `CMakeLists.txt`, `shared/CMakeLists.txt` |
 
@@ -297,7 +213,11 @@ Datei. Manuelle Snapshots daher mit Backup laufen lassen.
 
 ## Offen
 
-- Optional: Fine-Tuning der Referenz-Anordnung (das aktuelle Raster bleibt
-  funktional erhalten) und der späteren Werte-Editierbarkeit.
-- Phase B/C der Designsprache: physische Trennung der Shared-Libraries und
-  weitere Token-/Builder-Konsolidierung (siehe `docs/roadmap.md`).
+- Aktuelle offene Punkte: GPU-Look einmal im Bitwig-Host gegen die
+  CPU-Referenz sichten (manueller Host-Check), optionale weitere
+  Performance-Experimente. Tab-/Fokus-Schicht inkl. Overlay-Fokusfalle und
+  A11y-Labels, GPU-Halo-Bounding-Box sowie CPU/GPU-Bloom-/Grain-Paritaet sind
+  umgesetzt und durch `--audit-interaction`/die Pipeline geprueft. Siehe
+  `NEXT-SESSION.md` / `docs/roadmap.md`.
+- Phase B/C der Designsprache sind abgeschlossen; die Legacy-Designregeln
+  liegen historisch in `docs/archive/design-system-legacy.md`.
