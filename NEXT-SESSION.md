@@ -44,8 +44,10 @@ Befehle und die offenen Punkte.
   Color-Widgets, CRT-MonitorEffect). Beide Familien kompilieren ihre
   Theme-/Widget-Pfade getrennt; SCHLAG 1.1.1 liefert gegen den lokalen Stand
   pixelgleiche Render-Snapshots, KLANG baut VST3/CLAP/CPU/Render + Checks.
-- [ ] SCHLAG-Submodul nach KLANG-Commit auf den passenden Stand heben
-  (SCHLAG 1.1.1 = `2fdfe9a`) und Build-Matrix (KLANG x SCHLAG) pruefen.
+- [x] SCHLAG-Submodul auf den Phase-C-Commit `5cb52f1` gehoben (SCHLAG
+  1.1.1 `2fdfe9a` -> Submodul-Commit `0dd4533`); Build-Matrix mit lokalem
+  KLANG-Stand geprueft (SCHLAGRender 30/30 Snapshots pixelgleich, KLANG
+  VST3/CLAP/CPU/Render/ThemePreview gebaut, run-checks 39/39).
 
 ### 2. Design-Tokens / Builder-Helfer
 - [ ] `film::space`, `film::layout`, `film::state` in `KlangTheme.h` buendeln.
