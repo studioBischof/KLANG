@@ -5,18 +5,24 @@ Befehle und die offenen Punkte.
 
 ## Ausgangslage
 
-- **Release 1.7.1 veroeffentlicht (Silent-Refresh 28.12.2026):**
+- **Release 1.7.2 veroeffentlicht (28.12.2026):**
+  https://github.com/studioBischof/KLANG/releases/tag/v1.7.2
+  (Tag `v1.7.2`, Commit `baa14aa`; `KLANG-1.7.2-win64.zip`, 10.438.211 Bytes,
+  SHA-256 `6C86E4E4B8F408664F247FAA636B7715E9328585F4EA4F7573EF00AB3CAD4299`;
+  Designsystem-Tokens/Builder, Tab-/Fokus-/A11y-Schicht inkl. Master-FX-
+  Sektionsreihenfolge, CPU/GPU-Bloom-/Grain-/Halo-Paritaet, archivierte
+  Alt-Doku, Landingpage-Box 04 Accessibility & UX).
+- **Frueherer Release 1.7.1 (Silent-Refresh 28.12.2026):**
   https://github.com/studioBischof/KLANG/releases/tag/v1.7.1
-  (Tag `v1.7.1`; aktuelles Silent-Release-Asset aus Commit/Stand `0fa8c57`,
-  `KLANG-1.7.1-win64.zip`, 10.337.607 Bytes, SHA-256
-  `3D29324E7D647B4B484FB77B1BE1AAB2CAAA0E637789CB362A4A245A86ABB176`;
-  erste Veroeffentlichung war Commit `eaf368e`).
+  (Tag `v1.7.1`; `KLANG-1.7.1-win64.zip`, 10.337.607 Bytes, SHA-256
+  `3D29324E7D647B4B484FB77B1BE1AAB2CAAA0E637789CB362A4A245A86ABB176`).
 - **Frueherer Release 1.7.0:** Tag `v1.7.0` (Silent-Release-Asset wurde
   ersetzt; `KLANG-1.7.0-win64.zip` bleibt verfuegbar).
 - **KLANG ist Film-only:** `KLANG.vst3` / `KLANG.clap` sind der Film-Build,
   gui-state v10, einheitliche numerische Werteanzeige mit Einheiten und
-  Feinmodus-Dezimalen, Tab-Fokusrahmen, Performance-Runde, Landingpage/Manual/
-  README auf Film/Screenshot aktualisiert. GPU-Bloom ist Zwei-Pass
+  Feinmodus-Dezimalen, vollstaendige Tab-/Fokus-/A11y-Schicht, Designsystem-
+  Tokens/Builder, CPU/GPU-Bloom-/Grain-/Halo-Paritaet, Performance-Runde,
+  Landingpage/Manual/README auf Film/Screenshot aktualisiert. GPU-Bloom ist Zwei-Pass
   (Bright-Pass -> halb aufgeloester Blur -> Composite, weicherer Halo);
   CPU-Fallback nutzt gecachtes Grain-Tile-Overlay ohne Glow/Halo und zeigt
   den Hinweis in GUI OPTIONS (`filmCpuFallback` in `gui-state.json`).
