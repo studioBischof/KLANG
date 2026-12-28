@@ -783,6 +783,15 @@ int runKlangRender(int argc, char** argv)
     if (argc > 1 && juce::String(argv[1]) == "--unit-tests")
         return runKlangUnitTests();
 
+    if (argc > 1 && juce::String(argv[1]) == "--update-fetch-probe")
+    {
+        const auto k = klangupdate::fetchLatestReleaseTag("studioBischof/KLANG");
+        const auto s = klangupdate::fetchLatestReleaseTag("studioBischof/SCHLAG");
+        std::cout << "KLANG latest tag: " << k.toStdString() << "\n";
+        std::cout << "SCHLAG latest tag: " << s.toStdString() << "\n";
+        return (k == "v1.7.3" && s == "v1.1.3") ? 0 : 1;
+    }
+
     if (argc > 1 && juce::String(argv[1]) == "--preset-budget-probe")
     {
         const bool wasActive = klangfont::filmFontActive();
