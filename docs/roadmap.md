@@ -60,15 +60,15 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
 - [x] Zwei Shared Libraries aufgebaut (Interface-Targets, gemeinsame Basis):
       - **Film-Theme-Library** (`klang_ui_film`) für KLANG und künftige
         Film-Projekte
-      - **Legacy-Theme-Library** (`klang_ui_legacy`) für SCHLAG (alte Themes)
+      - **Legacy-Theme-Library** (`schlag_ui`) für SCHLAG (alte Themes)
       - **Neutraler Kern** (`klang_ui`) mit Includes/JUCE-Deps, ohne
         Theme-Feature-Defaults
       Übergang bis Phase A: `KLANG_FILM_THEME=ON` (Film-Build) linkt
       `klang_ui_film`; der normale KLANG-Build mit `KLANG_FILM_THEME=OFF`
-      linkt bis zur Film-only-Umstellung noch `klang_ui_legacy`; `KLANG_FILM`
+      linkt bis zur Film-only-Umstellung noch `schlag_ui`; `KLANG_FILM`
       immer `klang_ui_film`.
 - [x] SCHLAG setzt explizit Legacy-Flags, verlangt API 2 und linkt
-      `klang_ui_legacy`; Build gegen lokalen KLANG-Stand (`SCHLAGRender`)
+      `schlag_ui`; Build gegen lokalen KLANG-Stand (`SCHLAGRender`)
       geprüft. Submodul-Pin muss nach dem KLANG-Push auf den neuen Commit
       gehoben werden.
 

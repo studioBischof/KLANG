@@ -4,7 +4,7 @@
 // Physically separate from the legacy V05 LookAndFeel: the shared runtime
 // wiring lives in core/KlangLookAndFeelBody.inc, this header implements only
 // the Film paint paths. The include path resolves "KlangLookAndFeel.h" to this
-// file for klang_ui_film and to shared/legacy for klang_ui_legacy.
+// file for klang_ui_film and to shared/legacy for schlag_ui.
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

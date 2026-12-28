@@ -667,7 +667,7 @@ Reihenfolge (GPU `MonitorEffectGL`, CPU `FilmEffect` identisch):
 - KLANG ist **Film-only**; im KLANG-Editor gibt es kein Zurueckschalten mehr.
   Gemeinsame Widgets im neutralen Kern (`shared/core`) unterscheiden die
   Familien ueber `klangtheme::filmBase`/die Family-Fassaden; SCHLAG kompiliert
-  die Legacy-Familie (`shared/legacy`, `klang_ui_legacy`) mit denselben
+  die Legacy-Familie (`shared/legacy`, `schlag_ui`) mit denselben
   Basiskomponenten.
 - Aenderungen an gemeinsamen Widgets/Layouts muessen die Legacy-Darstellung
   von SCHLAG pixelgleich halten (SCHLAG-Snapshot-/Render-Paritaet).

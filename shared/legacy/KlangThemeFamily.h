@@ -2,7 +2,7 @@
 
 // Legacy theme family (V05 Dark / Mid-Dark / Cream): palettes, palette
 // overrides, legacy helpers and theme reset. Included by
-// shared/core/KlangTheme.h via the family include path (klang_ui_legacy adds
+// shared/core/KlangTheme.h via the family include path (schlag_ui adds
 // shared/legacy). Film products never see this header.
 
 // "Paper" (Cream / Architectural) factory palette, from

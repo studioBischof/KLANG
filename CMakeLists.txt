@@ -173,8 +173,8 @@ endif()
 add_subdirectory(vendor/JUCE)
 
 # Shared V05 design system / UI kit (canonical source: this directory).
-# Products choose their theme family explicitly: klang_ui_legacy (SCHLAG /
-# old theme family) or klang_ui_film (KLANG / future Film products). The
+# Products choose their theme family explicitly: schlag_ui (SCHLAG / old theme
+# family) or klang_ui_film (KLANG / future Film products). The
 # neutral klang_ui target is the common base and carries no theme defaults.
 # KLANG links the Film family unconditionally (Film-only).
 add_subdirectory(shared)

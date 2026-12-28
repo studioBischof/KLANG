@@ -3,8 +3,7 @@
 #
 # Shared kit targets (API version 2):
 #   klang_ui         neutral core: include paths + JUCE UI dependencies
-#   klang_ui_legacy  legacy theme library (Dark / Mid-Dark / Cream, V05) for
-#                    SCHLAG and other products with the old design language
+#   schlag_ui        SCHLAG legacy theme library (Dark / Mid-Dark / Cream, V05)
 #   klang_ui_film    Film theme library for KLANG and future Film products
 #
 # Products choose one family explicitly by linking the matching target; the
@@ -61,16 +60,16 @@ set(KLANG_UI_FEATURE_DEFINITIONS
 )
 
 # ---------------------------------------------------------------------------
-# Legacy theme library: V05 Dark / Mid-Dark / Cream, no Film slot.
+# SCHLAG theme library: V05 Dark / Mid-Dark / Cream, no Film slot.
 # ---------------------------------------------------------------------------
-add_library(klang_ui_legacy INTERFACE)
-add_library(klang_ui::legacy ALIAS klang_ui_legacy)
+add_library(schlag_ui INTERFACE)
+add_library(schlag_ui::ui ALIAS schlag_ui)
 
-target_include_directories(klang_ui_legacy INTERFACE
+target_include_directories(schlag_ui INTERFACE
     "${CMAKE_CURRENT_SOURCE_DIR}/legacy"
 )
-target_link_libraries(klang_ui_legacy INTERFACE klang_ui)
-target_compile_definitions(klang_ui_legacy INTERFACE
+target_link_libraries(schlag_ui INTERFACE klang_ui)
+target_compile_definitions(schlag_ui INTERFACE
     KLANG_UI_THEME_FAMILY_LEGACY=1
     KLANG_UI_THEME_FAMILY_FILM=0
     KLANG_NEW_THEME=1

@@ -5,7 +5,7 @@ NeuerLook-Prototyp, Branch `feel-prototype`) ist seit 1.7.0 die einzige
 visuelle Identität von KLANG und der Default des normalen KLANG-Builds
 (`KLANG.vst3` / `KLANG.clap`). Der frühere Test-VST `KLANG-Film` und die
 alten Themes im KLANG-Build sind retired; SCHLAG nutzt die Legacy-Familie
-weiterhin über `klang_ui_legacy`.
+weiterhin über `schlag_ui`.
 
 **Verbindliche Designregeln: `docs/film-design-system.md`** (Spalten-,
 Abstands-, Typografie-, Knob-, Slider-, Dropdown- und Overlay-Regeln).

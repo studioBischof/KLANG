@@ -165,11 +165,11 @@ Preset-/Sound-Verhalten und Host-Kompatibilität bleiben unangetastet):
    `shared/CMakeLists.txt` hat neutrale Defaults (alle Theme-Optionen `OFF`),
    `KLANG_UI_API_VERSION` ist **2**. Das Shared-Kit bietet drei Targets:
    `klang_ui` (neutraler Kern: Includes/JUCE-Deps, keine Theme-Defaults),
-   `klang_ui_legacy` (V05/Dark/Mid-Dark/Cream, `KLANG_FILM_THEME=0`) und
+   `schlag_ui` (V05/Dark/Mid-Dark/Cream, `KLANG_FILM_THEME=0`) und
    `klang_ui_film` (Film, `KLANG_FILM_THEME=1`). SCHLAG setzt explizit
-   Legacy-Flags, verlangt API 2 und linkt `klang_ui_legacy`; KLANG linkt im
+   Legacy-Flags, verlangt API 2 und linkt `schlag_ui`; KLANG linkt im
    Film-Build `klang_ui_film`, der normale KLANG-Build bis Phase A
-   übergangsweise `klang_ui_legacy`; `KLANG_FILM` immer `klang_ui_film`.
+   übergangsweise `schlag_ui`; `KLANG_FILM` immer `klang_ui_film`.
    SCHLAG-Pin/Submodul absichern. Ohne diesen Schritt bricht SCHLAG still,
    sobald KLANG den Default umstellt.
 2. **Phase A — Film als Standard & einzige UI in KLANG:** Film im

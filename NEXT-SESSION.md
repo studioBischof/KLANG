@@ -32,7 +32,7 @@ Befehle und die offenen Punkte.
   Bench 14/14 (auch mit `-BuildDir build-clap`). Weitere Checks:
   `--unit-tests`, `--check-film-cpu`, `--verify-layout tools/spacing-expect.json`
   (Film 1388x748).
-- Shared UI API 2: `klang_ui` (neutral, `shared/core`), `klang_ui_legacy`
+- Shared UI API 2: `klang_ui` (neutral, `shared/core`), `schlag_ui`
   (`shared/legacy`, SCHLAG), `klang_ui_film` (`shared/film`, KLANG/Film).
   SCHLAG-Submodul steht auf KLANG `5cb52f1` (Phase C; SCHLAG 1.1.1
   Silent-Refresh `3659115`, Asset `SCHLAG-1.1.1-win64.zip`, 14.289.487 Bytes,

@@ -118,7 +118,7 @@ overwritten.
   folders; **Open Folder** in Settings opens the user folder `Documents/KLANG`.
 - **Theme:** Film is the only theme in KLANG. Legacy Dark/Mid-Dark/Cream/Video
   themes and theme XML/palette customization are retired for KLANG (the
-  shared UI kit keeps them for SCHLAG in `klang_ui_legacy`). GUI state is
+  shared UI kit keeps them for SCHLAG in `schlag_ui`). GUI state is
   stored in `Documents/KLANG/ui/gui-state.json` schema v10 (Value Labels,
   Animations, graph toggles); older state files and `gui-state-film.json` are
   migrated automatically, and preset files never carry theme/style keys.
@@ -143,7 +143,7 @@ All options are compile-time switches. KLANG is Film-only:
 `KLANG_FILM_THEME=ON`, `KLANG_NEW_THEME=ON` and
 `KLANG_THEME_CUSTOMIZATION=OFF` are forced in `CMakeLists.txt`; the shared UI
 kit defaults every theme option to `OFF` and products select their family
-explicitly via `klang_ui_legacy` (SCHLAG) or `klang_ui_film` (KLANG and
+explicitly via `schlag_ui` (SCHLAG) or `klang_ui_film` (KLANG and
 future Film products).
 
 ## Layout
@@ -162,7 +162,7 @@ KLANG/
     film/                 Film family (`klang_ui_film`, KLANG): Film tokens,
                           Film LookAndFeel/widgets, Settings overlay,
                           FilmEffect, MonitorEffectGL, ScopeComponent
-    legacy/               Legacy family (`klang_ui_legacy`, SCHLAG): V05
+    legacy/               Legacy family (`schlag_ui`, SCHLAG): V05
                           palettes/LookAndFeel, CRT MonitorEffect, legacy
                           widgets
   vendor/                 JUCE, Mutable eurorack DSP, sst-*

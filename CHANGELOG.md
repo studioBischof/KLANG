@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **Shared UI kit:** renamed the legacy theme target from `klang_ui_legacy` to
+  `schlag_ui` (legacy V05 family used by SCHLAG); SCHLAG links `schlag_ui`.
+
 ## 1.7.2 - 2026-12-28
 
 ### Changes
