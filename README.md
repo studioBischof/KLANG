@@ -66,7 +66,8 @@ overwritten.
   row with 128 px graphs, while FILTER MODS, LFO and MOD MATRIX form the lower
   row. GUI OPTIONS keeps only theme-neutral options (Value Labels, Animations,
   User Folder, Credits). If the GPU post-process is unavailable, the CPU
-  fallback keeps the same layout/colours and static background grain but omits
+  fallback keeps the same layout/colours and static background grain (as a
+  cached tiled overlay, without a full-canvas CPU effect) but omits
   glow/halo; GUI OPTIONS shows a **FILM RENDERER: CPU FALLBACK** notice. Set
   `"filmCpuFallback": true` in `Documents/KLANG/ui/gui-state.json` to force
   CPU mode deliberately (`false` restores automatic GPU selection).

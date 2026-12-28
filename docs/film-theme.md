@@ -30,7 +30,8 @@ Designwerten gilt das Designsystem-Dokument.
 - **GPU/CPU-Renderer:** Standard ist der GPU-Postprocess (Bloom/Glow,
   Dropdown-Halo, Grain). Ohne GPU (OpenGL nicht verfügbar, Start fehlgeschlagen
   oder ohne GPU gebaut) greift der schlanke **CPU-Fallback**: gleiche Farben,
-  Panels und Layout, statischer Hintergrund-Grain, aber **kein Glow/Halo**.
+  Panels und Layout, statischer Hintergrund-Grain als gecachtes Tile-Overlay
+  (kein Vollbild-CPU-Effekt), aber **kein Glow/Halo**.
   GUI OPTIONS zeigt dann `FILM RENDERER: CPU FALLBACK` (der Hinweis, dass das
   Design nicht 100 % abgebildet wird). CPU-Modus lässt sich per
   `"filmCpuFallback": true` in `Documents/KLANG/ui/gui-state.json` erzwingen

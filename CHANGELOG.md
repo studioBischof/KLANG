@@ -28,9 +28,10 @@
   Enter/Space activates buttons, Esc or a mouse click clears the highlight.
 - **Film CPU fallback:** when the GPU post-process is unavailable (or forced
   via `"filmCpuFallback": true` in `Documents/KLANG/ui/gui-state.json`), the
-  layout, colours and static background film grain stay intact while glow and
-  dropdown halo are omitted. GUI OPTIONS shows a CPU-fallback notice that the
-  Film design is not reproduced 100 %.
+  layout, colours and static background film grain (a cached tiled overlay,
+  no full-canvas CPU effect) stay intact while glow and dropdown halo are
+  omitted. GUI OPTIONS shows a CPU-fallback notice that the Film design is not
+  reproduced 100 %.
 - **Performance and robustness:** faster scope trigger/window and paint path,
   batched scope publishing, filter-pack prefiltering and bitmask voice
   tracking, cached Master FX parameter pointers, cached FilmEffect prefix

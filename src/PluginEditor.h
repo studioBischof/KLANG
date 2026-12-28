@@ -793,6 +793,11 @@ private:
     // Must outlive `content`: content holds a pointer to it while enabled.
     polyui::MonitorEffect monitorEffect;
     polyui::FilmEffect filmEffect;
+    // Lightweight CPU fallback grain: a cached ARGB tile composited in
+    // paintOverChildren instead of a full-frame ImageEffectFilter pass.
+    juce::Image filmCpuGrainOverlay;
+    bool filmCpuOverlayEnabled = false;
+    void ensureFilmCpuGrainOverlay();
     // Film title-fade intro (150 ms ease-out from the canvas background).
     float filmIntroProgress = 1.0f;
     // Elapsed-time accumulation with per-tick clamping: a slow first

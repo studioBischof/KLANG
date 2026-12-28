@@ -3568,16 +3568,16 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
             monitorGLEffect.reset();
 #endif
             filmGpuSwitched = false;
-            filmEffect.setGrainOpacity(grain);
-            filmEffect.setWhiteGlow(0.0f);
-            filmEffect.setDropdownHalo({}, {}, 0.0f);
-            filmEffect.setIntroProgress(filmIntroProgress);
-            filmEffect.setEnabled(true);
-            setComponentEffect(&filmEffect);
+            filmEffect.setEnabled(false);
+            filmCpuOverlayEnabled = true;
+            ensureFilmCpuGrainOverlay();
+            setComponentEffect(nullptr);
             updateSettingsRenderStatus();
             repaint();
             return;
         }
+
+        filmCpuOverlayEnabled = false;
 
 #if KLANG_CRT_GPU
         if (monitorGpu && isShowing())
@@ -3630,6 +3630,7 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
     }
 
     filmEffect.setEnabled(false);
+    filmCpuOverlayEnabled = false;
 
 #if KLANG_CRT_GPU
     if (monitorGLEffect != nullptr)
@@ -7553,33 +7554,86 @@ void MacroSixEditor::paint(juce::Graphics& g)
 #endif
 }
 
+void MacroSixEditor::ensureFilmCpuGrainOverlay()
+{
+    if (filmCpuGrainOverlay.isValid())
+        return;
+
+    const int size = klangtheme::film::grain::tileSize;
+    const float grain = klangtheme::film::grain::opacity;
+    filmCpuGrainOverlay = juce::Image(juce::Image::ARGB, size, size, true);
+    juce::Random random((juce::int64) klangtheme::film::grain::seed);
+    juce::Image::BitmapData data(filmCpuGrainOverlay,
+                                 juce::Image::BitmapData::writeOnly);
+
+    for (int y = 0; y < size; ++y)
+    {
+        for (int x = 0; x < size; ++x)
+        {
+            const float sum = random.nextFloat() + random.nextFloat()
+                              + random.nextFloat();
+            const float n = ((sum / 3.0f) - 0.5f) * 2.0f;
+            const int alpha = juce::jlimit(
+                0, 255,
+                juce::roundToInt(std::abs(n) * grain * 255.0f));
+            const juce::uint8 v = n >= 0.0f ? 255 : 0;
+            data.setPixelColour(
+                x, y,
+                juce::Colour::fromRGB(v, v, v).withAlpha((juce::uint8) alpha));
+        }
+    }
+}
+
 void MacroSixEditor::paintOverChildren(juce::Graphics& g)
 {
-    if (! tabFocusVisible)
-        return;
-
-    auto* target = tabFocusTarget.getComponent();
-
-    if (target == nullptr || ! target->isVisible() || ! target->isEnabled())
-        return;
-
-    auto r = getLocalArea(target, target->getLocalBounds());
-
-    if (target == &presetBox)
+    // CPU fallback: the film grain is a cached tiled ARGB layer instead of a
+    // full-frame ImageEffectFilter. It keeps the background texture without
+    // forcing a full-canvas readback on every scope/graph repaint.
+    if (filmCpuOverlayEnabled)
     {
-        // The preset field starts under the prev/next buttons so its text
-        // inset lands 7 px after them; trim the focus outline left edge to a
-        // clean gap after the next-preset button instead of crossing it.
-        const auto nextRight = getLocalArea(
-            &nextPresetButton, nextPresetButton.getLocalBounds()).getRight();
-        r.setLeft(juce::jmax(r.getX(), nextRight + 3));
+        ensureFilmCpuGrainOverlay();
+
+        if (filmCpuGrainOverlay.isValid())
+        {
+            g.setTiledImageFill(filmCpuGrainOverlay, 0, 0, 1.0f);
+            g.fillRect(getLocalBounds());
+        }
     }
 
-    if (r.isEmpty())
-        return;
+    if (tabFocusVisible)
+    {
+        auto* target = tabFocusTarget.getComponent();
 
-    g.setColour(juce::Colours::white.withAlpha(0.82f));
-    g.drawRect(r.expanded(2), 2);
+        if (target != nullptr && target->isVisible() && target->isEnabled())
+        {
+            auto r = getLocalArea(target, target->getLocalBounds());
+
+            if (target == &presetBox)
+            {
+                // The preset field starts under the prev/next buttons so its
+                // text inset lands 7 px after them; trim the focus outline
+                // left edge to a clean gap after the next-preset button
+                // instead of crossing it.
+                const auto nextRight = getLocalArea(
+                    &nextPresetButton, nextPresetButton.getLocalBounds())
+                                           .getRight();
+                r.setLeft(juce::jmax(r.getX(), nextRight + 3));
+            }
+
+            if (! r.isEmpty())
+            {
+                g.setColour(juce::Colours::white.withAlpha(0.82f));
+                g.drawRect(r.expanded(2), 2);
+            }
+        }
+    }
+
+    if (filmCpuOverlayEnabled && filmIntroProgress < 0.999f)
+    {
+        g.setColour(klangtheme::film::colour::bg.withAlpha(
+            juce::jlimit(0.0f, 1.0f, 1.0f - filmIntroProgress)));
+        g.fillRect(getLocalBounds());
+    }
 }
 
 juce::Component* MacroSixEditor::tabFocusRoot() const
@@ -8275,8 +8329,10 @@ void MacroSixEditor::updateFilmIntro()
 
     // With the GL surface switched on each presented frame reads the atomic
     // progress; an editor repaint would only force redundant full FBO
-    // redraws. The CPU path still needs it.
-    if (filmEffect.isEnabled() && ! filmGpuSwitched && isShowing())
+    // redraws. The CPU paths (full FilmEffect or tiled grain overlay) still
+    // need it for the intro fade.
+    if ((filmEffect.isEnabled() || filmCpuOverlayEnabled)
+        && ! filmGpuSwitched && isShowing())
         repaint();
 }
 

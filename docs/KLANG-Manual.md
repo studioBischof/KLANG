@@ -60,7 +60,9 @@ static film grain and the warm halo around open dropdown lists. When OpenGL
 is unavailable, the GPU path fails to start, or KLANG was built without it,
 the plugin uses a deliberately simpler CPU fallback: the colours, panels,
 typography and layout are identical, the background keeps the static film
-grain, but the glow and dropdown halo are omitted. GUI OPTIONS shows the
+grain (composited as a cached tiled overlay instead of a full-canvas CPU
+post-process, so it stays light on the CPU), but the glow and dropdown halo
+are omitted. GUI OPTIONS shows the
 notice **FILM RENDERER: CPU FALLBACK** whenever this fallback is active,
 because the design is then not reproduced 100 %.
 
