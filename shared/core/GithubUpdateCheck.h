@@ -76,6 +76,64 @@ inline int compareVersions(const juce::String& a, const juce::String& b)
     return pa.suffix.compareIgnoreCase(pb.suffix);
 }
 
+// Extracts the newest release tag from GitHub's Atom feed
+// (https://github.com/<owner>/<repo>/releases.atom). The feed is the regular
+// web endpoint, so unlike the REST API it is not subject to the 60 requests
+// per hour unauthenticated IP limit (which shared NAT addresses exhaust
+// quickly), and it needs no token in the plugin.
+inline juce::String latestTagFromAtomFeed(const juce::String& xmlText)
+{
+    const int entryStart = xmlText.indexOf("<entry>");
+
+    if (entryStart < 0)
+        return {};
+
+    const int entryEnd = xmlText.indexOf(entryStart, "</entry>");
+    const auto entry = xmlText.substring(
+        entryStart, entryEnd < 0 ? xmlText.length() : entryEnd);
+
+    int linkPos = 0;
+
+    while ((linkPos = entry.indexOf(linkPos, "<link")) >= 0)
+    {
+        const int linkEnd = entry.indexOf(linkPos, ">");
+
+        if (linkEnd < 0)
+            break;
+
+        const auto link = entry.substring(linkPos, linkEnd);
+
+        if (link.containsIgnoreCase("rel=\"alternate\"")
+            || link.containsIgnoreCase("rel='alternate'"))
+        {
+            const int hrefPos = link.indexOfIgnoreCase("href=");
+
+            if (hrefPos >= 0)
+            {
+                auto href = link.substring(hrefPos + 5).trim();
+
+                if (href.startsWithIgnoreCase("\"")
+                    || href.startsWithIgnoreCase("'"))
+                    href = href.substring(1);
+
+                const int quoteEnd = href.indexOfAnyOf("\"'");
+
+                if (quoteEnd >= 0)
+                    href = href.substring(0, quoteEnd);
+
+                const int tagPos = href.lastIndexOf("/tag/");
+
+                if (tagPos >= 0)
+                    return href.substring(tagPos + 5).trim();
+            }
+        }
+
+        linkPos = linkEnd;
+    }
+
+    return {};
+}
+
 inline juce::String latestTagFromJson(const juce::String& jsonText)
 {
     const auto parsed = juce::JSON::parse(jsonText);
@@ -96,6 +154,31 @@ inline juce::String latestTagFromJson(const juce::String& jsonText)
 inline juce::String fetchLatestReleaseTag(const juce::String& repo,
                                           int timeoutMs = 4000)
 {
+    // Atom feed first: the web endpoint is not rate-limited per IP, so the
+    // check keeps working when the anonymous GitHub API quota is exhausted.
+    {
+        const juce::URL atomUrl("https://github.com/" + repo
+                                + "/releases.atom");
+        const auto atomOptions =
+            juce::URL::InputStreamOptions(
+                juce::URL::ParameterHandling::inAddress)
+                .withConnectionTimeoutMs(timeoutMs)
+                .withNumRedirectsToFollow(3)
+                .withExtraHeaders(
+                    "User-Agent: KLANG-Updater\r\n"
+                    "Accept: application/atom+xml\r\n");
+
+        if (auto stream = atomUrl.createInputStream(atomOptions))
+        {
+            const auto tag =
+                latestTagFromAtomFeed(stream->readEntireStreamAsString());
+
+            if (tag.isNotEmpty())
+                return tag;
+        }
+    }
+
+    // REST API fallback (JSON).
     const juce::URL url("https://api.github.com/repos/" + repo
                         + "/releases/latest");
     const auto options =

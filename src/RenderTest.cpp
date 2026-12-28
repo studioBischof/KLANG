@@ -6084,6 +6084,18 @@ int runKlangRender(int argc, char** argv)
         check(klangupdate::latestTagFromJson(
                   "{\"tag_name\":\"v1.7.3\"}") == "v1.7.3",
               "update tag parse");
+        check(klangupdate::latestTagFromAtomFeed(
+                  "<?xml version=\"1.0\"?><feed>"
+                  "<link rel=\"alternate\" href=\"https://github.com/x/y/releases\"/>"
+                  "<entry><title>KLANG 1.7.3</title>"
+                  "<link rel=\"alternate\" type=\"text/html\" "
+                  "href=\"https://github.com/studioBischof/KLANG/releases/tag/v1.7.3\"/>"
+                  "</entry>"
+                  "<entry><title>KLANG 1.7.2</title>"
+                  "<link rel=\"alternate\" type=\"text/html\" "
+                  "href=\"https://github.com/studioBischof/KLANG/releases/tag/v1.7.2\"/>"
+                  "</entry></feed>") == "v1.7.3",
+              "update atom feed parse");
 
         // Protocol handler with a fake tool.
         klangmcp::ServerCallbacks cb;

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Update check no longer fails on GitHub API rate limit:** the Settings update
+  notice now reads the public Atom feed (`releases.atom`) first, which is not
+  subject to the 60 requests/hour unauthenticated REST-API IP limit (shared NAT
+  addresses exhaust it regularly, the API then answers 403 and the plugin
+  silently showed no notice). The REST API remains as fallback. Regression
+  check added to `--check-mcp`.
+
 ## 1.7.3 - 2026-12-28
 
 ### Changes
