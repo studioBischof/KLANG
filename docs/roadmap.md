@@ -47,8 +47,8 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
 ### Verifikation
 - `pwsh tools/run-checks.ps1`: 39/39 OK, Nulltest 11/11, Bench 14/14.
 - Release 1.7.2 veroeffentlicht (Tag `v1.7.2`, Commit `baa14aa`,
-  `out/KLANG-1.7.2-win64.zip`, 10.438.211 Bytes, SHA-256
-  `6C86E4E4B8F408664F247FAA636B7715E9328585F4EA4F7573EF00AB3CAD4299`);
+  `out/KLANG-1.7.2-win64.zip`, 10.438.788 Bytes, SHA-256
+  `89CF7E5C53C1A1CCB3568E9CA80CA957F505DA1C9EB5CE29A3BA6E03308A7893`);
   1.7.1 zuvor als Silent-Refresh, 1.7.0 als Film-only/Werteanzeige-Release.
 
 ## 2. Offen / geplant

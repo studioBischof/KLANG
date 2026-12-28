@@ -14,6 +14,7 @@ destination.
 ## Manual Contents
 
 - [Theme and Appearance](#Theme%20and%20Appearance)
+- [Keyboard and Accessibility](#Keyboard%20and%20Accessibility)
 - [Presets and the Preset Browser](#Presets%20and%20the%20Preset%20Browser)
 - [Oscillator Modes](#Oscillator%20Modes)
 - [Oscillator Tuning Bend Range and Noise](#Oscillator%20Tuning%20Bend%20Range%20and%20Noise)
@@ -79,6 +80,28 @@ again. The forced mode uses the same grain-only fallback and shows the same
 notice as an automatic fallback. Snapshots taken with the headless renderer
 always document the full Film reference (with glow) even though they render
 on the CPU.
+
+### Keyboard and Accessibility
+
+KLANG is fully operable from the keyboard. **Tab** and **Shift+Tab** move
+through every visible control in visual order, including knobs, switches,
+dropdowns, graphs, the modulation add-row and controls inside overlays and
+open lists. The white focus ring appears only while navigating from the
+keyboard; **Esc** or a mouse click clears it.
+
+- **Arrow keys** adjust knobs/sliders and step choices, switches and envelope
+  graph stages; **Enter/Space** activates the focused control (toggles,
+  opening lists, cycling envelope curves, adding a mod row).
+- **Overlays and lists** keep focus trapped: **GUI OPTIONS**, **MASTER FX
+  CHAIN** and the tutorial follow their visible-control order, and the Master
+  FX overlay walks its top row left-to-right (Amp Volume, FX switch, ER,
+  COMP, TAPE, Master Volume), then the section cards ER -> COMP -> TAPE.
+  Open preset/model/mod lists handle arrows, Enter and Esc internally.
+- **Screen reader / accessibility:** custom controls expose a title,
+  description, current value and available action to JUCE accessibility
+  clients; standard buttons, combos and sliders report their text and values.
+  The headless `--audit-interaction` check verifies labels, focus order,
+  overlay traps and keyboard activation.
 
 ### Values and Units
 

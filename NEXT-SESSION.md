@@ -7,8 +7,8 @@ Befehle und die offenen Punkte.
 
 - **Release 1.7.2 veroeffentlicht (28.12.2026):**
   https://github.com/studioBischof/KLANG/releases/tag/v1.7.2
-  (Tag `v1.7.2`, Commit `baa14aa`; `KLANG-1.7.2-win64.zip`, 10.438.211 Bytes,
-  SHA-256 `6C86E4E4B8F408664F247FAA636B7715E9328585F4EA4F7573EF00AB3CAD4299`;
+  (Tag `v1.7.2`, Commit `baa14aa`; `KLANG-1.7.2-win64.zip`, 10.438.788 Bytes,
+  SHA-256 `89CF7E5C53C1A1CCB3568E9CA80CA957F505DA1C9EB5CE29A3BA6E03308A7893`;
   Designsystem-Tokens/Builder, Tab-/Fokus-/A11y-Schicht inkl. Master-FX-
   Sektionsreihenfolge, CPU/GPU-Bloom-/Grain-/Halo-Paritaet, archivierte
   Alt-Doku, Landingpage-Box 04 Accessibility & UX).
