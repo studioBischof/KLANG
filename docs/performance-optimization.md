@@ -52,12 +52,13 @@ Tape-Signalverarbeitung blieb bewusst unverändert.
   über der Vereinigung der erweiterten Halo-Bounding-Boxen gezeichnet
   (Premultiplied-Alpha-Blending, mathematisch gleiche Mischung). Außerhalb
   des Bandes läuft keine Halo-Berechnung mehr.
-- **GPU-Kontext:** Der Fullscreen-GraphicsContext wird pro Zielgröße gecacht
-  und bei Kontextschluss freigegeben (kein Wrapper pro Frame, weiterhin
-  resize-sicher). Nach einem Kontextverlust (`openGLContextClosing` nach
-  bereits präsentierten Frames) wechselt der Editor temporär auf den CPU-Film-
-  Effekt und verbindet den GL-Kontext per `reconnect()` erneut, statt dauerhaft
-  auf CPU zu bleiben.
+- **GPU-Kontext:** Der Fullscreen-GraphicsContext bleibt bewusst pro Frame
+  frisch: sein Clip-Zustand darf nicht über Frames persistieren (der Halo-Pass
+  verengt den Clip), und ein Cache über Host-Resizes hielt zuvor einen alten
+  Framebuffer. Nach einem Kontextverlust (`openGLContextClosing` nach bereits
+  präsentierten Frames) wechselt der Editor temporär auf den CPU-Film-Effekt
+  und verbindet den GL-Kontext per `reconnect()` erneut, statt dauerhaft auf
+  CPU zu bleiben.
 - **CPU/GPU-Parität (ehrlich):** Der Live-CPU-Fallback (GPU nicht verfügbar
   oder `filmCpuFallback` in `gui-state.json`) zeichnet bewusst nur das
   gecachte Grain-Tile ohne Bloom/Halo. Der CPU-Snapshot (`FilmEffect`)

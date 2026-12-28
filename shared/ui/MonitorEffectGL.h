@@ -268,19 +268,6 @@ public:
     }
 
 private:
-    juce::LowLevelGraphicsContext* ensureFullscreenContext(int w, int h)
-    {
-        if (fullscreenContext == nullptr
-            || fullscreenContextW != w || fullscreenContextH != h)
-        {
-            fullscreenContext = juce::createOpenGLGraphicsContext(context, w, h);
-            fullscreenContextW = w;
-            fullscreenContextH = h;
-        }
-
-        return fullscreenContext.get();
-    }
-
     bool ensureBloomBuffers(int w, int h)
     {
         const int bw = juce::jmax(1, (w + 1) / 2);
@@ -433,10 +420,11 @@ private:
 
         juce::gl::glViewport(0, 0, w, h);
 
-        // Cached per size: a wrapper is only recreated when the target size
-        // changes (and released on context close), avoiding a fresh GL state
-        // object on every presented frame while staying resize-safe.
-        auto* out = ensureFullscreenContext(w, h);
+        // Fresh low-level wrapper per presented frame: its clip state must
+        // not persist across frames (the halo pass narrows the clip), and
+        // caching across host-driven window resizes kept a reference to the
+        // previous framebuffer/context.
+        auto out = juce::createOpenGLGraphicsContext(context, w, h);
 
         if (out == nullptr)
             return false;
@@ -701,10 +689,6 @@ private:
         bloomTextureForFinal = 0;
         passInputTexture = 0;
 
-        fullscreenContext.reset();
-        fullscreenContextW = 0;
-        fullscreenContextH = 0;
-
         unbindBloomTextureUnit();
         bloomA.release();
         bloomB.release();
@@ -967,9 +951,6 @@ private:
     std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> blurShader;
     std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> haloShader;
     bool haloShaderOk = false; // GL thread only
-    std::unique_ptr<juce::LowLevelGraphicsContext> fullscreenContext;
-    int fullscreenContextW = 0;
-    int fullscreenContextH = 0;
     juce::OpenGLFrameBuffer bloomA;
     juce::OpenGLFrameBuffer bloomB;
     std::vector<juce::uint8> grainBytes;
