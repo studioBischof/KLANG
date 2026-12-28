@@ -233,12 +233,12 @@ inline constexpr float inset     = 0.5f;
 } // namespace frame
 
 // Closed Film model title field: for the cryptic four-character Braids model
-// names the title is prefixed with "Model: " (painted uppercase, e.g.
-// "MODEL: SUB-"); the open model list shows the bare name. Long descriptive
+// names the title is prefixed with "Model " (painted uppercase, e.g.
+// "MODEL SUB-"); the open model list shows the bare name. Long descriptive
 // Plaits names stay unprefixed so the title keeps its single-line fit.
 namespace modelField
 {
-inline constexpr const char* prefix = "Model: ";
+inline constexpr const char* prefix = "Model ";
 inline juce::String title (const juce::String& modelName, bool withPrefix)
 {
     return withPrefix ? juce::String (prefix) + modelName : modelName;

@@ -137,8 +137,8 @@ preset:
 
 - `Documents/KLANG/ui/gui-state.json` (schema version 10) stores only the
   theme-neutral options: Value Labels mode, graph animation mode, the
-  per-graph animation toggles and the optional `filmCpuFallback` switch for
-  the simplified CPU renderer.
+  per-graph animation toggles, the `mcpEnabled` MCP-server switch and the
+  optional `filmCpuFallback` switch for the simplified CPU renderer.
 - Older `gui-state.json` files and the former Film test file
   `gui-state-film.json` are accepted as migration sources. Legacy `theme`,
   per-theme colour/style and CRT/monitor keys are ignored and stripped; the
@@ -151,6 +151,10 @@ preset:
 
 ### Settings Sections at a Glance
 
+The overlay uses a two-column grid: **VALUE LABELS | ANIMATIONS** on the first
+row and **USER FOLDER | MCP SERVER** on the second; the **VERSION** footer and
+**THANKS** credits span both columns below.
+
 - **VALUE LABELS** - Switch value popups between **Hidden** and **While
   Dragging**. Values still appear while holding Shift or using the right mouse
   button.
@@ -161,7 +165,21 @@ preset:
 - **USER FOLDER** - **Rescan Folder** refreshes presets, tooltip texts,
   tutorials and GUI state from `Documents/KLANG`; **Open Folder** opens
   `Documents/KLANG` (Presets, Tutorials, ui).
+- **MCP SERVER** - Local Streamable-HTTP MCP server switch (**Off | On**),
+  **Copy URL** (`http://127.0.0.1:61170/mcp`) and status line. The switch is
+  saved as `mcpEnabled` in `Documents/KLANG/ui/gui-state.json`; the server
+  runs as long as the plugin instance runs, also with the editor closed.
+  Endpoint `http://127.0.0.1:61170/mcp` (127.0.0.1 only); tools:
+  `get_info`, `list_parameters`, `get_parameter`, `set_parameter`,
+  `set_parameters`, `list_models`, `set_model`, `list_presets`,
+  `load_preset`, `save_preset`, `note_on`, `note_off`, `all_notes_off`.
+  Remote-MCP client configuration (e.g. OpenCode): type `remote`, url
+  `http://127.0.0.1:61170/mcp`.
 - **Footer** - Version, project link, open-source credits and **Close**.
+  If a newer release exists on GitHub (`studioBischof/KLANG`), a clickable
+  update hint appears next to the version, e.g.
+  `KLANG v1.7.3 – an update is available on GitHub: v1.7.4`; clicking opens
+  `https://studiobischof.github.io/KLANG/`.
 
 The Film theme is fixed; legacy theme XML/palette customization controls are
 not available in KLANG.

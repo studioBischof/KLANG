@@ -117,7 +117,7 @@ Gegenprüfung aller Anfragen dieser Session gegen den Code-Stand. Status-Legende
   Pfeil-Geometrie/Clipping
   zentral in `film::arrow` (`textGap` 8, `hitReach` 16, `drawFlanking`,
   `hitDirection`), Text-/Unterstrichlayout in `film::dropdown`; Modell-
-  Titel-Präfix in `film::modelField` (`Model: `). Schriftgrößen über
+  Titel-Präfix in `film::modelField` (`Model `). Schriftgrößen über
   `film::typography` (inkl. `listTitleScale` 18, `listDescriptionScale` 17,
   `presetListTitleScale` 16, `presetListDescriptionScale` 15). Werte nicht
   mehr im Control hartkodieren, sondern über diese Token/Helper beziehen.
@@ -126,7 +126,7 @@ Gegenprüfung aller Anfragen dieser Session gegen den Code-Stand. Status-Legende
 - **Neuer Dev-Snapshot:** `KLANGRender --snapshot-film-hover out.png` rendert das Film-Theme mit erzwungenem Hover aller Dropdowns/Titelschalter zur headless Sichtprüfung der Pfeilgeometrie.
 - **Dropdown-Pfad-Highlight:** Der Pfad bis zum aktuell ausgewählten Listeneintrag (offene Ordnerzeilen + ausgewählter Eintrag) ist dauerhaft in der Highlight Color hinterlegt (`roles::rowHover()`, 16 % Alpha, wie im Alt-Theme); Hover 14 % Weiß kommt zusätzlich auf jeder Zeile (auch Pfadzeilen); weißer Markerbalken + SemiBold bleiben. In `BrowserPopup.h` und `FilmModelListOverlay` umgesetzt und in `docs/film-design-system.md` §9 als Designregel festgehalten.
 - **Dropdown-Öffnungsposition:** Alle Dropdown-Fenster öffnen horizontal bündig mit dem linken Textrand (erste Glyph-Kante) des Feldes, aus dem sie stammen – `BrowserPopup` über `anchorTextLeftX` / `filmTextLeftX` (Titel-Dropdown +16, Preset +18, Wert-Dropdowns `filmTextLeftInset` inkl. 12-px-`valueArrowRoom`), `FilmModelListOverlay` mit demselben Textmaß wie der geschlossene Titel. Nur Canvas-Klemmung schiebt bei Platzmangel nach links. Designregel in `docs/film-design-system.md` §9.
-- **Modell-Titel-Präfix:** Bei Braids steht im geschlossenen Film-Modellfeld `MODEL: <CODE>` (z. B. `MODEL: SUB-`); die offene Modellliste zeigt nur den nackten Titel. Plaits (lange beschreibende Namen) bleibt ohne Präfix. Property `filmModelPrefix`, Logik in `updateModelText` / `film::modelField::title`; Hover-Hitbox und Listen-Anker nutzen denselben Präfix-Text.
+- **Modell-Titel-Präfix:** Bei Braids steht im geschlossenen Film-Modellfeld `MODEL <CODE>` (z. B. `MODEL SUB-`); die offene Modellliste zeigt nur den nackten Titel. Plaits (lange beschreibende Namen) bleibt ohne Präfix. Property `filmModelPrefix`, Logik in `updateModelText` / `film::modelField::title`; Hover-Hitbox und Listen-Anker nutzen denselben Präfix-Text.
 - **Dropdown-Unterstrich:** Wert-Dropdown-Unterstrich war um die 5-px-JUCE-Label-Border nach links versetzt und rechts zu kurz. Film-ComboBoxen malen Text/Unterstrich/Pfeile jetzt selbst aus einem gemeinsamen Glyphen-Layout; Captions setzen Border 0. Unterstrich 2 px exakt in Textbreite bei `centreY + 8`.
 - **Titelschalter & Wert-Dropdowns:** Filter-, Filter-Envelope-, Amp-Envelope-Titel (SectionTitleSwitch) auf flankierende Pfeile umgestellt (`setFilmArrowsAfterWidest` entfernt); nach oben/unten durchgehend gleiches Prinzip wie OSC-Familie/Modell. `<`/`>`-Pfeile und Klickzonen in `film::arrow` zentralisiert.
 - **Rahmenstärke global auf 1,0 px:** `film::frame::thickness` von 1,6 auf 1,0 px und `inset` von 0,8 auf 0,5 px reduziert (gilt für alle gerahmten Buttons, Chips, Segmente inkl. SCOPE `PRE|POST|LFO` und Overlay-Buttons; Titel-Unterstriche bleiben 1,6 px). Dokumentation in `docs/film-design-system.md` §1/§8/§12/§15 nachgezogen.
@@ -155,7 +155,7 @@ Gegenprüfung aller Anfragen dieser Session gegen den Code-Stand. Status-Legende
   der fünften Spalte (VOICES) und läuft bis vor das Level-Meter.
 - **Settings-Link:** Unterstrich nutzt die echte Label-Schrift über die
   volle Linkbreite; der Link rückt näher an die Versionsnummer (2 px),
-  vor `THANKS TO THE OPEN SOURCE FROM` liegen 16 px Abstand.
+  vor `THANKS TO THE OPEN SOURCES FROM` liegen 16 px Abstand.
 - **Hover-Oszilloskop/ADSR:** Die Hover-Linie der ADSR-Segmente ist im Film
   eine durchgehende, massive Linie, die beim Hover-Eintritt **mit maximaler
   Breite startet** und dann pulsiert (Dicke 2,8–4,4 px, Helligkeit/Glow

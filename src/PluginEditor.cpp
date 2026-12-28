@@ -2487,9 +2487,21 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         dir.createDirectory();
         dir.startAsProcess();
     };
+    settingsOverlay->onMcpEnabledSelected = [this](bool enabled)
+    {
+        processor.setMcpEnabled(enabled);
+
+        if (settingsOverlay != nullptr)
+            settingsOverlay->setMcpState(processor.isMcpRunning(),
+                                         processor.getMcpStatusText(),
+                                         processor.getMcpUrl());
+    };
     addChildComponent(*settingsOverlay);
     settingsOverlay->setVisible(false);
     settingsOverlay->setState(currentTheme, numbersMode, animationMode);
+    settingsOverlay->setMcpState(processor.isMcpRunning(),
+                                 processor.getMcpStatusText(),
+                                 processor.getMcpUrl());
     updateSettingsRenderStatus();
     applyGraphAnimationSettings();
 
@@ -2498,8 +2510,19 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     if (versionText.endsWith(".0"))
         versionText = versionText.dropLastCharacters(2);
 
-    settingsOverlay->setAboutInfo(juce::String("v") + versionText,
+    settingsOverlay->setAboutInfo(juce::String("KLANG v") + versionText,
                                   "https://github.com/studioBischof/KLANG");
+    settingsOverlay->setUpdateUrl("https://studiobischof.github.io/KLANG/");
+    {
+        juce::Component::SafePointer<MacroSixEditor> safeThis(this);
+        updateChecker.check(
+            "studioBischof/KLANG", versionText,
+            [safeThis](const juce::String& latestTag)
+            {
+                if (safeThis != nullptr && safeThis->settingsOverlay != nullptr)
+                    safeThis->settingsOverlay->setUpdateAvailable(latestTag);
+            });
+    }
     loadOpenSourceCredits();
 
     masterFxOverlay = std::make_unique<MasterFxOverlay>(
@@ -3503,7 +3526,7 @@ void MacroSixEditor::loadOpenSourceCredits()
     if (settingsOverlay == nullptr)
         return;
 
-    static const juce::String defaultHeading = "THANKS TO THE OPEN SOURCE FROM";
+    static const juce::String defaultHeading = "THANKS TO THE OPEN SOURCES FROM";
     static const juce::StringArray defaultLeft{
         "JUCE 8 - AGPLv3 / commercial",
         "MI Braids & Plaits & stmlib - MIT",
@@ -6726,7 +6749,7 @@ void MacroSixEditor::updateModelText()
 
     if (modelChoice != nullptr)
     {
-        // Closed Film model title: short Braids codes get the "Model: "
+        // Closed Film model title: short Braids codes get the "Model "
         // prefix; the open list always shows the bare model names.
         auto& modelCombo = modelChoice->comboBox();
         const bool withPrefix = info.family == OscFamily::Braids;
@@ -7111,6 +7134,24 @@ void MacroSixEditor::paintOverChildren(juce::Graphics& g)
                                            .getRight();
                 r.setLeft(juce::jmax(r.getX(), nextRight + 3));
             }
+
+            if ((bool) target->getProperties().getWithDefault(
+                    "filmFocusRingText", false))
+                if (auto* combo = dynamic_cast<PresetComboBox*>(target))
+                {
+                    float textX = 0.0f;
+                    float textEnd = 0.0f;
+                    combo->filmValueTextRange(textX, textEnd);
+
+                    if (textEnd > textX)
+                    {
+                        const auto local = juce::Rectangle<int>(
+                            juce::roundToInt(textX) - 6, 0,
+                            juce::roundToInt(textEnd - textX) + 12,
+                            target->getHeight());
+                        r = getLocalArea(target, local);
+                    }
+                }
 
             if (! r.isEmpty())
             {
@@ -8096,6 +8137,22 @@ void MacroSixEditor::saveGuiState()
                       (bool) state.getProperty("auxEnvAnim", false));
     root->setProperty("ampEnvAnim",
                       (bool) state.getProperty("ampEnvAnim", false));
+
+    // mcpEnabled is owned by the processor/MCP server; preserve it when the
+    // editor rewrites the shared gui-state.json.
+    {
+        auto existing = guiStateFile();
+
+        if (existing.existsAsFile())
+        {
+            const auto parsed = juce::JSON::parse(existing.loadFileAsString());
+
+            if (auto* obj = parsed.getDynamicObject())
+                if (obj->hasProperty("mcpEnabled"))
+                    root->setProperty("mcpEnabled",
+                                      obj->getProperty("mcpEnabled"));
+        }
+    }
 
     auto file = guiStateFile();
     file.getParentDirectory().createDirectory();

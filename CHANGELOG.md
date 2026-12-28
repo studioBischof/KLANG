@@ -1,11 +1,43 @@
 # Changelog
 
-## Unreleased
+## 1.7.3 - 2026-12-28
 
 ### Changes
 
+- **MCP server (AI control):** Settings → **MCP SERVER** toggles a local
+  Streamable-HTTP MCP server on `http://127.0.0.1:61170/mcp` (bound to
+  127.0.0.1 only), with **Off | On**, **Copy URL** to the clipboard, a status
+  line and a short hint. The preference is stored as `mcpEnabled` in
+  `Documents/KLANG/ui/gui-state.json`; the server also runs while the editor
+  is closed and stops with the plugin instance. Tools: `get_info`,
+  `list_parameters`, `get_parameter`, `set_parameter`, `set_parameters`,
+  `list_models`, `set_model`, `list_presets`, `load_preset`, `save_preset`,
+  `note_on`, `note_off`, `all_notes_off`. Remote MCP clients (e.g. OpenCode)
+  connect with type `remote` and URL `http://127.0.0.1:61170/mcp`.
+- **GitHub update notice:** When a newer release exists on GitHub
+  (`studioBischof/KLANG`), the Settings footer shows a clickable
+  `KLANG v1.7.3 – an update is available on GitHub: v…` next to the version;
+  clicking opens the landing page `https://studiobischof.github.io/KLANG/`.
+  The version line is normal bold white text.
+- **GUI OPTIONS layout:** two-column grid (`VALUE LABELS | ANIMATIONS`,
+  `USER FOLDER | MCP SERVER`), followed by the full-width version footer and
+  `THANKS TO THE OPEN SOURCES FROM` credits. The Value Labels hint wraps
+  inside its column; the MCP section has a short explanation text. Keyboard
+  focus rings on the IR dropdown and footer link tightly wrap their text
+  instead of the full clickable field; the hidden update label in SCHLAG is
+  no longer focusable.
+- **Audio fix (preset switch):** rebuilding the IR low-cut coefficients in
+  place used the raw six-element `ArrayCoefficients` layout (including `a0`)
+  for JUCE's five-element normalized coefficient stores, making the filter
+  unstable when a preset changed `irLowCut` (full-scale noise burst on the
+  Init → tutorial preset switch). The five normalized values are now copied
+  correctly; `--check-preset-fade` covers both tutorial presets.
 - **Shared UI kit:** renamed the legacy theme target from `klang_ui_legacy` to
   `schlag_ui` (legacy V05 family used by SCHLAG); SCHLAG links `schlag_ui`.
+  Added shared `GithubUpdateCheck.h`, `McpServer.h` and
+  `McpParameterTools.h`; `--check-mcp` adds a gate check (40 gates total).
+- **SCHLAG companion release:** SCHLAG 1.1.3 ships the same update notice and
+  MCP server (port 61171) with its own kit/preset/pattern tools.
 
 ## 1.7.2 - 2026-12-28
 

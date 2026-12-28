@@ -485,7 +485,7 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
 - **OSC (fertig):** Familien-Titel-Dropdown links, Modell-Titelwert rechts
   (beide 16 SemiBold unterstrichen). **Modell-Titel:** Bei Braids (kurze,
   kryptische 4-Zeichen-Codes) lautet der geschlossene Titel
-  `MODEL: <CODE>` (z. B. `MODEL: CSAW`), die offene Modellliste zeigt
+  `MODEL <CODE>` (z. B. `MODEL CSAW`), die offene Modellliste zeigt
   weiterhin nur den nackten Namen; lange beschreibende Plaits-Namen bleiben
   ohne Präfix, damit der Titel einzeilig in sein Feld passt
   (`film::modelField::title` / Property `filmModelPrefix`). Beschreibung

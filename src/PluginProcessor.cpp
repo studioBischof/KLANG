@@ -3,6 +3,7 @@
 #include "AudioSafetyLimits.h"
 #include "EnvVar.h"
 #include "IrCatalog.h"
+#include "KlangMcp.h"
 #include "ParameterFormatting.h"
 #include "PlaitsModelInfo.h"
 #include "PluginEditor.h"
@@ -1571,6 +1572,48 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
     apvts.state.setProperty("modMatrixOrder", 14, nullptr);
     apvts.state.setProperty("levelPercentOrder", 2, nullptr);
     apvts.state.setProperty("lfoDivisionOrder", 2, nullptr);
+
+    mcp = std::make_unique<KlangMcp>(*this);
+
+    if (KlangMcp::readEnabledFromGuiState())
+        mcp->setEnabled(true);
+}
+
+MacroSixAudioProcessor::~MacroSixAudioProcessor()
+{
+    // KlangMcp's destructor stops the HTTP thread without touching the saved
+    // mcpEnabled preference.
+    mcp.reset();
+}
+
+bool MacroSixAudioProcessor::setMcpEnabled(bool enabled)
+{
+    if (mcp == nullptr)
+        return false;
+
+    return mcp->setEnabled(enabled);
+}
+
+bool MacroSixAudioProcessor::isMcpRunning() const
+{
+    return mcp != nullptr && mcp->isEnabled();
+}
+
+juce::String MacroSixAudioProcessor::getMcpStatusText() const
+{
+    return mcp != nullptr ? mcp->getStatusText() : juce::String();
+}
+
+juce::String MacroSixAudioProcessor::getMcpUrl() const
+{
+    return mcp != nullptr ? mcp->getUrl() : juce::String();
+}
+
+void MacroSixAudioProcessor::injectMcpMidiMessage(
+    const juce::MidiMessage& message, int sampleOffset)
+{
+    const juce::ScopedLock lock(mcpMidiLock);
+    mcpPendingMidi.addEvent(message, juce::jmax(0, sampleOffset));
 }
 
 void MacroSixAudioProcessor::cacheParameterPointers()
@@ -4009,6 +4052,21 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     if (numSamples <= 0 || numChannels == 0)
         return;
+
+    // Merge MIDI injected through the MCP tools (note_on/note_off/all_notes_off).
+    {
+        const juce::ScopedTryLock lock(mcpMidiLock);
+
+        if (lock.isLocked() && ! mcpPendingMidi.isEmpty())
+        {
+            for (const auto metadata : mcpPendingMidi)
+                midi.addEvent(metadata.getMessage(),
+                              juce::jlimit(0, numSamples - 1,
+                                           metadata.samplePosition));
+
+            mcpPendingMidi.clear();
+        }
+    }
 
     const bool filterSpectrumActive =
         filterSpectrumConsumerActive.load(std::memory_order_relaxed);

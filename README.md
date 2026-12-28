@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.7.2** - [`KLANG-1.7.2-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.7.2/KLANG-1.7.2-win64.zip)
+Latest release: **KLANG 1.7.3** - [`KLANG-1.7.3-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.7.3/KLANG-1.7.3-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`), the
 manual and the Film-theme screenshot. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -122,6 +122,17 @@ overwritten.
   stored in `Documents/KLANG/ui/gui-state.json` schema v10 (Value Labels,
   Animations, graph toggles); older state files and `gui-state-film.json` are
   migrated automatically, and preset files never carry theme/style keys.
+- **MCP server:** Settings → **MCP SERVER** toggles a local Streamable-HTTP
+  MCP server (`http://127.0.0.1:61170/mcp`, **Copy URL** + status line;
+  persisted as `mcpEnabled` in `gui-state.json`). It runs while the plugin
+  instance runs, also with the editor closed, and exposes parameter, model,
+  preset and note tools (`get_info`, `list_parameters`, `get_parameter`,
+  `set_parameter`, `set_parameters`, `list_models`, `set_model`,
+  `list_presets`, `load_preset`, `save_preset`, `note_on`, `note_off`,
+  `all_notes_off`). Remote-MCP clients (e.g. OpenCode) use type `remote` and
+  url `http://127.0.0.1:61170/mcp`. When a newer GitHub release exists, the
+  Settings version line shows a clickable `KLANG v1.7.3 – an update is available on GitHub: v1.7.4`
+  hint linking to `https://studiobischof.github.io/KLANG/`.
 - **Header logo:** the KLANG wordmark is followed directly by three sine waves
   (smallest wave in the theme highlight red, the two outer waves attenuated
   with round caps; 24 px high, 2.2 px after the G). It replaces the former red
@@ -134,7 +145,7 @@ overwritten.
 |---|---|---|
 | `KLANG_CRT_GPU` | `ON` | GPU Film post-process (`MonitorEffectGL`, historical option name); OFF builds the CPU `FilmEffect` path only. |
 | `KLANG_CPU_VARIANT` | `OFF` | Build a separate `KLANG_CPU` VST3 variant with the GPU Film path off (CPU fallback test). |
-| `KLANG_RUN_CHECKS_AFTER_BUILD` | `OFF` | Windows only: when enabled, after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (39 KLANGRender checks + doc sync + nulltest + benchmark, ~2-3 min). Off by default for fast local builds; run `pwsh tools/run-checks.ps1` in CI/release or pass `-DKLANG_RUN_CHECKS_AFTER_BUILD=ON`. Needs `pwsh` 7. |
+| `KLANG_RUN_CHECKS_AFTER_BUILD` | `OFF` | Windows only: when enabled, after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (40 KLANGRender checks incl. `--check-mcp` + doc sync + nulltest + benchmark, ~2-3 min). Off by default for fast local builds; run `pwsh tools/run-checks.ps1` in CI/release or pass `-DKLANG_RUN_CHECKS_AFTER_BUILD=ON`. Needs `pwsh` 7. |
 | `KLANG_MSVC_ANALYZE` | `OFF` | Apply MSVC `/analyze` to the project's own source files (separate analysis build). See `docs/static-analysis.md`. |
 | `KLANG_SANITIZE_ADDRESS` | `OFF` | Build with AddressSanitizer (`/fsanitize=address` / `-fsanitize=address`) in a separate build directory. |
 | `KLANG_SANITIZE_UNDEFINED` | `OFF` | Build with UndefinedBehaviorSanitizer (Clang/GCC only; ignored for MSVC). |
@@ -204,7 +215,7 @@ size and SHA-256. It does not build the plugins itself.
 ### Development workflow (agents and humans)
 
 - **Headless verification pipeline:** `pwsh tools/run-checks.ps1` builds
-  `KLANGRender` and runs 39 gate checks + docs-safety sync, the deterministic
+  `KLANGRender` and runs 40 gate checks (incl. `--check-mcp`) + docs-safety sync, the deterministic
   nulltest (`tools/reference-hashes.json`) and an advisory benchmark
   (`tools/bench-baseline.json`). Audio safety stages and single-source limits
   (`tools/audio-safety-limits.json`): `docs/audio-safety.md`.

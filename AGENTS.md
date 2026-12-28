@@ -97,10 +97,10 @@ Mehrfacheinträge.
 ## Verifikations-Pipeline (headless)
 
 - Vor Abschluss von Code-/DSP-/UI-Änderungen: `pwsh tools/run-checks.ps1` laufen
-  lassen (baut `KLANGRender`, 36 Gate-Checks inkl. Unit-Tests, Layout- und
-  Content-Validierung + Doku-Sync, Nulltest-Hashes, advisory Benchmark).
-  Erwartet:
-  `run-checks: pass=37 fail=0 known-fail=0 nulltest=11/11 bench=14/14 ...`.
+  lassen (baut `KLANGRender`, 40 Gate-Checks inkl. Unit-Tests, Layout- und
+  Content-Validierung, `--check-mcp` + Doku-Sync, Nulltest-Hashes, advisory
+  Benchmark). Erwartet:
+  `run-checks: pass=40 fail=0 known-fail=0 nulltest=11/11 bench=14/14 ...`.
 - **Audio-Safety ist Gate:** `KLANGRender --check-audio-safety` (225 Fälle).
   Details zu Schutzstufen, Schwellen und Matrix: `docs/audio-safety.md`.
   Schwellen nicht anheben, um einen Fehler zu verstecken.

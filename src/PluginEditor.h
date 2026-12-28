@@ -16,6 +16,7 @@
 #include "FilterResponseGraph.h"
 #include "EnvelopeGraph.h"
 #include "FilmEffect.h"
+#include "GithubUpdateCheck.h"
 
 // The GPU CRT path needs the patched juce_opengl component-render hook. The
 // option is only defined for the KLANG target; treat it as off elsewhere.
@@ -1175,6 +1176,7 @@ private:
     MacroSixChoice* filterTypeChoice = nullptr;
     MacroSixKnob* masterVolume = nullptr;
     std::unique_ptr<GuiSettingsOverlay> settingsOverlay;
+    klangupdate::GithubUpdateChecker updateChecker;
     std::unique_ptr<MasterFxOverlay> masterFxOverlay;
     std::unique_ptr<TutorialOverlay> tutorialOverlay;
     std::unique_ptr<TutorialImageViewer> tutorialImageViewer;

@@ -284,6 +284,9 @@ public:
         // Room for the left hover arrow between the "IR:" label and the
         // dropdown text (text starts 14 px inside the combo bounds).
         irBox.getProperties().set("filmTextLeftInset", 14);
+        // Keyboard focus ring hugs the painted IR name instead of the whole
+        // wide dropdown hit field.
+        irBox.getProperties().set("filmFocusRingText", true);
 
         if (auto* param = dynamic_cast<juce::AudioParameterChoice*>(
                 state.getParameter("irModel")))

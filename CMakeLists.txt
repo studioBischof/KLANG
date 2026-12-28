@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KLANG VERSION 1.7.2 LANGUAGES C CXX)
+project(KLANG VERSION 1.7.3 LANGUAGES C CXX)
 
 # KLANG is Film-only: the Film theme is the product identity, legacy themes
 # (Dark/Mid-Dark/Cream) are not selectable and their GUI customization
@@ -352,6 +352,7 @@ juce_add_plugin(KLANG
 target_sources(KLANG PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
+    src/KlangMcp.cpp
     src/MasterFx.cpp
     src/TutorialOverlay.cpp
     src/core/ModelCatalog.cpp
@@ -460,6 +461,7 @@ target_sources(KLANGRender PRIVATE
     src/UnitTests.cpp
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
+    src/KlangMcp.cpp
     src/MasterFx.cpp
     src/TutorialOverlay.cpp
     src/core/ModelCatalog.cpp

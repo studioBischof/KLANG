@@ -65,11 +65,41 @@ public:
                 }
             };
 
-            const int fullEnd = panel.getWidth()
-                                - klangtheme::film::layout::overlayPadding;
-            drawTitleRule(numbersCaption, fullEnd);
-            drawTitleRule(animationsCaption, fullEnd);
-            drawTitleRule(folderCaption, fullEnd);
+            constexpr int columnGap = 24;
+            const int pad = klangtheme::film::layout::overlayPadding;
+            const int innerWidth = panel.getWidth() - 2 * pad;
+            const int columnWidth = (innerWidth - columnGap) / 2;
+            const int leftEnd = pad + columnWidth;
+            const int rightEnd = panel.getWidth() - pad;
+            drawTitleRule(numbersCaption, leftEnd);
+            drawTitleRule(animationsCaption, rightEnd);
+            drawTitleRule(folderCaption, leftEnd);
+            drawTitleRule(mcpCaption, rightEnd);
+
+            // Update notice is a clickable link: underline it like the project
+            // link when a newer GitHub release is available.
+            if (updateLabel.isVisible() && updateLabel.getText().isNotEmpty())
+            {
+                const auto updateArea = updateLabel.getBounds();
+                const auto updateBorder = updateLabel.getBorderSize();
+                const juce::Font updateFont { updateLabel.getFont() };
+                juce::GlyphArrangement updateGlyphs;
+                updateGlyphs.addLineOfText(updateFont, updateLabel.getText(),
+                                           0.0f, 0.0f);
+                const auto updateInk = updateGlyphs.getBoundingBox(
+                    0, updateGlyphs.getNumGlyphs(), true);
+
+                if (updateInk.getWidth() > 0.0f)
+                {
+                    g.setColour(accent);
+                    const float textX =
+                        (float) updateArea.getX()
+                        + (float) updateBorder.getLeft();
+                    g.fillRect(textX + updateInk.getX(),
+                               (float) updateArea.getBottom() - 1.0f,
+                               updateInk.getWidth(), 1.0f);
+                }
+            }
         };
 
         title.setText(texts.title, juce::dontSendNotification);
@@ -90,6 +120,26 @@ public:
         folderCaption.setText(texts.folder, juce::dontSendNotification);
         styleCaptionLabel(folderCaption);
         panel.addAndMakeVisible(folderCaption);
+
+        mcpCaption.setText(texts.mcp, juce::dontSendNotification);
+        styleCaptionLabel(mcpCaption);
+        panel.addAndMakeVisible(mcpCaption);
+
+        mcpStatusLabel.setFont(juce::Font(
+            klangfont::options(designtokens::typography::valueCompact)));
+        mcpStatusLabel.setColour(juce::Label::textColourId, dimText);
+        mcpStatusLabel.setJustificationType(
+            juce::Justification::centredLeft);
+        mcpStatusLabel.setInterceptsMouseClicks(false, false);
+        panel.addAndMakeVisible(mcpStatusLabel);
+
+        mcpHintLabel.setText(texts.mcpHint, juce::dontSendNotification);
+        mcpHintLabel.setFont(juce::Font(
+            klangfont::options(designtokens::typography::description)));
+        mcpHintLabel.setColour(juce::Label::textColourId, dimText);
+        mcpHintLabel.setJustificationType(juce::Justification::topLeft);
+        mcpHintLabel.setInterceptsMouseClicks(false, false);
+        panel.addAndMakeVisible(mcpHintLabel);
 
         hintLabel.setText(texts.hint, juce::dontSendNotification);
         hintLabel.setFont(juce::Font(klangfont::options(designtokens::typography::body)));
@@ -154,19 +204,42 @@ public:
             "Show a hover icon in each graph to toggle its animation");
         setup(rescanButton, texts.rescan);
         setup(openFolderButton, texts.openFolder);
+        setup(mcpOffButton, texts.mcpOff);
+        setup(mcpOnButton, texts.mcpOn);
+        setup(copyMcpButton, texts.mcpCopy);
         setup(closeButton, texts.close);
 
+        mcpOffButton.setV05SegmentGroup(0, 2, false);
+        mcpOnButton.setV05SegmentGroup(1, 2, false);
+        mcpOffButton.setTooltip("MCP server off - no AI control");
+        mcpOnButton.setTooltip("Start the local MCP server for AI control");
         rescanButton.setTooltip(
             "Reload presets, tooltips, tutorials and UI style from Documents/KLANG");
         openFolderButton.setTooltip("Open the KLANG user folder (Documents/KLANG)");
         rescanButton.onClick = [this] { if (onRescan) onRescan(); };
         openFolderButton.onClick = [this] { if (onOpenFolder) onOpenFolder(); };
+        copyMcpButton.setTooltip("Copy the MCP server URL to the clipboard");
+        copyMcpButton.onClick = [this]
+        {
+            if (mcpCopyUrl.isNotEmpty())
+                juce::SystemClipboard::copyTextToClipboard(mcpCopyUrl);
+        };
+        mcpOffButton.onClick = [this]
+        {
+            if (onMcpEnabledSelected) onMcpEnabledSelected(false);
+        };
+        mcpOnButton.onClick = [this]
+        {
+            if (onMcpEnabledSelected) onMcpEnabledSelected(true);
+        };
 
         closeButton.setColour(juce::TextButton::textColourOffId, text);
 
         versionLabel.setJustificationType(juce::Justification::centredLeft);
-        versionLabel.setFont(juce::Font(klangfont::options(designtokens::typography::body)));
-        versionLabel.setColour(juce::Label::textColourId, dimText);
+        versionLabel.setFont(juce::Font(klangfont::options(
+            designtokens::typography::body, juce::Font::bold)));
+        versionLabel.setColour(juce::Label::textColourId, text);
+        versionLabel.setMinimumHorizontalScale(1.0f);
         panel.addAndMakeVisible(versionLabel);
 
         linkLabel.setFont(juce::Font(klangfont::options(designtokens::typography::body)));
@@ -178,6 +251,19 @@ public:
                 juce::URL(linkUrl).launchInDefaultBrowser();
         };
         panel.addAndMakeVisible(linkLabel);
+
+        // Shown only when GitHub reports a newer release: sits on the same
+        // row as the version number, clickable to the project landing page.
+        updateLabel.setFont(juce::Font(klangfont::options(designtokens::typography::body)));
+        updateLabel.setColour(juce::Label::textColourId, accent);
+        updateLabel.setTooltip("Open project landing page");
+        updateLabel.onClick = [this]
+        {
+            if (updateUrl.isNotEmpty())
+                juce::URL(updateUrl).launchInDefaultBrowser();
+        };
+        panel.addAndMakeVisible(updateLabel);
+        updateLabel.setVisible(false);
 
         // Optional open-source credits under the project link. Hidden unless a
         // plugin supplies them, so the shared overlay stays generic.
@@ -225,6 +311,7 @@ public:
     std::function<void()> onClose;
     std::function<void()> onRescan;
     std::function<void()> onOpenFolder;
+    std::function<void(bool)> onMcpEnabledSelected;
     // Legacy overlay API kept for source compatibility of editor callbacks
     // (not used by the Film overlay).
     std::function<void()> onLoadTheme;
@@ -272,6 +359,55 @@ public:
             linkUrl = url;
             linkLabel.setText(url, juce::dontSendNotification);
         }
+    }
+
+    // Landing page opened by the "a new version is on GitHub" notice.
+    void setUpdateUrl(const juce::String& url) { updateUrl = url; }
+
+    // Shows/hides the update notice next to the version number. Pass an empty
+    // string to hide it (current version is up to date or the check failed).
+    void setUpdateAvailable(const juce::String& latestTag)
+    {
+        const bool wasVisible = updateLabel.isVisible();
+        const auto trimmed = latestTag.trim();
+
+        if (trimmed.isEmpty())
+        {
+            updateLabel.setText({}, juce::dontSendNotification);
+            updateLabel.setVisible(false);
+        }
+        else
+        {
+            updateLabel.setText(
+                juce::String(juce::CharPointer_UTF8(
+                    "\xE2\x80\x93 an update is available on GitHub: "))
+                    + trimmed,
+                juce::dontSendNotification);
+            updateLabel.setVisible(true);
+        }
+
+        if (wasVisible != updateLabel.isVisible())
+            resized();
+
+        repaint();
+    }
+
+    // MCP server switch and status/URL shown below USER FOLDER.
+    void setMcpState(bool enabled, const juce::String& statusText,
+                     const juce::String& copyUrl = {})
+    {
+        if (copyUrl.isNotEmpty())
+            mcpCopyUrl = copyUrl;
+
+        mcpOffButton.setToggleState(! enabled, juce::dontSendNotification);
+        mcpOnButton.setToggleState(enabled, juce::dontSendNotification);
+        mcpOffButton.repaint();
+        mcpOnButton.repaint();
+        mcpStatusLabel.setText(statusText, juce::dontSendNotification);
+        mcpStatusLabel.setColour(
+            juce::Label::textColourId,
+            enabled ? accent : dimText);
+        repaint();
     }
 
     // Optional open-source credits, shown as a section below the project link.
@@ -323,13 +459,18 @@ public:
         animIconButton.setToggleState(animationMode == 2,
                                       juce::dontSendNotification);
 
-        versionLabel.setColour(juce::Label::textColourId, dimText);
+        versionLabel.setColour(juce::Label::textColourId, text);
         hintLabel.setColour(juce::Label::textColourId, dimText);
         renderStatusTitle.setColour(
             juce::Label::textColourId,
             klangtheme::ui::colour::textPrimary);
         renderStatusDetail.setColour(juce::Label::textColourId, dimText);
         linkLabel.setColour(juce::Label::textColourId, accent);
+        updateLabel.setColour(juce::Label::textColourId, accent);
+        mcpStatusLabel.setColour(
+            juce::Label::textColourId,
+            mcpOnButton.getToggleState() ? accent : dimText);
+        mcpHintLabel.setColour(juce::Label::textColourId, dimText);
         creditsTitle.setColour(juce::Label::textColourId, accent);
 
         for (auto& line : creditLines)
@@ -357,8 +498,8 @@ public:
                 ? 14 + 6 + creditRows * creditLineHeight
                       + (creditRows > 0 ? (creditRows - 1) * creditLineGap : 0)
                 : 0;
-        constexpr float baseHeight = 358.0f;
-        constexpr float creditsBase = 374.0f;
+        constexpr float baseHeight = 364.0f;
+        constexpr float creditsBase = 380.0f;
         const float statusHeight = renderStatusVisible ? 40.0f : 0.0f;
         const float virtHeight =
             (creditsVisible ? (float)(creditsBase + creditsHeight) : baseHeight)
@@ -416,11 +557,30 @@ public:
             body.removeFromTop(8);
         }
 
-        body.removeFromTop(2);
-        numbersCaption.setBounds(body.removeFromTop(14));
-        body.removeFromTop(8);
+        // Two-column settings grid:
+        //   VALUE LABELS | ANIMATIONS
+        //   USER FOLDER  | MCP SERVER
+        // followed by the full-width VERSION footer and THANKS credits block.
+        constexpr int columnGap = 24;
+        const int columnWidth = (body.getWidth() - columnGap) / 2;
 
-        auto numbersRow = body.removeFromTop(buttonRowH);
+        body.removeFromTop(2);
+        const auto hintFont = hintLabel.getFont();
+        const auto wrappedHint =
+            preventWidowLine(texts.hint, hintFont, (float) columnWidth);
+        const int hintLines = juce::jmax(
+            1, juce::StringArray::fromLines(wrappedHint).size());
+        const int hintHeight = hintLines * 16;
+        auto topRow =
+            body.removeFromTop(14 + 8 + buttonRowH + 8 + hintHeight);
+        auto numbersColumn = topRow.removeFromLeft(columnWidth);
+        topRow.removeFromLeft(columnGap);
+        auto animationsColumn = topRow.removeFromLeft(columnWidth);
+
+        numbersCaption.setBounds(numbersColumn.removeFromTop(14));
+        numbersColumn.removeFromTop(8);
+
+        auto numbersRow = numbersColumn.removeFromTop(buttonRowH);
         // Compact 2-cell segmented toggle: both cells equal width from the
         // widest label + padding, left-aligned; the rest of the row stays free.
         {
@@ -439,14 +599,15 @@ public:
             dragButton.setBounds(numbersRow.removeFromLeft(cellWidth));
         }
 
-        body.removeFromTop(10);
-        hintLabel.setBounds(body.removeFromTop(18));
+        numbersColumn.removeFromTop(8);
+        hintLabel.setText(wrappedHint, juce::dontSendNotification);
+        hintLabel.setJustificationType(juce::Justification::topLeft);
+        hintLabel.setBounds(numbersColumn.removeFromTop(hintHeight));
 
-        body.removeFromTop(10);
-        animationsCaption.setBounds(body.removeFromTop(14));
-        body.removeFromTop(8);
+        animationsCaption.setBounds(animationsColumn.removeFromTop(14));
+        animationsColumn.removeFromTop(8);
 
-        auto animationsRow = body.removeFromTop(buttonRowH);
+        auto animationsRow = animationsColumn.removeFromTop(buttonRowH);
         {
             const auto measureFont = juce::Font(klangfont::options(
                 juce::jmin(designtokens::typography::buttonMax,
@@ -465,10 +626,17 @@ public:
         }
 
         body.removeFromTop(10);
-        folderCaption.setBounds(body.removeFromTop(14));
-        body.removeFromTop(8);
+        constexpr int mcpHintHeight = 32;
+        auto secondRow = body.removeFromTop(
+            14 + 8 + buttonRowH + 4 + 16 + 6 + mcpHintHeight);
+        auto folderColumn = secondRow.removeFromLeft(columnWidth);
+        secondRow.removeFromLeft(columnGap);
+        auto mcpColumn = secondRow.removeFromLeft(columnWidth);
 
-        auto folderRow = body.removeFromTop(buttonRowH);
+        folderCaption.setBounds(folderColumn.removeFromTop(14));
+        folderColumn.removeFromTop(8);
+
+        auto folderRow = folderColumn.removeFromTop(buttonRowH);
         const int folderLabelW = juce::jmax(
             textWidth(rescanButton.getButtonText()),
             textWidth(openFolderButton.getButtonText()));
@@ -479,13 +647,78 @@ public:
         folderRow.removeFromLeft(gap);
         openFolderButton.setBounds(folderRow.removeFromLeft(folderWidth));
 
+        // MCP server: off/on toggle, Copy URL and the local endpoint URL (or
+        // an error status when the port is already in use).
+        mcpCaption.setBounds(mcpColumn.removeFromTop(14));
+        mcpColumn.removeFromTop(8);
+
+        auto mcpRow = mcpColumn.removeFromTop(buttonRowH);
+        {
+            const auto measureFont = juce::Font(klangfont::options(
+                juce::jmin(designtokens::typography::buttonMax,
+                           (float) mcpRow.getHeight()
+                               * designtokens::typography::heightRatio)));
+            const int labelW = juce::jmax(
+                juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                    measureFont, mcpOffButton.getButtonText())),
+                juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                    measureFont, mcpOnButton.getButtonText())));
+            const int cellWidth = juce::jmin(
+                labelW + 28, juce::jmax(1, mcpRow.getWidth() / 3));
+            mcpOffButton.setBounds(mcpRow.removeFromLeft(cellWidth));
+            mcpOnButton.setBounds(mcpRow.removeFromLeft(cellWidth));
+            mcpRow.removeFromLeft(gap);
+            const int copyWidth = juce::jmin(
+                textWidth(copyMcpButton.getButtonText()) + 28,
+                juce::jmax(1, mcpRow.getWidth()));
+            copyMcpButton.setBounds(mcpRow.removeFromLeft(copyWidth));
+        }
+
+        mcpColumn.removeFromTop(4);
+        mcpStatusLabel.setBounds(mcpColumn.removeFromTop(16));
+        mcpColumn.removeFromTop(6);
+        mcpHintLabel.setText(
+            preventWidowLine(texts.mcpHint, mcpHintLabel.getFont(),
+                             (float) columnWidth),
+            juce::dontSendNotification);
+        mcpHintLabel.setBounds(mcpColumn.removeFromTop(mcpHintHeight));
+
         // The version/URL/credits footer is only supporting text: give it
         // clearly more air below the last menu row.
-        body.removeFromTop(22);
+        body.removeFromTop(14);
         auto aboutRow = body.removeFromTop(40);
-        versionLabel.setBounds(aboutRow.removeFromTop(18));
+        auto versionRow = aboutRow.removeFromTop(18);
+        {
+            const int versionWidth = juce::jmin(
+                versionRow.getWidth(),
+                juce::roundToInt(
+                    juce::GlyphArrangement::getStringWidth(
+                        versionLabel.getFont(), versionLabel.getText()))
+                    + 12);
+            versionLabel.setBounds(versionRow.removeFromLeft(versionWidth));
+
+            if (updateLabel.isVisible())
+            {
+                const int updateWidth = juce::jmin(
+                    versionRow.getWidth(),
+                    juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                        updateLabel.getFont(), updateLabel.getText()))
+                        + 4);
+                updateLabel.setBounds(
+                    versionRow.removeFromLeft(juce::jmax(0, updateWidth)));
+            }
+        }
         aboutRow.removeFromTop(2); // link sits closer to its version number
-        linkLabel.setBounds(aboutRow.removeFromTop(18));
+        {
+            const int linkWidth = juce::jmin(
+                aboutRow.getWidth(),
+                juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                    linkLabel.getFont(), linkLabel.getText()))
+                    + 4);
+            linkLabel.setBounds(
+                aboutRow.removeFromTop(18).removeFromLeft(
+                    juce::jmax(0, linkWidth)));
+        }
 
         if (creditsVisible)
         {
@@ -560,6 +793,7 @@ private:
     juce::Label numbersCaption;
     juce::Label animationsCaption;
     juce::Label folderCaption;
+    juce::Label mcpCaption;
     PolyOverlayPanel panel;
     GuiSettingsButton hideButton;
     GuiSettingsButton dragButton;
@@ -568,15 +802,23 @@ private:
     GuiSettingsButton animIconButton;
     FlashTextButton rescanButton;
     FlashTextButton openFolderButton;
+    GuiSettingsButton mcpOffButton;
+    GuiSettingsButton mcpOnButton;
+    FlashTextButton copyMcpButton;
     FlashTextButton closeButton;
     GuiSettingsTexts texts;
     juce::Label versionLabel;
     juce::Label hintLabel;
     juce::Label renderStatusTitle;
     juce::Label renderStatusDetail;
+    juce::Label mcpStatusLabel;
+    juce::Label mcpHintLabel;
     bool renderStatusVisible = false;
     MacroSixLinkLabel linkLabel;
+    MacroSixLinkLabel updateLabel;
     juce::String linkUrl;
+    juce::String updateUrl;
+    juce::String mcpCopyUrl;
     juce::Label creditsTitle;
     std::array<juce::Label, 6> creditLines;
     std::array<juce::Label, 6> creditLinesRight;

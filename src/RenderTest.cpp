@@ -2,6 +2,8 @@
 #include "AudioSafetyLimits.h"
 #include "PluginEditor.h"
 #include "IrCatalog.h"
+#include "KlangMcp.h"
+#include "GithubUpdateCheck.h"
 #include "TutorialOverlay.h"
 #include "UnitTests.h"
 #include "ScopeComponent.h"
@@ -13,8 +15,10 @@
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <iomanip>
 #include <iostream>
@@ -5957,6 +5961,438 @@ int runKlangRender(int argc, char** argv)
         std::cout << "full=" << fullPeak << " muted=" << mutedPeak
                   << " back=" << backPeak << "\n";
 
+        // Regression: switching from the Init preset (IR enabled, irLowCut
+        // 53.04 Hz) to a tutorial preset (irLowCut 53.0 Hz) used to rebuild
+        // the IR low-cut coefficients in place with the raw six-element
+        // ArrayCoefficients set (wrong denominator layout), driving the
+        // filter unstable for a few blocks: a full-scale noise burst followed
+        // by silence. Every switched preset must stay finite, below the
+        // limiter knee, and must not trigger the safety limiter.
+        bool switchOk = true;
+        const char* tutorialPresets[] = {
+            "verification/presets/Tutorial/1 MasterFX Lab Mono.xml",
+            "verification/presets/Tutorial/2 MasterFX Lab Stereo.xml"
+        };
+
+        auto loadPresetTree = [](const char* relative)
+        {
+            auto file = juce::File::getCurrentWorkingDirectory()
+                            .getChildFile(relative);
+
+            if (! file.existsAsFile())
+                file = juce::File(relative);
+
+            auto xml = juce::XmlDocument::parse(file);
+            return xml != nullptr ? juce::ValueTree::fromXml(*xml)
+                                  : juce::ValueTree();
+        };
+
+        const auto initTree = loadPresetTree("presets/Init.xml");
+
+        for (const auto* presetPath : tutorialPresets)
+        {
+            const auto targetTree = loadPresetTree(presetPath);
+
+            if (! initTree.isValid() || ! targetTree.isValid())
+            {
+                std::cout << "preset switch: preset missing\n";
+                switchOk = false;
+                continue;
+            }
+
+            auto switchProc = std::make_unique<MacroSixAudioProcessor>();
+            switchProc->loadState(initTree);
+            switchProc->setPlayConfigDetails(0, 2, sampleRate, blockSize);
+            switchProc->prepareToPlay(sampleRate, blockSize);
+
+            juce::AudioBuffer<float> switchBuffer(2, blockSize);
+            juce::MidiBuffer switchMidi;
+            switchMidi.addEvent(
+                juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+            auto renderSwitch = [&](int blocks)
+            {
+                float peak = 0.0f;
+                bool finite = true;
+
+                for (int b = 0; b < blocks; ++b)
+                {
+                    switchBuffer.clear();
+                    switchProc->processBlock(switchBuffer, switchMidi);
+                    switchMidi.clear();
+
+                    peak = juce::jmax(
+                        peak, switchBuffer.getMagnitude(
+                                  0, switchBuffer.getNumSamples()));
+
+                    for (int ch = 0; ch < switchBuffer.getNumChannels(); ++ch)
+                    {
+                        const auto* data = switchBuffer.getReadPointer(ch);
+
+                        for (int i = 0; i < switchBuffer.getNumSamples(); ++i)
+                            if (! std::isfinite(data[i]))
+                                finite = false;
+                    }
+                }
+
+                return std::pair<float, bool> { peak, finite };
+            };
+
+            renderSwitch(32);
+            switchProc->resetSafetyCounters();
+            switchProc->loadPresetState(
+                targetTree, juce::String(presetPath),
+                "Load Preset " + juce::String(presetPath));
+            const auto switched = renderSwitch(64);
+
+            const bool thisOk =
+                switched.second && switched.first < 0.8f
+                && switchProc->getSafetyClampCount() == 0
+                && switchProc->getSafetyNonFiniteCount() == 0;
+
+            std::cout << "switch " << presetPath << ": peak="
+                      << switched.first
+                      << " finite=" << (switched.second ? 1 : 0)
+                      << " clamps=" << switchProc->getSafetyClampCount()
+                      << " nonFinite="
+                      << switchProc->getSafetyNonFiniteCount() << "\n";
+            switchOk = switchOk && thisOk;
+        }
+
+        return switchOk ? 0 : 1;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--check-mcp")
+    {
+        bool ok = true;
+        const auto check = [&ok](bool condition, const char* label)
+        {
+            if (! condition)
+            {
+                ok = false;
+                std::cout << "FAIL " << label << "\n";
+            }
+        };
+
+        // Version comparison / GitHub release tag parsing.
+        check(klangupdate::compareVersions("v1.7.3", "1.7.2") > 0,
+              "update version newer");
+        check(klangupdate::compareVersions("v1.7.2", "1.7.2") == 0,
+              "update version equal");
+        check(klangupdate::compareVersions("1.7.2", "1.7.3") < 0,
+              "update version older");
+        check(klangupdate::latestTagFromJson(
+                  "{\"tag_name\":\"v1.7.3\"}") == "v1.7.3",
+              "update tag parse");
+
+        // Protocol handler with a fake tool.
+        klangmcp::ServerCallbacks cb;
+        cb.serverName = "TestServer";
+        cb.serverVersion = "9.9";
+        cb.listTools = []
+        {
+            return std::vector<klangmcp::Tool> {
+                { "echo", "Echo test",
+                  klangmcp::schemaObject(
+                      { { "text", klangmcp::schemaString() } },
+                      { "text" }) }
+            };
+        };
+        cb.callTool = [](const juce::String& name, const juce::var& args)
+        {
+            if (name != "echo")
+                return klangmcp::ToolResult::error("unknown tool");
+
+            auto* obj = args.getDynamicObject();
+            auto* out = new juce::DynamicObject();
+            out->setProperty("echo",
+                             obj != nullptr
+                                 ? obj->getProperty("text").toString()
+                                 : juce::String());
+            return klangmcp::ToolResult::okJson(juce::var(out));
+        };
+
+        juce::var response;
+        bool hasResponse = klangmcp::HttpServer::processRequest(
+            juce::JSON::parse(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\","
+                "\"params\":{\"protocolVersion\":\"2025-06-18\"}}"),
+            cb, response);
+        check(hasResponse
+                  && response["result"]["serverInfo"]["name"].toString()
+                         == "TestServer",
+              "mcp initialize");
+        hasResponse = klangmcp::HttpServer::processRequest(
+            juce::JSON::parse(
+                "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}"),
+            cb, response);
+        const auto* toolsArray =
+            hasResponse ? response["result"]["tools"].getArray() : nullptr;
+        check(toolsArray != nullptr && toolsArray->size() == 1
+                  && (*toolsArray)[0]["name"].toString() == "echo",
+              "mcp tools/list");
+        hasResponse = klangmcp::HttpServer::processRequest(
+            juce::JSON::parse(
+                "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\","
+                "\"params\":{\"name\":\"echo\",\"arguments\":{\"text\":"
+                "\"hello\"}}}"),
+            cb, response);
+        check(hasResponse
+                  && response["result"]["structuredContent"]["echo"]
+                             .toString()
+                         == "hello",
+              "mcp tools/call");
+        hasResponse = klangmcp::HttpServer::processRequest(
+            juce::JSON::parse(
+                "{\"jsonrpc\":\"2.0\",\"method\":"
+                "\"notifications/initialized\"}"),
+            cb, response);
+        check(! hasResponse, "mcp notification");
+
+        // Real local HTTP round trip on an ephemeral port.
+        {
+            klangmcp::HttpServer server;
+            check(server.start(0, cb), "mcp http start");
+            check(server.isRunning() && server.getPort() > 0,
+                  "mcp http port");
+
+            const juce::String body =
+                "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\","
+                "\"params\":{\"name\":\"echo\",\"arguments\":{\"text\":"
+                "\"hello\"}}}";
+            const juce::String request =
+                "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+                "Content-Type: application/json\r\nContent-Length: "
+                + juce::String(body.getNumBytesAsUTF8())
+                + "\r\nConnection: close\r\n\r\n" + body;
+
+            juce::StreamingSocket client;
+            check(client.connect("127.0.0.1", server.getPort(), 2000),
+                  "mcp http connect");
+
+            if (client.isConnected())
+            {
+                const auto utf8 = request.toRawUTF8();
+                const int total = (int) std::strlen(utf8);
+                int sent = 0;
+                while (sent < total)
+                {
+                    const int n = client.write(utf8 + sent, total - sent);
+                    if (n <= 0)
+                        break;
+                    sent += n;
+                }
+
+                juce::String reply;
+                char buffer[2048];
+                for (int guard = 0; guard < 20; ++guard)
+                {
+                    if (client.waitUntilReady(true, 1500) <= 0)
+                        break;
+                    const int n = client.read(buffer, (int) sizeof(buffer), false);
+                    if (n <= 0)
+                        break;
+                    reply += juce::String::fromUTF8(buffer, n);
+                }
+
+                check(reply.contains("200 OK") && reply.contains("\"echo\"")
+                          && reply.contains("hello"),
+                      "mcp http response");
+            }
+
+            server.stop();
+            check(! server.isRunning(), "mcp http stop");
+        }
+
+        // KLANG tool surface directly on a processor instance.
+        {
+            auto proc = std::make_unique<MacroSixAudioProcessor>();
+            KlangMcp mcp(*proc);
+
+            auto call = [&mcp](const char* name, const char* json)
+            {
+                return mcp.handleToolForTests(name, juce::JSON::parse(json));
+            };
+
+            auto r = call("get_info", "{}");
+            check(! r.isError && r.structured["product"].toString() == "KLANG",
+                  "klang get_info");
+
+            r = call("list_parameters", "{\"filter\":\"cutoff\"}");
+            const auto* params =
+                r.structured["parameters"].getArray();
+            check(! r.isError && params != nullptr && params->size() >= 1,
+                  "klang list_parameters filter");
+
+            r = call("list_models", "{}");
+            check(! r.isError
+                      && r.structured["models"].getArray() != nullptr
+                      && r.structured["models"].getArray()->size() == 108,
+                  "klang list_models");
+
+            r = call("set_parameter",
+                     "{\"id\":\"cutoff\",\"value\":5000}");
+            check(! r.isError && (bool) r.structured["ok"],
+                  "klang set_parameter cutoff");
+            check(std::abs(proc->apvts.getRawParameterValue("cutoff")->load()
+                           - 5000.0f)
+                      < 1.0f,
+                  "klang cutoff value applied");
+
+            r = call("set_parameter",
+                     "{\"id\":\"filterType\",\"value\":\"LP Cascade 24 dB\"}");
+            check(! r.isError && (bool) r.structured["ok"]
+                      && std::abs(proc->apvts.getRawParameterValue("filterType")
+                                      ->load()
+                                  - 10.0f)
+                             < 0.01f,
+                  "klang set_parameter choice name");
+
+            r = call("set_parameters",
+                     "{\"parameters\":{\"cutoff\":4200,\"resonance\":0.25}}");
+            check(! r.isError && (bool) r.structured["ok"]
+                      && std::abs(proc->apvts.getRawParameterValue("resonance")
+                                      ->load()
+                                  - 0.25f)
+                             < 0.01f,
+                  "klang set_parameters batch");
+
+            r = call("set_model", "{\"modelId\":\"plaits/chords\"}");
+            check(! r.isError
+                      && r.structured["stableId"].toString()
+                             == "plaits/chords",
+                  "klang set_model");
+
+            proc->setPlayConfigDetails(0, 2, sampleRate, blockSize);
+            proc->prepareToPlay(sampleRate, blockSize);
+            const auto noteCountBefore = proc->getNoteOnCount();
+            r = call("note_on", "{\"note\":60,\"velocity\":100}");
+            check(! r.isError && (bool) r.structured["sent"],
+                  "klang note_on tool");
+
+            juce::AudioBuffer<float> buffer(2, blockSize);
+            juce::MidiBuffer emptyMidi;
+            buffer.clear();
+            proc->processBlock(buffer, emptyMidi);
+            check(proc->getNoteOnCount() > noteCountBefore,
+                  "klang note_on reaches processor MIDI");
+
+            r = call("note_off", "{\"note\":60}");
+            check(! r.isError && (bool) r.structured["sent"],
+                  "klang note_off tool");
+
+            r = call("all_notes_off", "{}");
+            check(! r.isError && (bool) r.structured["ok"],
+                  "klang all_notes_off tool");
+
+            r = call("list_presets", "{}");
+            check(! r.isError
+                      && r.structured["presets"].getArray() != nullptr,
+                  "klang list_presets");
+        }
+
+        std::cout << "mcp check " << (ok ? "OK" : "FAILED") << "\n";
+        return ok ? 0 : 1;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--probe-preset-switch")
+    {
+        auto loadTree = [](const juce::String& presetName)
+        {
+            auto file = juce::File::getCurrentWorkingDirectory()
+                            .getChildFile(presetName);
+
+            if (! file.existsAsFile())
+                file = juce::File(presetName);
+
+            auto xml = juce::XmlDocument::parse(file);
+            return xml != nullptr ? juce::ValueTree::fromXml(*xml)
+                                  : juce::ValueTree();
+        };
+
+        const juce::String startName =
+            argc > 2 ? argv[2] : "presets/Init.xml";
+        const juce::String targetName =
+            argc > 3 ? argv[3]
+                     : "verification/presets/Tutorial/1 MasterFX Lab Mono.xml";
+        const double seconds = argc > 4 ? parseDoubleArg(argv[4], 2.0) : 2.0;
+
+        auto startTree = loadTree(startName);
+        auto targetTree = loadTree(targetName);
+
+        if (! startTree.isValid() || ! targetTree.isValid())
+        {
+            std::cerr << "preset not found\n";
+            return 1;
+        }
+
+        processor->loadState(startTree);
+        processor->setPlayConfigDetails(0, 2, sampleRate, blockSize);
+        processor->prepareToPlay(sampleRate, blockSize);
+        processor->resetSafetyCounters();
+
+        juce::AudioBuffer<float> buffer(2, blockSize);
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8)100), 0);
+
+        auto render = [&](int blocks, const char* label, bool trace = false)
+        {
+            float peak = 0.0f;
+            double rmsSum = 0.0;
+            float lastPeak = 0.0f;
+            int nonFiniteBlocks = 0;
+
+            for (int b = 0; b < blocks; ++b)
+            {
+                buffer.clear();
+                processor->processBlock(buffer, midi);
+                midi.clear();
+
+                const float blockPeak =
+                    buffer.getMagnitude(0, buffer.getNumSamples());
+                float blockNonFinite = 0.0f;
+
+                for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+                {
+                    const auto* data = buffer.getReadPointer(ch);
+
+                    for (int i = 0; i < buffer.getNumSamples(); ++i)
+                        if (! std::isfinite(data[i]))
+                            blockNonFinite = 1.0f;
+                }
+
+                if (blockNonFinite > 0.0f)
+                    ++nonFiniteBlocks;
+
+                if (trace && (b < 8 || blockPeak > 0.5f))
+                    std::cout << "  block " << b << " peak=" << blockPeak
+                              << " rms="
+                              << buffer.getRMSLevel(0, 0,
+                                                    buffer.getNumSamples())
+                              << "\n";
+
+                peak = juce::jmax(peak, blockPeak);
+                rmsSum += (double) buffer.getRMSLevel(0, 0,
+                                                       buffer.getNumSamples());
+                lastPeak = blockPeak;
+            }
+
+            std::cout << label << ": peak=" << peak
+                      << " avgRms=" << rmsSum / (double) juce::jmax(1, blocks)
+                      << " lastPeak=" << lastPeak
+                      << " nonFiniteBlocks=" << nonFiniteBlocks << "\n";
+            return peak;
+        };
+
+        render(32, "before");
+        processor->loadPresetState(targetTree, targetName,
+                                   "Load Preset " + targetName);
+        render(juce::jmax(1, (int) std::lround(seconds * sampleRate / blockSize)),
+               "after", true);
+
+        std::cout << "safety: nonFinite=" << processor->getSafetyNonFiniteCount()
+                  << " filterResets=" << processor->getSafetyFilterResetCount()
+                  << " clamps=" << processor->getSafetyClampCount() << "\n";
         return 0;
     }
 

@@ -19,6 +19,7 @@
 #include "../UiFont.h"
 #include "UiInteraction.h"
 #include "UiAccessibility.h"
+#include "TextWrap.h"
 
 #ifndef KLANG_THEME_CUSTOMIZATION
  #define KLANG_THEME_CUSTOMIZATION 0
@@ -1494,7 +1495,7 @@ public:
     }
 
     // Closed Film model title: short Braids codes are prefixed with
-    // "Model: " (painted uppercase); the open list shows the bare names.
+    // "Model " (painted uppercase); the open list shows the bare names.
     juce::String filmDisplayText() const
     {
         const auto text = getText();
@@ -3847,6 +3848,11 @@ struct GuiSettingsTexts
     juce::String folder      { "USER FOLDER" };
     juce::String rescan      { "Rescan Folder" };
     juce::String openFolder  { "Open Folder" };
+    juce::String mcp         { "MCP SERVER" };
+    juce::String mcpOff      { "Off" };
+    juce::String mcpOn       { "On" };
+    juce::String mcpCopy     { "Copy URL" };
+    juce::String mcpHint     { "Local HTTP endpoint for AI control.\nCopy the URL into your MCP client." };
     juce::String close       { "Close" };
     juce::String cpuFallbackTitle { "FILM RENDERER: CPU FALLBACK!" };
     juce::String cpuFallbackForcedTitle { "FILM RENDERER: CPU FALLBACK (FORCED)!" };
@@ -3854,7 +3860,7 @@ struct GuiSettingsTexts
         "GPU mode is not active: grain only, no glow. The Film design is not reproduced 100 %." };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 29;
+inline constexpr int guiSettingsSchemaVersion = 32;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -3901,6 +3907,11 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("folder", t.folder);
     root->setProperty("rescan", t.rescan);
     root->setProperty("openFolder", t.openFolder);
+    root->setProperty("mcp", t.mcp);
+    root->setProperty("mcpOff", t.mcpOff);
+    root->setProperty("mcpOn", t.mcpOn);
+    root->setProperty("mcpCopy", t.mcpCopy);
+    root->setProperty("mcpHint", t.mcpHint);
     root->setProperty("close", t.close);
     root->setProperty("cpuFallbackTitle", t.cpuFallbackTitle);
     root->setProperty("cpuFallbackForcedTitle", t.cpuFallbackForcedTitle);
@@ -3981,6 +3992,11 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("folder", texts.folder);
         take("rescan", texts.rescan);
         take("openFolder", texts.openFolder);
+        take("mcp", texts.mcp);
+        take("mcpOff", texts.mcpOff);
+        take("mcpOn", texts.mcpOn);
+        take("mcpCopy", texts.mcpCopy);
+        take("mcpHint", texts.mcpHint);
         take("close", texts.close);
         take("cpuFallbackTitle", texts.cpuFallbackTitle);
         take("cpuFallbackForcedTitle", texts.cpuFallbackForcedTitle);

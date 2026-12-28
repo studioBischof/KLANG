@@ -393,6 +393,8 @@ private:
     int lastStage = 0;
 };
 
+class KlangMcp;
+
 class MacroSixAudioProcessor : public juce::AudioProcessor
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
     , public clap_juce_extensions::clap_juce_audio_processor_capabilities
@@ -400,7 +402,7 @@ class MacroSixAudioProcessor : public juce::AudioProcessor
 {
 public:
     MacroSixAudioProcessor();
-    ~MacroSixAudioProcessor() override = default;
+    ~MacroSixAudioProcessor() override;
 
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
     bool supportsDirectEvent(uint16_t spaceId, uint16_t type) override;
@@ -497,6 +499,18 @@ public:
     {
         presetFadeRequested.store(false, std::memory_order_relaxed);
     }
+
+    // Local MCP server (Settings -> MCP SERVER). The server is owned by the
+    // processor so it keeps running while the editor window is closed.
+    bool setMcpEnabled(bool enabled);
+    bool isMcpRunning() const;
+    juce::String getMcpStatusText() const;
+    juce::String getMcpUrl() const;
+
+    // Thread-safe MIDI injection for MCP note tools; merged on the audio
+    // thread at the start of the next processBlock.
+    void injectMcpMidiMessage(const juce::MidiMessage& message,
+                              int sampleOffset = 0);
 
     int readScopeSamples(float* dest, int maxSamples) const;
 
@@ -661,6 +675,12 @@ public:
     }
 
 private:
+    friend class KlangMcp;
+
+    std::unique_ptr<KlangMcp> mcp;
+    juce::CriticalSection mcpMidiLock;
+    juce::MidiBuffer mcpPendingMidi;
+
     static constexpr int kMaxVoices = 24;
     static constexpr int kRingSize = 32768;
     static constexpr int kFilterSpectrumRingSize = 16384;

@@ -138,6 +138,7 @@ if ($SafetyOnly) {
         '--check-theme',
         '--check-preset-theme',
         '--check-preset-fade',
+        '--check-mcp',
         '--check-undo',
         '--check-preset-undo',
         '--check-preset-title',

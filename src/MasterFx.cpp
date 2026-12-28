@@ -804,9 +804,21 @@ void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
         const auto coeffs =
             juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass(
                 currentSampleRate, lowCut, 0.7071f);
+
+        // ArrayCoefficients returns the raw {b0, b1, b2, a0, a1, a2} set,
+        // while Coefficients stores the five a0-normalised values
+        // {b0, b1, b2, a1, a2} without a0. Copying all six entries directly
+        // into the five-element coefficient array would shift the
+        // denominator and overwrite the neighbouring heap memory.
+        const float a0Inv = juce::approximatelyEqual(coeffs[3], 0.0f)
+                                ? 0.0f
+                                : 1.0f / coeffs[3];
         auto* raw = irLowCutCoeffs->getRawCoefficients();
-        for (size_t i = 0; i < coeffs.size(); ++i)
-            raw[i] = coeffs[i];
+        raw[0] = coeffs[0] * a0Inv;
+        raw[1] = coeffs[1] * a0Inv;
+        raw[2] = coeffs[2] * a0Inv;
+        raw[3] = coeffs[4] * a0Inv;
+        raw[4] = coeffs[5] * a0Inv;
         irLowCutCoeffsHz = lowCut;
     }
 
