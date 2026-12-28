@@ -380,7 +380,7 @@ public:
             childBottom = juce::jmax(childBottom, child->getBottom());
 
         if (childBottom > 1 && childBottom <= menuWindow.getHeight())
-            menuWindow.setSize(menuWindow.getWidth(), childBottom - 1);
+            menuWindow.setSize(menuWindow.getWidth(), childBottom);
 
         // Open dropdown lists are clickable rows: hand cursor on every enabled
         // item, section separators stay normal.
@@ -432,8 +432,6 @@ public:
         // Only the ticked/current entry gets the red bar and bold text. Its
         // text colour stays the normal popup text colour (like the KLANG
         // browser list); selected rows are never tinted red.
-        g.setColour(textColour.withMultipliedAlpha(isActive ? 1.0f : 0.5f));
-
         auto r = area.reduced(1);
         r.reduce(juce::jmin(5, area.getWidth() / 20), 0);
 
