@@ -32,6 +32,11 @@
   no full-canvas CPU effect) stay intact while glow and dropdown halo are
   omitted. GUI OPTIONS shows a CPU-fallback notice that the Film design is not
   reproduced 100 %.
+- **GPU-Film-Bloom als Zwei-Pass:** Der Film-Glow nutzt jetzt Bright-Pass in
+  ein halb aufgelöstes Offscreen-Ziel plus separablen 9-Tap-Blur (H/V) und
+  einen einzelnen Bloom-Sample im Composite statt 24 Vollbild-Taps pro Pixel;
+  Optik (Schwelle, Gamma-Boost, additive Gewichtung, Grain/Halo danach) bleibt
+  erhalten, große Fenster/schwache GPUs werden deutlich entlastet.
 - **Performance and robustness:** faster scope trigger/window and paint path,
   batched scope publishing, filter-pack prefiltering and bitmask voice
   tracking, cached Master FX parameter pointers, cached FilmEffect prefix

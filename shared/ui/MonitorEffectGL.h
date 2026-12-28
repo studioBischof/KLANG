@@ -244,6 +244,56 @@ public:
     }
 
 private:
+    bool ensureBloomBuffers(int w, int h)
+    {
+        const int bw = juce::jmax(1, (w + 1) / 2);
+        const int bh = juce::jmax(1, (h + 1) / 2);
+
+        if (bloomA.isValid() && bloomB.isValid()
+            && bloomA.getWidth() == bw && bloomA.getHeight() == bh
+            && bloomB.getWidth() == bw && bloomB.getHeight() == bh)
+            return true;
+
+        unbindBloomTextureUnit();
+        bloomA.release();
+        bloomB.release();
+
+        if (! bloomA.initialise(context, bw, bh)
+            || ! bloomB.initialise(context, bw, bh))
+        {
+            bloomA.release();
+            bloomB.release();
+            return false;
+        }
+
+        return true;
+    }
+
+    void unbindBloomTextureUnit()
+    {
+        if (context.extensions.glActiveTexture != nullptr)
+        {
+            context.extensions.glActiveTexture(juce::gl::GL_TEXTURE2);
+            juce::gl::glBindTexture(juce::gl::GL_TEXTURE_2D, 0);
+            context.extensions.glActiveTexture(juce::gl::GL_TEXTURE0);
+        }
+    }
+
+    bool drawBloomPass(juce::OpenGLFrameBuffer& target,
+                       juce::OpenGLGraphicsContextCustomShader& pass)
+    {
+        auto ctx = juce::createOpenGLGraphicsContext(context, target);
+
+        if (ctx == nullptr)
+            return false;
+
+        const juce::Rectangle<int> area(0, 0, target.getWidth(),
+                                        target.getHeight());
+        ctx->clipToRectangle(area);
+        pass.fillRect(*ctx, area);
+        return true;
+    }
+
     bool postProcess(const juce::OpenGLContext::ComponentRenderPostProcessArgs& args)
     {
         // All of this runs on the GL render thread, which is also where the
@@ -262,6 +312,79 @@ private:
         sourceWidth = args.sourceWidth;
         sourceHeight = args.sourceHeight;
 
+        if (! compileChecked)
+        {
+            compileChecked = true;
+
+            // A broken program would silently draw nothing; report it as "not
+            // ready" so the editor falls back to the CPU path.
+            auto probe = juce::createOpenGLGraphicsContext(context, 2, 2);
+            const bool ok = probe != nullptr
+                            && shader != nullptr && brightShader != nullptr
+                            && blurShader != nullptr
+                            && shader->checkCompilation(*probe).wasOk()
+                            && brightShader->checkCompilation(*probe).wasOk()
+                            && blurShader->checkCompilation(*probe).wasOk();
+
+            if (! ok)
+            {
+                shaderFailed.store(true, std::memory_order_relaxed);
+                return false;
+            }
+        }
+
+        if (shaderFailed.load(std::memory_order_relaxed))
+            return false;
+
+        // Film glow is a real two-pass bloom: bright pass into a half-res
+        // buffer, separable box/Gaussian blur H then V, then the final
+        // composite samples that blurred texture instead of 24 full-res taps.
+        // Capture the atomics once on the GL thread so needBloom and the
+        // uniform values can never disagree inside one presented frame.
+        filmModeForPass = filmMode.load(std::memory_order_relaxed) > 0.5f;
+        filmGlowForPass = filmGlow.load(std::memory_order_relaxed);
+        const bool needBloom = filmModeForPass && filmGlowForPass > 0.001f;
+
+        bloomTextureForFinal = 0;
+
+        if (needBloom)
+        {
+            if (! ensureBloomBuffers(w, h))
+            {
+                shaderFailed.store(true, std::memory_order_relaxed);
+                return false;
+            }
+
+            const int bw = bloomA.getWidth();
+            const int bh = bloomA.getHeight();
+
+            // Unbind last frame's bloom texture from unit 2 before rendering
+            // into bloomA again (avoids any feedback/stale-sampler state).
+            unbindBloomTextureUnit();
+
+            // 1. Bright pass: source UI -> bloomA (half res, 2x2 threshold).
+            if (! drawBloomPass(bloomA, *brightShader))
+                return false;
+
+            // 2. Horizontal separable blur: bloomA -> bloomB.
+            blurStepX = 1.0f / (float) juce::jmax(1, bw);
+            blurStepY = 0.0f;
+            passInputTexture = bloomA.getTextureID();
+
+            if (! drawBloomPass(bloomB, *blurShader))
+                return false;
+
+            // 3. Vertical separable blur: bloomB -> bloomA.
+            blurStepX = 0.0f;
+            blurStepY = 1.0f / (float) juce::jmax(1, bh);
+            passInputTexture = bloomB.getTextureID();
+
+            if (! drawBloomPass(bloomA, *blurShader))
+                return false;
+
+            bloomTextureForFinal = bloomA.getTextureID();
+        }
+
         juce::gl::glViewport(0, 0, w, h);
 
         // Fresh low-level wrapper per presented frame: caching it across
@@ -273,23 +396,6 @@ private:
             return false;
 
         out->clipToRectangle(juce::Rectangle<int>(0, 0, w, h));
-
-        if (! compileChecked)
-        {
-            compileChecked = true;
-
-            // A broken program would silently draw nothing; report it as "not
-            // ready" so the editor falls back to the CPU path.
-            if (! shader->checkCompilation(*out).wasOk())
-            {
-                shaderFailed.store(true, std::memory_order_relaxed);
-                return false;
-            }
-        }
-
-        if (shaderFailed.load(std::memory_order_relaxed))
-            return false;
-
         shader->fillRect(*out, juce::Rectangle<int>(0, 0, w, h));
 
         presentedFrames.fetch_add(1, std::memory_order_relaxed);
@@ -326,10 +432,50 @@ private:
 
         shader = std::make_unique<juce::OpenGLGraphicsContextCustomShader>(
             shaderCode());
+        brightShader = std::make_unique<juce::OpenGLGraphicsContextCustomShader>(
+            brightPassShaderCode());
+        blurShader = std::make_unique<juce::OpenGLGraphicsContextCustomShader>(
+            blurPassShaderCode());
 
-        // Pre-compile/link the program now (context is active on this
+        brightShader->onShaderActivated =
+            [this](juce::OpenGLShaderProgram& program)
+        {
+            program.setUniform("tex", 0);
+            program.setUniform(
+                "resolution",
+                (float) juce::jmax(1, bloomA.getWidth()),
+                (float) juce::jmax(1, bloomA.getHeight()));
+            program.setUniform(
+                "sourceTexel",
+                1.0f / (float) juce::jmax(1, sourceWidth),
+                1.0f / (float) juce::jmax(1, sourceHeight));
+
+            if (context.extensions.glActiveTexture != nullptr)
+                context.extensions.glActiveTexture(juce::gl::GL_TEXTURE0);
+
+            juce::gl::glBindTexture(juce::gl::GL_TEXTURE_2D, sourceTexture);
+        };
+
+        blurShader->onShaderActivated =
+            [this](juce::OpenGLShaderProgram& program)
+        {
+            program.setUniform("tex", 0);
+            program.setUniform(
+                "resolution",
+                (float) juce::jmax(1, bloomA.getWidth()),
+                (float) juce::jmax(1, bloomA.getHeight()));
+            program.setUniform("stepTexel", blurStepX, blurStepY);
+
+            if (context.extensions.glActiveTexture != nullptr)
+                context.extensions.glActiveTexture(juce::gl::GL_TEXTURE0);
+
+            juce::gl::glBindTexture(juce::gl::GL_TEXTURE_2D, passInputTexture);
+        };
+
+        // Pre-compile/link all programs now (context is active on this
         // thread) so the first presented frame does not pay the compile
-        // latency in postProcess.
+        // latency in postProcess. A broken shader reports "not ready" so
+        // the editor falls back to the CPU path.
         {
             auto out = juce::createOpenGLGraphicsContext(context, 2, 2);
 
@@ -337,7 +483,9 @@ private:
             {
                 compileChecked = true;
 
-                if (! shader->checkCompilation(*out).wasOk())
+                if (! shader->checkCompilation(*out).wasOk()
+                    || ! brightShader->checkCompilation(*out).wasOk()
+                    || ! blurShader->checkCompilation(*out).wasOk())
                     shaderFailed.store(true, std::memory_order_relaxed);
             }
         }
@@ -349,6 +497,7 @@ private:
 
             program.setUniform("tex", 0);
             program.setUniform("grainTex", 1);
+            program.setUniform("bloomTex", 2);
             program.setUniform("resolution", outW, outH);
             program.setUniform("designSize",
                                filmDesignW.load(std::memory_order_relaxed),
@@ -369,13 +518,10 @@ private:
                                bgR.load(std::memory_order_relaxed),
                                bgG.load(std::memory_order_relaxed),
                                bgB.load(std::memory_order_relaxed));
-            program.setUniform("filmMode",
-                               filmMode.load(std::memory_order_relaxed) ? 1.0f
-                                                                        : 0.0f);
+            program.setUniform("filmMode", filmModeForPass ? 1.0f : 0.0f);
             program.setUniform("filmGrain",
                                filmGrain.load(std::memory_order_relaxed));
-            program.setUniform("filmGlow",
-                               filmGlow.load(std::memory_order_relaxed));
+            program.setUniform("filmGlow", filmGlowForPass);
             program.setUniform("filmIntro",
                                filmIntro.load(std::memory_order_relaxed));
             program.setUniform("filmHaloRect",
@@ -393,6 +539,9 @@ private:
 
             if (context.extensions.glActiveTexture != nullptr)
             {
+                context.extensions.glActiveTexture(juce::gl::GL_TEXTURE2);
+                juce::gl::glBindTexture(juce::gl::GL_TEXTURE_2D,
+                                        bloomTextureForFinal);
                 context.extensions.glActiveTexture(juce::gl::GL_TEXTURE1);
                 juce::gl::glBindTexture(juce::gl::GL_TEXTURE_2D,
                                         grainTexture);
@@ -414,6 +563,12 @@ private:
     {
         contextCreated.store(false, std::memory_order_relaxed);
         compileChecked = false;
+        bloomTextureForFinal = 0;
+        passInputTexture = 0;
+
+        unbindBloomTextureUnit();
+        bloomA.release();
+        bloomB.release();
 
         if (grainTexture != 0)
         {
@@ -421,7 +576,74 @@ private:
             grainTexture = 0;
         }
 
+        brightShader.reset();
+        blurShader.reset();
         shader.reset();
+    }
+
+    static juce::String brightPassShaderCode()
+    {
+        return R"(
+            uniform sampler2D tex;
+            uniform vec2 resolution;
+            uniform vec2 sourceTexel;
+
+            float luma(vec3 c)
+            {
+                return dot(c, vec3(0.299, 0.587, 0.114));
+            }
+
+            vec3 brightSample(vec2 uv)
+            {
+                vec3 c = texture2D(tex, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
+                float l = luma(c);
+                float t = clamp((l - 0.55) / 0.35, 0.0, 1.0);
+                return c * t;
+            }
+
+            void main()
+            {
+                vec2 uv = gl_FragCoord.xy / resolution;
+                // 2x2 source coverage of one half-res bloom texel, with the
+                // same per-sample contrast threshold as the reference glow.
+                vec3 sum = brightSample(uv + vec2(-0.5, -0.5) * sourceTexel);
+                sum += brightSample(uv + vec2( 0.5, -0.5) * sourceTexel);
+                sum += brightSample(uv + vec2(-0.5,  0.5) * sourceTexel);
+                sum += brightSample(uv + vec2( 0.5,  0.5) * sourceTexel);
+                gl_FragColor = vec4(sum * 0.25, 1.0);
+            }
+        )";
+    }
+
+    static juce::String blurPassShaderCode()
+    {
+        return R"(
+            uniform sampler2D tex;
+            uniform vec2 resolution;
+            uniform vec2 stepTexel;
+
+            vec3 sampleAt(vec2 uv)
+            {
+                return texture2D(tex, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
+            }
+
+            void main()
+            {
+                vec2 uv = gl_FragCoord.xy / resolution;
+                // 9-tap separable Gaussian-like kernel at half resolution;
+                // support of 4 bloom texels = 8 design px on the 1388 canvas.
+                vec3 c = sampleAt(uv) * 0.224;
+                c += (sampleAt(uv + stepTexel)
+                      + sampleAt(uv - stepTexel)) * 0.192;
+                c += (sampleAt(uv + 2.0 * stepTexel)
+                      + sampleAt(uv - 2.0 * stepTexel)) * 0.121;
+                c += (sampleAt(uv + 3.0 * stepTexel)
+                      + sampleAt(uv - 3.0 * stepTexel)) * 0.056;
+                c += (sampleAt(uv + 4.0 * stepTexel)
+                      + sampleAt(uv - 4.0 * stepTexel)) * 0.019;
+                gl_FragColor = vec4(c, 1.0);
+            }
+        )";
     }
 
     static juce::String shaderCode()
@@ -429,6 +651,7 @@ private:
         return R"(
             uniform sampler2D tex;
             uniform sampler2D grainTex;
+            uniform sampler2D bloomTex;
             uniform vec2 resolution;
             uniform vec2 designSize;
             uniform float curve;
@@ -446,14 +669,6 @@ private:
             float luma(vec3 c)
             {
                 return dot(c, vec3(0.299, 0.587, 0.114));
-            }
-
-            vec3 brightSample(vec2 uv)
-            {
-                vec3 c = texture2D(tex, clamp(uv, vec2(0.0), vec2(1.0))).rgb;
-                float l = luma(c);
-                float t = clamp((l - 0.55) / 0.35, 0.0, 1.0);
-                return c * t;
             }
 
             vec3 sampleUi(vec2 uv)
@@ -476,39 +691,7 @@ private:
 
                     if (filmGlow > 0.001)
                     {
-                        vec2 d = vec2(1.0) / designSize;
-                        vec3 inner = vec3(0.0);
-                        vec3 mid = vec3(0.0);
-                        vec3 outer = vec3(0.0);
-
-                        inner += brightSample(fuv + vec2( 1.6,  0.0) * d);
-                        inner += brightSample(fuv + vec2(-1.6,  0.0) * d);
-                        inner += brightSample(fuv + vec2( 0.0,  1.6) * d);
-                        inner += brightSample(fuv + vec2( 0.0, -1.6) * d);
-                        inner += brightSample(fuv + vec2( 1.13,  1.13) * d);
-                        inner += brightSample(fuv + vec2(-1.13,  1.13) * d);
-                        inner += brightSample(fuv + vec2( 1.13, -1.13) * d);
-                        inner += brightSample(fuv + vec2(-1.13, -1.13) * d);
-
-                        mid += brightSample(fuv + vec2( 3.5,  0.0) * d);
-                        mid += brightSample(fuv + vec2(-3.5,  0.0) * d);
-                        mid += brightSample(fuv + vec2( 0.0,  3.5) * d);
-                        mid += brightSample(fuv + vec2( 0.0, -3.5) * d);
-                        mid += brightSample(fuv + vec2( 2.48,  2.48) * d);
-                        mid += brightSample(fuv + vec2(-2.48,  2.48) * d);
-                        mid += brightSample(fuv + vec2( 2.48, -2.48) * d);
-                        mid += brightSample(fuv + vec2(-2.48, -2.48) * d);
-
-                        outer += brightSample(fuv + vec2( 7.0,  0.0) * d);
-                        outer += brightSample(fuv + vec2(-7.0,  0.0) * d);
-                        outer += brightSample(fuv + vec2( 0.0,  7.0) * d);
-                        outer += brightSample(fuv + vec2( 0.0, -7.0) * d);
-                        outer += brightSample(fuv + vec2( 4.95,  4.95) * d);
-                        outer += brightSample(fuv + vec2(-4.95,  4.95) * d);
-                        outer += brightSample(fuv + vec2( 4.95, -4.95) * d);
-                        outer += brightSample(fuv + vec2(-4.95, -4.95) * d);
-
-                        vec3 glowRgb = (inner * 1.0 + mid * 0.8 + outer * 0.6) / 19.2;
+                        vec3 glowRgb = texture2D(bloomTex, fuv).rgb;
                         float gl = luma(glowRgb);
                         if (gl > 0.0001)
                             glowRgb *= pow(gl, 0.55) / gl;
@@ -620,12 +803,22 @@ private:
     juce::Component& target;
     juce::OpenGLContext context;
     std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> shader;
+    std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> brightShader;
+    std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> blurShader;
+    juce::OpenGLFrameBuffer bloomA;
+    juce::OpenGLFrameBuffer bloomB;
     std::vector<juce::uint8> grainBytes;
 
     // Set from the hook just before fillRect(), read from onShaderActivated
     // (same thread, same call).
     GLuint sourceTexture = 0;
     GLuint grainTexture = 0;
+    GLuint passInputTexture = 0;
+    GLuint bloomTextureForFinal = 0;
+    bool filmModeForPass = false;
+    float filmGlowForPass = 0.0f;
+    float blurStepX = 0.0f;
+    float blurStepY = 0.0f;
     int sourceWidth = 0;
     int sourceHeight = 0;
 

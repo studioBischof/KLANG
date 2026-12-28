@@ -27,6 +27,10 @@ Designwerten gilt das Designsystem-Dokument.
   Flächen). Kein Black-Ink-Umschalter.
 - Filmkorn ist ein statisches, deterministisches 256×256-Tile (Seed
   `0x4b4c414e`, 4.0 % Deckung); **keine Grain-Animation**.
+- **GPU-Bloom:** Der Film-Glow läuft als Zwei-Pass-Bloom (halb aufgelöster
+  Bright-Pass, separabler 9-Tap-Blur horizontal/vertikal, ein Bloom-Sample im
+  Composite) statt 24 Vollbild-Taps pro Pixel; Schwellen/Gamma/Gewichtung
+  bleiben gleich, Grain und Dropdown-Halo kommen weiterhin danach.
 - **GPU/CPU-Renderer:** Standard ist der GPU-Postprocess (Bloom/Glow,
   Dropdown-Halo, Grain). Ohne GPU (OpenGL nicht verfügbar, Start fehlgeschlagen
   oder ohne GPU gebaut) greift der schlanke **CPU-Fallback**: gleiche Farben,

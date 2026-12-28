@@ -6,6 +6,33 @@ Alle Änderungen sind klangneutral ausgelegt und, wo möglich, per Nulltest
 (byte-identische WAV-Ausgabe alt vs. neu) abgesichert. Die Compressor- und
 Tape-Signalverarbeitung blieb bewusst unverändert.
 
+## 2026-12-28 - GPU-Film-Bloom (Zwei-Pass) und CPU-Fallback-Grain
+
+- **GPU-Film-Shader (`shared/ui/MonitorEffectGL.h`):** Der bisherige
+  24-Tap-Glow (3 Ringe x 8 Samples pro Vollbild-Pixel) ist durch einen
+  echten Zwei-Pass-Bloom ersetzt:
+  1. Bright-Pass in ein halb aufgelöstes `OpenGLFrameBuffer` (`bloomA`),
+     weiterhin mit derselben Luminanz-Schwelle pro Quell-Sample (2x2-Abdeckung
+     je Bloom-Texel).
+  2. Separabler 9-Tap-Blur horizontal (`bloomA -> bloomB`) und vertikal
+     (`bloomB -> bloomA`), Support 8 Design-Pixel.
+  3. Finaler Film-Shader liest `bloomA` als eine Textur (Unit 2) und macht
+     weiterhin Gamma-Anhebung/Boost, additive Gewichtung (`filmGlow * 0.38`),
+     Grain, Dropdown-Halo und Intro-Fade.
+  Statt 24 Vollbild-Textursamples pro Pixel laufen nun ein Bright-Pass
+  (halbe Auflösung), zwei kleine Blur-Pässe und ein einzelner Bloom-Sample im
+  Composite; Buffer werden bei Größenänderung/Kontextschluss sauber
+  released. CRT-Legacy-Zweig bleibt unverändert.
+- **CPU-Fallback:** Statt eines vollflächigen `ImageEffectFilter`
+  (Full-Editor-Offscreen + Per-Pixel-Grain bei jedem Scope-/Graph-Repaint)
+  wird ein einmaliges 256x256-ARGB-Grain-Tile gecacht und in
+  `paintOverChildren` nur noch gekachelt geblittet; Intro-Fade ist ein
+  Alpha-Overlay. Glow/Halo bleiben im CPU-Fallback aus.
+- **Verifikation:** `KLANGRender --check-film-cpu` als Gate (JSON-Force,
+  Settings-Hinweis, Normalmodus); `run-checks` 39/39 in Default- und
+  CLAP-Build, Nulltest 11/11, Bench 14/14. GPU-Shader wurden zusätzlich per
+  WebGL-GLSL-Compile/Link geprüft.
+
 ## Messmethode
 
 - `KLANGRender --bench 2 512` (48 kHz, 512 Samples, 2 s Audio pro Fall,

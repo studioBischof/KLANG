@@ -101,9 +101,8 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
 - [x] Tabellentests "Host-Text == Editor-Text" + Parse-Roundtrip.
 
 ### P1 — GPU/Performance nächste Runde
-- [ ] Zwei-Pass-Film-Bloom (Bright-Pass → kleiner FBO-/Mip-Blur →
-      Composite) statt 24 Taps pro Pixel; Halo per Scissor/Bounding-Box;
-      Optik gegen CPU-Referenz und Bitwig prüfen.
+- [x] Zwei-Pass-Film-Bloom (Bright-Pass -> halb aufgeloester FBO-Blur -> Composite) statt 24 Taps pro Pixel (implementiert 28.12.2026).
+- [ ] Halo per Scissor/Bounding-Box; Optik gegen CPU-Referenz und Bitwig pruefen.
 - [ ] CPU/GPU-Bloom-/Grain-Parität prüfen und Doku ehrlich angleichen
       (aktuell unterschiedliche Bloom-Verfahren).
 - [ ] Optional: `MonitorEffectGL`-Retry bei neuem `visibilityChanged` nach
