@@ -2791,8 +2791,9 @@ pitch transitions and latched notes.
   exactly as before. Models whose sound depends on combining the sources
   (`////`, `RING`, `SYN-`, `SYN/`) are not split. **Unison** counts synth
   voices per note, not these internal sources: the two multiply (e.g. `SIx3`
-  with Unison `2` plays 6 sources through 2 synth voices; the Unison caption
-  shows `UNISON 2x3=6`). Each synth voice uses one filter in mono; internal
+  with Unison `2` plays 6 sources through 2 synth voices; the Unison value
+  readout shows the effective source count, e.g. `6` for `2x3`). Each synth
+  voice uses one filter in mono; internal
   Pan Spread adds the second stereo filter lane for that voice.
 - **Voice Phase:** **Free** lets the oscillators keep running between notes,
   so successive notes can start at different phases (organic, warm). **Retrigger**

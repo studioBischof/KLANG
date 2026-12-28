@@ -23,6 +23,13 @@
 #include <algorithm>
 #include <cmath>
 
+#if defined(__SSE__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 1)
+#include <xmmintrin.h>
+#define KLANG_PHASE_WEAVE_SSE 1
+#else
+#define KLANG_PHASE_WEAVE_SSE 0
+#endif
+
 #include "plaits/dsp/oscillator/sine_oscillator.h"
 #include "stmlib/dsp/dsp.h"
 #include "stmlib/dsp/parameter_interpolator.h"
@@ -72,6 +79,29 @@ inline float HarmonicWave(
   }
   return sum;
 }
+
+#if KLANG_PHASE_WEAVE_SSE
+// Same Chebyshev recurrence for the four phase-offset voices in parallel.
+// Per-lane operation order matches HarmonicWave exactly, so the output is
+// bit-identical while the 8-partial recurrence runs on four lanes at once.
+inline void HarmonicWave4(
+    const float x[4],
+    const __m128* partial_amplitude,
+    float out[4]) {
+  const __m128 xv = _mm_set_ps(x[3], x[2], x[1], x[0]);
+  const __m128 two_x = _mm_mul_ps(xv, _mm_set1_ps(2.0f));
+  __m128 previous = _mm_set1_ps(1.0f);
+  __m128 current = xv;
+  __m128 sum = _mm_setzero_ps();
+  for (int i = 0; i < kPhaseWeavePartials; ++i) {
+    sum = _mm_add_ps(sum, _mm_mul_ps(partial_amplitude[i], current));
+    const __m128 next = _mm_sub_ps(_mm_mul_ps(two_x, current), previous);
+    previous = current;
+    current = next;
+  }
+  _mm_storeu_ps(out, sum);
+}
+#endif
 
 }  // namespace
 
@@ -124,6 +154,13 @@ void PhaseWeaveEngine::Render(
   for (int i = 0; i < kPhaseWeavePartials; ++i) {
     partial_amplitude[i] *= partial_gain;
   }
+
+#if KLANG_PHASE_WEAVE_SSE
+  __m128 partial_amplitude_vec[kPhaseWeavePartials];
+  for (int i = 0; i < kPhaseWeavePartials; ++i) {
+    partial_amplitude_vec[i] = _mm_set1_ps(partial_amplitude[i]);
+  }
+#endif
 
   const float target_spread = 0.48f * parameters.timbre * parameters.timbre;
   const float target_rotation = (parameters.twist - 0.5f) * 0.36f;
@@ -193,9 +230,17 @@ void PhaseWeaveEngine::Render(
     offset[3] = spread * (0.86f - 0.32f * constellation) + drift_[3];
 
     float voice[4];
+#if KLANG_PHASE_WEAVE_SSE
+    float x[4];
+    for (int j = 0; j < 4; ++j) {
+      x[j] = SineNoWrap(WrapPhase(phase_ + offset[j]));
+    }
+    HarmonicWave4(x, partial_amplitude_vec, voice);
+#else
     for (int j = 0; j < 4; ++j) {
       voice[j] = HarmonicWave(phase_ + offset[j], partial_amplitude);
     }
+#endif
 
     // MORPH turns two lanes through zero into opposite-polarity cancellation.
     // The other two retain unequal weights, leaving useful sound at the

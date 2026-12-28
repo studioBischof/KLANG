@@ -6,6 +6,29 @@ Alle Änderungen sind klangneutral ausgelegt und, wo möglich, per Nulltest
 (byte-identische WAV-Ausgabe alt vs. neu) abgesichert. Die Compressor- und
 Tape-Signalverarbeitung blieb bewusst unverändert.
 
+## 2026-12-28 - Phase-Weave-SSE, Stereo-Filterpack und effektive Unison-Anzeige
+
+- **Phase Weave (`vendor/eurorack/plaits/dsp/engine2/phase_weave_engine.cc`):**
+  Die vier phasenversetzten Harmonic-Lanes werden gemeinsam per SSE2
+  ausgewertet (Chebyshev-Rekursion über 8 Partials); die Sinus-Lookups und
+  alle Ein-/Ausgangsoperationen bleiben unverändert. Ergebnis ist
+  byte-identisch (Phase-Weave-Preset-Render-Hash vor/nach der Änderung gleich).
+- **Stereo-Filterpack (`src/PluginProcessor.cpp`):** Native/intern stereo
+  arbeitende Stimmen (u. a. Phase Weave, Chords/Swarm mit Pan Spread) liefen
+  bisher pro Kanal als einzelner 4-Lane-SSE-Aufruf mit drei ungenutzten Lanes
+  (12 Stimmen = 24 Aufrufe). Der Filterpack enthält jetzt Kanäle als Lanes
+  (linker/rechter Zustand eines oder zweier Lockstep-Voices in einem Aufruf);
+  Oversampling-, Keyboard-/Scatter- und NaN-Pfade bleiben pro Lane identisch.
+- **Unison-Wertanzeige:** Bei Modellen mit internen Quellen (Braids `//x3`,
+  `-_x3`, `/\x3`, `SIx3`, `uuuu`, `WTx4`; Plaits Chords, Swarm) zeigt der
+  Unison-Readout den effektiven Source-Count (`unison × intern`, begrenzt
+  durch Voices) statt der reinen Synth-Voice-Anzahl; reine Single-Source-
+  Modelle bleiben unverändert.
+- **Messung (`--bench 1.0 128`, 48 kHz, 12 Voices, Unison 2, 6-Note-Chord,
+  Plaits Phase Weave, ohne Master-FX):** vorher mean ≈ 400 µs/p95 ≈ 443 µs,
+  nachher mean ≈ 307 µs/p95 ≈ 350 µs (≈ -23 % CPU); `run-checks` 39/39,
+  Nulltest 11/11, Bench 14/14.
+
 ## 2026-12-28 - GPU-Film-Bloom (Zwei-Pass) und CPU-Fallback-Grain
 
 - **GPU-Film-Shader (`shared/ui/MonitorEffectGL.h`):** Der bisherige

@@ -783,6 +783,17 @@ public:
         updateLabelText();
     }
 
+    // Optional display transform for the value readout (centre value and drag
+    // label): gets the raw value and the default text, returns what to show.
+    // Used e.g. for Unison on multi-source models to show the effective count.
+    void setValueTextProvider(
+        std::function<juce::String(double, const juce::String&)> provider)
+    {
+        valueTextProvider = std::move(provider);
+        updateCentreValue();
+        updateLabelText();
+    }
+
     // Shows the value while dragging even when the global numbers mode is
     // "Hidden"; the title returns as soon as the drag ends.
     void setForceDragValue(bool shouldUse)
@@ -1170,7 +1181,10 @@ private:
         centreValueLabel.setVisible(centreValueVisible && valuesVisible
                                     && (! centreValueWhenNonZero
                                         || ! atNeutral));
-        const auto text = slider.getTextFromValue(value);
+        const auto defaultText = slider.getTextFromValue(value);
+        const auto text = valueTextProvider
+                              ? valueTextProvider(value, defaultText)
+                              : defaultText;
         centreValueLabel.setText(text, juce::dontSendNotification);
 
         // Film centre readout (prototype): Chakra Petch SemiBold 16 px, or
@@ -1185,7 +1199,11 @@ private:
 
     void updateLabelText()
     {
-        const auto valueText = slider.getTextFromValue(slider.getValue());
+        const double value = slider.getValue();
+        const auto defaultText = slider.getTextFromValue(value);
+        const auto valueText = valueTextProvider
+                                   ? valueTextProvider(value, defaultText)
+                                   : defaultText;
         const bool shiftDown =
             juce::ModifierKeys::getCurrentModifiers().isShiftDown();
 
@@ -1272,6 +1290,7 @@ private:
     MacroSixSlider slider;
     MacroSixKnobStyle style;
     juce::String titleText;
+    std::function<juce::String(double, const juce::String&)> valueTextProvider;
     juce::String knobParameterId;
     bool labelBelow = false;
     bool compactRotary = false;

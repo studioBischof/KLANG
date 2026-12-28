@@ -5370,7 +5370,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     struct FilterPack
     {
         int members[4];
-        int memberCount;
+        // 0 = filterState (mono/left channel), 1 = filterStateR (right channel).
+        int channels[4];
+        int memberCount; // number of active lanes (1..4)
         bool valid;
         sst::filters::QuadFilterUnitState state;
     };
@@ -7562,6 +7564,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         int filterPackCount = 0;
         voicePackIndex.fill(-1);
 
+        const auto filterLaneState = [&](int vi, int channel)
+            -> sst::filters::QuadFilterUnitState&
+        {
+            return channel == 0 ? voices[(size_t)vi].filterState
+                                : voices[(size_t)vi].filterStateR;
+        };
+
+        const auto filterLaneOversampler = [&](int vi, int channel)
+            -> FilterOversampler&
+        {
+            return channel == 0 ? voices[(size_t)vi].filterOversampler
+                                : voices[(size_t)vi].filterOversamplerR;
+        };
+
         static const bool filterPackDisabled =
             klang::env::flag("KLANG_NO_FILTER_PACK");
 
@@ -7635,7 +7651,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 auto& state = pack.state;
 
                 for (int m = 0; m < 4; ++m)
+                {
                     pack.members[m] = m < count ? members[m] : -1;
+                    pack.channels[m] = 0;
+                }
 
                 for (int m = 0; m < count; ++m)
                     voicePackIndex[(size_t)members[m]] = filterPackCount;
@@ -7679,11 +7698,119 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 state.sampleRateInv = base.filterState.sampleRateInv;
                 ++filterPackCount;
             }
+
+            // Stereo voices carry separate left/right filter states. Pack the
+            // two channels of up to two lockstep voices into the four lanes
+            // instead of running one scalar four-lane filter call per channel.
+            for (int ai = 0; ai < chunkActiveCount; ++ai)
+            {
+                const int vi = chunkActive[ai];
+                const auto& base = voices[vi];
+
+                if (! voiceInternalStereo[(size_t)vi]
+                    || base.filterNeedsCoeffs
+                    || voicePackIndex[(size_t)vi] >= 0)
+                    continue;
+
+                const int coeffGroup = coeffGroupOfVoice[(size_t)vi];
+
+                if (coeffGroup < 0)
+                    continue;
+
+                int laneMembers[4] = { -1, -1, -1, -1 };
+                int laneChannels[4] = { 0, 0, 0, 0 };
+                int laneCount = 0;
+
+                auto addStereoVoice = [&](int vj)
+                {
+                    laneMembers[laneCount] = vj;
+                    laneChannels[laneCount] = 0;
+                    ++laneCount;
+                    laneMembers[laneCount] = vj;
+                    laneChannels[laneCount] = 1;
+                    ++laneCount;
+                };
+
+                addStereoVoice(vi);
+
+                for (int aj = ai + 1; aj < chunkActiveCount && laneCount < 4;
+                     ++aj)
+                {
+                    const int vj = chunkActive[aj];
+
+                    if (! voiceInternalStereo[(size_t)vj]
+                        || coeffGroupOfVoice[(size_t)vj] != coeffGroup
+                        || voicePackIndex[(size_t)vj] >= 0)
+                        continue;
+
+                    const auto& candidate = voices[vj];
+
+                    if (candidate.filterNeedsCoeffs
+                        || ! sameFilterCoeffs(base, candidate))
+                        continue;
+
+                    addStereoVoice(vj);
+                }
+
+                auto& pack = filterPacks[(size_t)filterPackCount];
+                pack.memberCount = laneCount;
+                pack.valid = true;
+                auto& state = pack.state;
+
+                for (int m = 0; m < 4; ++m)
+                {
+                    pack.members[m] = m < laneCount ? laneMembers[m] : -1;
+                    pack.channels[m] = m < laneCount ? laneChannels[m] : 0;
+                }
+
+                for (int m = 0; m < laneCount; m += 2)
+                    voicePackIndex[(size_t)laneMembers[m]] = filterPackCount;
+
+                for (int j = 0; j < sst::filters::n_filter_registers; ++j)
+                {
+                    float laneVals[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+                    for (int m = 0; m < laneCount; ++m)
+                        laneVals[m] = lane0(filterLaneState(
+                            laneMembers[m], laneChannels[m]).R[j]);
+
+                    state.R[j] = _mm_set_ps(laneVals[3], laneVals[2],
+                                           laneVals[1], laneVals[0]);
+                }
+
+                for (int c = 0; c < sst::filters::n_cm_coeffs; ++c)
+                {
+                    state.C[c] = _mm_set1_ps(lane0(base.filterState.C[c]));
+                    state.dC[c] = _mm_set1_ps(lane0(base.filterState.dC[c]));
+                }
+
+                for (int l = 0; l < 4; ++l)
+                {
+                    if (l < laneCount)
+                    {
+                        auto& laneState =
+                            filterLaneState(laneMembers[l], laneChannels[l]);
+                        state.DB[l] = laneState.DB[0];
+                        state.active[l] = laneState.active[0];
+                        state.WP[l] = laneState.WP[0];
+                    }
+                    else
+                    {
+                        state.DB[l] = nullptr;
+                        state.active[l] = 0;
+                        state.WP[l] = 0;
+                    }
+                }
+
+                state.sampleRate = base.filterState.sampleRate;
+                state.sampleRateInv = base.filterState.sampleRateInv;
+                ++filterPackCount;
+            }
         }
 
         const auto scatterFilterPack = [&](FilterPack& pack)
         {
-            if (!pack.valid)
+            if (! pack.valid)
                 return;
 
             alignas(16) float laneVals[4];
@@ -7694,13 +7821,15 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                 for (int m = 0; m < pack.memberCount; ++m)
                 {
-                    auto& mv = voices[(size_t)pack.members[m]];
+                    const int vi = pack.members[m];
+                    auto& mv = voices[(size_t)vi];
 
                     if (mv.filterNeedsCoeffs)
                         continue;
 
-                    mv.filterState.R[j] = _mm_move_ss(
-                        mv.filterState.R[j], _mm_set_ss(laneVals[m]));
+                    auto& laneState = filterLaneState(vi, pack.channels[m]);
+                    laneState.R[j] = _mm_move_ss(
+                        laneState.R[j], _mm_set_ss(laneVals[m]));
                 }
             }
 
@@ -7708,13 +7837,15 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             {
                 for (int m = 0; m < pack.memberCount; ++m)
                 {
-                    auto& mv = voices[(size_t)pack.members[m]];
+                    const int vi = pack.members[m];
+                    auto& mv = voices[(size_t)vi];
 
                     if (mv.filterNeedsCoeffs)
                         continue;
 
-                    mv.filterState.C[c] = pack.state.C[c];
-                    mv.filterState.dC[c] = pack.state.dC[c];
+                    auto& laneState = filterLaneState(vi, pack.channels[m]);
+                    laneState.C[c] = pack.state.C[c];
+                    laneState.dC[c] = pack.state.dC[c];
                 }
             }
 
@@ -8598,11 +8729,15 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         for (int m = 0; m < pack.memberCount; ++m)
                         {
                             const int vi = pack.members[m];
+                            const int channel = pack.channels[m];
                             float even = 0.0f, odd = 0.0f;
                             const float voiceDrive =
                                 voiceDriveG[(size_t)vi];
-                            voices[vi].filterOversampler.up(
-                                voiceFilterInput[(size_t)vi], even, odd);
+                            const float input =
+                                channel == 0 ? voiceFilterInput[(size_t)vi]
+                                             : voiceFilterInputR[(size_t)vi];
+                            filterLaneOversampler(vi, channel).up(
+                                input, even, odd);
                             lanes[m] = odd * voiceDrive;
                             evenLanes[m] = even * voiceDrive;
                         }
@@ -8621,9 +8756,11 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         for (int m = 0; m < pack.memberCount; ++m)
                         {
                             const int vi = pack.members[m];
+                            const int channel = pack.channels[m];
                             auto& mv = voices[vi];
-                            const float filtered = mv.filterOversampler.down(
-                                outA[m], outB[m]);
+                            const float filtered =
+                                filterLaneOversampler(vi, channel).down(
+                                    outA[m], outB[m]);
                             float out = filtered * voiceMakeupFor(vi);
 
                             if (!std::isfinite(out))
@@ -8637,15 +8774,23 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                 out = 0.0f;
                             }
 
-                            voiceFilteredSample[(size_t)vi] = out;
+                            if (channel == 0)
+                                voiceFilteredSample[(size_t)vi] = out;
+                            else
+                                voiceFilteredSampleR[(size_t)vi] = out;
                             filteredByPackMask |= (1u << (unsigned)vi);
                         }
                     }
                     else
                     {
                         for (int m = 0; m < pack.memberCount; ++m)
-                            lanes[m] = voiceFilterInput[(size_t)pack.members[m]]
-                                       * voiceDriveG[(size_t)pack.members[m]];
+                        {
+                            const int vi = pack.members[m];
+                            lanes[m] = (pack.channels[m] == 0
+                                            ? voiceFilterInput[(size_t)vi]
+                                            : voiceFilterInputR[(size_t)vi])
+                                       * voiceDriveG[(size_t)vi];
+                        }
 
                         const __m128 y = filterPtr(
                             &pack.state, _mm_set_ps(lanes[3], lanes[2],
@@ -8655,6 +8800,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         for (int m = 0; m < pack.memberCount; ++m)
                         {
                             const int vi = pack.members[m];
+                            const int channel = pack.channels[m];
                             auto& mv = voices[vi];
                             float out = outA[m] * voiceMakeupFor(vi);
 
@@ -8669,7 +8815,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                 out = 0.0f;
                             }
 
-                            voiceFilteredSample[(size_t)vi] = out;
+                            if (channel == 0)
+                                voiceFilteredSample[(size_t)vi] = out;
+                            else
+                                voiceFilteredSampleR[(size_t)vi] = out;
                             filteredByPackMask |= (1u << (unsigned)vi);
                         }
                     }

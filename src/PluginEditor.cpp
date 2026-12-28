@@ -1362,6 +1362,37 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         { layoutGlideRow(r); });
     voicesSection->build(voicesSectionFile(), "voices", defaultVoicesSection());
 
+    // Multi-source models stack internal sources inside every synth voice, so
+    // their effective unison count is unison x internal. Show that effective
+    // value in the Unison readout instead of the raw synth-voice count.
+    if (auto* unison = dynamic_cast<MacroSixKnob*>(
+            voicesSection->getControlForParameter("unison")))
+    {
+        unison->setValueTextProvider(
+            [this](double rawValue, const juce::String& fallback)
+            {
+                const int rawUnison =
+                    juce::jlimit(1, 8, (int) std::lround(rawValue));
+                const int currentModel = modelcatalog::clampIndex(
+                    (int) processor.apvts.getRawParameterValue("shape")->load());
+                const int sources =
+                    modelcatalog::internalSourceCount(currentModel);
+
+                if (sources <= 1)
+                    return fallback;
+
+                const int voiceLimit = juce::jlimit(
+                    1, 24,
+                    (int) processor.apvts.getRawParameterValue("voiceCount")
+                        ->load());
+                return juce::String(juce::jmin(rawUnison, voiceLimit) * sources);
+            });
+        unison->setCentreValueWhenNonZero(
+            modelcatalog::internalSourceCount(modelcatalog::clampIndex(
+                (int) processor.apvts.getRawParameterValue("shape")->load()))
+            <= 1);
+    }
+
     // Film VOICES layout: row captions, a three-way OFF/GLIDE/ALWAYS switch,
     // a horizontal glide-time slider and two hairline dividers. Hidden in
     // the other themes so the builder rows stay untouched there.
@@ -6486,6 +6517,12 @@ void MacroSixEditor::timerCallback()
                 lastUnisonCaption = "UNISON";
                 unison->setTitleText("UNISON");
             }
+
+            // Multi-source models stack internal sources inside every synth
+            // voice, so their effective unison count is unison x internal.
+            const int internalSourceCount =
+                modelcatalog::internalSourceCount(model);
+            unison->setCentreValueWhenNonZero(internalSourceCount <= 1);
         }
 
     if (activeSaveDialogMode != 0 && presetDialog != nullptr
