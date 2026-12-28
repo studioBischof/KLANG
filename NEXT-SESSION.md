@@ -7,9 +7,9 @@ Befehle und die offenen Punkte.
 
 - **Release 1.7.0 veroeffentlicht (Silent-Release-Asset aktualisiert):**
   https://github.com/studioBischof/KLANG/releases/tag/v1.7.0
-  (Tag `v1.7.0`, Commit/Stand `753056c`; Asset `KLANG-1.7.0-win64.zip`,
-  10.394.121 Bytes, SHA-256
-  `91CE53B96ABF04E2D086938C4A41765E3AA319667E6AC1D11042525B6B96D2CB`).
+  (Tag `v1.7.0`, Commit/Stand `49b6b72`; Asset `KLANG-1.7.0-win64.zip`,
+  10.397.022 Bytes, SHA-256
+  `CA3DCB465B833E0DC502C4B29D9091C70EC811E7DE842DC3A74444085A778197`).
 - **KLANG ist Film-only:** `KLANG.vst3` / `KLANG.clap` sind der Film-Build,
   gui-state v10, einheitliche numerische Werteanzeige mit Einheiten und
   Feinmodus-Dezimalen, Tab-Fokusrahmen, Performance-Runde, Landingpage/Manual/
