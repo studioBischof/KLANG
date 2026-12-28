@@ -6379,13 +6379,27 @@ void MacroSixEditor::timerCallback()
                   || ! monitorGLEffect->hasPresentedFrame())
                  && now - gpuStartedAt > 2000.0)
         {
-            monitorGpu = false;
-            gpuStartedAt = 0.0;
-            // Continue the intro from the progress the CPU pre-run already
-            // reached (no reset back to 0, no jump to full opacity): the
-            // warm-up path caps the elapsed time at 85 % for this hand-over.
-            filmIntroLastMs = now;
-            applyMonitorSettings(false);
+            if (monitorGLEffect->hasEverPresentedFrame())
+            {
+                // The GL context worked before and was lost (driver reset,
+                // host reparenting). Keep the CPU film look active and retry
+                // the GPU context instead of giving up permanently.
+                filmGpuSwitched = false;
+                monitorGLEffect->reconnect();
+                gpuStartedAt = now;
+                filmIntroLastMs = now;
+                applyMonitorSettings(false);
+            }
+            else
+            {
+                monitorGpu = false;
+                gpuStartedAt = 0.0;
+                // Continue the intro from the progress the CPU pre-run already
+                // reached (no reset back to 0, no jump to full opacity): the
+                // warm-up path caps the elapsed time at 85 % for this hand-over.
+                filmIntroLastMs = now;
+                applyMonitorSettings(false);
+            }
         }
     }
 #endif
@@ -7596,8 +7610,17 @@ void MacroSixEditor::visibilityChanged()
         }
 
         // Bring the GL context up as early as possible (message thread)
-        // so shader compilation overlaps the host window opening.
+        // so shader compilation overlaps the host window opening. A context
+        // lost while hidden gets reattached here before the GPU hand-over.
 #if KLANG_CRT_GPU
+        if (monitorGLEffect != nullptr && monitorGLEffect->hasLostContext()
+            && ! filmCpuFallbackForced && monitorGpu)
+        {
+            filmGpuSwitched = false;
+            gpuStartedAt = 0.0;
+            monitorGLEffect->reconnect();
+            applyMonitorSettings(false);
+        }
         ensureGpuMonitorEffect();
 #endif
         startFilmIntro();

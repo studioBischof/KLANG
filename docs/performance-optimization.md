@@ -46,6 +46,32 @@ Tape-Signalverarbeitung blieb bewusst unverändert.
   (halbe Auflösung), zwei kleine Blur-Pässe und ein einzelner Bloom-Sample im
   Composite; Buffer werden bei Größenänderung/Kontextschluss sauber
   released. CRT-Legacy-Zweig bleibt unverändert.
+- **Dropdown-Halo als eigener begrenzter Pass:** Der 26-Design-px-Halo um
+  offene Listen wird nicht mehr pro Vollbild-Pixel (zwei Rect-SDFs + bis zu
+  neun Taps) im Composite ausgewertet, sondern in einem separaten Pass nur
+  über der Vereinigung der erweiterten Halo-Bounding-Boxen gezeichnet
+  (Premultiplied-Alpha-Blending, mathematisch gleiche Mischung). Außerhalb
+  des Bandes läuft keine Halo-Berechnung mehr.
+- **GPU-Kontext:** Der Fullscreen-GraphicsContext wird pro Zielgröße gecacht
+  und bei Kontextschluss freigegeben (kein Wrapper pro Frame, weiterhin
+  resize-sicher). Nach einem Kontextverlust (`openGLContextClosing` nach
+  bereits präsentierten Frames) wechselt der Editor temporär auf den CPU-Film-
+  Effekt und verbindet den GL-Kontext per `reconnect()` erneut, statt dauerhaft
+  auf CPU zu bleiben.
+- **CPU/GPU-Parität (ehrlich):** Der Live-CPU-Fallback (GPU nicht verfügbar
+  oder `filmCpuFallback` in `gui-state.json`) zeichnet bewusst nur das
+  gecachte Grain-Tile ohne Bloom/Halo. Der CPU-Snapshot (`FilmEffect`)
+  verwendet für die Dokumentation weiterhin einen angenäherten Bloom
+  (viertel aufgelöst, 4x4-Downsample, zwei Box-Blurs, bilineares Upsampling)
+  und ein Nearest-Grain-Tile; die GPU nutzt halb aufgelöstes 2x2-Bright,
+  separablen 9-Tap-Gaussian und ein gefiltertes Grain-Tile plus Gamma-Boost.
+  Die Verfahren sind visuell nah, aber nicht pixelidentisch; Referenz für den
+  Live-Look ist der GPU-Pfad, Snapshots sind eine CPU-Approximation.
+- **Scope-Publishing:** Der Scope-Ring (32.768 Samples) ist bereits lock-free:
+  der Audio-Thread schreibt pro Sample atomar und veröffentlicht Schreib-/
+  Gültigkeitsposition einmal pro Block per Release; die UI liest in höchstens
+  zwei zusammenhängenden Läufen mit Acquire. Kein Mutex und kein zusätzlicher
+  Triple-Buffer nötig (Single-Writer, UI kopiert nur ein kurzes Fenster).
 - **CPU-Fallback:** Statt eines vollflächigen `ImageEffectFilter`
   (Full-Editor-Offscreen + Per-Pixel-Grain bei jedem Scope-/Graph-Repaint)
   wird ein einmaliges 256x256-ARGB-Grain-Tile gecacht und in

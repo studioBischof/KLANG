@@ -117,6 +117,30 @@ public:
         return presentedFrames.load(std::memory_order_relaxed);
     }
 
+    // True once any frame was presented through this object. Survives a GL
+    // context loss, so the editor can distinguish "never came up" from
+    // "worked, then lost the context" and retry instead of giving up.
+    bool hasEverPresentedFrame() const noexcept
+    {
+        return everPresented.load(std::memory_order_relaxed);
+    }
+
+    bool hasLostContext() const noexcept
+    {
+        return everPresented.load(std::memory_order_relaxed)
+               && ! contextCreated.load(std::memory_order_relaxed);
+    }
+
+    // Message-thread recovery after a context loss (driver reset, host
+    // reparenting). Detach/attach gives JUCE a fresh context and renderer
+    // callbacks; the next frame recreates shaders and buffers.
+    void reconnect()
+    {
+        context.detach();
+        context.attachTo(target);
+        context.triggerRepaint();
+    }
+
     void setBackgroundColour(juce::Colour colour) noexcept
     {
         const auto r = (float) colour.getRed() / 255.0f;
@@ -244,6 +268,19 @@ public:
     }
 
 private:
+    juce::LowLevelGraphicsContext* ensureFullscreenContext(int w, int h)
+    {
+        if (fullscreenContext == nullptr
+            || fullscreenContextW != w || fullscreenContextH != h)
+        {
+            fullscreenContext = juce::createOpenGLGraphicsContext(context, w, h);
+            fullscreenContextW = w;
+            fullscreenContextH = h;
+        }
+
+        return fullscreenContext.get();
+    }
+
     bool ensureBloomBuffers(int w, int h)
     {
         const int bw = juce::jmax(1, (w + 1) / 2);
@@ -343,6 +380,15 @@ private:
         // uniform values can never disagree inside one presented frame.
         filmModeForPass = filmMode.load(std::memory_order_relaxed) > 0.5f;
         filmGlowForPass = filmGlow.load(std::memory_order_relaxed);
+        passHaloX = filmHaloX.load(std::memory_order_relaxed);
+        passHaloY = filmHaloY.load(std::memory_order_relaxed);
+        passHaloW = filmHaloW.load(std::memory_order_relaxed);
+        passHaloH = filmHaloH.load(std::memory_order_relaxed);
+        passHaloX2 = filmHaloX2.load(std::memory_order_relaxed);
+        passHaloY2 = filmHaloY2.load(std::memory_order_relaxed);
+        passHaloW2 = filmHaloW2.load(std::memory_order_relaxed);
+        passHaloH2 = filmHaloH2.load(std::memory_order_relaxed);
+        passHaloAmount = filmHaloAmount.load(std::memory_order_relaxed);
         const bool needBloom = filmModeForPass && filmGlowForPass > 0.001f;
 
         bloomTextureForFinal = 0;
@@ -387,18 +433,88 @@ private:
 
         juce::gl::glViewport(0, 0, w, h);
 
-        // Fresh low-level wrapper per presented frame: caching it across
-        // host-driven window resizes kept a reference to the previous
-        // framebuffer/context and crashed on resize.
-        auto out = juce::createOpenGLGraphicsContext(context, w, h);
+        // Cached per size: a wrapper is only recreated when the target size
+        // changes (and released on context close), avoiding a fresh GL state
+        // object on every presented frame while staying resize-safe.
+        auto* out = ensureFullscreenContext(w, h);
 
         if (out == nullptr)
             return false;
 
-        out->clipToRectangle(juce::Rectangle<int>(0, 0, w, h));
-        shader->fillRect(*out, juce::Rectangle<int>(0, 0, w, h));
+        const auto fullArea = juce::Rectangle<int>(0, 0, w, h);
+        out->clipToRectangle(fullArea);
+        shader->fillRect(*out, fullArea);
+
+        // Dropdown halo in its own bounded pass: only the union of the
+        // 26-design-px halo bands around the two open rects is rasterised,
+        // instead of evaluating both rect SDFs and nine taps on every pixel.
+        if (filmModeForPass && passHaloAmount > 0.001f && haloShaderOk
+            && haloShader != nullptr)
+        {
+            const float designW = juce::jmax(
+                1.0f, filmDesignW.load(std::memory_order_relaxed));
+            const float designH = juce::jmax(
+                1.0f, filmDesignH.load(std::memory_order_relaxed));
+            const float sx = (float) w / designW;
+            const float sy = (float) h / designH;
+            constexpr float margin = 26.0f;
+            bool hasRect = false;
+            float minX = 0.0f, minY = 0.0f, maxX = 0.0f, maxY = 0.0f;
+
+            const auto addHaloRect = [&](float rx, float ry, float rw,
+                                         float rh)
+            {
+                if (rw < 0.5f || rh < 0.5f)
+                    return;
+
+                if (! hasRect)
+                {
+                    minX = rx - margin;
+                    minY = ry - margin;
+                    maxX = rx + rw + margin;
+                    maxY = ry + rh + margin;
+                    hasRect = true;
+                }
+                else
+                {
+                    minX = juce::jmin(minX, rx - margin);
+                    minY = juce::jmin(minY, ry - margin);
+                    maxX = juce::jmax(maxX, rx + rw + margin);
+                    maxY = juce::jmax(maxY, ry + rh + margin);
+                }
+            };
+
+            addHaloRect(passHaloX, passHaloY, passHaloW, passHaloH);
+            addHaloRect(passHaloX2, passHaloY2, passHaloW2, passHaloH2);
+
+            if (hasRect)
+            {
+                const int bx0 = juce::jlimit(
+                    0, w, (int) std::floor(minX * sx));
+                const int by0 = juce::jlimit(
+                    0, h, (int) std::floor(minY * sy));
+                const int bx1 = juce::jlimit(
+                    0, w, (int) std::ceil(maxX * sx));
+                const int by1 = juce::jlimit(
+                    0, h, (int) std::ceil(maxY * sy));
+
+                if (bx1 > bx0 && by1 > by0)
+                {
+                    const juce::Rectangle<int> haloBounds(
+                        bx0, by0, bx1 - bx0, by1 - by0);
+                    out->clipToRectangle(haloBounds);
+                    juce::gl::glEnable(juce::gl::GL_BLEND);
+                    juce::gl::glBlendFunc(juce::gl::GL_ONE,
+                                          juce::gl::GL_ONE_MINUS_SRC_ALPHA);
+                    haloShader->fillRect(*out, haloBounds);
+                    juce::gl::glDisable(juce::gl::GL_BLEND);
+                    out->clipToRectangle(fullArea);
+                }
+            }
+        }
 
         presentedFrames.fetch_add(1, std::memory_order_relaxed);
+        everPresented.store(true, std::memory_order_relaxed);
 
         return true;
     }
@@ -436,6 +552,32 @@ private:
             brightPassShaderCode());
         blurShader = std::make_unique<juce::OpenGLGraphicsContextCustomShader>(
             blurPassShaderCode());
+        haloShader = std::make_unique<juce::OpenGLGraphicsContextCustomShader>(
+            haloShaderCode());
+        haloShaderOk = false;
+
+        haloShader->onShaderActivated =
+            [this](juce::OpenGLShaderProgram& program)
+        {
+            program.setUniform("tex", 0);
+            program.setUniform("resolution",
+                               (float) juce::jmax(1, sourceWidth),
+                               (float) juce::jmax(1, sourceHeight));
+            program.setUniform(
+                "designSize",
+                filmDesignW.load(std::memory_order_relaxed),
+                filmDesignH.load(std::memory_order_relaxed));
+            program.setUniform("filmHaloRect", passHaloX, passHaloY,
+                               passHaloW, passHaloH);
+            program.setUniform("filmHaloRect2", passHaloX2, passHaloY2,
+                               passHaloW2, passHaloH2);
+            program.setUniform("filmHaloAmount", passHaloAmount);
+
+            if (context.extensions.glActiveTexture != nullptr)
+                context.extensions.glActiveTexture(juce::gl::GL_TEXTURE0);
+
+            juce::gl::glBindTexture(juce::gl::GL_TEXTURE_2D, sourceTexture);
+        };
 
         brightShader->onShaderActivated =
             [this](juce::OpenGLShaderProgram& program)
@@ -487,6 +629,10 @@ private:
                     || ! brightShader->checkCompilation(*out).wasOk()
                     || ! blurShader->checkCompilation(*out).wasOk())
                     shaderFailed.store(true, std::memory_order_relaxed);
+
+                // The halo is optional: if it fails to compile the main film
+                // pass still runs without it.
+                haloShaderOk = haloShader->checkCompilation(*out).wasOk();
             }
         }
 
@@ -524,18 +670,6 @@ private:
             program.setUniform("filmGlow", filmGlowForPass);
             program.setUniform("filmIntro",
                                filmIntro.load(std::memory_order_relaxed));
-            program.setUniform("filmHaloRect",
-                               filmHaloX.load(std::memory_order_relaxed),
-                               filmHaloY.load(std::memory_order_relaxed),
-                               filmHaloW.load(std::memory_order_relaxed),
-                               filmHaloH.load(std::memory_order_relaxed));
-            program.setUniform("filmHaloRect2",
-                               filmHaloX2.load(std::memory_order_relaxed),
-                               filmHaloY2.load(std::memory_order_relaxed),
-                               filmHaloW2.load(std::memory_order_relaxed),
-                               filmHaloH2.load(std::memory_order_relaxed));
-            program.setUniform("filmHaloAmount",
-                               filmHaloAmount.load(std::memory_order_relaxed));
 
             if (context.extensions.glActiveTexture != nullptr)
             {
@@ -563,8 +697,13 @@ private:
     {
         contextCreated.store(false, std::memory_order_relaxed);
         compileChecked = false;
+        haloShaderOk = false;
         bloomTextureForFinal = 0;
         passInputTexture = 0;
+
+        fullscreenContext.reset();
+        fullscreenContextW = 0;
+        fullscreenContextH = 0;
 
         unbindBloomTextureUnit();
         bloomA.release();
@@ -576,6 +715,7 @@ private:
             grainTexture = 0;
         }
 
+        haloShader.reset();
         brightShader.reset();
         blurShader.reset();
         shader.reset();
@@ -646,6 +786,70 @@ private:
         )";
     }
 
+    static juce::String haloShaderCode()
+    {
+        return R"(
+            uniform sampler2D tex;
+            uniform vec2 resolution;
+            uniform vec2 designSize;
+            uniform vec4 filmHaloRect;
+            uniform vec4 filmHaloRect2;
+            uniform float filmHaloAmount;
+
+            void main()
+            {
+                vec2 fuv = vec2(gl_FragCoord.x / resolution.x,
+                                gl_FragCoord.y / resolution.y);
+                vec2 dp = vec2(fuv.x * designSize.x,
+                               (1.0 - fuv.y) * designSize.y);
+                float haloDist = 1e9;
+
+                for (int ri = 0; ri < 2; ++ri)
+                {
+                    vec4 hr = ri == 0 ? filmHaloRect : filmHaloRect2;
+                    if (hr.z < 0.5) continue;
+                    bool insideR = dp.x >= hr.x && dp.x < hr.x + hr.z
+                                   && dp.y >= hr.y && dp.y < hr.y + hr.w;
+                    if (insideR) { haloDist = -1.0; break; }
+                    float dxr = max(max(hr.x - dp.x, dp.x - (hr.x + hr.z)), 0.0);
+                    float dyr = max(max(hr.y - dp.y, dp.y - (hr.y + hr.w)), 0.0);
+                    haloDist = min(haloDist, length(vec2(dxr, dyr)));
+                }
+
+                if (haloDist < 0.0 || haloDist >= 26.0)
+                {
+                    gl_FragColor = vec4(0.0);
+                    return;
+                }
+
+                float wgt = 1.0 - haloDist / 26.0;
+                wgt = wgt * wgt * (3.0 - 2.0 * wgt) * filmHaloAmount;
+                vec2 rad = vec2(4.0) / designSize;
+                vec2 drad = vec2(2.83) / designSize;
+                vec3 c0 = texture2D(tex, fuv).rgb;
+                vec3 r1 = texture2D(tex, fuv + vec2( rad.x, 0.0)).rgb;
+                vec3 r2 = texture2D(tex, fuv + vec2(-rad.x, 0.0)).rgb;
+                vec3 r3 = texture2D(tex, fuv + vec2(0.0,  rad.y)).rgb;
+                vec3 r4 = texture2D(tex, fuv + vec2(0.0, -rad.y)).rgb;
+                vec3 r5 = texture2D(tex, fuv + drad).rgb;
+                vec3 r6 = texture2D(tex, fuv + vec2(-drad.x,  drad.y)).rgb;
+                vec3 r7 = texture2D(tex, fuv + vec2( drad.x, -drad.y)).rgb;
+                vec3 r8 = texture2D(tex, fuv - drad).rgb;
+                vec3 blurred = (c0 * 4.0 + (r1 + r2 + r3 + r4) * 2.0
+                                + r5 + r6 + r7 + r8) / 16.0;
+
+                // Premultiplied-alpha form of the original two mixes:
+                // mix(base, blurred, wgt*0.45) then mix(..., warm, wgt*0.12).
+                float a = wgt * 0.45;
+                float b = wgt * 0.12;
+                float alpha = a * (1.0 - b) + b;
+                vec3 rgb = blurred * (a * (1.0 - b))
+                           + vec3(1.0, 0.957, 0.894) * b;
+                gl_FragColor = vec4(rgb, alpha);
+            }
+        )";
+    }
+
     static juce::String shaderCode()
     {
         return R"(
@@ -662,9 +866,6 @@ private:
             uniform float filmGrain;
             uniform float filmGlow;
             uniform float filmIntro;
-            uniform vec4 filmHaloRect;
-            uniform vec4 filmHaloRect2;
-            uniform float filmHaloAmount;
 
             float luma(vec3 c)
             {
@@ -705,47 +906,6 @@ private:
                         float cap = 1.0 - filmGrain;
                         base = min(base, vec3(cap));
                         base += vec3(n * filmGrain);
-                    }
-
-                    if (filmHaloAmount > 0.001 && filmHaloRect.z > 0.5)
-                    {
-                        // Dropdown backdrop halo (prototype formula):
-                        // blur + warm glow outside the list rect, feathered
-                        // over 26 design px. Design Y is top-down here.
-                        vec2 dp = vec2(fuv.x * designSize.x,
-                                       (1.0 - fuv.y) * designSize.y);
-                        float haloDist = 1e9;
-                        for (int ri = 0; ri < 2; ++ri)
-                        {
-                            vec4 hr = ri == 0 ? filmHaloRect : filmHaloRect2;
-                            if (hr.z < 0.5) continue;
-                            bool insideR = dp.x >= hr.x && dp.x < hr.x + hr.z
-                                           && dp.y >= hr.y && dp.y < hr.y + hr.w;
-                            if (insideR) { haloDist = -1.0; break; }
-                            float dxr = max(max(hr.x - dp.x, dp.x - (hr.x + hr.z)), 0.0);
-                            float dyr = max(max(hr.y - dp.y, dp.y - (hr.y + hr.w)), 0.0);
-                            haloDist = min(haloDist, length(vec2(dxr, dyr)));
-                        }
-                        if (haloDist >= 0.0 && haloDist < 26.0)
-                        {
-                            float wgt = 1.0 - haloDist / 26.0;
-                            wgt = wgt * wgt * (3.0 - 2.0 * wgt) * filmHaloAmount;
-                            vec2 rad = vec2(4.0) / designSize;
-                            vec2 drad = vec2(2.83) / designSize;
-                            vec3 c0 = texture2D(tex, fuv).rgb;
-                            vec3 r1 = texture2D(tex, fuv + vec2( rad.x, 0.0)).rgb;
-                            vec3 r2 = texture2D(tex, fuv + vec2(-rad.x, 0.0)).rgb;
-                            vec3 r3 = texture2D(tex, fuv + vec2(0.0,  rad.y)).rgb;
-                            vec3 r4 = texture2D(tex, fuv + vec2(0.0, -rad.y)).rgb;
-                            vec3 r5 = texture2D(tex, fuv + drad).rgb;
-                            vec3 r6 = texture2D(tex, fuv + vec2(-drad.x,  drad.y)).rgb;
-                            vec3 r7 = texture2D(tex, fuv + vec2( drad.x, -drad.y)).rgb;
-                            vec3 r8 = texture2D(tex, fuv - drad).rgb;
-                            vec3 blurred = (c0 * 4.0 + (r1 + r2 + r3 + r4) * 2.0
-                                            + r5 + r6 + r7 + r8) / 16.0;
-                            base = mix(base, blurred, wgt * 0.45);
-                            base = mix(base, vec3(1.0, 0.957, 0.894), wgt * 0.12);
-                        }
                     }
 
                     vec3 finalFilm = clamp(base, 0.0, 1.0);
@@ -805,6 +965,11 @@ private:
     std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> shader;
     std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> brightShader;
     std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> blurShader;
+    std::unique_ptr<juce::OpenGLGraphicsContextCustomShader> haloShader;
+    bool haloShaderOk = false; // GL thread only
+    std::unique_ptr<juce::LowLevelGraphicsContext> fullscreenContext;
+    int fullscreenContextW = 0;
+    int fullscreenContextH = 0;
     juce::OpenGLFrameBuffer bloomA;
     juce::OpenGLFrameBuffer bloomB;
     std::vector<juce::uint8> grainBytes;
@@ -823,7 +988,14 @@ private:
     int sourceHeight = 0;
 
     std::atomic<bool> contextCreated { false };
+    std::atomic<bool> everPresented { false };
     std::atomic<bool> shaderFailed { false };
+    // Snapshot of the halo state captured once per GL frame, used by the
+    // halo shader activation (GL thread only).
+    float passHaloX = 0.0f, passHaloY = 0.0f, passHaloW = 0.0f, passHaloH = 0.0f;
+    float passHaloX2 = 0.0f, passHaloY2 = 0.0f, passHaloW2 = 0.0f,
+          passHaloH2 = 0.0f;
+    float passHaloAmount = 0.0f;
     bool compileChecked = false; // GL thread only
     std::atomic<bool> enabled { false };
     std::atomic<float> bgR { 0.1f };
