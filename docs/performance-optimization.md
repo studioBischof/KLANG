@@ -29,6 +29,25 @@ Tape-Signalverarbeitung blieb bewusst unverändert.
   nachher mean ≈ 307 µs/p95 ≈ 350 µs (≈ -23 % CPU); `run-checks` 39/39,
   Nulltest 11/11, Bench 14/14.
 
+## 2026-12-28 - Audio-Mikro-Paket (Master-FX, klangneutral)
+
+- **`prepareTapeLossCoefficients` strikt in `prepare()`:** Die ChowTape-
+  Verlustfilter-Koeffizienten (30/15 ips) werden ausschließlich in
+  `MasterFxChain::prepare()` gebaut. `configureTapeLoss()` fällt nicht mehr
+  rekursiv auf eine Neuerzeugung zurück; ein `reset()` vor `prepare()` lässt
+  den Zustand einfach gebypassed.
+- **Weitere Koeffizienten ohne Audio-Thread-Allokation:** Der feste
+  Tape-Tone-Shelf (7 kHz) wird ebenfalls in `prepare()` gebaut; die
+  IR-Low-Cut-Koeffizienten werden einmal vorbereitet und bei Cutoff-Änderungen
+  in-place über `ArrayCoefficients::makeHighPass` aktualisiert (gleiche
+  Koeffizienten, kein neues `ReferenceCountedObject` pro Block).
+- **Tape-Loss-Fastpaths:** Bei `tapeSpeed = Off` wird der Puffer nicht mehr
+  Sample für Sample durch die Bypass-Prüfung geschickt; im aktiven Pfad und im
+  Crossfade werden Bypass-Flags sowie FIR-/Bump-Filter pro Kanal aus der
+  Sample-Schleife gezogen.
+- **Verifikation:** `pwsh tools/run-checks.ps1` -> 39/39, Nulltest 11/11
+  (byte-identisch), Bench 14/14.
+
 ## 2026-12-28 - GPU-Film-Bloom (Zwei-Pass) und CPU-Fallback-Grain
 
 - **GPU-Film-Shader (`shared/film/MonitorEffectGL.h`):** Der bisherige

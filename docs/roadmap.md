@@ -109,8 +109,11 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
 - [ ] Optional: `MonitorEffectGL`-Retry bei neuem `visibilityChanged` nach
       Context-Verlust; Scope-Publishing/Triple-Buffer als weitere Audio-
       Optimierung; `filterSpectrum`-Details prüfen.
-- [ ] Optional: weitere Audio-Mikrohebels aus dem Review (z. B.
-      `prepareTapeLossCoefficients` strikt in `prepare()`).
+- [x] Optional: weitere Audio-Mikrohebel aus dem Review (umgesetzt):
+      `prepareTapeLossCoefficients` strikt in `prepare()`, Tape-Tone-Shelf
+      ebenfalls in `prepare()`, IR-Low-Cut-Koeffizienten in-place ohne
+      Allokation, Tape-Loss-Bypass-/Crossfade-Fastpaths (klangneutral,
+      Nulltest 11/11).
 
 ### P2 — Designsystem / Baukasten / UX-Feinschliff
 - [ ] Tokens in `KlangTheme.h` bündeln: `film::space` (4/8/12/16/20/24/32),

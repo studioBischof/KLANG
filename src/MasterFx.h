@@ -183,7 +183,6 @@ private:
         std::array<juce::dsp::IIR::Filter<double>, 2> bump;
 
         void reset();
-        double processSample(int channel, double sample);
     };
 
     // Precomputed coefficients for the two non-off tape speeds (0 = 30 ips,
@@ -357,7 +356,6 @@ private:
     juce::dsp::IIR::Coefficients<float>::Ptr irLowCutCoeffs;
     float irLowCutCoeffsHz = -1.0f;
     juce::dsp::IIR::Coefficients<double>::Ptr tapeToneCoeffs;
-    double tapeToneCoeffsSampleRate = -1.0;
 
     // --- Idle bypass -----------------------------------------------------
     // After kIdleGateSeconds of bitwise-zero input every state variable of

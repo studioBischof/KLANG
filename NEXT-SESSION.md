@@ -74,8 +74,10 @@ Befehle und die offenen Punkte.
 - [ ] Tab-/Fokus-Schicht vervollstaendigen: alle Custom-Controls, Overlay-
   Fokusfalle, Fokus nur per Tastatur sichtbar, Screenreader/A11y, Tests.
 - [ ] Optional: `MonitorEffectGL`-Retry nach Context-Verlust,
-  Scope-Publishing/Triple-Buffer, weitere Audio-Mikro-Optimierungen
-  (`prepareTapeLossCoefficients` strikt in `prepare()`).
+  Scope-Publishing/Triple-Buffer.
+- [x] Audio-Mikro-Paket: `prepareTapeLossCoefficients` strikt in `prepare()`,
+  Tape-Tone-Shelf/IR-Low-Cut ohne Audio-Thread-Allokation, Tape-Loss-Fastpaths
+  (klangneutral, Nulltest 11/11).
 
 ## Verifikation (Pflicht vor Abschluss)
 

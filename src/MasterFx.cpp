@@ -271,9 +271,15 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     tapeLossActive = 0;
     tapeSpeedMode = juce::jlimit(
         0, 2, juce::roundToInt(readParam("tapeSpeed", 0.0f)));
+    // All filter coefficient objects are prepared here, off the audio thread:
+    // tape loss (both speed modes), the fixed tape tone shelf and the IR low
+    // cut. processTape()/processIr() only assign the cached pointers or update
+    // the preallocated low-cut coefficients in place.
     prepareTapeLossCoefficients();
     configureTapeLoss(0, tapeSpeedMode);
     tapeLoss[1].reset();
+    tapeToneCoeffs = juce::dsp::IIR::Coefficients<double>::makeHighShelf(
+        sampleRate, 7000.0, 0.707, juce::Decibels::decibelsToGain(6.0));
 
     tapeDryBuffer.setSize(2, maximumBlockSize, false, true, false);
     tapeDryBuffer.clear();
@@ -301,6 +307,14 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     irLowCutSmooth.reset(sampleRate, 0.02);
     irLowCutSmooth.setCurrentAndTargetValue(
         juce::jlimit(20.0f, 1000.0f, readParam("irLowCut", 53.0f)));
+    {
+        const float initialLowCut = juce::jlimit(
+            20.0f, (float)currentSampleRate * 0.45f,
+            irLowCutSmooth.getCurrentValue());
+        irLowCutCoeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(
+            currentSampleRate, initialLowCut, 0.7071f);
+        irLowCutCoeffsHz = initialLowCut;
+    }
 
     // Fresh instances clear any stale filter state.
     irLowCutFilter[0] = juce::dsp::IIR::Filter<float>();
@@ -785,10 +799,14 @@ void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
         20.0f, (float)currentSampleRate * 0.45f,
         irLowCutSmooth.skip(numSamples));
 
-    if (lowCut != irLowCutCoeffsHz)
+    if (lowCut != irLowCutCoeffsHz && irLowCutCoeffs != nullptr)
     {
-        irLowCutCoeffs = juce::dsp::IIR::Coefficients<float>::makeHighPass(
-            currentSampleRate, lowCut, 0.7071f);
+        const auto coeffs =
+            juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass(
+                currentSampleRate, lowCut, 0.7071f);
+        auto* raw = irLowCutCoeffs->getRawCoefficients();
+        for (size_t i = 0; i < coeffs.size(); ++i)
+            raw[i] = coeffs[i];
         irLowCutCoeffsHz = lowCut;
     }
 
@@ -1421,18 +1439,8 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
         0, 2, juce::roundToInt(readParam("tapeSpeed", 0.0f)));
     tapeToneSmooth.setTargetValue(toneSpeedMode == 0 ? 0.0f : 1.0f);
 
-    const double toneGain = juce::Decibels::decibelsToGain(6.0);
-
-    // The shelf parameters are constant for a given sample rate, so the
-    // coefficients are built once and only re-assigned per block.
-    if (tapeToneCoeffs == nullptr
-        || tapeToneCoeffsSampleRate != sampleRate)
-    {
-        tapeToneCoeffs = juce::dsp::IIR::Coefficients<double>::makeHighShelf(
-            sampleRate, 7000.0, 0.707, toneGain);
-        tapeToneCoeffsSampleRate = sampleRate;
-    }
-
+    // The shelf parameters are constant for a given sample rate; the
+    // coefficients were built in prepare() and are only assigned per block.
     tapeToneFilter[0].coefficients = tapeToneCoeffs;
     tapeToneFilter[1].coefficients = tapeToneCoeffs;
 
@@ -1881,15 +1889,6 @@ void MasterFxChain::TapeLossState::reset()
         filter.reset();
 }
 
-double MasterFxChain::TapeLossState::processSample(int channel, double sample)
-{
-    if (bypass)
-        return sample;
-
-    const auto ch = (size_t)juce::jlimit(0, 1, channel);
-    return bump[ch].processSample(fir[ch].processSample(sample));
-}
-
 void MasterFxChain::prepareTapeLossCoefficients()
 {
     const double sr = juce::jmax(1.0, currentSampleRate);
@@ -1928,12 +1927,14 @@ void MasterFxChain::configureTapeLoss(int stateIndex, int speedMode)
         const int mode = juce::jlimit(1, 2, speedMode);
         const auto& cached = tapeLossCoeffs[(size_t) (mode - 1)];
 
-        // prepare() fills the coefficient cache off the audio thread. Fallback
-        // only for a reset() before the first prepare().
+        // prepare() is the only place that builds the coefficient cache. If a
+        // reset() runs before prepare(), keep the state bypassed instead of
+        // allocating on the audio thread.
         if (cached.fir == nullptr || cached.bump == nullptr)
         {
-            prepareTapeLossCoefficients();
-            return configureTapeLoss(stateIndex, speedMode);
+            state.bypass = true;
+            state.reset();
+            return;
         }
 
         for (auto& filter : state.fir)
@@ -1976,19 +1977,27 @@ void MasterFxChain::processTapeLoss(juce::AudioBuffer<double>& buffer,
     {
         auto& state = tapeLoss[(size_t)tapeLossActive];
 
+        // Speed Off: leave the buffer untouched instead of running every
+        // sample through the bypass check.
+        if (state.bypass)
+            return;
+
         for (int ch = 0; ch < numChannels; ++ch)
         {
             auto* x = buffer.getWritePointer(ch);
+            auto& fir = state.fir[(size_t)ch];
+            auto& bump = state.bump[(size_t)ch];
 
             for (int i = 0; i < numSamples; ++i)
-                x[i] = state.processSample(ch, x[i]);
+                x[i] = bump.processSample(fir.processSample(x[i]));
         }
 
         return;
     }
 
     // Crossfade: the old state keeps running on a copy of the input while the
-    // new state already filters the buffer; the two blend per sample.
+    // new state already filters the buffer; the two blend per sample. The
+    // bypass flags and channel filters are hoisted out of the sample loop.
     tapeLossFadeBuffer.makeCopyOf(buffer, true);
 
     const int oldIndex = tapeLossActive;
@@ -2007,11 +2016,21 @@ void MasterFxChain::processTapeLoss(juce::AudioBuffer<double>& buffer,
     {
         auto* x = buffer.getWritePointer(ch);
         auto* faded = tapeLossFadeBuffer.getWritePointer(ch);
+        auto& oldFir = oldState.fir[(size_t)ch];
+        auto& oldBump = oldState.bump[(size_t)ch];
+        auto& newFir = newState.fir[(size_t)ch];
+        auto& newBump = newState.bump[(size_t)ch];
+        const bool oldBypass = oldState.bypass;
+        const bool newBypass = newState.bypass;
 
         for (int i = 0; i < numSamples; ++i)
         {
-            const double yOld = oldState.processSample(ch, faded[i]);
-            const double yNew = newState.processSample(ch, x[i]);
+            const double yOld =
+                oldBypass ? faded[i]
+                          : oldBump.processSample(oldFir.processSample(faded[i]));
+            const double yNew =
+                newBypass ? x[i]
+                          : newBump.processSample(newFir.processSample(x[i]));
 
             const float p =
                 i < fadeSamples
