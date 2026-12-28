@@ -618,7 +618,7 @@ if (editorUsesNewTheme()) {
         auto buttonRow = panel.removeFromBottom(30);
         constexpr int gap = 12;
         const int buttonHeight =
-            klangtheme::filmBase ? klangtheme::film::layout::buttonHeight : 30;
+            klangtheme::filmBase ? klangtheme::ui::layout::buttonHeight : 30;
         const int buttonWidth = juce::jmin(120, (buttonRow.getWidth() - gap) / 2);
         auto centred = buttonRow.withSizeKeepingCentre(buttonWidth * 2 + gap,
                                                        buttonHeight);

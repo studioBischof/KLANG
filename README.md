@@ -47,18 +47,6 @@ overwritten.
   bias, in/out gain, wow/flutter with sync, IPS 15/30, gain-normalised Drive
   and a runtime Tape Auto Gain helper). Dedicated overlay, per-stage toggles
   in the title bar and a master bypass.
-- **Interactive tutorials:** tutorial presets open a floating, draggable and
-  dockable Markdown window beside the synth (theme-aware SVG diagrams,
-  click-to-enlarge images, clickable table of contents). The numbered
-  **Tutorial** preset folder starts with `1 MasterFX Lab Mono` (Part 1 - Mono
-  Master, Master FX Chain overview on a dry mono source) and
-  `2 MasterFX Lab Stereo` (Part 2 - Stereo Master, an already-stereo Chords
-  sound where Early Reflections and the stereo compressor add depth, glue and
-  punch); Parts 3-5 cover Early Reflections, Compressor and Tape in detail.
-  Tutorial presets are read-only (Save is disabled; Save As to a new preset
-  detaches the tutorial link). Markdown tutorials and images live in
-  `Documents/KLANG/Tutorials` and can be edited and reloaded with **Rescan
-  Folder** without rebuilding. Full guide: `docs/KLANG-Manual.md`.
 - **Film theme (Film-only):** KLANG's sole visual identity: matte crimson hero
   sections, neutral grey side panels, white ink, hairlines and a subtle film
   grain/glow post-process over a 1388 x 748 canvas. The VOICES card includes
@@ -142,10 +130,7 @@ overwritten.
 
 | Option | Default | Description |
 |---|---|---|
-| `KLANG_CUSTOM_FONT` | `OFF` | Use JetBrains Mono for all UI text. See `docs/font-option.md`. |
 | `KLANG_CRT_GPU` | `ON` | GPU CRT monitor post-process; OFF falls back to the CPU effect. |
-| `KLANG_AVX2` | `OFF` | Build Release with `/arch:AVX2` (requires an AVX2-capable CPU). |
-| `KLANG_CLAP_PROTOTYPE` | `OFF` | Build the CLAP artefact with per-voice polyphonic modulation (the release CLAP is built with this ON). Requires a `vendor/clap-juce-extensions` clone, see Build. |
 | `KLANG_RUN_CHECKS_AFTER_BUILD` | `OFF` | Windows only: when enabled, after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (39 KLANGRender checks + doc sync + nulltest + benchmark, ~2-3 min). Off by default for fast local builds; run `pwsh tools/run-checks.ps1` in CI/release or pass `-DKLANG_RUN_CHECKS_AFTER_BUILD=ON`. Needs `pwsh` 7. |
 | `KLANG_MSVC_ANALYZE` | `OFF` | Apply MSVC `/analyze` to the project's own source files (separate analysis build). See `docs/static-analysis.md`. |
 | `KLANG_SANITIZE_ADDRESS` | `OFF` | Build with AddressSanitizer (`/fsanitize=address` / `-fsanitize=address`) in a separate build directory. |
@@ -168,10 +153,15 @@ KLANG/
     PluginProcessor.*     voices, envelopes, filter, LFO, mod matrix, state
     PluginEditor.*        one editor, parameterised per family
     MasterFx.*            IR, compressor, tape
-  shared/                 UI kit (theme, widgets, layout builders, BrowserPopup)
-                          API 2: neutral core `klang_ui`, legacy theme family
-                          `klang_ui_legacy` (SCHLAG), Film theme family
-                          `klang_ui_film` (KLANG and future Film VSTs)
+  shared/                 UI kit (API 2), physically split into theme families:
+    core/                 neutral core (`klang_ui`): tokens, shared widgets,
+                          layout builders, BrowserPopup, UiTheme, UiFont
+    film/                 Film family (`klang_ui_film`, KLANG): Film tokens,
+                          Film LookAndFeel/widgets, Settings overlay,
+                          FilmEffect, MonitorEffectGL, ScopeComponent
+    legacy/               Legacy family (`klang_ui_legacy`, SCHLAG): V05
+                          palettes/LookAndFeel, CRT MonitorEffect, legacy
+                          widgets
   vendor/                 JUCE, Mutable eurorack DSP, sst-*
   presets/                factory bank (Init + Braids/ + Plaits/)
   themes/                 legacy theme XML files (SCHLAG / archive only)
@@ -191,10 +181,10 @@ cmake --build build --config Release --target KLANGRender
 
 The VST3 build deploys to `../VST3/KLANG.vst3` after every build.
 
-For the CLAP artefact, clone
+The CLAP artefact embeds per-voice polyphonic modulation and is built in a
+separate build directory with `-DKLANG_CLAP_PROTOTYPE=ON` (the
 [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions)
-into `vendor/` (git-ignored), then configure a separate build directory
-with `-DKLANG_CLAP_PROTOTYPE=ON` and build the `KLANG_CLAP` target:
+sources are vendored in `vendor/`):
 
 ```powershell
 cmake -S . -B build-clap -G "Visual Studio 18 2026" -A x64 -DKLANG_CLAP_PROTOTYPE=ON
@@ -248,7 +238,6 @@ size and SHA-256. It does not build the plugins itself.
 - `docs/filter-oversampling-ab.md` — filter oversampling A/B measurements
 - `docs/performance-optimization.md` — performance notes and measurements
 - `docs/r4-klangneutral-plan.md` — historical plan/results for sound-neutral R4 optimization
-- `docs/font-option.md` - optional custom UI font
 - `docs/ports.md` — macOS/Linux port notes (x86_64/SSE2 requirement)
 - `docs/ui/crt-monitor.md` — CRT monitor effect (GPU postprocess, CPU fallback)
 - `docs/Clap+Mod-Matrix-Desitinations.md` — English reference for all modulation-matrix destinations

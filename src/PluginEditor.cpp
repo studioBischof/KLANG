@@ -5,7 +5,7 @@
 #include "BinaryData.h"
 #include "KlangTutorialsData.h"
 
-#include "ui/ScopeComponent.h"
+#include "ScopeComponent.h"
 #include "ui/TextWrap.h"
 #include "ui/UiColumnPlan.h"
 
@@ -8337,8 +8337,19 @@ void MacroSixEditor::layoutFilmVoices()
     MacroSixKnob* knobs[4] = { getKnob("voiceCount"), getKnob("unison"),
                                getKnob("detune"), getKnob("spread") };
     const int itemWidth = w / 4;
-    const int knobRowTop = fy + 50;
+
+    // Film VOICES: the knob circles align with the top edge of the graph
+    // sections (FILTER / envelopes use contentTop = 50). The knob component
+    // is taller than its circle because the caption sits below the slider;
+    // subtract that inset so the circle, not the component box, hits y = 50.
+    constexpr int graphContentTop = 50;
     constexpr int knobRowHeight = 86;
+    constexpr float knobDiameter = 42.0f;
+    constexpr int knobLabelHeight = designtokens::knobLabelHeight;
+    constexpr int knobVisualTopInset =
+        (knobRowHeight - knobLabelHeight) / 2
+        - (int) knobDiameter / 2; // 15 px
+    const int knobRowTop = fy + graphContentTop - knobVisualTopInset;
 
     for (int k = 0; k < 4; ++k)
     {
@@ -8352,13 +8363,25 @@ void MacroSixEditor::layoutFilmVoices()
         knob->setTwoLineCaption(k == 3);
         if (k == 3)
             knob->setTitleText("PAN\nSPREAD");
-        knob->setFilmStandardRotaryDiameter(42.0f);
+        knob->setFilmStandardRotaryDiameter(knobDiameter);
 
         const int compWidth = k == 3 ? itemWidth + 14 : itemWidth;
         const int centreX = x + k * itemWidth + itemWidth / 2;
         knob->setBounds(centreX - compWidth / 2, knobRowTop, compWidth,
                         knobRowHeight);
     }
+
+    // Lower rows: the knob row moved up by 15 px; the gained height is spread
+    // across the gaps between the rows so the HOLD row keeps its original
+    // bottom-anchored position and bottom padding stays unchanged.
+    const int phaseTop = knobRowTop + knobRowHeight + 36; // 157
+    const int stealTop = phaseTop + 26 + 33; // 216
+    const int divider1Y = stealTop + 26 + 16; // 258
+    const int glideTop = divider1Y + 1 + 16; // 275
+    const int glideTimeLabelTop = glideTop + 26 + 31; // 332
+    const int glideTimeSliderTop = glideTimeLabelTop + 18; // 350
+    const int divider2Y = glideTimeSliderTop + 23 + 15; // 388
+    const int holdTop = divider2Y + 1 + 15; // 404
 
     if (auto* phase = dynamic_cast<MacroSixToggle*>(
             voicesSection->getControlForParameter("oscTrigger")))
@@ -8368,7 +8391,7 @@ void MacroSixEditor::layoutFilmVoices()
         // both RETRIG cells share the same fixed right-cell width and right
         // edge.
         phase->getProperties().set("filmEqualSecondCell", true);
-        phase->setBounds(frame.getX() + 119, fy + 172, 125, 26);
+        phase->setBounds(frame.getX() + 119, phaseTop, 125, 26);
     }
 
     if (auto* steal = dynamic_cast<MacroSixToggle*>(
@@ -8376,14 +8399,14 @@ void MacroSixEditor::layoutFilmVoices()
     {
         steal->setVisible(true);
         steal->getProperties().set("filmEqualSecondCell", true);
-        steal->setBounds(frame.getX() + 107, fy + 227, 137, 26);
+        steal->setBounds(frame.getX() + 107, stealTop, 137, 26);
     }
 
-    filmVoicePhaseLabel.setBounds(x, fy + 172, 112, 26);
-    filmStealModeLabel.setBounds(x, fy + 227, 98, 26);
-    filmGlideLabel.setBounds(x, fy + 282, 52, 26);
-    filmGlideTimeLabel.setBounds(x, fy + 335, w, 18);
-    filmHoldLabel.setBounds(x, fy + 404, 80, 26);
+    filmVoicePhaseLabel.setBounds(x, phaseTop, 112, 26);
+    filmStealModeLabel.setBounds(x, stealTop, 98, 26);
+    filmGlideLabel.setBounds(x, glideTop, 52, 26);
+    filmGlideTimeLabel.setBounds(x, glideTimeLabelTop, w, 18);
+    filmHoldLabel.setBounds(x, holdTop, 80, 26);
 
     // OFF | PORTAMENTO | ALWAYS: OFF/ALWAYS keep breathing room left and
     // right; PORTAMENTO takes the remaining cell width and fits its text
@@ -8413,20 +8436,20 @@ void MacroSixEditor::layoutFilmVoices()
         const int w2 = juce::roundToInt(tw2 + outerPad);
         const int w1 = juce::jmax(1, segW - w0 - w2);
 
-        filmGlideOffButton.setBounds(segX, fy + 282, w0, 26);
-        filmGlideButton.setBounds(segX + w0, fy + 282, w1, 26);
-        filmGlideAlwaysButton.setBounds(segX + w0 + w1, fy + 282, w2, 26);
+        filmGlideOffButton.setBounds(segX, glideTop, w0, 26);
+        filmGlideButton.setBounds(segX + w0, glideTop, w1, 26);
+        filmGlideAlwaysButton.setBounds(segX + w0 + w1, glideTop, w2, 26);
     }
     syncFilmGlideButtons();
 
     if (filmGlideTimeSlider != nullptr)
-        filmGlideTimeSlider->setBounds(x, fy + 353, w, 23);
+        filmGlideTimeSlider->setBounds(x, glideTimeSliderTop, w, 23);
 
-    latchButton.setBounds(frame.getX() + 101, fy + 404, 82, 26);
-    killButton.setBounds(frame.getX() + 188, fy + 404, 56, 26);
+    latchButton.setBounds(frame.getX() + 101, holdTop, 82, 26);
+    killButton.setBounds(frame.getX() + 188, holdTop, 56, 26);
 
-    filmVoicesDivider1.setBounds(x, fy + 268, w, 1);
-    filmVoicesDivider2.setBounds(x, fy + 389, w, 1);
+    filmVoicesDivider1.setBounds(x, divider1Y, w, 1);
+    filmVoicesDivider2.setBounds(x, divider2Y, w, 1);
 }
 
 void MacroSixEditor::showFilmModelList()

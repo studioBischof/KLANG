@@ -80,7 +80,7 @@ Regeln:
 | `logoRed` | `#C34444` | Wellenlogo |
 | `stageButtonActive` | `#5C5F64` | Aktive FX-Stage in der Titelleiste |
 
-Alle Farben als `klangtheme::film`-Tokens (`shared/KlangTheme.h`); keine
+Alle Farben als `klangtheme::film`-Tokens (`shared/film/KlangThemeFamily.h`); keine
 Farb-Literale in Controls.
 
 ## 4. Typografie

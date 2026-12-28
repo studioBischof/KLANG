@@ -3,8 +3,8 @@
 **Status:** aktiv, standardmäßig an; pro Nutzer umschaltbar.
 **Geltungsbereich:** gesamter KLANG-Editor inklusive Settings-, Master-FX- und
 Preset-Overlays.
-**Code:** `shared/ui/MonitorEffectGL.h` (GPU), `shared/ui/MonitorEffect.h`
-(CPU-Fallback), `shared/ui/PolyWidgets.h` (Settings-Sektion),
+**Code:** `shared/film/MonitorEffectGL.h` (GPU), `shared/legacy/MonitorEffect.h`
+(CPU-Fallback), `shared/core/ui/PolyWidgets.h` (Settings-Sektion),
 `src/PluginEditor.*` (Lebenszyklus), `vendor/JUCE` (Postprocess-Hook).
 
 ---
@@ -58,7 +58,7 @@ Aus- und Wiedereinschalten des MONITOR-Schalters (Neustart).
 
 ### Scope
 
-`shared/ui/ScopeComponent.h` is driven by `VBlankAttachment`. Repaints are
+`shared/film/ScopeComponent.h` is driven by `VBlankAttachment`. Repaints are
 capped at about 60 fps by skipping whole display refreshes (60/120/240 Hz
 displays paint every 1st/2nd/4th vblank, keeping even frame spacing); 120 fps
 was dropped because the small scope doubles paint/copy work without visible
@@ -83,10 +83,10 @@ Poly LFO keeps pushing samples even while no note is held.
 
 | Datei | Zweck |
 |---|---|
-| `shared/ui/MonitorEffectGL.h` | GPU-Pfad, Shader, Hook-Anbindung, Atomics |
-| `shared/ui/MonitorEffect.h` | CPU-Fallback (`ImageEffectFilter`) |
-| `shared/ui/PolyWidgets.h` | `GuiSettingsTexts`, MONITOR-Sektion, Layout |
-| `shared/ui/ScopeComponent.h` | VBlank-getriebener Scope (~60-fps-Cap mit ganzen VBlank-Sprüngen, 2-Hz-Watchdog + 60-Hz-Fallback nur ohne VBlank), Dirty-Repaint-Gate (Sample-Revision/Modus/Quelle/Welcome), LFO-Trace-Dezimierung, atomarer Ringpuffer mit segmentweisem Kopieren |
+| `shared/film/MonitorEffectGL.h` | GPU-Pfad, Shader, Hook-Anbindung, Atomics |
+| `shared/legacy/MonitorEffect.h` | CPU-Fallback (`ImageEffectFilter`) |
+| `shared/core/ui/PolyWidgets.h` + `shared/film/GuiSettingsOverlay.h` | `GuiSettingsTexts`, Layout (Film-Overlay ohne MONITOR-Sektion) |
+| `shared/film/ScopeComponent.h` | VBlank-getriebener Scope (~60-fps-Cap mit ganzen VBlank-Sprüngen, 2-Hz-Watchdog + 60-Hz-Fallback nur ohne VBlank), Dirty-Repaint-Gate (Sample-Revision/Modus/Quelle/Welcome), LFO-Trace-Dezimierung, atomarer Ringpuffer mit segmentweisem Kopieren |
 | `src/PluginEditor.h/.cpp` | `applyMonitorSettings()`, `ensureGpuMonitorEffect()`, 2-s-Fallback, Persistenz |
 | `vendor/JUCE/.../juce_OpenGLContext.h/.cpp` | Postprocess-Hook |
 | `CMakeLists.txt` | Option `KLANG_CRT_GPU`, `juce::juce_opengl` |

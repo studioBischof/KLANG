@@ -27,10 +27,6 @@ endif()
 if (NOT DEFINED KLANG_THEME_CUSTOMIZATION)
     set(KLANG_THEME_CUSTOMIZATION OFF)
 endif()
-if (NOT DEFINED KLANG_CUSTOM_FONT)
-    set(KLANG_CUSTOM_FONT OFF)
-endif()
-
 if (KLANG_FILM_THEME AND NOT KLANG_NEW_THEME)
     message(FATAL_ERROR
         "KLANG_FILM_THEME=ON requires KLANG_NEW_THEME=ON in the product root")
@@ -46,8 +42,8 @@ add_library(klang_ui INTERFACE)
 add_library(klang_ui::core ALIAS klang_ui)
 
 target_include_directories(klang_ui INTERFACE
-    "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ui"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/ui"
 )
 
 # Header-only headers include juce_audio_processors and juce_gui_basics.
@@ -62,7 +58,6 @@ target_link_libraries(klang_ui INTERFACE
 # are passed by the family targets below, never by the neutral core.
 set(KLANG_UI_FEATURE_DEFINITIONS
     KLANG_THEME_CUSTOMIZATION=$<BOOL:${KLANG_THEME_CUSTOMIZATION}>
-    KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
 )
 
 # ---------------------------------------------------------------------------
@@ -71,6 +66,9 @@ set(KLANG_UI_FEATURE_DEFINITIONS
 add_library(klang_ui_legacy INTERFACE)
 add_library(klang_ui::legacy ALIAS klang_ui_legacy)
 
+target_include_directories(klang_ui_legacy INTERFACE
+    "${CMAKE_CURRENT_SOURCE_DIR}/legacy"
+)
 target_link_libraries(klang_ui_legacy INTERFACE klang_ui)
 target_compile_definitions(klang_ui_legacy INTERFACE
     KLANG_UI_THEME_FAMILY_LEGACY=1
@@ -87,6 +85,9 @@ target_compile_definitions(klang_ui_legacy INTERFACE
 add_library(klang_ui_film INTERFACE)
 add_library(klang_ui::film ALIAS klang_ui_film)
 
+target_include_directories(klang_ui_film INTERFACE
+    "${CMAKE_CURRENT_SOURCE_DIR}/film"
+)
 target_link_libraries(klang_ui_film INTERFACE klang_ui)
 target_compile_definitions(klang_ui_film INTERFACE
     KLANG_UI_THEME_FAMILY_LEGACY=0

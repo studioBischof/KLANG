@@ -1292,7 +1292,7 @@ if (editorUsesNewTheme()) {
                 // Soft warm-white glow around open lists even without a
                 // white border (prototype dropdown glow default, 0.50).
                 const float glowStrength = juce::jlimit(
-                    0.0f, 1.0f, klangtheme::film::dropdown::glow);
+                    0.0f, 1.0f, klangtheme::ui::dropdown::glow);
 
                 if (glowStrength > 0.001f)
                 {
@@ -1300,7 +1300,7 @@ if (editorUsesNewTheme()) {
                         3, juce::roundToInt(12.0f * uiScale));
                     const float baseAlpha = 0.65f * glowStrength;
                     const auto glowColour =
-                        klangtheme::film::colour::curveGlow;
+                        klangtheme::ui::colour::curveGlow;
 
                     for (int i = rings; i >= 1; --i)
                     {
@@ -1629,11 +1629,11 @@ private:
             return uiScaleOverride;
 
         if (klangtheme::filmBase && getWidth() > 0
-            && klangtheme::film::layout::editorWidth > 0)
+            && klangtheme::ui::layout::editorWidth > 0)
             return juce::jlimit(
                 0.5f, 4.0f,
                 (float) getWidth()
-                    / (float) klangtheme::film::layout::editorWidth);
+                    / (float) klangtheme::ui::layout::editorWidth);
 
         return juce::jlimit(0.75f, 2.5f,
                             (float) anchorRect.getHeight() / 28.0f);
@@ -1799,7 +1799,7 @@ private:
     int filmDropdownWidthForMeasure(int measured) const
     {
         const int minWidth =
-            scaled((float) klangtheme::film::dropdown::minColumnWidth);
+            scaled((float) klangtheme::ui::dropdown::minColumnWidth);
         const int twentyFourCharColumn =
             scaled(10)
             + juce::roundToInt(juce::GlyphArrangement::getStringWidth(
@@ -3211,7 +3211,7 @@ if (editorUsesNewTheme()) {
                 const auto bar = juce::Rectangle<float>(
                     (float) bounds.getX(), (float) bounds.getY() + barInset,
                     barW, barH);
-                g.setColour(filmRow ? klangtheme::film::whitePrimary()
+                g.setColour(filmRow ? klangtheme::ui::whitePrimary()
                                     : klangtheme::color::accent::red);
                 g.fillRoundedRectangle(
                     bar, filmRow ? 0.0f : (float) juce::jmax(1, scaled(1)));
@@ -3262,7 +3262,7 @@ if (editorUsesNewTheme()) {
                 g.setFont(rowFont(containsCurrent));
 if (editorUsesNewTheme()) {
                 g.setColour(klangtheme::filmBase
-                                ? klangtheme::film::whitePrimary()
+                                ? klangtheme::ui::whitePrimary()
                                 : ((isSelectedFolder || containsCurrent)
                                        ? klangtheme::color::text::primaryWhite
                                        : klangtheme::color::text::labelGray));
@@ -3281,7 +3281,7 @@ if (editorUsesNewTheme()) {
                 drawChevron(g, { bounds.getRight() - scaled(20), bounds.getY(),
                                  scaled(10), bounds.getHeight() },
                             klangtheme::filmBase
-                                ? klangtheme::film::whitePrimary()
+                                ? klangtheme::ui::whitePrimary()
                                 : (isSelectedFolder
                                        ? klangtheme::color::text::primaryWhite
                                        : klangtheme::color::text::labelGray));
@@ -3321,7 +3321,7 @@ if (editorUsesNewTheme()) {
                     g.setFont(descriptionFont());
 if (editorUsesNewTheme()) {
                     g.setColour(klangtheme::filmBase
-                                    ? klangtheme::film::whitePrimary()
+                                    ? klangtheme::ui::whitePrimary()
                                           .withAlpha(filmTwoLineRows ? 0.62f
                                                                      : 1.0f)
                                     : klangtheme::color::text::labelGray);

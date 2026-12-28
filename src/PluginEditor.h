@@ -15,7 +15,7 @@
 #include "TutorialOverlay.h"
 #include "FilterResponseGraph.h"
 #include "EnvelopeGraph.h"
-#include "ui/FilmEffect.h"
+#include "FilmEffect.h"
 
 // The GPU CRT path needs the patched juce_opengl component-render hook. The
 // option is only defined for the KLANG target; treat it as off elsewhere.
@@ -24,7 +24,7 @@
 #endif
 
 #if KLANG_CRT_GPU
- #include "ui/MonitorEffectGL.h"
+ #include "MonitorEffectGL.h"
 #endif
 
 using namespace polyui;

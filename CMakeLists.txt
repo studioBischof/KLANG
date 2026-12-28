@@ -10,10 +10,6 @@ set(KLANG_FILM_THEME ON CACHE BOOL "KLANG is Film-only (Film theme)" FORCE)
 set(KLANG_NEW_THEME ON CACHE BOOL "Use the klangtheme LookAndFeel" FORCE)
 set(KLANG_THEME_CUSTOMIZATION OFF CACHE BOOL "Legacy theme style controls (retired)" FORCE)
 
-# Optional custom UI font (JetBrains Mono). Off by default; when OFF the UI is
-# pixel-identical to the previous default font. See docs/font-option.md.
-option(KLANG_CUSTOM_FONT "Use a custom UI font (JetBrains Mono)" OFF)
-
 # GPU CRT post-process path for the editor (MONITOR). It uses a small hook
 # in the vendored juce_opengl component renderer (see
 # vendor/JUCE/modules/juce_opengl/opengl/juce_OpenGLContext.*). When OFF, the
@@ -27,14 +23,10 @@ if (KLANG_CPU_VARIANT)
     set(KLANG_CRT_GPU OFF CACHE BOOL "Enable the GPU CRT postprocess path" FORCE)
 endif()
 
-# Optional AVX2 code generation for Windows/MSVC x64 Release builds. Off by
-# default because the resulting binary then requires an AVX2-capable CPU.
-option(KLANG_AVX2 "Build Release with /arch:AVX2 on MSVC x64" OFF)
-
-# CLAP build with per-voice polyphonic modulation. Off by default; the
-# release CLAP artefact is built with this ON in a separate build directory.
-# The default VST3/Standalone build is unchanged.
-option(KLANG_CLAP_PROTOTYPE "Build the CLAP (polyphonic modulation)" OFF)
+# Internal switch for the separate CLAP release build (per-voice polyphonic
+# modulation). Not a general user option: the release CLAP artefact is built
+# with this ON in build-clap; the default VST3/Standalone build stays as is.
+option(KLANG_CLAP_PROTOTYPE "Internal: build the CLAP release artefact" OFF)
 
 # Run the headless verification pipeline (tools/run-checks.ps1) automatically
 # after every VST3/CLAP build. Off by default so local iteration builds stay
@@ -175,9 +167,6 @@ if (MSVC)
     add_compile_options(/Zc:__cplusplus)
     # Function-level linking enables incremental LTCG for Release builds.
     add_compile_options($<$<CONFIG:Release>:/Gy>)
-    if (KLANG_AVX2)
-        add_compile_options($<$<CONFIG:Release>:/arch:AVX2>)
-    endif()
     add_compile_definitions(_USE_MATH_DEFINES)
 endif()
 
@@ -599,7 +588,7 @@ if (WIN32 AND KLANG_RUN_CHECKS_AFTER_BUILD)
 endif()
 
 # Isolated preview app for the DESIGN_TOKENS_V05 theme slots
-# (shared/KlangTheme.h + shared/KlangLookAndFeel.h). Standalone GUI app: it
+# (shared/core/KlangTheme.h + shared/legacy/KlangLookAndFeel.h). Standalone GUI app: it
 # does not include the synth plugin, UiTheme.h or polytheme, and does not
 # affect the KLANG_VST3 / KLANGRender targets. Build it explicitly with
 #   cmake --build build --config Release --target KLANGThemePreview

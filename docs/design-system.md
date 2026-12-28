@@ -3,7 +3,7 @@
 **Status:** verbindlich ab 13.12.2026
 **Stand:** Nachführung 25.12.2026 - **Kontrast-Feinkorrektur** über Dark, Mid-Dark und Cream (Hauptsektions-Kontrast, Knob-Flächen, Scope-Raster sowie Cream-Sekundärtext/Inaktiv-Buttons, s. §8.2/§16.3). Das **Mid-Dark-Theme** (mittlerer dunkler Slate zwischen Dark und Cream) ist der **Standard**, daneben stehen **Dark** "Matte Hardware / Sony Esprit" und **Cream** als V05-Farbschemata; der Header trägt statt des roten Vollpunkts das **Sinuswellen-Logo** (`design/logo/`, s. §16.2); Theme-Paletten sind zusätzlich live über `Documents/KLANG/ui/theme-palettes.json` pflegbar (s. §16). Die internen Design-Tokens tragen weiterhin den Namen V05. Terminal, Atari und Inverse existieren nicht mehr; nur der optionale interne Video-Hintergrund nutzt noch den Legacy-Look (§17). Vorherige Nachführung: 21.12.2026 (Mid-Dark-Standard, s. §16), 20.12.2026 (Cream-Umbenennung, Stereo-Compressor, Tape-Auto-Gain/Overlay, s. §16), 19.12.2026 (Design-System-Konsolidierung), 16.12.2026 (Token-/Theme-Hygiene, s. §12).
 **Geltungsbereich:** KLANG-Haupteditor, gemeinsame UI-Widgets, Overlays
-**Code-Wahrheit:** Zahlen und Tokens in `KLANG/shared/DesignTokens.h` und `shared/KlangTheme.h` (V05-Slots, Geometrie, Typografie); V05-Laufzeitpalette und LookAndFeel in `shared/KlangLookAndFeel.h`; Theme-Slots/Legacy-Rollen und `polytheme` in `shared/UiTheme.h`; Laufzeit-Weiche in `shared/PluginLookAndFeel.h`; Browser/Flyout in `shared/ui/BrowserPopup.h`. Die `shared/`-Header werden als CMake-Targets `klang_ui` (neutraler Kern), `klang_ui_legacy` (alte Themes, SCHLAG) und `klang_ui_film` (Film, KLANG) gebaut (API 2) und von KLANG, SCHLAG (`../KLANG/shared`) und kommenden VSTs konsumiert; Logos und pluginspezifische Seiten bleiben in den jeweiligen Plugins. Design-Vorlagen: `design/DESIGN_TOKENS_V05.md` (Richtwerte) und `design/DESIGN_COLOURS_CREAM.md` (Cream-Farben); `preview/KlangThemePreview.cpp` bleibt die Design-Vorschau, ist aber nicht die Laufzeit-Referenz.
+**Code-Wahrheit:** Zahlen und Tokens in `KLANG/shared/core/DesignTokens.h` und `shared/core/KlangTheme.h` (V05-Slots, Geometrie, Typografie); V05-Laufzeitpalette und LookAndFeel in `shared/legacy/KlangLookAndFeel.h` (V05-Familienpaletten in `shared/legacy/KlangThemeFamily.h`); Theme-Slots/Legacy-Rollen und `polytheme` in `shared/core/UiTheme.h`; Laufzeit-Weiche in `shared/core/PluginLookAndFeel.h`; Browser/Flyout in `shared/core/ui/BrowserPopup.h`. Die `shared/`-Header werden als CMake-Targets `klang_ui` (neutraler Kern), `klang_ui_legacy` (alte Themes, SCHLAG) und `klang_ui_film` (Film, KLANG) gebaut (API 2) und von KLANG, SCHLAG (`../KLANG/shared`) und kommenden VSTs konsumiert; Logos und pluginspezifische Seiten bleiben in den jeweiligen Plugins. Design-Vorlagen: `design/DESIGN_TOKENS_V05.md` (Richtwerte) und `design/DESIGN_COLOURS_CREAM.md` (Cream-Farben); `preview/KlangThemePreview.cpp` bleibt die Design-Vorschau, ist aber nicht die Laufzeit-Referenz.
 **Layout-Briefing:** `DESIGN-SPACING-BRIEFING.md` (extern, liegt im Schwester-Repo `polyMutable`)
 
 Dieses Dokument beschreibt die **Regeln**, nach denen KLANG aussieht und sich
@@ -31,9 +31,9 @@ Dieses Dokument beantwortet drei Fragen:
 | Ebene | Datei | Inhalt |
 |---|---|---|
 | Regeln | `docs/design-system.md` (dieses Dokument) | Prinzipien, Vokabular, Platzierung |
-| Zahlen | `KLANG/shared/DesignTokens.h`, `KLANG/shared/KlangTheme.h` | Abstände, Höhen, Typografie; V05-Geometrie/Slots |
-| Farben (V05) | `KLANG/shared/KlangTheme.h` (`base`, `paper`, `color`), `KLANG/shared/KlangLookAndFeel.h` (`Palette`, `activePalette()`) | V05-Farbslots + Laufzeitpalette |
-| Farben (Legacy) | `KLANG/shared/UiTheme.h` (`polytheme::roles`, `paletteFor`, `themeStyleDefaults`) | optional Video (intern) |
+| Zahlen | `KLANG/shared/core/DesignTokens.h`, `KLANG/shared/core/KlangTheme.h` | Abstände, Höhen, Typografie; V05-Geometrie/Slots |
+| Farben (V05) | `KLANG/shared/core/KlangTheme.h` (`base`, `color`), `KLANG/shared/legacy/KlangThemeFamily.h` (`paper`, `midDark`), `KLANG/shared/legacy/KlangLookAndFeel.h` (`Palette`, `activePalette()`) | V05-Farbslots + Laufzeitpalette |
+| Farben (Legacy) | `KLANG/shared/core/UiTheme.h` (`polytheme::roles`, `paletteFor`, `themeStyleDefaults`) | optional Video (intern) |
 | Inhalt | `ui/*.json` | Sektionen, Nodes, Reihenfolge (keine Rahmenhöhe) |
 | Abnahme | `KLANG/tools/measure_spacing.py`, `KLANG/tools/spacing_model.py` (identische Kopien in `polyMutable/tools`, synchron halten), `KLANGRender --verify-layout`, `--theme-snapshot`, `--preset-snapshot`, `--dump-layout` | Ist/Soll |
 
@@ -392,7 +392,7 @@ Video-Hintergrund (Slot 3) nutzt noch `polytheme`/`SquareLookAndFeel` (§17).
 - V05 (LookAndFeel und Regeln) gilt für **Dark, Cream und Mid-Dark**; nur das
   optionale Video nutzt weiter das alte `SquareLookAndFeel`/Layout.
 - Die Laufzeit-Weiche ist `editorUsesNewTheme()` / `editorNewLookActive()` in
-  `shared/PluginLookAndFeel.h` — **nicht** `polytheme::activeTheme`, denn
+  `shared/core/PluginLookAndFeel.h` — **nicht** `polytheme::activeTheme`, denn
   `activeTheme` hält den alten Styling-Index (Video = 1), nicht den Slot.
 - `applyEditorPalette(themeIndex)` setzt die Weiche, ruft
   `klangtheme::resetColours(themeIndex)` (Factory-Basis Dark, Warm Cream oder
@@ -410,11 +410,11 @@ Video-Hintergrund (Slot 3) nutzt noch `polytheme`/`SquareLookAndFeel` (§17).
   lädt die Datei neu; ein mit den BACKGROUND-Reglern gesetzter Hintergrund
   behält Vorrang vor `bg`, solange er vom Factory-Default abweicht.
 - **V05-Laufzeitpalette:** `klangtheme::Palette` / `activePalette()` in
-  `shared/KlangLookAndFeel.h`, synchronisiert aus den `klangtheme`-Farb-Slots
+  `shared/legacy/KlangLookAndFeel.h`, synchronisiert aus den `klangtheme`-Farb-Slots
   (`syncActivePaletteFromSlots()`), inkl. `capEdge`, `wellInner`,
   `indicatorInk`, Scope-Farben und Segment-Tokens. Widgets fragen die Palette
   bzw. die Slots an.
-- **Factory-Farben:** Dark in `shared/KlangTheme.h` (`klangtheme::base`);
+- **Factory-Farben:** Dark in `shared/core/KlangTheme.h` (`klangtheme::base`);
   Cream in `design/DESIGN_COLOURS_CREAM.md` und `klangtheme::paper`;
   Mid-Dark in `klangtheme::midDark`. Alle drei nutzen dieselbe Geometrie und
   dieselben Regeln, nur mit ihren jeweiligen Farben.
@@ -422,7 +422,7 @@ Video-Hintergrund (Slot 3) nutzt noch `polytheme`/`SquareLookAndFeel` (§17).
 ### 8.2 V05-Farbrollen (Dark, Cream und Mid-Dark)
 
 Werte in Klammern dienen der Orientierung; Code-Wahrheit sind die Slots in
-`shared/KlangTheme.h` (`base`, `paper`) bzw.
+`shared/core/KlangTheme.h` (`base`, `paper`) bzw.
 `design/DESIGN_COLOURS_CREAM.md`.
 
 | Rolle / Slot | Dark (`base`) | Cream (`paper`) |
@@ -485,7 +485,7 @@ aufgelöst.
 
 ### 8.3 Abgeleitete Rollen des Legacy-Systems (`polytheme::roles`)
 
-Diese Rollen stammen aus dem Legacy-`polytheme`-System (`shared/UiTheme.h`)
+Diese Rollen stammen aus dem Legacy-`polytheme`-System (`shared/core/UiTheme.h`)
 und gelten für das optionale Video-Theme sowie für gemeinsame
 Widget-Pfade außerhalb des V05-Branches. Im V05-Look kommen Farben aus den
 `klangtheme`-Slots bzw. `activePalette()`.
@@ -531,9 +531,9 @@ ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
 2. **Legacy-Painting** (optional Video) nutzt weiter
    `polytheme::roles`. Roh-Hex in Painting-Code nur als dokumentierte Ausnahme;
    `withAlpha` nur in `roles` bzw. den dokumentierten Ausnahmen (u. a.
-   `src/VideoBackdrop.h`, `shared/ui/BrowserPopup.h`,
-   `src/PluginEditor.cpp`, `shared/ui/PolyWidgets.h`,
-   `shared/ui/MonitorEffect.h`; Stand 16.12.2026, für V05 kommen
+   `src/VideoBackdrop.h`, `shared/core/ui/BrowserPopup.h`,
+   `src/PluginEditor.cpp`, `shared/core/ui/PolyWidgets.h`,
+   `shared/legacy/MonitorEffect.h`; Stand 16.12.2026, für V05 kommen
    Slot-basierte Alpha-Ableitungen wie `controlCap.withAlpha(...)` im
    Curve-Handle hinzu).
 3. Die V05-Laufzeitpalette wird immer über
@@ -575,7 +575,7 @@ ebenfalls in `roles`, damit kein Legacy-Widget den Theme-Index kennen muss.
   optionale Video 2 → 3; Cream bleibt Slot 1, Mid-Dark startet mit
   Factory-Werten.
 - **`settings.json` Schema 24** (`guiSettingsSchemaVersion` in
-  `shared/ui/PolyWidgets.h`): ältere Dateien werden beim Start migriert; neu
+  `shared/core/ui/PolyWidgets.h`): ältere Dateien werden beim Start migriert; neu
   ist die Beschriftung `midDark` („Mid-Dark“).
 - **Atari entfernt:** weder Theme-Slot noch Palette/Default; alte
   Atari-Werte werden bei der Schema-v7-Migration verworfen. **Inverse
@@ -1017,10 +1017,10 @@ abgedunkelt.
   zurückgesetzt.
 - **Immer aktiv:** Erklär-Tooltips sind fest eingeschaltet und haben keinen
   Schalter mehr in GUI OPTIONS; alte `explanationsOn`-Werte werden ignoriert.
-- **Komponente:** `shared/ui/ExplanationTooltip.h` (`ExplanationTip`,
+- **Komponente:** `shared/core/ui/ExplanationTooltip.h` (`ExplanationTip`,
   `HoverExplanationTipController`, Platzierungshelfer); Anbindung in
-  `shared/ui/BrowserPopup.h` und `MacroSixEditor::registerExplanationAnchor`;
-  Zahlen/Tokens in `shared/DesignTokens.h` (`presetPopup::explanation*`).
+  `shared/core/ui/BrowserPopup.h` und `MacroSixEditor::registerExplanationAnchor`;
+  Zahlen/Tokens in `shared/core/DesignTokens.h` (`presetPopup::explanation*`).
   Der V05-Kartenstil und die absolute Breitenkappe sind im Code umgesetzt.
 
 ---
@@ -1063,10 +1063,10 @@ Wo das Dark-Theme vom Legacy-Look abweicht, ist das unten bzw. in §8/§14 dokum
 | Ebene | Datei | Inhalt |
 |---|---|---|
 | Design-Richtwerte | `design/DESIGN_TOKENS_V05.md`, `design/DESIGN_COLOURS_CREAM.md` | Slots, Material, Gradienten, Cream-Farben |
-| Theme-Slots | `shared/KlangTheme.h` | `klangtheme::base`/`paper`/`midDark`/`color`, `geometry`, `typography`, `fader`, `knob`, `segmented`, `scope`, `gradient`, Live-Overrides |
-| LookAndFeel/Palette | `shared/KlangLookAndFeel.h` | `Palette`/`activePalette()`, Popup-Radius/-Maskierung, Buttons, ComboBox, Rotary, LinearSlider |
-| Laufzeit-Weiche | `shared/PluginLookAndFeel.h` | `editorUsesNewTheme()` / `editorNewLookActive()`, `applyEditorPalette()` |
-| Layout | `shared/DesignTokens.h` | Sektionsgeometrie (`klangtheme::layout = designtokens`) plus V05-Tokens |
+| Theme-Slots | `shared/core/KlangTheme.h` + `shared/legacy/KlangThemeFamily.h` | `klangtheme::base`/`color`, `geometry`, `typography`, `fader`, `knob`, `segmented`, `scope`, `gradient`, Legacy-Paletten (`paper`/`midDark`) und Live-Overrides |
+| LookAndFeel/Palette | `shared/legacy/KlangLookAndFeel.h` (V05) / `shared/film/KlangLookAndFeel.h` (Film) | `Palette`/`activePalette()`, Buttons, ComboBox, Rotary, LinearSlider |
+| Laufzeit-Weiche | `shared/core/PluginLookAndFeel.h` | `editorUsesNewTheme()` / `editorNewLookActive()`, `applyEditorPalette()` |
+| Layout | `shared/core/DesignTokens.h` | Sektionsgeometrie (`klangtheme::layout = designtokens`) plus V05-Tokens |
 | Design-Vorschau | `preview/KlangThemePreview.cpp` | Komponenten-Übersicht (nicht Laufzeit-Referenz) |
 
 Die Zahlen liegen in den Slots/Headern — hier werden nur die Regeln und

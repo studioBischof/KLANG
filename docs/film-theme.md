@@ -264,15 +264,16 @@ Entwicklung und Release wird `KLANG_VST3` bzw. `KLANG_CLAP` gebaut.
 
 | Bereich | Datei |
 | --- | --- |
-| Film-Tokens (Farben, Grain/Glow/Typografie-Defaults) | `shared/KlangTheme.h` (`klangtheme::film`) |
-| Theme-Slot, Reihenfolge, Cycle | `shared/UiTheme.h` |
-| Palette/LAF-Weiche, Font-Aktivierung | `shared/PluginLookAndFeel.h` |
-| Eingebettete Fonts (IBM Plex Sans, Chakra Petch, OFL) | `resources/fonts/`, `shared/UiFont.h` |
-| Flache Film-Optik (Slider, Knobs, Combos, Popups) | `shared/KlangLookAndFeel.h` |
-| Sektionen, Panels, Buttons, Meter, Settings | `shared/ui/PolyWidgets.h`, `shared/ui/UiSectionBuilder.h` |
-| Graphen, Scope, Graph-Icons | `src/FilterResponseGraph.h`, `src/EnvelopeGraph.h`, `shared/ui/ScopeComponent.h`, `src/GraphToggleButton.h` |
-| Film-Postprocess (CPU/Snapshot) | `shared/ui/FilmEffect.h` |
-| Film-Postprocess (GPU, im CRT-GL-Hook) | `shared/ui/MonitorEffectGL.h` |
+| Film-Tokens (Farben, Grain/Glow/Typografie-Defaults) | `shared/film/KlangThemeFamily.h` (`klangtheme::film`) |
+| Theme-Slot, Reihenfolge, Cycle | `shared/core/UiTheme.h` |
+| Palette/LAF-Weiche, Font-Aktivierung | `shared/core/PluginLookAndFeel.h` |
+| Eingebettete Fonts (IBM Plex Sans, Chakra Petch, OFL) | `resources/fonts/`, `shared/core/UiFont.h` |
+| Flache Film-Optik (Slider, Knobs, Combos, Popups) | `shared/film/KlangLookAndFeel.h` (Legacy-V05: `shared/legacy/KlangLookAndFeel.h`) |
+| Sektionen, Panels, Buttons, Meter | `shared/core/ui/PolyWidgets.h`, `shared/core/ui/UiSectionBuilder.h`, Film-Widgets `shared/film/PolyWidgetsFamily.h` |
+| Film-Settings-Overlay (GUI OPTIONS) | `shared/film/GuiSettingsOverlay.h` |
+| Graphen, Scope, Graph-Icons | `src/FilterResponseGraph.h`, `src/EnvelopeGraph.h`, `shared/film/ScopeComponent.h`, `src/GraphToggleButton.h` |
+| Film-Postprocess (CPU/Snapshot) | `shared/film/FilmEffect.h` |
+| Film-Postprocess (GPU, im CRT-GL-Hook) | `shared/film/MonitorEffectGL.h` |
 | Editor-Lebenszyklus, Film-only-Theme, gui-state v10 | `src/PluginEditor.cpp/.h` |
 | Build-Optionen (Film-only gesetzt), Font-Binary-Data | `CMakeLists.txt`, `shared/CMakeLists.txt` |
 

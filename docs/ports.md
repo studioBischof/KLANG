@@ -65,10 +65,10 @@ Optionen für einen ARM64-Port:
   Spalten und Popups. Vor/Nach dem Port mit
   `KLANGRender --theme-snapshot out.png [themeIndex]` Snapshots vergleichen
   und Layout-Defs (`presets/ui/*.json`, Defaults im Code) nachziehen.
-- `KLANG_CUSTOM_FONT=ON` (Default OFF) lädt JetBrains Mono aus
-  `KLANG_FONT_DIR`; der Default-Pfad in `shared/UiFont.h` ist ein
-  Windows-Pfad (`C:/Users/bjoern/Downloads/…`) und muss auf dem Zielsystem
-  gesetzt oder durch einen eingebetteten Font ersetzt werden.
+- Die Film-Schriften (IBM Plex Sans, Chakra Petch) sind in
+  `resources/fonts/` eingebettet und plattformunabhängig; der frühere
+  `KLANG_CUSTOM_FONT`-Schalter (JetBrains Mono aus lokalem Ordner) ist
+  entfernt.
 
 ### 3. OpenGL-CRT-Pfad (`KLANG_CRT_GPU`, Default ON)
 

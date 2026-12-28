@@ -1,7 +1,7 @@
 # KLANG — Konzept: Einheitliche Werteanzeige
 
 Stand: 27.12.2026, **umgesetzt 28.12.2026** in
-`shared/ParameterFormatting.h` + `MacroSixKnob` (`shared/ui/PolyWidgets.h`).
+`shared/core/ParameterFormatting.h` + `MacroSixKnob` (`shared/core/ui/PolyWidgets.h`).
 Entscheidungen aus dem Design-Review vom 27.12.2026 sind eingearbeitet:
 **keine Prozentdarstellung im UI**, **rein numerische Werte mit Einheit wo
 sinnvoll**, **Nachkommastellen aus der tatsächlich erreichbaren Feinheit**.
@@ -14,10 +14,10 @@ Host behält `st`/`ct`). Tabellen- und Roundtrip-Tests liegen in
 
 Es gibt aktuell **zwei unabhängige Formatter**:
 
-- Host/DAW: `shared/ParameterFormatting.h` (`formatValue`/`parseValue`,
+- Host/DAW: `shared/core/ParameterFormatting.h` (`formatValue`/`parseValue`,
   verwendet von `PolyFloatParameter`)
-- Editor: `MacroSixSlider::getTextFromValue` (`shared/UiTheme.h`) plus
-  zahlreiche Sonderfälle/Overrides in `shared/ui/PolyWidgets.h`
+- Editor: `MacroSixSlider::getTextFromValue` (`shared/core/UiTheme.h`) plus
+  zahlreiche Sonderfälle/Overrides in `shared/core/ui/PolyWidgets.h`
 
 Abweichungen (Auswahl):
 

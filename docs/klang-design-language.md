@@ -62,7 +62,7 @@ breit, 10 px Gap, 24 px Außenmargin). Aufbau von oben nach unten:
 Für **neue Module** gilt: zuerst Sektion und Spaltenplatz klären, dann
 Content-Raster (Knob-Reihe, Slider-Zeile, Graph, Dropdown-Zeile) wählen, dann
 Labels/Captions und schließlich Hover-/Tastaturverhalten ergänzen. Keine
-Sondermaße ohne Token in `shared/KlangTheme.h`.
+Sondermaße ohne Token in `shared/core/KlangTheme.h`.
 
 ## 3. Vokabular der Oberfläche (Deutsch / UI / Code)
 
@@ -184,10 +184,11 @@ Preset-/Sound-Verhalten und Host-Kompatibilität bleiben unangetastet):
    Theme-XML-/Paletten-Infrastruktur in KLANG, `KLANG_THEME_CUSTOMIZATION`
    und alte KLANG-eigene Theme-Paint-Zweige entfernen. Legacy-Paint-Pfade in
    gemeinsamen Widgets bleiben zunächst unangetastet, weil SCHLAG sie nutzt.
-4. **Phase C — Zwei Shared Libraries:** Legacy-Themes in die
-   Legacy-Bibliothek überführen, Film-Themes/Tokens/Postprocess in die neue
-   Film-Bibliothek; gemeinsame Basiskomponenten sauber teilen; CMake-Optionen,
-   Doku und Screenshots für beide Produkte getrennt führen.
+4. **Phase C - Zwei Shared Libraries (umgesetzt):** Legacy-Themes in die
+   Legacy-Bibliothek (`shared/legacy`) überführen, Film-Themes/Tokens/
+   Postprocess in die neue Film-Bibliothek (`shared/film`); gemeinsame
+   Basiskomponenten sauber im neutralen Kern (`shared/core`) teilen; CMake-
+   Optionen, Doku und Screenshots für beide Produkte getrennt führen.
 
 ## 6. Verbindliche Bezeichner — Referenz Film-Theme
 

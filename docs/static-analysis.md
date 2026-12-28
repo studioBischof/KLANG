@@ -18,7 +18,7 @@ Alle laufen in eigenen Build-Verzeichnissen; der Release-Build bleibt unberuehrt
   erzeugt die Binary-Data-Header (`KlangIRsData.h` etc.), bevor `clang-tidy`
   auf die sieben Projektquelldateien laeuft. Log: `build-tidy/clang-tidy.log`.
 - Stand 21.12.2026: **0 Warnungen / 0 Fehler** auf den sieben Projektdateien.
-  Umgebungsvariablen laufen ueber `shared/EnvVar.h` (`_dupenv_s` statt
+  Umgebungsvariablen laufen ueber `shared/core/EnvVar.h` (`_dupenv_s` statt
   `std::getenv`), CLI-Argumente in `KLANGRender` ueber gepruefte
   `strtol`/`strtod`-Helfer, JUCE-Deprecations sind auf die aktuellen APIs
   umgestellt.

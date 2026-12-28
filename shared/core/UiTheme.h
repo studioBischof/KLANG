@@ -516,7 +516,7 @@ inline constexpr int themeFilm = KLANG_FILM_THEME ? 3 : -1;
 
 inline int themeCount()
 {
-    return 3 + (KLANG_FILM_THEME ? 1 : 0);
+    return klangtheme::themeSlotCount();
 }
 
 inline int clampTheme(int index)
@@ -529,23 +529,7 @@ inline int clampTheme(int index)
 // Mid-Dark -> Cream -> Film -> Dark.
 inline int nextThemeSlot(int current)
 {
-    const int theme = clampTheme(current);
-
-    if (KLANG_FILM_THEME)
-    {
-        if (theme == themeFilm) return themeDark;
-        if (theme == themeDark) return themeMidDark;
-        if (theme == themeMidDark) return themePaper;
-        if (theme == themePaper) return themeFilm;
-        return themeDark;
-    }
-
-    switch (theme)
-    {
-    case themeDark:  return themeMidDark;
-    case themeMidDark: return themePaper;
-    default:         return themeDark;
-    }
+    return klangtheme::themeNextSlot(clampTheme(current));
 }
 
 // All compile-time themes paint with the dark/V05 styling index.
@@ -559,54 +543,9 @@ inline int stylingThemeIndex(int index)
 
 inline Palette paletteFor(int index)
 {
-    if (KLANG_FILM_THEME && index == themeFilm)
-    {
-        return { klangtheme::film::colour::bg,
-                 klangtheme::film::colour::sidePanel,
-                 klangtheme::film::colour::sideWell,
-                 klangtheme::film::colour::textPrimary,
-                 klangtheme::film::colour::textLabel,
-                 klangtheme::film::colour::textPrimary,
-                 klangtheme::film::colour::sideHairline };
-    }
-
-    switch (clampTheme(index))
-    {
-    case themePaper:
-        // Cream / Architectural.
-        return { klangtheme::paper::bg,
-                 klangtheme::paper::panel,
-                 klangtheme::paper::controlWell,
-                 klangtheme::paper::primaryWhite,
-                 klangtheme::paper::labelGray,
-                 klangtheme::paper::primaryWhite,
-                 klangtheme::paper::hairline };
-    case themeMidDark:
-        // Mid-Dark palette between Dark and Cream.
-        return { klangtheme::midDark::bg,
-                 klangtheme::midDark::panel,
-                 klangtheme::midDark::controlWell,
-                 klangtheme::midDark::primaryWhite,
-                 klangtheme::midDark::labelGray,
-                 klangtheme::midDark::activeText,
-                 klangtheme::midDark::hairline };
-    default:
-#if KLANG_NEW_THEME
-        // The V05 theme replaces the old Dark palette.
-        return { klangtheme::base::bg::saturnBlack,
-                 klangtheme::base::surface::panel,
-                 klangtheme::base::surface::controlWell,
-                 klangtheme::base::text::primaryWhite,
-                 klangtheme::base::text::labelGray,
-                 klangtheme::base::text::primaryWhite,
-                 klangtheme::base::border::hairline };
-#else
-        return { juce::Colour(0xff1b1d22), juce::Colour(0xff14161a),
-                 juce::Colour(0xff2a2e36), juce::Colour(0xffe8ecf2),
-                 juce::Colour(0xff8a919e), juce::Colour(0xff6fd6c0),
-                 juce::Colour(0xff3a3f4a) };
-#endif
-    }
+    const auto seed = klangtheme::themeSeedFor(clampTheme(index));
+    return { seed.background, seed.panel, seed.control, seed.text,
+             seed.dimText, seed.accent, seed.outline };
 }
 
 // Factory styling defaults per theme. These are the values a fresh install
@@ -985,24 +924,6 @@ public:
     {
         label.setBounds(2, 1, box.getWidth() - 20, box.getHeight() - 2);
     }
-
-#if KLANG_CUSTOM_FONT
-    juce::Font getTextButtonFont(juce::TextButton&, int buttonHeight) override
-    {
-        return klangfont::font(juce::jmin(15.0f,
-                                         (float)buttonHeight * 0.85f));
-    }
-
-    juce::Font getComboBoxFont(juce::ComboBox&) override
-    {
-        return klangfont::font(13.0f);
-    }
-
-    juce::Font getPopupMenuFont() override
-    {
-        return klangfont::font(13.0f);
-    }
-#endif
 
     void drawButtonBackground(juce::Graphics& g, juce::Button& button,
                               const juce::Colour& backgroundColour,

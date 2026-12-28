@@ -19,8 +19,10 @@ Alle Texte in den SVG-Lockups sind **Konturen** (keine Font-Abhängigkeit) aus
 
 ## Schrift
 
-Das Plugin nutzt ohne `KLANG_CUSTOM_FONT=ON` den JUCE-Default; auf Windows ist
-das **Verdana** (siehe `juce_DirectWriteTypeface_windows.cpp`).
+Das Plugin nutzt die eingebetteten Film-Schriften (IBM Plex Sans / Chakra
+Petch); der frühere `KLANG_CUSTOM_FONT`-Schalter ist entfernt. Ohne
+Film-Schriften greift der JUCE-Default (auf Windows **Verdana**, siehe
+`juce_DirectWriteTypeface_windows.cpp`).
 
 - Logo: 26 px Bold → em 21,39 px, Laufweite ≈ 82,2 px (ohne Extra-Tracking,
   wie im Header)

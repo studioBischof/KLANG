@@ -4,7 +4,7 @@
 #include "IrCatalog.h"
 #include "TutorialOverlay.h"
 #include "UnitTests.h"
-#include "ui/ScopeComponent.h"
+#include "ScopeComponent.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_dsp/juce_dsp.h>

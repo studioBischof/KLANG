@@ -256,7 +256,7 @@ public:
         // Film panels use the prototype padding scaled to this canvas
         // (16 px on 1388 -> 14 px on 1220) on all sides.
         const int inset = klangtheme::filmBase
-                              ? klangtheme::film::layout::edgeMargin - 8
+                              ? klangtheme::ui::layout::edgeMargin - 8
                               : designtokens::sectionInsetX;
         const int x = frameBounds.getX() + inset;
         const int width = frameBounds.getWidth() - inset * 2;
@@ -276,7 +276,7 @@ public:
         if (filmLfoSection)
         {
             const int frameTop = frameBounds.getY();
-            const int buttonH = klangtheme::film::layout::buttonHeight;
+            const int buttonH = klangtheme::ui::layout::buttonHeight;
 
             for (size_t i = 0; i < spec.children.size(); ++i)
             {
@@ -540,7 +540,7 @@ public:
             // height (prototype rule for all buttons).
             if (klangtheme::filmBase
                 && (node.type == "toggle" || node.type == "componentRow"))
-                nodeHeight = klangtheme::film::layout::buttonHeight;
+                nodeHeight = klangtheme::ui::layout::buttonHeight;
 
             if (i < nodeBounds.size())
                 nodeBounds[i] = { x, nodeTop, width, nodeHeight };
@@ -692,7 +692,7 @@ public:
 
                 if (klangtheme::filmBase
                     && (node.type == "choice" || node.type == "component"))
-                    bleed = klangtheme::film::listLayout::valueArrowRoom;
+                    bleed = klangtheme::ui::listLayout::valueArrowRoom;
 
                 if (bleed > 0)
                 {
@@ -712,7 +712,7 @@ public:
                     compBounds.setWidth(
                         width + bleed
                         + (rightAlign
-                               ? klangtheme::film::listLayout::valueArrowRoom
+                               ? klangtheme::ui::listLayout::valueArrowRoom
                                : 0));
                 }
 

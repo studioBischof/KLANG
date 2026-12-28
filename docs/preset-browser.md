@@ -164,7 +164,7 @@ und das optionale Video folgen automatisch.
 ## Save As mit Ordnerwahl
 
 - **Save As** öffnet denselben themefarbenen Dialog wie bisher, ergänzt um eine
-  FOLDER-Zeile über der NAME-Zeile (`shared/ui/PresetDialog.h`).
+  FOLDER-Zeile über der NAME-Zeile (`shared/core/ui/PresetDialog.h`).
 - Die Ordnerauswahl zeigt die Bank-Struktur als Pfade (`Presets`,
   `Presets / Braids`, …) im Theme-Popup-Menü. Vorbelegt ist der Ordner des
   aktuell geladenen Presets, sonst `Presets`.

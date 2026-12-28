@@ -35,11 +35,17 @@ Befehle und die offenen Punkte.
 - [x] KLANG-only Altlasten entfernt: Video-Theme-Reste, Theme-XML-/
   Paletten-Infrastruktur, alter CPU-CRT-Pfad, alte KLANG-eigene Theme-
   Paint-/Layout-Zweige in `src/`.
-- [ ] Legacy-Theme-Library (V05/Dark/Mid-Dark/Cream) fuer SCHLAG sauber von
+- [x] Legacy-Theme-Library (V05/Dark/Mid-Dark/Cream) fuer SCHLAG sauber von
   der Film-Theme-Library (Film-Tokens, Widgets, Postprocess) trennen;
-  gemeinsame Basiskomponenten teilen.
-- [ ] SCHLAG-Submodul nach KLANG-Release/Phase C auf den passenden Stand
-  heben und Build-Matrix (KLANG x SCHLAG) pruefen.
+  gemeinsame Basiskomponenten teilen. Aufteilung: `shared/core` (neutraler
+  Kern + gemeinsame Widgets/Engine), `shared/film` (Film-Tokens, Film-
+  LookAndFeel, Film-Widgets, GuiSettingsOverlay, FilmEffect/MonitorEffectGL/
+  ScopeComponent), `shared/legacy` (V05-Paletten/LookAndFeel, Highlight-
+  Color-Widgets, CRT-MonitorEffect). Beide Familien kompilieren ihre
+  Theme-/Widget-Pfade getrennt; SCHLAG 1.1.1 liefert gegen den lokalen Stand
+  pixelgleiche Render-Snapshots, KLANG baut VST3/CLAP/CPU/Render + Checks.
+- [ ] SCHLAG-Submodul nach KLANG-Commit auf den passenden Stand heben
+  (SCHLAG 1.1.1 = `2fdfe9a`) und Build-Matrix (KLANG x SCHLAG) pruefen.
 
 ### 2. Design-Tokens / Builder-Helfer
 - [ ] `film::space`, `film::layout`, `film::state` in `KlangTheme.h` buendeln.

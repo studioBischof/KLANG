@@ -6,8 +6,8 @@
 #include "PresetFileUtils.h"
 #include "core/ModelCatalog.h"
 
-#include "../shared/KlangTheme.h"
-#include "../shared/UiFont.h"
+#include "KlangTheme.h"
+#include "UiFont.h"
 
 #include <cmath>
 #include <iostream>

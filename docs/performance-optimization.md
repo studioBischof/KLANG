@@ -31,7 +31,7 @@ Tape-Signalverarbeitung blieb bewusst unverändert.
 
 ## 2026-12-28 - GPU-Film-Bloom (Zwei-Pass) und CPU-Fallback-Grain
 
-- **GPU-Film-Shader (`shared/ui/MonitorEffectGL.h`):** Der bisherige
+- **GPU-Film-Shader (`shared/film/MonitorEffectGL.h`):** Der bisherige
   24-Tap-Glow (3 Ringe x 8 Samples pro Vollbild-Pixel) ist durch einen
   echten Zwei-Pass-Bloom ersetzt:
   1. Bright-Pass in ein halb aufgelöstes `OpenGLFrameBuffer` (`bloomA`),
@@ -150,13 +150,13 @@ Master-FX liegt bei ca. 28 %.
   Crossfade, sobald der Mix auf 0 ausgefadet ist (50 ms Anti-Klick-Fade).
   Beim Re-Engage werden Convolution, Delay-Line und Filter zurückgesetzt.
 - **Build:** LTCG (`/GL` + `/LTCG`) und `/Gy` für MSVC-Release-Targets
-  (`KLANG`, `KLANGRender`, `plaits_dsp`, `braids_dsp`). Optionale AVX2-Option
-  `KLANG_AVX2` (Default `OFF`, siehe unten).
+  (`KLANG`, `KLANGRender`, `plaits_dsp`, `braids_dsp`).
 
 ## Gemessene, aber nicht umgesetzte Optionen
 
-- **AVX2 (`/arch:AVX2`):** im Benchmark nur ca. 0–1,6 % Unterschied (im
-  Rauschen), daher standardmäßig aus; als Option `-DKLANG_AVX2=ON` vorhanden.
+- **AVX2 (`/arch:AVX2`):** im Benchmark kein Vorteil (Unterschied im
+  Messrauschen, Tendenz eher etwas langsamer), daher verworfen und als
+  Build-Option entfernt.
 - **Ringgröße `kRingSize` 32768 → 2048:** kein messbarer CPU-Unterschied
   (±0,7 %); nur Speicherbedarf sinkt (128 KB → 8 KB pro Stimme). 32768 bleibt
   wegen Sicherheitsmarge für große Host-Blöcke.

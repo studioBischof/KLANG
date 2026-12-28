@@ -2,7 +2,7 @@
 
 Stand: 20.12.2026 · Nur Farben (keine Geometrie, keine Typografie).
 Referenz: `preview/KlangThemePreview.cpp` (`applyPreviewPalette(2)`), Palette-Felder aus
-`shared/KlangLookAndFeel.h` (`klangtheme::Palette`).
+`shared/legacy/KlangLookAndFeel.h` (`klangtheme::Palette`).
 
 ## Basisfarben
 

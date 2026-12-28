@@ -1,3 +1,9 @@
+# Historisch: Custom UI Font (entfernt)
+
+> Dieser Schalter (KLANG_CUSTOM_FONT) und der JetBrains-Mono-Loader wurden
+> entfernt. KLANG nutzt fest die eingebetteten Film-Schriften (IBM Plex Sans /
+> Chakra Petch); der fruehere Fallback ist nicht mehr Teil des Builds.
+
 # Custom UI Font (optional, standardmäßig aus)
 
 KLANG kann optional **JetBrains Mono** für alle UI-Texte verwenden. Die Option
@@ -76,3 +82,4 @@ verwenden. Die `MemoryBlock`-Lebensdauer bleibt wie im aktuellen Loader.
 - `-DKLANG_CUSTOM_FONT=ON`: Font sichtbar; `--verify-layout` und
   `--audit-interaction` bleiben Exit 0.
 - Drei Themes prüfen (Dark, Mid-Dark und Cream; Video optional).
+
