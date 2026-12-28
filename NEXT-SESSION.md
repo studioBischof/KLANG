@@ -29,8 +29,8 @@ Befehle und die offenen Punkte.
 - Shared UI API 2: `klang_ui` (neutral, `shared/core`), `klang_ui_legacy`
   (`shared/legacy`, SCHLAG), `klang_ui_film` (`shared/film`, KLANG/Film).
   SCHLAG-Submodul steht auf KLANG `5cb52f1` (Phase C; SCHLAG 1.1.1
-  Silent-Refresh `9ab5139`, Asset `SCHLAG-1.1.1-win64.zip`, 14.289.417 Bytes,
-  SHA-256 `792C0556F658E755FB3D38C699DF838C46866767F337A2EA5DBDA3FEB18BDF9B`).
+  Silent-Refresh `3659115`, Asset `SCHLAG-1.1.1-win64.zip`, 14.289.487 Bytes,
+  SHA-256 `921C0EE511022DDB108A850EEFF661315580D33E26C196797441A76712338548`).
 
 ## To-Dos naechste Session
 
