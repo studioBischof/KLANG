@@ -152,7 +152,7 @@ overwritten.
 | `KLANG_SANITIZE_UNDEFINED` | `OFF` | Build with UndefinedBehaviorSanitizer (Clang/GCC only; ignored for MSVC). |
 
 All options are compile-time switches. KLANG is Film-only:
-`KLANG_FILM_THEME=ON`, `KLANG_NEW_THEME=ON`, `KLANG_VIDEO_THEME=OFF` and
+`KLANG_FILM_THEME=ON`, `KLANG_NEW_THEME=ON` and
 `KLANG_THEME_CUSTOMIZATION=OFF` are forced in `CMakeLists.txt`; the shared UI
 kit defaults every theme option to `OFF` and products select their family
 explicitly via `klang_ui_legacy` (SCHLAG) or `klang_ui_film` (KLANG and
@@ -248,8 +248,7 @@ size and SHA-256. It does not build the plugins itself.
 - `docs/filter-oversampling-ab.md` — filter oversampling A/B measurements
 - `docs/performance-optimization.md` — performance notes and measurements
 - `docs/r4-klangneutral-plan.md` — historical plan/results for sound-neutral R4 optimization
-- `docs/video-theme.md` — experimental video theme
-- `docs/font-option.md` — optional custom UI font
+- `docs/font-option.md` - optional custom UI font
 - `docs/ports.md` — macOS/Linux port notes (x86_64/SSE2 requirement)
 - `docs/ui/crt-monitor.md` — CRT monitor effect (GPU postprocess, CPU fallback)
 - `docs/Clap+Mod-Matrix-Desitinations.md` — English reference for all modulation-matrix destinations

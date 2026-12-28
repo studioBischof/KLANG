@@ -246,7 +246,7 @@ Ergebnis:
 - `build/KLANG_artefacts/Release/VST3/KLANG.vst3`
 - Deploy nach `../VST3/KLANG.vst3` (Post-Build-Schritt).
 
-`KLANG_FILM_THEME=ON`, `KLANG_NEW_THEME=ON`, `KLANG_VIDEO_THEME=OFF` und
+`KLANG_FILM_THEME=ON`, `KLANG_NEW_THEME=ON` und
 `KLANG_THEME_CUSTOMIZATION=OFF` sind in `CMakeLists.txt` fest verdrahtet
 (gemischte alte Build-Caches werden per `FORCE` aktualisiert). Der frühere
 `KLANG_FILM_VST3`/`KLANG-Film`-Testtarget existiert nicht mehr; für

@@ -29,9 +29,6 @@
 #ifndef KLANG_FILM_THEME
  #define KLANG_FILM_THEME 0
 #endif
-#ifndef KLANG_VIDEO_THEME
- #define KLANG_VIDEO_THEME 0
-#endif
 
 namespace klangtheme
 {
@@ -389,9 +386,8 @@ namespace listLayout
 inline constexpr int titleTextInset  = 16; // section-title / title-value fields
 inline constexpr int presetTextInset = 18; // titlebar preset field
 // Maximum characters shown in the Film title-bar preset field (computed for
-// the 217 px box next to the preset prev/next buttons: with the freed arrow
-// reserve the text budget is 195 px; 21 chars fit fully (194.3 px), from the
-// 22nd character the title is curtailed with "...").
+// the preset box next to the prev/next buttons; the pixel budget is enforced
+// by drawComboBox, so longer titles are curtailed with "...").
 inline constexpr int presetTitleMaxChars = 21;
 inline constexpr int rowIndent       = 10; // first text column inside a list
 inline constexpr int nestedIndent    = 14; // extra indent per folder depth
@@ -530,8 +526,8 @@ inline bool filmBase = false;
 // Colour slots match the selectable theme slots (Dark 0, Cream 1, Mid-Dark 2).
 inline constexpr int paperBaseSlot = 1;
 inline constexpr int midDarkBaseSlot = 2;
-// Film uses the next free slot (Video keeps slot 3 when compiled in).
-inline constexpr int filmBaseSlot = KLANG_VIDEO_THEME ? 4 : 3;
+// Film uses the next free slot.
+inline constexpr int filmBaseSlot = 3;
 
 namespace color
 {

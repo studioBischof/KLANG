@@ -28,36 +28,15 @@ inline void paintToggleButton(juce::Graphics& g,
                               juce::Rectangle<float> buttonRect,
                               ToggleIcon icon, bool hovered, bool enabled)
 {
-    if (klangtheme::filmBase)
+    if (hovered)
     {
-        if (hovered)
-        {
-            g.setColour(klangtheme::film::whitePrimary().withAlpha(0.14f));
-            g.fillRect(buttonRect);
-        }
-
-        g.setColour(klangtheme::film::whitePrimary().withAlpha(
-            enabled ? (hovered ? 0.70f : 0.42f) : 0.30f));
-        g.drawRect(buttonRect.reduced(0.5f), 1.0f);
+        g.setColour(klangtheme::film::whitePrimary().withAlpha(0.14f));
+        g.fillRect(buttonRect);
     }
-    else
-    {
-        const float radius = 3.0f;
 
-        if (hovered)
-        {
-            g.setColour(klangtheme::color::surface::controlCap);
-            g.fillRoundedRectangle(buttonRect, radius);
-            g.setColour(klangtheme::color::border::hairline.brighter(0.15f));
-            g.drawRoundedRectangle(buttonRect.reduced(0.5f), radius, 1.0f);
-        }
-        else
-        {
-            g.setColour(klangtheme::color::border::hairline.withAlpha(
-                enabled ? 0.55f : 0.70f));
-            g.drawRoundedRectangle(buttonRect.reduced(0.5f), radius, 1.0f);
-        }
-    }
+    g.setColour(klangtheme::film::whitePrimary().withAlpha(
+        enabled ? (hovered ? 0.70f : 0.42f) : 0.30f));
+    g.drawRect(buttonRect.reduced(0.5f), 1.0f);
 
     const float iconAlpha = enabled ? (hovered ? 1.0f : 0.86f) : 0.62f;
     const auto ink = klangtheme::color::text::primaryWhite.withAlpha(iconAlpha);

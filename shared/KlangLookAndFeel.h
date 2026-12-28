@@ -754,6 +754,9 @@ public:
                                               textBudget, true);
                 const auto inkBox = glyphs.getBoundingBox(
                     0, glyphs.getNumGlyphs(), true);
+                // Left-aligned at the preset field's inset; the wider
+                // Prev/Next gap comes from the box position, and the curtailed
+                // text still ends at the column-2 right edge.
                 const float textX =
                     bounds.getX() + (float) film::listLayout::presetTextInset;
                 const float textCentreY = bounds.getCentreY();
@@ -1698,10 +1701,10 @@ public:
             }
 
             // Optional outer arcs (volume / saturation rings) in flat white.
-            // Prototype: a clearly thicker ring with a wider gap to the knob
-            // arc than the first Film pass (which was nearly a hairline).
+            // Prototype: a clearly thicker ring, pulled a quarter closer to
+            // the knob arc (8.5 px -> 6.4 px centre offset).
             constexpr float ringStroke = 3.2f;
-            const float ringR = R + 8.5f;
+            const float ringR = R + 6.4f;
             const auto drawRing = [&](float t0, float t1, bool fade)
             {
                 const float a0 = rotaryStartAngle

@@ -4,8 +4,7 @@ KLANG kann optional **JetBrains Mono** für alle UI-Texte verwenden. Die Option
 ist **deaktiviert**: Ohne `-DKLANG_CUSTOM_FONT=ON` wird exakt der bisherige
 Default-Font verwendet, das Bild bleibt pixelidentisch.
 
-Das Feature ist als Build-Option angelegt, analog zum Video-Theme
-(`KLANG_VIDEO_THEME`).
+Das Feature ist als Build-Option (`KLANG_CUSTOM_FONT`) angelegt.
 
 ## Bestandteile
 

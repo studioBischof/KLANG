@@ -4,7 +4,6 @@
 
 #include "BinaryData.h"
 #include "KlangTutorialsData.h"
-#include "KlangThemesData.h"
 
 #include "ui/ScopeComponent.h"
 #include "ui/TextWrap.h"
@@ -27,146 +26,90 @@ using klang::parsePresetXmlFile;
 using klang::sanitizePresetFileName;
 using klang::validatePresetNameInput;
 
-juce::String themeSlotName(int index)
-{
-    if (KLANG_FILM_THEME && index == polytheme::themeFilm)
-        return "Film";
-
-    switch (polytheme::clampTheme(index))
-    {
-    case polytheme::themeDark:     return "Dark";
-    case polytheme::themePaper:    return "Cream";
-    case polytheme::themeMidDark:  return "Mid-Dark";
-    case polytheme::themeVideo:    return "Video";
-    default:                       return "Dark";
-    }
-}
-
 // Film theme label fonts are swapped at runtime without losing the original
-// V05/legacy font of every widget. The backup map lives in the editor (one per
-// instance) and is cleared with the editor; entries are restored when leaving
-// the Film theme.
-void applyFilmFonts(juce::Component& component, bool film,
+// font of every widget. The backup map lives in the editor (one per instance)
+// and tracks which widgets already received their Film font.
+void applyFilmFonts(juce::Component& component,
                     std::map<juce::Component*, juce::Font>& backups)
 {
     if (auto* label = dynamic_cast<juce::Label*>(&component))
     {
         const auto found = backups.find(label);
 
-        if (film)
+        if (found == backups.end())
         {
-            if (found == backups.end())
-            {
-                const auto original = label->getFont();
-                backups.emplace(label, original);
-                label->getProperties().set("filmFontApplied", true);
-                label->getProperties().set("filmFontHeight",
-                                           original.getHeight());
-                label->getProperties().set("filmFontBold",
-                                           original.isBold());
-                const bool numeral =
-                    (bool) label->getProperties().getWithDefault(
-                        "filmNumeral", false);
-                const bool centreNumeral =
-                    (bool) label->getProperties().getWithDefault(
-                        "filmCentreNumeral", false);
-                const bool caption =
-                    (bool) label->getProperties().getWithDefault(
-                        "polyCaption", false);
-                const float boxHeight = (float) label->getHeight();
-                float targetHeight = original.getHeight();
-
-                // Film minimum text size is 14 px (values 15.5 px Chakra).
-                // Only grow when the label box has room; this avoids clipping
-                // fader/title labels that still use the compact V05 rows.
-                // Labels that have never been laid out (height 0, e.g. the
-                // film-only TRIM knob created hidden) will receive their
-                // film bounds in the following resized(), so grow them too.
-                if (boxHeight >= klangtheme::film::typography::minTextScale
-                    || boxHeight <= 0.5f)
-                {
-                    const float limit = juce::jmax(
-                        boxHeight, klangtheme::film::typography::minTextScale);
-                    targetHeight = juce::jmax(
-                        targetHeight,
-                        juce::jmin(
-                            numeral
-                                ? klangtheme::film::typography::valueScale
-                                : klangtheme::film::typography::minTextScale,
-                            limit));
-                }
-
-                if (centreNumeral)
-                {
-                    // Prototype centre readout: 16 px, or 12.5 px for
-                    // three-character values (e.g. "-12").
-                    const float centreSize =
-                        label->getText().length() >= 3
-                            ? klangtheme::film::typography::valueCentreCompactScale
-                            : klangtheme::film::typography::valueCentreScale;
-                    label->setFont(
-                        klangfont::filmNumeralFont(centreSize, false));
-                }
-                else if (numeral)
-                    label->setFont(klangfont::filmNumeralFont(targetHeight,
-                                                              false));
-                else if (caption)
-                    label->setFont(klangfont::filmLabelMediumFont(targetHeight,
-                                                                  0.02f));
-                else
-                    label->setFont(klangfont::filmLabelFont(
-                        targetHeight, original.isBold(), 0.02f));
-            }
-        }
-        else if (found != backups.end())
-        {
-            label->setFont(found->second);
-            backups.erase(found);
-        }
-        else if ((bool) label->getProperties().getWithDefault(
-                     "filmFontApplied", false))
-        {
-            const float height =
-                (float) label->getProperties().getWithDefault(
-                    "filmFontHeight", 12.0);
-            const bool bold =
+            const auto original = label->getFont();
+            backups.emplace(label, original);
+            const bool numeral =
                 (bool) label->getProperties().getWithDefault(
-                    "filmFontBold", false);
-            label->setFont(juce::Font(juce::FontOptions(
-                height, bold ? juce::Font::bold : juce::Font::plain)));
-        }
+                    "filmNumeral", false);
+            const bool centreNumeral =
+                (bool) label->getProperties().getWithDefault(
+                    "filmCentreNumeral", false);
+            const bool caption =
+                (bool) label->getProperties().getWithDefault(
+                    "polyCaption", false);
+            const float boxHeight = (float) label->getHeight();
+            float targetHeight = original.getHeight();
 
-        if (! film)
-        {
-            label->getProperties().remove("filmFontApplied");
-            label->getProperties().remove("filmFontHeight");
-            label->getProperties().remove("filmFontBold");
+            // Film minimum text size is 14 px (values 15.5 px Chakra).
+            // Only grow when the label box has room; this avoids clipping
+            // fader/title labels that still use the compact V05 rows.
+            // Labels that have never been laid out (height 0, e.g. the
+            // film-only TRIM knob created hidden) will receive their
+            // film bounds in the following resized(), so grow them too.
+            if (boxHeight >= klangtheme::film::typography::minTextScale
+                || boxHeight <= 0.5f)
+            {
+                const float limit = juce::jmax(
+                    boxHeight, klangtheme::film::typography::minTextScale);
+                targetHeight = juce::jmax(
+                    targetHeight,
+                    juce::jmin(
+                        numeral
+                            ? klangtheme::film::typography::valueScale
+                            : klangtheme::film::typography::minTextScale,
+                        limit));
+            }
+
+            if (centreNumeral)
+            {
+                // Prototype centre readout: 16 px, or 12.5 px for
+                // three-character values (e.g. "-12").
+                const float centreSize =
+                    label->getText().length() >= 3
+                        ? klangtheme::film::typography::valueCentreCompactScale
+                        : klangtheme::film::typography::valueCentreScale;
+                label->setFont(
+                    klangfont::filmNumeralFont(centreSize, false));
+            }
+            else if (numeral)
+                label->setFont(klangfont::filmNumeralFont(targetHeight,
+                                                          false));
+            else if (caption)
+                label->setFont(klangfont::filmLabelMediumFont(targetHeight,
+                                                              0.02f));
+            else
+                label->setFont(klangfont::filmLabelFont(
+                    targetHeight, original.isBold(), 0.02f));
         }
     }
     else if (auto* editor = dynamic_cast<juce::TextEditor*>(&component))
     {
         const auto found = backups.find(editor);
 
-        if (film)
+        if (found == backups.end())
         {
-            if (found == backups.end())
-            {
-                const auto original = editor->getFont();
-                backups.emplace(editor, original);
-                editor->applyFontToAllText(klangfont::filmLabelFont(
-                    original.getHeight(), original.isBold()));
-            }
-        }
-        else if (found != backups.end())
-        {
-            editor->applyFontToAllText(found->second);
-            backups.erase(found);
+            const auto original = editor->getFont();
+            backups.emplace(editor, original);
+            editor->applyFontToAllText(klangfont::filmLabelFont(
+                original.getHeight(), original.isBold()));
         }
     }
 
     for (auto* child : component.getChildren())
         if (child != nullptr)
-            applyFilmFonts(*child, film, backups);
+            applyFilmFonts(*child, backups);
 }
 
 // Save / Save As dialog state is stored as global UI properties in the
@@ -437,30 +380,14 @@ void removePerThemeStyleProperties(juce::ValueTree& state)
     state.removeProperty("theme", nullptr);
 }
 
-// Resolves the per-theme background colour. New files store the colour as an
-// RGB hex string; older files only carry the brightness/saturation/tint keys,
-// which are converted once with the previous HSB formula.
-juce::Colour resolveBackdropColour(const juce::ValueTree& state, int themeIndex,
-                                   bool usePaletteOverride = true)
+// Resolves the stored per-theme background colour. New files store the colour
+// as an RGB hex string; older files only carry the brightness/saturation/tint
+// keys, which are converted once with the previous HSB formula.
+juce::Colour resolveBackdropColour(const juce::ValueTree& state, int themeIndex)
 {
     const auto suffix = juce::String(themeIndex);
     const auto defaults = polytheme::themeStyleDefaults(themeIndex);
-    const auto compiledFallback = polytheme::themeDefaultBackdropColour(themeIndex);
-    auto fallback = compiledFallback;
-    bool hasPaletteOverride = false;
-
-    if (usePaletteOverride && themeIndex >= 0
-        && themeIndex < (int) klangtheme::paletteOverrides().size())
-    {
-        const auto& map = klangtheme::paletteOverrides()[(size_t) themeIndex];
-        const auto it = map.find("bg");
-
-        if (it != map.end())
-        {
-            fallback = it->second;
-            hasPaletteOverride = true;
-        }
-    }
+    const auto fallback = polytheme::themeDefaultBackdropColour(themeIndex);
 
     const auto get = [&state, &suffix](const char* name)
     {
@@ -470,17 +397,7 @@ juce::Colour resolveBackdropColour(const juce::ValueTree& state, int themeIndex,
     const auto stored = get("backdropColor");
 
     if (! stored.isVoid())
-    {
-        const auto storedColour =
-            polytheme::colourFromHexString(stored.toString(), compiledFallback);
-
-        // A palette-file background wins over the unchanged factory default;
-        // a background the user moved with the BACKGROUND controls stays.
-        if (hasPaletteOverride && storedColour == compiledFallback)
-            return fallback;
-
-        return storedColour;
-    }
+        return polytheme::colourFromHexString(stored.toString(), fallback);
 
     const auto legacyPercent = get("backdropBrightness");
     const auto legacyTint = get("backdropTint");
@@ -501,9 +418,7 @@ juce::Colour resolveBackdropColour(const juce::ValueTree& state, int themeIndex,
     if (! legacySaturation.isVoid())
         saturation = (double) legacySaturation;
 
-    auto colour = hasPaletteOverride
-                      ? fallback
-                      : polytheme::paletteFor(themeIndex).background;
+    auto colour = polytheme::paletteFor(themeIndex).background;
 
     if (tint >= 0.0)
         colour = juce::Colour::fromHSV(
@@ -583,81 +498,20 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     animationMode = juce::jlimit(
         0, 2, (int)processor.apvts.state.getProperty("animationMode", 2));
 
-#if KLANG_VIDEO_THEME
-    // Added before the content so it stays at the back of the z-order.
-    videoBackdrop = std::make_unique<VideoBackdrop>();
-    addChildComponent(*videoBackdrop);
-    videoBackdrop->setVisible(false);
-#endif
-
     addAndMakeVisible(content);
     content.setBounds(0, 0, designtokens::editorWidth, designtokens::editorHeight);
 
     content.onPaintOverChildren = [this](juce::Graphics& g)
     {
-        if (! editorUsesNewTheme())
-            return;
-
         // Film panels carry their final hero/side fill directly in the section
         // frames; no extra emphasis tint is layered on top. Only the 1-px
         // hairline under the 64 px title bar is drawn here.
-        if (editorUsesFilmTheme())
-        {
-            // Prototype hairline under the 64 px title bar, spanning the
-            // content width (margin 24 on the 1388 canvas).
-            constexpr int lineY = klangtheme::film::layout::headerHeight;
-            constexpr int margin = klangtheme::film::layout::edgeMargin;
-            g.setColour(klangtheme::film::colour::sideHairline);
-            g.fillRect((float) margin, (float) lineY,
-                       (float) juce::jmax(0, content.getWidth() - 2 * margin),
-                       1.0f);
-            return;
-        }
-
-        const auto tintSection = [&g](UiSectionBuilder* section,
-                                      juce::Colour colour, float alpha)
-        {
-            if (section == nullptr)
-                return;
-
-            const auto frame = section->getFrameBounds();
-
-            if (frame.getWidth() <= 0 || frame.getHeight() <= 0)
-                return;
-
-            g.setColour(colour.withAlpha(alpha));
-            g.fillRoundedRectangle(frame.toFloat(),
-                                   klangtheme::geometry::radiusPanel);
-        };
-
-        if (currentTheme == polytheme::themePaper)
-        {
-            // Cream: dim the secondary sections; their buttons stay slightly
-            // lighter than the dimmed panel.
-            for (UiSectionBuilder* section :
-                 { scopeSection.get(), filterModsSection.get(), lfoSection.get(),
-                   modMatrixSection.get(), ampSection.get() })
-                tintSection(section, klangtheme::sectionHighlight::creamDim,
-                            klangtheme::sectionHighlight::creamDimAlpha);
-        }
-        else if (currentTheme == polytheme::themeMidDark)
-        {
-            for (UiSectionBuilder* section :
-                 { macroOscSection.get(), filterSection.get(),
-                   filterEnvSection.get(), ampEnvSection.get(),
-                   voicesSection.get() })
-                tintSection(section, klangtheme::sectionHighlight::midDarkTint,
-                            klangtheme::sectionHighlight::midDarkAlpha);
-        }
-        else if (currentTheme == polytheme::themeDark)
-        {
-            for (UiSectionBuilder* section :
-                 { macroOscSection.get(), filterSection.get(),
-                   filterEnvSection.get(), ampEnvSection.get(),
-                   voicesSection.get() })
-                tintSection(section, klangtheme::sectionHighlight::darkTint,
-                            klangtheme::sectionHighlight::darkAlpha);
-        }
+        constexpr int lineY = klangtheme::film::layout::headerHeight;
+        constexpr int margin = klangtheme::film::layout::edgeMargin;
+        g.setColour(klangtheme::film::colour::sideHairline);
+        g.fillRect((float) margin, (float) lineY,
+                   (float) juce::jmax(0, content.getWidth() - 2 * margin),
+                   1.0f);
     };
 
     hoverExplanationTips =
@@ -699,13 +553,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     if (modelChoice != nullptr)
     {
-        modelChoice->setOnShowPopup([this]
-        {
-            if (editorUsesFilmTheme())
-                showFilmModelList();
-            else
-                showModelMenu();
-        });
+        modelChoice->setOnShowPopup([this] { showFilmModelList(); });
         modelChoice->setModelDescriptions(true);
         modelChoice->setModelPopupWidth(0.0f);
         modelChoice->setLabelVisible(false);
@@ -800,16 +648,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                 knob->setLabelVisible(false);
                 knob->onDragText = [this](const juce::String& valueText)
                 {
-                    if (editorUsesFilmTheme())
-                    {
-                        updateFilmSliderLabel(harmonicsTitle, "HARMONICS",
-                                              valueText);
-                        return;
-                    }
-
-                    harmonicsTitle.setText(
-                        valueText.isEmpty() ? juce::String("HARMONICS") : valueText,
-                        juce::dontSendNotification);
+                    updateFilmSliderLabel(harmonicsTitle, "HARMONICS",
+                                          valueText);
                 };
             }
             else if (i == 4)
@@ -817,15 +657,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                 knob->setLabelVisible(false);
                 knob->onDragText = [this](const juce::String& valueText)
                 {
-                    if (editorUsesFilmTheme())
-                    {
-                        updateFilmSliderLabel(timbreTitle, "TIMBRE", valueText);
-                        return;
-                    }
-
-                    timbreTitle.setText(
-                        valueText.isEmpty() ? juce::String("TIMBRE") : valueText,
-                        juce::dontSendNotification);
+                    updateFilmSliderLabel(timbreTitle, "TIMBRE", valueText);
                 };
             }
             else if (i == 5)
@@ -833,15 +665,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                 knob->setLabelVisible(false);
                 knob->onDragText = [this](const juce::String& valueText)
                 {
-                    if (editorUsesFilmTheme())
-                    {
-                        updateFilmSliderLabel(morphTitle, "MORPH", valueText);
-                        return;
-                    }
-
-                    morphTitle.setText(
-                        valueText.isEmpty() ? juce::String("MORPH") : valueText,
-                        juce::dontSendNotification);
+                    updateFilmSliderLabel(morphTitle, "MORPH", valueText);
                 };
             }
         }
@@ -1050,23 +874,14 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             // velocityToAmp, lfoToAmp, ampVolume.
             if (comps.size() >= 3)
             {
-                if (klangtheme::filmBase)
-                {
-                    // Film prototype: 36 px small knobs stacked left,
-                    // 48 px Volume on the right, evenly distributed over the
-                    // section height (measured from the prototype canvas).
-                    comps[0]->setBounds(r.getX() + 12, r.getY() - 13, 80, 70);
-                    comps[1]->setBounds(r.getX() + 12, r.getY() + 57, 80, 70);
-                    // The wider volume cell leaves room for the thicker,
-                    // farther-out Film saturation ring around the knob.
-                    comps[2]->setBounds(r.getX() + 129, r.getY() + 17, 80, 84);
-                }
-                else
-                {
-                    comps[0]->setBounds(r.getX(), r.getY() + 6, 80, 48);
-                    comps[1]->setBounds(r.getX(), r.getY() + 62, 80, 48);
-                    comps[2]->setBounds(r.getX() + 112, r.getY() + 24, 66, 72);
-                }
+                // Film prototype: 36 px small knobs stacked left,
+                // 48 px Volume on the right, evenly distributed over the
+                // section height (measured from the prototype canvas).
+                comps[0]->setBounds(r.getX() + 12, r.getY() - 13, 80, 70);
+                comps[1]->setBounds(r.getX() + 12, r.getY() + 57, 80, 70);
+                // The wider volume cell leaves room for the thicker,
+                // farther-out Film saturation ring around the knob.
+                comps[2]->setBounds(r.getX() + 129, r.getY() + 17, 80, 84);
             }
         });
     ampSection->build(uiSectionFile("amp.json"), "amp", defaultAmpSection(130));
@@ -1222,28 +1037,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     noiseKnob->setFullWidthTrack(true);
     noiseKnob->onDragText = [this](const juce::String& valueText)
     {
-        if (editorUsesFilmTheme())
-        {
-            updateFilmSliderLabel(filmNoiseLevelLabel, "NOISE LEVEL",
-                                  valueText);
-            return;
-        }
-
-        const int model = currentModelIndex();
-        const bool auxAvailable = modelcatalog::hasAuxOscillator(model);
-
-        if (auxAvailable)
-        {
-            noiseTitleSwitch.setPrimaryTextOverride({});
-            noiseTitleSwitch.setSecondaryTextOverride(valueText);
-            noiseTitleSwitch.setTertiaryTextOverride({});
-        }
-        else
-        {
-            noiseTitleSwitch.setPrimaryTextOverride(valueText);
-            noiseTitleSwitch.setSecondaryTextOverride({});
-            noiseTitleSwitch.setTertiaryTextOverride({});
-        }
+        updateFilmSliderLabel(filmNoiseLevelLabel, "NOISE LEVEL", valueText);
     };
     content.addAndMakeVisible(*noiseKnob);
 
@@ -1254,26 +1048,18 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auxOscKnob->setFullWidthTrack(true);
     auxOscKnob->onDragText = [this](const juce::String& valueText)
     {
-        if (editorUsesFilmTheme())
-        {
-            // Film Plaits aux row: at rest the label names what this model's
-            // aux slider does; while dragging the value follows the shared
-            // horizontal-slider value rule (inline next to the label, else
-            // centred over the slider).
-            const char* auxText =
-                modelcatalog::auxOscDescription(currentModelIndex());
-            updateFilmSliderLabel(
-                noiseOscDescription,
-                auxText != nullptr
-                    ? juce::String(auxText).toUpperCase()
-                    : juce::String("AUX OSCILLATOR"),
-                valueText);
-            return;
-        }
-
-        noiseTitleSwitch.setPrimaryTextOverride(valueText);
-        noiseTitleSwitch.setSecondaryTextOverride({});
-        noiseTitleSwitch.setTertiaryTextOverride({});
+        // Film Plaits aux row: at rest the label names what this model's aux
+        // slider does; while dragging the value follows the shared
+        // horizontal-slider value rule (inline next to the label, else
+        // centred over the slider).
+        const char* auxText =
+            modelcatalog::auxOscDescription(currentModelIndex());
+        updateFilmSliderLabel(
+            noiseOscDescription,
+            auxText != nullptr
+                ? juce::String(auxText).toUpperCase()
+                : juce::String("AUX OSCILLATOR"),
+            valueText);
     };
     auxOscKnob->setVisible(false);
     content.addAndMakeVisible(*auxOscKnob);
@@ -1472,75 +1258,61 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
     scopeSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
     scopeSection->registerCustomLayout("scope",
-                                       [this](juce::Rectangle<int> r,
+                                       [this](juce::Rectangle<int>,
                                               const UiNodeSpec&)
                                        {
-                                           if (editorUsesFilmTheme()
-                                               && scopeSection != nullptr)
-                                           {
-                                               // Film SCOPE (prototype):
-                                               // header row at panel padding
-                                               // (title left, PRE|POST|LFO
-                                               // segment right), display well
-                                               // edge to edge below it.
-                                               const auto frame =
-                                                   scopeSection->getFrameBounds();
-                                               const int displayY =
-                                                   frame.getY() + 46;
-
-                                               if (scope != nullptr)
-                                                   scope->setBounds(
-                                                       frame.getX() + 16,
-                                                       displayY,
-                                                       frame.getWidth() - 32,
-                                                       juce::jmax(
-                                                           10,
-                                                           frame.getHeight()
-                                                               - 46 - 16));
-
-                                               scopeTitleLabel.setBounds(
-                                                   frame.getX() + 16,
-                                                   frame.getY() + 16, 80, 20);
-                                               scopeTitleLabel.setFont(
-                                                   klangfont::filmLabelFont(
-                                                       klangtheme::film::typography::panelTitleScale,
-                                                       true,
-                                                       klangtheme::film::typography::trackingTitle));
-                                               scopeTitleLabel.setColour(
-                                                   juce::Label::textColourId,
-                                                   klangtheme::film::colour::textPrimary);
-                                               scopeTitleLabel.setVisible(true);
-
-                                               const int segW = 132;
-                                               const int segH = 22;
-                                               const int segX =
-                                                   frame.getRight() - 16 - segW;
-                                               const int segY =
-                                                   frame.getY() + 15;
-                                               const int cellW = segW / 3;
-
-                                               scopePreButton.setBounds(
-                                                   segX, segY, cellW, segH);
-                                               scopePostButton.setBounds(
-                                                   segX + cellW, segY, cellW,
-                                                   segH);
-                                               scopeLfoButton.setBounds(
-                                                   segX + 2 * cellW, segY,
-                                                   segW - 2 * cellW, segH);
-                                               scopePreButton.setVisible(true);
-                                               scopePostButton.setVisible(true);
-                                               scopeLfoButton.setVisible(true);
-                                               syncScopePathButtons();
+                                           if (scopeSection == nullptr)
                                                return;
-                                           }
 
-                                           scopeTitleLabel.setVisible(false);
-                                           scopePreButton.setVisible(false);
-                                           scopePostButton.setVisible(false);
-                                           scopeLfoButton.setVisible(false);
+                                           // Film SCOPE: header row at panel
+                                           // padding (title left, PRE|POST|LFO
+                                           // segment right), display well edge
+                                           // to edge below it.
+                                           const auto frame =
+                                               scopeSection->getFrameBounds();
+                                           const int displayY = frame.getY() + 46;
 
                                            if (scope != nullptr)
-                                               scope->setBounds(r.getX(), r.getY(), r.getWidth(), r.getHeight());
+                                               scope->setBounds(
+                                                   frame.getX() + 16,
+                                                   displayY,
+                                                   frame.getWidth() - 32,
+                                                   juce::jmax(
+                                                       10,
+                                                       frame.getHeight()
+                                                           - 46 - 16));
+
+                                           scopeTitleLabel.setBounds(
+                                               frame.getX() + 16,
+                                               frame.getY() + 16, 80, 20);
+                                           scopeTitleLabel.setFont(
+                                               klangfont::filmLabelFont(
+                                                   klangtheme::film::typography::panelTitleScale,
+                                                   true,
+                                                   klangtheme::film::typography::trackingTitle));
+                                           scopeTitleLabel.setColour(
+                                               juce::Label::textColourId,
+                                               klangtheme::film::colour::textPrimary);
+                                           scopeTitleLabel.setVisible(true);
+
+                                           const int segW = 132;
+                                           const int segH = 22;
+                                           const int segX =
+                                               frame.getRight() - 16 - segW;
+                                           const int segY = frame.getY() + 15;
+                                           const int cellW = segW / 3;
+
+                                           scopePreButton.setBounds(
+                                               segX, segY, cellW, segH);
+                                           scopePostButton.setBounds(
+                                               segX + cellW, segY, cellW, segH);
+                                           scopeLfoButton.setBounds(
+                                               segX + 2 * cellW, segY,
+                                               segW - 2 * cellW, segH);
+                                           scopePreButton.setVisible(true);
+                                           scopePostButton.setVisible(true);
+                                           scopeLfoButton.setVisible(true);
+                                           syncScopePathButtons();
                                        });
     scopeSection->build(uiSectionFile("scope.json"), "scope", defaultScopeSection(162));
     scopeSection->setTitleLineRightInset(100);
@@ -1962,8 +1734,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         {
             processor.apvts.state.setProperty("settingsOpen", true, nullptr);
             settingsOverlay->setState(currentTheme, numbersMode, animationMode);
-            settingsOverlay->setMonitorState(monitorOn, monitorCurve,
-                                             monitorScan, monitorGlow);
             settingsOverlay->setBounds(overlayAreaBounds());
             settingsOverlay->setVisible(true);
             settingsOverlay->toFront(true);
@@ -2059,9 +1829,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     content.addAndMakeVisible(*erMixKnob);
     erMixKnob->onDragText = [this](const juce::String& valueText)
     {
-        if (! editorUsesFilmTheme())
-            return;
-
         erMixValueLabel.setText(valueText, juce::dontSendNotification);
         erMixValueLabel.setVisible(valueText.isNotEmpty());
     };
@@ -2506,7 +2273,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         lfoDivisionKnob->setVisible(lastLfoSync);
 
     lfoSyncButton.setEnabled(!lfoFree);
-    lfoSyncButton.setAlpha(lfoFree && ! editorUsesFilmTheme() ? 0.4f : 1.0f);
 
     const bool lfo2Free =
         processor.apvts.getRawParameterValue("lfo2Free")->load() > 0.5f;
@@ -2514,7 +2280,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         (int)processor.apvts.getRawParameterValue("lfo2Sync")->load() == 1
         && !lfo2Free;
     lfo2SyncButton.setEnabled(!lfo2Free);
-    lfo2SyncButton.setAlpha(lfo2Free && ! editorUsesFilmTheme() ? 0.4f : 1.0f);
 
     if (auto* rate = lfo2Section != nullptr
                          ? lfo2Section->getControlForParameter("lfo2Rate")
@@ -2530,7 +2295,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         (int)processor.apvts.getRawParameterValue("lfo3Sync")->load() == 1
         && !lfo3Free;
     lfo3SyncButton.setEnabled(!lfo3Free);
-    lfo3SyncButton.setAlpha(lfo3Free && ! editorUsesFilmTheme() ? 0.4f : 1.0f);
 
     if (auto* rate = lfo3Section != nullptr
                          ? lfo3Section->getControlForParameter("lfo3Rate")
@@ -2601,9 +2365,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             setTheme(currentTheme, false);
             guiStateDirty = true;
         };
-    settingsOverlay->onLoadTheme = [this] { showLoadThemeDialog(); };
-    settingsOverlay->onSaveTheme = [this] { showSaveThemeDialog(); };
-    settingsOverlay->onResetStyle = [this] { resetThemeStyle(); };
     settingsOverlay->onNumbersModeSelected =
         [this](int mode) { setNumbersMode(mode, true); };
     settingsOverlay->onAnimationModeSelected = [this](int mode)
@@ -2614,22 +2375,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         applyGraphAnimationSettings();
         saveGuiState();
     };
-    settingsOverlay->onMonitorChanged =
-        [this](bool on, float curve, float scan, float glow)
-        {
-            const auto suffix = juce::String(currentTheme);
-            processor.apvts.state.setProperty("monitorOn" + suffix, on,
-                                              nullptr);
-            processor.apvts.state.setProperty("monitorCurve" + suffix, curve,
-                                              nullptr);
-            processor.apvts.state.setProperty("monitorScan" + suffix, scan,
-                                              nullptr);
-            processor.apvts.state.setProperty("monitorGlow" + suffix, glow,
-                                              nullptr);
-
-            applyMonitorSettings(false);
-            guiStateDirty = true;
-        };
     settingsOverlay->onClose = [this]
     {
         processor.apvts.state.setProperty("settingsOpen", false, nullptr);
@@ -2655,8 +2400,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         if (settingsOverlay != nullptr)
         {
             settingsOverlay->setState(currentTheme, numbersMode, animationMode);
-            settingsOverlay->setMonitorState(monitorOn, monitorCurve,
-                                             monitorScan, monitorGlow);
             settingsOverlay->repaint();
         }
 
@@ -2687,8 +2430,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     addChildComponent(*settingsOverlay);
     settingsOverlay->setVisible(false);
     settingsOverlay->setState(currentTheme, numbersMode, animationMode);
-    settingsOverlay->setMonitorState(monitorOn, monitorCurve,
-                                     monitorScan, monitorGlow);
     updateSettingsRenderStatus();
     applyGraphAnimationSettings();
 
@@ -3148,142 +2889,62 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
     juce::ignoreUnused(index);
     currentTheme = polytheme::themeFilm;
 
-    // Film-only: per-theme style/monitor properties from older versions are
-    // ignored and stripped by loadGuiState(); the Film palette is fixed.
-    const auto defaults = polytheme::themeStyleDefaults(currentTheme);
-
-    const auto themeKey = [this](const char* name)
-    {
-        return juce::String(name) + juce::String(currentTheme);
-    };
-
-    const auto highlightDefault =
-        polytheme::themeDefaultHighlightColour(currentTheme);
-    const auto highlightHex = processor.apvts.state
-                                  .getProperty(themeKey("highlightColor"),
-                                               polytheme::colourToHexString(
-                                                   highlightDefault))
-                                  .toString();
-    polytheme::highlightColor = polytheme::colourFromHexString(
-        highlightHex, highlightDefault);
-    polytheme::highlightFollowTextStyle =
-        (bool) processor.apvts.state.getProperty(
-            themeKey("highlightFollowTextStyle"),
-            defaults.highlightFollowTextStyle);
-
-    const double textPercent = (double) processor.apvts.state.getProperty(
-        themeKey("textBrightness"), defaults.textBrightness);
-    const double textTint = (double) processor.apvts.state.getProperty(
-        themeKey("textTint"), defaults.textTint);
-    const double textSat = (double) processor.apvts.state.getProperty(
-        themeKey("textSaturation"), defaults.textSaturation);
-
-    polytheme::textBrightness =
-        juce::jlimit(0.4f, 1.6f, (float) textPercent / 100.0f);
-    polytheme::textTintHue =
-        textTint < 0.0 ? -1.0f
-                       : juce::jlimit(0.0f, 360.0f, (float) textTint);
-    polytheme::textSaturation =
-        juce::jlimit(0.0f, 1.0f, (float) textSat / 100.0f);
-
-    const auto backdropColour =
-        resolveBackdropColour(processor.apvts.state, currentTheme);
-    polytheme::backdropColor = backdropColour.withAlpha(1.0f);
-    polytheme::backdropBrightness = backdropColour.getBrightness();
-    polytheme::backdropSaturation = backdropColour.getSaturation();
-    polytheme::backdropTintHue =
-        backdropColour.getSaturation() > 0.0001f
-            ? backdropColour.getHue() * 360.0f
-            : -1.0f;
-
-    const bool wasNewThemeLook = editorUsesNewTheme();
     // First setTheme() enters Film (and switches the canvas to 1388 x 748);
-    // all later calls are re-applies of the Film palette.
+    // all later calls are re-applies of the fixed Film palette.
     const bool wasFilmLook = filmThemeApplied;
 
     applyEditorPalette(currentTheme);
     filmThemeApplied = true;
-    const bool isNewThemeLook = editorUsesNewTheme();
-    const bool isFilmLook = editorUsesFilmTheme();
-    applyFilmFonts(*this, isFilmLook, filmFontBackups);
-    subtitleLabel.setText(
-        isFilmLook ? "MI INSPIRED POLYPHONIC SYNTHESIZER"
-                   : "MI inspired polyphonic Synthesizer",
-        juce::dontSendNotification);
+    applyFilmFonts(*this, filmFontBackups);
+    subtitleLabel.setText("MI INSPIRED POLYPHONIC SYNTHESIZER",
+                          juce::dontSendNotification);
 
-    if (isFilmLook)
-    {
-        // Prototype header typography at native size (22 px wordmark,
-        // 14 px Medium subtitle/history captions).
-        titleLabel.setFont(klangfont::filmLabelFont(
-            klangtheme::film::typography::headerTitleScale, true, 0.01f));
-        subtitleLabel.setFont(klangfont::filmLabelMediumFont(
-            klangtheme::film::typography::headerSubtitleScale, 0.12f));
-        undoLabel.setFont(klangfont::filmLabelMediumFont(
-            klangtheme::film::typography::headerControlScale, 0.03f));
-        redoLabel.setFont(klangfont::filmLabelMediumFont(
-            klangtheme::film::typography::headerControlScale, 0.03f));
-        // Film: the preset previous/next arrows are the two framed buttons
-        // left of the field; the title itself has no Undo/Redo captions.
-        undoLabel.setVisible(false);
-        redoLabel.setVisible(false);
-    }
-    else
-    {
-        undoLabel.setVisible(true);
-        redoLabel.setVisible(true);
-        erMixValueLabel.setVisible(false);
-    }
+    // Prototype header typography at native size (22 px wordmark,
+    // 14 px Medium subtitle/history captions).
+    titleLabel.setFont(klangfont::filmLabelFont(
+        klangtheme::film::typography::headerTitleScale, true, 0.01f));
+    subtitleLabel.setFont(klangfont::filmLabelMediumFont(
+        klangtheme::film::typography::headerSubtitleScale, 0.12f));
+    undoLabel.setFont(klangfont::filmLabelMediumFont(
+        klangtheme::film::typography::headerControlScale, 0.03f));
+    redoLabel.setFont(klangfont::filmLabelMediumFont(
+        klangtheme::film::typography::headerControlScale, 0.03f));
+    // Film: the preset previous/next arrows are the two framed buttons left
+    // of the field; the title itself has no Undo/Redo captions.
+    undoLabel.setVisible(false);
+    redoLabel.setVisible(false);
 
-    // The V05 look applies only to the Dark theme; Terminal, Inverse and Atari
-    // use the previous LookAndFeel (Dark <-> old themes can switch at runtime).
     refreshEditorLookAndFeel(*this);
 
-    // The V05 envelope/sequencer geometry uses the extra vertical room; relayout
-    // only when the look family actually changes (not on style slider drags).
-    if (wasNewThemeLook != isNewThemeLook || wasFilmLook != isFilmLook)
+    if (! wasFilmLook)
         resized();
 
-    // The bounds constrainer must match the active design raster before
-    // any setSize below: Film keeps its fixed 1388:748 proportion
-    // (uniform scaling), other themes 1220:696. (With the stale V05
-    // ratio, JUCE reshapes a 1388x748 host size to a centred 1311x748
-    // editor -> black bars left/right at first open in Bitwig.)
     if (auto* constrainer = getConstrainer();
         constrainer != nullptr && ! tutorialDocked)
         constrainer->setFixedAspectRatio(
-            isFilmLook
-                ? (double) klangtheme::film::layout::editorWidth
-                      / (double) klangtheme::film::layout::editorHeight
-                : (double) designtokens::editorWidth
-                      / (double) designtokens::editorHeight);
+            (double) klangtheme::film::layout::editorWidth
+                / (double) klangtheme::film::layout::editorHeight);
 
     // Film uses the 1388 x 748 prototype canvas: resize the editor window
-    // when entering/leaving the theme (only from the exact design size, so
-    // a manually enlarged window is left alone). setSize re-enters
-    // resized() with the new design size.
-    if (isFilmLook && ! wasFilmLook
+    // when entering it (only from the exact design size, so a manually
+    // enlarged window is left alone). setSize re-enters resized() with the
+    // new design size.
+    if (! wasFilmLook
         && (getWidth() != klangtheme::film::layout::editorWidth
             || getHeight() != klangtheme::film::layout::editorHeight))
         setSize(klangtheme::film::layout::editorWidth,
                 klangtheme::film::layout::editorHeight);
-    else if (! isFilmLook && wasFilmLook
-             && ((getWidth() == klangtheme::film::layout::editorWidth
-                  && getHeight() == klangtheme::film::layout::editorHeight)
-                 || isLegacyFilmExactSize()))
-        setSize(designtokens::editorWidth, designtokens::editorHeight);
 
     if (saveToState)
         processor.apvts.state.setProperty("theme", currentTheme, nullptr);
 
     // Entering Film: reset the intro BEFORE applyTheme() so no
-    // applyMonitorSettings path can push the stale progress 1.0 into
-    // either film effect (first-frame flash on theme switch). The fade-in is
-    // one-shot per plug-in instance; reopening the editor window or switching
-    // themes later starts at full opacity.
+    // applyMonitorSettings path can push the stale progress 1.0 into the
+    // film effect (first-frame flash). The fade-in is one-shot per plug-in
+    // instance; reopening the editor window starts at full opacity.
     bool startIntroOnEnter = false;
 
-    if (isFilmLook && ! wasFilmLook)
+    if (! wasFilmLook)
     {
         if (processor.claimFilmIntroOnce())
         {
@@ -3329,17 +2990,6 @@ void MacroSixEditor::setTheme(int index, bool saveToState)
         else
             startFilmAnimationClock();
     }
-    else if (! isFilmLook && wasFilmLook)
-    {
-        filmIntroActive = false;
-        filmIntroPlayed = false;
-        filmIntroProgress = 1.0f;
-        filmHaloTarget = 0.0f;
-        filmHaloAmount = 0.0f;
-        applyFilmHaloNow();
-        stopFilmAnimationClock();
-        startTimer(150);
-    }
 
     if (saveToState)
         saveGuiState();
@@ -3349,27 +2999,6 @@ void MacroSixEditor::applyTheme()
 {
     styleComponentForTheme(content);
 
-#if KLANG_VIDEO_THEME
-    if (videoBackdrop != nullptr)
-    {
-        const bool video = polytheme::videoBackground;
-        const bool wasVisible = videoBackdrop->isVisible();
-
-        videoBackdrop->setVisible(video);
-
-        // Only start/stop on an actual theme change, so adjusting colours does
-        // not restart the clip from the first frame.
-        if (video && ! wasVisible)
-            videoBackdrop->startPlayback();
-        else if (! video && wasVisible)
-            videoBackdrop->stopPlayback();
-
-        // A theme switch can re-add children; keep the clip at the back.
-        if (video)
-            videoBackdrop->toBack();
-    }
-#endif
-
     // Per-theme CRT settings: pick up this theme's monitor look before the
     // overlay fills its sliders from the cached values.
     applyMonitorSettings(false);
@@ -3378,17 +3007,6 @@ void MacroSixEditor::applyTheme()
     {
         styleComponentForTheme(*settingsOverlay);
         settingsOverlay->setState(currentTheme, numbersMode, animationMode);
-        settingsOverlay->setHighlightColor(polytheme::highlightColor);
-        settingsOverlay->setHighlightFollowTextStyle(
-            polytheme::highlightFollowTextStyle);
-        settingsOverlay->setTextStyle(polytheme::textBrightness * 100.0f,
-                                      polytheme::textSaturation * 100.0f,
-                                      polytheme::textTintHue);
-        settingsOverlay->setBackdropColor(
-            polytheme::backdropColor,
-            polytheme::themeDefaultBackdropColour(currentTheme));
-        settingsOverlay->setMonitorState(monitorOn, monitorCurve, monitorScan,
-                                         monitorGlow);
         // Theme switches can change the compact/segmented button layout.
         settingsOverlay->resized();
         settingsOverlay->repaint();
@@ -3459,14 +3077,11 @@ void MacroSixEditor::applyTheme()
     // Role-specific label colours.
     titleLabel.setColour(juce::Label::textColourId, accent);
     subtitleLabel.setColour(juce::Label::textColourId, dimText);
-    const auto historyCaptionColour =
-        atariLook ? dimText : roles::accentStrong();
+    const auto historyCaptionColour = roles::accentStrong();
     undoLabel.setColour(juce::Label::textColourId, historyCaptionColour);
     redoLabel.setColour(juce::Label::textColourId, historyCaptionColour);
-    erMixValueLabel.setColour(
-        juce::Label::textColourId,
-        editorUsesFilmTheme() ? klangtheme::film::whitePrimary()
-                              : historyCaptionColour);
+    erMixValueLabel.setColour(juce::Label::textColourId,
+                              klangtheme::film::whitePrimary());
 
     for (auto& label : sectionLabels)
         label.setColour(juce::Label::textColourId, accent);
@@ -3514,7 +3129,7 @@ void MacroSixEditor::applyTheme()
 
     updateHistoryButtons();
 
-    applyFilmFonts(*this, editorUsesFilmTheme(), filmFontBackups);
+    applyFilmFonts(*this, filmFontBackups);
 
     content.repaint();
     repaint();
@@ -3541,179 +3156,86 @@ void MacroSixEditor::updateSettingsRenderStatus()
 
 void MacroSixEditor::applyMonitorSettings(bool saveState)
 {
-    // Per-theme, like the colour controls: each theme keeps its own CRT look.
-    const auto suffix = juce::String(currentTheme);
-    const auto defaults = polytheme::themeStyleDefaults(currentTheme);
+    juce::ignoreUnused(saveState);
 
-    // Per-theme, like the colour controls: each theme keeps its own CRT look,
-    // including the ON/OFF switch. GPU is always the primary path (CPU is the
-    // automatic fallback).
-    monitorOn = (bool) processor.apvts.state.getProperty("monitorOn" + suffix,
-                                                         defaults.monitorOn);
-    monitorCurve = juce::jlimit(
-        0.0f, 15.0f,
-        (float) (double) processor.apvts.state.getProperty(
-            "monitorCurve" + suffix, defaults.monitorCurve));
-    monitorScan = (float) (double) processor.apvts.state.getProperty(
-        "monitorScan" + suffix, defaults.monitorScan);
-    monitorGlow = juce::jlimit(
-        0.0f, 50.0f,
-        (float) (double) processor.apvts.state.getProperty(
-            "monitorGlow" + suffix, defaults.monitorGlow));
+    // Film post-process (white glow + static grain). CPU fallback (GPU
+    // unavailable, compiled off or forced in gui-state.json): deliberately
+    // simpler look - static background grain only, no bloom/glow, no
+    // dropdown halo. Snapshots keep the full CPU reference so documentation
+    // still shows the GPU design.
+    const float grain = klangtheme::film::grain::opacity;
+    const float whiteGlow = klangtheme::film::glow::defaultWhiteFactor;
+    const bool cpuFallback = isFilmCpuFallbackActive() && ! filmSnapshotMode;
 
-    // Film theme: use the film post-process (white glow + static grain) and
-    // keep the CRT monitor path off for the selected Film slot.
-    const bool film = editorUsesFilmTheme();
-
-    if (film)
+    if (cpuFallback)
     {
-        const float grain = klangtheme::film::grain::opacity;
-        const float whiteGlow = klangtheme::film::glow::defaultWhiteFactor;
-        // CPU fallback (GPU unavailable, compiled off or forced in
-        // gui-state.json): deliberately simpler look - static background
-        // grain only, no bloom/glow, no dropdown halo. Snapshots keep the
-        // full CPU reference so documentation still shows the GPU design.
-        const bool cpuFallback =
-            isFilmCpuFallbackActive() && ! filmSnapshotMode;
-
-        if (cpuFallback)
-        {
 #if KLANG_CRT_GPU
-            monitorGLEffect.reset();
-#endif
-            filmGpuSwitched = false;
-            filmEffect.setEnabled(false);
-            filmCpuOverlayEnabled = true;
-            ensureFilmCpuGrainOverlay();
-            setComponentEffect(nullptr);
-            updateSettingsRenderStatus();
-            repaint();
-            return;
-        }
-
-        filmCpuOverlayEnabled = false;
-
-#if KLANG_CRT_GPU
-        if (monitorGpu && isShowing())
-        {
-            ensureGpuMonitorEffect();
-
-            if (monitorGLEffect != nullptr)
-            {
-                monitorGLEffect->setBackgroundColour(
-                    klangtheme::film::colour::bg);
-                monitorGLEffect->setFilmParameters(true, grain, whiteGlow);
-                monitorGLEffect->setFilmIntro(filmIntroProgress);
-                monitorGLEffect->setFilmHalo(filmHaloRectDesign,
-                                             filmHaloRectDesign2,
-                                             filmHaloAmount);
-                monitorGLEffect->setEnabled(true);
-
-                if (monitorGLEffect->isContextReady()
-                    && monitorGLEffect->hasPresentedFrame())
-                {
-                    filmEffect.setEnabled(false);
-                    filmGpuSwitched = true;
-                    setComponentEffect(nullptr);
-                    updateSettingsRenderStatus();
-                    repaint();
-                    return;
-                }
-
-                // GL still warming up (context ready != first frame
-                // presented): keep the CPU film effect (below) running
-                // so the intro fade is visible from the first shown
-                // frame; hand over only once a frame was presented.
-            }
-        }
-        else
-        {
-            monitorGLEffect.reset();
-            filmGpuSwitched = false;
-        }
+        monitorGLEffect.reset();
 #endif
         filmGpuSwitched = false;
-        filmEffect.setGrainOpacity(grain);
-        filmEffect.setWhiteGlow(whiteGlow);
-        filmEffect.setIntroProgress(filmIntroProgress);
-        filmEffect.setEnabled(true);
-        setComponentEffect(&filmEffect);
+        filmEffect.setEnabled(false);
+        filmCpuOverlayEnabled = true;
+        ensureFilmCpuGrainOverlay();
+        setComponentEffect(nullptr);
         updateSettingsRenderStatus();
         repaint();
         return;
     }
 
-    filmEffect.setEnabled(false);
     filmCpuOverlayEnabled = false;
 
 #if KLANG_CRT_GPU
-    if (monitorGLEffect != nullptr)
-        monitorGLEffect->setFilmParameters(false, 0.0f, 0.0f);
-#endif
-
-    // Exactly one path may be active: the GPU post-process, the CPU image
-    // effect, or nothing at all.
-#if KLANG_CRT_GPU
-    if (! monitorOn)
+    if (monitorGpu && isShowing())
     {
-        monitorGLEffect.reset();
-        setComponentEffect(nullptr);
-    }
-    else if (monitorGpu)
-    {
-        // Primary path: one full-screen shader pass over the whole window
-        // (page plus every overlay).
         ensureGpuMonitorEffect();
 
         if (monitorGLEffect != nullptr)
         {
-            monitorGLEffect->setBackgroundColour(
-                polytheme::background.interpolatedWith(polytheme::outline, 0.30f));
-            monitorGLEffect->setAmounts(monitorCurve / 100.0f,
-                                        monitorScan / 100.0f,
-                                        monitorGlow / 100.0f);
+            monitorGLEffect->setBackgroundColour(klangtheme::film::colour::bg);
+            monitorGLEffect->setFilmParameters(true, grain, whiteGlow);
+            monitorGLEffect->setFilmIntro(filmIntroProgress);
+            monitorGLEffect->setFilmHalo(filmHaloRectDesign,
+                                         filmHaloRectDesign2,
+                                         filmHaloAmount);
             monitorGLEffect->setEnabled(true);
-        }
 
-        setComponentEffect(nullptr);
+            if (monitorGLEffect->isContextReady()
+                && monitorGLEffect->hasPresentedFrame())
+            {
+                filmEffect.setEnabled(false);
+                filmGpuSwitched = true;
+                setComponentEffect(nullptr);
+                updateSettingsRenderStatus();
+                repaint();
+                return;
+            }
+
+            // GL still warming up (context ready != first frame presented):
+            // keep the CPU film effect (below) running so the intro fade is
+            // visible from the first shown frame; hand over only once a
+            // frame was presented.
+        }
     }
     else
-#endif
     {
-        // CPU fallback (and the only path when KLANG_CRT_GPU is off). The
-        // effect sits on the editor, so the overlays are warped too.
-#if KLANG_CRT_GPU
         monitorGLEffect.reset();
-#endif
-        const auto bezelColour =
-            polytheme::background.interpolatedWith(polytheme::outline, 0.30f);
-
-        monitorEffect.setBackgroundColour(polytheme::background);
-        monitorEffect.setBezelColour(bezelColour);
-        monitorEffect.setAmounts(monitorCurve / 100.0f, monitorScan / 100.0f,
-                                 monitorGlow / 100.0f);
-        monitorEffect.setEnabled(monitorOn);
-        setComponentEffect(monitorOn ? &monitorEffect : nullptr);
+        filmGpuSwitched = false;
     }
-
-    repaint();
-
-    if (settingsOverlay != nullptr)
-        settingsOverlay->setMonitorState(monitorOn, monitorCurve,
-                                         monitorScan, monitorGlow);
-
+#endif
+    filmGpuSwitched = false;
+    filmEffect.setGrainOpacity(grain);
+    filmEffect.setWhiteGlow(whiteGlow);
+    filmEffect.setIntroProgress(filmIntroProgress);
+    filmEffect.setEnabled(true);
+    setComponentEffect(&filmEffect);
     updateSettingsRenderStatus();
-
-    if (saveState)
-        guiStateDirty = true;
+    repaint();
 }
 
 #if KLANG_CRT_GPU
 void MacroSixEditor::ensureGpuMonitorEffect()
 {
-    if (filmCpuFallbackForced
-        || (! monitorOn && ! editorUsesFilmTheme()) || ! monitorGpu
-        || ! isShowing())
+    if (filmCpuFallbackForced || ! monitorGpu || ! isShowing())
         return;
 
     if (monitorGLEffect != nullptr)
@@ -3722,7 +3244,7 @@ void MacroSixEditor::ensureGpuMonitorEffect()
         // AND has presented a frame (the CPU pass keeps showing the intro
         // fade during warmup; context-ready alone precedes the first
         // presented frame by the whole shader-compile/swap phase).
-        if (editorUsesFilmTheme() && ! filmGpuSwitched
+        if (! filmGpuSwitched
             && monitorGLEffect->isContextReady()
             && monitorGLEffect->hasPresentedFrame())
         {
@@ -3749,30 +3271,19 @@ void MacroSixEditor::ensureGpuMonitorEffect()
             (float) getHeight() / designScale);
     }
 
-    if (editorUsesFilmTheme())
-    {
-        monitorGLEffect->setBackgroundColour(klangtheme::film::colour::bg);
-        monitorGLEffect->setFilmParameters(
-            true, klangtheme::film::grain::opacity,
-            klangtheme::film::glow::defaultWhiteFactor);
-        monitorGLEffect->setFilmIntro(filmIntroProgress);
-        monitorGLEffect->setFilmHalo(filmHaloRectDesign,
-                                     filmHaloRectDesign2, filmHaloAmount);
-        monitorGLEffect->setEnabled(true);
-
-        // NOTE: the CPU film effect stays attached while the GL context
-        // warms up (see the existing-object branch above); handing over
-        // immediately would lose the intro fade entirely.
-
-        gpuStartedAt = juce::Time::getMillisecondCounterHiRes();
-        return;
-    }
-
-    monitorGLEffect->setBackgroundColour(
-        polytheme::background.interpolatedWith(polytheme::outline, 0.30f));
-    monitorGLEffect->setAmounts(monitorCurve / 100.0f, monitorScan / 100.0f,
-                               monitorGlow / 100.0f);
+    monitorGLEffect->setBackgroundColour(klangtheme::film::colour::bg);
+    monitorGLEffect->setFilmParameters(
+        true, klangtheme::film::grain::opacity,
+        klangtheme::film::glow::defaultWhiteFactor);
+    monitorGLEffect->setFilmIntro(filmIntroProgress);
+    monitorGLEffect->setFilmHalo(filmHaloRectDesign, filmHaloRectDesign2,
+                                 filmHaloAmount);
     monitorGLEffect->setEnabled(true);
+
+    // NOTE: the CPU film effect stays attached while the GL context warms up
+    // (see the existing-object branch above); handing over immediately would
+    // lose the intro fade entirely.
+
     gpuStartedAt = juce::Time::getMillisecondCounterHiRes();
 }
 #endif
@@ -4276,53 +3787,6 @@ void MacroSixEditor::installFactoryPresets()
     }
 }
 
-void MacroSixEditor::installFactoryThemes()
-{
-    const auto dir = themeDirectory();
-
-    // Never overwrite an existing theme folder: only fill an empty folder.
-    if (! dir.findChildFiles(juce::File::findFiles, true, "*.xml").isEmpty())
-        return;
-
-    const char* zipData = KlangThemes::KlangThemes_zip;
-    const int size = KlangThemes::KlangThemes_zipSize;
-
-    if (zipData == nullptr || size <= 0)
-        return;
-
-    juce::MemoryInputStream stream(zipData, (size_t) size, false);
-    juce::ZipFile zip(stream);
-
-    for (int i = 0; i < zip.getNumEntries(); ++i)
-    {
-        const auto* entry = zip.getEntry(i);
-
-        if (entry == nullptr || entry->filename.endsWithChar('/'))
-            continue;
-
-        auto relative = juce::String(entry->filename).replaceCharacter('\\', '/');
-
-        while (relative.startsWith("./"))
-            relative = relative.substring(2);
-
-        if (relative.isEmpty() || relative.startsWith("/")
-            || relative.contains(".."))
-            continue;
-
-        auto target = dir.getChildFile(relative);
-        target.getParentDirectory().createDirectory();
-
-        if (auto input = std::unique_ptr<juce::InputStream>(
-                zip.createStreamForEntry(*entry)))
-        {
-            juce::FileOutputStream output(target);
-
-            if (output.openedOk())
-                output.writeFromInputStream(*input, -1);
-        }
-    }
-}
-
 juce::File MacroSixEditor::presetDirectory() const
 {
     auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
@@ -4373,16 +3837,6 @@ void MacroSixEditor::installFactoryTutorials()
         if (output.openedOk())
             output.write(resourceData, (size_t) size);
     }
-}
-
-juce::File MacroSixEditor::themeDirectory() const
-{
-    auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-                   .getChildFile("KLANG")
-                   .getChildFile("Themes");
-
-    dir.createDirectory();
-    return dir;
 }
 
 juce::File MacroSixEditor::presetFolderFor(const juce::String& folderKey) const
@@ -4591,17 +4045,12 @@ void MacroSixEditor::showPresetMenu()
     presetBrowser->open(buildPresetTree(presetFiles, presetDirectory()),
                         presetBox.getSelectedId() - 1,
                         getLocalArea(&presetBox, presetBox.getLocalBounds()),
-                        editorUsesFilmTheme()
-                            ? filmTextLeftX(presetBox,
-                                            klangtheme::film::listLayout::presetTextInset)
-                            : -1);
+                        filmTextLeftX(presetBox,
+                                      klangtheme::film::listLayout::presetTextInset));
 }
 
 juce::LookAndFeel* MacroSixEditor::presetContextMenuLookAndFeel()
 {
-    if (! editorUsesFilmTheme())
-        return &editorLookAndFeel();
-
     if (filmPresetMenuLookAndFeel == nullptr)
     {
         auto lf = std::make_unique<klangtheme::KlangLookAndFeel>();
@@ -4806,25 +4255,16 @@ void MacroSixEditor::showFilterMenu()
     // to the dropdown row in this section. In Film the step buttons are
     // hidden (hover triangles instead) and their stale bounds would only
     // push the menu down — anchor on the combo alone there.
+    // In Film the step buttons are hidden (hover triangles instead), so the
+    // menu anchors on the combo alone.
     auto anchor = getLocalArea(&combo, combo.getLocalBounds());
 
-    if (! editorUsesFilmTheme())
-    {
-        anchor = anchor.getUnion(getLocalArea(
-            &filterTypeChoice->previousStepButton(),
-            filterTypeChoice->previousStepButton().getLocalBounds()));
-        anchor = anchor.getUnion(getLocalArea(
-            &filterTypeChoice->nextStepButton(),
-            filterTypeChoice->nextStepButton().getLocalBounds()));
-    }
     filterBrowser->explanationSectionWidth =
         explanationSectionWidthFor(&combo);
     filterBrowser->open(polyui::buildFilterTree(choice->choices), selected,
                         anchor,
-                        editorUsesFilmTheme()
-                            ? filmTextLeftX(combo,
-                                            klangtheme::film::listLayout::titleTextInset)
-                            : -1);
+                        filmTextLeftX(combo,
+                                      klangtheme::film::listLayout::titleTextInset));
     filterBrowser->toFront(true);
 }
 
@@ -4965,7 +4405,7 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
         polyui::BrowserEntry entry;
         entry.name = box.getItemText(i);
 
-        if (editorUsesFilmTheme() && sectionValueMenu)
+        if (sectionValueMenu)
             entry.name = entry.name.toUpperCase();
 
         entry.id = id;
@@ -4976,8 +4416,7 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
     choiceBrowser->setBounds(overlayAreaBounds());
     // Film uses the general dropdown-width rule in BrowserPopup (at least
     // half a section, otherwise its longest label); no fixed panel override.
-    choiceBrowser->setMinimumPanelWidth(
-        editorUsesFilmTheme() ? 0 : 0);
+    choiceBrowser->setMinimumPanelWidth(0);
 
     choiceBrowser->explanationSectionWidth =
         explanationSectionWidthFor(&box);
@@ -4987,7 +4426,7 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
 
     // Right-aligned value rows (Filter/Envelope label-left layout) open at
     // their actual text start, exactly like left-aligned value dropdowns.
-    if (editorUsesFilmTheme() && box.filmValueDropdown())
+    if (box.filmValueDropdown())
     {
         float valueTextX = 0.0f;
         float valueTextEnd = 0.0f;
@@ -5007,7 +4446,7 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
 
     choiceBrowser->open(
         tree, selected, getLocalArea(&box, box.getLocalBounds()),
-        editorUsesFilmTheme() ? filmTextLeftX(box, popupTextInset) : -1);
+        filmTextLeftX(box, popupTextInset));
     choiceBrowser->toFront(true);
 }
 
@@ -5041,29 +4480,26 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
         (int) processor.apvts.getRawParameterValue("shape")->load());
     auto tree = buildModMenuTree(*param, parameterId, family);
 
-    if (editorUsesFilmTheme())
+    // Film mod-matrix source/destination lists show every entry (and their
+    // folder headings) only with the letters uppercased; keys and ordering
+    // stay untouched.
+    std::function<void(polyui::BrowserFolderNode&)> upperTree =
+        [&upperTree](polyui::BrowserFolderNode& node)
     {
-        // Film mod-matrix source/destination lists show every entry (and
-        // their folder headings) only with the letters uppercased; keys and
-        // ordering stay untouched.
-        std::function<void(polyui::BrowserFolderNode&)> upperTree =
-            [&upperTree](polyui::BrowserFolderNode& node)
+        node.name = node.name.toUpperCase();
+
+        for (auto& entry : node.entries)
         {
-            node.name = node.name.toUpperCase();
+            entry.name = entry.name.toUpperCase();
 
-            for (auto& entry : node.entries)
-            {
-                entry.name = entry.name.toUpperCase();
+            if (entry.fullName.isNotEmpty())
+                entry.fullName = entry.fullName.toUpperCase();
+        }
 
-                if (entry.fullName.isNotEmpty())
-                    entry.fullName = entry.fullName.toUpperCase();
-            }
-
-            for (auto& folder : node.folders)
-                upperTree(folder);
-        };
-        upperTree(tree);
-    }
+        for (auto& folder : node.folders)
+            upperTree(folder);
+    };
+    upperTree(tree);
 
     if (modBrowser == nullptr)
     {
@@ -5103,7 +4539,7 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
     modBrowser->open(
         std::move(tree), selectedIndex,
         getLocalArea(&box, box.getLocalBounds()),
-        editorUsesFilmTheme() ? filmTextLeftX(box, textInset) : -1);
+        filmTextLeftX(box, textInset));
     modBrowser->toFront(true);
 }
 
@@ -5325,12 +4761,8 @@ bool MacroSixEditor::isLegacyFilmExactSize() const
 
 float MacroSixEditor::contentScale() const
 {
-    const int dw = editorUsesFilmTheme()
-                       ? klangtheme::film::layout::editorWidth
-                       : designtokens::editorWidth;
-    const int dh = editorUsesFilmTheme()
-                       ? klangtheme::film::layout::editorHeight
-                       : designtokens::editorHeight;
+    constexpr int dw = klangtheme::film::layout::editorWidth;
+    constexpr int dh = klangtheme::film::layout::editorHeight;
     return juce::jmin((float) getWidth() / (float) dw,
                       (float) getHeight() / (float) dh);
 }
@@ -5350,12 +4782,8 @@ juce::Rectangle<int> MacroSixEditor::overlayAreaBounds() const
         return getLocalBounds();
 
     const float scale = contentScale();
-    const int dw = editorUsesFilmTheme()
-                       ? klangtheme::film::layout::editorWidth
-                       : designtokens::editorWidth;
-    const int dh = editorUsesFilmTheme()
-                       ? klangtheme::film::layout::editorHeight
-                       : designtokens::editorHeight;
+    constexpr int dw = klangtheme::film::layout::editorWidth;
+    constexpr int dh = klangtheme::film::layout::editorHeight;
     const int width = juce::jmin(
         getWidth(),
         juce::roundToInt((float) dw * scale));
@@ -5372,9 +4800,7 @@ void MacroSixEditor::updateTutorialDockBounds()
         return;
 
     const float scale = contentScale();
-    const int dw = editorUsesFilmTheme()
-                       ? klangtheme::film::layout::editorWidth
-                       : designtokens::editorWidth;
+    constexpr int dw = klangtheme::film::layout::editorWidth;
     const int synthWidth = juce::jlimit(
         0, getWidth(),
         juce::roundToInt((float) dw * scale));
@@ -5401,12 +4827,9 @@ void MacroSixEditor::setTutorialDocked(bool shouldDock)
 
         if (auto* constrainer = getConstrainer())
             constrainer->setFixedAspectRatio(
-                editorUsesFilmTheme()
-                    ? (double) (klangtheme::film::layout::editorWidth
-                                + tutorialDockBaseWidth)
-                          / (double) klangtheme::film::layout::editorHeight
-                    : (double) (designtokens::editorWidth + tutorialDockBaseWidth)
-                          / (double) designtokens::editorHeight);
+                (double) (klangtheme::film::layout::editorWidth
+                          + tutorialDockBaseWidth)
+                    / (double) klangtheme::film::layout::editorHeight);
 
         const float scale = contentScale();
         const int extra = juce::jmax(
@@ -5472,11 +4895,8 @@ void MacroSixEditor::setTutorialDocked(bool shouldDock)
 
     if (auto* constrainer = getConstrainer())
         constrainer->setFixedAspectRatio(
-            editorUsesFilmTheme()
-                ? (double) klangtheme::film::layout::editorWidth
-                      / (double) klangtheme::film::layout::editorHeight
-                : (double) designtokens::editorWidth
-                      / (double) designtokens::editorHeight);
+            (double) klangtheme::film::layout::editorWidth
+                / (double) klangtheme::film::layout::editorHeight);
 
     if (tutorialPreDockWidth > 0 && tutorialPreDockHeight > 0)
     {
@@ -5717,10 +5137,6 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
     setTheme(guiTheme, false);
     setNumbersMode(guiNumbers, false);
     applyMonitorSettings(false);
-
-    if (settingsOverlay != nullptr)
-        settingsOverlay->setMonitorState(monitorOn, monitorCurve, monitorScan,
-                                         monitorGlow);
 
     syncTutorialOverlayFromState();
     updateHistoryButtons();
@@ -6779,9 +6195,6 @@ void MacroSixEditor::updateMasterFxDim()
 
 void MacroSixEditor::mouseEnter(const juce::MouseEvent& e)
 {
-    if (! editorUsesFilmTheme())
-        return;
-
     undoButton.getProperties().set("filmHovered",
                                    e.eventComponent == &undoButton);
     redoButton.getProperties().set("filmHovered",
@@ -6800,9 +6213,6 @@ void MacroSixEditor::mouseEnter(const juce::MouseEvent& e)
 
 void MacroSixEditor::mouseExit(const juce::MouseEvent& e)
 {
-    if (! editorUsesFilmTheme())
-        return;
-
     undoButton.getProperties().set("filmHovered",
                                    e.eventComponent == &undoButton);
     redoButton.getProperties().set("filmHovered",
@@ -6825,7 +6235,7 @@ void MacroSixEditor::reconcileFilmWindowSize()
     // hierarchy is showing (isShowing() still false), which used to lose
     // the opening fade entirely. The regular 150 ms timer picks it up on
     // the first tick after the window actually shows.
-    if (editorUsesFilmTheme() && ! filmIntroPlayed && ! filmIntroActive
+    if (! filmIntroPlayed && ! filmIntroActive
         && isShowing() && isVisible())
     {
         // Stale exact heights from earlier builds -> current exact size.
@@ -6843,7 +6253,7 @@ void MacroSixEditor::reconcileFilmWindowSize()
     // apply its stored pre-trim window size after the visibility event.
     // (Freely resized/embedded panels keep their size; the dynamic
     // design height fills them with equal margins instead.)
-    if (editorUsesFilmTheme() && isShowing() && isVisible()
+    if (isShowing() && isVisible()
         && filmShownAtMs > 0.0)
     {
         const double nowMs = juce::Time::getMillisecondCounterHiRes();
@@ -6926,8 +6336,7 @@ void MacroSixEditor::timerCallback()
     // actually on screen, otherwise the context has no chance to come up.
     ensureGpuMonitorEffect();
 
-    if ((monitorOn || editorUsesFilmTheme()) && monitorGpu
-        && monitorGLEffect != nullptr)
+    if (monitorGpu && monitorGLEffect != nullptr)
     {
         const double now = juce::Time::getMillisecondCounterHiRes();
 
@@ -6936,8 +6345,7 @@ void MacroSixEditor::timerCallback()
         else if (gpuStartedAt <= 0.0)
             gpuStartedAt = now;
         else if ((! monitorGLEffect->isContextReady()
-                  || (editorUsesFilmTheme()
-                      && ! monitorGLEffect->hasPresentedFrame()))
+                  || ! monitorGLEffect->hasPresentedFrame())
                  && now - gpuStartedAt > 2000.0)
         {
             monitorGpu = false;
@@ -6975,7 +6383,6 @@ void MacroSixEditor::timerCallback()
         && !lfoFree;
 
     lfoSyncButton.setEnabled(!lfoFree);
-    lfoSyncButton.setAlpha(lfoFree && ! editorUsesFilmTheme() ? 0.4f : 1.0f);
 
     const bool lfo2Free =
         processor.apvts.getRawParameterValue("lfo2Free")->load() > 0.5f;
@@ -6983,7 +6390,6 @@ void MacroSixEditor::timerCallback()
         (int)processor.apvts.getRawParameterValue("lfo2Sync")->load() == 1
         && !lfo2Free;
     lfo2SyncButton.setEnabled(!lfo2Free);
-    lfo2SyncButton.setAlpha(lfo2Free && ! editorUsesFilmTheme() ? 0.4f : 1.0f);
 
     if (lfo2Synced != lastLfo2Sync)
     {
@@ -7004,7 +6410,6 @@ void MacroSixEditor::timerCallback()
         (int)processor.apvts.getRawParameterValue("lfo3Sync")->load() == 1
         && !lfo3Free;
     lfo3SyncButton.setEnabled(!lfo3Free);
-    lfo3SyncButton.setAlpha(lfo3Free && ! editorUsesFilmTheme() ? 0.4f : 1.0f);
 
     if (lfo3Synced != lastLfo3Sync)
     {
@@ -7042,17 +6447,9 @@ void MacroSixEditor::timerCallback()
     if (seqDivisionKnob != nullptr)
         seqDivisionKnob->setVisible(seqPanelVisible && seqSynced);
 
-    // Re-apply the global GUI style after a host state restore before reading
-    // the theme from the state, so a project saved in another theme does not
-    // flash or stick as Dark.
+    // Re-apply the global GUI style after a host state restore, so a project
+    // saved with an old theme does not flash or stick as a legacy palette.
     syncPresetSelection();
-
-    const int savedTheme =
-        (int)processor.apvts.state.getProperty("theme",
-                                               polytheme::themeMidDark);
-
-    if (savedTheme != currentTheme)
-        setTheme(savedTheme, false);
 
     const int model = modelcatalog::clampIndex(
         (int)processor.apvts.getRawParameterValue("shape")->load());
@@ -7247,37 +6644,33 @@ void MacroSixEditor::updateModelText()
     // ("... . - MI"); the full text (with origin) still shows in the model
     // dropdown list.
     juce::String descriptionText(info.description);
+    descriptionText = descriptionText.trimEnd();
+    const int dash = descriptionText.lastIndexOf(" - ");
 
-    if (editorUsesFilmTheme())
+    if (dash > 0)
     {
-        descriptionText = descriptionText.trimEnd();
-        const int dash = descriptionText.lastIndexOf(" - ");
+        const auto suffix = descriptionText.substring(dash + 3);
 
-        if (dash > 0)
-        {
-            const auto suffix = descriptionText.substring(dash + 3);
-
-            if (! suffix.contains(".") && suffix.length() <= 16
-                && descriptionText[dash - 1] == '.')
-                descriptionText = descriptionText.substring(0, dash).trimEnd();
-        }
-
-        if (descriptionText.endsWith("."))
-            descriptionText = descriptionText.dropLastCharacters(1);
-
-        // Film: keep at least two words on a wrapped second line (no orphan
-        // such as "sync" alone below the description).
-        const auto filmDescFont = klangfont::filmLabelFont(
-            klangtheme::film::typography::descriptionScale, false,
-            klangtheme::film::typography::trackingValue);
-        modelDescriptionLabel.setFont(filmDescFont);
-        const float descWidth =
-            modelDescriptionLabel.getWidth() > 0
-                ? (float) modelDescriptionLabel.getWidth()
-                : (float) klangtheme::film::layout::panelContentWidth;
-        descriptionText =
-            polyui::preventWidowLine(descriptionText, filmDescFont, descWidth);
+        if (! suffix.contains(".") && suffix.length() <= 16
+            && descriptionText[dash - 1] == '.')
+            descriptionText = descriptionText.substring(0, dash).trimEnd();
     }
+
+    if (descriptionText.endsWith("."))
+        descriptionText = descriptionText.dropLastCharacters(1);
+
+    // Film: keep at least two words on a wrapped second line (no orphan
+    // such as "sync" alone below the description).
+    const auto filmDescFont = klangfont::filmLabelFont(
+        klangtheme::film::typography::descriptionScale, false,
+        klangtheme::film::typography::trackingValue);
+    modelDescriptionLabel.setFont(filmDescFont);
+    const float descWidth =
+        modelDescriptionLabel.getWidth() > 0
+            ? (float) modelDescriptionLabel.getWidth()
+            : (float) klangtheme::film::layout::panelContentWidth;
+    descriptionText =
+        polyui::preventWidowLine(descriptionText, filmDescFont, descWidth);
 
     modelDescriptionLabel.setText(descriptionText,
                                   juce::dontSendNotification);
@@ -7311,24 +6704,17 @@ void MacroSixEditor::updateModelText()
             knob->setVisible(true);
 
             auto* title = &macroSlotTitle[(size_t)slot];
-            const auto fallback = macroSlotTitleText[(size_t)slot];
-            knob->onDragText = [this, slot, title, fallback](
+            knob->onDragText = [this, slot, title](
                                    const juce::String& valueText)
             {
                 // Film macro rows label with the macro description (e.g.
-                // "NOTCH WIDTH"); V05 shows the macro title ("TIMBRE").
+                // "NOTCH WIDTH").
                 const juce::String rest =
-                    editorUsesFilmTheme()
-                        ? macroSlotDescription[(size_t) slot]
-                              .getText()
-                              .toUpperCase()
-                        : fallback;
+                    macroSlotDescription[(size_t) slot]
+                        .getText()
+                        .toUpperCase();
 
-                if (editorUsesFilmTheme())
-                    updateFilmSliderLabel(*title, rest, valueText);
-                else
-                    title->setText(valueText.isEmpty() ? rest : valueText,
-                                   juce::dontSendNotification);
+                updateFilmSliderLabel(*title, rest, valueText);
             };
         }
     }
@@ -7553,19 +6939,11 @@ void MacroSixEditor::paint(juce::Graphics& g)
     // 150 ms wall-clock/me tick fade would already be over (black flicker
     // only). Snapshots pin filmIntroPlayed, and offscreen painting is not
     // showing, so this never fires headlessly.
-    if (editorUsesFilmTheme() && ! filmIntroPlayed && ! filmIntroActive
+    if (! filmIntroPlayed && ! filmIntroActive
         && isShowing() && isVisible())
         startFilmIntro();
 
-#if KLANG_VIDEO_THEME
-    // The video backdrop covers the window in that theme; black underneath
-    // avoids a flash while the first frame is decoded.
-    g.fillAll(videoBackdrop != nullptr && videoBackdrop->isVisible()
-                  ? juce::Colours::black
-                  : background);
-#else
     g.fillAll(background);
-#endif
 }
 
 void MacroSixEditor::ensureFilmCpuGrainOverlay()
@@ -7811,7 +7189,7 @@ void MacroSixEditor::clearTabFocusHighlight()
 
 void MacroSixEditor::updateFilmHoverOwner(const juce::MouseEvent& e)
 {
-    if (! editorUsesFilmTheme() || modelChoice == nullptr)
+    if (modelChoice == nullptr)
     {
         filmHoverOwner = FilmHoverOwner::none;
         macroOscTitleSwitch.setHitTestSuppressed(false);
@@ -8151,7 +7529,7 @@ bool MacroSixEditor::dispatchHoverArrowKey(const juce::KeyPress& key)
 
 void MacroSixEditor::visibilityChanged()
 {
-    if (isVisible() && editorUsesFilmTheme())
+    if (isVisible())
     {
         filmShownAtMs = juce::Time::getMillisecondCounterHiRes();
 
@@ -8197,7 +7575,7 @@ void MacroSixEditor::visibilityChanged()
         filmHoverOwner = FilmHoverOwner::none;
         macroOscTitleSwitch.setHitTestSuppressed(false);
 
-        if (editorUsesFilmTheme() && ! filmIntroPlayed)
+        if (! filmIntroPlayed)
         {
             // Intro not started yet: preset the dark start colour so
             // pre-show frames cannot flash at full opacity.
@@ -8214,21 +7592,11 @@ void MacroSixEditor::visibilityChanged()
             filmIntroProgress = 1.0f;
         }
     }
-
-#if KLANG_VIDEO_THEME
-    if (videoBackdrop == nullptr)
-        return;
-
-    if (isVisible() && polytheme::videoBackground)
-        videoBackdrop->startPlayback();
-    else
-        videoBackdrop->stopPlayback();
-#endif
 }
 
 void MacroSixEditor::startFilmIntro()
 {
-    if (! editorUsesFilmTheme() || ! isShowing() || ! isVisible())
+    if (! isShowing() || ! isVisible())
         return;
 
     // One intro per show cycle: visibilityChanged() fires again when the
@@ -8376,9 +7744,6 @@ void MacroSixEditor::onFilmHaloChanged(juce::Rectangle<int> windowRect,
                                        juce::Rectangle<int> windowRect2,
                                        bool open)
 {
-    if (! editorUsesFilmTheme())
-        return;
-
     const float scale = juce::jmax(0.01f, contentScale());
     const auto toDesign = [scale](juce::Rectangle<int> r)
     {
@@ -8521,547 +7886,57 @@ void MacroSixEditor::saveGuiState()
     file.replaceWithText(juce::JSON::toString(juce::var(root), true));
 }
 
-void MacroSixEditor::loadThemePaletteOverrides()
-{
-    auto& overrides = klangtheme::paletteOverrides();
-
-    for (auto& entry : overrides)
-        entry.clear();
-
-    const auto file = uiSectionFile("theme-palettes.json");
-
-    const auto colourHex = [](juce::Colour colour)
-    {
-        auto hex = polytheme::colourToHexString(colour);
-
-        if (colour.getAlpha() < 255)
-            hex = juce::String::toHexString((int) colour.getAlpha())
-                      .paddedLeft('0', 2)
-                  + hex;
-
-        return hex.toLowerCase();
-    };
-
-    if (! file.existsAsFile())
-    {
-        // First start: write a complete, editable palette template with the
-        // current factory values. Colour tweaks only need a Rescan afterwards.
-        auto* root = new juce::DynamicObject();
-        root->setProperty("version", 1);
-        root->setProperty(
-            "note",
-            "Per-theme V05 colour slots (hex RRGGBB or AARRGGBB). "
-            "Edit, then Settings > USER FOLDER > Rescan Folder.");
-
-        auto writeTheme =
-            [&colourHex](
-                juce::DynamicObject& obj,
-                std::initializer_list<std::pair<const char*, juce::Colour>> colours)
-        {
-            for (const auto& [key, colour] : colours)
-                obj.setProperty(key, colourHex(colour));
-        };
-
-        auto* themes = new juce::DynamicObject();
-
-        auto* dark = new juce::DynamicObject();
-        writeTheme(
-            *dark,
-            { { "bg", klangtheme::base::bg::saturnBlack },
-              { "topbar", klangtheme::base::surface::topbar },
-              { "panel", klangtheme::base::surface::panel },
-              { "controlWell", klangtheme::base::surface::controlWell },
-              { "controlCap", klangtheme::base::surface::controlCap },
-              { "overlay", klangtheme::base::surface::overlay },
-              { "hairline", klangtheme::base::border::hairline },
-              { "capEdge", klangtheme::base::border::capEdge },
-              { "bevelTop", klangtheme::base::border::bevelTop },
-              { "wellInner", klangtheme::base::border::wellInner },
-              { "dashed", klangtheme::base::border::dashed },
-              { "textPrimary", klangtheme::base::text::primaryWhite },
-              { "textLabel", klangtheme::base::text::labelGray },
-              { "textMuted", klangtheme::base::text::mutedGray },
-              { "knobPointerDim", klangtheme::base::text::mutedGray },
-              { "tickScale", klangtheme::base::tick::scale },
-              { "accentRed", klangtheme::base::accent::red },
-              { "accentRedMuted", klangtheme::base::accent::redMuted },
-              { "indicatorInk", klangtheme::base::indicator::ink },
-              { "scopeBg", klangtheme::base::scope::bg },
-              { "scopeGrid", klangtheme::base::scope::gridZero },
-              { "scopeTrace", klangtheme::base::scope::trace },
-              { "contactShadow", klangtheme::base::fader::contactShadow },
-              { "segBed", klangtheme::base::segmented::bed },
-              { "segInactiveFill", klangtheme::base::segmented::inactiveFill },
-              { "segInactiveBorder", klangtheme::base::segmented::inactiveBorder },
-              { "segInactiveText", klangtheme::base::segmented::inactiveText },
-              { "segActiveFill", klangtheme::base::segmented::activeFill },
-              { "segActiveBorder", klangtheme::base::segmented::activeBorder },
-              { "segActiveText", klangtheme::base::segmented::activeText },
-              { "rowHighlight", klangtheme::base::list::rowHighlight } });
-        themes->setProperty("dark", juce::var(dark));
-
-        auto* cream = new juce::DynamicObject();
-        writeTheme(
-            *cream,
-            { { "bg", klangtheme::paper::bg },
-              { "topbar", klangtheme::paper::topbar },
-              { "panel", klangtheme::paper::panel },
-              { "controlWell", klangtheme::paper::controlWell },
-              { "controlCap", klangtheme::paper::controlCap },
-              { "overlay", klangtheme::paper::overlay },
-              { "hairline", klangtheme::paper::hairline },
-              { "capEdge", klangtheme::paper::capEdge },
-              { "bevelTop", klangtheme::paper::bevelTop },
-              { "wellInner", klangtheme::paper::wellInner },
-              { "dashed", klangtheme::paper::dashed },
-              { "textPrimary", klangtheme::paper::primaryWhite },
-              { "textLabel", klangtheme::paper::labelGray },
-              { "textMuted", klangtheme::paper::mutedGray },
-              { "knobPointerDim", klangtheme::paper::knobPointerDim },
-              { "tickScale", klangtheme::paper::tickScale },
-              { "accentRed", klangtheme::paper::accentRed },
-              { "accentRedMuted", klangtheme::paper::accentRedMuted },
-              { "indicatorInk", klangtheme::paper::indicatorInk },
-              { "scopeBg", klangtheme::paper::scopeBg },
-              { "scopeGrid", klangtheme::paper::scopeGrid },
-              { "scopeTrace", klangtheme::paper::scopeTrace },
-              { "contactShadow", klangtheme::paper::contactShadow },
-              { "segBed", klangtheme::paper::segBed },
-              { "segInactiveFill", klangtheme::paper::segInactiveFill },
-              { "segInactiveBorder", klangtheme::paper::segInactiveBorder },
-              { "segInactiveText", klangtheme::paper::segInactiveText },
-              { "segActiveFill", klangtheme::paper::segActiveFill },
-              { "segActiveBorder", klangtheme::paper::segActiveBorder },
-              { "segActiveText", klangtheme::paper::segActiveText },
-              { "rowHighlight", klangtheme::paper::list::rowHighlight } });
-        themes->setProperty("cream", juce::var(cream));
-
-        auto* midDark = new juce::DynamicObject();
-        writeTheme(
-            *midDark,
-            { { "bg", klangtheme::midDark::bg },
-              { "topbar", klangtheme::midDark::topbar },
-              { "panel", klangtheme::midDark::panel },
-              { "controlWell", klangtheme::midDark::controlWell },
-              { "controlCap", klangtheme::midDark::controlCap },
-              { "overlay", klangtheme::midDark::overlay },
-              { "hairline", klangtheme::midDark::hairline },
-              { "capEdge", klangtheme::midDark::capEdge },
-              { "bevelTop", klangtheme::midDark::bevelTop },
-              { "wellInner", klangtheme::midDark::wellInner },
-              { "dashed", klangtheme::midDark::dashed },
-              { "textPrimary", klangtheme::midDark::primaryWhite },
-              { "textLabel", klangtheme::midDark::labelGray },
-              { "textMuted", klangtheme::midDark::mutedGray },
-              { "knobPointerDim", klangtheme::midDark::knobPointerDim },
-              { "tickScale", klangtheme::midDark::tickScale },
-              { "accentRed", klangtheme::midDark::accentRed },
-              { "accentRedMuted", klangtheme::midDark::accentRedMuted },
-              { "indicatorInk", klangtheme::midDark::indicatorInk },
-              { "scopeBg", klangtheme::midDark::scopeBg },
-              { "scopeGrid", klangtheme::midDark::scopeGrid },
-              { "scopeTrace", klangtheme::midDark::scopeTrace },
-              { "contactShadow", klangtheme::midDark::contactShadow },
-              { "segBed", klangtheme::midDark::segBed },
-              { "segInactiveFill", klangtheme::midDark::segInactiveFill },
-              { "segInactiveBorder", klangtheme::midDark::segInactiveBorder },
-              { "segInactiveText", klangtheme::midDark::segInactiveText },
-              { "segActiveFill", klangtheme::midDark::segActiveFill },
-              { "segActiveBorder", klangtheme::midDark::segActiveBorder },
-              { "segActiveText", klangtheme::midDark::segActiveText },
-              { "rowHighlight", klangtheme::midDark::list::rowHighlight } });
-        themes->setProperty("midDark", juce::var(midDark));
-
-        root->setProperty("themes", juce::var(themes));
-        file.getParentDirectory().createDirectory();
-        file.replaceWithText(juce::JSON::toString(juce::var(root), false));
-        return;
-    }
-
-    const auto parsed = juce::JSON::parse(file);
-    auto* root = parsed.getDynamicObject();
-
-    if (root == nullptr)
-        return;
-
-    auto* themes = root->getProperty("themes").getDynamicObject();
-
-    if (themes == nullptr)
-        return;
-
-    const auto parseColour = [](const juce::String& raw,
-                                juce::Colour& result) -> bool
-    {
-        auto text = raw.trim().removeCharacters("#").trim();
-
-        if (text.length() != 6 && text.length() != 8)
-            return false;
-
-        for (int i = 0; i < text.length(); ++i)
-        {
-            const auto c = text[i];
-
-            if (! ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
-                   || (c >= 'A' && c <= 'F')))
-                return false;
-        }
-
-        const auto value = (juce::uint32) text.getHexValue32();
-        result = text.length() == 6 ? juce::Colour(0xff000000u | value)
-                                    : juce::Colour(value);
-        return true;
-    };
-
-    const auto loadTheme = [&](const char* name, int slot)
-    {
-        auto* obj = themes->getProperty(name).getDynamicObject();
-
-        if (obj == nullptr)
-            return;
-
-        for (const auto& entry : obj->getProperties())
-        {
-            juce::Colour colour;
-
-            if (parseColour(entry.value.toString(), colour))
-                overrides[(size_t) slot][entry.name.toString().toStdString()] = colour;
-        }
-    };
-
-    loadTheme("dark", 0);
-    loadTheme("cream", 1);
-    loadTheme("midDark", 2);
-}
-
-void MacroSixEditor::showLoadThemeDialog()
-{
-    const int themeIndex = currentTheme;
-    themeFileChooser = std::make_unique<juce::FileChooser>(
-        "Load Theme", themeDirectory(), "*.xml", true, false, this);
-    juce::Component::SafePointer<MacroSixEditor> safeThis(this);
-    themeFileChooser->launchAsync(
-        juce::FileBrowserComponent::openMode
-            | juce::FileBrowserComponent::canSelectFiles,
-        [safeThis, themeIndex](const juce::FileChooser& chooser)
-        {
-            if (safeThis == nullptr)
-                return;
-
-            const auto file = chooser.getResult();
-
-            if (file == juce::File())
-                return;
-
-            safeThis->loadThemeFromFile(themeIndex, file);
-        });
-}
-
-void MacroSixEditor::showSaveThemeDialog()
-{
-    const int themeIndex = currentTheme;
-    const auto suggested =
-        themeDirectory().getChildFile(themeSlotName(themeIndex) + ".xml");
-    themeFileChooser = std::make_unique<juce::FileChooser>(
-        "Save Theme", suggested, "*.xml", true, false, this);
-    juce::Component::SafePointer<MacroSixEditor> safeThis(this);
-    themeFileChooser->launchAsync(
-        juce::FileBrowserComponent::saveMode
-            | juce::FileBrowserComponent::canSelectFiles
-            | juce::FileBrowserComponent::warnAboutOverwriting,
-        [safeThis, themeIndex](const juce::FileChooser& chooser)
-        {
-            if (safeThis == nullptr)
-                return;
-
-            auto file = chooser.getResult();
-
-            if (file == juce::File())
-                return;
-
-            if (file.getFileExtension().isEmpty())
-                file = file.withFileExtension(".xml");
-
-            safeThis->saveThemeToFile(themeIndex, file);
-        });
-}
-
-juce::File MacroSixEditor::themeDefaultFile(int themeIndex) const
-{
-    return uiSectionFile("theme-defaults")
-        .getChildFile(juce::String(polytheme::clampTheme(themeIndex)) + ".xml");
-}
-
-std::unique_ptr<juce::XmlElement> MacroSixEditor::createThemeXml(int themeIndex)
-{
-    const int index = polytheme::clampTheme(themeIndex);
-    const auto suffix = juce::String(index);
-    const auto defaults = polytheme::themeStyleDefaults(index);
-    auto& state = processor.apvts.state;
-
-    const auto readDouble = [&state, &suffix](const char* name, double fallback)
-    {
-        return (double) state.getProperty(juce::String(name) + suffix, fallback);
-    };
-    const auto readString = [&state, &suffix](const char* name,
-                                              const juce::String& fallback)
-    {
-        const auto value = state.getProperty(juce::String(name) + suffix);
-        return value.isVoid() ? fallback : value.toString();
-    };
-
-    auto xml = std::make_unique<juce::XmlElement>("KLANGTheme");
-    // Version 2 marks a theme written for the V05 Dark slot; older slot 0
-    // defaults carry the previous dark palette styling.
-    xml->setAttribute("version", themeUsesNewLook(index) ? 2 : 1);
-    xml->setAttribute("slot", themeSlotName(index));
-    xml->setAttribute(
-        "highlightColor",
-        readString("highlightColor",
-                   polytheme::colourToHexString(
-                       polytheme::themeDefaultHighlightColour(index))));
-    xml->setAttribute(
-        "highlightFollowTextStyle",
-        (bool) state.getProperty(juce::String("highlightFollowTextStyle") + suffix,
-                                 defaults.highlightFollowTextStyle)
-            ? 1
-            : 0);
-    xml->setAttribute("textBrightness",
-                      readDouble("textBrightness", defaults.textBrightness));
-    xml->setAttribute("textSaturation",
-                      readDouble("textSaturation", defaults.textSaturation));
-    xml->setAttribute("textTint", readDouble("textTint", defaults.textTint));
-    xml->setAttribute(
-        "backdropColor",
-        polytheme::colourToHexString(resolveBackdropColour(state, index, false)));
-    xml->setAttribute("monitorOn",
-                      (bool) state.getProperty(
-                          juce::String("monitorOn") + suffix,
-                          defaults.monitorOn)
-                          ? 1
-                          : 0);
-    xml->setAttribute("monitorCurve",
-                      readDouble("monitorCurve", defaults.monitorCurve));
-    xml->setAttribute("monitorScan",
-                      readDouble("monitorScan", defaults.monitorScan));
-    xml->setAttribute("monitorGlow",
-                      juce::jlimit(0.0, 50.0,
-                                   readDouble("monitorGlow",
-                                              defaults.monitorGlow)));
-    return xml;
-}
-
-void MacroSixEditor::saveThemeToFile(int themeIndex, const juce::File& file)
-{
-    const int index = polytheme::clampTheme(themeIndex);
-    auto xml = createThemeXml(index);
-    file.getParentDirectory().createDirectory();
-
-    if (xml == nullptr || ! xml->writeTo(file))
-        juce::AlertWindow::showMessageBoxAsync(
-            juce::MessageBoxIconType::WarningIcon, "Save Theme",
-            "Could not write\n" + file.getFullPathName(), "OK", this);
-}
-
-void MacroSixEditor::applyThemeXml(int themeIndex, const juce::XmlElement& xml)
-{
-    const int index = polytheme::clampTheme(themeIndex);
-    const auto suffix = juce::String(index);
-    const auto defaults = polytheme::themeStyleDefaults(index);
-    auto& state = processor.apvts.state;
-
-    const auto readDouble = [&xml](const char* name, double fallback)
-    {
-        return xml.hasAttribute(name) ? xml.getDoubleAttribute(name, fallback)
-                                      : fallback;
-    };
-    const auto setDouble = [&state, &suffix](const char* name, double value)
-    {
-        state.setProperty(juce::String(name) + suffix, value, nullptr);
-    };
-
-    const auto highlightText = xml.getStringAttribute(
-        "highlightColor",
-        polytheme::colourToHexString(
-            polytheme::themeDefaultHighlightColour(index)));
-    const auto highlight = polytheme::colourFromHexString(
-        highlightText, polytheme::themeDefaultHighlightColour(index));
-    state.setProperty("highlightColor" + suffix,
-                      polytheme::colourToHexString(highlight), nullptr);
-    state.setProperty(
-        "highlightFollowTextStyle" + suffix,
-        xml.hasAttribute("highlightFollowTextStyle")
-            ? xml.getBoolAttribute("highlightFollowTextStyle",
-                                   defaults.highlightFollowTextStyle)
-            : defaults.highlightFollowTextStyle,
-        nullptr);
-
-    setDouble("textBrightness",
-              juce::jlimit(40.0, 160.0,
-                           readDouble("textBrightness", defaults.textBrightness)));
-    setDouble("textSaturation",
-              juce::jlimit(0.0, 100.0,
-                           readDouble("textSaturation", defaults.textSaturation)));
-    const double tint = readDouble("textTint", defaults.textTint);
-    setDouble("textTint", tint < 0.0 ? -1.0 : juce::jlimit(0.0, 360.0, tint));
-
-    const auto backdropText = xml.getStringAttribute(
-        "backdropColor",
-        polytheme::colourToHexString(
-            polytheme::themeDefaultBackdropColour(index)));
-    const auto backdrop = polytheme::colourFromHexString(
-        backdropText, polytheme::themeDefaultBackdropColour(index));
-    state.setProperty("backdropColor" + suffix,
-                      polytheme::colourToHexString(backdrop), nullptr);
-    state.removeProperty("backdropBrightness" + suffix, nullptr);
-    state.removeProperty("backdropSaturation" + suffix, nullptr);
-    state.removeProperty("backdropTint" + suffix, nullptr);
-
-    state.setProperty(
-        "monitorOn" + suffix,
-        xml.hasAttribute("monitorOn")
-            ? xml.getBoolAttribute("monitorOn", defaults.monitorOn)
-            : defaults.monitorOn,
-        nullptr);
-    setDouble("monitorCurve",
-              juce::jlimit(0.0, 15.0,
-                           readDouble("monitorCurve", defaults.monitorCurve)));
-    setDouble("monitorScan",
-              juce::jlimit(0.0, 100.0,
-                           readDouble("monitorScan", defaults.monitorScan)));
-    setDouble("monitorGlow",
-              juce::jlimit(0.0, 50.0,
-                           readDouble("monitorGlow", defaults.monitorGlow)));
-
-    setTheme(currentTheme, false);
-    saveGuiState();
-}
-
-void MacroSixEditor::loadThemeFromFile(int themeIndex, const juce::File& file)
-{
-    const int index = polytheme::clampTheme(themeIndex);
-    auto xml = juce::XmlDocument::parse(file);
-
-    if (xml == nullptr || ! xml->hasTagName("KLANGTheme"))
-    {
-        juce::AlertWindow::showMessageBoxAsync(
-            juce::MessageBoxIconType::WarningIcon, "Load Theme",
-            "Not a valid KLANG theme file:\n" + file.getFullPathName(), "OK",
-            this);
-        return;
-    }
-
-    applyThemeXml(index, *xml);
-
-    // A loaded theme becomes the slot's reset default. Store the resolved
-    // values in the user UI folder so Reset Theme can restore them later.
-    auto defaultFile = themeDefaultFile(index);
-    defaultFile.getParentDirectory().createDirectory();
-
-    if (auto normalized = createThemeXml(index))
-        normalized->writeTo(defaultFile);
-}
-
-void MacroSixEditor::resetThemeStyle()
-{
-    const int index = currentTheme;
-    const auto defaultFile = themeDefaultFile(index);
-
-    if (defaultFile.existsAsFile())
-    {
-        if (auto xml = juce::XmlDocument::parse(defaultFile))
-        {
-            if (xml->hasTagName("KLANGTheme"))
-            {
-                const int fileVersion = xml->getIntAttribute("version", 1);
-                const bool legacyDarkDefault =
-                    themeUsesNewLook(index) && fileVersion < 2;
-
-                if (! legacyDarkDefault)
-                {
-                    applyThemeXml(index, *xml);
-                    return;
-                }
-            }
-        }
-    }
-
-    // No loaded default for this slot: drop the per-theme overrides so
-    // setTheme() falls back to the built-in factory defaults.
-    const auto suffix = juce::String(index);
-
-    for (const char* name : { "highlightColor", "highlightFollowTextStyle",
-                              "textBrightness", "textSaturation", "textTint",
-                              "backdropColor", "backdropBrightness",
-                              "backdropSaturation", "backdropTint",
-                              "monitorOn", "monitorCurve", "monitorScan",
-                              "monitorGlow" })
-        processor.apvts.state.removeProperty(juce::String(name) + suffix,
-                                             nullptr);
-
-    setTheme(currentTheme, false);
-    saveGuiState();
-}
-
 // Film LFO sections: spaced single-title dropdown (LFO 1 / LFO 2 / LFO 3),
-// three short mode labels and the prototype captions/42 px knobs. Other
-// themes keep their three-tab titles and existing captions.
+// three short mode labels and the prototype captions/42 px knobs.
 void MacroSixEditor::applyLfoFilmPresentation()
 {
-    const bool film = editorUsesFilmTheme();
-
-    const juce::String titleA = film ? "LFO 1" : "LFO1";
-    const juce::String titleB = film ? "LFO 2" : "LFO2";
-    const juce::String titleC = film ? "LFO 3" : "LFO3";
+    const juce::String titleA = "LFO 1";
+    const juce::String titleB = "LFO 2";
+    const juce::String titleC = "LFO 3";
     const auto currentTitles = lfoTitleSwitch.currentTitleTexts();
 
     if (currentTitles.size() != 3 || currentTitles[0] != titleA
         || currentTitles[1] != titleB || currentTitles[2] != titleC)
         lfoTitleSwitch.setTitles(titleA, titleB, titleC);
 
-    auto setButtonTextForTheme = [film](MacroSixPushButton& button,
-                                        const char* filmText,
-                                        const char* otherText)
+    auto setButtonText = [](MacroSixPushButton& button, const char* text)
     {
-        const juce::String text(film ? filmText : otherText);
-
         if (button.getButtonText() != text)
             button.setButtonText(text);
     };
 
-    setButtonTextForTheme(lfoModeButton, "MONO", "Mono LFO");
-    setButtonTextForTheme(lfoSyncButton, "SYNC", "Synced");
-    setButtonTextForTheme(lfoFreeButton, "FREE", "Free");
-    setButtonTextForTheme(lfo2ModeButton, "MONO", "Mono LFO");
-    setButtonTextForTheme(lfo2SyncButton, "SYNC", "Synced");
-    setButtonTextForTheme(lfo2FreeButton, "FREE", "Free");
-    setButtonTextForTheme(lfo3ModeButton, "MONO", "Mono LFO");
-    setButtonTextForTheme(lfo3SyncButton, "SYNC", "Synced");
-    setButtonTextForTheme(lfo3FreeButton, "FREE", "Free");
+    setButtonText(lfoModeButton, "MONO");
+    setButtonText(lfoSyncButton, "SYNC");
+    setButtonText(lfoFreeButton, "FREE");
+    setButtonText(lfo2ModeButton, "MONO");
+    setButtonText(lfo2SyncButton, "SYNC");
+    setButtonText(lfo2FreeButton, "FREE");
+    setButtonText(lfo3ModeButton, "MONO");
+    setButtonText(lfo3SyncButton, "SYNC");
+    setButtonText(lfo3FreeButton, "FREE");
 
     // Film keeps the SYNC box undimmed while FREE is active (prototype);
-    // disabled state still blocks clicking. Other themes keep the 40 % dim.
-    auto syncAlphaForTheme = [this, film](const char* freeParam,
-                                          MacroSixPushButton& syncButton)
+    // disabled state still blocks clicking.
+    auto syncAlpha = [this](const char* freeParam,
+                            MacroSixPushButton& syncButton)
     {
         const bool free =
             processor.apvts.getRawParameterValue(freeParam)->load() > 0.5f;
         syncButton.setEnabled(! free);
-        syncButton.setAlpha(free && ! film ? 0.4f : 1.0f);
+        syncButton.setAlpha(1.0f);
     };
 
-    syncAlphaForTheme("lfoFree", lfoSyncButton);
-    syncAlphaForTheme("lfo2Free", lfo2SyncButton);
-    syncAlphaForTheme("lfo3Free", lfo3SyncButton);
+    syncAlpha("lfoFree", lfoSyncButton);
+    syncAlpha("lfo2Free", lfo2SyncButton);
+    syncAlpha("lfo3Free", lfo3SyncButton);
 
-    auto configureKnob = [film](MacroSixKnob* knob,
-                                const char* filmCaption,
-                                const char* otherCaption)
+    auto configureKnob = [](MacroSixKnob* knob, const char* caption)
     {
         if (knob == nullptr)
             return;
 
         knob->setFilmStandardRotaryDiameter(42.0f);
-        knob->setTitleText(film ? filmCaption : otherCaption);
+        knob->setTitleText(caption);
     };
 
     auto knobFor = [](UiSectionBuilder* section,
@@ -9074,25 +7949,23 @@ void MacroSixEditor::applyLfoFilmPresentation()
             section->getControlForParameter(parameterId));
     };
 
-    configureKnob(knobFor(lfoSection.get(), "lfoRate"), "RATE", "RATE");
-    configureKnob(knobFor(lfoSection.get(), "lfoDelay"), "DELAY", "DELAY");
-    configureKnob(knobFor(lfoSection.get(), "lfoFade"), "IN", "FADE IN");
-    configureKnob(knobFor(lfoSection.get(), "lfoFadeOut"), "OUT", "FADE OUT");
-    configureKnob(lfoDivisionKnob.get(), "RATE", "LFO RATE");
+    configureKnob(knobFor(lfoSection.get(), "lfoRate"), "RATE");
+    configureKnob(knobFor(lfoSection.get(), "lfoDelay"), "DELAY");
+    configureKnob(knobFor(lfoSection.get(), "lfoFade"), "IN");
+    configureKnob(knobFor(lfoSection.get(), "lfoFadeOut"), "OUT");
+    configureKnob(lfoDivisionKnob.get(), "RATE");
 
-    configureKnob(knobFor(lfo2Section.get(), "lfo2Rate"), "RATE", "RATE");
-    configureKnob(knobFor(lfo2Section.get(), "lfo2Delay"), "DELAY", "DELAY");
-    configureKnob(knobFor(lfo2Section.get(), "lfo2Fade"), "IN", "FADE IN");
-    configureKnob(knobFor(lfo2Section.get(), "lfo2FadeOut"), "OUT",
-                  "FADE OUT");
-    configureKnob(lfo2DivisionKnob.get(), "RATE", "LFO2 RATE");
+    configureKnob(knobFor(lfo2Section.get(), "lfo2Rate"), "RATE");
+    configureKnob(knobFor(lfo2Section.get(), "lfo2Delay"), "DELAY");
+    configureKnob(knobFor(lfo2Section.get(), "lfo2Fade"), "IN");
+    configureKnob(knobFor(lfo2Section.get(), "lfo2FadeOut"), "OUT");
+    configureKnob(lfo2DivisionKnob.get(), "RATE");
 
-    configureKnob(knobFor(lfo3Section.get(), "lfo3Rate"), "RATE", "RATE");
-    configureKnob(knobFor(lfo3Section.get(), "lfo3Delay"), "DELAY", "DELAY");
-    configureKnob(knobFor(lfo3Section.get(), "lfo3Fade"), "IN", "FADE IN");
-    configureKnob(knobFor(lfo3Section.get(), "lfo3FadeOut"), "OUT",
-                  "FADE OUT");
-    configureKnob(lfo3DivisionKnob.get(), "RATE", "LFO3 RATE");
+    configureKnob(knobFor(lfo3Section.get(), "lfo3Rate"), "RATE");
+    configureKnob(knobFor(lfo3Section.get(), "lfo3Delay"), "DELAY");
+    configureKnob(knobFor(lfo3Section.get(), "lfo3Fade"), "IN");
+    configureKnob(knobFor(lfo3Section.get(), "lfo3FadeOut"), "OUT");
+    configureKnob(lfo3DivisionKnob.get(), "RATE");
 }
 
 void MacroSixEditor::setLfoPanelMode(int mode, bool store)
@@ -9228,7 +8101,7 @@ void MacroSixEditor::layoutGlideRow(juce::Rectangle<int> frame)
 {
     constexpr int buttonWidth = 66;
     constexpr int gap = 6;
-    const int buttonHeight = editorUsesFilmTheme() ? 26 : 28;
+    const int buttonHeight = 26;
     const int rowCentreY = frame.getY() + (frame.getHeight() - 28) / 2;
     const int buttonY = rowCentreY + (28 - buttonHeight) / 2;
 
@@ -9246,9 +8119,6 @@ void MacroSixEditor::layoutGlideRow(juce::Rectangle<int> frame)
 
 void MacroSixEditor::syncFilmGlideButtons()
 {
-    if (! editorUsesFilmTheme())
-        return;
-
     filmGlideOffButton.setToggleState(!filmGlideOn,
                                       juce::dontSendNotification);
     filmGlideButton.setToggleState(filmGlideOn && !filmGlideAlwaysOn,
@@ -9366,34 +8236,6 @@ void MacroSixEditor::layoutFilmVoices()
 {
     if (voicesSection == nullptr)
         return;
-
-    const bool film = editorUsesFilmTheme();
-
-    if (! film)
-    {
-        for (auto& control : voicesSection->getControls())
-            if (auto* label = dynamic_cast<juce::Label*>(control.get()))
-                label->setVisible(true);
-
-        glideButton.setVisible(true);
-        glideAlwaysButton.setVisible(true);
-        if (glideTimeKnob != nullptr)
-            glideTimeKnob->setVisible(true);
-
-        filmVoicePhaseLabel.setVisible(false);
-        filmStealModeLabel.setVisible(false);
-        filmGlideLabel.setVisible(false);
-        filmGlideTimeLabel.setVisible(false);
-        filmHoldLabel.setVisible(false);
-        filmGlideOffButton.setVisible(false);
-        filmGlideButton.setVisible(false);
-        filmGlideAlwaysButton.setVisible(false);
-        filmVoicesDivider1.setVisible(false);
-        filmVoicesDivider2.setVisible(false);
-        if (filmGlideTimeSlider != nullptr)
-            filmGlideTimeSlider->setVisible(false);
-        return;
-    }
 
     const auto frame = voicesSection->getFrameBounds();
     if (frame.isEmpty())
@@ -9596,7 +8438,6 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
 
     int y = top;
 
-    if (editorUsesFilmTheme())
     {
         // --- Film OSC body (prototype layout at native 1388 x 748) ---
         // Panel padding 16 px on all sides; header row (family dropdown
@@ -9842,286 +8683,6 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
 
         return;
     }
-    else
-    {
-        // Restore the V05 noise-group visibilities/texts (the film branch
-        // hides the title switch and repurposes its description label).
-        // (Inline instead of applyNoiseOscControls(), which ends in
-        // resized() and would recurse from here.)
-        {
-            const int model = currentModelIndex();
-            const bool auxAvailable =
-                modelcatalog::hasAuxOscillator(model);
-            const NoiseSliderView view =
-                effectiveNoiseSliderViewFor(model);
-            const bool auxMode = view == NoiseSliderView::AuxOsc;
-            const bool trimMode = view == NoiseSliderView::Trim;
-            const bool noiseMode = view == NoiseSliderView::Noise;
-
-            noiseTitleSwitch.setVisible(true);
-
-            if (noiseKnob != nullptr)
-                noiseKnob->setVisible(noiseMode);
-
-            if (auxOscKnob != nullptr)
-                auxOscKnob->setVisible(auxMode);
-
-            if (oscTrimSlider != nullptr)
-                oscTrimSlider->setVisible(trimMode);
-
-            if (noiseTiltKnob != nullptr)
-                noiseTiltKnob->setVisible(noiseMode);
-
-            const char* auxText = modelcatalog::auxOscDescription(model);
-
-            if (trimMode)
-                noiseOscDescription.setText(
-                    "Model level before filter",
-                    juce::dontSendNotification);
-            else
-                noiseOscDescription.setText(
-                    auxMode ? (auxText != nullptr ? juce::String(auxText)
-                                                  : juce::String())
-                            : juce::String("Adds filtered white noise to the signal."),
-                    juce::dontSendNotification);
-            noiseOscDescription.setVisible(true);
-        }
-
-        // Restore film-only controls and texts for the other themes.
-        if (filmTrimKnob != nullptr)
-            filmTrimKnob->setVisible(false);
-
-        if (noiseTiltSlider != nullptr)
-        {
-            noiseTiltSlider->setVisible(false);
-            noiseTiltSlider->setFullWidthTrack(true);
-        }
-
-        for (auto& knob : macroKnobs)
-            if (knob != nullptr)
-                knob->setFullWidthTrack(true);
-
-        if (noiseKnob != nullptr)
-            noiseKnob->setFullWidthTrack(true);
-
-        if (auxOscKnob != nullptr)
-            auxOscKnob->setFullWidthTrack(true);
-
-        filmNoiseLevelLabel.setVisible(false);
-        filmNoiseFilterLabel.setVisible(false);
-        filmDivider.setVisible(false);
-
-        if (bendRangeKnob != nullptr)
-        {
-            bendRangeKnob->setTitleText("BEND RANGE");
-            bendRangeKnob->setCentreValueWhenNonZero(true);
-        }
-
-        if (tuningKnob != nullptr)
-            tuningKnob->setCentreValueWhenNonZero(true);
-
-        if (fineTuningKnob != nullptr)
-            fineTuningKnob->setCentreValueWhenNonZero(true);
-
-        modelDescriptionLabel.setText(
-            modelcatalog::at(currentModelIndex()).description,
-            juce::dontSendNotification);
-
-        for (int slot = 0; slot < 3; ++slot)
-            macroSlotTitle[(size_t) slot].setText(
-                macroSlotTitleText[(size_t) slot],
-                juce::dontSendNotification);
-
-        // Same visual step-button spacing as the title-bar preset navigation:
-        // dropdown-to-< layout gap 5 px (one pixel tighter than the title-bar
-        // bounds gap to compensate border rasterisation), 2 px between < and >.
-        if (modelChoice != nullptr)
-            modelChoice->setBounds(x, y, w - 59, 28);
-
-        prevModelButton.setVisible(true);
-        nextModelButton.setVisible(true);
-        prevModelButton.setBounds(x + w - 54, y, 26, 28);
-        nextModelButton.setBounds(x + w - 26, y, 26, 28);
-        y += 32;
-    }
-
-    const bool v05 = editorUsesNewTheme();
-
-    // Fixed slot: two lines of height are always reserved, so a model change
-    // cannot move the controls below. The text wraps to the second line only
-    // when it does not fit on one.
-    modelDescriptionLabel.setBounds(x, y, w, designtokens::descriptionHeight);
-
-    if (v05)
-    {
-        // V05: the description is top-aligned inside its two-line slot; start
-        // the first group directly at the slot edge so the free gap under the
-        // text is halved. The reclaimed height is redistributed below.
-        y += designtokens::descriptionHeight;
-    }
-    else
-    {
-        y += designtokens::descriptionAdvance - 2;
-        y += 10;
-    }
-
-    const bool threeKnobs = macroFamily == (int)OscFamily::Plaits;
-    const int visibleSlots = threeKnobs ? 3 : 2;
-    // Family-tuned group heights so both families land on similar gap sizes
-    // (Braids has one macro group fewer in the same zone). Inside a group the
-    // title / description / slider grammar stays the same for both families.
-    const int sliderHeight = threeKnobs ? 26 : 40;
-    const int titleAdvance = v05 ? 13 : (threeKnobs ? 13 : 15);
-    const int descriptionAdvance = threeKnobs ? 16 : 18;
-
-    // TUNING stays anchored to the bottom; the macro groups and the NOISE /
-    // AUX OSC / TRIM group share the zone above it.
-    const int tuningHeight = 80;
-    const int tuningTop = bottom - 12 - tuningHeight;
-
-    const int groupHeight = titleAdvance + descriptionAdvance + sliderHeight;
-
-    int gapBase = 0;
-    int gapRemainder = 0;
-    int gapCount = 0;
-
-    if (v05)
-    {
-        // V05: the gap after the model description is fixed to the slot edge
-        // (no extra leading gap); all remaining height is shared equally by
-        // the gaps between the groups and the trailing gap before TUNING.
-        // Remainder pixels go to the trailing gap first, then top-down.
-        const int blockCount = visibleSlots + 1;
-        gapCount = blockCount;
-        const int zone = juce::jmax(0, tuningTop - y);
-        const int slack = zone - blockCount * groupHeight;
-        gapBase = gapCount > 0 ? slack / gapCount : 0;
-        gapRemainder = gapCount > 0 ? slack - gapBase * gapCount : 0;
-    }
-    else
-    {
-        const int groupCount = visibleSlots + 1;
-        const int zone = juce::jmax(0, tuningTop - y);
-        gapBase = groupCount > 0
-                      ? (zone - groupCount * groupHeight) / groupCount
-                      : 0;
-        gapRemainder = groupCount > 0
-                           ? (zone - groupCount * groupHeight)
-                                 - gapBase * groupCount
-                           : 0;
-    }
-
-    if (gapBase < 0)
-    {
-        gapBase = 0;
-        gapRemainder = 0;
-    }
-
-    auto gapAfter = [&](int shareIndex)
-    {
-        const int extra = shareIndex < gapRemainder ? 1 : 0;
-        return gapBase + extra;
-    };
-
-    auto v05Gap = [&](int gapIndex)
-    {
-        if (gapRemainder <= 0 || gapCount <= 0)
-            return gapBase;
-
-        const int rank = gapIndex == gapCount - 1 ? 0 : gapIndex + 1;
-        return gapBase + (rank < gapRemainder ? 1 : 0);
-    };
-
-    int gapIndex = 0;
-
-    for (int slot = 0; slot < 3; ++slot)
-    {
-        const bool visible = slot < 2 || threeKnobs;
-
-        macroSlotTitle[(size_t)slot].setVisible(visible);
-        macroSlotDescription[(size_t)slot].setVisible(visible);
-
-        auto* knob = macroKnobForSlot(slot);
-
-        if (knob != nullptr)
-            knob->setVisible(visible);
-
-        if (! visible)
-            continue;
-
-        macroSlotTitle[(size_t)slot].setBounds(x, y, w, 13);
-        y += titleAdvance;
-        macroSlotDescription[(size_t)slot].setBounds(x, y, w, 16);
-        y += descriptionAdvance;
-
-        if (knob != nullptr)
-            knob->setBounds(x, y, w, sliderHeight);
-
-        if (v05)
-            y += sliderHeight + v05Gap(gapIndex++);
-        else
-            y += sliderHeight + gapAfter(slot);
-    }
-
-    // NOISE / AUX OSC / TRIM is the next group with the same title /
-    // description / slider grammar. The FILTER rotary is centred on the slider
-    // row in NOISE mode and hidden in AUX OSC and TRIM modes, where the slider
-    // spans the full width.
-    const int noiseTop = y;
-    const int model = modelcatalog::clampIndex(
-        (int) processor.apvts.getRawParameterValue("shape")->load());
-    const NoiseSliderView noiseView = effectiveNoiseSliderViewFor(model);
-    const bool auxMode = noiseView == NoiseSliderView::AuxOsc;
-    const bool trimMode = noiseView == NoiseSliderView::Trim;
-    constexpr int filterKnobWidth = 28;
-    constexpr int filterKnobGap = 4;
-    const int noiseSliderWidth = w - filterKnobWidth - filterKnobGap;
-    const int descriptionTop = noiseTop + titleAdvance;
-    const int noiseSliderY = descriptionTop + descriptionAdvance;
-
-    noiseKnob->setBounds(x, noiseSliderY, noiseSliderWidth, sliderHeight);
-
-    if (auxOscKnob != nullptr)
-        auxOscKnob->setBounds(x, noiseSliderY, w, sliderHeight);
-
-    if (oscTrimSlider != nullptr)
-        oscTrimSlider->setBounds(x, noiseSliderY, w, sliderHeight);
-
-    // The switch spans the full row width in every view so the outer
-    // titles sit at the edges: TRIM left / NOISE right without AUX OSC,
-    // AUX OSC left / TRIM right with it. The FILTER rotary keeps its
-    // reserved space at the right of the (shortened) noise slider; its
-    // caption above the knob is dropped so the right-hand title is free.
-    // The custom title row has no Label border; inset it by the same amount as
-    // the Label-based titles and descriptions above so AUX OSC starts on the
-    // same left edge. The right edge stays on the content edge.
-    const int noiseTitleInset = designtokens::labelTextInsetLeft;
-    const int titleWidth = w - noiseTitleInset;
-    noiseTitleSwitch.setBounds(x + noiseTitleInset, noiseTop, titleWidth, 13);
-
-    noiseOscDescription.setBounds(
-        x, descriptionTop, (auxMode || trimMode) ? w : noiseSliderWidth, 16);
-
-    if (noiseTiltKnob != nullptr)
-        noiseTiltKnob->setBounds(
-            x + w - filterKnobWidth,
-            noiseSliderY + (sliderHeight - 28) / 2,
-            filterKnobWidth, 44);
-
-    // Right-aligned over the filter knob, sharing the title row of the NOISE
-    // / AUX OSC group.
-    noiseTiltCaption.setBounds(x + w - 48, noiseTop, 48, 13);
-
-    noiseTiltValue.setBounds(x + w - 48, noiseTop, 48, 13);
-
-    macroTuningLabel.setBounds(x, tuningTop, w, 13);
-
-    const int tuningY = tuningTop + 16;
-    const int knobGap = designtokens::knobRowGap3;
-    const int third = (w - knobGap * 2) / 3;
-    tuningKnob->setBounds(x, tuningY, third, 64);
-    fineTuningKnob->setBounds(x + third + knobGap, tuningY, third, 64);
-    bendRangeKnob->setBounds(x + 2 * (third + knobGap), tuningY, third, 64);
 }
 
 void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
@@ -10139,63 +8700,29 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
     modDestHeader.setText(headerText(1, "DEST"), juce::dontSendNotification);
     modAmountHeader.setText(headerText(2, "AMOUNT"), juce::dontSendNotification);
 
-    const bool film = klangtheme::filmBase;
     const int contentW = frame.getWidth();
-    const int arrowRoom =
-        film ? klangtheme::film::listLayout::valueArrowRoom : 0;
+    const int arrowRoom = klangtheme::film::listLayout::valueArrowRoom;
 
-    // V05 keeps its 200 px rotary grid. Film follows the prototype: 4 x 16
-    // bar switch, flat value dropdowns (text on the column edge, combo bounds
-    // widened left for the flanking back arrow) and a 64 px horizontal,
-    // bipolar amount slider flush with the content edge.
-    const int switchW = 6;
-    int amountW = 28;
-    int amountX = x + contentW - amountW;
-    int sourceX = x + switchW + 4;
-    int destX = sourceX;
-    int dropdownW = 0;
-    int headerY = y + 32;
-    int rowOffset = 18;
-    int rowGap = 42;
+    // Film follows the prototype: 4 x 16 bar switch, flat value dropdowns
+    // (text on the column edge, combo bounds widened left for the flanking
+    // back arrow) and a 64 px horizontal, bipolar amount slider flush with
+    // the content edge.
+    const int amountW = 64;
+    const int amountX = x + contentW - amountW;
+    const int sourceX = x + 16;
+    const int destX = x + 89;
+    const int headerY = y + 46;
+    const int rowOffset = 25;
+    const int rowGap = 40;
 
-    if (film)
-    {
-        amountW = 64;
-        amountX = x + contentW - amountW;
-        sourceX = x + 16;
-        destX = x + 89;
-        headerY = y + 46;
-        rowOffset = 25;
-        rowGap = 40;
-    }
-    else
-    {
-        constexpr int gapSourceDest = 6;
-        constexpr int gapDestAmount = 8;
-        dropdownW = (amountX - sourceX - gapSourceDest - gapDestAmount) / 2;
-        destX = sourceX + dropdownW + gapSourceDest;
-    }
-
-    if (film)
-    {
-        // The default Label border shifts text right by 5 px; move the header
-        // boxes left by that amount so headers align with the column text.
-        constexpr int labelInset = 5;
-        modSourceHeader.setBounds(sourceX - labelInset, headerY, 60, 14);
-        modDestHeader.setBounds(destX - labelInset, headerY, 60, 14);
-        modAmountHeader.setJustificationType(
-            juce::Justification::centredLeft);
-        modAmountHeader.setBounds(amountX - labelInset, headerY, 70, 14);
-    }
-    else
-    {
-        modSourceHeader.setBounds(sourceX, headerY, dropdownW, 14);
-        modDestHeader.setBounds(destX, headerY, dropdownW, 14);
-        // Right aligned at the content edge, above the amount knob.
-        modAmountHeader.setJustificationType(
-            juce::Justification::centredRight);
-        modAmountHeader.setBounds(x + contentW - 62, headerY, 62, 14);
-    }
+    // The default Label border shifts text right by 5 px; move the header
+    // boxes left by that amount so headers align with the column text.
+    constexpr int labelInset = 5;
+    modSourceHeader.setBounds(sourceX - labelInset, headerY, 60, 14);
+    modDestHeader.setBounds(destX - labelInset, headerY, 60, 14);
+    modAmountHeader.setJustificationType(
+        juce::Justification::centredLeft);
+    modAmountHeader.setBounds(amountX - labelInset, headerY, 70, 14);
 
     const int totalPages =
         (kModSlotCount + kModPageSize - 1) / kModPageSize;
@@ -10235,67 +8762,42 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
         const int row = i - firstSlot;
         const int rowY = headerY + rowOffset + row * rowGap;
 
-        if (film)
+        // The source dropdown's left arrow sits beyond the slot's on/off
+        // bar (extra room to the left), while its text stays on the
+        // source column edge.
+        constexpr int sourceArrowShift = 16;
+        slotSwitch.setBounds(x, rowY + 6, 4, 16);
+
+        src.getProperties().set("filmTextLeftInset",
+                                arrowRoom + sourceArrowShift);
+        src.getProperties().set("filmLeftArrowShift", sourceArrowShift);
+        dst.getProperties().set("filmTextLeftInset", arrowRoom);
+        dst.getProperties().remove("filmLeftArrowShift");
+        // Film mod-matrix source/destination names read uppercase.
+        src.getProperties().set("filmValueUpperCase", true);
+        dst.getProperties().set("filmValueUpperCase", true);
+        // Short slot names are sized to fit at full width; never
+        // horizontally condense the already-small 14 px lettering.
+        src.getProperties().set("filmValueNoCondense", true);
+        dst.getProperties().set("filmValueNoCondense", true);
+        const int srcLeft = sourceX - arrowRoom - sourceArrowShift;
+        const int dstLeft = destX - arrowRoom;
+        src.setBounds(srcLeft, rowY, dstLeft - srcLeft, 28);
+        dst.setBounds(dstLeft, rowY, amountX - dstLeft, 28);
+
+        if (amt.getSliderStyle() != juce::Slider::LinearHorizontal)
         {
-            // The source dropdown's left arrow sits beyond the slot's on/off
-            // bar (extra room to the left), while its text stays on the
-            // source column edge.
-            constexpr int sourceArrowShift = 16;
-            slotSwitch.setBounds(x, rowY + 6, 4, 16);
-
-            src.getProperties().set("filmTextLeftInset",
-                                    arrowRoom + sourceArrowShift);
-            src.getProperties().set("filmLeftArrowShift", sourceArrowShift);
-            dst.getProperties().set("filmTextLeftInset", arrowRoom);
-            dst.getProperties().remove("filmLeftArrowShift");
-            // Film mod-matrix source/destination names read uppercase.
-            src.getProperties().set("filmValueUpperCase", true);
-            dst.getProperties().set("filmValueUpperCase", true);
-            // Short slot names are sized to fit at full width; never
-            // horizontally condense the already-small 14 px lettering.
-            src.getProperties().set("filmValueNoCondense", true);
-            dst.getProperties().set("filmValueNoCondense", true);
-            const int srcLeft = sourceX - arrowRoom - sourceArrowShift;
-            const int dstLeft = destX - arrowRoom;
-            src.setBounds(srcLeft, rowY, dstLeft - srcLeft, 28);
-            dst.setBounds(dstLeft, rowY, amountX - dstLeft, 28);
-
-            if (amt.getSliderStyle() != juce::Slider::LinearHorizontal)
-            {
-                amt.setSliderStyle(juce::Slider::LinearHorizontal);
-                amt.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-            }
-
-            amt.getProperties().set("polyFullTrack", true);
-            amt.setBounds(amountX, rowY, amountW, 28);
-            // Value readout centred under the horizontal slider (hidden until
-            // the slider is adjusted, see onDragStart/onValueChange).
-            value.setFont(klangfont::filmNumeralFont(
-                klangtheme::film::typography::valueScale, false));
-            value.setBounds(amountX + amountW / 2 - 24, rowY + 28, 48, 16);
+            amt.setSliderStyle(juce::Slider::LinearHorizontal);
+            amt.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         }
-        else
-        {
-            slotSwitch.setBounds(x, rowY, switchW, 28);
-            src.setBounds(sourceX, rowY, dropdownW, 28);
-            dst.setBounds(destX, rowY, dropdownW, 28);
 
-            if (amt.getSliderStyle()
-                != juce::Slider::RotaryHorizontalVerticalDrag)
-            {
-                amt.setSliderStyle(
-                    juce::Slider::RotaryHorizontalVerticalDrag);
-                amt.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
-                amt.setRotaryParameters(
-                    juce::MathConstants<float>::pi * 1.2f,
-                    juce::MathConstants<float>::pi * 2.8f, true);
-            }
-
-            amt.setBounds(amountX, rowY, amountW, 28);
-            // Centre the value readout under the knob circle (component
-            // centre), not under the right edge of its 28 px cell.
-            value.setBounds(amountX + amountW / 2 - 20, rowY + 30, 40, 12);
-        }
+        amt.getProperties().set("polyFullTrack", true);
+        amt.setBounds(amountX, rowY, amountW, 28);
+        // Value readout centred under the horizontal slider (hidden until
+        // the slider is adjusted, see onDragStart/onValueChange).
+        value.setFont(klangfont::filmNumeralFont(
+            klangtheme::film::typography::valueScale, false));
+        value.setBounds(amountX + amountW / 2 - 24, rowY + 28, 48, 16);
 
         updateModSlotVisuals(i);
     }
@@ -10307,69 +8809,32 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
 
     if (canAdd)
     {
-        if (film)
-        {
-            const int addCentreY =
-                headerY + rowOffset + 14 + pageSlots * rowGap;
-            modAddButton.setBounds(x, addCentreY - 16, contentW, 32);
-        }
-        else
-        {
-            modAddButton.setBounds(x, headerY + 18 + pageSlots * 42,
-                                   frame.getWidth(), 34);
-        }
+        const int addCentreY =
+            headerY + rowOffset + 14 + pageSlots * rowGap;
+        modAddButton.setBounds(x, addCentreY - 16, contentW, 32);
     }
 
     // The page index only appears once a second page actually exists.
     const bool showPages = pageCount > 1;
 
-    if (film)
-    {
-        // Film: the section title becomes the page dropdown once a second
-        // page exists; the static title stays for a single page.
-        modPageSwitch.setVisible(false);
-        modMatrixTitleSwitch.setVisible(showPages);
-
-        if (modMatrixSection != nullptr)
-        {
-            modMatrixSection->setFilmHideTitle(showPages);
-            modMatrixSection->setTitleLineRightInset(0);
-
-            if (showPages)
-            {
-                const auto panel = modMatrixSection->getFrameBounds();
-                modMatrixTitleSwitch.setBounds(panel.getX(),
-                                               panel.getY() + 16,
-                                               panel.getWidth() - 16, 20);
-                modMatrixTitleSwitch.setActiveIndex(modPage);
-            }
-        }
-
-        return;
-    }
-
-    modMatrixTitleSwitch.setVisible(false);
+    // Film: the section title becomes the page dropdown once a second
+    // page exists; the static title stays for a single page.
+    modPageSwitch.setVisible(false);
+    modMatrixTitleSwitch.setVisible(showPages);
 
     if (modMatrixSection != nullptr)
-        modMatrixSection->setFilmHideTitle(false);
-
-    modPageSwitch.setVisible(showPages);
-
-    if (showPages)
     {
-        // The whole title row is clickable, not just the page numbers.
-        modPageSwitch.setBounds(frame.getX() - 12,
-                                y + 5,
-                                frame.getWidth() + 24, 14);
-        modPageSwitch.setActivePage(modPage);
-
-        // Stop the title rule with the same 8 px gap as after "MOD MATRIX".
-        modMatrixSection->setTitleLineRightInset(
-            juce::roundToInt(modPageSwitch.getContentWidth()) + 8);
-    }
-    else
-    {
+        modMatrixSection->setFilmHideTitle(showPages);
         modMatrixSection->setTitleLineRightInset(0);
+
+        if (showPages)
+        {
+            const auto panel = modMatrixSection->getFrameBounds();
+            modMatrixTitleSwitch.setBounds(panel.getX(),
+                                           panel.getY() + 16,
+                                           panel.getWidth() - 16, 20);
+            modMatrixTitleSwitch.setActiveIndex(modPage);
+        }
     }
 }
 
@@ -10381,7 +8846,7 @@ void MacroSixEditor::updateModSlotVisuals(int index)
     const bool on = modSlotSwitch[(size_t)index].getToggleState();
     // Film: an inactive slot only hollows its bar switch; dropdown values and
     // the amount slider keep full ink (prototype mod-matrix mockup).
-    const float alpha = (on || klangtheme::filmBase) ? 1.0f : 0.32f;
+    const float alpha = 1.0f;
 
     modSourceBox[(size_t)index].setAlpha(alpha);
     modDestBox[(size_t)index].setAlpha(alpha);
@@ -10427,15 +8892,12 @@ void MacroSixEditor::syncModMatrixSlots()
 
 void MacroSixEditor::resized()
 {
-    // Film uses the 1388 x 748 prototype canvas; the other themes keep the
-    // 1220 x 696 V05 canvas. The content transform scales either design to
-    // the window, so a host-fixed window still shows correct proportions.
-    const bool filmDesign = editorUsesFilmTheme();
+    // Film uses the 1388 x 748 prototype canvas. The content transform scales
+    // the design to the window, so a host-fixed window still shows correct
+    // proportions.
     applyLfoFilmPresentation();
-    const int designW = filmDesign ? klangtheme::film::layout::editorWidth
-                                   : designtokens::editorWidth;
-    const int designH = filmDesign ? klangtheme::film::layout::editorHeight
-                                   : designtokens::editorHeight;
+    constexpr int designW = klangtheme::film::layout::editorWidth;
+    constexpr int designH = klangtheme::film::layout::editorHeight;
     content.setBounds(0, 0, designW, designH);
 
     // Anchor the fixed-size layout at the top left instead of centring it, so
@@ -10447,15 +8909,7 @@ void MacroSixEditor::resized()
 
     content.setTransform(juce::AffineTransform::scale(scale));
 
-    if (filmModelList != nullptr && ! filmDesign)
-        filmModelList->hideList();
-
     const auto overlayBounds = overlayAreaBounds();
-
-#if KLANG_VIDEO_THEME
-    if (videoBackdrop != nullptr)
-        videoBackdrop->setBounds(getLocalBounds());
-#endif
 
     if (settingsOverlay != nullptr)
         settingsOverlay->setBounds(overlayBounds);
@@ -10540,7 +8994,6 @@ void MacroSixEditor::resized()
     if (modelChoice != nullptr)
         modelChoice->setPopupScale(scale);
 
-    const bool filmHeader = editorUsesFilmTheme();
     const float filmScale = klangtheme::film::layout::titlebarScale;
     const auto filmPx = [filmScale](float value)
     {
@@ -10548,16 +9001,10 @@ void MacroSixEditor::resized()
     };
 
     // Film uses the prototype raster at native size (1388 x 748 canvas,
-    // margin 24, columns 260, gap 10, panel top 76). V05 keeps its grid.
-    const int edgeMargin =
-        filmHeader ? klangtheme::film::layout::edgeMargin
-                   : designtokens::edgeMargin;
-    const int colWidth =
-        filmHeader ? klangtheme::film::layout::columnWidth
-                   : designtokens::columnWidth;
-    const int colGap =
-        filmHeader ? klangtheme::film::layout::columnGap
-                   : designtokens::columnGap;
+    // margin 24, columns 260, gap 10, panel top 76).
+    const int edgeMargin = klangtheme::film::layout::edgeMargin;
+    const int colWidth = klangtheme::film::layout::columnWidth;
+    const int colGap = klangtheme::film::layout::columnGap;
     const auto columnX = [edgeMargin, colWidth, colGap](int n)
     {
         return edgeMargin + n * (colWidth + colGap);
@@ -10565,8 +9012,8 @@ void MacroSixEditor::resized()
 
     // Header controls share one row: prototype y = 18..46 on the 64 px bar,
     // scaled to 16..41 (25 px) on the 56 px film bar.
-    const int headerRowY = filmHeader ? filmPx(18) : 18;
-    const int headerRowH = filmHeader ? filmPx(28) : 28;
+    const int headerRowY = filmPx(18);
+    const int headerRowH = filmPx(28);
 
     const int titleWidth = juce::jmax(
         1, juce::roundToInt(juce::GlyphArrangement::getStringWidth(
@@ -10588,12 +9035,10 @@ void MacroSixEditor::resized()
     // juce::Label insets its text by ~4 px; offset the film bounds so the
     // KLANG glyphs start flush with the section edge below (1 px bearing,
     // like the prototype).
-    const int brandX = filmHeader ? (edgeMargin - 5) : 18;
-    const int subtitleX = filmHeader ? (edgeMargin - 5) : 20;
-    titleLabel.setBounds(brandX, filmHeader ? 9 : 11, titleWidthWithWaves,
-                         filmHeader ? 31 : 30);
-    subtitleLabel.setBounds(subtitleX, filmHeader ? filmPx(37) : 40,
-                            subtitleWidth, filmHeader ? filmPx(18) : 14);
+    const int brandX = edgeMargin - 5;
+    const int subtitleX = edgeMargin - 5;
+    titleLabel.setBounds(brandX, 9, titleWidthWithWaves, 31);
+    subtitleLabel.setBounds(subtitleX, filmPx(37), subtitleWidth, filmPx(18));
     const int brandRight = juce::jmax(brandX + titleWidthWithWaves,
                                       subtitleX + subtitleWidth);
 
@@ -10606,73 +9051,53 @@ void MacroSixEditor::resized()
     const int voicesColumnX = columnX(4);
     const int sectionWidth = colWidth;
 
-    // Undo/redo form their own block in V05. In Film the same two arrow
-    // slots are the audible-visible Preset Previous/Next buttons (framed),
-    // left-aligned with column 2; Undo/Redo itself lives on Ctrl+Z /
-    // Ctrl+Shift+Z (keyboard only).
-    const int historyButtonWidth = filmHeader ? filmPx(28) : 28;
-    const int historyButtonGap = filmHeader ? filmPx(2) : 2;
-    const int historyX =
-        filmHeader ? columnX(1) : 244;
-    undoButton.setVisible(! filmHeader);
-    redoButton.setVisible(! filmHeader);
+    // The two arrow slots are the audible-visible Preset Previous/Next
+    // buttons (framed), left-aligned with column 2; Undo/Redo itself lives
+    // on Ctrl+Z / Ctrl+Shift+Z (keyboard only).
+    const int historyButtonWidth = filmPx(28);
+    const int historyButtonGap = filmPx(2);
+    const int historyX = columnX(1);
+    undoButton.setVisible(false);
+    redoButton.setVisible(false);
     undoButton.setBounds(historyX, headerRowY, historyButtonWidth, headerRowH);
     redoButton.setBounds(historyX + historyButtonWidth + historyButtonGap,
                          headerRowY, historyButtonWidth, headerRowH);
-    const int historyCaptionY = filmHeader ? filmPx(47) : 46;
-    const int historyCaptionH = filmHeader ? 16 : 12;
 
-    if (filmHeader)
-    {
-        // No UNDO/REDO captions in Film: these are preset prev/next now.
-        undoLabel.setVisible(false);
-        redoLabel.setVisible(false);
-    }
-    else
-    {
-        undoLabel.setVisible(true);
-        redoLabel.setVisible(true);
-        undoLabel.setBounds(undoButton.getX(), historyCaptionY,
-                            historyButtonWidth, historyCaptionH);
-        redoLabel.setBounds(redoButton.getX(), historyCaptionY,
-                            historyButtonWidth, historyCaptionH);
-    }
+    // No UNDO/REDO captions in Film: these are preset prev/next now.
+    undoLabel.setVisible(false);
+    redoLabel.setVisible(false);
 
-    const int presetNavWidth = filmHeader ? filmPx(28) : 28;
-    const int presetSaveWidth = filmHeader ? filmPx(58) : 56;
-    const int presetSaveAsWidth = filmHeader ? filmPx(76) : 74;
-    const int presetGap = filmHeader ? filmPx(6) : 6;
-    const int presetNavGap = filmHeader ? filmPx(2) : 2;
+    const int presetNavWidth = filmPx(28);
+    const int presetSaveWidth = filmPx(58);
+    const int presetSaveAsWidth = filmPx(76);
+    const int presetGap = filmPx(6);
+    const int presetNavGap = filmPx(2);
 
-    // V05: left-anchored so the group ends on the right edge of the FILTER
-    // ENVELOPE section.
     // Film: two framed Preset Previous/Next buttons start flush with column 2
-    // and the preset title closes directly to their right; SAVE starts flush
-    // with the left edge of column 3. The resulting preset box is 217 px
-    // wide: 21 characters fit (195 px text budget, arrow reserve is gone),
-    // from the 22nd character the title is curtailed with "...".
+    // and the preset title starts left-aligned with a 16 px gap to their
+    // right; SAVE starts flush with the left edge of column 3. The preset box
+    // is 208 px wide, giving a 186 px text budget: longer titles are curtailed
+    // with "..." and end at the column-2 right edge.
     int presetGroupX = 316;
     int filmPresetWidth = 200;
     int filmSaveX = 0;
 
-    if (filmHeader)
     {
         const int presetNavX = columnX(1);
         prevPresetButton.setBounds(presetNavX, headerRowY, presetNavWidth,
                                    headerRowH);
         nextPresetButton.setBounds(presetNavX + presetNavWidth + presetNavGap,
                                    headerRowY, presetNavWidth, headerRowH);
-        // Preset title starts visually close to the buttons (7 px glyph gap):
+        // Preset title starts left-aligned 16 px right of the buttons:
         // the box itself starts a bit left because its text inset is 18 px;
         // the buttons stay above it in z-order.
-        const int presetVisualGap = filmPx(7);
+        const int presetVisualGap = filmPx(16);
         presetGroupX = presetNavX + 2 * presetNavWidth + presetNavGap
                        + presetVisualGap
                        - klangtheme::film::listLayout::presetTextInset;
 
         // Preset box ends a 6 px gap before the (text-aligned) SAVE label;
-        // the box spans the full column 3 approach and keeps its 217 px
-        // width so the 21-character preset budget is unchanged.
+        // the wider button gap shortens the box and the text budget.
         const int presetSaveTextOffset = [&]()
         {
             const auto saveFont = klangfont::filmLabelFont(
@@ -10691,59 +9116,36 @@ void MacroSixEditor::resized()
         // padding (the preset box underneath ends 6 px before column 3).
         filmSaveX = columnX(2) - presetSaveTextOffset - 1;
     }
-    else
-    {
-        filmSaveX = presetGroupX + filmPresetWidth + filmPx(6);
-    }
 
     const int presetWidth = filmPresetWidth;
 
     const int presetBoxX = presetGroupX;
-    presetBox.setBounds(presetBoxX, headerRowY, presetWidth,
-                        filmHeader ? headerRowH : 28);
+    presetBox.setBounds(presetBoxX, headerRowY, presetWidth, headerRowH);
     prevPresetButton.setVisible(true);
     nextPresetButton.setVisible(true);
 
-    if (! filmHeader)
-    {
-        const int presetNavX = presetBoxX + presetWidth + presetGap;
-        prevPresetButton.setBounds(presetNavX, headerRowY, presetNavWidth,
-                                   headerRowH);
-        nextPresetButton.setBounds(presetNavX + presetNavWidth + presetNavGap,
-                                   headerRowY, presetNavWidth, headerRowH);
-    }
-
-    const int presetSaveX = filmHeader
-                                ? filmSaveX
-                                : (presetBoxX + presetWidth + presetGap
-                                   + presetNavWidth + presetNavGap
-                                   + presetNavWidth + presetGap);
+    const int presetSaveX = filmSaveX;
     presetSaveButton.setBounds(presetSaveX, headerRowY, presetSaveWidth,
-                               filmHeader ? headerRowH : 28);
+                               headerRowH);
     presetSaveAsButton.setBounds(presetSaveX + presetSaveWidth + presetGap,
                                  headerRowY, presetSaveAsWidth,
-                                 filmHeader ? headerRowH : 28);
+                                 headerRowH);
 
     // A horizontal MacroSixKnob draws its track 13 px inside its bounds (2 px
     // component padding + 11 px thumb radius). Offset the control so the
     // visible track starts exactly at the right anchor.
     constexpr int sliderTrackInset = designtokens::sliderTrackInset;
-    constexpr int settingsXv05 = 1174;
-    const int settingsSize = filmHeader ? filmPx(28) : 28;
-    const int settingsX =
-        filmHeader ? (designW - edgeMargin - settingsSize)
-                   : settingsXv05;
+    const int settingsSize = filmPx(28);
+    const int settingsX = designW - edgeMargin - settingsSize;
     settingsButton.setBounds(settingsX, headerRowY, settingsSize,
-                             filmHeader ? headerRowH : 28);
+                             headerRowH);
 
-    int masterTrackStart = voicesColumnX;
-    if (filmHeader)
+    const int masterTrackStart = voicesColumnX;
     {
         const int meterWidth = filmPx(14);
         const int meterX = settingsX - filmPx(16) - meterWidth;
         // Track starts flush with the fifth column (VOICES); only the
         // remaining width up to the meter stays for the header slider.
-        masterTrackStart = voicesColumnX;
         const int masterVisibleW =
             juce::jmax(1, meterX - filmPx(12) - masterTrackStart);
         const int masterSliderWidth = masterVisibleW + 2 * sliderTrackInset;
@@ -10818,94 +9220,10 @@ void MacroSixEditor::resized()
         masterFxDim.setBounds(fxLeft, headerRowY, fxWidth, headerRowH);
         masterFxDim.toFront(false);
     }
-    else
-    {
-        constexpr int masterSliderWidth = 196;
-
-        if (masterVolume != nullptr)
-            masterVolume->setBounds(voicesColumnX - sliderTrackInset, 17,
-                                    masterSliderWidth, 46);
-
-        // [bar] FX: ER (knob) > Comp > Tape - the master FX chain section,
-        // matching the LFO section's width. "FX:" and the chevrons open the
-        // overlay.
-        int fxLeft = lfoColumnX;
-        int fxWidth = sectionWidth;
-        constexpr int fxY = 18;
-        constexpr int fxHeight = 28;
-        constexpr int frameInsetX = 5;
-        const int fxRight = fxLeft + fxWidth - frameInsetX;
-        constexpr int fxTitleWidth = 26;
-        constexpr int tapeWidth = 38;
-        constexpr int compWidth = 42;
-        constexpr int erWidth = 22;
-        constexpr int arrowWidth = 11;
-        const bool v05Header = editorUsesNewTheme();
-        const int mixWidth =
-            v05Header ? designtokens::erMixKnobWidthV05 : 24;
-        const int mixHeight =
-            v05Header ? designtokens::erMixKnobHeightV05 : 40;
-        constexpr int modSwitchInsetX = 8;
-        constexpr int masterWidth = 6;
-
-        const int switchX = fxLeft + modSwitchInsetX;
-        masterFxSwitch.setBounds(switchX, fxY, masterWidth, fxHeight);
-
-        const int chainX = switchX + masterWidth;
-        const int itemWidth = fxTitleWidth + erWidth + mixWidth + arrowWidth
-                              + compWidth + arrowWidth + tapeWidth;
-        constexpr int gapCount = 7;
-        const int freeSpace = fxRight - chainX - itemWidth;
-        const int gapBase = juce::jmax(0, freeSpace / gapCount);
-        const int gapExtra = juce::jmax(0, freeSpace) % gapCount;
-        int gapIndex = 0;
-
-        int x = chainX;
-        auto nextGap = [&] { return gapBase + (gapIndex++ < gapExtra ? 1 : 0); };
-        auto placeFx = [&](juce::Component& comp, int width)
-        {
-            x += nextGap();
-            comp.setBounds(x, fxY, width, fxHeight);
-            x += width;
-        };
-
-        placeFx(fxTitleButton, fxTitleWidth);
-        placeFx(erButton, erWidth);
-
-        x += nextGap();
-        if (erMixKnob != nullptr)
-        {
-            erMixKnob->setCompactRotary(v05Header);
-            erMixKnob->setBounds(x, v05Header ? fxY : fxY + 2, mixWidth,
-                                 mixHeight);
-        }
-        x += mixWidth;
-
-        placeFx(fxChainArrow1, arrowWidth);
-        placeFx(compButton, compWidth);
-        placeFx(fxChainArrow2, arrowWidth);
-        placeFx(tapeButton, tapeWidth);
-
-        masterFxFrame.setBounds(fxLeft, fxY, fxWidth, fxHeight);
-        masterFxDim.setBounds(fxLeft, fxY, fxWidth, fxHeight);
-        masterFxDim.toFront(false);
-
-        const int trackRight = voicesColumnX - sliderTrackInset
-                               + masterSliderWidth - sliderTrackInset;
-        constexpr int meterWidth = 14;
-        const int meterGap = (settingsX - trackRight - meterWidth) / 2;
-
-        if (levelMeter != nullptr)
-            levelMeter->setBounds(trackRight + meterGap, 18, meterWidth, 28);
-    }
 
     // ---- Five-column plan: the only place that assigns section y and height ----
-    const int colTop =
-        filmHeader ? klangtheme::film::layout::panelTop
-                   : designtokens::headerHeight;
-    const int colBottom =
-        filmHeader ? klangtheme::film::layout::columnBottom
-                   : designtokens::columnBottom;
+    const int colTop = klangtheme::film::layout::panelTop;
+    const int colBottom = klangtheme::film::layout::columnBottom;
 
     // Film content starts below the 16..36 header rect: graph sections
     // at y=50 (14 px gap), other sections at y=44 (8 px gap).
@@ -10919,13 +9237,12 @@ void MacroSixEditor::resized()
         return 44;
     };
 
-    auto contentSlot = [this, filmContentTopFor, filmHeader](polyui::UiSectionBuilder* section, int flex = 0)
+    auto contentSlot = [this, filmContentTopFor](polyui::UiSectionBuilder* section, int flex = 0)
     {
         polyui::ColumnSection slot;
         slot.section = section;
         slot.kind = polyui::ColumnSection::Kind::Content;
-        slot.contentTop = filmHeader ? filmContentTopFor(section)
-                                     : designtokens::contentTop;
+        slot.contentTop = filmContentTopFor(section);
         slot.contentBottom = designtokens::contentBottom;
         slot.flex = flex;
         return slot;
@@ -10944,49 +9261,31 @@ void MacroSixEditor::resized()
         return slot;
     };
 
-    auto fixedSlot = [this, filmContentTopFor, filmHeader](polyui::UiSectionBuilder* section, int height)
+    auto fixedSlot = [this, filmContentTopFor](polyui::UiSectionBuilder* section, int height)
     {
         polyui::ColumnSection slot;
         slot.section = section;
         slot.kind = polyui::ColumnSection::Kind::Fixed;
-        slot.contentTop = filmHeader ? filmContentTopFor(section)
-                                     : designtokens::contentTop;
+        slot.contentTop = filmContentTopFor(section);
         slot.contentBottom = 0;
         slot.fixedHeight = height;
         return slot;
     };
 
-    auto titleSwitchBounds = [](juce::Rectangle<int> frame)
-    {
-        if (editorUsesNewTheme() && klangtheme::filmBase)
-            return juce::Rectangle<int>(
-                frame.getX() + 16,
-                frame.getY() + 16,
-                frame.getWidth() - 32, 20);
-
-        return juce::Rectangle<int>(
-            frame.getX() + designtokens::titleInsetX,
-            frame.getY() + designtokens::titleSwitchInsetY,
-            frame.getWidth() - 2 * designtokens::titleInsetX, 14);
-    };
-
     // Film title dropdowns: bounds start 16 px left of the content edge so
     // the hover triangle fits into the section padding (prototype: prev
     // button cell at panel x = 0, text at x = 16).
-    auto filmDropdownBounds = [this, &titleSwitchBounds](juce::Rectangle<int> frame)
+    auto filmDropdownBounds = [](juce::Rectangle<int> frame)
     {
-        if (editorUsesFilmTheme())
-            return juce::Rectangle<int>(
-                frame.getX(),
-                frame.getY() + 16,
-                frame.getWidth() - 32 + 16, 20);
-
-        return titleSwitchBounds(frame);
+        return juce::Rectangle<int>(
+            frame.getX(),
+            frame.getY() + 16,
+            frame.getWidth() - 32 + 16, 20);
     };
 
     polyui::ColumnPlan column1 { columnX(0), colTop, colBottom, colGap, {
         // fixed target height per design-system §5.3 (Macro-Body exception, §5.4).
-        fixedSlot(macroOscSection.get(), filmHeader ? 448 : 436),
+        fixedSlot(macroOscSection.get(), 448),
         canvasSlot(scopeSection.get(), 100, 1, 0) } };
     column1.width = colWidth;
     polyui::layoutColumn(column1);
@@ -10995,33 +9294,28 @@ void MacroSixEditor::resized()
     // row sections share the rest, so FILTER MODS matches LFO / MOD
     // MATRIX and FILTER matches the envelope sections at any height.
     polyui::ColumnPlan column2 { columnX(1), colTop, colBottom, colGap, {
-        filmHeader ? fixedSlot(filterSection.get(), 350)
-                   : contentSlot(filterSection.get()),
+        fixedSlot(filterSection.get(), 350),
         contentSlot(filterModsSection.get(), 1) } };
     column2.width = colWidth;
     polyui::layoutColumn(column2);
 
     polyui::ColumnPlan column3 { columnX(2), colTop, colBottom, colGap, {
-        filmHeader ? fixedSlot(filterEnvSection.get(), 350)
-                   : contentSlot(filterEnvSection.get(), 1),
-        filmHeader ? contentSlot(lfoSection.get(), 1)
-                   : contentSlot(lfoSection.get()) } };
+        fixedSlot(filterEnvSection.get(), 350),
+        contentSlot(lfoSection.get(), 1) } };
     column3.width = colWidth;
     polyui::layoutColumn(column3);
 
     polyui::ColumnPlan column4 { lfoColumnX, colTop, colBottom, colGap, {
-        filmHeader ? fixedSlot(ampEnvSection.get(), 350)
-                   : contentSlot(ampEnvSection.get(), 1),
+        fixedSlot(ampEnvSection.get(), 350),
         // effective contentTop is 32 - the custom mod-matrix layout offsets its
         // headers by +32 from the slot top (see layoutModMatrixSection).
-        canvasSlot(modMatrixSection.get(), 260, filmHeader ? 1 : 0) } };
+        canvasSlot(modMatrixSection.get(), 260, 1) } };
     column4.width = colWidth;
     polyui::layoutColumn(column4);
 
     polyui::ColumnPlan column5 { voicesColumnX, colTop, colBottom, colGap, {
         // Film: VOICES spans the same height as the OSC section (448).
-        filmHeader ? fixedSlot(voicesSection.get(), 448)
-                   : contentSlot(voicesSection.get()),
+        fixedSlot(voicesSection.get(), 448),
         contentSlot(ampSection.get(), 1) } };
     column5.width = colWidth;
     polyui::layoutColumn(column5);
@@ -11030,18 +9324,15 @@ void MacroSixEditor::resized()
     // The alternate envelope/LFO views share the primary slot.
     if (auxEnvSection != nullptr && filterEnvSection != nullptr)
         auxEnvSection->layout(filterEnvSection->getFrameBounds(),
-                              filmHeader ? filmContentTopFor(filterEnvSection.get())
-                                         : designtokens::contentTop);
+                              filmContentTopFor(filterEnvSection.get()));
 
     if (lfo2Section != nullptr && lfoSection != nullptr)
         lfo2Section->layout(lfoSection->getFrameBounds(),
-                            filmHeader ? filmContentTopFor(lfoSection.get())
-                                       : designtokens::contentTop);
+                            filmContentTopFor(lfoSection.get()));
 
     if (lfo3Section != nullptr && lfoSection != nullptr)
         lfo3Section->layout(lfoSection->getFrameBounds(),
-                            filmHeader ? filmContentTopFor(lfoSection.get())
-                                       : designtokens::contentTop);
+                            filmContentTopFor(lfoSection.get()));
 
     if (macroOscSection != nullptr)
     {
@@ -11049,21 +9340,18 @@ void MacroSixEditor::resized()
             filmDropdownBounds(macroOscSection->getFrameBounds());
 
         // Film OSC header sits at the prototype panel padding (16 px).
-        if (filmHeader)
-        {
-            macroBounds.setY(macroOscSection->getFrameBounds().getY() + 16);
+        macroBounds.setY(macroOscSection->getFrameBounds().getY() + 16);
 
-            // Shrink to text + arrow zones: the full-width bounds would
-            // swallow clicks meant for the model dropdown on the right
-            // (the switch sits above the combo in z-order).
-            float widest = 0.0f;
-            for (float titleW : macroOscTitleSwitch.titleInkWidths())
-                widest = juce::jmax(widest, titleW);
+        // Shrink to text + arrow zones: the full-width bounds would
+        // swallow clicks meant for the model dropdown on the right
+        // (the switch sits above the combo in z-order).
+        float widest = 0.0f;
+        for (float titleW : macroOscTitleSwitch.titleInkWidths())
+            widest = juce::jmax(widest, titleW);
 
-            macroBounds.setWidth(juce::roundToInt(
-                (float) klangtheme::film::listLayout::titleTextInset + widest
-                + 24.0f));
-        }
+        macroBounds.setWidth(juce::roundToInt(
+            (float) klangtheme::film::listLayout::titleTextInset + widest
+            + 24.0f));
 
         macroOscTitleSwitch.setBounds(macroBounds);
     }
@@ -11076,27 +9364,20 @@ void MacroSixEditor::resized()
     {
         const auto lfoRect = lfoSection->getFrameBounds();
 
-        if (filmHeader)
-        {
-            // Film LFO title dropdown: left title in the 20 px header. Shrink
-            // the click bounds to text + hover arrow zones so the wave title
-            // value on the right stays clickable.
-            auto titleBounds = filmDropdownBounds(lfoRect);
-            titleBounds.setY(lfoRect.getY() + 16);
-            float widest = 0.0f;
+        // Film LFO title dropdown: left title in the 20 px header. Shrink
+        // the click bounds to text + hover arrow zones so the wave title
+        // value on the right stays clickable.
+        auto titleBounds = filmDropdownBounds(lfoRect);
+        titleBounds.setY(lfoRect.getY() + 16);
+        float widest = 0.0f;
 
-            for (float titleW : lfoTitleSwitch.titleInkWidths())
-                widest = juce::jmax(widest, titleW);
+        for (float titleW : lfoTitleSwitch.titleInkWidths())
+            widest = juce::jmax(widest, titleW);
 
-            titleBounds.setWidth(juce::roundToInt(
-                (float) klangtheme::film::listLayout::titleTextInset + widest
-                + 24.0f));
-            lfoTitleSwitch.setBounds(titleBounds);
-        }
-        else
-        {
-            lfoTitleSwitch.setBounds(titleSwitchBounds(lfoRect));
-        }
+        titleBounds.setWidth(juce::roundToInt(
+            (float) klangtheme::film::listLayout::titleTextInset + widest
+            + 24.0f));
+        lfoTitleSwitch.setBounds(titleBounds);
     }
 
     if (ampEnvSection != nullptr)
@@ -11109,12 +9390,8 @@ void MacroSixEditor::resized()
         // Film: leave more air between the SEQUENCER title band and the top
         // of the step faders, make the faders longer and spread the step
         // lights + Sync/knob row into the free lower panel space.
-        const bool filmSeq = editorUsesFilmTheme();
-        const int faderTop = ampEnvRect.getY() + (filmSeq ? 40 : 26);
-        const int faderHeight =
-            filmSeq ? 190
-                    : (editorUsesNewTheme() ? designtokens::seqFaderHeightV05
-                                            : 146);
+        const int faderTop = ampEnvRect.getY() + 40;
+        const int faderHeight = 190;
         const int cellWidth = innerW / 5;
 
         for (int i = 0; i < 5; ++i)
@@ -11127,14 +9404,13 @@ void MacroSixEditor::resized()
         if (seqLight != nullptr)
             seqLight->setBounds(innerX, lightY, innerW, 12);
 
-        const int seqSyncH = editorUsesFilmTheme() ? 26 : 28;
-        const int seqKnobY = lightY + (filmSeq ? 30 : 28);
+        const int seqSyncH = 26;
+        const int seqKnobY = lightY + 30;
         // The rotary knob circle is centred 25 px below its component top
         // (13 px = half the 26 px Sync button height).
         seqSyncButton.setBounds(
             innerX + 5,
-            filmSeq ? seqKnobY + 12
-                    : lightY + 46 + (28 - seqSyncH) / 2,
+            seqKnobY + 12,
             44, seqSyncH);
 
         if (seqRangeKnob != nullptr)

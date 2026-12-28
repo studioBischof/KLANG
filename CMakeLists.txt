@@ -3,12 +3,11 @@ cmake_minimum_required(VERSION 3.22)
 project(KLANG VERSION 1.7.0 LANGUAGES C CXX)
 
 # KLANG is Film-only: the Film theme is the product identity, legacy themes
-# (Dark/Mid-Dark/Cream/Video) are not selectable and their GUI customization
+# (Dark/Mid-Dark/Cream) are not selectable and their GUI customization
 # controls are not compiled in. These cache values are forced ON/OFF so an
 # old build directory cannot keep a legacy configuration alive.
 set(KLANG_FILM_THEME ON CACHE BOOL "KLANG is Film-only (Film theme)" FORCE)
 set(KLANG_NEW_THEME ON CACHE BOOL "Use the klangtheme LookAndFeel" FORCE)
-set(KLANG_VIDEO_THEME OFF CACHE BOOL "Experimental video theme (retired)" FORCE)
 set(KLANG_THEME_CUSTOMIZATION OFF CACHE BOOL "Legacy theme style controls (retired)" FORCE)
 
 # Optional custom UI font (JetBrains Mono). Off by default; when OFF the UI is
@@ -288,24 +287,6 @@ if (KLANG_PRESET_FILES)
     add_dependencies(KlangPresets KlangPresetZip)
 endif()
 
-file(GLOB KLANG_THEME_FILES CONFIGURE_DEPENDS
-     "${CMAKE_CURRENT_SOURCE_DIR}/themes/*.xml")
-if (KLANG_THEME_FILES)
-    set(KLANG_THEME_ZIP "${CMAKE_CURRENT_BINARY_DIR}/KlangThemes.zip")
-    add_custom_command(
-        OUTPUT ${KLANG_THEME_ZIP}
-        COMMAND ${CMAKE_COMMAND} -E tar cf ${KLANG_THEME_ZIP} --format=zip .
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/themes"
-        DEPENDS ${KLANG_THEME_FILES}
-        VERBATIM)
-    add_custom_target(KlangThemeZip DEPENDS ${KLANG_THEME_ZIP})
-    juce_add_binary_data(KlangThemes
-        NAMESPACE KlangThemes
-        HEADER_NAME KlangThemesData.h
-        SOURCES ${KLANG_THEME_ZIP})
-    add_dependencies(KlangThemes KlangThemeZip)
-endif()
-
 # Factory early-reflection impulse responses. The WAVs in resources/irs/ are
 # trimmed to the 565 ms IR window, tail-faded to zero and normalised to unit
 # energy per channel, then embedded in the plugin binary.
@@ -345,23 +326,6 @@ juce_add_binary_data(KlangFilmFonts
     NAMESPACE KlangFilmFonts
     HEADER_NAME KlangFilmFontsData.h
     SOURCES ${KLANG_FILM_FONT_FILES})
-
-# Ping-pong frame blob for the experimental "Video" GUI theme. The theme is
-# disabled by default; regenerate the blob with tools/pack-theme-video.ps1 and
-# configure with -DKLANG_VIDEO_THEME=ON to build it in.
-if (KLANG_VIDEO_THEME)
-    if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/theme/forest_960.bin")
-        message(FATAL_ERROR
-            "KLANG_VIDEO_THEME=ON requires resources/theme/forest_960.bin. "
-            "Run tools/pack-theme-video.ps1 first (see docs/video-theme.md).")
-    endif()
-
-    juce_add_binary_data(PlaitsThemeFrames
-        NAMESPACE PlaitsTheme
-        HEADER_NAME PlaitsThemeData.h
-        SOURCES resources/theme/forest_960.bin
-    )
-endif()
 
 juce_add_plugin(KLANG
     COMPANY_NAME "studioBischof"
@@ -411,7 +375,6 @@ target_compile_definitions(KLANG PRIVATE
 target_link_libraries(KLANG PRIVATE
     ${KLANG_UI_TARGET}
     KlangPresets
-    KlangThemes
     KlangIRs
     KlangTutorials
     plaits_dsp
@@ -427,10 +390,6 @@ target_link_libraries(KLANG PRIVATE
 
 if (KLANG_FILM_THEME)
     target_link_libraries(KLANG PRIVATE KlangFilmFonts)
-endif()
-
-if (KLANG_VIDEO_THEME)
-    target_link_libraries(KLANG PRIVATE PlaitsThemeFrames)
 endif()
 
 if (KLANG_CLAP_PROTOTYPE)
@@ -522,7 +481,6 @@ target_compile_definitions(KLANGRender PRIVATE
 target_link_libraries(KLANGRender PRIVATE
     ${KLANG_UI_TARGET}
     KlangPresets
-    KlangThemes
     KlangIRs
     KlangTutorials
     plaits_dsp
@@ -537,10 +495,6 @@ target_link_libraries(KLANGRender PRIVATE
 
 if (KLANG_FILM_THEME)
     target_link_libraries(KLANGRender PRIVATE KlangFilmFonts)
-endif()
-
-if (KLANG_VIDEO_THEME)
-    target_link_libraries(KLANGRender PRIVATE PlaitsThemeFrames)
 endif()
 
 # In a CLAP-prototype build the harness compiles the same processor code

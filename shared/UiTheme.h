@@ -13,12 +13,6 @@
  #define KLANG_NEW_THEME 0
 #endif
 
-// Experimental video background theme. Off by default; see
-// docs/video-theme.md for how to regenerate the frames and enable it.
-#ifndef KLANG_VIDEO_THEME
- #define KLANG_VIDEO_THEME 0
-#endif
-
 namespace polytheme
 {
 
@@ -446,10 +440,6 @@ inline bool highlightFollowTextStyle = true;
 inline juce::Colour backdropColor { 0xff1b1d22 };
 inline int activeTheme = 0;
 inline bool atariLook = false;
-// The optional experimental video theme uses the inverse palette but replaces
-// the page background with the looping clip. Editors query this flag to
-// show/hide the backdrop.
-inline bool videoBackground = false;
 // Optional global styling of fonts and lines. Brightness is a factor around
 // 1.0; a tint hue below zero keeps the palette's own colours. Saturation
 // 0..1 controls how strongly the tint colour is applied (0 = neutral/grey for
@@ -517,19 +507,16 @@ inline juce::Colour setBackdropValue(juce::Colour colour, float value)
                                  colour.getAlpha());
 }
 
-// Selectable themes. Display order is Dark, Mid-Dark, Cream (optional Video
-// last, compiled in only when KLANG_VIDEO_THEME is enabled).
+// Selectable themes. Display order is Dark, Mid-Dark, Cream (Film last when
+// compiled in).
 inline constexpr int themeDark = 0;
 inline constexpr int themePaper = 1;
 inline constexpr int themeMidDark = 2;
-inline constexpr int themeVideo = 3;
-// Film shares the next free slot (4 when the experimental Video theme is
-// compiled in, otherwise 3).
-inline constexpr int themeFilm = KLANG_FILM_THEME ? (KLANG_VIDEO_THEME ? 4 : 3) : -1;
+inline constexpr int themeFilm = KLANG_FILM_THEME ? 3 : -1;
 
 inline int themeCount()
 {
-    return 3 + (KLANG_VIDEO_THEME ? 1 : 0) + (KLANG_FILM_THEME ? 1 : 0);
+    return 3 + (KLANG_FILM_THEME ? 1 : 0);
 }
 
 inline int clampTheme(int index)
@@ -546,18 +533,10 @@ inline int nextThemeSlot(int current)
 
     if (KLANG_FILM_THEME)
     {
-#if KLANG_VIDEO_THEME
-        if (theme == themeDark) return themeMidDark;
-        if (theme == themeMidDark) return themePaper;
-        if (theme == themePaper) return themeVideo;
-        if (theme == themeVideo) return themeFilm;
-        if (theme == themeFilm) return themeDark;
-#else
         if (theme == themeFilm) return themeDark;
         if (theme == themeDark) return themeMidDark;
         if (theme == themeMidDark) return themePaper;
         if (theme == themePaper) return themeFilm;
-#endif
         return themeDark;
     }
 
@@ -565,23 +544,15 @@ inline int nextThemeSlot(int current)
     {
     case themeDark:  return themeMidDark;
     case themeMidDark: return themePaper;
-    case themePaper: return KLANG_VIDEO_THEME ? themeVideo : themeDark;
     default:         return themeDark;
     }
 }
 
-// Maps the optional legacy video theme to the look-and-feel branch it paints
-// with: dark/V05 0, inverse-style 1 (Video).
+// All compile-time themes paint with the dark/V05 styling index.
 inline int stylingThemeIndex(int index)
 {
-    if (KLANG_FILM_THEME && index == themeFilm)
-        return 0;
-
-    switch (index)
-    {
-    case themeVideo:    return 1;
-    default:            return 0;
-    }
+    (void) index;
+    return 0;
 }
 
 // (Mid-Dark uses the V05 styling index like Dark and Cream.)
@@ -619,13 +590,6 @@ inline Palette paletteFor(int index)
                  klangtheme::midDark::labelGray,
                  klangtheme::midDark::activeText,
                  klangtheme::midDark::hairline };
-    case themeVideo:
-        // Optional experimental Video: inverse palette with dark ground and
-        // light strokes.
-        return { juce::Colour(0xff2a2a2a), juce::Colour(0xff151515),
-                 juce::Colour(0xff3a3a3a), juce::Colour(0xfff7f7f7),
-                 juce::Colour(0xffa8a8a8), juce::Colour(0xfffdfdfd),
-                 juce::Colour(0xffbcbcbc) };
     default:
 #if KLANG_NEW_THEME
         // The V05 theme replaces the old Dark palette.
@@ -696,9 +660,8 @@ inline ThemeStyleDefaults themeStyleDefaults(int index)
         return { 100.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
                  0.0, 20.0, 15.0, true, false };
     default:
-        // Optional experimental video theme keeps the old inverse styling.
-        return { 100.0, 0.0, 69.0, -76.0, 35.0, -1.0,
-                 0.0, 12.0, 18.0, true, false };
+        return { 100.0, 46.0, -1.0, paletteBackdrop, 35.0, -1.0,
+                 0.0, 20.0, 15.0, true, false };
     }
 }
 
@@ -814,7 +777,6 @@ inline void applyPalette(int index)
     menuSurface = stylizeStrokeColour(p.control);
     activeTheme = styling;
     atariLook = activeTheme == 2;
-    videoBackground = selected == themeVideo;
 }
 
 // Floor colour for modal overlay panels: a touch darker than the page/section

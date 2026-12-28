@@ -28,10 +28,10 @@ Befehle und die offenen Punkte.
 
 ## To-Dos naechste Session
 
-### 1. Phase B/C: Legacy-Code abbauen & Shared Libraries physisch trennen
-- [ ] KLANG-only Altlasten entfernen: Video-Theme-Reste, Theme-XML-/
+### 1. Phase C: Shared Libraries physisch trennen (Phase B erledigt)
+- [x] KLANG-only Altlasten entfernt: Video-Theme-Reste, Theme-XML-/
   Paletten-Infrastruktur, alter CPU-CRT-Pfad, alte KLANG-eigene Theme-
-  Paint-Zweige.
+  Paint-/Layout-Zweige in `src/`.
 - [ ] Legacy-Theme-Library (V05/Dark/Mid-Dark/Cream) fuer SCHLAG sauber von
   der Film-Theme-Library (Film-Tokens, Widgets, Postprocess) trennen;
   gemeinsame Basiskomponenten teilen.

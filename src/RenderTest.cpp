@@ -546,8 +546,7 @@ int runKlangRender(int argc, char** argv)
         processor->apvts.state.setProperty("theme", theme, nullptr);
         auto editor = std::make_unique<MacroSixEditor>(*processor);
         editor->setThemeForSnapshot(theme);
-        editor->setSize(theme == polytheme::themeFilm ? 1388 : 1220,
-                        theme == polytheme::themeFilm ? 748 : 696);
+        editor->setSize(1388, 748);
         editor->setVisible(true);
 
         using ScopeT = polyui::ScopeComponentT<MacroSixAudioProcessor>;
@@ -709,7 +708,6 @@ int runKlangRender(int argc, char** argv)
 
         std::cout << "theme=" << theme
                   << " activeTheme=" << polytheme::activeTheme
-                  << " videoBackground=" << (int) polytheme::videoBackground
                   << " -> " << outFile.getFullPathName() << "\n";
         return 0;
     }

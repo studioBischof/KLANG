@@ -3378,18 +3378,6 @@ if (editorUsesNewTheme() && klangtheme::filmBase)
             g.setColour(klangtheme::film::whitePrimary());
             g.drawFittedText(getButtonText(), textRect,
                              juce::Justification::centredLeft, 1, 0.85f);
-
-            // Underline only "FX", not the colon (prototype detail).
-            const auto fxWidth =
-                juce::GlyphArrangement::getStringWidth(font, "FX");
-            const auto textWidth =
-                juce::GlyphArrangement::getStringWidth(font, getButtonText());
-            const float startX =
-                (float) r.getX() + 1.0f + (float) textInset;
-            g.fillRect(juce::Rectangle<float>(startX,
-                                              (float) r.getBottom() - 4.0f,
-                                              fxWidth, 1.4f));
-            juce::ignoreUnused(textWidth);
             return;
         }
 
@@ -4236,7 +4224,6 @@ struct GuiSettingsTexts
     juce::String film        { "Film" };
     juce::String paper       { "Cream" };
     juce::String midDark     { "Mid-Dark" };
-    juce::String video       { "Video" };
     juce::String dark        { "Dark" };
     juce::String monitor     { "CRT MONITOR (GPU)" };
     juce::String monitorOn   { "On" };
@@ -4278,7 +4265,7 @@ struct GuiSettingsTexts
         "GPU mode is not active: grain only, no glow. The Film design is not reproduced 100 %." };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 27;
+inline constexpr int guiSettingsSchemaVersion = 28;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -4291,7 +4278,6 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("film", t.film);
     root->setProperty("paper", t.paper);
     root->setProperty("midDark", t.midDark);
-    root->setProperty("video", t.video);
     root->setProperty("dark", t.dark);
     root->setProperty("monitor", t.monitor);
     root->setProperty("monitorOn", t.monitorOn);
@@ -4372,7 +4358,6 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("film", texts.film);
         take("paper", texts.paper);
         take("midDark", texts.midDark);
-        take("video", texts.video);
         take("dark", texts.dark);
         take("monitor", texts.monitor);
         take("monitorOn", texts.monitorOn);
@@ -5601,26 +5586,13 @@ if (editorUsesNewTheme()) {
         };
 
         // Display order: Film (when compiled in) first, then Dark, Mid-Dark,
-        // Cream. The experimental video theme stays last when compiled in.
+        // Cream.
 #if KLANG_FILM_THEME
         setup(filmButton, texts.film);
-#if KLANG_VIDEO_THEME
-        filmButton.setV05SegmentGroup(0, 5, false);
-        darkButton.setV05SegmentGroup(1, 5, false);
-        midDarkButton.setV05SegmentGroup(2, 5, false);
-        paperButton.setV05SegmentGroup(3, 5, false);
-        videoButton.setV05SegmentGroup(4, 5, false);
-#else
         filmButton.setV05SegmentGroup(0, 4, false);
         darkButton.setV05SegmentGroup(1, 4, false);
         midDarkButton.setV05SegmentGroup(2, 4, false);
         paperButton.setV05SegmentGroup(3, 4, false);
-#endif
-#elif KLANG_VIDEO_THEME
-        darkButton.setV05SegmentGroup(0, 4, false);
-        midDarkButton.setV05SegmentGroup(1, 4, false);
-        paperButton.setV05SegmentGroup(2, 4, false);
-        videoButton.setV05SegmentGroup(3, 4, false);
 #else
         darkButton.setV05SegmentGroup(0, 3, false);
         midDarkButton.setV05SegmentGroup(1, 3, false);
@@ -5629,9 +5601,6 @@ if (editorUsesNewTheme()) {
         setup(darkButton, texts.dark);
         setup(midDarkButton, texts.midDark);
         setup(paperButton, texts.paper);
-#if KLANG_VIDEO_THEME
-        setup(videoButton, texts.video);
-#endif
         setup(hideButton, texts.hidden);
         setup(dragButton, texts.dragging);
         hideButton.setV05SegmentGroup(0, 2, false);
@@ -5694,9 +5663,6 @@ if (editorUsesNewTheme()) {
         loadThemeButton.setTooltip("Load a theme XML file into the selected slot");
         saveThemeButton.setTooltip("Save the selected slot as a theme XML file");
         resetStyleButton.setTooltip("Reset the selected slot to its saved default");
-#if KLANG_VIDEO_THEME
-        videoButton.setTooltip("Inverse palette with the looping video backdrop");
-#endif
 #if KLANG_FILM_THEME
         filmButton.setTooltip("Film theme: 2D film grain, matte crimson panels, white ink");
         filmButton.onClick = [this]
@@ -5776,13 +5742,6 @@ if (editorUsesNewTheme()) {
             hideHighlightPicker();
             if (onThemeSelected) onThemeSelected(polytheme::themePaper);
         };
-#if KLANG_VIDEO_THEME
-        videoButton.onClick = [this]
-        {
-            hideHighlightPicker();
-            if (onThemeSelected) onThemeSelected(polytheme::themeVideo);
-        };
-#endif
         hideButton.onClick = [this] { if (onNumbersModeSelected) onNumbersModeSelected(0); };
         dragButton.onClick = [this] { if (onNumbersModeSelected) onNumbersModeSelected(1); };
         animOffButton.onClick = [this] { if (onAnimationModeSelected) onAnimationModeSelected(0); };
@@ -5866,9 +5825,6 @@ if (editorUsesNewTheme()) {
             component->setVisible(false);
 #if KLANG_FILM_THEME
         filmButton.setVisible(false);
-#endif
-#if KLANG_VIDEO_THEME
-        videoButton.setVisible(false);
 #endif
 #endif
     }
@@ -6068,10 +6024,6 @@ if (editorUsesNewTheme()) {
                                   juce::dontSendNotification);
         paperButton.setToggleState(themeIndex == polytheme::themePaper,
                                    juce::dontSendNotification);
-#if KLANG_VIDEO_THEME
-        videoButton.setToggleState(themeIndex == polytheme::themeVideo,
-                                    juce::dontSendNotification);
-#endif
         hideButton.setToggleState(numbersMode == 0, juce::dontSendNotification);
         dragButton.setToggleState(numbersMode == 1, juce::dontSendNotification);
         animOffButton.setToggleState(animationMode == 0,
@@ -6217,8 +6169,7 @@ if (editorUsesNewTheme()) {
         themeLabelW = juce::jmax(themeLabelW,
                                  textWidth(filmButton.getButtonText()));
 #endif
-        constexpr int themeCells =
-            3 + (KLANG_FILM_THEME ? 1 : 0) + (KLANG_VIDEO_THEME ? 1 : 0);
+        constexpr int themeCells = 3 + (KLANG_FILM_THEME ? 1 : 0);
         const int themeWidth = juce::jmin(
             juce::jmax(themeLabelW + 40, 104),
             juce::jmax(1, themeRow.getWidth() / themeCells));
@@ -6232,11 +6183,6 @@ if (editorUsesNewTheme()) {
         placeTheme(darkButton);
         placeTheme(midDarkButton);
         placeTheme(paperButton);
-#if KLANG_VIDEO_THEME
-        themeLabelW = juce::jmax(themeLabelW,
-                                 textWidth(videoButton.getButtonText()));
-        placeTheme(videoButton);
-#endif
 #endif
 
 #if KLANG_THEME_CUSTOMIZATION && ! KLANG_UI_THEME_FAMILY_FILM
@@ -6741,9 +6687,6 @@ private:
     GuiSettingsButton darkButton;
     GuiSettingsButton midDarkButton;
     GuiSettingsButton paperButton;
-#if KLANG_VIDEO_THEME
-    GuiSettingsButton videoButton;
-#endif
     GuiSettingsButton hideButton;
     GuiSettingsButton dragButton;
     GuiSettingsButton animOffButton;

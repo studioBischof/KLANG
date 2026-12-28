@@ -80,9 +80,10 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
       und Theme-XML-/Paletten-Aktionen entfernen.
 - [x] `KLANG-Film`-Test-Target in normale KLANG-Identität überführen;
       `KLANG_THEME_CUSTOMIZATION` streichen.
-- [ ] KLANG-only Altlasten entfernen (User-visible erledigt; Code-Abbau/Phase B offen): Video-Theme, Theme-XML-/Paletten-
-      Infrastruktur, alter CPU-CRT-Pfad, alte KLANG-eigene Paint-Zweige.
-      Legacy-Pfade für SCHLAG in der Legacy-Library erhalten.
+- [x] KLANG-only Altlasten entfernen (Phase B erledigt): Video-Theme,
+      Theme-XML-/Paletten-Infrastruktur, alter CPU-CRT-Pfad und alte
+      KLANG-eigene Paint-/Layout-Zweige in `src/` entfernt.
+      Legacy-Pfade für SCHLAG in `shared/` bleiben bis Phase C erhalten.
 - [x] Tests/Doku/Screenshots auf Film-only umstellen (`--check-theme`,
       `--check-preset-theme`, `--check-film-theme`, `--theme-snapshot`,
       `measure_spacing.py`, README, Manual, Website).

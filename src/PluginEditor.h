@@ -15,7 +15,6 @@
 #include "TutorialOverlay.h"
 #include "FilterResponseGraph.h"
 #include "EnvelopeGraph.h"
-#include "ui/MonitorEffect.h"
 #include "ui/FilmEffect.h"
 
 // The GPU CRT path needs the patched juce_opengl component-render hook. The
@@ -26,10 +25,6 @@
 
 #if KLANG_CRT_GPU
  #include "ui/MonitorEffectGL.h"
-#endif
-
-#if KLANG_VIDEO_THEME
-#include "VideoBackdrop.h"
 #endif
 
 using namespace polyui;
@@ -70,34 +65,17 @@ public:
         const auto r = getLocalBounds().toFloat();
         const auto centre = r.getCentre();
 
-        if (editorUsesNewTheme() && klangtheme::filmBase)
-        {
-            // Film: filled stage-direction triangle, off-white ink (prototype
-            // 3.8 x 4.8 scaled by 0.879 for the 1220 canvas).
-            const float halfHeight = 4.2f;
-            const float halfWidth = 3.3f;
-            juce::Path triangle;
-            triangle.startNewSubPath(centre.x - halfWidth, centre.y - halfHeight);
-            triangle.lineTo(centre.x + halfWidth, centre.y);
-            triangle.lineTo(centre.x - halfWidth, centre.y + halfHeight);
-            triangle.closeSubPath();
-            g.setColour(klangtheme::film::whitePrimary().withAlpha(0.85f));
-            g.fillPath(triangle);
-            return;
-        }
-
-        const float halfHeight = juce::jmin(5.0f, r.getHeight() * 0.32f);
-        const float halfWidth = juce::jmin(3.0f, r.getWidth() * 0.32f);
-
-        juce::Path chevron;
-        chevron.startNewSubPath(centre.x - halfWidth, centre.y - halfHeight);
-        chevron.lineTo(centre.x + halfWidth, centre.y);
-        chevron.lineTo(centre.x - halfWidth, centre.y + halfHeight);
-
-        g.setColour(polytheme::text);
-        g.strokePath(chevron, juce::PathStrokeType(
-                                   1.6f, juce::PathStrokeType::curved,
-                                   juce::PathStrokeType::rounded));
+        // Film: filled stage-direction triangle, off-white ink (prototype
+        // 3.8 x 4.8 scaled by 0.879 for the 1220 canvas).
+        const float halfHeight = 4.2f;
+        const float halfWidth = 3.3f;
+        juce::Path triangle;
+        triangle.startNewSubPath(centre.x - halfWidth, centre.y - halfHeight);
+        triangle.lineTo(centre.x + halfWidth, centre.y);
+        triangle.lineTo(centre.x - halfWidth, centre.y + halfHeight);
+        triangle.closeSubPath();
+        g.setColour(klangtheme::film::whitePrimary().withAlpha(0.85f));
+        g.fillPath(triangle);
     }
 };
 
@@ -111,15 +89,7 @@ public:
     void paint(juce::Graphics& g) override
     {
         g.setColour(polytheme::roles::backdropWash());
-if (editorUsesNewTheme()) {
-        if (klangtheme::filmBase)
-            g.fillRect(getLocalBounds());
-        else
-            g.fillRoundedRectangle(getLocalBounds().toFloat(),
-                                   klangtheme::geometry::radiusControl);
-} else {
         g.fillRect(getLocalBounds());
-}
     }
 };
 
@@ -731,16 +701,6 @@ private:
     juce::File guiStateFile() const;
     void loadGuiState();
     void saveGuiState();
-    void loadThemePaletteOverrides();
-    juce::File themeDirectory() const;
-    juce::File themeDefaultFile(int themeIndex) const;
-    std::unique_ptr<juce::XmlElement> createThemeXml(int themeIndex);
-    void applyThemeXml(int themeIndex, const juce::XmlElement& xml);
-    void resetThemeStyle();
-    void showLoadThemeDialog();
-    void showSaveThemeDialog();
-    void loadThemeFromFile(int themeIndex, const juce::File& file);
-    void saveThemeToFile(int themeIndex, const juce::File& file);
     void refreshPresetList();
     bool selectPresetByName(const juce::String& fileName);
     juce::String presetKey(const juce::File& file) const;
@@ -794,7 +754,6 @@ private:
     MacroSixAudioProcessor& processor;
 
     // Must outlive `content`: content holds a pointer to it while enabled.
-    polyui::MonitorEffect monitorEffect;
     polyui::FilmEffect filmEffect;
     // Lightweight CPU fallback grain: a cached ARGB tile composited in
     // paintOverChildren instead of a full-frame ImageEffectFilter pass.
@@ -948,10 +907,6 @@ private:
 #endif
 
     MacroSixContent content;
-#if KLANG_VIDEO_THEME
-    // Sits behind the content and is only visible in the video theme.
-    std::unique_ptr<VideoBackdrop> videoBackdrop;
-#endif
     FullscreenButton fullscreenButton;
     LogoLabel titleLabel;
     LogoLabel subtitleLabel;
@@ -959,14 +914,10 @@ private:
     bool filmThemeApplied = false;
     int numbersMode = 1;
     int animationMode = 2; // 0 Off, 1 On, 2 Icon (hover toggle)
-    bool monitorOn = true;
     bool monitorGpu = true; // internal: false after GL fallback
     bool filmCpuFallbackForced = false; // gui-state.json filmCpuFallback
     bool filmSnapshotMode = false; // snapshots keep the full CPU film reference
     double gpuStartedAt = 0.0;
-    float monitorCurve = 0.0f;
-    float monitorScan = 25.0f;
-    float monitorGlow = 0.0f;
     bool guiStateDirty = false;
     juce::uint32 lastHostStateGeneration = 0;
     juce::String lastPresetProperty;
@@ -1183,7 +1134,6 @@ private:
     MacroSixChoice* filterTypeChoice = nullptr;
     MacroSixKnob* masterVolume = nullptr;
     std::unique_ptr<GuiSettingsOverlay> settingsOverlay;
-    std::unique_ptr<juce::FileChooser> themeFileChooser;
     std::unique_ptr<MasterFxOverlay> masterFxOverlay;
     std::unique_ptr<TutorialOverlay> tutorialOverlay;
     std::unique_ptr<TutorialImageViewer> tutorialImageViewer;
@@ -1281,7 +1231,6 @@ private:
     juce::File voicesSectionFile() const;
     juce::File uiSectionFile(const juce::String& fileName) const;
     void installFactoryPresets();
-    void installFactoryThemes();
     void installFactoryTutorials();
 
     int lastModel = -1;

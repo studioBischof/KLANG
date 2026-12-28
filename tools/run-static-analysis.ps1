@@ -104,7 +104,7 @@ function Invoke-Tidy {
                     # Generate the binary-data headers (KlangIRsData.h,
                     # KlangTutorialsData.h, ...) which clang-tidy needs for
                     # preprocessing; the KLANGRender sources are not compiled.
-                    & $cmake --build $tidyDir --target KlangPresets KlangThemes KlangIRs KlangTutorials --parallel 8 *> $null
+                    & $cmake --build $tidyDir --target KlangPresets KlangIRs KlangTutorials --parallel 8 *> $null
                     $cfg = $LASTEXITCODE
                 }
             } finally {

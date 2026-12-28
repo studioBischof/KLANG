@@ -141,7 +141,6 @@ inline void applyEditorPalette(int themeIndex)
         polytheme::backdropTintHue = -1.0f;
         polytheme::activeTheme = 0; // keep dark-mode branches in roles::*
         polytheme::atariLook = false;
-        polytheme::videoBackground = false;
         syncActivePaletteFromSlots();
         klangLookAndFeel().refreshColourScheme();
         return;
@@ -202,7 +201,6 @@ inline void applyEditorPalette(int themeIndex)
         // Dark basis so the roles::* branches stay in dark mode.
         polytheme::activeTheme = 0;
         polytheme::atariLook = false;
-        polytheme::videoBackground = false;
         klangtheme::syncActivePaletteFromSlots();
         klangtheme::klangLookAndFeel().refreshColourScheme();
         return;

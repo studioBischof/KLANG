@@ -80,13 +80,7 @@ Optionen für einen ARM64-Port:
   testen (inkl. HiDPI und Bildschirm-Snapshot). Bei Problemen als Rückfall
   mit `-DKLANG_CRT_GPU=OFF` bauen (CPU-Pfad ist vorhanden).
 
-### 4. Video-Theme (optional, Default OFF)
-
-`KLANG_VIDEO_THEME=ON` erwartet `resources/theme/forest_960.bin` aus
-`tools/pack-theme-video.ps1` (PowerShell). Für Ports einfach aus lassen;
-das Blob müsste sonst einmalig auf Windows erzeugt und mitgeliefert werden.
-
-### 5. Formate, Bundles, Signierung
+### 4. Formate, Bundles, Signierung
 
 - `FORMATS VST3 Standalone` — für Logic/GarageBand zusätzlich `AU` in
   `juce_add_plugin` aufnehmen. Universal Binary über

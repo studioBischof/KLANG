@@ -26,12 +26,8 @@ public:
     void paint(juce::Graphics& g) override
     {
         g.setColour(polytheme::roles::backdropWash());
-if (editorUsesNewTheme()) {
         g.fillRoundedRectangle(getLocalBounds().toFloat(),
                                klangtheme::geometry::radiusControl);
-} else {
-        g.fillRect(getLocalBounds());
-}
     }
 };
 
@@ -51,74 +47,17 @@ public:
         const auto r = getLocalBounds();
         const bool on = getToggleState();
 
-        if (klangtheme::filmBase)
-        {
-            // Same framed-button paint as every other Film chip (shared
-            // helper in KlangLookAndFeel): identical frame, fill and hover.
-            klangtheme::paintFilmFramedControlBackground(
-                g, r.toFloat(), on, highlighted, down, isEnabled());
-            g.setFont(klangfont::filmLabelMediumFont(
-                klangtheme::film::typography::labelScale,
-                klangtheme::film::typography::trackingValue));
-            g.setColour(on ? klangtheme::segmented::activeText
-                           : klangtheme::segmented::inactiveText);
-            g.drawFittedText(getButtonText(), r.reduced(2, 0),
-                             juce::Justification::centred, 1, 0.7f);
-            return;
-        }
-
-        const auto font = juce::Font(klangfont::options(
-            juce::jmin(designtokens::typography::buttonMax,
-                       (float)getHeight() * designtokens::typography::heightRatio)));
-
-if (editorUsesNewTheme()) {
-        const auto rf = r.toFloat();
-        g.setColour(down ? klangtheme::buttonPressedFill()
-                         : (on ? klangtheme::buttonActiveFill()
-                               : klangtheme::buttonFill()));
-        g.fillRoundedRectangle(rf, klangtheme::geometry::radiusControl);
-        g.setColour(on ? klangtheme::segmented::activeBorder
-                       : klangtheme::segmented::inactiveBorder);
-        g.drawRoundedRectangle(rf.reduced(0.5f), klangtheme::geometry::radiusControl,
-                               klangtheme::geometry::strokeHairline);
-
-        if (on && !down)
-        {
-            g.setColour(klangtheme::color::border::bevelTop);
-            g.drawHorizontalLine((int) std::round(rf.getY()) + 1,
-                                 rf.getX() + 1.0f, rf.getRight() - 1.0f);
-        }
-
-        g.setFont(font);
+        // Same framed-button paint as every other Film chip (shared
+        // helper in KlangLookAndFeel): identical frame, fill and hover.
+        klangtheme::paintFilmFramedControlBackground(
+            g, r.toFloat(), on, highlighted, down, isEnabled());
+        g.setFont(klangfont::filmLabelMediumFont(
+            klangtheme::film::typography::labelScale,
+            klangtheme::film::typography::trackingValue));
         g.setColour(on ? klangtheme::segmented::activeText
                        : klangtheme::segmented::inactiveText);
         g.drawFittedText(getButtonText(), r.reduced(2, 0),
                          juce::Justification::centred, 1, 0.7f);
-} else {
-        if (down)
-        {
-            g.setColour(polytheme::roles::pressedWash());
-            g.fillRect(r);
-        }
-
-        g.setColour(polytheme::outline);
-        g.drawRect(r, 1);
-
-        g.setFont(font);
-        g.setColour(on ? polytheme::text : polytheme::dimText);
-        g.drawFittedText(getButtonText(), r.reduced(2, 0),
-                         juce::Justification::centred, 1, 0.7f);
-
-        if (on)
-        {
-            const float width =
-                juce::GlyphArrangement::getStringWidth(font, getButtonText());
-            g.setColour(polytheme::accent);
-            g.fillRect(juce::Rectangle<float>(
-                (float)r.getCentreX() - width * 0.5f,
-                (float)r.getBottom() - 5.0f, width, 2.0f));
-        }
-}
     }
 };
 
@@ -154,12 +93,6 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        if (! klangtheme::filmBase)
-        {
-            PresetComboBox::paint(g);
-            return;
-        }
-
         const auto bounds = getLocalBounds().toFloat();
         const auto ink = klangtheme::film::whitePrimary();
         const bool filmHovered =
@@ -205,7 +138,6 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-if (editorUsesNewTheme()) {
         const auto c = getLocalBounds().toFloat().getCentre();
         constexpr float halfHeight = 5.0f;
         constexpr float halfWidth = 3.0f;
@@ -219,9 +151,6 @@ if (editorUsesNewTheme()) {
         g.strokePath(chevron,
                      juce::PathStrokeType(1.6f, juce::PathStrokeType::curved,
                                           juce::PathStrokeType::rounded));
-} else {
-        juce::ignoreUnused(g);
-}
     }
 };
 
@@ -604,19 +533,16 @@ public:
 
     void refreshHistoryButtons(bool force = false)
     {
-        if (klangtheme::filmBase)
-        {
-            // Title-bar caption font (14 px Medium, 0.03 tracking). Kept in
-            // sync here because the shared film font pass treats the captions
-            // as regular labels and would otherwise reset the weight.
-            const auto captionFont = klangfont::filmLabelMediumFont(
-                klangtheme::film::typography::headerControlScale, 0.03f);
+        // Title-bar caption font (14 px Medium, 0.03 tracking). Kept in
+        // sync here because the shared film font pass treats the captions
+        // as regular labels and would otherwise reset the weight.
+        const auto captionFont = klangfont::filmLabelMediumFont(
+            klangtheme::film::typography::headerControlScale, 0.03f);
 
-            if (undoCaption.getFont() != captionFont)
-                undoCaption.setFont(captionFont);
-            if (redoCaption.getFont() != captionFont)
-                redoCaption.setFont(captionFont);
-        }
+        if (undoCaption.getFont() != captionFont)
+            undoCaption.setFont(captionFont);
+        if (redoCaption.getFont() != captionFont)
+            redoCaption.setFont(captionFont);
 
         const bool canUndo =
             canHistoryStep != nullptr && canHistoryStep(false);
@@ -682,8 +608,7 @@ public:
         if (! juce::isPositiveAndBelow(index, irBox.getNumItems()))
             return {};
 
-        const auto text = irBox.getItemText(index);
-        return klangtheme::filmBase ? text.toUpperCase() : text;
+        return irBox.getItemText(index).toUpperCase();
     }
 
     // Matches the settings overlay's "show values while dragging" switch.
@@ -875,252 +800,7 @@ public:
 
     void resized() override
     {
-        if (klangtheme::filmBase)
-        {
-            resizedFilm();
-            return;
-        }
-
-        frameEr.setVisible(true);
-        frameComp.setVisible(true);
-        frameTape.setVisible(true);
-        chainFrame.setVisible(true);
-        undoButton.setVisible(true);
-        redoButton.setVisible(true);
-        undoCaption.setVisible(true);
-        redoCaption.setVisible(true);
-        wowCaption.setVisible(true);
-        flutterCaption.setVisible(true);
-        irLabel.setVisible(true);
-        irPrevButton.setVisible(true);
-        irNextButton.setVisible(true);
-        erCompChevron.setVisible(true);
-        compTapeChevron.setVisible(true);
-        constexpr int virtWidth = designtokens::masterFx::panelW;
-        constexpr int virtHeight = designtokens::masterFx::panelH;
-        constexpr int pad = designtokens::masterFx::pad;
-
-        // Same scale factor as the main page (1220 x 696), so the overlay
-        // grows and shrinks exactly with the editor content.
-        const float scale = juce::jmin((float)getWidth() / 1220.0f,
-                                       (float)getHeight() / 696.0f);
-        const int ox = juce::roundToInt(
-            ((float)getWidth() - (float)virtWidth * scale) * 0.5f);
-        const int oy = juce::roundToInt(
-            ((float)getHeight() - (float)virtHeight * scale) * 0.5f);
-
-        panel.setBounds(ox, oy, virtWidth, virtHeight);
-        panel.setTransform(juce::AffineTransform::scale(scale));
-        visiblePanelBounds = { ox, oy,
-                               juce::roundToInt((float)virtWidth * scale),
-                               juce::roundToInt((float)virtHeight * scale) };
-
-        // Body-local column grid: 6 columns in 2 groups (ER and COMP).
-        auto colX = [](int index)
-        {
-            return index * designtokens::masterFx::colW
-                   + (index >= 3 ? designtokens::masterFx::groupGap : 0);
-        };
-
-        auto cell = [colX, pad](int column, int rowY)
-        {
-            return juce::Rectangle<int>(pad + colX(column), pad + rowY,
-                                        designtokens::masterFx::colW,
-                                        designtokens::masterFx::cellH);
-        };
-
-        auto placeKnob = [&cell](MacroSixKnob* knob, int column, int rowY)
-        {
-            if (knob != nullptr)
-                knob->setBounds(cell(column, rowY));
-        };
-
-        // Title.
-        title.setBounds(pad, pad, 420, 24);
-
-        // Row A: Undo/Redo, signal flow, master volume and meter. The row is
-        // packed left with visible-edge gaps (R3 start); the remaining panel
-        // width stays free instead of spreading the controls over the panel.
-        constexpr int historyButtonW = 28;
-        constexpr int historyButtonH = 28;
-        constexpr int historyButtonGap = 2;
-        constexpr int historyCaptionH = 12;
-        const int historyBlockW =
-            historyButtonW * 2 + historyButtonGap;
-        const int topRowY = pad + 36;
-        const int topRowControlY = pad + 42; // centred on the knobs
-
-        undoButton.setBounds(pad, topRowControlY, historyButtonW,
-                             historyButtonH);
-        redoButton.setBounds(pad + historyButtonW + historyButtonGap,
-                             topRowControlY, historyButtonW, historyButtonH);
-        undoCaption.setBounds(undoButton.getX(),
-                              topRowControlY + historyButtonH + 2,
-                              historyButtonW, historyCaptionH);
-        redoCaption.setBounds(redoButton.getX(),
-                              topRowControlY + historyButtonH + 2,
-                              historyButtonW, historyCaptionH);
-
-        auto knobVisibleWidth = [](MacroSixKnob* knob, int cellWidth)
-        {
-            const int captionW =
-                knob != nullptr ? knob->getCaptionPreferredWidth() : 0;
-            return juce::jmin(cellWidth, juce::jmax(44, captionW));
-        };
-
-        constexpr int knobCellW = designtokens::masterFx::colW;
-        constexpr int topRowGap = designtokens::masterFx::topRowGap;
-        int x = pad + historyBlockW + topRowGap;
-
-        const int ampVisibleW = knobVisibleWidth(ampVolume, knobCellW);
-        const int ampX = x - (knobCellW - ampVisibleW) / 2;
-
-        // Both header knobs get 8 px extra height centred on the same row so
-        // the Amp Volume saturation ring fits while both bodies stay equal.
-        const int topKnobY = topRowY - 4;
-        const int topKnobH = designtokens::masterFx::cellH + 8;
-
-        if (ampVolume != nullptr)
-            ampVolume->setBounds(ampX, topKnobY, knobCellW, topKnobH);
-
-        const int ampVisibleRight = ampX + (knobCellW + ampVisibleW) / 2;
-
-        constexpr int chainSwitchW = 6;
-        constexpr int chainErW = 40;
-        constexpr int chainCompW = 70;
-        constexpr int chainTapeW = 62;
-        constexpr int chainChevronW = 13;
-        constexpr int chainGap = designtokens::masterFx::chainGap;
-        constexpr int chainPadX = designtokens::masterFx::chainPadX;
-        constexpr int chainW = chainPadX + chainSwitchW + chainGap + chainErW
-                               + chainGap + chainChevronW + chainGap
-                               + chainCompW + chainGap + chainChevronW
-                               + chainGap + chainTapeW + chainPadX;
-        const int chainX = ampVisibleRight + topRowGap;
-
-        chainFrame.setBounds(chainX, pad + 40, chainW, 32);
-        chainDim.setBounds(chainX, pad + 40, chainW, 32);
-        chainDim.toFront(false);
-
-        int chainItemX = chainX + chainPadX;
-        chainMasterSwitch.setBounds(chainItemX, pad + 44, chainSwitchW, 24);
-        chainItemX += chainSwitchW + chainGap;
-        irToggle.setBounds(chainItemX, pad + 44, chainErW, 24);
-        chainItemX += chainErW + chainGap;
-        erCompChevron.setBounds(chainItemX, pad + 40, chainChevronW, 32);
-        chainItemX += chainChevronW + chainGap;
-        compToggle.setBounds(chainItemX, pad + 44, chainCompW, 24);
-        chainItemX += chainCompW + chainGap;
-        compTapeChevron.setBounds(chainItemX, pad + 40, chainChevronW, 32);
-        chainItemX += chainChevronW + chainGap;
-        tapeToggle.setBounds(chainItemX, pad + 44, chainTapeW, 24);
-
-        const int masterVisibleW =
-            knobVisibleWidth(masterVolume, knobCellW);
-        const int masterX = chainX + chainW + topRowGap
-                            - (knobCellW - masterVisibleW) / 2;
-
-        if (masterVolume != nullptr)
-            masterVolume->setBounds(masterX, topKnobY, knobCellW, topKnobH);
-
-        const int masterVisibleRight =
-            masterX + (knobCellW + masterVisibleW) / 2;
-        const int meterX =
-            masterVisibleRight + designtokens::masterFx::meterGap;
-        constexpr int meterW = 14;
-        constexpr int meterH = 28;
-        meter.setBounds(meterX, pad + 42, meterW, meterH);
-        topRowRight = meterX + meterW;
-
-        // Row B: ER and stereo compressor, inside the two upper frames.
-        constexpr int contentW = 572;
-        frameEr.setBounds(pad, pad + 114, 276, 174);
-        frameComp.setBounds(pad + 296, pad + 114, 276, 174);
-        frameTape.setBounds(pad, pad + 312, contentW, 188);
-
-        placeKnob(irPreDelay, 0, 160);
-        placeKnob(irLowCut, 1, 160);
-        placeKnob(irMix, 2, 160);
-        placeKnob(compThrMid, 3, 160);
-        placeKnob(compRatioMid, 4, 160);
-        placeKnob(compMakeupMid, 5, 160);
-
-        // Row C: IR dropdown with < > step buttons + attack/release. The
-        // row starts where the PRE DELAY caption text above begins: the
-        // knob caption is centred in its column cell, so its text left
-        // edge sits at the cell centre minus half the rendered caption
-        // width. Label, dropdown and step buttons follow from there,
-        // with a full 28 px for each step button.
-        const juce::Font captionFont {
-            klangfont::options(designtokens::typography::heading, juce::Font::bold) };
-        const float preDelayCaptionW =
-            juce::GlyphArrangement::getStringWidth(captionFont, "PRE DELAY");
-        const int irRowLeft = pad + juce::roundToInt(
-            ((float)designtokens::masterFx::colW - preDelayCaptionW) * 0.5f);
-        irLabel.setBounds(irRowLeft, pad + 235, 24, 14);
-        irBox.setBounds(irRowLeft + 20, pad + 229, 141, 26);
-        irPrevButton.setBounds(irRowLeft + 166, pad + 229, 28, 26);
-        irNextButton.setBounds(irRowLeft + 196, pad + 229, 28, 26);
-        placeKnob(compAttackMid, 3, 222);
-        placeKnob(compReleaseMid, 4, 222);
-
-        // The freed Mid-Solo cell now holds the Auto Gain toggle.
-        compAutoGainButton.setBounds(cell(5, 222).reduced(8, 13));
-
-        // Row D: tape. No group separation inside the tape section: Drive sits
-        // directly on the 92 px grid after Saturation (276 instead of col3's
-        // 296), and the IPS box plus Output follow 20 px to the left.
-        // Tape row: Input feeds the model; Saturation is the hysteresis master
-        // (0 = bypassed), followed by Drive and Bias, which only matter while
-        // Saturation is active.
-        placeKnob(tapeInGain, 0, 336);
-        placeKnob(tapeSaturation, 1, 336);
-        placeKnob(tapeDrive, 2, 336);
-        if (tapeBias != nullptr)
-            tapeBias->setBounds(pad + 276, pad + 336, 92, 54);
-        if (tapeOutGain != nullptr)
-            tapeOutGain->setBounds(pad + 460, pad + 336, 92, 54);
-
-        // Tape Auto Gain sits under Saturation, between the two tape rows.
-        tapeAutoGainButton.setBounds(pad + 100, pad + 400, 76, 24);
-
-        // IPS speed: one box with three segments, separators drawn by the
-        // panel between the segments. The box follows the compact tape row.
-        ipsOffButton.setBounds(pad + 364, pad + 344, 33, 24);
-        ipsFifteenButton.setBounds(pad + 397, pad + 344, 34, 24);
-        ipsThirtyButton.setBounds(pad + 431, pad + 344, 33, 24);
-        ipsCaption.setBounds(pad + 368, pad + 376, 92, 14);
-
-        // Row E: wow / flutter. Same rule: Drift directly after Variance, and
-        // the whole flutter group follows 20 px to the left.
-        wowCaption.setBounds(pad + 10, pad + 406, 170, 20);
-        flutterCaption.setBounds(pad + 368, pad + 406, 184, 20);
-
-        placeKnob(wowDepth, 0, 434);
-        placeKnob(wowRate, 1, 434);
-        placeKnob(wowDivision, 1, 434);       // same cell as wowRate
-        placeKnob(wowVariance, 2, 434);
-        if (wowDrift != nullptr)
-            wowDrift->setBounds(pad + 276, pad + 434, 92, 54);
-        if (flutterDepth != nullptr)
-            flutterDepth->setBounds(pad + 368, pad + 434, 92, 54);
-        if (flutterRate != nullptr)
-            flutterRate->setBounds(pad + 460, pad + 434, 92, 54);
-        if (flutterDivision != nullptr)
-            flutterDivision->setBounds(pad + 460, pad + 434, 92, 54);
-
-        // Small Sync buttons sit right of the knob circle, vertically centred
-        // on it, with a 7 px gap to the knob recess (same feel as the IR
-        // dropdown's step buttons).
-        wowSyncToggle.setBounds(pad + 164, pad + 445, 28, 18);
-        flutterSyncToggle.setBounds(pad + 532, pad + 445, 28, 18);
-        wowSyncToggle.toFront(false);
-        flutterSyncToggle.toFront(false);
-
-        // Close sits in a footer row below the Tape frame, right-aligned with
-        // the sections. The panel height includes this footer.
-        closeButton.setBounds(pad + contentW - 100,
-                              pad + 312 + 188 + 12, 100, 28);
+        resizedFilm();
     }
 
     void visibilityChanged() override
@@ -1129,12 +809,8 @@ public:
         if (! isVisible())
         {
             hoverTips.hideTip();
-
-            if (klangtheme::filmBase)
-            {
-                undoCaption.setVisible(false);
-                redoCaption.setVisible(false);
-            }
+            undoCaption.setVisible(false);
+            redoCaption.setVisible(false);
         }
     }
 
@@ -1147,9 +823,6 @@ public:
     // Film: UNDO/REDO captions follow the title-bar hover rule.
     void mouseEnter(const juce::MouseEvent& e) override
     {
-        if (! klangtheme::filmBase)
-            return;
-
         if (e.eventComponent == static_cast<juce::Component*>(&undoButton))
         {
             undoButton.getProperties().set("filmHovered", true);
@@ -1166,9 +839,6 @@ public:
 
     void mouseExit(const juce::MouseEvent& e) override
     {
-        if (! klangtheme::filmBase)
-            return;
-
         if (e.eventComponent == static_cast<juce::Component*>(&undoButton))
         {
             undoButton.getProperties().set("filmHovered", false);
@@ -1188,122 +858,54 @@ private:
     // speed box with its two separators.
     void paintPanelDecoration(juce::Graphics& g)
     {
-        if (klangtheme::filmBase)
+        // Prototype geometry: crimson hero top row, flat grey section
+        // cards, tape separators, chain triangles.
+        const auto ink = klangtheme::film::whitePrimary();
+
+        g.setColour(klangtheme::film::colour::heroPanel);
+        g.fillRect(28, 48, 864, 88);
+
+        g.setColour(klangtheme::film::colour::sidePanel);
+        g.fillRect(28, 148, 426, 210);   // EARLY REFLECTIONS IR
+        g.fillRect(466, 148, 426, 210);   // COMP
+        // TAPE is back at the normal section width (aligned with the
+        // upper cards); Input and Output are integrated inside.
+        g.fillRect(28, 370, 864, 256);   // TAPE
+        g.setColour(ink.withAlpha(klangtheme::film::alpha::displayBorder));
+        g.fillRect(412.0f, 384.0f, 1.0f, 228.0f);
+        g.fillRect(644.0f, 384.0f, 1.0f, 228.0f);
+
+        g.setFont(klangfont::filmLabelFont(
+            klangtheme::film::typography::panelTitleScale, true,
+            klangtheme::film::typography::trackingTitle));
+        g.setColour(ink);
+        const auto heading = [&g](const char* text, int x, int y, int w)
         {
-            // Prototype geometry: crimson hero top row, flat grey section
-            // cards, tape separators, chain triangles.
-            const auto ink = klangtheme::film::whitePrimary();
-
-            g.setColour(klangtheme::film::colour::heroPanel);
-            g.fillRect(28, 48, 864, 88);
-
-            g.setColour(klangtheme::film::colour::sidePanel);
-            g.fillRect(28, 148, 426, 210);   // EARLY REFLECTIONS IR
-            g.fillRect(466, 148, 426, 210);   // COMP
-            // TAPE is back at the normal section width (aligned with the
-            // upper cards); Input and Output are integrated inside.
-            g.fillRect(28, 370, 864, 256);   // TAPE
-            g.setColour(ink.withAlpha(klangtheme::film::alpha::displayBorder));
-            g.fillRect(412.0f, 384.0f, 1.0f, 228.0f);
-            g.fillRect(644.0f, 384.0f, 1.0f, 228.0f);
-
-            g.setFont(klangfont::filmLabelFont(
-                klangtheme::film::typography::panelTitleScale, true,
-                klangtheme::film::typography::trackingTitle));
-            g.setColour(ink);
-            const auto heading = [&g](const char* text, int x, int y, int w)
-            {
-                g.drawText(text, x, y, w, 20,
-                           juce::Justification::centredLeft, false);
-            };
-            heading("EARLY REFLECTIONS IR", 44, 160, 390);
-            heading("COMP", 482, 160, 390);
-            heading("TAPE", 44, 382, 200);
-            heading("WOW", 428, 382, 160);
-            heading("FLUTTER", 660, 382, 180);
-
-            const auto tri = [&g, ink](float cx, float cy)
-            {
-                const float halfW = 3.8f;
-                const float halfH = 4.8f;
-                const float ox = halfW / 3.0f;
-                juce::Path p;
-                p.startNewSubPath(cx + ox + halfW, cy);
-                p.lineTo(cx + ox - halfW, cy - halfH);
-                p.lineTo(cx + ox - halfW, cy + halfH);
-                p.closeSubPath();
-                g.setColour(ink.withAlpha(klangtheme::film::alpha::stageArrow));
-                g.fillPath(p);
-            };
-            tri(399.0f, 84.0f);
-            tri(519.0f, 84.0f);
-
-            return;
-        }
-
-if (editorUsesNewTheme()) {
-        // V05: cards come from the filled MacroSixSectionFrame children, the
-        // chevrons are ChainChevron children and the Stereo/M-S / IPS boxes are
-        // drawn by the segmented buttons themselves.
-        juce::ignoreUnused(g);
-        return;
-} else {
-        constexpr int pad = designtokens::masterFx::pad;
-
-        // The complete signal-flow row sits on its own card, like the three
-        // section cards below it. 6 px above the knob circles, 6 px below the
-        // caption cells and 10 px right of the meter.
-        const int cardWidth =
-            (topRowRight > pad ? topRowRight + 10 : pad + 604) - pad;
-        g.setColour(background);
-        g.fillRect(pad, pad + 30, cardWidth, 66);
-        g.setColour(outline);
-        g.drawRect(pad, pad + 30, cardWidth, 66, 1);
-
-        // The section cards keep the normal page tone; the panel around them
-        // is slightly darker (PolyOverlayPanel::setDarkenedFloor), so the
-        // framed sections read as raised panels.
-        g.setColour(background);
-        g.fillRect(pad, pad + 114, 276, 174);
-        g.fillRect(pad + 296, pad + 114, 276, 174);
-        g.fillRect(pad, pad + 312, 572, 188);
-
-        // Chain direction chevrons between ER/COMP and COMP/TAPE, centred in
-        // the 32 px chain box at y=40. Same proportions as the title bar's
-        // painted chevrons (FxChainArrow).
-        auto drawChevron = [&g](float bodyX)
-        {
-            constexpr float halfHeight = 5.0f;
-            constexpr float halfWidth = 3.0f;
-            const float centreY = (float)(pad + 40 + 16);
-
-            juce::Path chevron;
-            chevron.startNewSubPath(bodyX - halfWidth, centreY - halfHeight);
-            chevron.lineTo(bodyX + halfWidth, centreY);
-            chevron.lineTo(bodyX - halfWidth, centreY + halfHeight);
-
-            g.setColour(text);
-            g.strokePath(chevron, juce::PathStrokeType(
-                                       1.6f, juce::PathStrokeType::curved,
-                                       juce::PathStrokeType::rounded));
+            g.drawText(text, x, y, w, 20,
+                       juce::Justification::centredLeft, false);
         };
+        heading("EARLY REFLECTIONS IR", 44, 160, 390);
+        heading("COMP", 482, 160, 390);
+        heading("TAPE", 44, 382, 200);
+        heading("WOW", 428, 382, 160);
+        heading("FLUTTER", 660, 382, 180);
 
-        drawChevron((float) erCompChevron.getBounds().getCentreX());
-        drawChevron((float) compTapeChevron.getBounds().getCentreX());
-
-        if (ipsAvailable)
+        const auto tri = [&g, ink](float cx, float cy)
         {
-            const juce::Rectangle<int> box(pad + 364, pad + 344, 100, 24);
-            g.setColour(background);
-            g.fillRect(box);
-            g.setColour(outline);
-            g.drawRect(box, 1);
-            g.drawVerticalLine(pad + 397, (float)(pad + 344),
-                               (float)(pad + 368));
-            g.drawVerticalLine(pad + 431, (float)(pad + 344),
-                               (float)(pad + 368));
-        }
-}
+            const float halfW = 3.8f;
+            const float halfH = 4.8f;
+            const float ox = halfW / 3.0f;
+            juce::Path p;
+            p.startNewSubPath(cx + ox + halfW, cy);
+            p.lineTo(cx + ox - halfW, cy - halfH);
+            p.lineTo(cx + ox - halfW, cy + halfH);
+            p.closeSubPath();
+            g.setColour(ink.withAlpha(klangtheme::film::alpha::stageArrow));
+            g.fillPath(p);
+        };
+        tri(399.0f, 84.0f);
+        tri(519.0f, 84.0f);
+
     }
 
     void timerCallback() override

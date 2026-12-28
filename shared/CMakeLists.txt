@@ -21,9 +21,6 @@
 if (NOT DEFINED KLANG_NEW_THEME)
     set(KLANG_NEW_THEME OFF)
 endif()
-if (NOT DEFINED KLANG_VIDEO_THEME)
-    set(KLANG_VIDEO_THEME OFF)
-endif()
 if (NOT DEFINED KLANG_FILM_THEME)
     set(KLANG_FILM_THEME OFF)
 endif()
@@ -64,7 +61,6 @@ target_link_libraries(klang_ui INTERFACE
 # Common compile definitions for the product-selected feature options. These
 # are passed by the family targets below, never by the neutral core.
 set(KLANG_UI_FEATURE_DEFINITIONS
-    KLANG_VIDEO_THEME=$<BOOL:${KLANG_VIDEO_THEME}>
     KLANG_THEME_CUSTOMIZATION=$<BOOL:${KLANG_THEME_CUSTOMIZATION}>
     KLANG_CUSTOM_FONT=$<BOOL:${KLANG_CUSTOM_FONT}>
 )
