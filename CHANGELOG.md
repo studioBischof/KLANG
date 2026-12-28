@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.7.3 - 2026-12-28
+
+### Changes
 
 - **Update check no longer fails on GitHub API rate limit:** the Settings update
   notice now reads the public Atom feed (`releases.atom`) first, which is not
@@ -8,11 +10,6 @@
   addresses exhaust it regularly, the API then answers 403 and the plugin
   silently showed no notice). The REST API remains as fallback. Regression
   check added to `--check-mcp`.
-
-## 1.7.3 - 2026-12-28
-
-### Changes
-
 - **MCP server (AI control):** Settings → **MCP SERVER** toggles a local
   Streamable-HTTP MCP server on `http://127.0.0.1:61170/mcp` (bound to
   127.0.0.1 only), with **Off | On**, **Copy URL** to the clipboard, a status

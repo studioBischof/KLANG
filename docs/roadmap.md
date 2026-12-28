@@ -47,8 +47,9 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
 ### Verifikation
 - `pwsh tools/run-checks.ps1`: 39/39 OK, Nulltest 11/11, Bench 14/14.
 - Release 1.7.3 veroeffentlicht (Tag `v1.7.3`, Commit `0f66aba`,
-  `out/KLANG-1.7.3-win64.zip`, 10.558.419 Bytes, SHA-256
-  `32F83B8399CF232306261B71013E99CC1D40B5E074A1D806728E871972DFDC23`;
+  `out/KLANG-1.7.3-win64.zip`, 10.560.502 Bytes, SHA-256
+  `BDB244FBA581E57F6ACC1DE27F2261CA8492F755DA8AB159F9EF6FC24A4A2BDD`;
+  Silent-Refresh mit Atom-Update-Check-Fix (REST-API-403-Rate-Limit umgangen);
   MCP-Server, GitHub-Update-Hinweis, Settings-Zweispalter, IR-LowCut-Fix;
   `run-checks` 40/40 OK, Nulltest 11/11, Bench 14/14).
 - Release 1.7.2 veroeffentlicht (Tag `v1.7.2`, Commit `baa14aa`,

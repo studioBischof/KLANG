@@ -7,8 +7,10 @@ Befehle und die offenen Punkte.
 
 - **Release 1.7.3 veroeffentlicht (28.12.2026):**
   https://github.com/studioBischof/KLANG/releases/tag/v1.7.3
-  (Tag `v1.7.3`, Commit `0f66aba`; `KLANG-1.7.3-win64.zip`, 10.558.419 Bytes,
-  SHA-256 `32F83B8399CF232306261B71013E99CC1D40B5E074A1D806728E871972DFDC23`;
+  (Tag `v1.7.3`, Commit `0f66aba`; `KLANG-1.7.3-win64.zip`, 10.560.502 Bytes,
+  SHA-256 `BDB244FBA581E57F6ACC1DE27F2261CA8492F755DA8AB159F9EF6FC24A4A2BDD`;
+  Silent-Refresh mit Atom-Update-Check-Fix; lokale Test-VSTs 1.7.2 mit Fix
+  zeigen den Hinweis auf v1.7.3;
   lokaler MCP-Server `http://127.0.0.1:61170/mcp` inkl. `--check-mcp`,
   GitHub-Update-Hinweis, zweispaltiges GUI-OPTIONS-Layout, enge Fokusrahmen
   fuer IR-Dropdown/Footer-Link, IR-LowCut-Preset-Switch-Fix; 40 Gates gruen).
