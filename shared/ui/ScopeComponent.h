@@ -264,6 +264,13 @@ public:
 
     void paint(juce::Graphics& g) override
     {
+        // Film uses the editor-owned PRE/POST/LFO header segment. Keep the
+        // legacy in-scope path switch hidden even when the theme is applied
+        // after the component was constructed.
+        const bool showPathSwitch = ! (klangtheme::filmBase && framed);
+        if (pathSwitch.isVisible() != showPathSwitch)
+            pathSwitch.setVisible(showPathSwitch);
+
         // A note ends the version intro immediately, even while the displayed
         // signal is still silent (for example behind a slow filter envelope).
         const auto noteOns = processor.getNoteOnCount();
