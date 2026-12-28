@@ -5,11 +5,12 @@ Befehle und die offenen Punkte.
 
 ## Ausgangslage
 
-- **Release 1.7.1 veroeffentlicht:**
+- **Release 1.7.1 veroeffentlicht (Silent-Refresh 28.12.2026):**
   https://github.com/studioBischof/KLANG/releases/tag/v1.7.1
-  (Tag `v1.7.1`, Commit/Stand `eaf368e`; Asset `KLANG-1.7.1-win64.zip`,
-  10.399.306 Bytes, SHA-256
-  `762A79643FEF0D248537CDB295998AD3D508ABFB5A9A2C3CD10C8E030FE4CEC6`).
+  (Tag `v1.7.1`; aktuelles Silent-Release-Asset aus Commit/Stand `0fa8c57`,
+  `KLANG-1.7.1-win64.zip`, 10.337.607 Bytes, SHA-256
+  `3D29324E7D647B4B484FB77B1BE1AAB2CAAA0E637789CB362A4A245A86ABB176`;
+  erste Veroeffentlichung war Commit `eaf368e`).
 - **Frueherer Release 1.7.0:** Tag `v1.7.0` (Silent-Release-Asset wurde
   ersetzt; `KLANG-1.7.0-win64.zip` bleibt verfuegbar).
 - **KLANG ist Film-only:** `KLANG.vst3` / `KLANG.clap` sind der Film-Build,
@@ -25,9 +26,11 @@ Befehle und die offenen Punkte.
   Bench 14/14 (auch mit `-BuildDir build-clap`). Weitere Checks:
   `--unit-tests`, `--check-film-cpu`, `--verify-layout tools/spacing-expect.json`
   (Film 1388x748).
-- Shared UI API 2: `klang_ui` (neutral), `klang_ui_legacy` (SCHLAG),
-  `klang_ui_film` (KLANG/Film). SCHLAG-Submodul steht auf KLANG `e6e8c65`
-  (API 2, Legacy-Familie; nicht auf dem 1.7.0-Commit).
+- Shared UI API 2: `klang_ui` (neutral, `shared/core`), `klang_ui_legacy`
+  (`shared/legacy`, SCHLAG), `klang_ui_film` (`shared/film`, KLANG/Film).
+  SCHLAG-Submodul steht auf KLANG `5cb52f1` (Phase C; SCHLAG 1.1.1
+  Silent-Refresh `9ab5139`, Asset `SCHLAG-1.1.1-win64.zip`, 14.289.417 Bytes,
+  SHA-256 `792C0556F658E755FB3D38C699DF838C46866767F337A2EA5DBDA3FEB18BDF9B`).
 
 ## To-Dos naechste Session
 
