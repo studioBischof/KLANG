@@ -20,6 +20,13 @@ option(KLANG_CUSTOM_FONT "Use a custom UI font (JetBrains Mono)" OFF)
 # editor falls back to the CPU image effect only.
 option(KLANG_CRT_GPU "Enable the GPU CRT postprocess path" ON)
 
+# Optional separate VST3 variant for checking the CPU film renderer: distinct
+# product name, bundle ID and VST3 plugin code, built with the GPU path off.
+option(KLANG_CPU_VARIANT "Build separate KLANG_CPU VST3 variant (CPU film fallback)" OFF)
+if (KLANG_CPU_VARIANT)
+    set(KLANG_CRT_GPU OFF CACHE BOOL "Enable the GPU CRT postprocess path" FORCE)
+endif()
+
 # Optional AVX2 code generation for Windows/MSVC x64 Release builds. Off by
 # default because the resulting binary then requires an AVX2-capable CPU.
 option(KLANG_AVX2 "Build Release with /arch:AVX2 on MSVC x64" OFF)
@@ -327,11 +334,20 @@ juce_add_binary_data(KlangFilmFonts
     HEADER_NAME KlangFilmFontsData.h
     SOURCES ${KLANG_FILM_FONT_FILES})
 
+set(KLANG_PRODUCT_NAME "KLANG")
+set(KLANG_BUNDLE_ID "com.studiobischof.klang")
+set(KLANG_PLUGIN_CODE Klng)
+if (KLANG_CPU_VARIANT)
+    set(KLANG_PRODUCT_NAME "KLANG_CPU")
+    set(KLANG_BUNDLE_ID "com.studiobischof.klangcpu")
+    set(KLANG_PLUGIN_CODE KlCP)
+endif()
+
 juce_add_plugin(KLANG
     COMPANY_NAME "studioBischof"
-    PRODUCT_NAME "KLANG"
+    PRODUCT_NAME "${KLANG_PRODUCT_NAME}"
     VERSION ${PROJECT_VERSION}
-    BUNDLE_ID "com.studiobischof.klang"
+    BUNDLE_ID "${KLANG_BUNDLE_ID}"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -339,7 +355,7 @@ juce_add_plugin(KLANG
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_MANUFACTURER_CODE Bjrn
-    PLUGIN_CODE Klng
+    PLUGIN_CODE ${KLANG_PLUGIN_CODE}
     FORMATS VST3 Standalone
     VST3_CATEGORIES "Instrument"
 )
@@ -412,9 +428,9 @@ if (WIN32)
         COMMAND ${CMAKE_COMMAND} -E make_directory "${POLY_DEPLOY_VST3_DIR}"
         COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
                 "${CMAKE_CURRENT_SOURCE_DIR}/cmake/deploy-vst3.ps1"
-                "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/VST3/KLANG.vst3"
-                "${POLY_DEPLOY_VST3_DIR}/KLANG.vst3"
-        COMMENT "Deploying KLANG.vst3 -> ${POLY_DEPLOY_VST3_DIR}"
+                "${CMAKE_CURRENT_BINARY_DIR}/KLANG_artefacts/$<CONFIG>/VST3/${KLANG_PRODUCT_NAME}.vst3"
+                "${POLY_DEPLOY_VST3_DIR}/${KLANG_PRODUCT_NAME}.vst3"
+        COMMENT "Deploying ${KLANG_PRODUCT_NAME}.vst3 -> ${POLY_DEPLOY_VST3_DIR}"
         VERBATIM)
 endif()
 
