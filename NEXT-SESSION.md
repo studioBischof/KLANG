@@ -9,11 +9,11 @@ Befehle und die offenen Punkte.
   KLANG.clap), gui-state v10, einheitliche numerische Werteanzeige mit
   Einheiten und Feinmodus-Dezimalen, Tab-Fokusrahmen, Performance-Runde,
   neues Film-Landingpage/Manual/Screenshot. Release-Paket:
-  out/KLANG-1.7.0-win64.zip (10.704.919 Bytes, SHA-256
-  F61370524B0429E43D3937B34D27A94CFBBC7D6C241313D1FD2EB94C8B86332C).
+  out/KLANG-1.7.0-win64.zip (10.707.732 Bytes, SHA-256
+  2E137CAE47BA1435A51CC1246D13A400A27FF6F85AC14E3739F4AC2A8AF5F2F3).
 - Deployt: ../VST3/KLANG.vst3 und ../Clap/KLANG.clap; der alte Test-VST
   KLANG-Film.vst3 wurde aus ../VST3 entfernt.
-- Verifikation: pwsh tools/run-checks.ps1 -> **38/38 OK**, Nulltest 11/11,
+- Verifikation: pwsh tools/run-checks.ps1 -> **39/39 OK**, Nulltest 11/11,
   Bench 14/14 (auch mit -BuildDir build-clap).
 - Shared UI API 2: klang_ui (neutral), klang_ui_legacy (SCHLAG),
   klang_ui_film (KLANG/Film). SCHLAG-Submodul ist auf den KLANG-Stand
@@ -22,5 +22,5 @@ Befehle und die offenen Punkte.
   (Phase B/C), GPU-Zwei-Pass-Bloom, Token-/Builder-Konsolidierung und
   Tab-Fokus-Vervollstaendigung (Details in docs/roadmap.md).
 - Verifikationspflichten und Befehle aus der vorherigen Fassung gelten weiter:
-  pwsh tools/run-checks.ps1 (38 Checks inkl. --check-film-theme),
+  pwsh tools/run-checks.ps1 (39 Checks inkl. --check-film-theme),
   --unit-tests, --verify-layout tools/spacing-expect.json (Film 1388x748).

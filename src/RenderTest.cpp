@@ -5371,6 +5371,81 @@ int runKlangRender(int argc, char** argv)
 #endif
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--check-film-cpu")
+    {
+        const auto guiFile =
+            juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+                .getChildFile("KLANG")
+                .getChildFile("ui")
+                .getChildFile("gui-state.json");
+        const bool hadGuiFile = guiFile.existsAsFile();
+        const juce::String savedGui =
+            hadGuiFile ? guiFile.loadFileAsString() : juce::String();
+        auto restoreGui = [&]
+        {
+            if (hadGuiFile)
+                guiFile.replaceWithText(savedGui);
+            else
+                guiFile.deleteFile();
+        };
+
+        bool cpuActive = false;
+        bool warningShown = false;
+        bool normalGpu = false;
+
+        {
+            guiFile.getParentDirectory().createDirectory();
+            guiFile.replaceWithText(
+                "{ \"version\": 10, \"filmCpuFallback\": true, "
+                "\"numbersMode\": 1, \"animationMode\": 2, "
+                "\"filterAnim\": true, \"filterEnvAnim\": true, "
+                "\"auxEnvAnim\": false, \"ampEnvAnim\": true }");
+
+            auto proc = std::make_unique<MacroSixAudioProcessor>();
+            auto editor = std::make_unique<MacroSixEditor>(*proc);
+            cpuActive = editor->isFilmCpuFallbackActive();
+
+            std::function<void(juce::Component&)> findWarning =
+                [&findWarning, &warningShown](juce::Component& c)
+            {
+                if (auto* label = dynamic_cast<juce::Label*>(&c))
+                {
+                    if (label->isVisible() && label->getText().contains("CPU FALLBACK")
+                        && label->getText().contains("FORCED"))
+                        warningShown = true;
+                }
+
+                for (auto* child : c.getChildren())
+                    if (child != nullptr)
+                        findWarning(*child);
+            };
+            findWarning(*editor);
+        }
+
+        guiFile.replaceWithText(
+            "{ \"version\": 10, \"filmCpuFallback\": false, "
+            "\"numbersMode\": 1, \"animationMode\": 2 }");
+
+        {
+            auto proc = std::make_unique<MacroSixAudioProcessor>();
+            auto editor = std::make_unique<MacroSixEditor>(*proc);
+#if KLANG_CRT_GPU
+            normalGpu = ! editor->isFilmCpuFallbackActive();
+#else
+            // The headless renderer is compiled CPU-only: without the forced
+            // flag the automatic CPU fallback is still active by design.
+            normalGpu = editor->isFilmCpuFallbackActive();
+#endif
+        }
+
+        restoreGui();
+
+        std::cout << "cpuFallbackForced=" << (cpuActive ? 1 : 0)
+                  << " warningShown=" << (warningShown ? 1 : 0)
+                  << " normalGpu=" << (normalGpu ? 1 : 0) << "\n";
+        return cpuActive && warningShown && normalGpu ? 0 : 1;
+    }
+
     if (argc > 1 && juce::String(argv[1]) == "--check-theme")
     {
         auto editor = std::unique_ptr<juce::AudioProcessorEditor>(processor->createEditor());

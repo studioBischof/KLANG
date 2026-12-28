@@ -27,6 +27,15 @@ Designwerten gilt das Designsystem-Dokument.
   Flächen). Kein Black-Ink-Umschalter.
 - Filmkorn ist ein statisches, deterministisches 256×256-Tile (Seed
   `0x4b4c414e`, 4.0 % Deckung); **keine Grain-Animation**.
+- **GPU/CPU-Renderer:** Standard ist der GPU-Postprocess (Bloom/Glow,
+  Dropdown-Halo, Grain). Ohne GPU (OpenGL nicht verfügbar, Start fehlgeschlagen
+  oder ohne GPU gebaut) greift der schlanke **CPU-Fallback**: gleiche Farben,
+  Panels und Layout, statischer Hintergrund-Grain, aber **kein Glow/Halo**.
+  GUI OPTIONS zeigt dann `FILM RENDERER: CPU FALLBACK` (der Hinweis, dass das
+  Design nicht 100 % abgebildet wird). CPU-Modus lässt sich per
+  `"filmCpuFallback": true` in `Documents/KLANG/ui/gui-state.json` erzwingen
+  (Rescan oder Plugin neu öffnen); `false` stellt die automatische GPU-Wahl
+  wieder her. Headless-Snapshots zeigen weiterhin die volle Referenz mit Glow.
 - Das Film-Theme nutzt die **1388 × 748-Leinwand** (Prototyp-Breite/-Layout; Panel-Ende 724 + 24 px Unterrand wie die Seitenränder statt der 68-px-Test-Bar-Zone; feste Proportion 1388:748 beim Skalieren) (Fenster wird beim
   Theme-Wechsel auf diese Größe gesetzt); Dark/Mid-Dark/Cream bleiben beim
   1220 × 696-Raster. Alle Sektionen (OSC, Filter, Envelopes, LFO, Scope,

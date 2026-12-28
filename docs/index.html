@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KLANG - Film Theme - Polyphonic macro oscillator synthesizer</title>
-<meta name="description" content="KLANG 1.7.0: a polyphonic macro oscillator synthesizer with the Film theme, unified numeric value display, Braids and Plaits DSP, Surge filter models and a master FX chain. VST3 and CLAP for Windows x64.">
+<meta name="description" content="KLANG is a polyphonic macro oscillator synthesizer with the Film theme, unified numeric value display, Braids and Plaits DSP, Surge filter models and a master FX chain. VST3 and CLAP for Windows x64.">
 <meta property="og:title" content="KLANG - Film Theme - Polyphonic macro oscillator synthesizer">
-<meta property="og:description" content="KLANG 1.7.0 unites 108 Braids/Plaits models, 16 filter types and a master FX chain in one Film-themed instrument with a unified numeric value display. VST3 + CLAP.">
+<meta property="og:description" content="KLANG unites 108 Braids/Plaits models, 16 filter types and a master FX chain in one Film-themed instrument with a unified numeric value display. VST3 + CLAP.">
 <meta property="og:image" content="https://raw.githubusercontent.com/studioBischof/KLANG/main/docs/screenshot-film.png">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A//www.w3.org/2000/svg'%20viewBox%3D'0%200%2064%2064'%3E%3Crect%20width%3D'64'%20height%3D'64'%20rx%3D'8'%20fill%3D'%23141517'/%3E%3Ctext%20x%3D'6'%20y%3D'48'%20font-family%3D'Segoe%20UI%2CArial%2Csans-serif'%20font-size%3D'44'%20font-weight%3D'700'%20fill%3D'%23f5f2ed'%3EK%3C/text%3E%3Cpath%20d%3D'M42%2036%20Q47%2026%2052%2036%20T62%2036'%20fill%3D'none'%20stroke%3D'%23c34444'%20stroke-width%3D'4'%20stroke-linecap%3D'round'/%3E%3C/svg%3E">
@@ -280,46 +280,6 @@
 
   .section-intro { max-width: 720px; margin: 0 0 26px; color: var(--muted); }
 
-  /* ---------- What's new ---------- */
-  .release-grid {
-    display: grid;
-    grid-template-columns: 1.25fr 1fr 1fr;
-    gap: 16px;
-  }
-
-  .release-card {
-    background: var(--bg-elevated);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-panel);
-    padding: 24px;
-  }
-
-  .release-card.is-hero {
-    background: linear-gradient(160deg, var(--hero) 0%, var(--hero-deep) 100%);
-    border-color: rgba(255, 255, 255, 0.20);
-  }
-
-  .release-card h3 {
-    margin: 10px 0 10px;
-    font-family: var(--display);
-    font-size: 1.14rem;
-    letter-spacing: 0.06em;
-    color: var(--ink);
-  }
-
-  .release-card p { margin: 0; color: var(--label); font-size: 0.94rem; }
-  .release-card.is-hero p { color: rgba(245, 242, 237, 0.88); }
-
-  .kicker {
-    font-family: var(--mono);
-    font-size: 0.70rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--faint);
-  }
-
-  .release-card.is-hero .kicker { color: rgba(245, 242, 237, 0.68); }
-
   /* ---------- Features ---------- */
   .features {
     display: grid;
@@ -483,7 +443,6 @@
   .partner-link { color: var(--signal) !important; }
 
   @media (max-width: 900px) {
-    .release-grid { grid-template-columns: 1fr; }
     .features { grid-template-columns: repeat(2, 1fr); }
     .install { grid-template-columns: 1fr; }
     .doc-links { grid-template-columns: 1fr; }
@@ -510,7 +469,6 @@
 <header class="wrap site-header">
   <a class="brand" href="#top">KLANG<svg class="wave-mark" viewBox="0 0 204 222" width="204" height="222" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M 7 111 C 22.83 163.36, 38.67 211, 54.5 211 C 70.33 211, 86.17 163.36, 102 111 C 117.83 58.64, 133.67 11, 149.5 11 C 165.33 11, 181.17 58.64, 197 111" stroke-opacity="0.38"/><path d="M 7 111 C 22.83 149.75, 38.67 185, 54.5 185 C 70.33 185, 86.17 149.75, 102 111 C 117.83 72.25, 133.67 37, 149.5 37 C 165.33 37, 181.17 72.25, 197 111" stroke-opacity="0.62"/><path d="M 7 111 C 22.83 137.18, 38.67 161, 54.5 161 C 70.33 161, 86.17 137.18, 102 111 C 117.83 84.82, 133.67 61, 149.5 61 C 165.33 61, 181.17 84.82, 197 111" stroke-opacity="1"/></svg></a>
   <nav class="site-nav" aria-label="Main navigation">
-    <a href="#whats-new">What's new</a>
     <a href="#features">Features</a>
     <a href="#download">Download</a>
     <a href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">Manual</a>
@@ -545,57 +503,13 @@
 
   <figure class="shot wrap">
     <div class="shot-frame">
-      <img src="screenshot-film.png?v=170" width="1388" height="748" draggable="false" alt="KLANG 1.7.0 synthesizer interface in the Film theme, showing the matte crimson hero panels, grey side panels, live scope and filter spectrum, envelopes, LFOs, mod matrix, voices and amp sections.">
+      <img src="screenshot-film.png?v=170" width="1388" height="748" draggable="false" alt="KLANG synthesizer interface in the Film theme, showing the matte crimson hero panels, grey side panels, live scope and filter spectrum, envelopes, LFOs, mod matrix, voices and amp sections.">
     </div>
     <figcaption>
-      <span class="shot-caption-text"><strong>KLANG v1.7.0</strong> &middot; Film Theme</span>
+      <span class="shot-caption-text"><strong>KLANG</strong> &middot; Film Theme</span>
       <span>Matte crimson &middot; white ink &middot; subtle film grain &middot; one numeric value language</span>
     </figcaption>
   </figure>
-
-  <section class="section wrap" id="whats-new">
-    <h2>What's new in 1.7.0</h2>
-    <p class="section-intro">
-      This release gives KLANG one visual identity, one value language and a
-      faster, calmer interface. Every preset and all sound parameters remain
-      compatible with earlier versions.
-    </p>
-    <div class="release-grid">
-      <article class="release-card is-hero">
-        <span class="kicker">01 / Film-only</span>
-        <h3>One theme, fully committed</h3>
-        <p>
-          Film is now KLANG's only theme: matte crimson hero sections, cool grey
-          side panels, warm white ink and a subtle grain/glow post-process.
-          Theme switching, the title-bar click cycle and legacy style controls
-          are gone; GUI OPTIONS is reduced to Value Labels, Animations, User
-          Folder and Credits.
-        </p>
-      </article>
-      <article class="release-card">
-        <span class="kicker">02 / Values</span>
-        <h3>Numbers you can trust</h3>
-        <p>
-          Editor and host/DAW share one formatter. No percentages: unitless
-          controls show normalised values, physical controls show
-          <code>dB</code>, <code>Hz/kHz</code>, <code>ms/s</code>,
-          <code>st/ct</code> or <code>:1</code> - with decimals derived from
-          the finest fine-mode step. ADSR times show real milliseconds and
-          seconds.
-        </p>
-      </article>
-      <article class="release-card">
-        <span class="kicker">03 / Feel</span>
-        <h3>Faster scope, clearer focus</h3>
-        <p>
-          The scope now reacts within a few periods, the filter-pack and voice
-          paths are lighter, and docked windows get correct Film bloom and grain
-          scaling. Tab / Shift+Tab navigation highlights the focused control
-          with a white outline only when the keyboard is used.
-        </p>
-      </article>
-    </div>
-  </section>
 
   <section class="section wrap" id="features">
     <h2>Features</h2>
@@ -618,7 +532,7 @@
       <article class="card">
         <span class="num">04 / UX</span>
         <h3>Made to explain synthesis</h3>
-        <p>A core goal of KLANG is to make sound synthesis approachable for beginners. Every oscillator model and parameter comes with a description, and the scope shows the oscillator output before and after the filter - or the LFOs, so modulation becomes visible.</p>
+        <p>A core goal of KLANG is to make sound synthesis approachable for beginners. Every oscillator model and parameter comes with a description, and the scope shows the oscillator output before and after the filter - or the LFOs, so modulation becomes visible. The Film interface pairs matte crimson hero panels with neutral grey side panels, warm white ink and a subtle grain/glow post-process; editor and host use the same numeric values with meaningful units, and keyboard focus is highlighted clearly for Tab navigation.</p>
       </article>
       <article class="card">
         <span class="num">05 / Modulation</span>
@@ -635,7 +549,7 @@
 
   <section class="section wrap" id="download">
     <h2>Download &amp; install</h2>
-    <p class="section-intro">KLANG 1.7.0 ships the VST3 bundle, the CLAP bundle, the manual and the Film screenshot in one Windows x64 archive.</p>
+    <p class="section-intro">The release ships the VST3 bundle, the CLAP bundle, the manual and the Film screenshot in one Windows x64 archive.</p>
     <div class="install">
       <ol class="steps">
         <li>

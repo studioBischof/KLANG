@@ -2689,6 +2689,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     settingsOverlay->setState(currentTheme, numbersMode, animationMode);
     settingsOverlay->setMonitorState(monitorOn, monitorCurve,
                                      monitorScan, monitorGlow);
+    updateSettingsRenderStatus();
     applyGraphAnimationSettings();
 
     auto versionText = juce::String(POLY_VERSION_STRING);
@@ -3049,6 +3050,9 @@ juce::var MacroSixEditor::dumpInteraction() const
 void MacroSixEditor::setThemeForSnapshot(int index)
 {
     juce::ignoreUnused(index);
+    // Snapshots document the full Film reference (glow + grain even though
+    // they render through the CPU path).
+    filmSnapshotMode = true;
     setTheme(polytheme::themeFilm, false);
 
     // Snapshots must be deterministic: pin the film intro at full opacity
@@ -3502,6 +3506,25 @@ void MacroSixEditor::applyTheme()
     repaint();
 }
 
+bool MacroSixEditor::isFilmCpuFallbackActive() const
+{
+    if (filmSnapshotMode)
+        return false;
+
+#if KLANG_CRT_GPU
+    return filmCpuFallbackForced || ! monitorGpu;
+#else
+    return true;
+#endif
+}
+
+void MacroSixEditor::updateSettingsRenderStatus()
+{
+    if (settingsOverlay != nullptr)
+        settingsOverlay->setFilmRendererStatus(isFilmCpuFallbackActive(),
+                                               filmCpuFallbackForced);
+}
+
 void MacroSixEditor::applyMonitorSettings(bool saveState)
 {
     // Per-theme, like the colour controls: each theme keeps its own CRT look.
@@ -3532,6 +3555,29 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
     {
         const float grain = klangtheme::film::grain::opacity;
         const float whiteGlow = klangtheme::film::glow::defaultWhiteFactor;
+        // CPU fallback (GPU unavailable, compiled off or forced in
+        // gui-state.json): deliberately simpler look - static background
+        // grain only, no bloom/glow, no dropdown halo. Snapshots keep the
+        // full CPU reference so documentation still shows the GPU design.
+        const bool cpuFallback =
+            isFilmCpuFallbackActive() && ! filmSnapshotMode;
+
+        if (cpuFallback)
+        {
+#if KLANG_CRT_GPU
+            monitorGLEffect.reset();
+#endif
+            filmGpuSwitched = false;
+            filmEffect.setGrainOpacity(grain);
+            filmEffect.setWhiteGlow(0.0f);
+            filmEffect.setDropdownHalo({}, {}, 0.0f);
+            filmEffect.setIntroProgress(filmIntroProgress);
+            filmEffect.setEnabled(true);
+            setComponentEffect(&filmEffect);
+            updateSettingsRenderStatus();
+            repaint();
+            return;
+        }
 
 #if KLANG_CRT_GPU
         if (monitorGpu && isShowing())
@@ -3555,6 +3601,7 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
                     filmEffect.setEnabled(false);
                     filmGpuSwitched = true;
                     setComponentEffect(nullptr);
+                    updateSettingsRenderStatus();
                     repaint();
                     return;
                 }
@@ -3577,6 +3624,7 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
         filmEffect.setIntroProgress(filmIntroProgress);
         filmEffect.setEnabled(true);
         setComponentEffect(&filmEffect);
+        updateSettingsRenderStatus();
         repaint();
         return;
     }
@@ -3639,6 +3687,8 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
         settingsOverlay->setMonitorState(monitorOn, monitorCurve,
                                          monitorScan, monitorGlow);
 
+    updateSettingsRenderStatus();
+
     if (saveState)
         guiStateDirty = true;
 }
@@ -3646,7 +3696,8 @@ void MacroSixEditor::applyMonitorSettings(bool saveState)
 #if KLANG_CRT_GPU
 void MacroSixEditor::ensureGpuMonitorEffect()
 {
-    if ((! monitorOn && ! editorUsesFilmTheme()) || ! monitorGpu
+    if (filmCpuFallbackForced
+        || (! monitorOn && ! editorUsesFilmTheme()) || ! monitorGpu
         || ! isShowing())
         return;
 
@@ -8272,8 +8323,9 @@ void MacroSixEditor::onFilmHaloChanged(juce::Rectangle<int> windowRect,
 
 void MacroSixEditor::applyFilmHaloNow()
 {
+    const bool cpuFallback = isFilmCpuFallbackActive() && ! filmSnapshotMode;
     filmEffect.setDropdownHalo(filmHaloRectDesign, filmHaloRectDesign2,
-                               filmHaloAmount);
+                               cpuFallback ? 0.0f : filmHaloAmount);
 
 #if KLANG_CRT_GPU
     if (monitorGLEffect != nullptr)
@@ -8354,6 +8406,8 @@ void MacroSixEditor::loadGuiState()
     if (obj == nullptr)
         return;
 
+    filmCpuFallbackForced = (bool) obj->getProperty("filmCpuFallback");
+
     auto apply = [this, obj](const juce::String& key)
     {
         const auto value = obj->getProperty(key);
@@ -8380,6 +8434,7 @@ void MacroSixEditor::saveGuiState()
 
     auto* root = new juce::DynamicObject();
     root->setProperty("version", 10);
+    root->setProperty("filmCpuFallback", filmCpuFallbackForced);
     root->setProperty("numbersMode", numbersMode);
     root->setProperty("animationMode", animationMode);
     root->setProperty("filterAnim",

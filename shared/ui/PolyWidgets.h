@@ -4272,9 +4272,13 @@ struct GuiSettingsTexts
     juce::String rescan      { "Rescan Folder" };
     juce::String openFolder  { "Open Folder" };
     juce::String close       { "Close" };
+    juce::String cpuFallbackTitle { "FILM RENDERER: CPU FALLBACK" };
+    juce::String cpuFallbackForcedTitle { "FILM RENDERER: CPU FALLBACK (FORCED)" };
+    juce::String cpuFallbackDetail {
+        "GPU mode is not active: grain only, no glow. The Film design is not reproduced 100 %." };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 26;
+inline constexpr int guiSettingsSchemaVersion = 27;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -4323,6 +4327,9 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("rescan", t.rescan);
     root->setProperty("openFolder", t.openFolder);
     root->setProperty("close", t.close);
+    root->setProperty("cpuFallbackTitle", t.cpuFallbackTitle);
+    root->setProperty("cpuFallbackForcedTitle", t.cpuFallbackForcedTitle);
+    root->setProperty("cpuFallbackDetail", t.cpuFallbackDetail);
     return juce::JSON::toString(juce::var(root), true);
 }
 
@@ -4401,6 +4408,9 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("rescan", texts.rescan);
         take("openFolder", texts.openFolder);
         take("close", texts.close);
+        take("cpuFallbackTitle", texts.cpuFallbackTitle);
+        take("cpuFallbackForcedTitle", texts.cpuFallbackForcedTitle);
+        take("cpuFallbackDetail", texts.cpuFallbackDetail);
     }
 
     return texts;
@@ -5348,6 +5358,30 @@ if (editorUsesNewTheme()) {
         hintLabel.setJustificationType(juce::Justification::centredLeft);
         panel.addAndMakeVisible(hintLabel);
 
+        // Film renderer status: visible only while the CPU fallback is active
+        // (GPU unavailable, compiled off or forced via gui-state.json).
+        renderStatusTitle.setText(texts.cpuFallbackTitle,
+                                  juce::dontSendNotification);
+        renderStatusTitle.setFont(juce::Font(klangfont::options(
+            designtokens::typography::valueCompact, juce::Font::bold)));
+        renderStatusTitle.setColour(juce::Label::textColourId, accent);
+        renderStatusTitle.setJustificationType(
+            juce::Justification::centredLeft);
+        renderStatusTitle.setInterceptsMouseClicks(false, false);
+        panel.addAndMakeVisible(renderStatusTitle);
+        renderStatusTitle.setVisible(false);
+
+        renderStatusDetail.setText(texts.cpuFallbackDetail,
+                                   juce::dontSendNotification);
+        renderStatusDetail.setFont(juce::Font(
+            klangfont::options(designtokens::typography::valueCompact)));
+        renderStatusDetail.setColour(juce::Label::textColourId, dimText);
+        renderStatusDetail.setJustificationType(
+            juce::Justification::centredLeft);
+        renderStatusDetail.setInterceptsMouseClicks(false, false);
+        panel.addAndMakeVisible(renderStatusDetail);
+        renderStatusDetail.setVisible(false);
+
         // Hint and reset sit in one row below the theme sliders; the note is
         // left-aligned while the reset button lines up with the right edge of
         // the "While Dragging" button above.
@@ -5947,6 +5981,32 @@ if (editorUsesNewTheme()) {
         glowSlider.setValue(glowPercent, juce::dontSendNotification);
     }
 
+    // Film renderer notice: shown whenever the runtime uses the CPU fallback
+    // instead of the GPU post-process. `forced` marks the deliberate
+    // gui-state.json CPU mode.
+    void setFilmRendererStatus(bool cpuFallback, bool forced)
+    {
+        const bool changed = renderStatusVisible != cpuFallback;
+        renderStatusVisible = cpuFallback;
+        renderStatusTitle.setVisible(cpuFallback);
+        renderStatusDetail.setVisible(cpuFallback);
+
+        if (cpuFallback)
+        {
+            renderStatusTitle.setText(
+                forced ? texts.cpuFallbackForcedTitle
+                       : texts.cpuFallbackTitle,
+                juce::dontSendNotification);
+            renderStatusDetail.setText(texts.cpuFallbackDetail,
+                                       juce::dontSendNotification);
+        }
+
+        if (changed)
+            resized();
+
+        repaint();
+    }
+
     // Version string and project page shown at the bottom of the panel.
     void setAboutInfo(const juce::String& versionText, const juce::String& url)
     {
@@ -6045,6 +6105,8 @@ if (editorUsesNewTheme()) {
 
         versionLabel.setColour(juce::Label::textColourId, dimText);
         hintLabel.setColour(juce::Label::textColourId, dimText);
+        renderStatusTitle.setColour(juce::Label::textColourId, accent);
+        renderStatusDetail.setColour(juce::Label::textColourId, dimText);
         styleHintLabel.setColour(juce::Label::textColourId, dimText);
         linkLabel.setColour(juce::Label::textColourId, accent);
         creditsTitle.setColour(juce::Label::textColourId, accent);
@@ -6093,8 +6155,10 @@ if (editorUsesNewTheme()) {
         constexpr float baseHeight = 410.0f;
         constexpr float creditsBase = 426.0f; // +8 px air below the project link
 #endif
+        const float statusHeight = renderStatusVisible ? 40.0f : 0.0f;
         const float virtHeight =
-            creditsVisible ? (float)(creditsBase + creditsHeight) : baseHeight;
+            (creditsVisible ? (float)(creditsBase + creditsHeight) : baseHeight)
+            + statusHeight;
 
         // Same scale factor as the main page (1220 x 696), so the overlay
         // grows and shrinks exactly with the editor content.
@@ -6353,6 +6417,13 @@ if (editorUsesNewTheme()) {
             animOnButton.setBounds(animationsRow.removeFromLeft(cellWidth));
             animationsRow.removeFromLeft(gap);
             animIconButton.setBounds(animationsRow);
+        }
+
+        if (renderStatusVisible)
+        {
+            body.removeFromTop(10);
+            renderStatusTitle.setBounds(body.removeFromTop(14));
+            renderStatusDetail.setBounds(body.removeFromTop(16));
         }
 
         body.removeFromTop(10);
@@ -6694,6 +6765,9 @@ private:
     GuiSettingsTexts texts;
     juce::Label versionLabel;
     juce::Label hintLabel;
+    juce::Label renderStatusTitle;
+    juce::Label renderStatusDetail;
+    bool renderStatusVisible = false;
     juce::Label styleHintLabel;
     MacroSixLinkLabel linkLabel;
     juce::String linkUrl;

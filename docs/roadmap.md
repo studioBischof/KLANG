@@ -45,7 +45,7 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
   Prev/Next-Buttons.
 
 ### Verifikation
-- `pwsh tools/run-checks.ps1`: 38/38 OK, Nulltest 11/11, Bench 14/14.
+- `pwsh tools/run-checks.ps1`: 39/39 OK, Nulltest 11/11, Bench 14/14.
 - Release 1.7.0 vorbereitet: `KLANG.vst3`/`KLANG.clap` (28.12.2026) und `out/KLANG-1.7.0-win64.zip`; Landingpage und Manual auf Film-only/Werteanzeige umgestellt.
 
 ## 2. Offen / geplant

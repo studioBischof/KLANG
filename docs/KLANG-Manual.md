@@ -49,6 +49,35 @@ neutral grey. The **GUI OPTIONS** overlay matches the same flat, high-contrast
 Film language. There is no theme switch: the wordmark is not clickable and the
 legacy Dark/Mid-Dark/Cream themes are not compiled into KLANG.
 
+The Film theme grew from the idea of bringing the emotional side of making
+music together with the clear, technical side in an appealing way - much like
+the designs of Mutable Instruments have always done.
+
+### Film Renderer: GPU and CPU Fallback
+
+The full Film look uses a GPU post-process for the subtle white glow, the
+static film grain and the warm halo around open dropdown lists. When OpenGL
+is unavailable, the GPU path fails to start, or KLANG was built without it,
+the plugin uses a deliberately simpler CPU fallback: the colours, panels,
+typography and layout are identical, the background keeps the static film
+grain, but the glow and dropdown halo are omitted. GUI OPTIONS shows the
+notice **FILM RENDERER: CPU FALLBACK** whenever this fallback is active,
+because the design is then not reproduced 100 %.
+
+To force CPU mode deliberately (for example during a GPU/OpenGL problem),
+open `Documents/KLANG/ui/gui-state.json` in a text editor and set
+
+```json
+"filmCpuFallback": true
+```
+
+then run **Settings -> USER FOLDER -> Rescan Folder** or reopen the plugin.
+Set it back to `false` (or remove the key) to let KLANG use the GPU path
+again. The forced mode uses the same grain-only fallback and shows the same
+notice as an automatic fallback. Snapshots taken with the headless renderer
+always document the full Film reference (with glow) even though they render
+on the CPU.
+
 ### Values and Units
 
 Values use one shared formatter for the editor and the host/DAW automation
@@ -82,8 +111,9 @@ Theme and appearance are **user-global GUI settings**, not part of the sound
 preset:
 
 - `Documents/KLANG/ui/gui-state.json` (schema version 10) stores only the
-  theme-neutral options: Value Labels mode, graph animation mode and the
-  per-graph animation toggles.
+  theme-neutral options: Value Labels mode, graph animation mode, the
+  per-graph animation toggles and the optional `filmCpuFallback` switch for
+  the simplified CPU renderer.
 - Older `gui-state.json` files and the former Film test file
   `gui-state-film.json` are accepted as migration sources. Legacy `theme`,
   per-theme colour/style and CRT/monitor keys are ignored and stripped; the

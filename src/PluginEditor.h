@@ -627,6 +627,9 @@ public:
     // KLANG is Film-only: snapshots always render the Film theme. The index
     // argument is kept for the existing snapshot CLI call sites.
     void setThemeForSnapshot(int index);
+    // True while the runtime Film post-process uses the CPU fallback (GPU
+    // unavailable/disabled or forced via gui-state.json filmCpuFallback).
+    bool isFilmCpuFallbackActive() const;
     // Forces the Value Labels mode for offline snapshots (0 hidden, 1 drag).
     void setNumbersModeForSnapshot(int mode) { setNumbersMode(mode, false); }
     // Opens the film OSC model dropdown list (snapshot verification).
@@ -681,6 +684,7 @@ private:
     void updateHistoryButtons();
     void applyTheme();
     void applyMonitorSettings(bool saveState);
+    void updateSettingsRenderStatus();
 #if KLANG_CRT_GPU
     void ensureGpuMonitorEffect();
 #endif
@@ -949,6 +953,8 @@ private:
     int animationMode = 2; // 0 Off, 1 On, 2 Icon (hover toggle)
     bool monitorOn = true;
     bool monitorGpu = true; // internal: false after GL fallback
+    bool filmCpuFallbackForced = false; // gui-state.json filmCpuFallback
+    bool filmSnapshotMode = false; // snapshots keep the full CPU film reference
     double gpuStartedAt = 0.0;
     float monitorCurve = 0.0f;
     float monitorScan = 25.0f;

@@ -162,6 +162,7 @@ if ($SafetyOnly) {
 
     if ($filmThemeOn) {
         $gates.Add(@('--check-film-theme'))
+        $gates.Add(@('--check-film-cpu'))
     }
 
     $gates.Add($safetyArgs)

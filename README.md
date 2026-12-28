@@ -65,7 +65,11 @@ overwritten.
   GLIDE and HOLD; FILTER, FILTER ENVELOPE and AMP ENVELOPE share a taller top
   row with 128 px graphs, while FILTER MODS, LFO and MOD MATRIX form the lower
   row. GUI OPTIONS keeps only theme-neutral options (Value Labels, Animations,
-  User Folder, Credits).
+  User Folder, Credits). If the GPU post-process is unavailable, the CPU
+  fallback keeps the same layout/colours and static background grain but omits
+  glow/halo; GUI OPTIONS shows a **FILM RENDERER: CPU FALLBACK** notice. Set
+  `"filmCpuFallback": true` in `Documents/KLANG/ui/gui-state.json` to force
+  CPU mode deliberately (`false` restores automatic GPU selection).
 - **Unified numeric value display:** one formatter for editor and host/DAW.
   No percentages or percent scaling: unitless controls show normalised
   numbers (`0.000 … 1.000` / `-1.000 … +1.000`); physical values carry units
@@ -141,7 +145,7 @@ overwritten.
 | `KLANG_CRT_GPU` | `ON` | GPU CRT monitor post-process; OFF falls back to the CPU effect. |
 | `KLANG_AVX2` | `OFF` | Build Release with `/arch:AVX2` (requires an AVX2-capable CPU). |
 | `KLANG_CLAP_PROTOTYPE` | `OFF` | Build the CLAP artefact with per-voice polyphonic modulation (the release CLAP is built with this ON). Requires a `vendor/clap-juce-extensions` clone, see Build. |
-| `KLANG_RUN_CHECKS_AFTER_BUILD` | `OFF` | Windows only: when enabled, after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (38 KLANGRender checks + doc sync + nulltest + benchmark, ~2-3 min). Off by default for fast local builds; run `pwsh tools/run-checks.ps1` in CI/release or pass `-DKLANG_RUN_CHECKS_AFTER_BUILD=ON`. Needs `pwsh` 7. |
+| `KLANG_RUN_CHECKS_AFTER_BUILD` | `OFF` | Windows only: when enabled, after every `KLANG_VST3` or `KLANG_CLAP` build, build `KLANGRender` as a dependency and run `tools/run-checks.ps1 -SkipBuild` (39 KLANGRender checks + doc sync + nulltest + benchmark, ~2-3 min). Off by default for fast local builds; run `pwsh tools/run-checks.ps1` in CI/release or pass `-DKLANG_RUN_CHECKS_AFTER_BUILD=ON`. Needs `pwsh` 7. |
 | `KLANG_MSVC_ANALYZE` | `OFF` | Apply MSVC `/analyze` to the project's own source files (separate analysis build). See `docs/static-analysis.md`. |
 | `KLANG_SANITIZE_ADDRESS` | `OFF` | Build with AddressSanitizer (`/fsanitize=address` / `-fsanitize=address`) in a separate build directory. |
 | `KLANG_SANITIZE_UNDEFINED` | `OFF` | Build with UndefinedBehaviorSanitizer (Clang/GCC only; ignored for MSVC). |
@@ -206,7 +210,7 @@ size and SHA-256. It does not build the plugins itself.
 ### Development workflow (agents and humans)
 
 - **Headless verification pipeline:** `pwsh tools/run-checks.ps1` builds
-  `KLANGRender` and runs 38 gate checks + docs-safety sync, the deterministic
+  `KLANGRender` and runs 39 gate checks + docs-safety sync, the deterministic
   nulltest (`tools/reference-hashes.json`) and an advisory benchmark
   (`tools/bench-baseline.json`). Audio safety stages and single-source limits
   (`tools/audio-safety-limits.json`): `docs/audio-safety.md`.
