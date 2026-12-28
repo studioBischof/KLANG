@@ -630,6 +630,9 @@ public:
     // True while the runtime Film post-process uses the CPU fallback (GPU
     // unavailable/disabled or forced via gui-state.json filmCpuFallback).
     bool isFilmCpuFallbackActive() const;
+    // Development helper: write the raw UI without the Film post-process so
+    // bloom algorithms can be compared offline on an identical base image.
+    void setFilmPostProcessForSnapshot(bool enabled);
     // Forces the Value Labels mode for offline snapshots (0 hidden, 1 drag).
     void setNumbersModeForSnapshot(int mode) { setNumbersMode(mode, false); }
     // Opens the film OSC model dropdown list (snapshot verification).

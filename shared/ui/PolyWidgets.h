@@ -6146,8 +6146,8 @@ if (editorUsesNewTheme()) {
                       + (creditRows > 0 ? (creditRows - 1) * creditLineGap : 0)
                 : 0;
 #if KLANG_UI_THEME_FAMILY_FILM
-        constexpr float baseHeight = 346.0f;
-        constexpr float creditsBase = 362.0f;
+        constexpr float baseHeight = 358.0f;
+        constexpr float creditsBase = 374.0f;
 #elif KLANG_THEME_CUSTOMIZATION
         constexpr float baseHeight = 610.0f;
         constexpr float creditsBase = 618.0f;
@@ -6441,7 +6441,13 @@ if (editorUsesNewTheme()) {
         folderRow.removeFromLeft(gap);
         openFolderButton.setBounds(folderRow.removeFromLeft(folderWidth));
 
+#if KLANG_UI_THEME_FAMILY_FILM
+        // The version/URL/credits footer is only supporting text: give it
+        // clearly more air below the last menu row.
+        body.removeFromTop(22);
+#else
         body.removeFromTop(10);
+#endif
         auto aboutRow = body.removeFromTop(40);
         versionLabel.setBounds(aboutRow.removeFromTop(18));
         aboutRow.removeFromTop(2); // link sits closer to its version number

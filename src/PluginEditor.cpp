@@ -3047,6 +3047,20 @@ juce::var MacroSixEditor::dumpInteraction() const
     return juce::var(root);
 }
 
+void MacroSixEditor::setFilmPostProcessForSnapshot(bool enabled)
+{
+    if (enabled)
+    {
+        applyMonitorSettings(false);
+        return;
+    }
+
+    filmCpuOverlayEnabled = false;
+    filmEffect.setEnabled(false);
+    setComponentEffect(nullptr);
+    repaint();
+}
+
 void MacroSixEditor::setThemeForSnapshot(int index)
 {
     juce::ignoreUnused(index);

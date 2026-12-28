@@ -714,6 +714,32 @@ int runKlangRender(int argc, char** argv)
         return 0;
     }
 
+    // Development helper: render the Film UI without any Film post-process
+    // (no grain/bloom) for offline bloom algorithm comparison.
+    // Usage: KLANGRender --raw-theme-snapshot out.png
+    if (argc > 1 && juce::String(argv[1]) == "--raw-theme-snapshot")
+    {
+        const juce::String outName = argc > 2 ? argv[2] : "raw_theme.png";
+        auto processor = std::make_unique<MacroSixAudioProcessor>();
+        auto editor = std::make_unique<MacroSixEditor>(*processor);
+        editor->setThemeForSnapshot(polytheme::themeFilm);
+        editor->setSize(1388, 748);
+        editor->setVisible(true);
+        editor->setFilmPostProcessForSnapshot(false);
+        const auto image =
+            editor->createComponentSnapshot(editor->getLocalBounds());
+        const auto outFile =
+            juce::File::isAbsolutePath(outName)
+                ? juce::File(outName)
+                : juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        outFile.deleteFile();
+        juce::FileOutputStream stream(outFile);
+        if (stream.openedOk())
+            juce::PNGImageFormat().writeImageToStream(image, stream);
+        std::cout << "raw snapshot -> " << outFile.getFullPathName() << "\n";
+        return 0;
+    }
+
     // Development helper: render a preset with optional processed audio so
     // the scope contains a live trace. Used for the landing-page screenshot:
     //   KLANGRender --preset-snapshot out.png [preset.xml] [width] [height]
