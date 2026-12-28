@@ -446,7 +446,13 @@
 
   .site-footer nav { display: flex; flex-wrap: wrap; gap: 18px; }
   .site-footer a { color: var(--label); }
-  .partner-link { color: var(--signal) !important; }
+  .partner-link {
+    color: var(--label) !important;
+    text-decoration: underline;
+    text-decoration-color: var(--signal);
+    text-underline-offset: 3px;
+  }
+  .partner-link:hover { color: #fff !important; }
 
   @media (max-width: 900px) {
     .features { grid-template-columns: repeat(2, 1fr); }
@@ -520,32 +526,32 @@
     <div class="features">
       <article class="card">
         <span class="num">01 / Oscillators</span>
-        <h3>108 macro oscillator models</h3>
+        <h3>108 Macro Oscillator Models</h3>
         <p>Choose between 49 Braids and 59 Plaits models, including the original Plaits engines and extra Plaits variants. A mixable noise source with its own low-pass filter and, on Plaits models with an independent AUX output, an additional AUX blend extend the sound palette.</p>
       </article>
       <article class="card">
         <span class="num">02 / Filters</span>
-        <h3>16 filter models</h3>
+        <h3>16 Filter Models</h3>
         <p>Surge filter models covering the classic LP Vintage Ladder, the full and characterful K35 with selectable saturation and 2x oversampling, the clean Cytomic Cascade, plus OB-Xd, diode, Xpander and multimode filters.</p>
       </article>
       <article class="card">
         <span class="num">03 / Master FX</span>
-        <h3>Convolution IR, compressor &amp; tape</h3>
+        <h3>Convolution IR, Compressor &amp; Tape</h3>
         <p>Early-reflections convolution IR with five selectable rooms, pre-delay and low cut, a stereo compressor with Auto Gain, and a tape stage with saturation, bias, Auto Gain and wow/flutter.</p>
       </article>
       <article class="card">
         <span class="num">04 / UX</span>
-        <h3>Made to explain synthesis</h3>
+        <h3>Made to Explain Synthesis</h3>
         <p>A core goal of KLANG is to make sound synthesis approachable for beginners. Every oscillator model and parameter comes with a description, and the scope shows the oscillator output before and after the filter - or the LFOs, so modulation becomes visible. The filter graph can display the affected frequency spectrum, and animated dots in the envelopes follow the ADSR contour.</p>
       </article>
       <article class="card">
         <span class="num">05 / Modulation</span>
-        <h3>Three envelopes, three LFOs &amp; a deep mod matrix</h3>
+        <h3>Three Envelopes, Three LFOs &amp; a Deep Mod Matrix</h3>
         <p>Three envelopes, three LFOs and a step sequencer feed an extensive modulation matrix with 84 destinations. In CLAP, host modulators can additionally target parameters per voice (polyphonic modulation).</p>
       </article>
       <article class="card">
-        <span class="num">06 / Safety &amp; performance</span>
-        <h3>Tested every release, optimized continuously</h3>
+        <span class="num">06 / Safety &amp; Performance</span>
+        <h3>Tested Every Release, Optimized Continuously</h3>
         <p>Every release is checked for audio safety, null-test identity and regressions before it ships. DSP, CPU load and the interface are optimized continuously.</p>
       </article>
     </div>
