@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.7.1 - 2026-12-28
+
+### Changes
+
+- **Phase B cleanup:** removed KLANG-only legacy code paths (Video theme,
+  theme XML/palette infrastructure, CPU CRT monitor path, old KLANG-local
+  legacy theme paint/layout branches); legacy paths in `shared/` stay for
+  SCHLAG until Phase C.
+- **Film UI polish:** the preset title sits left-aligned with a 16 px gap to
+  the Prev/Next buttons; the `FX:` title has no underline; the Amp Volume
+  saturation ring moved a quarter closer (also in the Master FX overlay); the
+  old PRE/POST/LFO labels inside the SCOPE display are gone.
+- **GPU:** dropdown halo now renders in its own bounded pass around the open
+  list rects; GL context loss retries via CPU fallback and reconnect; the
+  fullscreen context state stays fresh per frame (fixes partial repaint);
+  CPU/GPU bloom/grain parity is documented honestly.
+- **CPU/DSP:** Phase Weave's four harmonic voices run jointly via SSE2 and
+  internal-stereo voices share SIMD filter packs (bit-identical audio, about
+  20 % less CPU in the 12-voice Phase Weave case); Braids / Plaits model
+  descriptions for multi-source models show their source factor `(x2/x3/x4/x8)`.
+- **Effective unison display:** models with internal sources show the
+  effective source count (`unison x internal`, limited by Voices) in the
+  Unison readout; single-source models are unchanged.
+- **GUI OPTIONS:** the CPU-fallback notice appears first, before VALUE LABELS,
+  with a white bold `FILM RENDERER: CPU FALLBACK!` title (forced mode adds
+  `(FORCED)!`).
+- **Landing page:** partner link neutral text with only a red underline,
+  Title Case feature headings, "Film Theme" chip and download table Theme row
+  removed, screenshot refreshed; optional `KLANG_CPU` VST3 build variant
+  (`-DKLANG_CPU_VARIANT=ON`, CPU film fallback only).
+
 ## 1.7.0 - 2026-12-28
 
 ### Changes

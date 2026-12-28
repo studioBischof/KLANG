@@ -4278,13 +4278,13 @@ struct GuiSettingsTexts
     juce::String rescan      { "Rescan Folder" };
     juce::String openFolder  { "Open Folder" };
     juce::String close       { "Close" };
-    juce::String cpuFallbackTitle { "FILM RENDERER: CPU FALLBACK" };
-    juce::String cpuFallbackForcedTitle { "FILM RENDERER: CPU FALLBACK (FORCED)" };
+    juce::String cpuFallbackTitle { "FILM RENDERER: CPU FALLBACK!" };
+    juce::String cpuFallbackForcedTitle { "FILM RENDERER: CPU FALLBACK (FORCED)!" };
     juce::String cpuFallbackDetail {
         "GPU mode is not active: grain only, no glow. The Film design is not reproduced 100 %." };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 28;
+inline constexpr int guiSettingsSchemaVersion = 29;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -5368,7 +5368,10 @@ if (editorUsesNewTheme()) {
                                   juce::dontSendNotification);
         renderStatusTitle.setFont(juce::Font(klangfont::options(
             designtokens::typography::valueCompact, juce::Font::bold)));
-        renderStatusTitle.setColour(juce::Label::textColourId, accent);
+        renderStatusTitle.setColour(
+            juce::Label::textColourId,
+            klangtheme::filmBase ? klangtheme::film::colour::textPrimary
+                                 : accent);
         renderStatusTitle.setJustificationType(
             juce::Justification::centredLeft);
         renderStatusTitle.setInterceptsMouseClicks(false, false);
@@ -6076,7 +6079,10 @@ if (editorUsesNewTheme()) {
 
         versionLabel.setColour(juce::Label::textColourId, dimText);
         hintLabel.setColour(juce::Label::textColourId, dimText);
-        renderStatusTitle.setColour(juce::Label::textColourId, accent);
+        renderStatusTitle.setColour(
+            juce::Label::textColourId,
+            klangtheme::filmBase ? klangtheme::film::colour::textPrimary
+                                 : accent);
         renderStatusDetail.setColour(juce::Label::textColourId, dimText);
         styleHintLabel.setColour(juce::Label::textColourId, dimText);
         linkLabel.setColour(juce::Label::textColourId, accent);
@@ -6203,6 +6209,17 @@ if (editorUsesNewTheme()) {
         placeTheme(midDarkButton);
         placeTheme(paperButton);
 #endif
+
+        // Prominent CPU-fallback notice at the top of the options panel,
+        // before VALUE LABELS. The 40 virtual px are accounted for in
+        // statusHeight above.
+        if (renderStatusVisible)
+        {
+            body.removeFromTop(2);
+            renderStatusTitle.setBounds(body.removeFromTop(14));
+            renderStatusDetail.setBounds(body.removeFromTop(16));
+            body.removeFromTop(8);
+        }
 
 #if KLANG_THEME_CUSTOMIZATION && ! KLANG_UI_THEME_FAMILY_FILM
         body.removeFromTop(14);
@@ -6382,13 +6399,6 @@ if (editorUsesNewTheme()) {
             animOnButton.setBounds(animationsRow.removeFromLeft(cellWidth));
             animationsRow.removeFromLeft(gap);
             animIconButton.setBounds(animationsRow);
-        }
-
-        if (renderStatusVisible)
-        {
-            body.removeFromTop(10);
-            renderStatusTitle.setBounds(body.removeFromTop(14));
-            renderStatusDetail.setBounds(body.removeFromTop(16));
         }
 
         body.removeFromTop(10);

@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.7.0** - [`KLANG-1.7.0-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.7.0/KLANG-1.7.0-win64.zip)
+Latest release: **KLANG 1.7.1** - [`KLANG-1.7.1-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.7.1/KLANG-1.7.1-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`), the
 manual and the Film-theme screenshot. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
