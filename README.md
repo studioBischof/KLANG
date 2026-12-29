@@ -115,7 +115,10 @@ overwritten.
   focus trapped); the white focus ring appears only for keyboard navigation,
   arrows edit the focused control, Enter/Space activates it, Esc or a mouse
   click clears the ring. Custom controls expose names, descriptions, values
-  and actions to screen readers.
+  and actions to screen readers. **Hover keyboard operation:** hover a
+  dropdown, toggle/button, knob or slider and use the arrow keys to step or
+  select it (knobs and sliders use the fine step) without clicking into it
+  first.
 
 ## Options
 
