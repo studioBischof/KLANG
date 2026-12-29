@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.7.3 - 2026-12-28
+
+### Changes
 
 - **Hover keyboard operation (KLANG and SCHLAG):** hovering a dropdown, knob,
   slider, toggle or toggle button routes the arrow keys straight to it without
@@ -11,11 +13,6 @@
   combo boxes and on/off buttons, and SCHLAG uses the same hover layer with
   its custom widgets (power/LFO sync toggles, scope mode, send matrix,
   sequencer grid, RANDOM voice switches).
-
-## 1.7.3 - 2026-12-28
-
-### Changes
-
 - **Update check no longer fails on GitHub API rate limit:** the Settings update
   notice now reads the public Atom feed (`releases.atom`) first, which is not
   subject to the 60 requests/hour unauthenticated REST-API IP limit (shared NAT

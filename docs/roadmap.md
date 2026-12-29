@@ -47,10 +47,12 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
 ### Verifikation
 - `pwsh tools/run-checks.ps1`: 39/39 OK, Nulltest 11/11, Bench 14/14.
 - Release 1.7.3 veroeffentlicht (Tag `v1.7.3`, Commit `0f66aba`,
-  `out/KLANG-1.7.3-win64.zip`, 10.559.812 Bytes, SHA-256
-  `F9E552CA09B6048CE449791AD3FCCE873DD604098977E19B561D4AAC2177793B`;
-  Silent-Refresh mit Atom-Update-Check-Fix (REST-API-403-Rate-Limit umgangen) und Update-Hinweis als reiner Text (nicht klickbar);
-  MCP-Server, GitHub-Update-Hinweis, Settings-Zweispalter, IR-LowCut-Fix;
+  `out/KLANG-1.7.3-win64.zip`, 10.561.258 Bytes, SHA-256
+  `86EA75823B30E53767264E615CD81D52EDECD5DEA4015BF665E7EE4096ECFC91`;
+  Silent-Refresh mit Atom-Update-Check-Fix (REST-API-403-Rate-Limit umgangen),
+  Update-Hinweis als reiner Text, Hover-Tastaturbedienung, aktualisiertem
+  README/Manual/Landingpage; MCP-Server, GitHub-Update-Hinweis,
+  Settings-Zweispalter, IR-LowCut-Fix;
   `run-checks` 40/40 OK, Nulltest 11/11, Bench 14/14).
 - Release 1.7.2 veroeffentlicht (Tag `v1.7.2`, Commit `baa14aa`,
   `out/KLANG-1.7.2-win64.zip`, 10.438.788 Bytes, SHA-256
@@ -115,8 +117,8 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
 - [x] Dropdown-Halo als eigener begrenzter Bounding-Box-Pass (GPU-Clip und
       CPU-26-Design-px-Box) umgesetzt; Optik headless gegen die CPU-Referenz
       geprueft.
-- [ ] GPU-Look einmal im Bitwig-Host gegen die CPU-Referenz sichten
-      (manueller Host-Check).
+- [x] GPU-Look einmal im Bitwig-Host gegen die CPU-Referenz sichten
+      (manueller Host-Check, abgehakt 29.12.2026).
 - [x] CPU/GPU-Bloom-/Grain-Paritaet umgesetzt und Doku angeglichen:
       `FilmEffect` nutzt denselben halb aufgeloesten 2x2-Bright-Pass,
       9-Tap-Gaussian, bilineares Upsampling, Design-Koordinaten-Grain und

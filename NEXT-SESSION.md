@@ -7,10 +7,11 @@ Befehle und die offenen Punkte.
 
 - **Release 1.7.3 veroeffentlicht (28.12.2026):**
   https://github.com/studioBischof/KLANG/releases/tag/v1.7.3
-  (Tag `v1.7.3`, Commit `0f66aba`; `KLANG-1.7.3-win64.zip`, 10.559.812 Bytes,
-  SHA-256 `F9E552CA09B6048CE449791AD3FCCE873DD604098977E19B561D4AAC2177793B`;
-  Silent-Refresh mit Atom-Update-Check-Fix und Update-Hinweis als reiner Text (nicht klickbar); lokale VSTs auf 1.7.3/1.1.3 umgestellt
-  zeigen den Hinweis auf v1.7.3;
+  (Tag `v1.7.3`, Commit `0f66aba`; `KLANG-1.7.3-win64.zip`, 10.561.258 Bytes,
+  SHA-256 `86EA75823B30E53767264E615CD81D52EDECD5DEA4015BF665E7EE4096ECFC91`;
+  Silent-Refresh mit Atom-Update-Check-Fix, Update-Hinweis als reiner Text,
+  Hover-Tastaturbedienung, aktualisiertem README/Manual/Landingpage; lokale
+  VST3s und CLAPs auf 1.7.3/1.1.3 mit Hover-Feature umgestellt;
   lokaler MCP-Server `http://127.0.0.1:61170/mcp` inkl. `--check-mcp`,
   GitHub-Update-Hinweis, zweispaltiges GUI-OPTIONS-Layout, enge Fokusrahmen
   fuer IR-Dropdown/Footer-Link, IR-LowCut-Preset-Switch-Fix; 40 Gates gruen).
@@ -101,7 +102,7 @@ Befehle und die offenen Punkte.
 ### 4. Weitere optionale Punkte (nicht release-blockierend)
 - [x] Dropdown-Halo per Bounding-Box/Clip optimieren (GPU + CPU); Optik
   headless gegen CPU-Referenz geprueft.
-- [ ] GPU-Look einmal im Bitwig-Host gegen CPU-Referenz sichten (manueller
+- [x] GPU-Look einmal im Bitwig-Host gegen CPU-Referenz sichten (manueller
   Host-Check).
 - [x] CPU/GPU-Bloom-/Grain-Paritaet umgesetzt (halb aufgeloester 2x2-Bright,
   9-Tap-Gaussian, bilineares Upsampling, Design-Grain inkl. Y-Orientierung,
