@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Hover keyboard operation (KLANG and SCHLAG):** hovering a dropdown, knob,
+  slider, toggle or toggle button routes the arrow keys straight to it without
+  clicking first (fine step on knobs/sliders, item stepping on dropdowns,
+  toggling on switches/buttons). Hovering now also takes the keys from a
+  previously clicked/focused control until the pointer leaves; open popups,
+  dialogs and text fields keep their keys. Shared helpers cover plain JUCE
+  combo boxes and on/off buttons, and SCHLAG uses the same hover layer with
+  its custom widgets (power/LFO sync toggles, scope mode, send matrix,
+  sequencer grid, RANDOM voice switches).
+
 ## 1.7.3 - 2026-12-28
 
 ### Changes

@@ -92,6 +92,11 @@ keyboard; **Esc** or a mouse click clears it.
 - **Arrow keys** adjust knobs/sliders and step choices, switches and envelope
   graph stages; **Enter/Space** activates the focused control (toggles,
   opening lists, cycling envelope curves, adding a mod row).
+- **Hover arrow keys:** without clicking, point at a dropdown, toggle/button,
+  knob or slider and use the arrow keys to step/select it directly (knobs and
+  sliders use the fine step). Hovering another control takes the keys from a
+  previously clicked one; open lists, dialogs and text fields keep their own
+  keys.
 - **Overlays and lists** keep focus trapped: **GUI OPTIONS**, **MASTER FX
   CHAIN** and the tutorial follow their visible-control order, and the Master
   FX overlay walks its top row left-to-right (Amp Volume, FX switch, ER,

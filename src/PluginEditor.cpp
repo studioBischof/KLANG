@@ -5254,6 +5254,9 @@ bool MacroSixEditor::keyPressed(const juce::KeyPress& key)
     if (dispatchTabFocusKey(key))
         return true;
 
+    if (dispatchHoverArrowKey(key))
+        return true;
+
     if (mods.isCommandDown() && ! mods.isAltDown())
     {
         const int code = key.getKeyCode();
@@ -7661,11 +7664,10 @@ void MacroSixEditor::ensureHoverArrowContentFocus()
     if (focused == &content)
         return;
 
-    // A focused descendant of content (e.g. a clicked dropdown) keeps its own
-    // focus-based arrow handling; content still receives bubbling key events.
-    if (focused != nullptr && content.isParentOf(focused))
-        return;
-
+    // A previously clicked/focused child (e.g. a closed dropdown) keeps its
+    // own keyboard focus until the pointer hovers another control: remember
+    // it, then hand focus to the content router so the hovered control wins
+    // the arrow keys. Text editors never reach here (isHoverArrowBlocked).
     if (focused != nullptr && focused != this && isParentOf(focused))
         hoverArrowRememberedFocus = focused;
 

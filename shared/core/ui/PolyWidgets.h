@@ -3089,13 +3089,24 @@ public:
     bool canStepWithArrowKeys() const
     {
         return isEnabled()
-               && (getClickingTogglesState() || segmentCount > 1);
+               && (getClickingTogglesState() || segmentCount > 1
+                   || (bool) getProperties().getWithDefault(
+                       "arrowToggleSelf", false));
     }
 
     bool arrowStep(int delta)
     {
         if (! canStepWithArrowKeys() || delta == 0)
             return false;
+
+        // Independent on/off buttons that happen to be laid out as a row
+        // (e.g. SCHLAG's RANDOM "Selected Voices" switches) toggle themselves
+        // instead of walking a radio group.
+        if ((bool) getProperties().getWithDefault("arrowToggleSelf", false))
+        {
+            triggerClick();
+            return true;
+        }
 
         if (segmentCount > 1)
         {
@@ -4334,6 +4345,9 @@ inline bool isArrowOperableControl(juce::Component* component)
     if (auto* combo = dynamic_cast<ModelComboBox*>(component))
         return combo->getNumItems() > 0;
 
+    if (auto* combo = dynamic_cast<juce::ComboBox*>(component))
+        return combo->getNumItems() > 0;
+
     if (auto* choice = dynamic_cast<MacroSixChoice*>(component))
         return choice->canStepWithArrowKeys();
 
@@ -4358,6 +4372,11 @@ inline bool isArrowOperableControl(juce::Component* component)
     if (auto* slider = dynamic_cast<juce::Slider*>(component))
         return slider->isEnabled() && slider->isVisible()
                && slider->getMaximum() > slider->getMinimum();
+
+    // Plain JUCE buttons only respond to hover arrows when they are real
+    // on/off toggles (action buttons like Save/Delete stay click-only).
+    if (auto* button = dynamic_cast<juce::Button*>(component))
+        return button->getClickingTogglesState();
 
     return false;
 }
@@ -4429,6 +4448,41 @@ inline bool stepSliderByArrowKey(juce::Slider& slider, int delta)
     return true;
 }
 
+// Steps a plain juce::ComboBox (e.g. SCHLAG's pattern selector) by one item,
+// wrapping around and skipping separators/disabled entries. Sends a change
+// notification so the combo's onChange runs like after a mouse selection.
+inline bool stepGenericComboBoxByArrow(juce::ComboBox& combo, int delta)
+{
+    if (! combo.isEnabled() || delta == 0)
+        return false;
+
+    const int count = combo.getNumItems();
+
+    if (count <= 0)
+        return false;
+
+    int index = combo.getSelectedItemIndex();
+
+    if (index < 0)
+        index = delta > 0 ? -1 : count;
+
+    for (int n = 0; n < count; ++n)
+    {
+        index = ((index + delta) % count + count) % count;
+        const int id = combo.getItemId(index);
+
+        if (id > 0 && combo.isItemEnabled(id))
+        {
+            if (combo.getSelectedItemIndex() != index)
+                combo.setSelectedItemIndex(index, juce::sendNotificationSync);
+
+            return true;
+        }
+    }
+
+    return false;
+}
+
 inline bool dispatchArrowKeyToControl(juce::Component* target,
                                       const juce::KeyPress& key, int delta)
 {
@@ -4456,6 +4510,15 @@ inline bool dispatchArrowKeyToControl(juce::Component* target,
     if (auto* settings = dynamic_cast<GuiSettingsButton*>(target))
         return settings->arrowStep(delta);
 
+    if (auto* button = dynamic_cast<juce::Button*>(target))
+    {
+        if (! button->getClickingTogglesState())
+            return false;
+
+        button->triggerClick();
+        return true;
+    }
+
     if (auto* knob = dynamic_cast<MacroSixKnob*>(target))
     {
         const int direction = sliderArrowDirection(key);
@@ -4473,6 +4536,9 @@ inline bool dispatchArrowKeyToControl(juce::Component* target,
 
     if (auto* combo = dynamic_cast<ModelComboBox*>(target))
         return combo->keyPressed(key);
+
+    if (auto* combo = dynamic_cast<juce::ComboBox*>(target))
+        return stepGenericComboBoxByArrow(*combo, delta);
 
     return false;
 }
