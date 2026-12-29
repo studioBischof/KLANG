@@ -116,12 +116,6 @@ overwritten.
   confirmation, into the system trash).
   **Save As** selects the target folder above the name and can create new
   folders; **Open Folder** in Settings opens the user folder `Documents/KLANG`.
-- **Theme:** Film is the only theme in KLANG. Legacy Dark/Mid-Dark/Cream/Video
-  themes and theme XML/palette customization are retired for KLANG (the
-  shared UI kit keeps them for SCHLAG in `schlag_ui`). GUI state is
-  stored in `Documents/KLANG/ui/gui-state.json` schema v10 (Value Labels,
-  Animations, graph toggles); older state files and `gui-state-film.json` are
-  migrated automatically, and preset files never carry theme/style keys.
 - **MCP server:** Settings → **MCP SERVER** toggles a local Streamable-HTTP
   MCP server (`http://127.0.0.1:61170/mcp`, **Copy URL** + status line;
   persisted as `mcpEnabled` in `gui-state.json`). It runs while the plugin
@@ -134,11 +128,6 @@ overwritten.
   Settings version line shows the plain text hint
   `KLANG v1.7.3 - an update is available on GitHub: v1.7.4` (not a link; the
   project URL line below remains clickable).
-- **Header logo:** the KLANG wordmark is followed directly by three sine waves
-  (smallest wave in the theme highlight red, the two outer waves attenuated
-  with round caps; 24 px high, 2.2 px after the G). It replaces the former red
-  full stop; vector sources live in `design/logo/` (`klang-waves.svg`,
-  `klang-logo-dark.svg`, `klang-logo-cream.svg`).
 
 ## Options
 
