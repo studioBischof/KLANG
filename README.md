@@ -47,31 +47,6 @@ overwritten.
   bias, in/out gain, wow/flutter with sync, IPS 15/30, gain-normalised Drive
   and a runtime Tape Auto Gain helper). Dedicated overlay, per-stage toggles
   in the title bar and a master bypass.
-- **Film theme (Film-only):** KLANG's sole visual identity: matte crimson hero
-  sections, neutral grey side panels, white ink, hairlines and a subtle film
-  grain/glow post-process over a 1388 x 748 canvas. The VOICES card includes
-  GLIDE and HOLD; FILTER, FILTER ENVELOPE and AMP ENVELOPE share a taller top
-  row with 128 px graphs, while FILTER MODS, LFO and MOD MATRIX form the lower
-  row. GUI OPTIONS keeps only theme-neutral options (Value Labels, Animations,
-  User Folder, Credits). If the GPU post-process is unavailable, the CPU
-  fallback keeps the same layout/colours and static background grain (as a
-  cached tiled overlay, without a full-canvas CPU effect) but omits
-  glow/halo; GUI OPTIONS shows a **FILM RENDERER: CPU FALLBACK** notice. Set
-  `"filmCpuFallback": true` in `Documents/KLANG/ui/gui-state.json` to force
-  CPU mode deliberately (`false` restores automatic GPU selection).
-- **Unified numeric value display:** one formatter for editor and host/DAW.
-  No percentages or percent scaling: unitless controls show normalised
-  numbers (`0.000 … 1.000` / `-1.000 … +1.000`); physical values carry units
-  (`dB`, `Hz`/`kHz`, `ms`/`s`, `st`/`ct`, `:1`) and positive dB/st/ct/bipolar
-  values carry `+`. Decimals follow the finest fine-mode resolution. ADSR
-  Attack/Decay/Release show real `ms`/`s` time. See
-  `docs/value-display-concept.md`.
-- **Keyboard & accessibility:** Tab / Shift+Tab traverses every visible
-  control in visual order (including graphs, overlays and open lists keep
-  focus trapped); the white focus ring appears only for keyboard navigation,
-  arrows edit the focused control, Enter/Space activates it, Esc or a mouse
-  click clears the ring. Custom controls expose names, descriptions, values
-  and actions to screen readers.
 - **Polyphony & unison:** up to 24 voices with round-robin allocation and
   current/retrigger voice stealing; unison stacks up to the voice count with
   spread, detune and equal-power panning; glide/legato and voice hold/latch
@@ -105,6 +80,13 @@ overwritten.
   Amount for host-only parameters such as Plaits Level / Accent). Menus sort
   alphabetically and new entries are appended, so existing presets keep their
   routings.
+- **Unified numeric value display:** one formatter for editor and host/DAW.
+  No percentages or percent scaling: unitless controls show normalised
+  numbers (`0.000 … 1.000` / `-1.000 … +1.000`); physical values carry units
+  (`dB`, `Hz`/`kHz`, `ms`/`s`, `st`/`ct`, `:1`) and positive dB/st/ct/bipolar
+  values carry `+`. Decimals follow the finest fine-mode resolution. ADSR
+  Attack/Decay/Release show real `ms`/`s` time. See
+  `docs/value-display-concept.md`.
 - Custom two-column preset browser: folders + root presets on the left, the
   active folder's presets on the right, current preset marked and scrolled to.
 - Keyboard operation for all dropdowns and browser lists: arrow keys and
@@ -128,6 +110,12 @@ overwritten.
   Settings version line shows the plain text hint
   `KLANG v1.7.3 - an update is available on GitHub: v1.7.4` (not a link; the
   project URL line below remains clickable).
+- **Keyboard & accessibility:** Tab / Shift+Tab traverses every visible
+  control in visual order (including graphs, overlays and open lists keep
+  focus trapped); the white focus ring appears only for keyboard navigation,
+  arrows edit the focused control, Enter/Space activates it, Esc or a mouse
+  click clears the ring. Custom controls expose names, descriptions, values
+  and actions to screen readers.
 
 ## Options
 
