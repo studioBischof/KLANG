@@ -21,10 +21,10 @@
   `note_on`, `note_off`, `all_notes_off`. Remote MCP clients (e.g. OpenCode)
   connect with type `remote` and URL `http://127.0.0.1:61170/mcp`.
 - **GitHub update notice:** When a newer release exists on GitHub
-  (`studioBischof/KLANG`), the Settings footer shows a clickable
-  `KLANG v1.7.3 – an update is available on GitHub: v…` next to the version;
-  clicking opens the landing page `https://studiobischof.github.io/KLANG/`.
-  The version line is normal bold white text.
+  (`studioBischof/KLANG`), the Settings footer shows
+  `KLANG v1.7.3 – an update is available on GitHub: v…` as plain status text
+  next to the version (not a link; the project URL line below stays
+  clickable). The version line is normal bold white text.
 - **GUI OPTIONS layout:** two-column grid (`VALUE LABELS | ANIMATIONS`,
   `USER FOLDER | MCP SERVER`), followed by the full-width version footer and
   `THANKS TO THE OPEN SOURCES FROM` credits. The Value Labels hint wraps

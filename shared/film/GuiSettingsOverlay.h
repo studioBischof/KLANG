@@ -76,30 +76,6 @@ public:
             drawTitleRule(folderCaption, leftEnd);
             drawTitleRule(mcpCaption, rightEnd);
 
-            // Update notice is a clickable link: underline it like the project
-            // link when a newer GitHub release is available.
-            if (updateLabel.isVisible() && updateLabel.getText().isNotEmpty())
-            {
-                const auto updateArea = updateLabel.getBounds();
-                const auto updateBorder = updateLabel.getBorderSize();
-                const juce::Font updateFont { updateLabel.getFont() };
-                juce::GlyphArrangement updateGlyphs;
-                updateGlyphs.addLineOfText(updateFont, updateLabel.getText(),
-                                           0.0f, 0.0f);
-                const auto updateInk = updateGlyphs.getBoundingBox(
-                    0, updateGlyphs.getNumGlyphs(), true);
-
-                if (updateInk.getWidth() > 0.0f)
-                {
-                    g.setColour(accent);
-                    const float textX =
-                        (float) updateArea.getX()
-                        + (float) updateBorder.getLeft();
-                    g.fillRect(textX + updateInk.getX(),
-                               (float) updateArea.getBottom() - 1.0f,
-                               updateInk.getWidth(), 1.0f);
-                }
-            }
         };
 
         title.setText(texts.title, juce::dontSendNotification);
@@ -253,15 +229,11 @@ public:
         panel.addAndMakeVisible(linkLabel);
 
         // Shown only when GitHub reports a newer release: sits on the same
-        // row as the version number, clickable to the project landing page.
+        // row as the version number. Plain status text, not a link (the
+        // project URL is the clickable line underneath).
         updateLabel.setFont(juce::Font(klangfont::options(designtokens::typography::body)));
         updateLabel.setColour(juce::Label::textColourId, accent);
-        updateLabel.setTooltip("Open project landing page");
-        updateLabel.onClick = [this]
-        {
-            if (updateUrl.isNotEmpty())
-                juce::URL(updateUrl).launchInDefaultBrowser();
-        };
+        updateLabel.setInterceptsMouseClicks(false, false);
         panel.addAndMakeVisible(updateLabel);
         updateLabel.setVisible(false);
 
@@ -815,7 +787,7 @@ private:
     juce::Label mcpHintLabel;
     bool renderStatusVisible = false;
     MacroSixLinkLabel linkLabel;
-    MacroSixLinkLabel updateLabel;
+    juce::Label updateLabel;
     juce::String linkUrl;
     juce::String updateUrl;
     juce::String mcpCopyUrl;

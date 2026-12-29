@@ -131,8 +131,9 @@ overwritten.
   `list_presets`, `load_preset`, `save_preset`, `note_on`, `note_off`,
   `all_notes_off`). Remote-MCP clients (e.g. OpenCode) use type `remote` and
   url `http://127.0.0.1:61170/mcp`. When a newer GitHub release exists, the
-  Settings version line shows a clickable `KLANG v1.7.3 – an update is available on GitHub: v1.7.4`
-  hint linking to `https://studiobischof.github.io/KLANG/`.
+  Settings version line shows the plain text hint
+  `KLANG v1.7.3 - an update is available on GitHub: v1.7.4` (not a link; the
+  project URL line below remains clickable).
 - **Header logo:** the KLANG wordmark is followed directly by three sine waves
   (smallest wave in the theme highlight red, the two outer waves attenuated
   with round caps; 24 px high, 2.2 px after the G). It replaces the former red
