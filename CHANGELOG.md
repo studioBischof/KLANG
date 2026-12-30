@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **Sequencer Notes button:** new `NOTES` button right of the Rate/Division
+  knob switches the 5-step sequencer directly into note mode (host parameter
+  `seqNotesMode`, "Sequencer Note Mode"). It plays the step values as notes
+  at full depth without a mod-matrix routing; incoming MIDI notes set the
+  sequence root pitch, exactly like `Seq/SEQ T` routed to `Seq/Notes`.
+- **Sequencer arp patterns:** the SEQUENCER title bar now has a pattern
+  dropdown on the right with classic arpeggio step presets (`3 Up/Down`
+  major/minor, `4 Up/Down` major/minor plus `4 Up-Down`,
+  `5 Up/Down/Up-Down`). Selecting a
+  preset writes all five step faders, enables the steps and sets the Range;
+  manual edits show `CUSTOM` until the values match a preset again.
+- **Sequencer note readouts:** in sequencer note mode (NOTES button or
+  `Seq/SEQ T` routed to `Seq/Notes`/`Seq/Pitch`) the step value readouts show
+  the resulting note names (`C4`, `E4`, `G4`, ...) against the last MIDI root
+  note instead of the normalised numeric values.
+- **Sequencer panel reveal:** loading a preset (or restoring a project state)
+  with active sequencer note mode automatically shows the SEQUENCER panel
+  instead of AMP ENVELOPE, making the source of the sound visible.
+
 ## 1.7.3 - 2026-12-28
 
 ### Changes

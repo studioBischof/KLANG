@@ -751,6 +751,14 @@ private:
     void showFilterMenu();
     void showModelMenu();
     void showChoiceMenu(ModelComboBox& box);
+    void showSeqPatternMenu();
+    void applySeqPattern(int index);
+    void stepSeqPattern(int delta);
+    void syncSeqPatternSelection();
+    void revealSequencerIfNoteModeActive();
+    float seqNoteDisplayDepth() const;
+    juce::String formatSeqStepValue(float stepValue,
+                                    const juce::String& fallback) const;
     void showModMenu(PresetComboBox& box, const juce::String& parameterId);
     void showIrMenu();
     void closeBrowserPopups();
@@ -1166,6 +1174,7 @@ private:
     std::unique_ptr<juce::LookAndFeel_V4> filmPresetMenuLookAndFeel;
     std::unique_ptr<BrowserPopup> modelBrowser;
     std::unique_ptr<BrowserPopup> choiceBrowser;
+    std::unique_ptr<BrowserPopup> seqPatternBrowser;
     std::unique_ptr<BrowserPopup> modBrowser;
     std::unique_ptr<BrowserPopup> irBrowser;
     // Mode-A hover tips for closed combos (content coords, scale 1).
@@ -1266,6 +1275,13 @@ private:
     MacroSixPushButton seqSyncButton{ "Sync" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         seqSyncAttachment;
+    MacroSixPushButton seqNotesButton{ "NOTES" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        seqNotesAttachment;
+    ModelComboBox seqPatternCombo;
+    int seqNoteSourceChoice = -1;
+    int seqNoteDestNotesChoice = -1;
+    int seqNoteDestPitchChoice = -1;
     int seqPanelMode = 0;
     void setSeqPanelMode(int mode, bool store);
     void layoutGlideRow(juce::Rectangle<int> frame);

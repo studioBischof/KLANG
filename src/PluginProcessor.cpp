@@ -1731,6 +1731,7 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_scopeLfo = apvts.getRawParameterValue("scopeLfo");
     cachedParam.p_scopePost = apvts.getRawParameterValue("scopePost");
     cachedParam.p_seqDivision = apvts.getRawParameterValue("seqDivision");
+    cachedParam.p_seqNotesMode = apvts.getRawParameterValue("seqNotesMode");
     cachedParam.p_seqRange = apvts.getRawParameterValue("seqRange");
     cachedParam.p_seqRate = apvts.getRawParameterValue("seqRate");
     cachedParam.p_seqSync = apvts.getRawParameterValue("seqSync");
@@ -2508,6 +2509,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{"seqSync", 1}, "Sequencer Sync", false));
 
+    // Direct note-mode switch (the NOTES button next to Rate): plays the
+    // sequencer steps as transposed notes without a matrix routing. The last
+    // MIDI note sets the root pitch, like SEQ T routed to Seq/Notes.
+    layout.add(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{"seqNotesMode", 1}, "Sequencer Note Mode", false));
+
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"seqDivision", 1}, "Sequencer Division",
         juce::StringArray{"128/1", "64/1", "32/1", "16/1", "8/1", "4/1",
@@ -2767,7 +2774,7 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     seqPhase = 0.0f;
     seqIndex = 0;
     seqValue = 0.5f;
-    seqRootNote = 60;
+    seqRootNote.store(60, std::memory_order_relaxed);
     seqNote = -1;
     seqNoteActive = false;
     seqNoteModeActive = false;
@@ -4622,13 +4629,18 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         modDest[(size_t)m] = modDestChoiceIds()[(size_t)destChoice];
     }
 
-    // SEQ T plays notes only when it is routed to Notes or Pitch. Its amount
-    // sets the pitch range (100 % = ±24 semitones). On all other destinations
-    // it is a normal modulation source; with None it does nothing.
+    // SEQ T plays notes when it is routed to Notes or Pitch; its amount sets
+    // the pitch range (100 % = ±24 semitones). The sequencer NOTES button
+    // enables the same note mode directly at full depth without a matrix slot.
+    // On all other destinations SEQ T is a normal modulation source; with
+    // None it does nothing.
     constexpr int kNotesDest = 10;
     constexpr int kPitchDest = 12;
-    bool seqNoteMode = false;
-    float seqNoteDepth = 0.0f;
+    const bool seqDirectNoteMode =
+        cachedParam.p_seqNotesMode != nullptr
+        && cachedParam.p_seqNotesMode->load() > 0.5f;
+    bool seqNoteMode = seqDirectNoteMode;
+    float seqNoteDepth = seqDirectNoteMode ? 1.0f : 0.0f;
 
     for (int m = 0; m < 10; ++m)
         if (modEnabled[(size_t)m] && modSource[(size_t)m] == 8
@@ -5080,7 +5092,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             if (seqMidiRootOnly)
             {
                 if (note >= 0 && note < 128)
-                    seqRootNote = note;
+                    seqRootNote.store(note, std::memory_order_relaxed);
 
                 continue;
             }
@@ -5121,7 +5133,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             {
                 keyHeld[(size_t)note] = true;
                 noteSustained[(size_t)note] = false;
-                seqRootNote = note;
+                seqRootNote.store(note, std::memory_order_relaxed);
             }
 
             startNote(note, msg.getFloatVelocity());
@@ -5276,7 +5288,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const auto seqNoteForValue = [&](float value)
     {
         const float offset = (value - 0.5f) * 48.0f * seqNoteDepth;
-        return juce::jlimit(0, 127, seqRootNote + (int)std::lround(offset));
+        return juce::jlimit(
+            0, 127,
+            seqRootNote.load(std::memory_order_relaxed)
+                + (int) std::lround(offset));
     };
 
     if (seqNoteMode && sequencerRunning && !seqNoteModeActive)
@@ -9461,13 +9476,13 @@ void MacroSixAudioProcessor::processClapInputEvents()
 
             if (seqMidiRootOnly)
             {
-                seqRootNote = e.key;
+                seqRootNote.store(e.key, std::memory_order_relaxed);
                 continue;
             }
 
             keyHeld[(size_t)e.key] = true;
             noteSustained[(size_t)e.key] = false;
-            seqRootNote = e.key;
+            seqRootNote.store(e.key, std::memory_order_relaxed);
 
             // Latch handling mirrors the MIDI path in processBlock: a new
             // chord replaces the latched one only after every previously

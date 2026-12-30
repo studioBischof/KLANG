@@ -5635,6 +5635,85 @@ int runKlangRender(int argc, char** argv)
                   << "envTrig low=" << ampLow << " trig=" << ampTrig << " "
                   << (trigOk ? "ok" : "bad") << "\n";
 
+        // Direct sequencer note mode (NOTES button): no matrix routing, and
+        // the MIDI root note sets the pitch. A +12 semitone root change doubles
+        // the frequency of the steady sequenced note.
+        auto renderSeqRootHz = [&](int rootNote)
+        {
+            auto p = std::make_unique<MacroSixAudioProcessor>();
+            set(*p, "shape", 0.0f);
+            set(*p, "timbre", -1.0f);
+            set(*p, "color", 0.0f);
+            set(*p, "cutoff", 12000.0f);
+            set(*p, "resonance", 0.0f);
+            set(*p, "filterEnvAmount", 0.0f);
+            set(*p, "velocityToCutoff", 0.0f);
+            set(*p, "velocityToAmp", 0.0f);
+            set(*p, "keytrack", 0.0f);
+            set(*p, "ampAttack", 0.002f);
+            set(*p, "ampDecay", 0.1f);
+            set(*p, "ampSustain", 100.0f);
+            set(*p, "ampRelease", 0.02f);
+            set(*p, "masterFxEnabled", 0.0f);
+            set(*p, "voiceCount", 1.0f);
+            set(*p, "unison", 1.0f);
+            set(*p, "seqSync", 0.0f);
+            set(*p, "seqRate", 0.1f);
+            set(*p, "seqRange", 1.0f);
+            set(*p, "seqNotesMode", 1.0f);
+
+            for (int i = 1; i <= 5; ++i)
+            {
+                const auto stepId = "seqStep" + juce::String(i);
+                const auto onId = "seqStepOn" + juce::String(i);
+                set(*p, stepId.toRawUTF8(), 50.0f);
+                set(*p, onId.toRawUTF8(), 1.0f);
+            }
+
+            p->setPlayConfigDetails(0, 2, 48000.0, 256);
+            p->prepareToPlay(48000.0, 256);
+
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            midi.addEvent(
+                juce::MidiMessage::noteOn(1, rootNote, (juce::uint8)100), 0);
+
+            int crossings = 0;
+            float previous = 0.0f;
+            int sampleIndex = 0;
+
+            for (int block = 0; block < 200; ++block)
+            {
+                buffer.clear();
+                p->processBlock(buffer, midi);
+                midi.clear();
+                const float* samples = buffer.getReadPointer(0);
+
+                for (int i = 0; i < 256; ++i, ++sampleIndex)
+                {
+                    if (sampleIndex < 12000 || sampleIndex >= 36000)
+                        continue;
+
+                    if (previous <= 0.0f && samples[i] > 0.0f)
+                        ++crossings;
+
+                    previous = samples[i];
+                }
+            }
+
+            return (double) crossings / 0.5;
+        };
+
+        const double seqRoot60 = renderSeqRootHz(60);
+        const double seqRoot72 = renderSeqRootHz(72);
+        const bool seqDirectOk =
+            seqRoot60 > 100.0
+            && std::abs(seqRoot72 / seqRoot60 - 2.0) < 0.08;
+        std::cout << std::fixed << std::setprecision(1)
+                  << "seqDirect root60=" << seqRoot60
+                  << " root72=" << seqRoot72 << " "
+                  << (seqDirectOk ? "ok" : "bad") << "\n";
+
         // Amount modulation (Matrix/MODnAm) and repeated-source slots. Both
         // paths must keep the exact modulation semantics after the slot
         // compaction/source cache optimisation.
@@ -5714,8 +5793,8 @@ int runKlangRender(int argc, char** argv)
                   << " split=" << rmsSplit
                   << " " << (cacheOk ? "ok" : "bad") << "\n";
 
-        return choicesOk && pitchOk && adsrOk && trigOk && amountModOk
-                       && cacheOk
+        return choicesOk && pitchOk && adsrOk && trigOk && seqDirectOk
+                       && amountModOk && cacheOk
                    ? 0
                    : 1;
     }

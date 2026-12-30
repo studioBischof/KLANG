@@ -2719,17 +2719,33 @@ that can modulate any parameter or play short melodic patterns.
   independently of the host transport. With **Sync** on, the Rate knob
   becomes **Division**; the sequencer follows the host tempo, starts and stops
   with the transport and resets to step 1 on playback start.
+- **Notes** (to the right of Rate/Division) switches the sequencer directly
+  into note mode: it plays the steps as transposed notes without a mod-matrix
+  routing, at full pitch depth (100 % = ±24 semitones). The MIDI notes you
+  play set the root pitch. In note mode the step value readouts show note
+  names (for example `C4`, `E4`, `G4`) instead of the normalised `0.000 ...
+  1.000` values. The button is the host parameter `Sequencer Note Mode`
+  (`seqNotesMode`). Loading a preset that actively plays sequencer notes
+  (Notes on, or `Seq/SEQ T` routed to `Seq/Notes`/`Seq/Pitch`) opens the
+  **SEQUENCER** panel automatically instead of **AMP ENVELOPE**.
+- The **arp pattern dropdown** in the sequencer title bar (right) offers the
+  step presets **3 Up**, **3 Down**, **3 Up Min**, **3 Down Min**, **4 Up**,
+  **4 Down**, **4 Up Min**, **4 Down Min**, **4 Up-Down**, **5 Up**,
+  **5 Down** and **5 Up-Down**. Choosing one writes all five step faders, switches the steps
+  on and sets **Range** to the pattern length. After manual step/range/light
+  edits the dropdown shows **Custom** until the values match a preset again.
 
 The current step value is available as the modulation source `Seq/SEQ` and
 can be routed to any destination — cutoff, timbre, pan, tape drive and so on.
 
-Special case: route `Seq/SEQ T` to **Seq/Notes** or **Seq/Pitch** and the
-sequencer plays actual transposed notes instead of a continuous modulation
-value. The root is the last MIDI note you played; a step value of `0.500` is
-the root, lower steps play below it and higher steps above it (about ±2
-octaves at `1.000` amount). Each step advance starts the next note, so keep
-the amp release short for clear steps. Stopping the transport while synced,
-or removing the routing, releases the playing note.
+Special case: press **Notes** or route `Seq/SEQ T` to **Seq/Notes** or
+**Seq/Pitch** and the sequencer plays actual transposed notes instead of a
+continuous modulation value. The root is the last MIDI note you played; a
+step value of `0.500` is the root, lower steps play below it and higher steps
+above it (about ±2 octaves at `1.000` amount). Each step advance starts the
+next note, so keep the amp release short for clear steps. Stopping the
+transport while synced, switching **Notes** off or removing the routing
+releases the playing note.
 
 While the sequencer is running in this note mode (synced while the transport
 plays, or always when unsynced), incoming MIDI/piano notes **do not trigger
@@ -2749,6 +2765,9 @@ the destination entries).
 - **Melodic loop:** `Seq/SEQ T` → `Seq/Pitch` at `+1.000` with steps around
   `0.500` (e.g. `0.50 / 0.58 / 0.67 / 0.75 / 0.62`), Range 4, synced `1/4`; shorten the
   amp release so each step speaks as its own note.
+- **Arp:** switch **Notes** on, choose an arp pattern in the sequencer title
+  bar (e.g. **5 Up-Down**), Sync on and Division `1/8`; hold a MIDI key and
+  shorten the amp release so every step speaks clearly.
 - **Evolving length:** modulate `Seq/Range` with a slow LFO so the loop
   breathes between two and five steps. <a id="lfos"></a>
 

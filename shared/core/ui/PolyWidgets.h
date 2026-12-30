@@ -718,10 +718,15 @@ public:
     }
 
     // Formatted current value in the same notation used for drag readouts
-    // (e.g. the sequencer step value strip).
+    // (e.g. the sequencer step value strip), including optional display
+    // providers such as note names in sequencer note mode.
     juce::String getValueText()
     {
-        return slider.getTextFromValue(slider.getValue());
+        const double value = slider.getValue();
+        const auto defaultText = slider.getTextFromValue(value);
+        return valueTextProvider
+                   ? valueTextProvider(value, defaultText)
+                   : defaultText;
     }
 
     // Parameter ID this knob is attached to (used by UI regression checks
@@ -1178,7 +1183,14 @@ public:
                 return text.isNotEmpty() ? text : knobParameterId;
             },
             [] { return juce::String("Knob"); },
-            [this] { return slider.getTextFromValue(slider.getValue()); },
+            [this]
+            {
+                const double value = slider.getValue();
+                const auto defaultText = slider.getTextFromValue(value);
+                return valueTextProvider
+                           ? valueTextProvider(value, defaultText)
+                           : defaultText;
+            },
             false);
     }
 

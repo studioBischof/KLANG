@@ -471,6 +471,38 @@ bool isTutorialFolderKey(const juce::String& folderKey)
     return key.equalsIgnoreCase("Tutorial")
            || key.startsWithIgnoreCase("Tutorial/");
 }
+
+// Sequencer step presets. Slope is the same 0..100 step range the five faders
+// use; note mode maps 50 = root and ±2.0833 per semitone around it (100 % =
+// ±24 semitones), so e.g. 58.3 = +4 semitones (major third) and 75.0 = +12.
+// Every pattern sets all five faders plus the loop length; entries are
+// matched against the live step parameters to show the current selection.
+struct SeqPatternPreset
+{
+    const char* name;
+    int length;
+    std::array<float, 5> steps;
+};
+
+const std::vector<SeqPatternPreset>& seqPatternPresets()
+{
+    static const std::vector<SeqPatternPreset> presets{
+        { "3 Up", 3, { 50.0f, 58.3f, 64.6f, 50.0f, 50.0f } },
+        { "3 Down", 3, { 64.6f, 58.3f, 50.0f, 50.0f, 50.0f } },
+        { "3 Up Min", 3, { 50.0f, 56.2f, 64.6f, 50.0f, 50.0f } },
+        { "3 Down Min", 3, { 64.6f, 56.2f, 50.0f, 50.0f, 50.0f } },
+        { "4 Up", 4, { 50.0f, 58.3f, 64.6f, 75.0f, 50.0f } },
+        { "4 Down", 4, { 75.0f, 64.6f, 58.3f, 50.0f, 50.0f } },
+        { "4 Up Min", 4, { 50.0f, 56.2f, 64.6f, 75.0f, 50.0f } },
+        { "4 Down Min", 4, { 75.0f, 64.6f, 56.2f, 50.0f, 50.0f } },
+        { "4 Up-Down", 4, { 50.0f, 58.3f, 64.6f, 58.3f, 50.0f } },
+        { "5 Up", 5, { 50.0f, 58.3f, 64.6f, 75.0f, 83.3f } },
+        { "5 Down", 5, { 83.3f, 75.0f, 64.6f, 58.3f, 50.0f } },
+        { "5 Up-Down", 5, { 50.0f, 58.3f, 64.6f, 75.0f, 64.6f } }
+    };
+
+    return presets;
+}
 }
 
 
@@ -775,6 +807,17 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     ampEnvTitleSwitch.onSelect = [this](int index) { setSeqPanelMode(index, true); };
     content.addAndMakeVisible(ampEnvTitleSwitch);
 
+    if (auto* sourceChoice = dynamic_cast<juce::AudioParameterChoice*>(
+            processor.apvts.getParameter("mod1Source")))
+        seqNoteSourceChoice = sourceChoice->choices.indexOf("Seq/SEQ T");
+
+    if (auto* destChoice = dynamic_cast<juce::AudioParameterChoice*>(
+            processor.apvts.getParameter("mod1Dest")))
+    {
+        seqNoteDestNotesChoice = destChoice->choices.indexOf("Seq/Notes");
+        seqNoteDestPitchChoice = destChoice->choices.indexOf("Seq/Pitch");
+    }
+
     for (int i = 0; i < 5; ++i)
     {
         seqFaders[(size_t)i] = std::make_unique<MacroSixKnob>(
@@ -783,6 +826,11 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         registerTooltipKey(*seqFaders[(size_t)i],
                            "seqStep" + juce::String(i + 1));
         seqFaders[(size_t)i]->setLabelVisible(false);
+        seqFaders[(size_t)i]->setValueTextProvider(
+            [this](double value, const juce::String& defaultText)
+            {
+                return formatSeqStepValue((float) value, defaultText);
+            });
         seqFaders[(size_t)i]->onDragText = [this](const juce::String& valueText)
         {
             // While a step is adjusted the running light becomes a value
@@ -872,8 +920,49 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
             processor.apvts, "seqSync", seqSyncButton);
 
+    seqNotesButton.setTooltip(
+        "Play the sequencer steps as notes; MIDI keys set the root pitch");
+    registerTooltipKey(seqNotesButton, "seqNotesMode");
+    seqNotesButton.setClickingTogglesState(true);
+    content.addAndMakeVisible(seqNotesButton);
+    seqNotesAttachment =
+        std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(
+            processor.apvts, "seqNotesMode", seqNotesButton);
+
+    // Right side of the SEQUENCER title: arpeggio step presets. The control is
+    // a macro over the five step faders and Range; it has no host parameter of
+    // its own, the matching pattern (or CUSTOM) is derived from the live step
+    // values.
+    seqPatternCombo.setLookAndFeel(&editorLookAndFeel());
+    seqPatternCombo.getProperties().set("filmTitleValue", true);
+    seqPatternCombo.addItem("Custom", 1);
+    for (int i = 0; i < (int) seqPatternPresets().size(); ++i)
+        seqPatternCombo.addItem(juce::String(seqPatternPresets()[(size_t) i].name),
+                                i + 2);
+    seqPatternCombo.setSelectedId(1, juce::dontSendNotification);
+    seqPatternCombo.setTitle("Sequencer pattern");
+    seqPatternCombo.setDescription("Arpeggio step preset");
+    registerTooltipKey(seqPatternCombo, "seqPattern");
+    seqPatternCombo.onShowPopup = [this] { showSeqPatternMenu(); };
+    seqPatternCombo.onStepByKey = [this](int delta) { stepSeqPattern(delta); };
+    seqPatternCombo.onSelectEdgeByKey = [this](bool last)
+    {
+        const int count = (int) seqPatternPresets().size();
+        if (count > 0)
+            applySeqPattern(last ? count - 1 : 0);
+    };
+    seqPatternCombo.onChange = [this]
+    {
+        const int id = seqPatternCombo.getSelectedId();
+        if (id >= 2)
+            applySeqPattern(id - 2);
+    };
+    content.addAndMakeVisible(seqPatternCombo);
+
     setSeqPanelMode(
         (int)processor.apvts.state.getProperty("seqPanel", 0), false);
+    revealSequencerIfNoteModeActive();
+    syncSeqPatternSelection();
 
 
     ampSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
@@ -3156,6 +3245,9 @@ void MacroSixEditor::applyTheme()
     if (choiceBrowser != nullptr)
         choiceBrowser->applyTheme();
 
+    if (seqPatternBrowser != nullptr)
+        seqPatternBrowser->applyTheme();
+
     if (modBrowser != nullptr)
         modBrowser->applyTheme();
 
@@ -3441,7 +3533,7 @@ void MacroSixEditor::installControlTooltipsTemplate()
         "glideAlways", "seqSync", "seqSteps", "modAdd", "theme",
         "filterSubtype", "lfoFree", "lfoMode", "lfoSync", "lfo2Free",
         "lfo2Mode", "lfo2Sync", "lfo3Free", "lfo3Mode", "lfo3Sync",
-        "seqRange", "seqRate", "seqDivision"
+        "seqRange", "seqRate", "seqDivision", "seqPattern"
     };
 
     for (auto* key : manualKeys)
@@ -4455,6 +4547,9 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
     if (modelBrowser != nullptr && modelBrowser->isVisible())
         modelBrowser->close();
 
+    if (seqPatternBrowser != nullptr && seqPatternBrowser->isVisible())
+        seqPatternBrowser->close();
+
     choiceParamId = box.parameterId;
 
     if (choiceBrowser == nullptr)
@@ -4552,11 +4647,248 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
     choiceBrowser->toFront(true);
 }
 
+void MacroSixEditor::showSeqPatternMenu()
+{
+    if (seqPatternBrowser != nullptr && seqPatternBrowser->isVisible())
+        return;
+
+    closeBrowserPopups();
+
+    if (seqPatternBrowser == nullptr)
+    {
+        seqPatternBrowser = std::make_unique<BrowserPopup>();
+        seqPatternBrowser->onFilmHaloChanged =
+            [this](juce::Rectangle<int> r1, juce::Rectangle<int> r2, bool open)
+            { onFilmHaloChanged(r1, r2, open); };
+        seqPatternBrowser->leftHeaderTitle = "ARP PATTERNS";
+        seqPatternBrowser->emptyEntryText = "No patterns";
+        seqPatternBrowser->emptyFolderText = "Empty folder";
+        seqPatternBrowser->openFirstFolderIfUnselected = false;
+        seqPatternBrowser->onEntryChosen = [this](int id)
+        {
+            if (id >= 2)
+                applySeqPattern(id - 2);
+        };
+        addChildComponent(*seqPatternBrowser);
+    }
+
+    polyui::BrowserFolderNode tree;
+    const auto& presets = seqPatternPresets();
+
+    for (int i = 0; i < (int) presets.size(); ++i)
+    {
+        polyui::BrowserEntry entry;
+        entry.name = juce::String(presets[(size_t) i].name).toUpperCase();
+        entry.id = i + 2;
+        tree.entries.push_back(std::move(entry));
+    }
+
+    const int selectedId =
+        seqPatternCombo.getSelectedId() >= 2 ? seqPatternCombo.getSelectedId()
+                                             : -1;
+    seqPatternBrowser->setBounds(overlayAreaBounds());
+    seqPatternBrowser->setMinimumPanelWidth(0);
+    seqPatternBrowser->explanationSectionWidth =
+        explanationSectionWidthFor(&seqPatternCombo);
+
+    float titleX = 0.0f;
+    float titleEnd = 0.0f;
+    seqPatternCombo.filmTextRange(titleX, titleEnd);
+    seqPatternBrowser->open(
+        tree, selectedId,
+        getLocalArea(&seqPatternCombo, seqPatternCombo.getLocalBounds()),
+        filmTextLeftX(seqPatternCombo, juce::roundToInt(titleX)));
+    seqPatternBrowser->toFront(true);
+}
+
+void MacroSixEditor::applySeqPattern(int index)
+{
+    const auto& presets = seqPatternPresets();
+
+    if (index < 0 || index >= (int) presets.size())
+        return;
+
+    const auto& preset = presets[(size_t) index];
+    auto setParam = [this](const juce::String& id, float value)
+    {
+        if (auto* param = processor.apvts.getParameter(id))
+            param->setValueNotifyingHost(param->convertTo0to1(value));
+    };
+
+    for (int i = 0; i < 5; ++i)
+    {
+        setParam("seqStep" + juce::String(i + 1), preset.steps[(size_t) i]);
+        setParam("seqStepOn" + juce::String(i + 1), 1.0f);
+    }
+
+    setParam("seqRange", (float) preset.length);
+    seqPatternCombo.setSelectedId(index + 2, juce::dontSendNotification);
+    seqPatternCombo.repaint();
+}
+
+void MacroSixEditor::stepSeqPattern(int delta)
+{
+    const int count = (int) seqPatternPresets().size();
+
+    if (count <= 0 || delta == 0)
+        return;
+
+    const int id = seqPatternCombo.getSelectedId();
+    const int current = id >= 2 ? id - 2 : -1;
+    int next;
+
+    if (current < 0 || current >= count)
+        next = delta > 0 ? 0 : count - 1;
+    else
+        next = ((current + delta) % count + count) % count;
+
+    applySeqPattern(next);
+}
+
+void MacroSixEditor::syncSeqPatternSelection()
+{
+    std::array<float, 5> values{};
+    bool allOn = true;
+
+    for (int i = 0; i < 5; ++i)
+    {
+        if (auto* param = processor.apvts.getRawParameterValue(
+                "seqStep" + juce::String(i + 1)))
+            values[(size_t) i] = param->load();
+        else
+            allOn = false;
+
+        if (auto* on = processor.apvts.getRawParameterValue(
+                "seqStepOn" + juce::String(i + 1)))
+        {
+            if (on->load() <= 0.5f)
+                allOn = false;
+        }
+        else
+            allOn = false;
+    }
+
+    int range = 5;
+
+    if (auto* rangeParam =
+            processor.apvts.getRawParameterValue("seqRange"))
+        range = juce::roundToInt(rangeParam->load());
+
+    int matched = -1;
+
+    if (allOn)
+    {
+        const auto& presets = seqPatternPresets();
+
+        for (int p = 0; p < (int) presets.size(); ++p)
+        {
+            const auto& preset = presets[(size_t) p];
+
+            if (preset.length != range)
+                continue;
+
+            bool same = true;
+
+            for (int i = 0; i < 5; ++i)
+                if (std::abs(values[(size_t) i]
+                             - preset.steps[(size_t) i]) > 0.055f)
+                {
+                    same = false;
+                    break;
+                }
+
+            if (same)
+            {
+                matched = p;
+                break;
+            }
+        }
+    }
+
+    const int wantedId = matched >= 0 ? matched + 2 : 1;
+
+    if (seqPatternCombo.getSelectedId() != wantedId)
+    {
+        seqPatternCombo.setSelectedId(wantedId, juce::dontSendNotification);
+        seqPatternCombo.repaint();
+    }
+}
+
+void MacroSixEditor::revealSequencerIfNoteModeActive()
+{
+    if (seqPanelMode != 1 && seqNoteDisplayDepth() > 0.0001f)
+        setSeqPanelMode(1, false);
+}
+
+float MacroSixEditor::seqNoteDisplayDepth() const
+{
+    float depth = 0.0f;
+
+    if (auto* mode = processor.apvts.getRawParameterValue("seqNotesMode"))
+        if (mode->load() > 0.5f)
+            depth = 1.0f;
+
+    if (seqNoteSourceChoice < 0)
+        return depth;
+
+    for (int m = 1; m <= 10; ++m)
+    {
+        const auto prefix = "mod" + juce::String(m);
+        auto* enabled =
+            processor.apvts.getRawParameterValue(prefix + "Enabled");
+        auto* source =
+            processor.apvts.getRawParameterValue(prefix + "Source");
+        auto* dest = processor.apvts.getRawParameterValue(prefix + "Dest");
+        auto* amount =
+            processor.apvts.getRawParameterValue(prefix + "Amount");
+
+        if (enabled == nullptr || source == nullptr || dest == nullptr
+            || amount == nullptr)
+            continue;
+
+        if (enabled->load() <= 0.5f)
+            continue;
+
+        if ((int) source->load() != seqNoteSourceChoice)
+            continue;
+
+        const int destIndex = (int) dest->load();
+
+        if (destIndex != seqNoteDestNotesChoice
+            && destIndex != seqNoteDestPitchChoice)
+            continue;
+
+        depth = juce::jmax(depth, std::abs(amount->load() / 100.0f));
+    }
+
+    return depth;
+}
+
+juce::String MacroSixEditor::formatSeqStepValue(
+    float stepValue, const juce::String& fallback) const
+{
+    const float depth = seqNoteDisplayDepth();
+
+    if (depth <= 0.0001f)
+        return fallback;
+
+    // Same mapping as the audio thread's seqNoteForValue():
+    // 50 = root, full depth spans ±24 semitones.
+    const float normalised = stepValue / 100.0f;
+    const float offset = (normalised - 0.5f) * 48.0f * depth;
+    const int note = juce::jlimit(
+        0, 127,
+        processor.getSeqRootNote() + (int) std::lround(offset));
+    const auto name = juce::MidiMessage::getMidiNoteName(note, true, true, 4);
+    return name.isNotEmpty() ? name : fallback;
+}
+
 void MacroSixEditor::closeBrowserPopups()
 {
     for (auto* browser : { presetBrowser.get(), filterBrowser.get(),
                             modelBrowser.get(), choiceBrowser.get(),
-                            modBrowser.get(), irBrowser.get() })
+                            seqPatternBrowser.get(), modBrowser.get(),
+                            irBrowser.get() })
         if (browser != nullptr && browser->isVisible())
             browser->close();
 
@@ -4791,6 +5123,7 @@ void MacroSixEditor::syncPresetSelection()
         currentPresetDescription =
             processor.apvts.state.getProperty("description", "").toString().trim();
         rememberLoadedPresetFile(selectedPresetFile());
+        revealSequencerIfNoteModeActive();
         syncTutorialOverlayFromState();
     }
 }
@@ -5240,6 +5573,10 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
     setNumbersMode(guiNumbers, false);
     applyMonitorSettings(false);
 
+    // Presets that actively play sequencer notes open on the SEQUENCER panel
+    // so the visible controls explain where the sound comes from.
+    revealSequencerIfNoteModeActive();
+
     syncTutorialOverlayFromState();
     updateHistoryButtons();
 }
@@ -5345,7 +5682,10 @@ void MacroSixEditor::requestHistoryStep(bool redo)
                     const bool ok = redo ? um->redo() : um->undo();
 
                     if (ok)
+                    {
                         safeThis->syncAfterHistoryChange();
+                        safeThis->revealSequencerIfNoteModeActive();
+                    }
                 }
 
                 safeThis->updateHistoryButtons();
@@ -6414,6 +6754,7 @@ void MacroSixEditor::timerCallback()
         startFilmAnimationClock();
 
     syncScopePathButtons();
+    syncSeqPatternSelection();
 
     // Apply the one-shot Auto Gain results to the normal Makeup/Output
     // parameters on the message thread. The audio thread only publishes the
@@ -7291,6 +7632,7 @@ bool MacroSixEditor::handleTabKey(bool reverse)
 
     if (modalOpen(presetBrowser.get()) || modalOpen(filterBrowser.get())
         || modalOpen(modelBrowser.get()) || modalOpen(choiceBrowser.get())
+        || modalOpen(seqPatternBrowser.get())
         || modalOpen(modBrowser.get()) || modalOpen(irBrowser.get())
         || modalOpen(filmModelList.get())
         || modalOpen(tutorialImageViewer.get()))
@@ -7565,7 +7907,8 @@ bool MacroSixEditor::isHoverArrowBlocked() const
 
     for (auto* browser : { presetBrowser.get(), filterBrowser.get(),
                            modelBrowser.get(), choiceBrowser.get(),
-                           modBrowser.get(), irBrowser.get() })
+                           seqPatternBrowser.get(), modBrowser.get(),
+                           irBrowser.get() })
     {
         if (browser != nullptr && browser->isVisible())
             return true;
@@ -8367,6 +8710,11 @@ void MacroSixEditor::setSeqPanelMode(int mode, bool store)
         seqDivisionKnob->setVisible(seqOn && seqSynced);
 
     seqSyncButton.setVisible(seqOn);
+    seqNotesButton.setVisible(seqOn);
+    seqPatternCombo.setVisible(seqOn);
+
+    if (! seqOn && seqPatternBrowser != nullptr && seqPatternBrowser->isVisible())
+        seqPatternBrowser->close();
 
     if (store)
         processor.apvts.state.setProperty("seqPanel", seqPanelMode, nullptr);
@@ -9285,6 +9633,14 @@ void MacroSixEditor::resized()
         choiceBrowser->setBounds(overlayBounds);
     }
 
+    if (seqPatternBrowser != nullptr)
+    {
+        if (seqPatternBrowser->isVisible())
+            seqPatternBrowser->close();
+
+        seqPatternBrowser->setBounds(overlayBounds);
+    }
+
     if (modBrowser != nullptr)
     {
         if (modBrowser->isVisible())
@@ -9691,7 +10047,24 @@ void MacroSixEditor::resized()
     if (ampEnvSection != nullptr)
     {
         const auto ampEnvRect = ampEnvSection->getFrameBounds();
-        ampEnvTitleSwitch.setBounds(filmDropdownBounds(ampEnvRect));
+
+        // Shrink the title switch to its text + hover arrow zones so the
+        // sequencer pattern dropdown can share the header on the right.
+        auto ampEnvTitleBounds = filmDropdownBounds(ampEnvRect);
+        float ampEnvTitleWidest = 0.0f;
+
+        for (float titleW : ampEnvTitleSwitch.titleInkWidths())
+            ampEnvTitleWidest = juce::jmax(ampEnvTitleWidest, titleW);
+
+        ampEnvTitleBounds.setWidth(juce::roundToInt(
+            (float) klangtheme::film::listLayout::titleTextInset
+            + ampEnvTitleWidest + 24.0f));
+        ampEnvTitleSwitch.setBounds(ampEnvTitleBounds);
+
+        seqPatternCombo.setBounds(
+            ampEnvRect.getRight() - 116,
+            ampEnvRect.getY() + klangtheme::film::space::md,
+            116, klangtheme::film::layout::sectionHeaderHeight);
 
         const int innerX = ampEnvRect.getX() + designtokens::sectionInsetX;
         const int innerW = ampEnvRect.getWidth() - 2 * designtokens::sectionInsetX;
@@ -9729,12 +10102,17 @@ void MacroSixEditor::resized()
                                     stepKnobWidth, stepKnobHeight);
 
         if (seqRateKnob != nullptr)
-            seqRateKnob->setBounds(innerX + 127, seqKnobY,
+            seqRateKnob->setBounds(innerX + 113, seqKnobY,
                                    stepKnobWidth, stepKnobHeight);
 
         if (seqDivisionKnob != nullptr)
-            seqDivisionKnob->setBounds(innerX + 127, seqKnobY,
+            seqDivisionKnob->setBounds(innerX + 113, seqKnobY,
                                        stepKnobWidth, stepKnobHeight);
+
+        // Notes button right of the Rate/Division knob, same row as Sync.
+        seqNotesButton.setBounds(innerX + 184,
+                                 seqKnobY + klangtheme::film::space::sm,
+                                 52, seqSyncH);
 
         if (seqStrip != nullptr)
             seqStrip->setBounds(innerX, faderTop, innerW, faderHeight);

@@ -531,6 +531,11 @@ public:
 
     // Current step of the built-in sequencer (for the running light).
     int getSeqStep() const noexcept { return seqIndex; }
+    // Last MIDI note used as the sequencer root (for note-name step readouts).
+    int getSeqRootNote() const noexcept
+    {
+        return seqRootNote.load(std::memory_order_relaxed);
+    }
     double getScopeSampleRate() const { return currentSampleRate; }
     double getFilterSpectrumSampleRate() const { return currentSampleRate; }
     double getScopeLfoSampleRate() const { return scopeLfoSampleRate.load(); }
@@ -1617,6 +1622,7 @@ private:
         std::atomic<float>* p_scopeLfo = nullptr;
         std::atomic<float>* p_scopePost = nullptr;
         std::atomic<float>* p_seqDivision = nullptr;
+        std::atomic<float>* p_seqNotesMode = nullptr;
         std::atomic<float>* p_seqRange = nullptr;
         std::atomic<float>* p_seqRate = nullptr;
         std::atomic<float>* p_seqSync = nullptr;
@@ -1675,14 +1681,16 @@ private:
     float seqRangeOffset = 0.0f;
     float glideTimeScale = 1.0f;
 
-    // SEQ T: the sequencer sends notes of its own. The last played key is the
-    // root, so the sequence transposes while playing.
-    int seqRootNote = 60;
+    // SEQ T (or the sequencer NOTES button): the sequencer sends notes of its
+    // own. The last played key is the root, so the sequence transposes while
+    // playing.
+    std::atomic<int> seqRootNote{ 60 };
     int seqNote = -1;
     bool seqNoteActive = false;
     bool seqNoteModeActive = false;
-    // True while SEQ T is routed to Notes/Pitch and the sequencer is running:
-    // incoming MIDI notes only set the sequence root instead of starting voices.
+    // True while note mode is active (NOTES button or SEQ T routed to
+    // Notes/Pitch) and the sequencer is running: incoming MIDI notes only set
+    // the sequence root instead of starting voices.
     bool seqMidiRootOnly = false;
     bool seqPendingNoteValid = false;
     int seqPendingNote = 60;
