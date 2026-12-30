@@ -32,6 +32,13 @@ Mehrfacheinträge.
   ist der **neueste Build immer der unterste Eintrag** in der Liste. Immer
   diesen untersten Eintrag wählen/öffnen.
 
+- **Standalone nur auf Hinweis:** `KLANG_Standalone`
+  (`build/KLANG_artefacts/Release/Standalone/KLANG.exe`) wird nur auf
+  ausdrücklichen Hinweis gebaut — nicht automatisch bei normalen Builds oder
+  Checks. App-Icon ist `icons/KLANG_icon.svg` (K mit drei angedeuteten
+  Sinuswellen wie das Landing-Page-Favicon, via `ICON_BIG`), ASIO im
+  Standalone über `JUCE_ASIO=1`.
+
 ## Live-Daten: Presets, Tutorials, Themes (kein Rebuild nötig)
 
 - **Content-Änderung = kein Build.** Solange es nur um Preset-Einstellungen,
