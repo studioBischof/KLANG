@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>KLANG</title>
+  <desc>Landing-page favicon: K wordmark glyph with three sine waves on a dark rounded tile.</desc>
+  <rect width="64" height="64" rx="8" fill="#141517"/>
+  <path fill="#f5f2ed" d="M35.1328125 48.0H26.3671875L17.38671875 34.615234375Q17.12890625 34.228515625 16.5703125 32.91796875H16.462890625V48.0H9.5234375V17.19140625H16.462890625V31.7578125H16.5703125Q16.828125 31.15625 17.4296875 30.0390625L25.9375 17.19140625H34.208984375L23.466796875 31.88671875Z"/>
+  <g fill="none" stroke="#c34444" stroke-width="4" stroke-linecap="round">
+    <path d="M42 36 Q47 16 52 36 T62 36" stroke-opacity="0.38"/>
+    <path d="M42 36 Q47 21 52 36 T62 36" stroke-opacity="0.62"/>
+    <path d="M42 36 Q47 26 52 36 T62 36" stroke-opacity="1"/>
+  </g>
+</svg>
