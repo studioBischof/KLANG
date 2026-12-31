@@ -12,6 +12,7 @@
 #include "ui/UiSectionBuilder.h"
 #include "ui/BrowserPopup.h"
 #include "MasterFxOverlay.h"
+#include "MsegEditorOverlay.h"
 #include "TutorialOverlay.h"
 #include "FilterResponseGraph.h"
 #include "EnvelopeGraph.h"
@@ -691,6 +692,12 @@ public:
     void clearTabFocusForTest() { clearTabFocusHighlight(); }
     bool openSettingsOverlayForTest();
     bool openMasterFxOverlayForTest();
+    bool openMsegEditorForTest(int lfoIndex = 0);
+    MsegEditorOverlay* getMsegEditorOverlayForTest() const noexcept
+    {
+        return msegEditorOverlay.get();
+    }
+    void showMsegPanelForSnapshot(int lfoIndex = 0);
     void closeOverlaysForTest();
 
 private:
@@ -1003,34 +1010,43 @@ private:
     MacroSixPushButton lfoFreeButton{ "Free" };
     MacroSixPushButton lfoModeButton{ "Mono LFO" };
     MacroSixPushButton lfoSyncButton{ "Synced" };
+    MacroSixPushButton lfoOneShotButton{ "1Shot" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         lfoFreeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         lfoModeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         lfoSyncAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        lfoOneShotAttachment;
     std::unique_ptr<MacroSixKnob> lfoDivisionKnob;
     bool lastLfoSync = false;
     MacroSixPushButton lfo2FreeButton{ "Free" };
     MacroSixPushButton lfo2ModeButton{ "Mono LFO" };
     MacroSixPushButton lfo2SyncButton{ "Synced" };
+    MacroSixPushButton lfo2OneShotButton{ "1Shot" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         lfo2FreeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         lfo2ModeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         lfo2SyncAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        lfo2OneShotAttachment;
     std::unique_ptr<MacroSixKnob> lfo2DivisionKnob;
     bool lastLfo2Sync = false;
     MacroSixPushButton lfo3FreeButton{ "Free" };
     MacroSixPushButton lfo3ModeButton{ "Mono LFO" };
     MacroSixPushButton lfo3SyncButton{ "Synced" };
+    MacroSixPushButton lfo3OneShotButton{ "1Shot" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         lfo3FreeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         lfo3ModeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
         lfo3SyncAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
+        lfo3OneShotAttachment;
     std::unique_ptr<MacroSixKnob> lfo3DivisionKnob;
     bool lastLfo3Sync = false;
     SectionTitleSwitch lfoTitleSwitch;
@@ -1206,6 +1222,13 @@ private:
     std::unique_ptr<GuiSettingsOverlay> settingsOverlay;
     klangupdate::GithubUpdateChecker updateChecker;
     std::unique_ptr<MasterFxOverlay> masterFxOverlay;
+    // MSEG LFO shape: read-only preview in the LFO panel + editor overlay.
+    std::unique_ptr<MsegPreview> msegPreview;
+    std::unique_ptr<MsegEditorOverlay> msegEditorOverlay;
+    int msegPreviewLfo = 0;
+    void updateMsegPanelVisibility();
+    void openMsegEditor(int lfoIndex);
+    void closeMsegEditor();
     std::unique_ptr<TutorialOverlay> tutorialOverlay;
     std::unique_ptr<TutorialImageViewer> tutorialImageViewer;
     bool tutorialDocked = false;

@@ -752,6 +752,14 @@ public:
         return slider.arrowStep(delta);
     }
 
+    // Overlays that route keyboard input through their own focus ring can
+    // stop the inner slider from grabbing keyboard focus on mouse-down, so
+    // Tab/arrow keys stay with the overlay component.
+    void setControlWantsKeyboardFocus(bool wantsFocus)
+    {
+        slider.setWantsKeyboardFocus(wantsFocus);
+    }
+
     void setTextBoxWidth(int width)
     {
         if (valueBelow || valueInLabel
@@ -1134,6 +1142,43 @@ public:
                 {
                     label.setJustificationType(captionJustification);
                 }
+            }
+
+            // Film design rule: rotary captions keep a fixed distance from
+            // the knob circle instead of the component bottom: 6 px between
+            // the circle's outer edge and the top of the caption area. This
+            // keeps every section consistent regardless of cell height and
+            // aligns a two-line caption's first line with single-line
+            // neighbours (e.g. PAN / SPREAD next to VOICES).
+            if (showLabel && labelBelow && klangtheme::filmBase
+                && ! compactRotary)
+            {
+                const auto sb = slider.getBounds().toFloat();
+                float padding = 3.0f; // outerRingMax + 1, as in the painter
+                if ((bool) slider.getProperties()["klangVolumeRing"])
+                    padding = 8.0f;
+
+                const float avail = juce::jmax(
+                    1.0f, juce::jmin(sb.getWidth(), sb.getHeight())
+                              - 2.0f * padding);
+                float cap = 0.0f;
+
+                if (slider.getProperties().contains(
+                        "klangFilmStandardRotaryDiameter"))
+                    cap = (float) slider.getProperties()[
+                        "klangFilmStandardRotaryDiameter"];
+                else if (slider.getProperties().contains(
+                             "klangStandardRotaryDiameter"))
+                    cap = (float) slider.getProperties()[
+                        "klangStandardRotaryDiameter"];
+
+                const float dia = cap > 0.0f ? juce::jmin(avail, cap) : avail;
+                const float circleBottom = sb.getCentreY() + dia * 0.5f;
+                const int labelTop = juce::roundToInt(circleBottom + 6.0f);
+                labelArea.setY(labelTop);
+
+                if (labelTop + labelArea.getHeight() > getHeight())
+                    setPaintingIsUnclipped(true);
             }
         }
         else

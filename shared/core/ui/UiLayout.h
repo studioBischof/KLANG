@@ -256,7 +256,7 @@ inline UiSectionSpec defaultLfoSection(int height = 260, int curveGap = 12)
     { UiNodeSpec n; n.type = "curveSwitch"; n.parameter = "lfoCurve";
       n.height = 28; n.spaceBefore = curveGap; add(n); }
     { UiNodeSpec n; n.type = "componentRow";
-      n.parameters = { "lfoModeButton", "lfoSyncButton", "lfoFreeButton" };
+      n.parameters = { "lfoModeButton", "lfoSyncButton", "lfoFreeButton", "lfoOneShotButton" };
       n.height = 28; n.spaceBefore = 16; add(n); }
     { UiNodeSpec n; n.type = "knobRow";
       n.parameters = { "lfoRate", "lfoDelay", "lfoFade", "lfoFadeOut" };
@@ -281,7 +281,7 @@ inline UiSectionSpec defaultLfo2Section(int height = 260, int curveGap = 12)
     { UiNodeSpec n; n.type = "curveSwitch"; n.parameter = "lfo2Curve";
       n.height = 28; n.spaceBefore = curveGap; add(n); }
     { UiNodeSpec n; n.type = "componentRow";
-      n.parameters = { "lfo2ModeButton", "lfo2SyncButton", "lfo2FreeButton" };
+      n.parameters = { "lfo2ModeButton", "lfo2SyncButton", "lfo2FreeButton", "lfo2OneShotButton" };
       n.height = 28; n.spaceBefore = 16; add(n); }
     { UiNodeSpec n; n.type = "knobRow";
       n.parameters = { "lfo2Rate", "lfo2Delay", "lfo2Fade", "lfo2FadeOut" };
@@ -306,7 +306,7 @@ inline UiSectionSpec defaultLfo3Section(int height = 260, int curveGap = 12)
     { UiNodeSpec n; n.type = "curveSwitch"; n.parameter = "lfo3Curve";
       n.height = 28; n.spaceBefore = curveGap; add(n); }
     { UiNodeSpec n; n.type = "componentRow";
-      n.parameters = { "lfo3ModeButton", "lfo3SyncButton", "lfo3FreeButton" };
+      n.parameters = { "lfo3ModeButton", "lfo3SyncButton", "lfo3FreeButton", "lfo3OneShotButton" };
       n.height = 28; n.spaceBefore = 16; add(n); }
     { UiNodeSpec n; n.type = "knobRow";
       n.parameters = { "lfo3Rate", "lfo3Delay", "lfo3Fade", "lfo3FadeOut" };
@@ -383,7 +383,7 @@ inline UiSectionSpec defaultFilterModsSection(int height = 0)
         n.parameters = { "velocityToCutoff", "keytrack" };
         n.labels = { "Velocity Amount", "Keytrack" };
         n.height = designtokens::rowKnobs;
-        n.spaceBefore = 12;
+        n.spaceBefore = 24;
         s.children.push_back(n);
     }
 

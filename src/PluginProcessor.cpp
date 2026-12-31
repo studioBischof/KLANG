@@ -760,9 +760,11 @@ void migrateModChoiceStableIds(juce::ValueTree& state)
 
         if (newIndex >= 0)
         {
-            // Destination "None" is no longer offered: old rows fall back to
-            // Multi (an empty Multi row modulates nothing).
-            if (! isSource && modDestIdForChoice(newIndex) == 0)
+            // Destination "None" is hidden: the first slot falls back to
+            // Multi; further slots stay inactive (None) until they are added
+            // on demand.
+            if (! isSource && id == "mod1Dest"
+                && modDestIdForChoice(newIndex) == 0)
                 newIndex = modDestChoiceIndexForId(kMultiDestChoiceValue);
 
             child.setProperty("value", newIndex, nullptr);
@@ -1024,6 +1026,11 @@ float nextNoiseSample(uint32_t& state)
     return (float)(int32_t)state * (1.0f / 2147483648.0f);
 }
 
+// One-shot LFOs stop just below the cycle end and hold the end value; the
+// tiny epsilon keeps the shape evaluators (which wrap phase by floor) at the
+// end of the cycle instead of jumping to the start value.
+constexpr double kOneShotEndPhase = 1.0 - 1.0e-6;
+
 float lfoCurveExponent(int shape, float curve) noexcept
 {
     // curve > 0 bends outward, curve < 0 bends inward, 0 is linear. Only the
@@ -1039,7 +1046,8 @@ float lfoCurveExponent(int shape, float curve) noexcept
 }
 
 float lfoShapeValueWithExponent(int shape, double phase, float exponent,
-                                float rounding)
+                                float rounding,
+                                const klang::mseg::Curve* mseg = nullptr)
 {
     const auto p = (float)(phase - std::floor(phase));
     rounding = juce::jlimit(0.0f, 1.0f, rounding);
@@ -1097,6 +1105,8 @@ float lfoShapeValueWithExponent(int shape, double phase, float exponent,
     case 4:
         return p < 0.5f ? -1.0f + 2.0f * shaped(p * 2.0f, true)
                         : 1.0f - 2.0f * shaped((p - 0.5f) * 2.0f, false);
+    case 7:
+        return mseg != nullptr ? klang::mseg::evaluate(*mseg, p) : 0.0f;
     default:
         return 0.0f;
     }
@@ -1211,7 +1221,8 @@ juce::String modSlotDisplayName(const juce::String& fullOrLeaf)
 float MacroSixAudioProcessor::advanceDividedLfo(
     DividedLfoState& state, double phaseInc, float rateScale, int numSamples,
     int shape, bool sampleHold, bool smoothRandom, float shapeExponent,
-    float rounding, juce::Random& random)
+    float rounding, juce::Random& random, const klang::mseg::Curve* mseg,
+    bool oneShot)
 {
     float value = 0.0f;
 
@@ -1223,11 +1234,16 @@ float MacroSixAudioProcessor::advanceDividedLfo(
                 + (state.randomTarget - state.randomValue) * (float)state.phase;
     else
         value = lfoShapeValueWithExponent(shape, state.phase, shapeExponent,
-                                          rounding);
+                                          rounding, mseg);
 
     state.phase += phaseInc * (double)rateScale * (double)numSamples;
 
-    if (state.phase >= 1.0)
+    if (oneShot)
+    {
+        if (state.phase >= 1.0)
+            state.phase = kOneShotEndPhase;
+    }
+    else if (state.phase >= 1.0)
     {
         state.phase -= std::floor(state.phase);
 
@@ -1580,13 +1596,18 @@ void MacroSixAudioProcessor::evaluateChunkLfos(
                     else
                         lfo = lfoShapeValueWithExponent(
                             s.lfoShape, v.lfoPhase, voiceLfoExponent,
-                            voiceLfoRounding);
+                            voiceLfoRounding, s.lfoMseg);
                 }
 
                 v.lfoPhase +=
                     v.lfoPhaseInc * (double)v.lfoRateScale * (double)n;
 
-                if (v.lfoPhase >= 1.0)
+                if (s.lfoOneShot)
+                {
+                    if (v.lfoPhase >= 1.0)
+                        v.lfoPhase = kOneShotEndPhase;
+                }
+                else if (v.lfoPhase >= 1.0)
                 {
                     v.lfoPhase -= std::floor(v.lfoPhase);
 
@@ -1625,7 +1646,7 @@ void MacroSixAudioProcessor::evaluateChunkLfos(
                                       v.lfoRateScale, n, s.lfoShape,
                                       s.sampleHoldLfo, s.smoothRandomLfo,
                                       voiceLfoExponent, voiceLfoRounding,
-                                      dividedLfoRandom)
+                                      dividedLfoRandom, s.lfoMseg, s.lfoOneShot)
                     * v.lfoFadeGain * v.lfoOutGain;
             }
             else
@@ -1643,7 +1664,7 @@ void MacroSixAudioProcessor::evaluateChunkLfos(
                                       v.lfoRateScale, n, s.lfoShape,
                                       s.sampleHoldLfo, s.smoothRandomLfo,
                                       voiceLfoExponent, voiceLfoRounding,
-                                      dividedLfoRandom)
+                                      dividedLfoRandom, s.lfoMseg, s.lfoOneShot)
                     * v.lfoFadeGain * v.lfoOutGain;
             }
             else
@@ -1737,13 +1758,18 @@ void MacroSixAudioProcessor::evaluateChunkLfos(
                     else
                         lfo2 = lfoShapeValueWithExponent(
                             s.lfo2Shape, v.lfo2Phase, voiceLfo2Exponent,
-                            voiceLfo2Rounding);
+                            voiceLfo2Rounding, s.lfo2Mseg);
                 }
 
                 v.lfo2Phase +=
                     v.lfo2PhaseInc * (double)v.lfo2RateScale * (double)n;
 
-                if (v.lfo2Phase >= 1.0)
+                if (s.lfo2OneShot)
+                {
+                    if (v.lfo2Phase >= 1.0)
+                        v.lfo2Phase = kOneShotEndPhase;
+                }
+                else if (v.lfo2Phase >= 1.0)
                 {
                     v.lfo2Phase -= std::floor(v.lfo2Phase);
 
@@ -1782,7 +1808,7 @@ void MacroSixAudioProcessor::evaluateChunkLfos(
                                       v.lfo2RateScale, n, s.lfo2Shape,
                                       s.sampleHoldLfo2, s.smoothRandomLfo2,
                                       voiceLfo2Exponent, voiceLfo2Rounding,
-                                      dividedLfoRandom)
+                                      dividedLfoRandom, s.lfo2Mseg, s.lfo2OneShot)
                     * v.lfo2FadeGain * v.lfo2OutGain;
             }
             else
@@ -1800,7 +1826,7 @@ void MacroSixAudioProcessor::evaluateChunkLfos(
                                       v.lfo2RateScale, n, s.lfo2Shape,
                                       s.sampleHoldLfo2, s.smoothRandomLfo2,
                                       voiceLfo2Exponent, voiceLfo2Rounding,
-                                      dividedLfoRandom)
+                                      dividedLfoRandom, s.lfo2Mseg, s.lfo2OneShot)
                     * v.lfo2FadeGain * v.lfo2OutGain;
             }
             else
@@ -1894,13 +1920,18 @@ void MacroSixAudioProcessor::evaluateChunkLfos(
                     else
                         lfo3 = lfoShapeValueWithExponent(
                             s.lfo3Shape, v.lfo3Phase, voiceLfo3Exponent,
-                            voiceLfo3Rounding);
+                            voiceLfo3Rounding, s.lfo3Mseg);
                 }
 
                 v.lfo3Phase +=
                     v.lfo3PhaseInc * (double)v.lfo3RateScale * (double)n;
 
-                if (v.lfo3Phase >= 1.0)
+                if (s.lfo3OneShot)
+                {
+                    if (v.lfo3Phase >= 1.0)
+                        v.lfo3Phase = kOneShotEndPhase;
+                }
+                else if (v.lfo3Phase >= 1.0)
                 {
                     v.lfo3Phase -= std::floor(v.lfo3Phase);
 
@@ -1939,7 +1970,7 @@ void MacroSixAudioProcessor::evaluateChunkLfos(
                                       v.lfo3RateScale, n, s.lfo3Shape,
                                       s.sampleHoldLfo3, s.smoothRandomLfo3,
                                       voiceLfo3Exponent, voiceLfo3Rounding,
-                                      lfo3DividedRng)
+                                      lfo3DividedRng, s.lfo3Mseg, s.lfo3OneShot)
                     * v.lfo3FadeGain * v.lfo3OutGain;
             }
             else
@@ -1957,7 +1988,7 @@ void MacroSixAudioProcessor::evaluateChunkLfos(
                                       v.lfo3RateScale, n, s.lfo3Shape,
                                       s.sampleHoldLfo3, s.smoothRandomLfo3,
                                       voiceLfo3Exponent, voiceLfo3Rounding,
-                                      lfo3DividedRng)
+                                      lfo3DividedRng, s.lfo3Mseg, s.lfo3OneShot)
                     * v.lfo3FadeGain * v.lfo3OutGain;
             }
             else
@@ -1971,6 +2002,30 @@ void MacroSixAudioProcessor::evaluateChunkLfos(
             o.lfo3Norm = lfo3 * v.lfo3FadeGain * v.lfo3OutGain;
             o.lfo3Octaves = o.lfo3Norm * (s.lfo3Amount / 100.0f) * 10.0f;
         }
+    }
+
+    // Preview playhead phase for the editor (poly/non-mono modes). Mono and
+    // free-running clocks are published by the global LFO code instead.
+    const int rep =
+        (s.scopeVoiceIndex >= 0 && s.scopeVoiceIndex < kMaxVoices)
+            ? s.scopeVoiceIndex
+            : (activeVoiceCount > 0 ? activeVoices[0] : -1);
+    if (rep >= 0)
+    {
+        const auto& rv = voices[(size_t) rep];
+
+        if (! s.lfoMono)
+            lfoDisplayPhase[0].store(
+                (float)(rv.lfoPhase - std::floor(rv.lfoPhase)),
+                std::memory_order_relaxed);
+        if (! s.lfo2Mono)
+            lfoDisplayPhase[1].store(
+                (float)(rv.lfo2Phase - std::floor(rv.lfo2Phase)),
+                std::memory_order_relaxed);
+        if (! s.lfo3Mono)
+            lfoDisplayPhase[2].store(
+                (float)(rv.lfo3Phase - std::floor(rv.lfo3Phase)),
+                std::memory_order_relaxed);
     }
 }
 
@@ -2183,6 +2238,7 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_lfo2Fade = apvts.getRawParameterValue("lfo2Fade");
     cachedParam.p_lfo2FadeOut = apvts.getRawParameterValue("lfo2FadeOut");
     cachedParam.p_lfo2Free = apvts.getRawParameterValue("lfo2Free");
+    cachedParam.p_lfo2OneShot = apvts.getRawParameterValue("lfo2OneShot");
     cachedParam.p_lfo2Mode = apvts.getRawParameterValue("lfo2Mode");
     cachedParam.p_lfo2Rate = apvts.getRawParameterValue("lfo2Rate");
     cachedParam.p_lfo2Round = apvts.getRawParameterValue("lfo2Round");
@@ -2196,6 +2252,7 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_lfo3Fade = apvts.getRawParameterValue("lfo3Fade");
     cachedParam.p_lfo3FadeOut = apvts.getRawParameterValue("lfo3FadeOut");
     cachedParam.p_lfo3Free = apvts.getRawParameterValue("lfo3Free");
+    cachedParam.p_lfo3OneShot = apvts.getRawParameterValue("lfo3OneShot");
     cachedParam.p_lfo3Mode = apvts.getRawParameterValue("lfo3Mode");
     cachedParam.p_lfo3Rate = apvts.getRawParameterValue("lfo3Rate");
     cachedParam.p_lfo3Round = apvts.getRawParameterValue("lfo3Round");
@@ -2209,6 +2266,7 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_lfoFade = apvts.getRawParameterValue("lfoFade");
     cachedParam.p_lfoFadeOut = apvts.getRawParameterValue("lfoFadeOut");
     cachedParam.p_lfoFree = apvts.getRawParameterValue("lfoFree");
+    cachedParam.p_lfoOneShot = apvts.getRawParameterValue("lfoOneShot");
     cachedParam.p_lfoMode = apvts.getRawParameterValue("lfoMode");
     cachedParam.p_lfoRate = apvts.getRawParameterValue("lfoRate");
     cachedParam.p_lfoRound = apvts.getRawParameterValue("lfoRound");
@@ -2607,7 +2665,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"lfoShape", 1}, "LFO Shape",
         juce::StringArray{"Sine", "Saw up", "Saw down", "Pulse", "Triangle",
-                          "S&H", "Random Smooth"}, 0));
+                          "S&H", "Random Smooth", "MSEG"}, 0));
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"lfoCurve", 1}, "LFO Curve",
@@ -2645,6 +2703,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{"lfoFree", 1}, "LFO Free Running", false));
 
+    layout.add(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{"lfoOneShot", 1}, "LFO One Shot", false));
+
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"lfoDivision", 1}, "LFO Rate Division",
         juce::StringArray{"128/1", "64/1", "32/1", "16/1", "8/1", "4/1",
@@ -2674,7 +2735,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"lfo2Shape", 1}, "LFO2 Shape",
         juce::StringArray{"Sine", "Saw up", "Saw down", "Pulse", "Triangle",
-                          "S&H", "Random Smooth"}, 0));
+                          "S&H", "Random Smooth", "MSEG"}, 0));
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"lfo2Curve", 1}, "LFO2 Curve",
@@ -2699,6 +2760,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     layout.add(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{"lfo2Free", 1}, "LFO2 Free Running", false));
+
+    layout.add(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{"lfo2OneShot", 1}, "LFO2 One Shot", false));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"lfo2Division", 1}, "LFO2 Rate Division",
@@ -2729,7 +2793,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"lfo3Shape", 1}, "LFO3 Shape",
         juce::StringArray{"Sine", "Saw up", "Saw down", "Pulse", "Triangle",
-                          "S&H", "Random Smooth"}, 0));
+                          "S&H", "Random Smooth", "MSEG"}, 0));
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"lfo3Curve", 1}, "LFO3 Curve",
@@ -2754,6 +2818,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     layout.add(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{"lfo3Free", 1}, "LFO3 Free Running", false));
+
+    layout.add(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{"lfo3OneShot", 1}, "LFO3 One Shot", false));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"lfo3Division", 1}, "LFO3 Rate Division",
@@ -2795,8 +2862,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 0.0f));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
-        juce::ParameterID{"stealMode", 1}, "Voice Stealing",
-        juce::StringArray{"Current", "Retrigger"}, 1));
+        juce::ParameterID{"stealMode", 1}, "Voice Steal",
+        juce::StringArray{"Carry", "Restart"}, 1));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"oscTrigger", 1}, "Oscillator Phase",
@@ -2838,7 +2905,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
         layout.add(std::make_unique<juce::AudioParameterChoice>(
             juce::ParameterID{ prefix + "Dest", 1 },
-            "Mod " + juce::String(m) + " Dest", modDests, defaultModDest));
+            "Mod " + juce::String(m) + " Dest", modDests,
+            m == 1 ? defaultModDest : 0));
 
         layout.add(std::make_unique<polyparam::PolyFloatParameter>(
             juce::ParameterID{ prefix + "Amount", 1 },
@@ -3166,9 +3234,12 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
 
     // A free-running LFO must survive host prepare calls (transport start,
     // sample-rate change, re-activation). Only reset it when it follows notes.
-    const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f;
-    const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f;
-    const bool freeLfo3 = cachedParam.p_lfo3Free->load() > 0.5f;
+    const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f
+                         && cachedParam.p_lfoOneShot->load() <= 0.5f;
+    const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f
+                          && cachedParam.p_lfo2OneShot->load() <= 0.5f;
+    const bool freeLfo3 = cachedParam.p_lfo3Free->load() > 0.5f
+                          && cachedParam.p_lfo3OneShot->load() <= 0.5f;
     lastLfoFreeState = freeLfo;
     lastLfo2FreeState = freeLfo2;
     lastLfo3FreeState = freeLfo3;
@@ -3656,21 +3727,21 @@ void MacroSixAudioProcessor::startNote(
             driveGainSmooth.getCurrentValue());
 
         if (mods[(size_t)Voice::CT_LfoDelay] != 0.0f
-            && cachedParam.p_lfoFree->load() <= 0.5f)
+            && (cachedParam.p_lfoFree->load() <= 0.5f || cachedParam.p_lfoOneShot->load() > 0.5f))
             v.lfoDelayRemaining = juce::jlimit(
                 0.0f, 7.5f,
                 cachedParam.p_lfoDelay->load()
                     + 7.5f * mods[(size_t)Voice::CT_LfoDelay]);
 
         if (mods[(size_t)Voice::CT_Lfo2Delay] != 0.0f
-            && cachedParam.p_lfo2Free->load() <= 0.5f)
+            && (cachedParam.p_lfo2Free->load() <= 0.5f || cachedParam.p_lfo2OneShot->load() > 0.5f))
             v.lfo2DelayRemaining = juce::jlimit(
                 0.0f, 7.5f,
                 cachedParam.p_lfo2Delay->load()
                     + 7.5f * mods[(size_t)Voice::CT_Lfo2Delay]);
 
         if (mods[(size_t)Voice::CT_Lfo3Delay] != 0.0f
-            && cachedParam.p_lfo3Free->load() <= 0.5f)
+            && (cachedParam.p_lfo3Free->load() <= 0.5f || cachedParam.p_lfo3OneShot->load() > 0.5f))
             v.lfo3DelayRemaining = juce::jlimit(
                 0.0f, 7.5f,
                 cachedParam.p_lfo3Delay->load()
@@ -3773,7 +3844,7 @@ void MacroSixAudioProcessor::startNote(
     const float stackGain = 1.0f / std::sqrt((float)selectedCount);
 
     if ((int)cachedParam.p_lfoMode->load() == 1
-        && cachedParam.p_lfoFree->load() <= 0.5f)
+        && (cachedParam.p_lfoFree->load() <= 0.5f || cachedParam.p_lfoOneShot->load() > 0.5f))
     {
         // Mono LFO: restart delay and fade with every new note. Waiting for
         // all voices to fall silent would keep the shaper from working during
@@ -3799,7 +3870,7 @@ void MacroSixAudioProcessor::startNote(
     }
 
     if ((int)cachedParam.p_lfo2Mode->load() == 1
-        && cachedParam.p_lfo2Free->load() <= 0.5f)
+        && (cachedParam.p_lfo2Free->load() <= 0.5f || cachedParam.p_lfo2OneShot->load() > 0.5f))
     {
         globalLfo2Phase = 0.0;
         globalLfo2FadeGain = 0.0f;
@@ -3822,7 +3893,7 @@ void MacroSixAudioProcessor::startNote(
     }
 
     if ((int)cachedParam.p_lfo3Mode->load() == 1
-        && cachedParam.p_lfo3Free->load() <= 0.5f)
+        && (cachedParam.p_lfo3Free->load() <= 0.5f || cachedParam.p_lfo3OneShot->load() > 0.5f))
     {
         globalLfo3Phase = 0.0;
         globalLfo3FadeGain = 0.0f;
@@ -3920,9 +3991,12 @@ void MacroSixAudioProcessor::startNote(
 #endif
             startGlide(v, midiNote, glideFromNote);
             v.velocitySmooth.setTargetValue(velocity);
-            const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f;
-            const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f;
-            const bool freeLfo3 = cachedParam.p_lfo3Free->load() > 0.5f;
+            const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f
+                         && cachedParam.p_lfoOneShot->load() <= 0.5f;
+            const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f
+                          && cachedParam.p_lfo2OneShot->load() <= 0.5f;
+            const bool freeLfo3 = cachedParam.p_lfo3Free->load() > 0.5f
+                          && cachedParam.p_lfo3OneShot->load() <= 0.5f;
             v.lfoFreeOffset = lfoFreeOffset;
             v.lfo2FreeOffset = lfo2FreeOffset;
             v.lfo3FreeOffset = lfo3FreeOffset;
@@ -3945,6 +4019,17 @@ void MacroSixAudioProcessor::startNote(
                 v.lfoFadingOut = false;
                 v.lfoDelayRemaining =
                     cachedParam.p_lfoDelay->load();
+
+                // One-shot LFOs restart with every note even when a voice is
+                // taken over at its current envelope level; looping LFOs keep
+                // their phase as before.
+                if (cachedParam.p_lfoOneShot->load() > 0.5f)
+                {
+                    v.lfoPhase = 0.0;
+                    v.lfoFadeGain = 0.0f;
+                    v.lfoDiv2.phase = 0.0;
+                    v.lfoDiv4.phase = 0.0;
+                }
             }
 
             if (freeLfo2)
@@ -3965,6 +4050,14 @@ void MacroSixAudioProcessor::startNote(
                 v.lfo2FadingOut = false;
                 v.lfo2DelayRemaining =
                     cachedParam.p_lfo2Delay->load();
+
+                if (cachedParam.p_lfo2OneShot->load() > 0.5f)
+                {
+                    v.lfo2Phase = 0.0;
+                    v.lfo2FadeGain = 0.0f;
+                    v.lfo2Div2.phase = 0.0;
+                    v.lfo2Div4.phase = 0.0;
+                }
             }
 
             if (freeLfo3)
@@ -3985,6 +4078,14 @@ void MacroSixAudioProcessor::startNote(
                 v.lfo3FadingOut = false;
                 v.lfo3DelayRemaining =
                     cachedParam.p_lfo3Delay->load();
+
+                if (cachedParam.p_lfo3OneShot->load() > 0.5f)
+                {
+                    v.lfo3Phase = 0.0;
+                    v.lfo3FadeGain = 0.0f;
+                    v.lfo3Div2.phase = 0.0;
+                    v.lfo3Div4.phase = 0.0;
+                }
             }
             v.triggerModActive = true;
             v.triggerModLockout = 2;
@@ -4149,9 +4250,12 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
     v.readIndex = 0;
     v.frac = 0.0;
 
-    const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f;
-    const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f;
-    const bool freeLfo3 = cachedParam.p_lfo3Free->load() > 0.5f;
+    const bool freeLfo = cachedParam.p_lfoFree->load() > 0.5f
+                         && cachedParam.p_lfoOneShot->load() <= 0.5f;
+    const bool freeLfo2 = cachedParam.p_lfo2Free->load() > 0.5f
+                          && cachedParam.p_lfo2OneShot->load() <= 0.5f;
+    const bool freeLfo3 = cachedParam.p_lfo3Free->load() > 0.5f
+                          && cachedParam.p_lfo3OneShot->load() <= 0.5f;
     v.lfoFreeOffset = lfoFreeOffset;
     v.lfo2FreeOffset = lfo2FreeOffset;
     v.lfo3FreeOffset = lfo3FreeOffset;
@@ -4354,15 +4458,15 @@ void MacroSixAudioProcessor::maybeTriggerGlobalLfoFadeOut()
         return;
 
     if ((int)cachedParam.p_lfoMode->load() == 1
-        && cachedParam.p_lfoFree->load() <= 0.5f)
+        && (cachedParam.p_lfoFree->load() <= 0.5f || cachedParam.p_lfoOneShot->load() > 0.5f))
         globalLfoFadingOut = true;
 
     if ((int)cachedParam.p_lfo2Mode->load() == 1
-        && cachedParam.p_lfo2Free->load() <= 0.5f)
+        && (cachedParam.p_lfo2Free->load() <= 0.5f || cachedParam.p_lfo2OneShot->load() > 0.5f))
         globalLfo2FadingOut = true;
 
     if ((int)cachedParam.p_lfo3Mode->load() == 1
-        && cachedParam.p_lfo3Free->load() <= 0.5f)
+        && (cachedParam.p_lfo3Free->load() <= 0.5f || cachedParam.p_lfo3OneShot->load() > 0.5f))
         globalLfo3FadingOut = true;
 }
 
@@ -4409,13 +4513,13 @@ void MacroSixAudioProcessor::releaseVoicesForNote(int midiNote, int32_t clapNote
             v.filterEnv.noteOff();
             v.auxEnv.noteOff();
 
-            if (cachedParam.p_lfoFree->load() <= 0.5f)
+            if ((cachedParam.p_lfoFree->load() <= 0.5f || cachedParam.p_lfoOneShot->load() > 0.5f))
                 v.lfoFadingOut = true;
 
-            if (cachedParam.p_lfo2Free->load() <= 0.5f)
+            if ((cachedParam.p_lfo2Free->load() <= 0.5f || cachedParam.p_lfo2OneShot->load() > 0.5f))
                 v.lfo2FadingOut = true;
 
-            if (cachedParam.p_lfo3Free->load() <= 0.5f)
+            if ((cachedParam.p_lfo3Free->load() <= 0.5f || cachedParam.p_lfo3OneShot->load() > 0.5f))
                 v.lfo3FadingOut = true;
         }
     }
@@ -4993,7 +5097,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         (int)cachedParam.p_auxReleaseCurve->load());
 
     const int lfoShape =
-        juce::jlimit(0, 6, (int)cachedParam.p_lfoShape->load());
+        juce::jlimit(0, 7, (int)cachedParam.p_lfoShape->load());
     const float lfoCurve =
         juce::jlimit(-1.0f, 1.0f, cachedParam.p_lfoCurve->load());
     const float lfoRound =
@@ -5007,7 +5111,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         "lfoAmount", cachedParam.p_lfoAmount->load());
     const float lfoToAmp = modulatedParamActual(
         "lfoToAmp", cachedParam.p_lfoToAmp->load());
-    const bool lfoFree = cachedParam.p_lfoFree->load() > 0.5f;
+    const bool lfoFree = cachedParam.p_lfoFree->load() > 0.5f
+                         && cachedParam.p_lfoOneShot->load() <= 0.5f;
+    const bool lfoOneShot = cachedParam.p_lfoOneShot->load() > 0.5f;
     // Free only changes how the phase runs; Mono/Poly stays independent, so
     // Free in Poly mode keeps the per-voice LFOs.
     const bool lfoMono =
@@ -5044,7 +5150,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         lastLfoFreeState = lfoFree;
     }
     const int lfo2Shape =
-        juce::jlimit(0, 6, (int)cachedParam.p_lfo2Shape->load());
+        juce::jlimit(0, 7, (int)cachedParam.p_lfo2Shape->load());
     const float lfo2Curve =
         juce::jlimit(-1.0f, 1.0f, cachedParam.p_lfo2Curve->load());
     const float lfo2Round =
@@ -5058,13 +5164,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float lfo2ToAmp = cachedParam.p_lfo2ToAmp->load();
 
     const int lfo3Shape =
-        juce::jlimit(0, 6, (int)cachedParam.p_lfo3Shape->load());
+        juce::jlimit(0, 7, (int)cachedParam.p_lfo3Shape->load());
     const float lfo3Curve =
         juce::jlimit(-1.0f, 1.0f, cachedParam.p_lfo3Curve->load());
     const float lfo3Round =
         juce::jlimit(0.0f, 1.0f, cachedParam.p_lfo3Round->load());
     const bool sampleHoldLfo3 = lfo3Shape == 5;
     const bool smoothRandomLfo3 = lfo3Shape == 6;
+
+    // Lock-free MSEG snapshots for this block (one copy per LFO, reused by the
+    // per-voice chunk evaluator and the global LFO code below).
+    klang::mseg::Curve msegCurve1, msegCurve2, msegCurve3;
+    msegStores[0].snapshot(msegCurve1);
+    msegStores[1].snapshot(msegCurve2);
+    msegStores[2].snapshot(msegCurve3);
     const float lfo3Rate = cachedParam.p_lfo3Rate->load();
     const float lfo3Fade = cachedParam.p_lfo3Fade->load();
     const float lfo3FadeOut = cachedParam.p_lfo3FadeOut->load();
@@ -5076,10 +5189,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     // The ranges are immutable and cached in cacheParameterPointers().
     // The modulation base is normalised from the effective (possibly synced)
     // rate below, so 0 % keeps the current rate for synced LFOs as well.
-    const bool lfo2Free = cachedParam.p_lfo2Free->load() > 0.5f;
+    const bool lfo2Free = cachedParam.p_lfo2Free->load() > 0.5f
+                          && cachedParam.p_lfo2OneShot->load() <= 0.5f;
+    const bool lfo2OneShot = cachedParam.p_lfo2OneShot->load() > 0.5f;
     const bool lfo2Mono =
         (int)cachedParam.p_lfo2Mode->load() == 1;
-    const bool lfo3Free = cachedParam.p_lfo3Free->load() > 0.5f;
+    const bool lfo3Free = cachedParam.p_lfo3Free->load() > 0.5f
+                          && cachedParam.p_lfo3OneShot->load() <= 0.5f;
+    const bool lfo3OneShot = cachedParam.p_lfo3OneShot->load() > 0.5f;
     const bool lfo3Mono =
         (int)cachedParam.p_lfo3Mode->load() == 1;
     if (lfo2Free != lastLfo2FreeState)
@@ -6248,7 +6365,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const auto freeLfoSample =
         [](int shape, double phase, float exponent, float rounding,
            bool sampleHold, bool smoothRandom,
-           float randomValue, float randomPrevious, float randomTarget)
+           float randomValue, float randomPrevious, float randomTarget,
+           const klang::mseg::Curve* mseg)
     {
         if (sampleHold)
             return sampleHoldValue(randomValue, randomPrevious, phase,
@@ -6260,7 +6378,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             return randomValue + (randomTarget - randomValue) * p;
         }
 
-        return lfoShapeValueWithExponent(shape, phase, exponent, rounding);
+        return lfoShapeValueWithExponent(shape, phase, exponent, rounding,
+                                         mseg);
     };
 
     VoiceLfoSettings lfoSettings;
@@ -6303,6 +6422,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     lfoSettings.lfo3FadeOut = lfo3FadeOut;
     lfoSettings.lfo3OutInc = lfo3OutInc;
     lfoSettings.lfo3BaseExponent = lfo3BaseExponent;
+    lfoSettings.lfoMseg = &msegCurve1;
+    lfoSettings.lfo2Mseg = &msegCurve2;
+    lfoSettings.lfo3Mseg = &msegCurve3;
+    lfoSettings.lfoOneShot = lfoOneShot;
+    lfoSettings.lfo2OneShot = lfo2OneShot;
+    lfoSettings.lfo3OneShot = lfo3OneShot;
     lfoSettings.sampleRate = (float)currentSampleRate;
     lfoSettings.modUsesLfo1 = modUsesLfo1;
     lfoSettings.modUsesLfo1Div2 = modUsesLfo1Div2;
@@ -6533,11 +6658,19 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 else
                     lfo = lfoShapeValueWithExponent(
                         lfoShape, globalLfoPhase, globalLfoExponent,
-                        globalLfoRounding);
+                        globalLfoRounding, &msegCurve1);
 
                 globalLfoPhase += lfoPhaseInc * (double)globalLfoRateScale * (double)n;
+                lfoDisplayPhase[0].store(
+                    (float)(globalLfoPhase - std::floor(globalLfoPhase)),
+                    std::memory_order_relaxed);
 
-                if (globalLfoPhase >= 1.0)
+                if (lfoOneShot)
+                {
+                    if (globalLfoPhase >= 1.0)
+                        globalLfoPhase = kOneShotEndPhase;
+                }
+                else if (globalLfoPhase >= 1.0)
                 {
                     globalLfoPhase -= std::floor(globalLfoPhase);
 
@@ -6574,14 +6707,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                   globalLfoRateScale, n, lfoShape,
                                   sampleHoldLfo, smoothRandomLfo,
                                   globalLfoExponent, globalLfoRounding,
-                                  dividedLfoRandom)
+                                  dividedLfoRandom, &msegCurve1, lfoOneShot)
                 * globalLfoFadeGain * globalLfoOutGain;
             monoLfoDiv4Norm =
                 advanceDividedLfo(globalLfoDiv4, lfoPhaseInc * 0.25,
                                   globalLfoRateScale, n, lfoShape,
                                   sampleHoldLfo, smoothRandomLfo,
                                   globalLfoExponent, globalLfoRounding,
-                                  dividedLfoRandom)
+                                  dividedLfoRandom, &msegCurve1, lfoOneShot)
                 * globalLfoFadeGain * globalLfoOutGain;
 
             monoLfoNorm = lfo * globalLfoFadeGain * globalLfoOutGain;
@@ -6599,11 +6732,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 freeScopeSample = freeLfoSample(
                     lfoShape, globalLfoPhase, lfoBaseExponent, lfoRound,
                     sampleHoldLfo, smoothRandomLfo, globalLfoRandom,
-                    globalLfoRandomPrevious, globalLfoRandomTarget);
+                    globalLfoRandomPrevious, globalLfoRandomTarget,
+                    &msegCurve1);
 
             globalLfoPhase += lfoPhaseInc * (double) n;
+            lfoDisplayPhase[0].store(
+                (float)(globalLfoPhase - std::floor(globalLfoPhase)),
+                std::memory_order_relaxed);
 
-            if (globalLfoPhase >= 1.0)
+            if (lfoOneShot)
+            {
+                if (globalLfoPhase >= 1.0)
+                    globalLfoPhase = kOneShotEndPhase;
+            }
+            else if (globalLfoPhase >= 1.0)
             {
                 globalLfoPhase -= std::floor(globalLfoPhase);
 
@@ -6688,11 +6830,19 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 else
                     lfo2 = lfoShapeValueWithExponent(
                         lfo2Shape, globalLfo2Phase, globalLfo2Exponent,
-                        globalLfo2Rounding);
+                        globalLfo2Rounding, &msegCurve2);
 
                 globalLfo2Phase += lfo2PhaseInc * (double)globalLfo2RateScale * (double)n;
+                lfoDisplayPhase[1].store(
+                    (float)(globalLfo2Phase - std::floor(globalLfo2Phase)),
+                    std::memory_order_relaxed);
 
-                if (globalLfo2Phase >= 1.0)
+                if (lfo2OneShot)
+                {
+                    if (globalLfo2Phase >= 1.0)
+                        globalLfo2Phase = kOneShotEndPhase;
+                }
+                else if (globalLfo2Phase >= 1.0)
                 {
                     globalLfo2Phase -= std::floor(globalLfo2Phase);
 
@@ -6729,14 +6879,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                   globalLfo2RateScale, n, lfo2Shape,
                                   sampleHoldLfo2, smoothRandomLfo2,
                                   globalLfo2Exponent, globalLfo2Rounding,
-                                  dividedLfoRandom)
+                                  dividedLfoRandom, &msegCurve2, lfo2OneShot)
                 * globalLfo2FadeGain * globalLfo2OutGain;
             monoLfo2Div4Norm =
                 advanceDividedLfo(globalLfo2Div4, lfo2PhaseInc * 0.25,
                                   globalLfo2RateScale, n, lfo2Shape,
                                   sampleHoldLfo2, smoothRandomLfo2,
                                   globalLfo2Exponent, globalLfo2Rounding,
-                                  dividedLfoRandom)
+                                  dividedLfoRandom, &msegCurve2, lfo2OneShot)
                 * globalLfo2FadeGain * globalLfo2OutGain;
 
             monoLfo2Norm = lfo2 * globalLfo2FadeGain * globalLfo2OutGain;
@@ -6752,11 +6902,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 freeScopeSample = freeLfoSample(
                     lfo2Shape, globalLfo2Phase, lfo2BaseExponent, lfo2Round,
                     sampleHoldLfo2, smoothRandomLfo2, globalLfo2Random,
-                    globalLfo2RandomPrevious, globalLfo2RandomTarget);
+                    globalLfo2RandomPrevious, globalLfo2RandomTarget,
+                    &msegCurve2);
 
             globalLfo2Phase += lfo2PhaseInc * (double) n;
+            lfoDisplayPhase[1].store(
+                (float)(globalLfo2Phase - std::floor(globalLfo2Phase)),
+                std::memory_order_relaxed);
 
-            if (globalLfo2Phase >= 1.0)
+            if (lfo2OneShot)
+            {
+                if (globalLfo2Phase >= 1.0)
+                    globalLfo2Phase = kOneShotEndPhase;
+            }
+            else if (globalLfo2Phase >= 1.0)
             {
                 globalLfo2Phase -= std::floor(globalLfo2Phase);
 
@@ -6841,11 +7000,19 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 else
                     lfo3 = lfoShapeValueWithExponent(
                         lfo3Shape, globalLfo3Phase, globalLfo3Exponent,
-                        globalLfo3Rounding);
+                        globalLfo3Rounding, &msegCurve3);
 
                 globalLfo3Phase += lfo3PhaseInc * (double)globalLfo3RateScale * (double)n;
+                lfoDisplayPhase[2].store(
+                    (float)(globalLfo3Phase - std::floor(globalLfo3Phase)),
+                    std::memory_order_relaxed);
 
-                if (globalLfo3Phase >= 1.0)
+                if (lfo3OneShot)
+                {
+                    if (globalLfo3Phase >= 1.0)
+                        globalLfo3Phase = kOneShotEndPhase;
+                }
+                else if (globalLfo3Phase >= 1.0)
                 {
                     globalLfo3Phase -= std::floor(globalLfo3Phase);
 
@@ -6882,14 +7049,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                   globalLfo3RateScale, n, lfo3Shape,
                                   sampleHoldLfo3, smoothRandomLfo3,
                                   globalLfo3Exponent, globalLfo3Rounding,
-                                  lfo3DividedRng)
+                                  lfo3DividedRng, &msegCurve3, lfo3OneShot)
                 * globalLfo3FadeGain * globalLfo3OutGain;
             monoLfo3Div4Norm =
                 advanceDividedLfo(globalLfo3Div4, lfo3PhaseInc * 0.25,
                                   globalLfo3RateScale, n, lfo3Shape,
                                   sampleHoldLfo3, smoothRandomLfo3,
                                   globalLfo3Exponent, globalLfo3Rounding,
-                                  lfo3DividedRng)
+                                  lfo3DividedRng, &msegCurve3, lfo3OneShot)
                 * globalLfo3FadeGain * globalLfo3OutGain;
 
             monoLfo3Norm = lfo3 * globalLfo3FadeGain * globalLfo3OutGain;
@@ -6905,11 +7072,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 freeScopeSample = freeLfoSample(
                     lfo3Shape, globalLfo3Phase, lfo3BaseExponent, lfo3Round,
                     sampleHoldLfo3, smoothRandomLfo3, globalLfo3Random,
-                    globalLfo3RandomPrevious, globalLfo3RandomTarget);
+                    globalLfo3RandomPrevious, globalLfo3RandomTarget,
+                    &msegCurve3);
 
             globalLfo3Phase += lfo3PhaseInc * (double) n;
+            lfoDisplayPhase[2].store(
+                (float)(globalLfo3Phase - std::floor(globalLfo3Phase)),
+                std::memory_order_relaxed);
 
-            if (globalLfo3Phase >= 1.0)
+            if (lfo3OneShot)
+            {
+                if (globalLfo3Phase >= 1.0)
+                    globalLfo3Phase = kOneShotEndPhase;
+            }
+            else if (globalLfo3Phase >= 1.0)
             {
                 globalLfo3Phase -= std::floor(globalLfo3Phase);
 
@@ -11185,6 +11361,123 @@ juce::ValueTree MacroSixAudioProcessor::prepareState(const juce::ValueTree& stat
     return merged;
 }
 
+klang::mseg::Curve MacroSixAudioProcessor::snapshotMseg(int lfoIndex) const
+{
+    klang::mseg::Curve c = klang::mseg::defaultCurve();
+
+    if (lfoIndex >= 0 && lfoIndex < 3)
+        msegStores[(size_t) lfoIndex].snapshot(c);
+
+    return c;
+}
+
+void MacroSixAudioProcessor::setMsegCurve(int lfoIndex,
+                                          const klang::mseg::Curve& curve)
+{
+    if (lfoIndex < 0 || lfoIndex >= 3)
+        return;
+
+    klang::mseg::Curve c = curve;
+    klang::mseg::sanitize(c);
+    msegStores[(size_t) lfoIndex].set(c);
+    apvts.state.setProperty("mseg" + juce::String(lfoIndex + 1),
+                            klang::mseg::encode(c), nullptr);
+    msegRevision.fetch_add(1, std::memory_order_relaxed);
+}
+
+void MacroSixAudioProcessor::setMsegCurveLive(int lfoIndex,
+                                              const klang::mseg::Curve& curve)
+{
+    if (lfoIndex < 0 || lfoIndex >= 3)
+        return;
+
+    klang::mseg::Curve c = curve;
+    klang::mseg::sanitize(c);
+    msegStores[(size_t) lfoIndex].set(c);
+    msegRevision.fetch_add(1, std::memory_order_relaxed);
+}
+
+klang::mseg::Curve MacroSixAudioProcessor::getMsegCurve(int lfoIndex) const
+{
+    if (lfoIndex < 0 || lfoIndex >= 3)
+        return klang::mseg::defaultCurve();
+
+    return snapshotMseg(lfoIndex);
+}
+
+juce::String MacroSixAudioProcessor::getMsegPresetName(int lfoIndex) const
+{
+    if (lfoIndex < 0 || lfoIndex >= 3)
+        return klang::mseg::kInitName;
+
+    const auto name = msegPresetNames[(size_t) lfoIndex].trim();
+    return name.isEmpty() ? juce::String(klang::mseg::kInitName) : name;
+}
+
+void MacroSixAudioProcessor::setMsegPreset(int lfoIndex,
+                                           const klang::mseg::Curve& curve,
+                                           const juce::String& presetName)
+{
+    if (lfoIndex < 0 || lfoIndex >= 3)
+        return;
+
+    klang::mseg::Curve c = curve;
+    klang::mseg::sanitize(c);
+    msegStores[(size_t) lfoIndex].set(c);
+
+    const auto suffix = juce::String(lfoIndex + 1);
+    apvts.state.setProperty("mseg" + suffix, klang::mseg::encode(c), nullptr);
+
+    const auto cleanName = presetName.trim().isEmpty()
+                               ? juce::String(klang::mseg::kInitName)
+                               : presetName.trim();
+    msegPresetNames[(size_t) lfoIndex] = cleanName;
+    apvts.state.setProperty("msegName" + suffix, cleanName, nullptr);
+    msegRevision.fetch_add(1, std::memory_order_relaxed);
+}
+
+void MacroSixAudioProcessor::syncMsegFromState()
+{
+    for (int i = 0; i < 3; ++i)
+    {
+        const auto suffix = juce::String(i + 1);
+        klang::mseg::Curve c = klang::mseg::defaultCurve();
+        const auto text =
+            apvts.state.getProperty("mseg" + suffix, "").toString();
+
+        if (text.isNotEmpty())
+            klang::mseg::decode(text, c); // unusable text keeps the default
+
+        klang::mseg::sanitize(c);
+        msegStores[(size_t) i].set(c);
+
+        auto name =
+            apvts.state.getProperty("msegName" + suffix, "").toString().trim();
+
+        if (name.isEmpty())
+            name = klang::mseg::kInitName;
+
+        msegPresetNames[(size_t) i] = name;
+    }
+
+    msegRevision.fetch_add(1, std::memory_order_relaxed);
+}
+
+float MacroSixAudioProcessor::getLfoDisplayPhase(int lfoIndex) const noexcept
+{
+    if (lfoIndex < 0 || lfoIndex >= 3)
+        return 0.0f;
+
+    float p =
+        lfoDisplayPhase[(size_t) lfoIndex].load(std::memory_order_relaxed);
+
+    if (! std::isfinite(p))
+        p = 0.0f;
+
+    p -= std::floor(p);
+    return p;
+}
+
 void MacroSixAudioProcessor::loadState(const juce::ValueTree& state)
 {
     auto merged = prepareState(state);
@@ -11195,6 +11488,7 @@ void MacroSixAudioProcessor::loadState(const juce::ValueTree& state)
     apvts.replaceState(merged);
     syncMacroMidiAssignmentsFromState();
     syncMultiFromState();
+    syncMsegFromState();
     stateLoadGeneration.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -12249,6 +12543,7 @@ void MacroSixAudioProcessor::applyStatePreservingUndoHistory(
 
     syncMacroMidiAssignmentsFromState();
     syncMultiFromState();
+    syncMsegFromState();
     stateLoadGeneration.fetch_add(1, std::memory_order_relaxed);
 }
 

@@ -2795,17 +2795,22 @@ row at the bottom of the LFO panel.
 
 - **Shape:** **Sine** (smooth), **Saw up** / **Saw down** (rising/falling
   ramps), **Triangle**, **Pulse** (high first half, low second half), **S&H**
-  (a new random value each cycle, held) and **Random Smooth** (random targets
-  reached smoothly).
+  (a new random value each cycle, held), **Random Smooth** (random targets
+  reached smoothly) and **MSEG** (multi-segment curve, edited in the MSEG
+  editor - see below).
 - The small slider under Shape depends on the shape: for Saw and Triangle it
   bends the ramp (**Curve**, positive earlier, negative later); for Pulse and
-  S&H it rounds the edges (**Rounding**, from sharp to smooth). Sine and
-  Random Smooth leave it inactive.
+  S&H it rounds the edges (**Rounding**, from sharp to smooth). Sine, Random
+  Smooth and **MSEG** leave it inactive.
 - **Rate** is free in Hz, or **Synced** to host tempo via the division knob.
 - **Free** lets the LFO run continuously, independent of notes and the
   transport; it ignores Delay and fades (including Delay/Fade/FadeOut
   modulation). Switching Free on while notes are held releases any running
   delay/fade immediately. Without Free the LFO restarts with each note.
+- **1SHOT** (fourth button after `MONO | SYNC | FREE`) makes the LFO play its
+  shape once per note and then hold the end value instead of looping; it
+  overrides **Free** (FREE is greyed while 1SHOT is on) and retriggers on every
+  note, including voices reused by voice stealing.
 - **Mono LFO** (off by default = Poly): off means every voice has its own
   LFO restarted at each note-on; on means one shared LFO drives all voices
   and fades out when the last key is released (also via sustain-pedal lift,
@@ -2830,6 +2835,45 @@ row at the bottom of the LFO panel.
   `LFO/LFO3Shape` bend the curve or rounding, and the Delay/Fade/FadeOut
   destinations shape their timing (ignored while Free is on).
 
+### MSEG editor
+
+Choosing **MSEG** as the LFO shape turns the LFO panel's curve display into a
+live preview with a small **EDIT** button (appears on hover). Clicking it opens
+the **MSEG EDITOR** overlay (one curve per LFO; the four header knobs RATE,
+DELAY, IN and OUT stay editable there).
+
+- **Curve canvas:** shows the complete LFO cycle from left (phase 0) to right
+  (phase 1). Click a line to insert a point, drag points to move them,
+  double-click empty space to insert / double-click a point to delete,
+  Shift-drag or marquee-drag for multi-selection, drag selected points as a
+  group. **Alt+drag** a segment bends its curvature (multi-selection bends the
+  selected segments); **Alt+drag** an end point tilts the curve; dragging one
+  point past another swaps their order (and removes the crossed neighbour).
+  Right-click opens copy/paste/duplicate/repeat/delete for the selection.
+- **Toolbar tools (keys `1`-`7`):** pointer, pencil, step, half-step, saw up,
+  saw down and triangle; the shape tools draw a fresh multi-point shape across
+  the canvas with a grid of up to 64 points.
+- **Snap:** `SNAP` cycles **OFF / 4 / 8 / 16 / 32** divisions across the cycle;
+  X snaps to the visible grid, Y to 1/8 steps. Hold **Shift** to bypass snap
+  while dragging. **Y** switches the vertical range between bipolar `-1..+1`
+  and unipolar `0..+1` (the choice is stored per LFO with the curve).
+- **Presets:** the top-right `PRESET` field loads preset curves with the
+  flanking left/right arrows or the dropdown list; `SAVE` overwrites the
+  current preset, right-click or Shift-click `SAVE` opens `SAVE AS`.
+  Right-clicking a preset name offers rename, show file and delete. Presets
+  are stored as XML files in `Documents/KLANG/MSEG/`; **INIT** is the built-in
+  ratchet shape. **RESET** restores the saved preset, **CLOSE** (or `Esc` /
+  click outside) commits the edits and closes the editor.
+- **Keyboard and focus:** hovering a control and using the arrow keys operates
+  it (knobs step, preset arrows step the preset, tool cells switch tools,
+  Y/SNAP cells switch range or grid, buttons activate with Enter/Space).
+  **Tab / Shift+Tab** moves a visible focus ring through all overlay controls
+  (header knobs, preset field/arrows, SAVE, tools, Y, SNAP, RESET, CLOSE),
+  trapping focus inside the overlay; **Esc** clears the focus ring first, then
+  closes the overlay. Undo/redo is `Ctrl+Z` / `Ctrl+Shift+Z`; copy, paste,
+  duplicate, select-all and delete use `Ctrl+C`, `Ctrl+V`, `Ctrl+D`,
+  `Ctrl+A` and `Del`.
+
 **Settings worth trying:**
 
 - **Delayed vibrato:** Sine → `Osc/Fine` at a small amount, Delay
@@ -2846,9 +2890,9 @@ row at the bottom of the LFO panel.
 
 ## Voices Glide and Voice Hold
 
-The **VOICES** panel contains the **VOICE PHASE**, **STEAL MODE FILTER+AMP**,
-**GLIDE** and **HOLD** titled rows and controls polyphony, unison stacking,
-pitch transitions and latched notes.
+The **VOICES** panel contains the **VOICE PHASE**, **VOICE STEAL**, **GLIDE**
+and **HOLD** titled rows and controls polyphony, unison stacking, pitch
+transitions and latched notes.
 
 - **Voices** (`1 … 24`) sets how many voices can sound at once.
 - **Unison** stacks several voices per note (up to 8, limited by Voices) for
@@ -2873,10 +2917,12 @@ pitch transitions and latched notes.
   fires a fresh start on every note-on for phase-critical tonal models. Braids'
   physical/percussive models (`PLUK`, `BOWD`, `BLOW`, `FLUT`, `BELL`, `DRUM`,
   `KICK`, `CYMB`, `SNAR`) always receive their note-on strike in both modes.
-- **Steal Mode** decides what happens when a new note needs a voice that is
-  still sounding: **Current** continues from the current envelope level for
-  smooth, legato-like transitions; **Retrigger** fades the old note out
-  briefly and starts the new note fresh, so every attack is fully audible.
+- **Voice Steal** (`Carry | Restart`; host parameter `Voice Steal`) decides
+  what happens when a new note needs a voice that is still sounding:
+  **Carry** continues from the current envelope level and LFO phases for
+  smooth, legato-like transitions; **Restart** fades the old note out briefly
+  and starts the new note with fresh envelopes and LFO phases, so every
+  attack is fully audible.
 - **Glide** slides the pitch from the previous note to the new one over the
   **Glide Time**. It happens on overlapping notes by default; switch
   **Always** on to glide on every note. With Glide off (or time `0`), notes

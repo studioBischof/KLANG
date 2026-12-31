@@ -13,6 +13,7 @@
 #include "engines/plaits/PlaitsEngine.h"
 
 #include "FilterOversampler.h"
+#include "Mseg.h"
 #include "MasterFx.h"
 
 #include <array>
@@ -710,6 +711,36 @@ public:
         return stateLoadGeneration.load(std::memory_order_relaxed);
     }
 
+    // ---- MSEG LFO shape (lfoIndex 0..2 = LFO 1..3) -------------------------
+    // Edits come from the message thread; the audio thread reads lock-free
+    // snapshots from the per-LFO store. Every change bumps msegRevision so the
+    // editor can refresh its preview/overlay when a preset or host state
+    // replaced the curve.
+    juce::uint32 getMsegRevision() const noexcept
+    {
+        return msegRevision.load(std::memory_order_relaxed);
+    }
+
+    void setMsegCurve(int lfoIndex, const klang::mseg::Curve& curve);
+
+    // Real-time editing path: updates the audio store and revision without
+    // touching the ValueTree property (used while dragging in the editor; the
+    // committed state is written once on mouse-up / close via setMsegPreset).
+    void setMsegCurveLive(int lfoIndex, const klang::mseg::Curve& curve);
+
+    klang::mseg::Curve getMsegCurve(int lfoIndex) const;
+
+    juce::String getMsegPresetName(int lfoIndex) const;
+
+    void setMsegPreset(int lfoIndex, const klang::mseg::Curve& curve,
+                       const juce::String& presetName);
+
+    void syncMsegFromState();
+
+    // 0..1 phase of an LFO for the editor preview playhead (updated by the
+    // audio thread; 0 when the LFO is idle).
+    float getLfoDisplayPhase(int lfoIndex) const noexcept;
+
     void clearDefaultPresetLoaded() noexcept { defaultPresetLoaded = false; }
 
     void killLatchedNotes() noexcept
@@ -998,7 +1029,9 @@ private:
                                    float rateScale, int numSamples, int shape,
                                    bool sampleHold, bool smoothRandom,
                                    float shapeExponent, float rounding,
-                                   juce::Random& random);
+                                   juce::Random& random,
+                                   const klang::mseg::Curve* mseg = nullptr,
+                                   bool oneShot = false);
 
 
     struct Voice
@@ -1390,6 +1423,8 @@ private:
         float lfoFadeOut = 0.0f;
         float lfoOutInc = 1.0f;
         float lfoBaseExponent = 1.0f;
+        const klang::mseg::Curve* lfoMseg = nullptr;
+        bool lfoOneShot = false;
 
         int lfo2Shape = 0;
         float lfo2Curve = 0.0f;
@@ -1404,6 +1439,8 @@ private:
         float lfo2FadeOut = 0.0f;
         float lfo2OutInc = 1.0f;
         float lfo2BaseExponent = 1.0f;
+        const klang::mseg::Curve* lfo2Mseg = nullptr;
+        bool lfo2OneShot = false;
 
         int lfo3Shape = 0;
         float lfo3Curve = 0.0f;
@@ -1418,6 +1455,8 @@ private:
         float lfo3FadeOut = 0.0f;
         float lfo3OutInc = 1.0f;
         float lfo3BaseExponent = 1.0f;
+        const klang::mseg::Curve* lfo3Mseg = nullptr;
+        bool lfo3OneShot = false;
 
         float sampleRate = 48000.0f;
         bool modUsesLfo1 = false;
@@ -1473,6 +1512,13 @@ private:
     void publishEnvelopeDisplayState() noexcept;
 
     std::array<Voice, kMaxVoices> voices;
+
+    // MSEG shape data per LFO (message-thread writes, audio-thread snapshots).
+    std::array<klang::mseg::Store, 3> msegStores;
+    std::array<juce::String, 3> msegPresetNames;
+    std::array<std::atomic<float>, 3> lfoDisplayPhase{};
+    std::atomic<juce::uint32> msegRevision{ 0 };
+    klang::mseg::Curve snapshotMseg(int lfoIndex) const;
     klangenv::EnvelopeDisplayState envelopeDisplay;
     int nextVoice = 0;
     int lastVoiceCount = 12;
@@ -1868,6 +1914,7 @@ private:
         std::atomic<float>* p_lfo2Fade = nullptr;
         std::atomic<float>* p_lfo2FadeOut = nullptr;
         std::atomic<float>* p_lfo2Free = nullptr;
+        std::atomic<float>* p_lfo2OneShot = nullptr;
         std::atomic<float>* p_lfo2Mode = nullptr;
         std::atomic<float>* p_lfo2Rate = nullptr;
         std::atomic<float>* p_lfo2Round = nullptr;
@@ -1881,6 +1928,7 @@ private:
         std::atomic<float>* p_lfo3Fade = nullptr;
         std::atomic<float>* p_lfo3FadeOut = nullptr;
         std::atomic<float>* p_lfo3Free = nullptr;
+        std::atomic<float>* p_lfo3OneShot = nullptr;
         std::atomic<float>* p_lfo3Mode = nullptr;
         std::atomic<float>* p_lfo3Rate = nullptr;
         std::atomic<float>* p_lfo3Round = nullptr;
@@ -1894,6 +1942,7 @@ private:
         std::atomic<float>* p_lfoFade = nullptr;
         std::atomic<float>* p_lfoFadeOut = nullptr;
         std::atomic<float>* p_lfoFree = nullptr;
+        std::atomic<float>* p_lfoOneShot = nullptr;
         std::atomic<float>* p_lfoMode = nullptr;
         std::atomic<float>* p_lfoRate = nullptr;
         std::atomic<float>* p_lfoRound = nullptr;

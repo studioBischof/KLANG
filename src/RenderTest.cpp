@@ -738,6 +738,86 @@ int auditFocus(MacroSixEditor& editor, MacroSixAudioProcessor& processor)
 
     editor.closeOverlaysForTest();
 
+    // MSEG editor overlay: own Tab focus ring inside the overlay, trapped;
+    // Esc clears the ring, Enter activates the focused control (Close).
+    {
+        auto* lfoShape = processor.apvts.getParameter("lfoShape");
+        const float savedShape =
+            lfoShape != nullptr ? lfoShape->getValue() : -1.0f;
+
+        if (! editor.openMsegEditorForTest(0))
+            fail("MSEG-Overlay oeffnet nicht");
+        else if (auto* mseg = editor.getMsegEditorOverlayForTest())
+        {
+            editor.clearTabFocusForTest();
+
+            if (! pressKey(juce::KeyPress::tabKey))
+                fail("MSEG: Tab im Editor nicht abgefangen");
+            if (editor.getTabFocusTargetForTest() != nullptr)
+                fail("MSEG: Hintergrund-Fokusring bewegt sich");
+
+            const juce::KeyPress tab(juce::KeyPress::tabKey);
+            const juce::KeyPress shiftTab(juce::KeyPress::tabKey,
+                                          juce::ModifierKeys::shiftModifier, 0);
+
+            if (! mseg->dispatchKeyForTest(tab))
+                fail("MSEG: Tab nicht behandelt");
+            if (mseg->getTabFocusIndexForTest() < 0)
+                fail("MSEG: kein Tab-Fokusziel");
+
+            const int first = mseg->getTabFocusIndexForTest();
+            const int count = mseg->getTabbableCountForTest();
+            int last = first;
+            int visited = 1;
+
+            for (int i = 0; i < count * 2; ++i)
+            {
+                mseg->dispatchKeyForTest(tab);
+                const int index = mseg->getTabFocusIndexForTest();
+
+                if (index == first)
+                    break;
+
+                last = index;
+                ++visited;
+            }
+
+            if (visited < 8)
+                fail("MSEG: zu wenige Tab-Ziele");
+            if (mseg->getTabFocusIndexForTest() != first)
+                fail("MSEG: Tab-Reihenfolge kehrt nicht zum Start zurueck");
+
+            if (! mseg->dispatchKeyForTest(shiftTab))
+                fail("MSEG: Shift+Tab nicht behandelt");
+            if (mseg->getTabFocusIndexForTest() != last)
+                fail("MSEG: Shift+Tab springt nicht rueckwaerts");
+
+            if (! mseg->dispatchKeyForTest(
+                    juce::KeyPress(juce::KeyPress::escapeKey)))
+                fail("MSEG: Esc im Fokusring nicht behandelt");
+            if (mseg->getTabFocusIndexForTest() >= 0)
+                fail("MSEG: Esc loescht Fokusring nicht");
+            if (! mseg->isEditorOpen())
+                fail("MSEG: Esc schliesst Overlay schon beim Fokusring");
+
+            // Shift+Tab from no focus lands on the last target (Close);
+            // Enter activates it and closes the overlay.
+            mseg->dispatchKeyForTest(shiftTab);
+            if (mseg->getTabFocusIndexForTest() != count - 1)
+                fail("MSEG: Shift+Tab startet nicht beim letzten Ziel");
+            if (! mseg->dispatchKeyForTest(
+                    juce::KeyPress(juce::KeyPress::returnKey)))
+                fail("MSEG: Enter auf CLOSE nicht behandelt");
+            if (mseg->isEditorOpen())
+                fail("MSEG: Enter auf CLOSE schliesst Overlay nicht");
+        }
+
+        if (lfoShape != nullptr && savedShape >= 0.0f)
+            lfoShape->setValueNotifyingHost(savedShape);
+
+        editor.closeOverlaysForTest();
+    }
+
     // Open dropdown/model lists keep Tab trapped in their own keyboard handler.
     editor.showModelListForSnapshot();
     editor.clearTabFocusForTest();
@@ -1063,13 +1143,19 @@ int runKlangRender(int argc, char** argv)
     //   KLANGRender --snapshot-film-model out.png   (film model list open)
     if (argc > 1 && (juce::String(argv[1]) == "--theme-snapshot"
                     || juce::String(argv[1]) == "--snapshot-film-model"
-                    || juce::String(argv[1]) == "--snapshot-film-presets"))
+                    || juce::String(argv[1]) == "--snapshot-film-presets"
+                    || juce::String(argv[1]) == "--snapshot-mseg-editor"
+                    || juce::String(argv[1]) == "--snapshot-mseg-panel"))
     {
         const juce::String outName = argc > 2 ? argv[2] : "theme_snapshot.png";
         const bool filmModelSnapshot =
             juce::String(argv[1]) == "--snapshot-film-model";
         const bool filmPresetSnapshot =
             juce::String(argv[1]) == "--snapshot-film-presets";
+        const bool msegEditorSnapshot =
+            juce::String(argv[1]) == "--snapshot-mseg-editor";
+        const bool msegPanelSnapshot =
+            juce::String(argv[1]) == "--snapshot-mseg-panel";
         // KLANG is Film-only: the optional legacy theme argument is ignored.
         juce::ignoreUnused(filmModelSnapshot, filmPresetSnapshot);
         const int theme = polytheme::themeFilm;
@@ -1122,6 +1208,11 @@ int runKlangRender(int argc, char** argv)
         const int height = argc > 12 ? parseIntArg(argv[12]) : 748;
         editor->setSize(width, height);
         editor->setVisible(true);
+
+        if (msegEditorSnapshot)
+            editor->openMsegEditorForTest(argc > 3 ? parseIntArg(argv[3]) : 0);
+        else if (msegPanelSnapshot)
+            editor->showMsegPanelForSnapshot(argc > 3 ? parseIntArg(argv[3]) : 0);
 
         if (filmModelSnapshot)
             editor->showModelListForSnapshot();

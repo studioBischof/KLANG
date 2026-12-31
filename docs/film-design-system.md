@@ -140,6 +140,13 @@ Regeln:
   oder an der Vorlage der Sektion ausrichten (§11).
 - Mehrspaltige Knob-Reihen nutzen gleiche Spaltenbreiten `contentWidth / n`
   mit zentrierten Knobs.
+- **Gestapelte Knob-Reihen (Designregel):** Der freie Platz zwischen dem
+  Block darüber (z. B. dem Modus-Toggle) und dem Panelboden wird gleichmäßig
+  auf die Abstände **über der ersten Zeile, zwischen den Zeilen und unter der
+  letzten Zeile** verteilt – gemessen an der sichtbaren Reglergeometrie
+  (Kreisoberkante bis Caption-Unterkante, 42 + 6 + 14 = 62 px), bei
+  mindestens **24 px** (space::xl) je Abstand (z. B. FILTER MODS: ~31/31/30
+  px oben/mitte/unten).
 - **Tokens & Builder-Helfer:** Die 4-px-Skala liegt als `film::space`
   (`xxs` 4, `xs` 8, `sm` 12, `md` 16, `lg` 20, `xl` 24, `xxl` 32) bereit;
   Sektionsmaße (Header 20, Graph-Top 50, Default-Top 44, Graph 140,
@@ -162,10 +169,12 @@ Wertbogen **3,2 px**, Marker **2,4 px** rund. ER-Mix (Titelleiste, Ø 20):
 | **42 px** | Standard (Tuning, Filter, ADSR, Filter Mods, Voices, Master-FX-Overlay) |
 | 48 px | LFO (Rate/Delay/In/Out), AMP `VOLUME` |
 
-- Caption: 14 px Medium uppercase, zentriert unter dem Regler; zweizeilig
-  nur wo nötig (`PAN\nSPREAD`): der zweizeilige Block sitzt mittig zur
-  einzeiligen Caption-Reihe (Blockmitte = Caption-Mitte, erste Zeile über,
-  zweite Zeile unter der Bezugslinie), nicht tiefer gesetzt.
+- Caption: 14 px Medium uppercase, zentriert unter dem Regler.
+  **Caption-Abstand (Designregel):** Zwischen Außenkante des Reglerkreises
+  und Oberkante der Caption-Fläche liegen einheitlich **6 px** – unabhängig
+  von der Zellenhöhe und in Sektionen wie Overlays gleich. Zweizeilig nur wo
+  nötig (PAN/SPREAD): die erste Zeile liegt auf derselben Höhe wie
+  einzeilige Captions, die zweite Zeile darunter.
 - Wert beim Regeln ersetzt die Caption (15,5 px Chakra). Die zweizeilige
   PAN/SPREAD-Caption ragt unter die Knob-Bounds; wechselt sie auf den
   einzeiligen Wert, wird die ganze Label-Fläche (inkl. Eltern-Repaint)
@@ -538,10 +547,15 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
 - **LFO (Prototyp-Layout umgesetzt):** Titel als Film-Titel-Dropdown
   `LFO 1` / `LFO 2` / `LFO 3` (nur aktiver Titel sichtbar, flankierende
   Hover-Dreiecke, Klick zykliert); Shape als Titelwert rechts (16 SemiBold
-  uppercase, unterstrichen, Label `SHAPE` entfällt, Klick öffnet Liste).
-  Kurvenleiste flach (`sideWell`, 32 px, ohne Rahmen), Modus-Boxen
-  `MONO` / `SYNC` / `FREE` 26 px mit 8 px Abstand, vier 42-px-Knobs
-  (`RATE` / `DELAY` / `IN` / `OUT`). Andere Themes unverändert.
+  uppercase, unterstrichen, Label `SHAPE` entfällt, Klick öffnet Liste;
+  achte Wahl `MSEG`). Kurvenvorschau `sideWell` im Titelabstand darunter
+  (y = Frame + 44, 64 px hoch, 60-Hz-Neulauf, Verlaufskurve mit
+  Gradient-Fill und Playhead; beim MSEG-Shape stattdessen mit Hover-`EDIT`-
+  Plakette zum Öffnen des MSEG-Editors). Modus-Boxen `MONO` / `SYNC` /
+  `FREE` / `1SHOT` 26 px, vier 42-px-Knobs (`RATE` / `DELAY` / `IN` / `OUT`)
+  in der Standard-72-px-Zeile. Bei aktivem `1SHOT` ist `FREE` ausgegraut
+  (1SHOT überschreibt Free und hält am Zyklusende an, Retrigger je Note).
+  Andere Themes unverändert.
 - **MOD MATRIX (Prototyp-Layout umgesetzt):** Spaltenraster SOURCE / DEST /
   AMOUNT; links pro Zeile der Balkenschalter (4 × 16: aktiv weiß gefüllt,
   inaktiv hohle Hairline-Kontur; Zeileninhalt bleibt auch inaktiv voll
@@ -582,8 +596,9 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
     (x + 127, 117 × 26, y + 172); beide `RETRIG`-Zellen (Voice Phase und
     Steal Mode) haben dieselbe feste Zellbreite, die linke Zelle nimmt die
     Restbreite ein; `Retrigger` heißt im Film `RETRIG`;
-  - `STEAL MODE` links (ohne Zusatz), rechts `CURRENT | RETRIG`
-    (x + 115, 129 × 26, y + 227), ebenfalls proportional geteilt;
+  - `VOICE STEAL` links, rechts `CARRY | RESTART`
+    (x + 115, 129 × 26, y + 227), proportional geteilt; Host-Parameter
+    `Voice Steal` mit Choices `Carry` / `Restart`;
   - Hairline (20 % Weiß) bei y + 268;
   - `GLIDE` links, rechts 3-Zellen-Segment `OFF | PORTAMENTO | ALWAYS`
     (ab x + 67 bis Content-Rand, y + 282; `OFF` und `ALWAYS` mit je 4 px
@@ -619,7 +634,8 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   Titel 16 SemiBold bei (28, 24), linksbündig mit den Karten; rotes Kopfband
   y = 48..136, x = 28..892 bündig mit den Sektionen darunter; Sektionen `sidePanel` ohne Rahmen
   (ER/COMP 422 × 210, TAPE 864 × 256); alle Knobs 42 px; Chips/Segmente
-  26 px (`AUTO GAIN`/`SYNC` 96 × 26, `IPS SPEED` 150 × 26); `CLOSE`
+  26 px (`AUTO GAIN` 96 × 26, schmale `SYNC`-Buttons für WOW/FLUTTER
+  60 × 26, `IPS SPEED` 150 × 26); `CLOSE`
   110 × 26 rechts unten; Undo/Redo 26 × 26 mit Hover-Caption `UNDO`/`REDO`
   (14 Medium, zentriert unter dem Button, nur bei Hover sichtbar, wie
   Titelleiste); die Stage-Toggles im roten Kopfband (ER/COMP/TAPE) bleiben
@@ -633,6 +649,28 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   WOW mitte x=428..620, Flutter rechts). Flutter: Depth oben links, Output
   rechts daneben; Flutter Rate mit Sync-Button darunter unter der Depth;
   rechter Rand 16 px Innenabstand. Zwei Hairlines bei x=412 und x=644.
+- **MSEG EDITOR** (Film: 920 × 496 Sheet über 70 % Scrim, `sidePanel`;
+  Canvas 864 × 312 bei y = 92): Titel `MSEG EDITOR`
+  (16 SemiBold) oben links, darunter vier 42-px-LFO-Knobs (`RATE` / `DELAY` /
+  `IN` / `OUT`) mittig in der Standardzelle; rechts `PRESET`-Label,
+  flankierende Pfeilzellen und Wert (`PRESET  [<]  <Name>  [>]  SAVE`),
+  Highlight nur hinter dem Wert, Hover zeigt beide Pfeile; Kopfzeile auf
+  Höhe der Regler-Oberkante. Canvas-Well `sideWell` mit 1-px-Rahmen (30 %
+  Weiß); Plot nutzt die volle Well-Höhe vertikal (6 px horizontale Ränder
+  für die Endpunkt-Marker), 1/8-Horizontale über den gesamten Wertebereich,
+  Guides und Nulllinie, Gradient-Fill (`curveFillTop` × 0,7 →
+  `curveFillBottom`), 60-Hz-Playhead. Toolbar bei y = 424: `TOOL`-Zellen
+  (7 Werkzeuge, 28 px), Y-Toggle `-1..+1 | 0..+1` (2 × 78 px) mittig,
+  `SNAP`-Wert rechtsbündig vor `RESET` (84 × 26) und `CLOSE` (110 × 26);
+  darunter die zentrierte Hinweiszeile. Kurven-Gradient wie Filter/ADSR,
+  rote Segment-Griffe nur bei Hover/Auswahl, Punktlimit 64, Presets als XML
+  unter `Documents/KLANG/MSEG/`. Interaktion: Klick auf Linie/Punkt,
+  Doppelklick, Alt-Ziehen biegt/neigt, Shift umgeht Snap, 1–7 Tools;
+  Hover-Pfeiltasten und Enter/Space bedienen das gehoverte Control, Tab /
+  Shift+Tab führen einen 2-px-Fokusrahmen (`film::state::focusVisible`) durch
+  alle Overlay-Controls (Knobs, Preset-Feld/Pfeile, SAVE, Tools, Y, SNAP,
+  RESET, CLOSE) und halten den Fokus im Overlay; Esc löscht zuerst den
+  Fokusrahmen.
 - **GUI OPTIONS** (760 × 600 im Prototyp-Raster; Code: 660 virt. × 610/618
   + Credits, skaliert mit der Editorfläche): komplett `sidePanel`, ohne
   Rahmen. Titel 16 SemiBold bei (28, 24); Captions 14 Medium +

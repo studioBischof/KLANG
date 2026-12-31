@@ -138,17 +138,27 @@ public:
         }
 
         // LFO sections now use one compact 4-knob row in the 260 px slot
-        // below Filter Envelope; older 2x2 files are migrated.
+        // below Filter Envelope; older 2x2 files are migrated. The mode row
+        // also carries the 1 SHOT button beside MONO/SYNC/FREE.
         if (ok && ! stale
             && (sectionId == "lfo" || sectionId == "lfo2" || sectionId == "lfo3"))
         {
             bool hasFourKnobRow = false;
+            bool hasOneShotButton = false;
 
             for (const auto& node : parsed.children)
+            {
                 if (node.type == "knobRow" && node.parameters.size() == 4)
                     hasFourKnobRow = true;
 
-            if (! hasFourKnobRow)
+                if (node.type == "componentRow")
+                    for (const auto& p : node.parameters)
+                        if (p == "lfoOneShotButton" || p == "lfo2OneShotButton"
+                            || p == "lfo3OneShotButton")
+                            hasOneShotButton = true;
+            }
+
+            if (! hasFourKnobRow || ! hasOneShotButton)
                 stale = true;
         }
 
@@ -274,20 +284,111 @@ public:
             && (spec.id == "lfo" || spec.id == "lfo2"
                 || spec.id == "lfo3");
 
+        // Film design rule for stacked knob rows: the free height between
+        // the block above (e.g. the mode toggle) and the panel bottom is
+        // split evenly into the gaps above the first row, between the rows
+        // and below the last row. Distances are measured on the visible knob
+        // geometry (circle top to caption bottom), with 24 px (space::xl) as
+        // the minimum gap. VOICES is excluded: its two knob rows merge into
+        // one 4-knob row.
+        std::vector<int> filmStackTopByIndex;
+
+        if (klangtheme::filmBase && spec.id != "voices" && spec.id != "amp"
+            && spec.children.size() >= 2)
+        {
+            size_t firstKnob = spec.children.size();
+
+            for (size_t idx = 0; idx < spec.children.size(); ++idx)
+                if (spec.children[idx].type == "knobRow")
+                {
+                    firstKnob = idx;
+                    break;
+                }
+
+            bool trailing = firstKnob < spec.children.size();
+
+            for (size_t idx = firstKnob;
+                 idx < spec.children.size() && trailing; ++idx)
+                if (spec.children[idx].type != "knobRow")
+                    trailing = false;
+
+            const size_t knobCount =
+                trailing ? spec.children.size() - firstKnob : 0;
+
+            if (trailing && knobCount >= 2)
+            {
+                int yBefore = frameBounds.getY() + contentTop;
+
+                for (size_t idx = 0; idx < firstKnob; ++idx)
+                {
+                    const auto& node = spec.children[idx];
+                    const int h =
+                        (node.type == "toggle" || node.type == "componentRow")
+                            ? klangtheme::ui::layout::buttonHeight
+                            : node.height;
+                    yBefore += node.spaceBefore + h;
+                }
+
+                constexpr int knobDiameter = 42;
+                constexpr int captionGap = 6;
+                constexpr int captionHeight = 14;
+                constexpr int visualHeight =
+                    knobDiameter + captionGap + captionHeight; // 62
+                std::vector<int> topInsets;
+                int totalVisual = 0;
+
+                for (size_t idx = firstKnob;
+                     idx < spec.children.size(); ++idx)
+                {
+                    const int h = spec.children[idx].height;
+                    const int topInset = juce::jmax(
+                        0, (h - captionHeight - knobDiameter) / 2);
+                    topInsets.push_back(topInset);
+                    totalVisual += visualHeight;
+                }
+
+                const int gaps = (int) knobCount + 1;
+                const int freeSpace =
+                    frameBounds.getBottom() - yBefore - totalVisual;
+                const int baseGap = freeSpace / gaps;
+                const int extra = freeSpace % gaps;
+                const int gapFloor =
+                    juce::jmax(klangtheme::ui::space::xl, baseGap);
+
+                filmStackTopByIndex.assign(spec.children.size(), -1);
+                int visualCursor = yBefore;
+
+                for (size_t k = 0; k < knobCount; ++k)
+                {
+                    const int gap =
+                        gapFloor
+                        + (baseGap >= klangtheme::ui::space::xl
+                                   && (int) k < extra
+                               ? 1
+                               : 0);
+                    visualCursor += gap;
+                    filmStackTopByIndex[firstKnob + k] =
+                        visualCursor - topInsets[k];
+                    visualCursor += visualHeight;
+                }
+            }
+        }
+
         if (filmLfoSection)
         {
             const int frameTop = frameBounds.getY();
             const int buttonH = klangtheme::ui::layout::buttonHeight;
 
             // Prototype rhythm: 20 px header at 16, curve strip 32 px at 60,
-            // mode boxes (26) at 117, four 42 px knobs in an 88 px row at 154.
+            // mode boxes (26) at 117, four 42 px knobs in the standard 72 px
+            // film knob row at 154 (caption sits right below the ring).
             const int headerTop = frameTop + klangtheme::ui::space::md;
             const int curveTop =
                 headerTop + klangtheme::ui::layout::sectionHeaderHeight + klangtheme::ui::space::xl; // 60
             const int curveHeight = klangtheme::ui::space::xxl;                  // 32
             const int modeTop = curveTop + curveHeight + klangtheme::ui::space::xl + 1; // 117
             const int knobTop = modeTop + buttonH + klangtheme::ui::space::sm - 1; // 154
-            const int knobRowHeight = 88;
+            const int knobRowHeight = 72;
             const int shapeW = 160;
             const int shapeRightOverhang = klangtheme::ui::space::sm; // 12
 
@@ -458,6 +559,10 @@ public:
             }
 
             int gapBefore = node.spaceBefore;
+
+            if (i < filmStackTopByIndex.size()
+                && filmStackTopByIndex[i] >= 0)
+                gapBefore = juce::jmax(0, filmStackTopByIndex[i] - y);
 
             // Film graph sections (FILTER + envelopes): prototype rhythm -
             // graph 140 px, 10 px to the knob row (72 px), 14 px to the

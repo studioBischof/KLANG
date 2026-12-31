@@ -810,7 +810,7 @@ public:
             wowRate->setBounds(524, 408, 96, 72);
         if (wowDivision != nullptr)
             wowDivision->setBounds(524, 408, 96, 72);
-        wowSyncToggle.setBounds(524, 484, 96, chipH);
+        wowSyncToggle.setBounds(524, 484, 60, chipH);
         wowSyncToggle.toFront(false);
 
         if (wowVariance != nullptr)
@@ -826,7 +826,7 @@ public:
             flutterRate->setBounds(660, 484, 104, 72);
         if (flutterDivision != nullptr)
             flutterDivision->setBounds(660, 484, 104, 72);
-        flutterSyncToggle.setBounds(664, 560, 96, chipH);
+        flutterSyncToggle.setBounds(664, 560, 60, chipH);
         flutterSyncToggle.toFront(false);
 
         closeButton.setBounds(782, 638, 110, chipH);
