@@ -427,6 +427,9 @@ private:
     int shapeCellStart = 0;
     int shapeCellEnd = 0;
     float shapeAmplitude = 1.0f;
+    // Bipolar shape tools: drawing in the negative Y half mirrors the whole
+    // pattern vertically (+/-1); unipolar always stays positive.
+    float shapePolarity = 1.0f;
     std::array<float, 16> shapeCellAmps{};
     juce::Rectangle<float> marqueeRect;
 
@@ -1941,8 +1944,11 @@ private:
         const bool namePrompt =
             promptKind == PromptKind::saveAs || promptKind == PromptKind::saveAsOverwrite
             || promptKind == PromptKind::rename;
-        promptSheetRect = namePrompt ? juce::Rectangle<float>(250.0f, 173.0f, 420.0f, 150.0f)
-                                     : juce::Rectangle<float>(270.0f, 194.0f, 380.0f, 108.0f);
+        // Sheet is vertically centred on the editor sheet (centre y = 248):
+        // name dialogs need room for title, input field, helper/error line and
+        // the two buttons; confirm dialogs for body + buttons.
+        promptSheetRect = namePrompt ? juce::Rectangle<float>(250.0f, 163.0f, 420.0f, 170.0f)
+                                     : juce::Rectangle<float>(270.0f, 182.0f, 380.0f, 132.0f);
 
         g.setColour(klangtheme::film::colour::menuSurface);
         g.fillRect(promptSheetRect);
@@ -1977,9 +1983,9 @@ private:
 
         if (promptError.isNotEmpty())
             paintText(g, promptError,
-                      { promptSheetRect.getX() + 24.0f, promptSheetRect.getY() + 74.0f,
+                      { promptSheetRect.getX() + 24.0f, promptSheetRect.getY() + 88.0f,
                         promptSheetRect.getWidth() - 48.0f, 18.0f },
-                      regularFont(), white.withAlpha(0.70f));
+                      regularFont(), ink.withAlpha(0.90f));
 
         const float btnY = promptSheetRect.getBottom() - 24.0f - 26.0f;
         const auto cancelR = juce::Rectangle<float>(
@@ -2391,8 +2397,9 @@ private:
             const float mid = (ca + cb) * 0.5f;
             const float storedAmp = shapeCellAmps[(size_t) juce::jlimit(0, 15, cell)];
             const float amp = storedAmp >= 0.0f ? storedAmp : 1.0f;
-            const float high = amp;
-            const float low = curve.unipolar ? 0.0f : -amp;
+            const float dir = curve.unipolar ? 1.0f : shapePolarity;
+            const float high = dir * amp;
+            const float low = curve.unipolar ? 0.0f : -dir * amp;
 
             switch (activeTool)
             {
@@ -2531,8 +2538,12 @@ private:
                                         juce::Colours::white.withAlpha(0.70f));
                 promptEditor->setColour(juce::TextEditor::highlightColourId,
                                         juce::Colours::white.withAlpha(0.25f));
+                promptEditor->setColour(
+                    juce::TextEditor::highlightedTextColourId,
+                    klangtheme::film::colour::textPrimary);
+                promptEditor->getProperties().set("filmDarkTextEditor", true);
                 promptEditor->setFont(klangfont::filmLabelFont(16.0f, false, 0.02f));
-                promptEditor->setIndents(8, 6);
+                promptEditor->setIndents(10, 6);
                 promptEditor->setJustification(juce::Justification::centredLeft);
                 promptEditor->onReturnKey = [this]
                 {
@@ -2574,8 +2585,8 @@ private:
         if (promptEditor == nullptr || ! promptEditor->isVisible())
             return;
 
-        const juce::Rectangle<float> editSheet(250.0f + 24.0f, 173.0f + 54.0f,
-                                               420.0f - 48.0f, 30.0f);
+        const juce::Rectangle<float> editSheet(250.0f + 24.0f, 163.0f + 48.0f,
+                                               420.0f - 48.0f, 32.0f);
         promptEditor->setBounds(toLocalRect(editSheet));
     }
 
@@ -3159,6 +3170,8 @@ private:
             shapeCellEnd = shapeCellStart;
             shapeCellAmps.fill(-1.0f);
             shapeAmplitude = shapeAmplitudeForY(pos.y, dragShift);
+            shapePolarity =
+                (! curve.unipolar && pixelToValue(pos.y) < 0.0f) ? -1.0f : 1.0f;
             shapeCellAmps[(size_t) shapeCellStart] = shapeAmplitude;
             dragMode = DragMode::shape;
             applyShapePattern(shapeCellStart, shapeCellEnd);
@@ -3650,6 +3663,8 @@ private:
             const int cell = juce::jlimit(
                 0, 15, (int) std::floor(pixelToPhase(pos.x) * 16.0f));
             const float amp = shapeAmplitudeForY(pos.y, freeSnap);
+            shapePolarity =
+                (! curve.unipolar && pixelToValue(pos.y) < 0.0f) ? -1.0f : 1.0f;
 
             // Each cell freezes its height once the pointer moves on; only
             // the current (last) cell still follows the pointer height.

@@ -228,7 +228,13 @@ inline float evaluate(const Curve& c, float phase) noexcept
     if (count < 2)
         return 0.0f;
 
-    float p = phase - std::floor(phase);
+    // Phase 1.0 is the curve's end point (the right edge of the editor and
+    // preview); only phases outside 0..1 wrap around to the next cycle.
+    float p = std::isnan(phase) ? 0.0f : phase;
+
+    if (p < 0.0f || p > 1.0f)
+        p -= std::floor(p);
+
     p = clamp01(p);
 
     const auto& first = c.points[0];

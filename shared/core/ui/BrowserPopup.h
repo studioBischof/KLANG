@@ -802,7 +802,6 @@ public:
         const int columnHeight = juce::jlimit (1, maxHeight, contentHeight);
         const int maxTop = juce::jmax (area.getY(), area.getBottom() - columnHeight);
         const int top = juce::jlimit (area.getY(), maxTop, rowY);
-
         for (int c = targetColumn; c < kMaxColumns; ++c)
         {
             hColumnY[(size_t) c] = top;
@@ -889,19 +888,6 @@ public:
         toFront (true);
         layoutHierarchical();
 
-        // When the menu opens with a restored folder path, anchor every
-        // already-open child column at its parent folder row as well.
-        if (hierarchicalColumnsAtPointer)
-        {
-            for (int c = 0; c < (int) hPath.size() && c + 1 < kMaxColumns; ++c)
-            {
-                const int row = findFolderRowInColumn (c, hPath[(size_t) c]);
-                if (row >= 0)
-                    placeHierarchicalColumnAtRow (c + 1, c, row);
-                layoutHierarchical();
-            }
-        }
-
         for (auto& vp : hViewports)
             vp->setViewPosition (0, 0);
         for (int c = 0; c < visibleHierarchicalColumns(); ++c)
@@ -909,6 +895,20 @@ public:
             const int highlight = highlightFor (c);
             if (highlight >= 0)
                 scrollRowIntoView (c, highlight, c == activeColumn);
+        }
+
+        // Anchor restored child columns after scrolling the parent list so
+        // the submenu lines up with the row's final screen position.
+        if (hierarchicalColumnsAtPointer)
+        {
+            for (int c = 0; c < (int) hPath.size() && c + 1 < kMaxColumns; ++c)
+            {
+                const int row = findFolderRowInColumn (c, hPath[(size_t) c]);
+                if (row >= 0)
+                    placeHierarchicalColumnAtRow (c + 1, c, row);
+            }
+            if (! hPath.empty())
+                layoutHierarchical();
         }
 
         grabKeyboardFocusSoon();
@@ -954,7 +954,13 @@ public:
                 if (c != column)
                     hoverFor (c) = -1;
             if (parentRow >= 0)
+            {
                 hoverFor (column) = parentRow;
+                // Re-anchor the open child column to the hovered row (the
+                // parent list may have scrolled since it was first placed).
+                placeHierarchicalColumnAtRow (column + 1, column, parentRow);
+                layoutHierarchical();
+            }
             if (focusNextColumn && column + 1 < visibleHierarchicalColumns()
                 && ! rowsFor (column + 1).empty())
             {
@@ -1005,9 +1011,6 @@ public:
         else
             activeColumn = column;
 
-        if (! alreadyOpenAtColumn)
-            placeHierarchicalColumnAtRow (column + 1, column, parentRow);
-
         layoutHierarchical();
 
         // New column starts at the top unless it holds the selected preset.
@@ -1018,6 +1021,15 @@ public:
             scrollRowIntoView (lastColumn, highlightFor (lastColumn), true);
         if (highlightFor (column) >= 0)
             scrollRowIntoView (column, highlightFor (column), false);
+
+        // Place the child column after scrolling the parent so it matches
+        // the hovered folder row's final on-screen position (clamped above
+        // the bottom edge when there is not enough room below).
+        if (hierarchicalColumnsAtPointer && parentRow >= 0)
+        {
+            placeHierarchicalColumnAtRow (column + 1, column, parentRow);
+            layoutHierarchical();
+        }
 
         repaintAllLists();
         repaint();

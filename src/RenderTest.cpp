@@ -1214,6 +1214,7 @@ int runKlangRender(int argc, char** argv)
         else if (msegPanelSnapshot)
             editor->showMsegPanelForSnapshot(argc > 3 ? parseIntArg(argv[3]) : 0);
 
+
         if (filmModelSnapshot)
             editor->showModelListForSnapshot();
         else if (filmPresetSnapshot)

@@ -106,7 +106,7 @@ if (editorUsesNewTheme()) {
                       .withCentre({ thumbX, centreY });
 
             g.setColour(klangtheme::segmented::activeFill);
-            g.fillRoundedRectangle(box, klangtheme::geometry::radiusControl);
+            g.fillRect(box);
         }
 
         if (roundMode)
@@ -143,8 +143,7 @@ if (editorUsesNewTheme()) {
             return;
 
         g.setColour(klangtheme::segmented::activeBorder);
-        g.drawRoundedRectangle(box.reduced(0.5f), klangtheme::geometry::radiusControl,
-                               klangtheme::geometry::strokeHairline);
+        g.drawRect(box.reduced(0.5f), juce::jmax(1.0f, klangtheme::geometry::strokeHairline));
 
         // Short top/bottom edge marks; the middle stays open.
         const float markerLen = box.getHeight() * 0.125f;
@@ -228,10 +227,20 @@ if (editorUsesNewTheme()) {
 }
     }
 
+    // Re-evaluates the curve/rounding mode from the shape parameter (called
+    // by the editor's panel sync so a hidden/shown strip can never keep a
+    // stale disabled state).
+    void refreshShapeMode() { updateMode(); }
+
 private:
     void updateMode()
     {
         const int shape = shapeParam != nullptr ? shapeParam->getIndex() : 0;
+
+        if (shape == lastShape && attachment != nullptr)
+            return;
+
+        lastShape = shape;
         const bool useRound = shape == 3 || shape == 5;
         const bool active = useRound || shape == 1 || shape == 2 || shape == 4;
 
@@ -262,6 +271,7 @@ private:
     juce::AudioProcessorValueTreeState* statePtr = nullptr;
     juce::String curveParamId;
     juce::String roundParamId;
+    int lastShape = -1;
     bool roundMode = false;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>
         attachment;

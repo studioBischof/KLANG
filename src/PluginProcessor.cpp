@@ -7375,6 +7375,13 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         int makeupCacheCount = 0;
         voiceInternalStereo.fill(false);
 
+        // Live Multi display follows the most recently triggered voice so a
+        // new chord attack always reflects its own source value instead of
+        // whichever active/releasing voice happens to be processed last.
+        const bool multiLiveUsesScopeVoice =
+            scopeVoiceIndex >= 0 && scopeVoiceIndex < maxVoices
+            && voices[scopeVoiceIndex].active;
+
         for (int ai = 0; ai < chunkActiveCount; ++ai)
         {
             const int vi = chunkActive[ai];
@@ -7615,8 +7622,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         }
                 }
 
-                multiLiveSource[(size_t) m].store(live,
-                                                  std::memory_order_relaxed);
+                if (! multiLiveUsesScopeVoice || vi == scopeVoiceIndex)
+                    multiLiveSource[(size_t) m].store(
+                        live, std::memory_order_relaxed);
             }
 
             std::array<float, 10> amountMod;

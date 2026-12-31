@@ -184,9 +184,15 @@ public:
 #include "KlangLookAndFeelBody.inc"
 
     void fillTextEditorBackground(juce::Graphics& g, int width, int height,
-                                  juce::TextEditor&) override
+                                  juce::TextEditor& editor) override
     {
-        g.setColour(film::colour::sideWell);
+        // Overlay dialogs can opt into the dark open-list fill for a
+        // high-contrast white-on-charcoal input (MSEG save/rename prompt);
+        // all other editors keep the standard sideWell fill.
+        g.setColour((bool) editor.getProperties().getWithDefault(
+                        "filmDarkTextEditor", false)
+                        ? film::colour::openList
+                        : film::colour::sideWell);
         g.fillRect(0, 0, width, height);
     }
 

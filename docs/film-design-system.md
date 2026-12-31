@@ -338,7 +338,12 @@ Wertbogen **3,2 px**, Marker **2,4 px** rund. ER-Mix (Titelleiste, Ø 20):
   für Preset-, Filter-, Modell-, IR-, Mod-Matrix- und Wert-Dropdowns
   (`BrowserPopup::hierarchicalColumnsAtPointer`). Film-Listen nutzen immer die
   Editor-Skalierung (nicht die Ankerhöhe), damit z. B. die LFO-Shape-Liste
-  dieselbe Schriftgröße hat wie alle anderen Dropdowns.
+  dieselbe Schriftgröße hat wie alle anderen Dropdowns. Die Position der
+  Unterordner-Spalte wird nach dem eventuellen Scrollen der Elternspalte
+  gesetzt und beim Hover auf eine bereits offene Ordnerzeile erneut
+  angewandt, sodass sie beim Zeilenwechsel mitwandert; reicht der Platz
+  unter der Zeile nicht für die volle Spaltenhöhe, wird sie an die
+  Unterkante des Menübereichs geklemmt (nie über den Menü-Anfang hinaus).
 - **Pfeil-Raum (Designregel für alle Film-Wert-Dropdowns):** Jedes
   Wert-Dropdown reserviert links `film::listLayout::valueArrowRoom` (12 px)
   über `filmTextLeftInset`, damit Text, Unterstrich und beide Hover-Pfeile
@@ -665,12 +670,16 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   darunter die zentrierte Hinweiszeile. Kurven-Gradient wie Filter/ADSR,
   rote Segment-Griffe nur bei Hover/Auswahl, Punktlimit 64, Presets als XML
   unter `Documents/KLANG/MSEG/`. Interaktion: Klick auf Linie/Punkt,
-  Doppelklick, Alt-Ziehen biegt/neigt, Shift umgeht Snap, 1–7 Tools;
+  Doppelklick, Alt-Ziehen biegt/neigt, Shift umgeht Snap, 1–7 Tools (im
+  bipolaren Modus spiegeln die Form-Tools beim Zeigen in den negativen
+  Y-Bereich das gesamte gezeichnete Muster vertikal);
   Hover-Pfeiltasten und Enter/Space bedienen das gehoverte Control, Tab /
   Shift+Tab führen einen 2-px-Fokusrahmen (`film::state::focusVisible`) durch
   alle Overlay-Controls (Knobs, Preset-Feld/Pfeile, SAVE, Tools, Y, SNAP,
   RESET, CLOSE) und halten den Fokus im Overlay; Esc löscht zuerst den
-  Fokusrahmen.
+  Fokusrahmen; der Save-/Rename-Dialog (420 × 170) nutzt ein dunkles
+  Eingabefeld (`openList`, weiße Schrift) mit eigener Fehlerzeile darunter,
+  die das Feld nie überlappt.
 - **GUI OPTIONS** (760 × 600 im Prototyp-Raster; Code: 660 virt. × 610/618
   + Credits, skaliert mit der Editorfläche): komplett `sidePanel`, ohne
   Rahmen. Titel 16 SemiBold bei (28, 24); Captions 14 Medium +

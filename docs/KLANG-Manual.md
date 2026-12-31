@@ -2852,7 +2852,10 @@ DELAY, IN and OUT stay editable there).
   Right-click opens copy/paste/duplicate/repeat/delete for the selection.
 - **Toolbar tools (keys `1`-`7`):** pointer, pencil, step, half-step, saw up,
   saw down and triangle; the shape tools draw a fresh multi-point shape across
-  the canvas with a grid of up to 64 points.
+  the canvas with a grid of up to 64 points. In bipolar mode the pointer height
+  sets the amplitude and the pointer half sets the direction: moving the
+  pointer into the negative Y area mirrors (flips) the whole drawn pattern
+  vertically.
 - **Snap:** `SNAP` cycles **OFF / 4 / 8 / 16 / 32** divisions across the cycle;
   X snaps to the visible grid, Y to 1/8 steps. Hold **Shift** to bypass snap
   while dragging. **Y** switches the vertical range between bipolar `-1..+1`
@@ -2864,6 +2867,9 @@ DELAY, IN and OUT stay editable there).
   are stored as XML files in `Documents/KLANG/MSEG/`; **INIT** is the built-in
   ratchet shape. **RESET** restores the saved preset, **CLOSE** (or `Esc` /
   click outside) commits the edits and closes the editor.
+- **Invalid names:** saving or renaming with unsupported characters shows a
+  readable error line below the dark input field; the dialog waits for a
+  corrected name without closing.
 - **Keyboard and focus:** hovering a control and using the arrow keys operates
   it (knobs step, preset arrows step the preset, tool cells switch tools,
   Y/SNAP cells switch range or grid, buttons activate with Enter/Space).
@@ -3244,8 +3250,9 @@ Sources are grouped by section in the dropdown. In short:
 ### Multi Edit (Dest `Multi`)
 
 Choosing `Multi` as a destination turns a matrix slot into a fan-out to up to
-16 targets. The first slot defaults to `Multi`; destination `None` is no
-longer offered (old states are migrated to `Multi`).
+16 targets. The first slot defaults to `Multi`; destination `None` is hidden
+from the menu. Only slot 1 is visible initially - further slots appear on
+demand via `+` or the page switch and open as `Multi` rows.
 
 - Press **EDIT** in the row to enter edit mode. The window gets an amber frame
   (`#FFD23F`) flush with the VST border and the bottom bar shows

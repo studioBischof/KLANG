@@ -22,9 +22,21 @@ as host parameters) and is available through the MCP server.
   EDIT buttons pulse while active.
 - **Live view** (always in edit mode, or via SHOW) runs a dedicated 60 Hz
   timer only while active. It draws the moving target pointer, a smooth
-  gradient from the base value to the target, and live trigger levels. Live
-  values older than 250 ms (audio stopped/idle) are treated as zero so no
-  stale marker is shown.
+  gradient from the base value to the target, and live trigger levels. In
+  SHOW mode all live marks and trigger animations use the standard UI white
+  (`multiInkColour`), not the amber edit accent, so the movement reads without
+  the stronger edit-mode colour contrast; edit chrome (range, threshold bars,
+  frame, chips) stays amber.
+- **Live source for chord attacks:** the live value follows the most recently
+  triggered voice, so every new chord attack shows its own modulation even
+  when older voices are still releasing. Only if that voice is no longer
+  active does the display fall back to the last active voice.
+- **Edit-mode values:** value chips are always drawn with a yellow fill and
+  dark ink (`multiAmberColour` / `multiDarkColour`), both at rest and while
+  dragging, with no border or size jump.
+- **Live values outside edit mode** are shown in white; edit-mode markers and
+  values remain amber/yellow. Live values older than 250 ms (audio
+  stopped/idle) are treated as zero so no stale marker is shown.
 
 ## Assigning targets
 
@@ -66,9 +78,10 @@ All Multi Edit targets are also available as normal mod matrix destinations
   (Bool) gate at 50 % of the slot value; Choice targets distribute evenly over
   0..100 %; actions (`Kill`, `Comp/Auto Gain`, `Tape/Auto Gain`) fire on a
   rising edge at 50 %.
-- Destination `None` is no longer offered (hidden in the menu); old states and
-  presets are migrated to `Multi`. New mod slots default to destination
-  `Multi` (first slot is a Multi row immediately) and source `MODW`.
+- Destination `None` is no longer offered (hidden in the menu); new instances
+  show only one mod slot (slot 1, destination `Multi`, source `MODW`). Further
+  slots appear on demand via `+` or the page switch and also open as `Multi`
+  rows. Old states keep unused later slots inactive (`None` internal).
 - Renamed labels (same stable ids): `Osc/Detune` -> `Voices/Detune`,
   `Osc/Pan Spread` -> `Voices/Pan Spread`, `Seq/Time` -> `Voices/Glide Time`,
   `Hold/Latch`/`Hold/Kill` -> `Voices/Latch`/`Voices/Kill`,

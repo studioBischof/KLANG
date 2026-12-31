@@ -2171,16 +2171,18 @@ private:
         const auto inner = r.reduced(2.0f * sc, 2.0f * sc);
         const float y = inner.getBottom()
                         - inner.getHeight() * juce::jlimit(0.0f, 1.0f, level01);
-        g.setColour(multiAmberColour.withAlpha(0.22f));
+        // Live trigger animation also uses the standard white.
+        g.setColour(multiInkColour.withAlpha(0.22f));
         g.fillRect(inner.getX(), y, inner.getWidth(), inner.getBottom() - y);
-        g.setColour(multiAmberColour);
+        g.setColour(multiInkColour);
         g.fillRect(inner.getX(), y - 1.0f * sc, inner.getWidth(), 2.0f * sc);
     }
 
     // Annular band with the radial extent of the knob marker (rInner..rOuter),
-    // fading from transparent at `from` to amber at `to`.
+    // fading from transparent at `from` to `bandColour` at `to`.
     void drawFadingBand(juce::Graphics& g, float cx, float cy,
-                        float rInner, float rOuter, float from, float to)
+                        float rInner, float rOuter, float from, float to,
+                        juce::Colour bandColour)
     {
         if (std::abs(to - from) < 0.001f || rOuter <= rInner)
             return;
@@ -2206,7 +2208,7 @@ private:
             slice.closeSubPath();
             const float alpha =
                 std::pow(juce::jlimit(0.0f, 1.0f, 0.5f * (t0 + t1)), 0.9f);
-            g.setColour(multiAmberColour.withAlpha(alpha));
+            g.setColour(bandColour.withAlpha(alpha));
             g.fillPath(slice);
         }
     }
@@ -2215,8 +2217,11 @@ private:
                   const juce::String& text, bool dragging, float sc,
                   const juce::Rectangle<float>* keepInside = nullptr)
     {
-        const float h = (dragging ? 20.0f : 15.0f) * sc;
-        const float fs = (dragging ? 12.0f : 9.8f) * sc;
+        // Edit-mode values always use the same look whether dragged or at
+        // rest: yellow fill with dark ink on top for high contrast.
+        juce::ignoreUnused(dragging);
+        const float h = 15.0f * sc;
+        const float fs = 9.8f * sc;
         const auto font = klangfont::filmNumeralFont(fs, true);
         const float tw = juce::GlyphArrangement::getStringWidth(font, text);
         const float w = juce::jmax(32.0f * sc, tw + 13.0f * sc);
@@ -2230,11 +2235,9 @@ private:
 
         juce::Rectangle<float> r(juce::jlimit(1.0f, maxX, rx),
                                  juce::jlimit(1.0f, maxY, topY), w, h);
-        g.setColour(dragging ? multiAmberColour : multiDarkColour);
-        g.fillRect(r);
         g.setColour(multiAmberColour);
-        g.drawRect(r, 1.2f * sc);
-        g.setColour(dragging ? multiDarkColour : multiAmberColour);
+        g.fillRect(r);
+        g.setColour(multiDarkColour);
         g.setFont(font);
         g.drawText(text, r, juce::Justification::centred, false);
     }
@@ -2291,6 +2294,11 @@ private:
             baseProp + deltaNorm * (deltaNorm >= 0.0f ? rightSpan : leftSpan));
 
         const float amount = deltaNorm * 100.0f;
+        // Edit chrome keeps the amber accent; live-only SHOW marks animate
+        // in the standard UI white so the motion reads without the strong
+        // edit-mode colour contrast.
+        const auto markColour =
+            editChrome ? multiAmberColour : multiInkColour;
 
         if (t.slider->isRotary())
         {
@@ -2349,7 +2357,7 @@ private:
                 drawFadingBand(g, centre.x, centre.y,
                                markerInner - markerW * 0.5f,
                                markerOuter + markerW * 0.5f,
-                               baseAngle, targetAngle);
+                               baseAngle, targetAngle, markColour);
 
             // Second pointer: same radial span, width and rounded capsule as
             // the knob's own pointer.
@@ -2360,7 +2368,7 @@ private:
             juce::Path marker;
             marker.startNewSubPath(from);
             marker.lineTo(to);
-            g.setColour(multiAmberColour);
+            g.setColour(markColour);
             g.strokePath(marker,
                          juce::PathStrokeType(markerW,
                                               juce::PathStrokeType::curved,
@@ -2393,17 +2401,17 @@ private:
 
             if (std::abs(amount) > 0.05f && std::abs(targetX - baseX) > 0.5f)
             {
-                // Smooth amber fade along the track, as tall as the thumb.
+                // Smooth fade along the track, as tall as the thumb.
                 juce::ColourGradient grad(
-                    multiAmberColour.withAlpha(0.0f), baseX, y,
-                    multiAmberColour, targetX, y, false);
+                    markColour.withAlpha(0.0f), baseX, y,
+                    markColour, targetX, y, false);
                 g.setGradientFill(grad);
                 g.fillRect(juce::Rectangle<float>(
                     juce::jmin(baseX, targetX), y - thumbH * 0.5f,
                     std::abs(targetX - baseX), thumbH));
             }
 
-            g.setColour(multiAmberColour);
+            g.setColour(markColour);
             g.fillRect(juce::Rectangle<float>(thumbW, thumbH)
                            .withCentre({ targetX, y }));
 
@@ -12080,6 +12088,7 @@ void MacroSixEditor::updateMsegPanelVisibility()
     UiSectionBuilder* sections[3] = { lfoSection.get(), lfo2Section.get(),
                                       lfo3Section.get() };
     const char* curveParams[3] = { "lfoCurve", "lfo2Curve", "lfo3Curve" };
+    const int active = juce::jlimit(0, 2, lfoPanelMode);
 
     for (int i = 0; i < 3; ++i)
     {
@@ -12087,10 +12096,16 @@ void MacroSixEditor::updateMsegPanelVisibility()
             continue;
 
         if (auto* strip = sections[i]->getControlForParameter(curveParams[i]))
-            strip->setVisible(shapes[i] != 7);
-    }
+        {
+            if (auto* curve = dynamic_cast<LfoCurveSlider*>(strip))
+                curve->refreshShapeMode();
 
-    const int active = juce::jlimit(0, 2, lfoPanelMode);
+            // Only the active panel may show its strip: inactive LFO sections
+            // are hidden by setLfoPanelMode, and re-showing their strips here
+            // would paint their (disabled) wells over the active LFO's strip.
+            strip->setVisible(i == active && shapes[i] != 7);
+        }
+    }
 
     if (msegPreview != nullptr)
     {
