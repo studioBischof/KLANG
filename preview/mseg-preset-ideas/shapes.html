@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KLANG – MSEG Shape Ideas</title>
+<style>
+  :root {
+    --bg: #121417;
+    --panel: #1c1f23;
+    --line: #343a41;
+    --ink: #f2f2f2;
+    --muted: #a9adb5;
+    --amber: #ffd23f;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  body { padding: 34px 36px 46px; }
+  header { max-width: 1280px; margin: 0 auto 26px; }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--amber);
+  }
+  .sub {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    line-height: 1.5;
+  }
+  .grid {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 14px 14px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .name {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .num {
+    color: var(--amber);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    margin-right: 7px;
+  }
+  .meta {
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: 122px;
+    background: #17191c;
+    border: 1px solid #2a2f35;
+  }
+  .why {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .use {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .use b {
+    color: var(--amber);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 10px;
+    margin-right: 4px;
+  }
+  .legend {
+    max-width: 1280px;
+    margin: 11px auto 0;
+    display: flex;
+    gap: 22px;
+    flex-wrap: wrap;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.03em;
+  }
+  .legend span::before {
+    content: "";
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 6px;
+    vertical-align: -1px;
+    background: var(--amber);
+  }
+  .legend .l2::before { background: #f2f2f2; }
+  .legend .l3::before { background: transparent; border: 1px solid #59616b; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MSEG Shape Ideas</h1>
+  <p class="sub">Preset-Vorschläge · horizontal = ein LFO-Zyklus (Phase 0 → 1), vertikal = Ausgangswert. Gerendert mit demselben Segment-/Kurvenmodell wie KLANG (Kurvenkrümmung −1 … +1).</p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<div class="legend">
+  <span class="l2">MSEG-Kurve (wertet 0 … +1 bzw. −1 … +1)</span>
+  <span>Nulllinie / Grundlinie</span>
+  <span class="l3">Raster: Viertel des Zyklus</span>
+</div>
+
+<script>
+// Same math as klang::mseg::evaluate in src/Mseg.h.
+const clamp01 = v => Number.isNaN(v) ? 0 : Math.min(1, Math.max(0, v));
+const clampBi = v => Number.isNaN(v) ? 0 : Math.min(1, Math.max(-1, v));
+const segmentProgress = (t, curve) => {
+  t = clamp01(t);
+  const e = Math.pow(2, -4 * clampBi(curve));
+  return e === 1 ? t : Math.pow(t, e);
+};
+const evaluate = (curve, phase) => {
+  const pts = curve.points;
+  const n = pts.length;
+  if (n < 2) return 0;
+  let p = phase;
+  if (p < 0 || p > 1) p -= Math.floor(p);
+  p = clamp01(p);
+  if (p <= pts[0].x) return pts[0].y;
+  if (p >= pts[n - 1].x) return pts[n - 1].y;
+  for (let i = 0; i < n - 1; ++i) {
+    const a = pts[i], b = pts[i + 1];
+    if (p <= b.x) {
+      const span = b.x - a.x;
+      if (span <= 1e-6) return b.y;
+      const t = (p - a.x) / span;
+      let s = segmentProgress(t, a.c || 0);
+      if (b.y < a.y) s = 1 - segmentProgress(1 - t, a.c || 0);
+      return clampBi(a.y + (b.y - a.y) * s);
+    }
+  }
+  return pts[n - 1].y;
+};
+
+const p = (x, y, c = 0) => ({ x, y, c });
+
+// Gate builder: sharp pulses with accents, 8 steps per cycle.
+function buildGate(pattern) {
+  const pts = [p(0, 0)];
+  const step = 1 / pattern.length;
+  pattern.forEach((h, k) => {
+    if (h <= 0) return;
+    const s = k * step;
+    const w = 0.021 * step; // ~2.1 % of step edge, else flat top
+    pts.push(p(s + w, 0));
+    pts.push(p(s + w * 1.8, h));
+    pts.push(p(s + step * 0.79, h));
+    pts.push(p(s + step * 0.79 + w, 0));
+  });
+  pts.push(p(1, 0));
+  return pts;
+}
+
+// Stepped sample & hold: 8 held levels with tiny transitions.
+function buildSteps(levels) {
+  const pts = [p(0, levels[0])];
+  const step = 1 / levels.length;
+  const tr = 0.007;
+  for (let k = 0; k < levels.length - 1; ++k) {
+    pts.push(p((k + 1) * step - tr, levels[k]));
+    pts.push(p((k + 1) * step, levels[k + 1]));
+  }
+  pts.push(p(1 - tr, levels[levels.length - 1]));
+  pts.push(p(1, levels[0]));
+  return pts;
+}
+
+// Vibrato fade: 3 sine-ish cycles with growing amplitude.
+function buildVibratoFade(amps) {
+  const pts = [];
+  const w = 1 / amps.length;
+  const C = 0.32;
+  amps.forEach((amp, k) => {
+    const x = k * w;
+    pts.push(p(x, 0, C));
+    pts.push(p(x + 0.25 * w, amp, C));
+    pts.push(p(x + 0.50 * w, 0, -C));
+    pts.push(p(x + 0.75 * w, -amp, -C));
+  });
+  pts.push(p(1, 0, 0));
+  return pts;
+}
+
+const shapes = [
+  {
+    name: "Pluck Drop",
+    bipolar: false,
+    why: "Fällt von 1 sofort steil auf 0 ab und bleibt dort: ein sehr musikalischer exponentieller Decay ohne Nachschwingen.",
+    use: "Pitch-Drop, Filter-Pluck, Transienten-/Click-Akzente, Punch auf Cutoff.",
+    points: [p(0, 1, -0.72), p(1, 0)]
+  },
+  {
+    name: "Smooth Swell",
+    bipolar: false,
+    why: "Weicher S-Anstieg auf 1 zur Zyklusmitte und symmetrischer S-Abfall: wie eine halbe Sinusglocke, aber frei formbar.",
+    use: "Pad-Filter-/Volume-Swell, Atem-/Bogenbewegung, langsame Cutoff-Fahrt.",
+    points: [p(0, 0, -0.40), p(0.25, 0.5, 0.40), p(0.5, 1, 0.40), p(0.75, 0.5, -0.40), p(1, 0)]
+  },
+  {
+    name: "Riser",
+    bipolar: false,
+    why: "Bleibt lange unten und schießt gegen Ende des Zyklus steil nach oben — genau die Form für Spannungsaufbau vor dem Drop.",
+    use: "Filter-/Pitch-Riser, Übergänge, FX-Scanner, Reverse-Cymbal-Feeling.",
+    points: [p(0, 0), p(0.55, 0.18, -0.48), p(1, 1)]
+  },
+  {
+    name: "Bounce",
+    bipolar: false,
+    why: "Ein Ball, der ausklingt: immer kürzere, flachere Bögen mit steilem Aufprall — wirkt physisch und lebendig.",
+    use: "Resonanz-/Pitch-Bounces, verspielte Plucks, Delay-artige Filter-Echos.",
+    points: [
+      p(0, 0, 0.45), p(0.20, 1, 0.45), p(0.40, 0, 0.45),
+      p(0.56, 0.56, 0.45), p(0.72, 0, 0.45),
+      p(0.81, 0.30, 0.45), p(0.90, 0, 0.45),
+      p(0.95, 0.14, 0.45), p(1, 0)
+    ]
+  },
+  {
+    name: "Sidechain Pump",
+    bipolar: false,
+    why: "Vier pumpende Dips pro Zyklus (Beat-Sync): schneller Einbruch, anschließend exponentielle Erholung wie eine Sidechain-Kompression.",
+    use: "Volume-/Cutoff-Pumping im Takt, Trance-/House-Groove ohne echtes Sidechain.",
+    points: [
+      p(0, 1), p(0.03, 0, 0.55), p(0.25, 1),
+      p(0.28, 0, 0.55), p(0.50, 1),
+      p(0.53, 0, 0.55), p(0.75, 1),
+      p(0.78, 0, 0.55), p(1, 1)
+    ]
+  },
+  {
+    name: "Groove Gate",
+    bipolar: false,
+    why: "Achtel-Muster mit Pausen und verschiedenen Betonungen — rhythmischer als ein gleichförmiger Rechteck-/Boxen-LFO.",
+    use: "Trance-Gate, rhythmisches Cutoff-Chopping, Amp-Gate mit Akzenten.",
+    points: buildGate([1.0, 0, 0.55, 0.85, 0, 0.45, 0.95, 0.65])
+  },
+  {
+    name: "Stepped Random",
+    bipolar: true,
+    why: "Acht gehaltene, pseudo-zufällige Stufen (Sample & Hold) mit minimalem Übergang: sprunghaft, aber ohne harte Klicks.",
+    use: "S&H-Pitch-/Filter-Sprünge, Wavetable-Position, experimentelle Sequenzen.",
+    points: buildSteps([0.35, -0.60, 0.85, -0.20, 0.55, -0.85, 0.15, 0.65])
+  },
+  {
+    name: "Vibrato Fade",
+    bipolar: true,
+    why: "Drei Sinuszyklen, deren Amplitude vom ersten bis zum dritten Zyklus wächst — Vibrato/Tremolo, das innerhalb eines Laufs „aufwacht“.",
+    use: "Einschwingendes Vibrato, Wobble-/Tremolo-Fade, lebendige Filtermodulation.",
+    points: buildVibratoFade([0.30, 0.65, 1.0])
+  }
+];
+
+function renderCard(shape, index) {
+  const W = 300, H = 122;
+  const padL = 10, padR = 10, padT = 12, padB = 10;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const yFor = v => {
+    if (shape.bipolar) return padT + (1 - (v + 1) / 2) * plotH;
+    return padT + (1 - v) * plotH;
+  };
+  const xFor = x => padL + x * plotW;
+
+  let line = "";
+  const N = 360;
+  for (let i = 0; i <= N; ++i) {
+    const x = i / N;
+    const v = evaluate(shape, x);
+    line += (i === 0 ? "M" : "L") + xFor(x).toFixed(2) + " " + yFor(v).toFixed(2) + " ";
+  }
+  const zero = shape.bipolar ? 0 : 0;
+  const zeroY = yFor(zero).toFixed(2);
+  const base = shape.bipolar ? zeroY : yFor(0).toFixed(2);
+  const fill = line + `L ${xFor(1).toFixed(2)} ${base} L ${xFor(0).toFixed(2)} ${base} Z`;
+
+  const gridLines = [0.25, 0.5, 0.75].map(t =>
+    `<line x1="${xFor(t).toFixed(1)}" y1="${padT}" x2="${xFor(t).toFixed(1)}" y2="${H - padB}" stroke="#30363d" stroke-width="1"/>`
+  ).join("");
+
+  const svg = `
+  <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${shape.name} MSEG curve">
+    <defs>
+      <linearGradient id="fill${index}" x1="0" y1="${padT}" x2="0" y2="${H - padB}" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+        <stop offset="1" stop-color="#ffffff" stop-opacity="0.01"/>
+      </linearGradient>
+    </defs>
+    ${gridLines}
+    <line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="#5b6570" stroke-width="1" stroke-opacity="0.75"/>
+    <path d="${fill}" fill="url(#fill${index})"/>
+    <path d="${line}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>`;
+
+  const card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML = `
+    <div class="head">
+      <div class="name"><span class="num">${String(index + 1).padStart(2, "0")}</span>${shape.name}</div>
+      <div class="meta">${shape.bipolar ? "Bipolar −1…+1" : "Unipolar 0…+1"} · ${shape.points.length} Pkt.</div>
+    </div>
+    ${svg}
+    <p class="why">${shape.why}</p>
+    <p class="use"><b>Einsatz</b>${shape.use}</p>`;
+  return card;
+}
+
+const grid = document.getElementById("grid");
+shapes.forEach((s, i) => grid.appendChild(renderCard(s, i)));
+
+// Also expose the definitions for later XML export.
+window.msegShapeIdeas = shapes;
+</script>
+</body>
+</html>

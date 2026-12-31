@@ -700,6 +700,26 @@ public:
     void showMsegPanelForSnapshot(int lfoIndex = 0);
     void closeOverlaysForTest();
 
+    // Mod-matrix row actions (copy/paste/remove/reorder) verification hooks.
+    void copyModSlotForTest(int slot) { copyModSlot(slot); }
+    void pasteModSlotForTest(int slot) { pasteModSlot(slot); }
+    void removeModRowForTest(int slot) { removeModRow(slot); }
+    void moveModRowForTest(int fromSlot, int toSlot)
+    {
+        moveModRow(fromSlot, toSlot);
+    }
+    bool hasModSlotClipboardForTest() const noexcept
+    {
+        return modSlotClipboardValid;
+    }
+    bool beginModSlotDragForTest(int slot) { return beginModSlotDrag(slot); }
+    void updateModSlotDragForTest(juce::Point<int> screenPosition)
+    {
+        updateModSlotDrag(screenPosition);
+    }
+    void endModSlotDragForTest() { endModSlotDrag(); }
+    int visibleModSlotCountForTest() const noexcept { return modVisibleSlots; }
+
 private:
     static constexpr int kModSlotCount = 10;
     static constexpr int kModPageSize = 5;
@@ -1272,6 +1292,14 @@ private:
     std::array<std::unique_ptr<juce::Button>, kModSlotCount> modMultiShowButton;
     std::array<bool, kModSlotCount> multiShowState{};
     std::array<float, kModSlotCount> multiLiveLast{};
+    // Live preview on a normal matrix row while its Amount slider is hovered
+    // or dragged (white live marks on the destination control, like Multi SHOW).
+    int modAmountHoverSlot = -1;
+    int modAmountDragSlot = -1;
+    int modAmountPreviewSlot = -1;
+    void setModAmountHoverSlot(int slot, bool over);
+    void setModAmountDragSlot(int slot, bool active);
+    void updateModAmountPreview();
     juce::uint32 multiLiveRevision = 0;
     mutable juce::uint32 multiAudioBlocksSeen = 0;
     mutable double multiAudioLastBlockMs = 0.0;
@@ -1308,6 +1336,34 @@ private:
     int modCurveSource = 0;
     void syncModMatrixSlots();
     void updateModSlotVisuals(int index);
+
+    // Mod-matrix row clipboard / context actions: Copy/Paste/Remove on the
+    // left slot switch, plus long-press drag to reorder rows.
+    struct ModSlotSnapshot
+    {
+        int sourceIndex = 0;
+        int destIndex = 0;
+        float amountNorm = 0.5f;
+        bool enabled = true;
+        MacroSixAudioProcessor::MultiSlot multi{};
+    };
+    ModSlotSnapshot modSlotClipboard;
+    bool modSlotClipboardValid = false;
+    int modSlotDragIndex = -1;
+    ModSlotSnapshot readModSlot(int slot) const;
+    ModSlotSnapshot defaultModSlot() const;
+    void writeModSlot(int slot, const ModSlotSnapshot& snapshot);
+    void refreshModSlotControls(int slot);
+    void copyModSlot(int slot);
+    void pasteModSlot(int slot);
+    void removeModRow(int slot);
+    void moveModRow(int fromSlot, int toSlot);
+    void remapModRowStateForMove(int fromSlot, int toSlot);
+    void showModSlotContextMenu(int slot, juce::Point<int> screenPosition);
+    bool beginModSlotDrag(int slot);
+    void updateModSlotDrag(juce::Point<int> screenPosition);
+    void endModSlotDrag();
+
     friend class MultiEditSurface;
     friend class MultiEditBar;
 
@@ -1345,6 +1401,11 @@ private:
     std::unique_ptr<UiSectionBuilder> auxEnvSection;
     std::unique_ptr<UiSectionBuilder> ampEnvSection;
     std::unique_ptr<UiSectionBuilder> ampSection;
+    // AMP SAT switch above the Volume knob (toggles the saturation ring and
+    // the master-FX amp saturation stage).
+    MacroSixPushButton ampSatButton { "SAT" };
+    MacroSixKnob* ampVolumeKnob = nullptr;
+    std::unique_ptr<juce::ParameterAttachment> ampSatAttachment;
     std::unique_ptr<UiSectionBuilder> lfoSection;
     std::unique_ptr<UiSectionBuilder> lfo2Section;
     std::unique_ptr<UiSectionBuilder> lfo3Section;

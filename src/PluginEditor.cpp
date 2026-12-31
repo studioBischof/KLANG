@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <typeinfo>
 
 using namespace polytheme;
@@ -830,6 +831,8 @@ juce::String defaultButtonTooltip(const juce::String& key)
         return "Spreads the unison stack across the stereo field, from centered to fully wide.";
     if (key == "ampVolume")
         return "Sets the level into the effect chain, adding soft saturation above unity.";
+    if (key == "ampSat")
+        return "Soft saturation on volume from center to max.";
     if (key == "gain")
         return "Sets the final output level after all processing.";
     if (key == "irPreDelay")
@@ -1059,7 +1062,8 @@ juce::String defaultModEntryTooltip(const juce::String& fullName)
         { "Filter Mods/Keytrack", "Scales how much the played note moves the cutoff." },
         { "Amp/Vel > Amp", "Scales how much playing strength affects loudness." },
         { "Amp/LFO1 > Amp", "Scales how far LFO 1 moves the amplitude." },
-        { "Amp/Amp Volume", "Changes the level of the amp stage before the master FX chain." },
+        { "Amp/Volume Sat", "Changes the gain into the master FX chain; the saturation follows the Amp Sat switch." },
+        { "Amp/Sat", "Switches the soft saturation on the Amp Volume knob when the source crosses halfway." },
         { "LFO/LFO1 Sync", "Locks LFO 1 to the host tempo when the source crosses halfway." },
         { "LFO/LFO1 Free", "Lets LFO 1 keep running independently of notes." },
         { "LFO/LFO2 Sync", "Locks LFO 2 to the host tempo when the source crosses halfway." },
@@ -1838,6 +1842,33 @@ public:
         bool isTrigger = false;
     };
 
+    bool hasContinuousTargetFor(int destId, const juce::String& paramId) const
+    {
+        for (const auto& c : collectTargets())
+        {
+            if (! paramId.isEmpty() && c.paramId == paramId
+                && c.comp != nullptr)
+                return true;
+
+            if (paramId.isEmpty() && c.destId == destId)
+                return true;
+        }
+
+        return false;
+    }
+
+    bool hasTriggerTargetFor(const juce::String& paramId) const
+    {
+        if (paramId.isEmpty())
+            return false;
+
+        for (const auto& t : collectTriggerTargets())
+            if (t.paramId == paramId && t.comp != nullptr)
+                return true;
+
+        return false;
+    }
+
     std::vector<LiveEntry> collectLiveTargets() const
     {
         std::vector<LiveEntry> out;
@@ -1916,6 +1947,57 @@ public:
                     out.push_back({ isParam ? 0 : target.dest, delta,
                                     isParam ? target.paramId : juce::String(),
                                     0.0f, false });
+            }
+        }
+
+        // Amount-slider hover/drag preview on a normal row: show the live
+        // modulation of its single destination in white like Multi SHOW.
+        const int previewSlot = editor.modAmountPreviewSlot;
+
+        if (previewSlot >= 0 && previewSlot < 10
+            && ! editor.slotIsMultiDestination(previewSlot))
+        {
+            const auto prefix =
+                juce::String("mod") + juce::String(previewSlot + 1);
+            const auto* enabled =
+                editor.processor.apvts.getRawParameterValue(prefix + "Enabled");
+            const auto* source =
+                editor.processor.apvts.getRawParameterValue(prefix + "Source");
+            const auto* dest =
+                editor.processor.apvts.getRawParameterValue(prefix + "Dest");
+            const auto* amount =
+                editor.processor.apvts.getRawParameterValue(prefix + "Amount");
+
+            if (enabled != nullptr && enabled->load() > 0.5f
+                && source != nullptr && (int) source->load() != 0
+                && dest != nullptr && amount != nullptr)
+            {
+                const int destId =
+                    modDestIdForChoice((int) dest->load());
+
+                if (destId > 0
+                    && destId != MacroSixAudioProcessor::kMultiDestId)
+                {
+                    const auto paramId = modParamIdForDestId(destId);
+                    const float live =
+                        editor.multiLiveValueForDisplay(previewSlot);
+                    const float value = live * (amount->load() / 100.0f);
+
+                    if (std::abs(value) >= 0.0005f)
+                    {
+                        if (hasContinuousTargetFor(destId, paramId))
+                        {
+                            out.push_back({ destId, value, paramId, 0.0f,
+                                            false });
+                        }
+                        else if (hasTriggerTargetFor(paramId))
+                        {
+                            out.push_back({ 0, 0.0f, paramId,
+                                            juce::jlimit(0.0f, 1.0f, value),
+                                            true });
+                        }
+                    }
+                }
             }
         }
 
@@ -2006,6 +2088,36 @@ public:
 
                 for (int i = 0; i < data.count; ++i)
                     addTarget(data.targets[(size_t) i]);
+            }
+        }
+
+        // Amount-slider hover/drag preview target on a normal row.
+        const int previewSlot = editor.modAmountPreviewSlot;
+
+        if (previewSlot >= 0 && previewSlot < 10
+            && ! editor.slotIsMultiDestination(previewSlot))
+        {
+            const auto prefix =
+                juce::String("mod") + juce::String(previewSlot + 1);
+            const auto* dest =
+                editor.processor.apvts.getRawParameterValue(prefix + "Dest");
+
+            if (dest != nullptr)
+            {
+                const int destId = modDestIdForChoice((int) dest->load());
+
+                if (destId > 0
+                    && destId != MacroSixAudioProcessor::kMultiDestId)
+                {
+                    addDest(destId);
+                    const auto paramId = modParamIdForDestId(destId);
+
+                    if (paramId.isNotEmpty())
+                    {
+                        addParam(paramId);
+                        addTrigger(paramId);
+                    }
+                }
             }
         }
 
@@ -2118,8 +2230,9 @@ public:
             }
         }
 
-        // Live modulation marks (shown rows, plus the row being edited),
-        // without numeric chips outside the editor.
+        // Live modulation marks (shown rows, the row being edited, plus the
+        // Amount-slider hover/drag preview row), without numeric chips outside
+        // the editor.
         for (const auto& live : collectLiveTargets())
         {
             if (live.isTrigger)
@@ -2805,8 +2918,11 @@ public:
 private:
     static juce::Rectangle<float> doneRect()
     {
-        // Right edge flush with the AMP panel / content right edge.
-        return { 1298.0f, 3.5f, 66.0f, 18.0f };
+        // Right edge flush with the AMP panel / content right edge. The
+        // visible gutter runs from the panel bottom (bar y = 1) to the top of
+        // the 2.5 px amber frame (bar y = 22.5): 21.5 px. A 17 px button leaves
+        // equal 2.25 px space above and below (top offset 3.25).
+        return { 1298.0f, 3.25f, 66.0f, 17.0f };
     }
 
     juce::String chipLabelFor(
@@ -3401,6 +3517,47 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     {
         ampKnob->setHighlighted(true);
         ampKnob->setFilmStandardRotaryDiameter(48.0f);
+        ampVolumeKnob = ampKnob;
+    }
+
+    // SAT switch directly above the Volume knob: toggles saturation on the
+    // knob (ring + Master FX amp stage). Default on.
+    ampSatButton.setClickingTogglesState(true);
+    ampSatButton.setTitle("Amp saturation");
+    ampSatButton.setDescription(
+        "Soft saturation on volume from center to max.");
+    ampSatButton.getProperties().set("tooltipKey", "ampSat");
+    content.addAndMakeVisible(ampSatButton);
+
+    if (auto* ampSatParam = dynamic_cast<juce::AudioParameterBool*>(
+            processor.apvts.getParameter("ampSat")))
+    {
+        ampSatButton.setToggleState(ampSatParam->get(),
+                                    juce::dontSendNotification);
+        ampSatButton.onClick = [this]
+        {
+            if (auto* param = processor.apvts.getParameter("ampSat"))
+                param->setValueNotifyingHost(
+                    ampSatButton.getToggleState() ? 1.0f : 0.0f);
+        };
+        ampSatAttachment = std::make_unique<juce::ParameterAttachment>(
+            *ampSatParam,
+            [this](float newValue)
+            {
+                const bool on = newValue > 0.5f;
+                ampSatButton.setToggleState(on, juce::dontSendNotification);
+
+                if (auto* knob = dynamic_cast<MacroSixKnob*>(
+                        ampSection != nullptr
+                            ? ampSection->getControlForParameter("ampVolume")
+                            : nullptr))
+                    knob->setSaturationRing(on);
+
+                if (masterFxOverlay != nullptr)
+                    masterFxOverlay->setAmpSaturationEnabled(on);
+            },
+            nullptr);
+        ampSatAttachment->sendInitialUpdate();
     }
 
     lfoSection = std::make_unique<UiSectionBuilder>(processor.apvts, content);
@@ -4656,8 +4813,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                     || juce::ModifierKeys::getCurrentModifiers().isShiftDown()))
                 labelPtr->setVisible(true);
         };
-        amt.onDragStart = [this, sliderPtr, labelPtr]
+        amt.onDragStart = [this, sliderPtr, labelPtr, i]
         {
+            setModAmountDragSlot(i, true);
+
             // Values hidden (numbersMode 0): only Shift + drag reveals the
             // amount readout; right-button drag does via onRightMouse.
             if (numbersMode != 1
@@ -4668,7 +4827,15 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                               juce::dontSendNotification);
             labelPtr->setVisible(true);
         };
-        amt.onDragEnd = [labelPtr] { labelPtr->setVisible(false); };
+        amt.onDragEnd = [this, labelPtr, i]
+        {
+            labelPtr->setVisible(false);
+            setModAmountDragSlot(i, false);
+        };
+        amt.onHoverChange = [this, i](bool over)
+        {
+            setModAmountHoverSlot(i, over);
+        };
         amt.onRightMouse = [sliderPtr, labelPtr](bool down)
         {
             if (down)
@@ -4691,6 +4858,16 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         slotSwitch.setTitle("Modulation slot " + juce::String(i + 1));
         slotSwitch.setDescription("Enable or disable modulation slot "
                                   + juce::String(i + 1));
+        slotSwitch.onRightClick = [this, i](juce::Point<int> screenPos)
+        {
+            showModSlotContextMenu(i, screenPos);
+        };
+        slotSwitch.onLongPressStart = [this, i] { return beginModSlotDrag(i); };
+        slotSwitch.onLongPressDrag = [this](juce::Point<int> screenPos)
+        {
+            updateModSlotDrag(screenPos);
+        };
+        slotSwitch.onLongPressEnd = [this] { endModSlotDrag(); };
         content.addAndMakeVisible(slotSwitch);
 
         if (auto* enabledParam = dynamic_cast<juce::AudioParameterBool*>(
@@ -6330,7 +6507,8 @@ void MacroSixEditor::installControlTooltipsTemplate()
     };
 
     for (auto* key :
-         { "detune", "spread", "ampVolume", "gain", "irPreDelay", "irLowCut",
+         { "detune", "spread", "ampVolume", "ampSat", "gain",
+           "irPreDelay", "irLowCut",
            "irMix", "compThrMid", "compRatioMid", "compAttackMid",
            "compReleaseMid", "compMakeupMid", "tapeInGain", "tapeSaturation",
            "tapeDrive", "tapeBias", "tapeOutGain", "wowDepth", "wowRate",
@@ -9908,6 +10086,56 @@ float MacroSixEditor::multiLiveValueForDisplay(int slot) const
     return processor.getMultiLiveSource(slot);
 }
 
+void MacroSixEditor::setModAmountHoverSlot(int slot, bool over)
+{
+    if (over)
+    {
+        modAmountHoverSlot = slot;
+    }
+    else if (modAmountHoverSlot == slot)
+    {
+        modAmountHoverSlot = -1;
+    }
+
+    updateModAmountPreview();
+}
+
+void MacroSixEditor::setModAmountDragSlot(int slot, bool active)
+{
+    if (active)
+    {
+        modAmountDragSlot = slot;
+    }
+    else if (modAmountDragSlot == slot)
+    {
+        modAmountDragSlot = -1;
+    }
+
+    updateModAmountPreview();
+}
+
+void MacroSixEditor::updateModAmountPreview()
+{
+    int next = modAmountDragSlot >= 0 ? modAmountDragSlot : modAmountHoverSlot;
+
+    if (next >= 0
+        && (next >= kModSlotCount || multiEditSlot >= 0
+            || ! modAmountSlider[(size_t) next].isShowing()
+            || ! modAmountSlider[(size_t) next].isEnabled()
+            || slotIsMultiDestination(next)))
+        next = -1;
+
+    if (next == modAmountPreviewSlot)
+        return;
+
+    modAmountPreviewSlot = next;
+
+    if (multiEditSurface != nullptr)
+        multiEditSurface->repaint();
+
+    tickMultiLive();
+}
+
 void MacroSixEditor::tickMultiLive()
 {
     if (multiEditSurface == nullptr)
@@ -9966,9 +10194,11 @@ void MacroSixEditor::tickMultiLive()
     for (int m = 0; m < kModSlotCount; ++m)
     {
         float value = 0.0f;
+        const bool preview = modAmountPreviewSlot == m;
         const bool shown =
-            slotIsMultiDestination(m)
-            && (multiShowState[(size_t) m] || multiEditSlot == m);
+            preview
+            || (slotIsMultiDestination(m)
+                && (multiShowState[(size_t) m] || multiEditSlot == m));
 
         if (shown)
         {
@@ -9996,8 +10226,8 @@ void MacroSixEditor::tickMultiLive()
             multiEditSurface->toFront(false);
     }
 
-    // 60 Hz animation timer only while a Multi Show (or the editor) is active;
-    // otherwise it stays stopped.
+    // 60 Hz animation timer only while a Multi Show, Multi Edit or an Amount
+    // slider preview is active; otherwise it stays stopped.
     if (multiLiveTimer != nullptr)
     {
         if (anyShown)
@@ -12874,6 +13104,7 @@ void MacroSixEditor::startMultiEdit(int slot)
         return;
 
     multiEditSlot = slot;
+    updateModAmountPreview();
     // Entering edit on this row clears its Show state; the Show button is
     // disabled while that row is being edited.
     multiShowState[(size_t) slot] = false;
@@ -12920,6 +13151,7 @@ void MacroSixEditor::stopMultiEdit()
         return;
 
     multiEditSlot = -1;
+    updateModAmountPreview();
 
     if (multiEditBar != nullptr)
         multiEditBar->setVisible(false);
@@ -13002,9 +13234,11 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
 
     // Film follows the prototype: 4 x 16 bar switch, flat value dropdowns
     // (text on the column edge, combo bounds widened left for the flanking
-    // back arrow) and a 64 px horizontal, bipolar amount slider flush with
-    // the content edge.
-    const int amountW = 64;
+    // back arrow) and a full-width bipolar amount slider in the same 92 px
+    // right-hand column that holds EDIT + SHOW on Multi rows.
+    const int btnW = 44;
+    const int btnGap = 4;
+    const int amountW = btnW * 2 + btnGap;
     const int amountX = x + contentW - amountW;
     const int sourceX = x + klangtheme::film::layout::panelPadding;
     const int headerY = y + klangtheme::film::layout::panelPadding
@@ -13092,9 +13326,10 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
         const int srcLeft = sourceX - arrowRoom - sourceArrowShift;
         const int dstLeft = destX - arrowRoom;
         src.setBounds(srcLeft, rowY, dstLeft - srcLeft, klangtheme::film::layout::controlHeight);
-        // Multi rows borrow room from the destination column so EDIT and
-        // SHOW fit at standard button height and readable width.
-        const int dstRight = multiRow ? amountX - 32 : amountX;
+        // Multi rows and normal rows share the right-hand action column: the
+        // destination ends 4 px before it (where EDIT/SHOW start on Multi
+        // rows) and the Amount slider spans its full width on normal rows.
+        const int dstRight = amountX - btnGap;
         dst.setBounds(dstLeft, rowY, dstRight - dstLeft,
                       klangtheme::film::layout::controlHeight);
 
@@ -13108,10 +13343,7 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
         amt.setBounds(amountX, rowY, amountW, klangtheme::film::layout::controlHeight);
         if (multiRow && editButton != nullptr && showButton != nullptr)
         {
-            const int btnW = 44;
-            const int btnGap = 4;
-            const int totalW = btnW * 2 + btnGap;
-            const int btnX = x + contentW - totalW;
+            const int btnX = amountX;
             const int btnH = klangtheme::film::layout::buttonHeight;
             const int btnY = rowY + (klangtheme::film::layout::controlHeight
                                      - btnH) / 2;
@@ -13386,6 +13618,9 @@ void MacroSixEditor::updateModSlotVisuals(int index)
     modSourceBox[(size_t) index].setEnabled(on);
     modDestBox[(size_t) index].setEnabled(on);
     modAmountSlider[(size_t) index].setEnabled(! amountOff);
+
+    if (index == modAmountPreviewSlot)
+        updateModAmountPreview();
 }
 
 void MacroSixEditor::syncModMatrixSlots()
@@ -13444,6 +13679,385 @@ void MacroSixEditor::syncModMatrixSlots()
 
     if (multiEditSlot >= 0 && ! slotIsMultiDestination(multiEditSlot))
         stopMultiEdit();
+}
+
+MacroSixEditor::ModSlotSnapshot MacroSixEditor::readModSlot(int slot) const
+{
+    ModSlotSnapshot snapshot;
+
+    if (slot < 0 || slot >= kModSlotCount)
+        return snapshot;
+
+    const auto prefix = juce::String("mod") + juce::String(slot + 1);
+
+    if (const auto* source = dynamic_cast<const juce::AudioParameterChoice*>(
+            processor.apvts.getParameter(prefix + "Source")))
+        snapshot.sourceIndex = source->getIndex();
+
+    if (const auto* dest = dynamic_cast<const juce::AudioParameterChoice*>(
+            processor.apvts.getParameter(prefix + "Dest")))
+        snapshot.destIndex = dest->getIndex();
+
+    if (const auto* amount = processor.apvts.getParameter(prefix + "Amount"))
+        snapshot.amountNorm = amount->getValue();
+
+    if (const auto* enabled = dynamic_cast<const juce::AudioParameterBool*>(
+            processor.apvts.getParameter(prefix + "Enabled")))
+        snapshot.enabled = enabled->get();
+
+    processor.getMultiSlot(slot, snapshot.multi);
+    return snapshot;
+}
+
+MacroSixEditor::ModSlotSnapshot MacroSixEditor::defaultModSlot() const
+{
+    ModSlotSnapshot snapshot;
+    const auto prefix = juce::String("mod1");
+
+    if (const auto* source = dynamic_cast<const juce::AudioParameterChoice*>(
+            processor.apvts.getParameter(prefix + "Source")))
+    {
+        const auto names = source->getAllValueStrings();
+        const int modw = names.indexOf("Ctrl/MODW");
+        snapshot.sourceIndex =
+            modw >= 0 ? modw
+                      : juce::jlimit(0, juce::jmax(0, names.size() - 1),
+                                     source->getIndex());
+    }
+
+    // Fresh rows open as Multi rows, like the Add row / new page rows.
+    snapshot.destIndex =
+        modDestChoiceIndexForId(MacroSixAudioProcessor::kMultiDestId);
+
+    if (const auto* amount = processor.apvts.getParameter(prefix + "Amount"))
+        snapshot.amountNorm =
+            amount->getNormalisableRange().convertTo0to1(0.0f);
+
+    // Enabled parameters default to on (existing presets omit the value).
+    snapshot.enabled = true;
+    return snapshot;
+}
+
+void MacroSixEditor::writeModSlot(int slot, const ModSlotSnapshot& snapshot)
+{
+    if (slot < 0 || slot >= kModSlotCount)
+        return;
+
+    const auto prefix = juce::String("mod") + juce::String(slot + 1);
+
+    if (auto* source = dynamic_cast<juce::AudioParameterChoice*>(
+            processor.apvts.getParameter(prefix + "Source")))
+        source->setValueNotifyingHost(source->convertTo0to1(
+            (float) juce::jlimit(0, juce::jmax(0, source->choices.size() - 1),
+                                 snapshot.sourceIndex)));
+
+    if (auto* dest = dynamic_cast<juce::AudioParameterChoice*>(
+            processor.apvts.getParameter(prefix + "Dest")))
+        dest->setValueNotifyingHost(dest->convertTo0to1(
+            (float) juce::jlimit(0, juce::jmax(0, dest->choices.size() - 1),
+                                 snapshot.destIndex)));
+
+    if (auto* amount = processor.apvts.getParameter(prefix + "Amount"))
+        amount->setValueNotifyingHost(
+            juce::jlimit(0.0f, 1.0f, snapshot.amountNorm));
+
+    if (auto* enabled = dynamic_cast<juce::AudioParameterBool*>(
+            processor.apvts.getParameter(prefix + "Enabled")))
+        enabled->setValueNotifyingHost(snapshot.enabled ? 1.0f : 0.0f);
+
+    processor.setMultiSlot(slot, snapshot.multi);
+    refreshModSlotControls(slot);
+}
+
+void MacroSixEditor::refreshModSlotControls(int slot)
+{
+    if (slot < 0 || slot >= kModSlotCount)
+        return;
+
+    const auto prefix = juce::String("mod") + juce::String(slot + 1);
+
+    if (const auto* source = dynamic_cast<const juce::AudioParameterChoice*>(
+            processor.apvts.getParameter(prefix + "Source")))
+        modSourceBox[(size_t) slot].setSelectedId(source->getIndex() + 1,
+                                                   juce::dontSendNotification);
+
+    if (const auto* dest = dynamic_cast<const juce::AudioParameterChoice*>(
+            processor.apvts.getParameter(prefix + "Dest")))
+        modDestBox[(size_t) slot].setSelectedId(dest->getIndex() + 1,
+                                                 juce::dontSendNotification);
+
+    if (const auto* amount = processor.apvts.getParameter(prefix + "Amount"))
+    {
+        auto& slider = modAmountSlider[(size_t) slot];
+        slider.setValue(amount->convertFrom0to1(amount->getValue()),
+                        juce::dontSendNotification);
+        modAmountValue[(size_t) slot].setText(
+            slider.getTextFromValue(slider.getValue()),
+            juce::dontSendNotification);
+    }
+
+    if (const auto* enabled = dynamic_cast<const juce::AudioParameterBool*>(
+            processor.apvts.getParameter(prefix + "Enabled")))
+        modSlotSwitch[(size_t) slot].setToggleState(
+            enabled->get(), juce::dontSendNotification);
+
+    updateModSlotVisuals(slot);
+}
+
+void MacroSixEditor::copyModSlot(int slot)
+{
+    if (slot < 0 || slot >= kModSlotCount)
+        return;
+
+    modSlotClipboard = readModSlot(slot);
+    modSlotClipboardValid = true;
+}
+
+void MacroSixEditor::pasteModSlot(int slot)
+{
+    if (! modSlotClipboardValid || slot < 0 || slot >= kModSlotCount
+        || slot >= modVisibleSlots)
+        return;
+
+    writeModSlot(slot, modSlotClipboard);
+
+    if (! slotIsMultiDestination(slot))
+    {
+        multiShowState[(size_t) slot] = false;
+
+        if (modMultiShowButton[(size_t) slot] != nullptr)
+            modMultiShowButton[(size_t) slot]->setToggleState(
+                false, juce::dontSendNotification);
+    }
+
+    syncModMatrixSlots();
+    updateMultiRowButtons();
+
+    if (multiEditSlot >= 0)
+        refreshMultiEditUI();
+
+    resized();
+    repaint();
+}
+
+void MacroSixEditor::removeModRow(int slot)
+{
+    if (slot < 0 || slot >= kModSlotCount || slot >= modVisibleSlots)
+        return;
+
+    const int count = modVisibleSlots;
+
+    if (multiEditSlot == slot)
+        stopMultiEdit();
+    else if (multiEditSlot > slot)
+        --multiEditSlot;
+
+    if (count <= 1)
+    {
+        writeModSlot(0, defaultModSlot());
+        multiShowState[0] = false;
+        modVisibleSlots = 1;
+        processor.apvts.state.setProperty("modSlotCount", 1, nullptr);
+    }
+    else
+    {
+        std::array<ModSlotSnapshot, kModSlotCount> snaps;
+
+        for (int i = slot + 1; i < count; ++i)
+            snaps[(size_t) i] = readModSlot(i);
+
+        for (int i = slot; i + 1 < count; ++i)
+            writeModSlot(i, snaps[(size_t)(i + 1)]);
+
+        writeModSlot(count - 1, defaultModSlot());
+
+        for (int i = slot; i + 1 < count; ++i)
+            multiShowState[(size_t) i] = multiShowState[(size_t)(i + 1)];
+
+        multiShowState[(size_t)(count - 1)] = false;
+
+        modVisibleSlots = count - 1;
+        processor.apvts.state.setProperty("modSlotCount", modVisibleSlots,
+                                          nullptr);
+    }
+
+    syncModMatrixSlots();
+    updateMultiRowButtons();
+
+    if (multiEditSlot >= 0)
+        refreshMultiEditUI();
+
+    resized();
+    repaint();
+}
+
+void MacroSixEditor::moveModRow(int fromSlot, int toSlot)
+{
+    if (fromSlot < 0 || toSlot < 0 || fromSlot >= kModSlotCount
+        || toSlot >= kModSlotCount || fromSlot == toSlot)
+        return;
+
+    if (fromSlot >= modVisibleSlots || toSlot >= modVisibleSlots)
+        return;
+
+    std::array<ModSlotSnapshot, kModSlotCount> snaps;
+    const int lo = juce::jmin(fromSlot, toSlot);
+    const int hi = juce::jmax(fromSlot, toSlot);
+
+    for (int i = lo; i <= hi; ++i)
+        snaps[(size_t) i] = readModSlot(i);
+
+    if (fromSlot < toSlot)
+    {
+        for (int i = fromSlot; i < toSlot; ++i)
+            writeModSlot(i, snaps[(size_t)(i + 1)]);
+
+        writeModSlot(toSlot, snaps[(size_t) fromSlot]);
+    }
+    else
+    {
+        for (int i = fromSlot; i > toSlot; --i)
+            writeModSlot(i, snaps[(size_t)(i - 1)]);
+
+        writeModSlot(toSlot, snaps[(size_t) fromSlot]);
+    }
+
+    remapModRowStateForMove(fromSlot, toSlot);
+    syncModMatrixSlots();
+    updateMultiRowButtons();
+
+    if (multiEditSlot >= 0)
+        refreshMultiEditUI();
+
+    resized();
+    repaint();
+}
+
+void MacroSixEditor::remapModRowStateForMove(int fromSlot, int toSlot)
+{
+    if (fromSlot < 0 || toSlot < 0 || fromSlot >= kModSlotCount
+        || toSlot >= kModSlotCount || fromSlot == toSlot)
+        return;
+
+    const bool movedShow = multiShowState[(size_t) fromSlot];
+    const int editing = multiEditSlot;
+
+    if (fromSlot < toSlot)
+    {
+        for (int i = fromSlot; i < toSlot; ++i)
+            multiShowState[(size_t) i] = multiShowState[(size_t)(i + 1)];
+
+        multiShowState[(size_t) toSlot] = movedShow;
+
+        if (editing == fromSlot)
+            multiEditSlot = toSlot;
+        else if (editing > fromSlot && editing <= toSlot)
+            multiEditSlot = editing - 1;
+    }
+    else
+    {
+        for (int i = fromSlot; i > toSlot; --i)
+            multiShowState[(size_t) i] = multiShowState[(size_t)(i - 1)];
+
+        multiShowState[(size_t) toSlot] = movedShow;
+
+        if (editing == fromSlot)
+            multiEditSlot = toSlot;
+        else if (editing >= toSlot && editing < fromSlot)
+            multiEditSlot = editing + 1;
+    }
+}
+
+void MacroSixEditor::showModSlotContextMenu(int slot,
+                                            juce::Point<int> screenPosition)
+{
+    if (slot < 0 || slot >= modVisibleSlots || modShowInputCurves)
+        return;
+
+    juce::PopupMenu menu;
+    menu.setLookAndFeel(presetContextMenuLookAndFeel());
+    menu.addItem(1, "Copy");
+    menu.addItem(2, "Paste", modSlotClipboardValid);
+    menu.addSeparator();
+    menu.addItem(3, "Remove");
+
+    juce::Component::SafePointer<MacroSixEditor> safeThis(this);
+
+    menu.showMenuAsync(
+        juce::PopupMenu::Options()
+            .withTargetScreenArea(
+                juce::Rectangle<int>(screenPosition.x, screenPosition.y, 1, 1))
+            .withMinimumWidth(120),
+        [safeThis, slot](int result)
+        {
+            if (safeThis == nullptr)
+                return;
+
+            if (result == 1)
+                safeThis->copyModSlot(slot);
+            else if (result == 2)
+                safeThis->pasteModSlot(slot);
+            else if (result == 3)
+                safeThis->removeModRow(slot);
+        });
+}
+
+bool MacroSixEditor::beginModSlotDrag(int slot)
+{
+    if (modShowInputCurves || slot < 0 || slot >= kModSlotCount
+        || slot >= modVisibleSlots)
+        return false;
+
+    const int firstSlot = modPage * kModPageSize;
+
+    if (slot < firstSlot || slot >= firstSlot + kModPageSize)
+        return false;
+
+    modSlotDragIndex = slot;
+    return true;
+}
+
+void MacroSixEditor::updateModSlotDrag(juce::Point<int> screenPosition)
+{
+    if (modShowInputCurves || modSlotDragIndex < 0
+        || modSlotDragIndex >= modVisibleSlots)
+        return;
+
+    const int firstSlot = modPage * kModPageSize;
+    const int pageSlots =
+        juce::jlimit(0, kModPageSize, modVisibleSlots - firstSlot);
+
+    if (pageSlots <= 0)
+        return;
+
+    int target = firstSlot;
+    int bestDistance = std::numeric_limits<int>::max();
+
+    for (int r = 0; r < pageSlots; ++r)
+    {
+        const int slot = firstSlot + r;
+        const auto bounds = modSourceBox[(size_t) slot].getScreenBounds();
+        const int distance = std::abs(screenPosition.y - bounds.getCentreY());
+
+        if (distance < bestDistance)
+        {
+            bestDistance = distance;
+            target = slot;
+        }
+    }
+
+    if (target != modSlotDragIndex)
+    {
+        const int from = modSlotDragIndex;
+        modSlotDragIndex = target;
+        moveModRow(from, target);
+    }
+}
+
+void MacroSixEditor::endModSlotDrag()
+{
+    modSlotDragIndex = -1;
+    repaint();
 }
 
 void MacroSixEditor::resized()
@@ -13894,6 +14508,18 @@ void MacroSixEditor::resized()
     column5.width = colWidth;
     polyui::layoutColumn(column5);
     layoutFilmVoices();
+
+    // SAT switch centred directly above the AMP Volume knob.
+    if (ampVolumeKnob != nullptr)
+    {
+        const auto knobCentre = ampVolumeKnob->getRotaryCentreInParent();
+        const int btnW = 44;
+        const int btnH = 18;
+        const int btnX = knobCentre.x - btnW / 2;
+        // Top edge stays at/below the left stacked knob's top (no higher).
+        const int btnY = ampVolumeKnob->getBounds().getY() - btnH;
+        ampSatButton.setBounds(btnX, btnY, btnW, btnH);
+    }
 
     // The alternate envelope/LFO views share the primary slot.
     if (auxEnvSection != nullptr && filterEnvSection != nullptr)

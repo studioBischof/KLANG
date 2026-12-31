@@ -99,8 +99,8 @@ keyboard; **Esc** or a mouse click clears it.
   keys.
 - **Overlays and lists** keep focus trapped: **GUI OPTIONS**, **MASTER FX
   CHAIN** and the tutorial follow their visible-control order, and the Master
-  FX overlay walks its top row left-to-right (Amp Volume, FX switch, ER,
-  COMP, TAPE, Master Volume), then the section cards ER -> COMP -> TAPE.
+  FX overlay walks its top row left-to-right (Amp Sat, Amp Volume, FX switch,
+  ER, COMP, TAPE, Master Volume), then the section cards ER -> COMP -> TAPE.
   Open preset/model/mod lists handle arrows, Enter and Esc internally.
 - **Screen reader / accessibility:** custom controls expose a title,
   description, current value and available action to JUCE accessibility
@@ -2838,12 +2838,18 @@ row at the bottom of the LFO panel.
 ### MSEG editor
 
 Choosing **MSEG** as the LFO shape turns the LFO panel's curve display into a
-live preview with a small **EDIT** button (appears on hover). Clicking it opens
-the **MSEG EDITOR** overlay (one curve per LFO; the four header knobs RATE,
-DELAY, IN and OUT stay editable there).
+static preview (no animated playhead in the panel; the moving playhead lives
+only in the MSEG editor) with a small **EDIT** button centred over the graph
+(appears on hover). Clicking it opens the **MSEG EDITOR** overlay (one curve
+per LFO; the four header knobs RATE, DELAY, IN and OUT stay editable there).
+**UNDO** and **REDO** buttons sit in the title row to the left of the LFO
+knobs (also `Ctrl+Z` / `Ctrl+Shift+Z`), greyed out when there is nothing to
+undo/redo.
 
 - **Curve canvas:** shows the complete LFO cycle from left (phase 0) to right
-  (phase 1). Click a line to insert a point, drag points to move them,
+  (phase 1). The live playhead is a thin vertical bar scrolling from left to
+  right across the canvas (no dot on the curve). Click a line to insert a
+  point, drag points to move them,
   double-click empty space to insert / double-click a point to delete,
   Shift-drag or marquee-drag for multi-selection, drag selected points as a
   group. **Alt+drag** a segment bends its curvature (multi-selection bends the
@@ -2952,11 +2958,17 @@ transitions and latched notes.
 
 The **AMP** panel arranges **Vel > Amp** and **LFO1 > Amp** as two smaller
 knobs stacked on the left and **Volume** as the full-size knob on the right.
-Note that **Volume** here is the input gain into the master FX chain (above `1.0`
-it adds soft saturation — see [Amp Volume (pre-stage)](#Amp%20Volume%20%28pre-stage%29)),
-while the final output level is the **Master** volume in the header. The
-per-voice level is **Voice Amp** (`Amp/Volume` in the matrix or the host
-parameter).
+A small **SAT** switch sits directly above the Volume knob (centred over it):
+it turns the **saturation ring** and the soft pre-stage saturation on or off
+(default **on**). With SAT off, Volume is a clean linear gain and the outer
+ring disappears, both here and on the Amp Volume knob in the **MASTER FX
+CHAIN** overlay, which also carries its own **SAT** switch to the left of the
+Amp Volume knob. SAT is also available as the `Amp/Sat` mod-matrix destination
+and as a Multi Edit trigger target (gate above halfway). Note that **Volume** here is the input gain into the master
+FX chain (above `1.0` it adds soft saturation — see
+[Amp Volume (pre-stage)](#Amp%20Volume%20%28pre-stage%29)), while the final
+output level is the **Master** volume in the header. The per-voice level is
+**Voice Amp** (`Amp/Volume` in the matrix or the host parameter).
 
 - **Vel > Amp** sets how much playing velocity affects loudness. `1.0` (default)
   plays soft notes quieter, `0` keeps every note equally loud, and a negative
@@ -3027,8 +3039,11 @@ each section has its own **Sync** switch to lock its rate to the host tempo;
 > loudness, or keep it at `1.0` for a clean feed. Because it sits before the
 > IR, raising it also excites the room more.
 >
-> **Details:** `1.0` is neutral; `1.2–1.5` gives noticeable harmonic
-> thickening; use Master Volume after the chain for final loudness. <a id="early reflections ir"></a>
+> **Details:** `1.0` is neutral; `1.2-1.5` gives noticeable harmonic
+> thickening; use Master Volume after the chain for final loudness. The
+> **SAT** switch above the Volume knob (host parameter `Amp Sat`, default on)
+> enables or bypasses this saturation stage; when off, Volume stays a linear
+> gain up to `2.0` and the knob's outer saturation ring is hidden. <a id="early reflections ir"></a>
 
 ### Early Reflections IR
 
@@ -3231,6 +3246,20 @@ dropdown, a **Destination** dropdown and an **Amount** knob (`-1.000 ... +1.000`
 negative values invert the modulation, double-click resets to `0`). A slot's
 amount can itself be modulated with a `Matrix/MODnAm` destination.
 
+- **Slot switch actions:** right-click the left enable bar for `Copy`, `Paste`
+  and `Remove`. `Copy` captures the whole slot (source, destination, amount,
+  enabled state and any Multi targets); `Paste` overwrites the clicked row and
+  is greyed out while nothing has been copied. `Remove` deletes the row:
+  following rows shift up, the freed tail row resets to the fresh default
+  (`MODW` → `Multi`, amount `0`, enabled) and at least one row always remains.
+- **Amount live preview:** hovering or dragging an ordinary row's **AMOUNT**
+  slider shows the slot's live modulation on its destination control in white
+  (the same live marks as Multi **SHOW**); it disappears when the pointer
+  leaves and the slider is released.
+- **Reorder rows:** press and hold the left enable bar for about a third of a
+  second, then drag up or down within the visible page. Rows reorder live and
+  an active edit/show state moves with its row.
+
 Sources are grouped by section in the dropdown. In short:
 
 | Source | What it gives you |
@@ -3331,7 +3360,7 @@ Jump directly to any destination explanation:
 
 **Amp Destinations**
 
-- [Amp/Volume](#Amp/Volume) · [Amp/Pan](#Amp/Pan)
+- [Amp/Volume](#Amp/Volume) · [Amp/Pan](#Amp/Pan) · [Amp/Volume Sat](#Amp/Volume%20Sat)
 
 **Matrix Destinations**
 
@@ -4300,12 +4329,13 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 <a id="amp/volume"></a>
 ### Amp/Volume
 
-> **What:** Modulates the per-voice amplitude level.
+> **What:** Modulates the per-voice amplitude level (always clean).
 >
-> **Effect:** Changes the gain of the voice's amp path. It is applied as a
-> per-voice gain multiplier before the final output, so it can create
-> note-dependent loudness swells, accents or attenuation without changing the
-> master volume.
+> **Effect:** Changes the gain of the voice's amp path before the master FX
+> chain. It is applied as a per-voice gain multiplier before the final output,
+> with no saturation, so it can create note-dependent loudness swells, accents
+> or attenuation without changing the master volume. For the saturating
+> pre-stage gain into the master FX chain use `Amp/Volume Sat`.
 >
 > **Use:** Velocity-shaped accents, envelope-controlled swells, per-voice
 > ducking, and turning individual voices down in layered patches.
@@ -4330,7 +4360,18 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 >
 > **Details:** Host parameter `Pan` spans `-1 … +1` with `0` centre. In VST3 it
 > is global; in CLAP it can be applied per voice for true polyphonic pan
-> movement.
+> movement. <a id="amp/volume sat"></a>
+
+---
+
+### Amp/Volume Sat
+
+> **What:** Modulates the Amp Volume pre-stage gain into the master FX chain.
+>
+> **Effect:** Changes the input gain before the ER/Comp/Tape chain. When the
+> AMP **SAT** switch is on, the boosted signal enters the soft saturation stage
+> above unity; with SAT off the same destination is a clean linear gain. The
+> modulation therefore follows the SAT button.
 
 ---
 

@@ -542,6 +542,7 @@ int modSourceIdForChoice(int choiceIndex);
 int modSourceChoiceIndexForId(int id);
 void annotateModChoiceStableIds(juce::ValueTree& state);
 int modDestIdForParameterId(const juce::String& parameterId);
+juce::String modParamIdForDestId(int destId);
 bool isDirectMultiParamId(const juce::String& parameterId);
 int modDestIdForName(const juce::String& name);
 juce::String modDestShortLabel(int destId);
@@ -653,6 +654,7 @@ public:
     bool addOrUpdateMultiParam(int slot, const juce::String& paramId,
                                float amount);
     void clearMultiSlot(int slot);
+    void setMultiSlot(int slot, const MultiSlot& data);
     juce::uint32 getMultiRevision() const noexcept
     {
         return multiRevision.load(std::memory_order_relaxed);
@@ -975,7 +977,7 @@ public:
     std::array<int, kMultiMaxTriggers> multiTriggerAppliedChoice{};
 
     // Normal mod-matrix destinations for the Multi Edit targets (ids 85..118).
-    static constexpr int kMatrixDestSlots = 45;
+    static constexpr int kMatrixDestSlots = 46;
     std::array<float, kMatrixDestSlots> directMatrixValues{};
     std::array<float, kMatrixDestSlots> matrixDestValues{};
     std::array<std::atomic<float>, kMatrixDestSlots> matrixDestLevels{};

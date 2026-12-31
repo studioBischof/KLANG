@@ -155,7 +155,7 @@ MasterFxChain::MasterFxChain(juce::AudioProcessorValueTreeState& state)
     : apvts(state)
 {
     static constexpr const char* ids[] = {
-        "ampVolume", "masterFxEnabled", "irEnabled", "irMix", "irPreDelay",
+        "ampVolume", "ampSat", "masterFxEnabled", "irEnabled", "irMix", "irPreDelay",
         "irLowCut", "irModel", "compEnabled", "compThrMid", "compRatioMid",
         "compAttackMid", "compReleaseMid", "compMakeupMid", "tapeEnabled",
         "tapeDrive", "tapeSaturation", "tapeBias", "tapeInGain", "tapeOutGain",
@@ -210,6 +210,9 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
     ampSmooth.reset(sampleRate, 0.02);
     ampSmooth.setCurrentAndTargetValue(
         juce::jlimit(0.0f, 2.0f, readParam("ampVolume", 1.0f)));
+    ampSatSmooth.reset(sampleRate, 0.02);
+    ampSatSmooth.setCurrentAndTargetValue(
+        readBool("ampSat", true) ? 1.0f : 0.0f);
     ampDcBlockCoeff = 1.0 - std::exp(-juce::MathConstants<double>::twoPi * 25.0
                                      / juce::jmax(1.0, sampleRate));
     ampDcBlockState[0] = 0.0;
@@ -660,6 +663,7 @@ void MasterFxChain::processAmp(juce::AudioBuffer<float>& buffer, int numSamples)
     const float target =
         juce::jlimit(0.0f, 2.0f, readParam("ampVolume", 1.0f));
     ampSmooth.setTargetValue(target);
+    ampSatSmooth.setTargetValue(readBool("ampSat", true) ? 1.0f : 0.0f);
 
     const int numChannels = buffer.getNumChannels();
 
@@ -676,7 +680,8 @@ void MasterFxChain::processAmp(juce::AudioBuffer<float>& buffer, int numSamples)
     for (int i = 0; i < numSamples; ++i)
     {
         const float gain = juce::jmax(0.0f, ampSmooth.getNextValue());
-        const float sat = juce::jlimit(0.0f, 1.0f, gain - 1.0f);
+        const float satBase = juce::jlimit(0.0f, 1.0f, gain - 1.0f);
+        const float sat = satBase * ampSatSmooth.getNextValue();
 
         if (sat <= 1.0e-6f)
         {

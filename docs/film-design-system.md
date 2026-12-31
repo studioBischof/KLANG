@@ -555,8 +555,12 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   uppercase, unterstrichen, Label `SHAPE` entfällt, Klick öffnet Liste;
   achte Wahl `MSEG`). Kurvenvorschau `sideWell` im Titelabstand darunter
   (y = Frame + 44, 64 px hoch, 60-Hz-Neulauf, Verlaufskurve mit
-  Gradient-Fill und Playhead; beim MSEG-Shape stattdessen mit Hover-`EDIT`-
-  Plakette zum Öffnen des MSEG-Editors). Modus-Boxen `MONO` / `SYNC` /
+  Gradient-Fill und Playhead; beim MSEG-Shape stattdessen die statische
+  Kurvenvorschau mit Gradient-Fill und Punktmarkern ohne Playhead/Animation
+  (Nulllinie nur bei bipolaren Kurven; unipolare 0…+1 laufen ohne Grundlinie)
+  plus zentrierter Hover-`EDIT`-Plakette (Mitte der Grafik) zum Öffnen des
+  MSEG-Editors — Playhead und
+  Animation bleiben dem MSEG-Editor vorbehalten). Modus-Boxen `MONO` / `SYNC` /
   `FREE` / `1SHOT` 26 px, vier 42-px-Knobs (`RATE` / `DELAY` / `IN` / `OUT`)
   in der Standard-72-px-Zeile. Bei aktivem `1SHOT` ist `FREE` ausgegraut
   (1SHOT überschreibt Free und hält am Zyklusende an, Retrigger je Note).
@@ -582,11 +586,24 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   `P_Timbre`, `P_Morph`, `P_MorphA`, `P_Harm`, `P_Aux` sowie `B_Coarse`,
   `B_Color`; die LFO-Fade-Paare heißen `LFO1/2/3 FIn` und `LFO1/2/3 FOut`.
   Lange, abgeschnittene Listentitel (auch der Mod-Matrix-Liste) zeigen die
-  Vollform als Tooltip-Karte. AMOUNT ist ein horizontaler Slider (dünne Linie, weißer vertikaler Thumb);
+  Vollform als Tooltip-Karte. AMOUNT ist ein horizontaler Slider (dünne Linie, weißer vertikaler Thumb) und nutzt dieselbe 92 px breite
+  Aktionsspalte wie EDIT + SHOW in Multi-Zeilen (4 px Abstand zum DEST-Feld);
   der Wert erscheint nur beim Regeln mittig unter dem Slider (16 px Zeile).
   Die Zeile zum Hinzufügen ist eine dünne Hairline mit mittigem `+`; beim
   Hovern hellt die ganze Zeilenfläche auf (8 % Weiß-Wash) und Linien/Plus
-  werden voll weiß.
+  werden voll weiß. **Slot-Schalter-Aktionen:** Rechtsklick auf den linken
+  4 × 16-Balkenschalter öffnet ein Film-Kontextmenü mit `Copy`, `Paste`
+  (ausgegraut, solange nichts kopiert wurde) und `Remove`; Copy sichert den
+  ganzen Slot (Source, Dest, Amount, Enabled, Multi-Targets), Paste
+  überschreibt die angeklickte Zeile. Langer linker Druck (350 ms) auf den
+  Schalter startet das Live-Verschieben der Zeile nach oben/unten innerhalb
+  der sichtbaren Seite; Edit-/Show-Zustände wandern mit der Zeile. `Remove`
+  schiebt die folgenden Zeilen nach oben und setzt die freigewordene
+  letzte Zeile auf den frischen Multi-Standard (MODW/Multi) zurück; mindestens
+  eine Zeile bleibt sichtbar. **Amount-Live-Vorschau:** Beim Hovern oder Ziehen
+  des AMOUNT-Sliders einer normalen Zeile erscheint auf dem Ziel-Control die
+  Live-Modulation in Weiß (wie `SHOW` bei Multi-Zeilen), ohne Zahlenchip; beim
+  Verlassen/Loslassen verschwindet sie wieder.
   Bei mehr als einer Seite wird der Titel `MOD MATRIX` zum Titel-Dropdown
   (`MOD MATRIX 1` / `MOD MATRIX 2`, Pfeile/Cycle wie andere Titel), sonst
   bleibt der statische Titel stehen. **Leerzustand:** standardmäßig wird
@@ -625,7 +642,15 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   66 × 84). Weitere Themes behalten die bisherige Anordnung. Der
   Sättigungs-Außenring des Volume-Knobs endet am maximalen Zeigerwinkel
   (t = 1,0, nicht 0,97); im Film ist er 3,2 px stark und sitzt mit 8,5 px
-  Abstand außerhalb des Wertbogens (Volume-Zelle dafür 80 × 84 px).
+  Abstand außerhalb des Wertebogens (Volume-Zelle dafür 80 × 84 px).
+  **SAT-Button:** 44 × 18 px direkt über der Volume-Zelle, mittig auf die
+  Regler-Mitte ausgerichtet; die Oberkante liegt nicht höher als der obere
+  linke Kleinregler (Toggle-Stil); Default an. Im MASTER-FX-Overlay sitzt zusätzlich ein
+  baugleicher `SAT`-Button links neben dem Amp-Volume-Regler, mit 8 px
+  Abstand zum Reglerkreis und vertikal auf dessen Regler-Mitte zentriert. Er schaltet den
+  Sättigungs-Außenring und die Amp-Vorverzerrung (`ampSat`); bei aus
+  verschwindet der Ring auch am Amp-Volume-Knob im MASTER-FX-Overlay und
+  Volume wird ein linearer Gain.
 
 ## 12. Overlays
 
@@ -664,7 +689,12 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   Weiß); Plot nutzt die volle Well-Höhe vertikal (6 px horizontale Ränder
   für die Endpunkt-Marker), 1/8-Horizontale über den gesamten Wertebereich,
   Guides und Nulllinie, Gradient-Fill (`curveFillTop` × 0,7 →
-  `curveFillBottom`), 60-Hz-Playhead. Toolbar bei y = 424: `TOOL`-Zellen
+  `curveFillBottom`), 60-Hz-Playhead als dünner vertikaler Balken von links
+  nach rechts (ohne Punkt auf der Kurve). Titelzeile: links neben der
+  4-Knob-Reihe zwei gerahmte Buttons `UNDO` / `REDO` (ausgegraut/0.32 Alpha,
+  wenn der jeweilige Stack leer ist; `Ctrl+Z` / `Ctrl+Shift+Z` bleiben),
+  deren Mitte auf der Höhe der Drehregler-Mitte liegt. Toolbar bei y = 424:
+  `TOOL`-Zellen
   (7 Werkzeuge, 28 px), Y-Toggle `-1..+1 | 0..+1` (2 × 78 px) mittig,
   `SNAP`-Wert rechtsbündig vor `RESET` (84 × 26) und `CLOSE` (110 × 26);
   darunter die zentrierte Hinweiszeile. Kurven-Gradient wie Filter/ADSR,

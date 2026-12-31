@@ -599,10 +599,10 @@ public:
             else if (paramID == "ampVolume")
             {
                 // 0 dB sits at gain 1.0 in the middle: dim the marker there
-                // like the zero markers on bipolar controls. Saturation starts
-                // at the same point and fades towards the theme ink.
+                // like the zero markers on bipolar controls. The saturation
+                // ring is toggled from the editor via setSaturationRing()
+                // (controlled by the Amp Sat button / ampSat parameter).
                 slider.getProperties().set("polyZeroValue", 1.0);
-                slider.getProperties().set("polySatStart", 1.0f);
             }
 
             if (range.start < 0.0f && range.end > 0.0f)
@@ -862,6 +862,38 @@ public:
     {
         slider.getProperties().set("klangFilmStandardRotaryDiameter", diameter);
         slider.repaint();
+    }
+
+    // Enables/removes the outer saturation ring (Amp Volume, controlled by the
+    // Amp Sat switch). Saturation starts at 0 dB (gain 1.0) and fades towards
+    // the maximum pointer angle.
+    void setSaturationRing(bool shouldShow)
+    {
+        const bool hasRing =
+            slider.getProperties().contains("polySatStart");
+
+        if (shouldShow == hasRing)
+            return;
+
+        if (shouldShow)
+            slider.getProperties().set("polySatStart", 1.0f);
+        else
+            slider.getProperties().remove("polySatStart");
+
+        slider.repaint();
+        repaint();
+    }
+
+    bool hasSaturationRing() const
+    {
+        return slider.getProperties().contains("polySatStart");
+    }
+
+    // Centre of the rotary circle in the component's parent coordinates (used
+    // to place controls above a knob, e.g. the AMP SAT button).
+    juce::Point<int> getRotaryCentreInParent() const
+    {
+        return getPosition() + slider.getBounds().getCentre();
     }
 
     // Removes the rotary cell insets so the circle can use the full control

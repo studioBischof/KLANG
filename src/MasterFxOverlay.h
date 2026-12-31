@@ -219,6 +219,20 @@ public:
         setupToggle(irToggle, "irEnabled", "Enable early reflections");
         setupToggle(compToggle, "compEnabled", "Enable the master compressor");
         setupToggle(tapeToggle, "tapeEnabled", "Enable the tape stage");
+        setupToggle(ampSatButton, "ampSat",
+                    "Soft saturation on volume from center to max.");
+        ampSatButton.setTitle("AMP SAT");
+        ampSatButton.setDescription(
+            "Soft saturation on volume from center to max.");
+        hoverTips.addAnchor(
+            &ampSatButton,
+            [this]
+            {
+                return tooltipTextProvider != nullptr
+                           ? tooltipTextProvider("ampSat")
+                           : juce::String(
+                                 "Soft saturation on volume from center to max.");
+            });
         setupToggle(chainMasterSwitch, "masterFxEnabled",
                     "Enable the whole master FX chain");
         chainMasterSwitch.setCompactBar(true);
@@ -363,13 +377,18 @@ public:
         // Both header knobs share the same body diameter; the top-row cells
         // get extra vertical room (see resized) so Amp Volume's saturation
         // ring fits without shrinking its body.
-        constexpr float topKnobDiameter =
+        topKnobDiameter =
             (float) (designtokens::masterFx::cellH
                      - designtokens::knobLabelHeight)
             - 2.0f * (klangtheme::knob::outerRingMax + 1.0f);
 
         if (ampVolume != nullptr)
+        {
             ampVolume->setStandardRotaryDiameter(topKnobDiameter);
+            const auto* ampSat = state.getRawParameterValue("ampSat");
+            ampVolume->setSaturationRing(ampSat == nullptr
+                                         || ampSat->load() > 0.5f);
+        }
         if (masterVolume != nullptr)
             masterVolume->setStandardRotaryDiameter(topKnobDiameter);
         tapeSaturationValue = state.getRawParameterValue("tapeSaturation");
@@ -622,6 +641,12 @@ public:
     }
 
     // Matches the settings overlay's "show values while dragging" switch.
+    void setAmpSaturationEnabled(bool enabled)
+    {
+        if (ampVolume != nullptr)
+            ampVolume->setSaturationRing(enabled);
+    }
+
     void setValuesEnabled(bool shouldShow)
     {
         for (auto& knob : knobs)
@@ -709,7 +734,17 @@ public:
         placeHistoryCaption(redoCaption, redoButton, "REDO");
 
         if (ampVolume != nullptr)
+        {
             ampVolume->setBounds(213, 59, 104, 68);
+            const auto centre = ampVolume->getRotaryCentreInParent();
+            const int satW = 44;
+            const int satH = 18;
+            const int satX = juce::roundToInt(
+                (float) centre.x - topKnobDiameter * 0.5f - 8.0f
+                - (float) satW);
+            ampSatButton.setBounds(satX, centre.y - satH / 2, satW, satH);
+            ampSatButton.toFront(false);
+        }
 
         chainMasterSwitch.setTitle("Master FX chain");
         chainMasterSwitch.setDescription("Enable or bypass the whole master FX chain");
@@ -839,6 +874,7 @@ public:
             if (component != nullptr)
                 component->getProperties().set("tabOrder", order++);
         };
+        markOrder(&ampSatButton);
         markOrder(ampVolume);
         markOrder(&chainMasterSwitch);
         markOrder(&irToggle);
@@ -1273,6 +1309,7 @@ private:
     CompSoloButton compAutoGainButton{ "Auto Gain" };
     CompSoloButton tapeAutoGainButton{ "Auto Gain" };
     ModSlotSwitch chainMasterSwitch;
+    MacroSixPushButton ampSatButton{ "SAT" };
     MacroSixPushButton wowSyncToggle{ "Sync" };
     MacroSixPushButton flutterSyncToggle{ "Sync" };
 
@@ -1289,6 +1326,7 @@ private:
     MacroSixKnob* irLowCut = nullptr;
     MacroSixKnob* irMix = nullptr;
     MacroSixKnob* ampVolume = nullptr;
+    float topKnobDiameter = 34.0f;
     MacroSixKnob* masterVolume = nullptr;
     MacroSixKnob* compThrMid = nullptr;
     MacroSixKnob* compRatioMid = nullptr;

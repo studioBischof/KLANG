@@ -683,12 +683,15 @@ int auditFocus(MacroSixEditor& editor, MacroSixAudioProcessor& processor)
                 return -1;
             };
 
-            // First row left-to-right: Amp Volume, FX switch, ER, COMP, TAPE,
-            // Master Volume (not Master Volume before the stage toggles).
-            const char* topTitles[] = { "AMP VOLUME", "Master FX chain", "ER",
+            // First row left-to-right: Amp Sat, Amp Volume, FX switch, ER,
+            // COMP, TAPE, Master Volume (not Master Volume before the stages).
+            const char* topTitles[] = { "AMP SAT", "AMP VOLUME",
+                                        "Master FX chain", "ER",
                                         "COMP", "TAPE", "MASTER VOLUME" };
+            constexpr int topCount =
+                (int) (sizeof(topTitles) / sizeof(topTitles[0]));
 
-            for (int i = 0; i < 6; ++i)
+            for (int i = 0; i < topCount; ++i)
             {
                 if ((int) overlayTargets.size() <= i
                     || titleOf(overlayTargets[(size_t) i]) != topTitles[i])
@@ -702,7 +705,7 @@ int auditFocus(MacroSixEditor& editor, MacroSixAudioProcessor& processor)
 
             int lastX = -1;
 
-            for (int i = 0; i < 6 && i < (int) overlayTargets.size(); ++i)
+            for (int i = 0; i < topCount && i < (int) overlayTargets.size(); ++i)
             {
                 const auto r = root->getLocalArea(
                     overlayTargets[(size_t) i],
@@ -6018,6 +6021,181 @@ int runKlangRender(int argc, char** argv)
         return ok ? 0 : 1;
     }
 
+    if (argc > 1 && juce::String(argv[1]) == "--check-mod-row-actions")
+    {
+        auto p = std::make_unique<MacroSixAudioProcessor>();
+        p->apvts.state.setProperty("modSlotCount", 3, nullptr);
+
+        auto setP = [&](const char* id, float v)
+        {
+            if (auto* param = p->apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(v));
+        };
+
+        const int sourceA = modSourceChoiceIndexForId(5); // MODW
+        const int sourceB = modSourceChoiceIndexForId(4); // LFO1
+        const int sourceC = modSourceChoiceIndexForId(9); // VEL
+        const int destMulti =
+            modDestChoiceIndexForId(MacroSixAudioProcessor::kMultiDestId);
+        const int destAmp =
+            modDestChoiceIndexForId(1); // Amp/Volume
+
+        setP("mod1Source", (float)sourceA);
+        setP("mod1Dest", (float)destMulti);
+        setP("mod1Amount", 25.0f);
+        setP("mod1Enabled", 1.0f);
+        p->addOrUpdateMultiTarget(0, 2, 35.0f);
+
+        setP("mod2Source", (float)sourceB);
+        setP("mod2Dest", (float)destAmp);
+        setP("mod2Amount", -40.0f);
+        setP("mod2Enabled", 0.0f);
+        p->clearMultiSlot(1);
+
+        setP("mod3Source", (float)sourceC);
+        setP("mod3Dest", (float)destMulti);
+        setP("mod3Amount", 60.0f);
+        setP("mod3Enabled", 1.0f);
+        p->addOrUpdateMultiTarget(2, 3, 55.0f);
+
+        auto editor = std::make_unique<MacroSixEditor>(*p);
+        editor->setSize(1388, 748);
+
+        bool ok = true;
+
+        auto fail = [&](const juce::String& what)
+        {
+            ok = false;
+            std::cout << "  FAIL mod-row: " << what << "\n";
+        };
+
+        auto choiceIndex = [&](const juce::String& id) -> int
+        {
+            if (auto* param = dynamic_cast<juce::AudioParameterChoice*>(
+                    p->apvts.getParameter(id)))
+                return param->getIndex();
+
+            return -999;
+        };
+
+        auto amountValue = [&](const juce::String& id) -> float
+        {
+            if (auto* param = p->apvts.getParameter(id))
+                return param->convertFrom0to1(param->getValue());
+
+            return -999.0f;
+        };
+
+        auto enabledValue = [&](const juce::String& id) -> bool
+        {
+            if (auto* param = dynamic_cast<juce::AudioParameterBool*>(
+                    p->apvts.getParameter(id)))
+                return param->get();
+
+            return false;
+        };
+
+        auto multiTarget = [&](int slot, int index, int& dest, float& amount)
+        {
+            MacroSixAudioProcessor::MultiSlot data;
+            p->getMultiSlot(slot, data);
+
+            if (index < 0 || index >= data.count)
+                return false;
+
+            dest = data.targets[(size_t) index].dest;
+            amount = data.targets[(size_t) index].amount;
+            return true;
+        };
+
+        if (editor->visibleModSlotCountForTest() != 3)
+            fail("initial slot count != 3");
+
+        if (editor->hasModSlotClipboardForTest())
+            fail("clipboard must start empty");
+
+        // Copy slot 0 (A) and paste over slot 1 (B).
+        editor->copyModSlotForTest(0);
+
+        if (! editor->hasModSlotClipboardForTest())
+            fail("copy leaves clipboard empty");
+
+        editor->pasteModSlotForTest(1);
+
+        if (choiceIndex("mod2Source") != sourceA
+            || choiceIndex("mod2Dest") != destMulti
+            || std::abs(amountValue("mod2Amount") - 25.0f) > 0.01f
+            || ! enabledValue("mod2Enabled"))
+            fail("paste did not copy slot 0 parameters to slot 1");
+
+        int dest = 0;
+        float amount = 0.0f;
+
+        if (! multiTarget(1, 0, dest, amount) || dest != 2
+            || std::abs(amount - 35.0f) > 0.01f)
+            fail("paste did not copy Multi targets to slot 1");
+
+        // Reorder 0 -> 2: expected [A(copy), C, A(original)].
+        editor->moveModRowForTest(0, 2);
+
+        if (std::abs(amountValue("mod1Amount") - 25.0f) > 0.01f
+            || std::abs(amountValue("mod2Amount") - 60.0f) > 0.01f
+            || std::abs(amountValue("mod3Amount") - 25.0f) > 0.01f)
+            fail("move 0 -> 2 did not rotate row parameters");
+
+        if (! multiTarget(0, 0, dest, amount) || dest != 2
+            || std::abs(amount - 35.0f) > 0.01f)
+            fail("move 0 -> 2 lost Multi targets of moved row");
+
+        if (! multiTarget(1, 0, dest, amount) || dest != 3
+            || std::abs(amount - 55.0f) > 0.01f)
+            fail("move 0 -> 2 misplaced Multi targets of C");
+
+        // Remove slot 1 (C): expected [A(copy), A(original), default], count 2.
+        editor->removeModRowForTest(1);
+
+        if (editor->visibleModSlotCountForTest() != 2)
+            fail("remove did not decrease visible slot count");
+
+        if (std::abs(amountValue("mod1Amount") - 25.0f) > 0.01f
+            || std::abs(amountValue("mod2Amount") - 25.0f) > 0.01f)
+            fail("remove did not shift following rows up");
+
+        if (! multiTarget(1, 0, dest, amount) || dest != 2
+            || std::abs(amount - 35.0f) > 0.01f)
+            fail("remove did not shift Multi targets up");
+
+        MacroSixAudioProcessor::MultiSlot tail;
+        p->getMultiSlot(2, tail);
+
+        if (choiceIndex("mod3Dest") != destMulti
+            || std::abs(amountValue("mod3Amount")) > 0.01f
+            || ! enabledValue("mod3Enabled") || tail.count != 0)
+            fail("remove did not reset the freed tail row");
+
+        // Removing the last remaining row resets it to a fresh default row.
+        editor->removeModRowForTest(0);
+        editor->removeModRowForTest(0);
+
+        if (editor->visibleModSlotCountForTest() != 1)
+            fail("single-row remove changed count away from 1");
+
+        if (choiceIndex("mod1Source") != sourceA
+            || choiceIndex("mod1Dest") != destMulti
+            || std::abs(amountValue("mod1Amount")) > 0.01f
+            || ! enabledValue("mod1Enabled"))
+            fail("remove on single row did not reset defaults");
+
+        MacroSixAudioProcessor::MultiSlot cleared;
+        p->getMultiSlot(0, cleared);
+
+        if (cleared.count != 0)
+            fail("remove on single row left Multi targets behind");
+
+        std::cout << "modRowActions " << (ok ? "ok" : "bad") << "\n";
+        return ok ? 0 : 1;
+    }
+
     if (argc > 1 && juce::String(argv[1]) == "--check-modmatrix")
     {
         auto set = [&](MacroSixAudioProcessor& p, const char* id, float value)
@@ -6043,7 +6221,7 @@ int runKlangRender(int argc, char** argv)
             && sources[24] == "Macro/Macro 1"
             && sources[25] == "Macro/Macro 2"
             && sources[26] == "Macro/Macro 3"
-            && dests.size() == 130
+            && dests.size() == 131
             && dests[46] == "Env/Amp Atk"
             && dests[60] == "Env/Aux Trig"
             && dests[17] == "Osc/Bend Range"
@@ -6055,7 +6233,8 @@ int runKlangRender(int argc, char** argv)
             && dests[79] == "LFO/LFO3Delay"
             && dests[80] == "LFO/LFO3Fade"
             && dests[81] == "LFO/LFO3FadeOut"
-            && dests[129] == "Multi";
+            && dests[129] == "Multi"
+            && dests[130] == "Amp/Sat";
         std::cout << "choices=" << (choicesOk ? "ok" : "bad")
                   << " sources=" << sources.size() << " dests=" << dests.size()
                   << "\n";

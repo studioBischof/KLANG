@@ -4,6 +4,47 @@
 
 ### Changes
 
+- **LFO scope display:** the LFO scope samples at fixed screen columns,
+  advances its scroll position fractionally with elapsed time and calms steep
+  transitions in the display copy only (short bridge ramp, mild blur and a
+  per-column slope clamp), so sharp MSEG edges and LFO retriggers scroll left
+  as a stable continuous trace without flicker, breaks or near-vertical
+  strokes. The ring buffer and audio path are untouched.
+- **Mod-matrix Amp destinations:** the pre-stage destination is now named
+  `Amp/Volume Sat` (formerly `Amp/Amp Volume`; saturation follows the Amp Sat
+  switch, closed slot abbreviation `Vol Sat`). `Amp/Volume` stays the always
+  clean per-voice gain path.
+- **AMP SAT switch:** a new `SAT` button sits directly above the Amp Volume
+  knob (centred on the knob), toggling the amp saturation stage and its outer
+  ring (`ampSat` host parameter, default on). With SAT off the Amp Volume knob
+  is a clean linear gain and the saturation ring disappears in the AMP panel
+  and in the MASTER FX CHAIN overlay, which also has a `SAT` button left of
+  the Amp Volume knob (centred on knob height). The switch is also reachable
+  as the `Amp/Sat` mod-matrix destination and as a Multi Edit trigger target.
+  Its tooltip reads "Soft saturation on volume from center to max."
+- **MSEG editor Undo/Redo buttons:** `UNDO` and `REDO` buttons sit in the
+  title row left of the LFO knobs, greyed out when their stack is empty, and
+  mirror `Ctrl+Z` / `Ctrl+Shift+Z`.
+- **Mod-matrix Amount live preview:** hovering or dragging the Amount slider
+  of a normal matrix row now shows the live modulation on its destination
+  control in white, matching the Multi SHOW live marks (without numeric chip).
+  The live source value is published for every matrix slot now.
+- **Mod-matrix slot actions:** right-click the left slot switch for `Copy`,
+  `Paste` (greyed out while nothing has been copied) and `Remove`. Copy takes
+  the whole slot including Multi targets; Paste overwrites the clicked row;
+  Remove shifts the following rows up and resets the freed tail row (at least
+  one row stays visible). Press and hold the slot switch (350 ms) and drag to
+  reorder rows live within the visible page; edit/show states follow the row.
+- **Mod-matrix layout:** the Amount slider now spans the full 92 px
+  right-hand column shared with the EDIT/SHOW buttons (4 px gap to DEST);
+  the Multi Edit DONE button is 17 px high and vertically centred in the
+  visible gutter between the panel bottom and the amber frame (2.25 px
+  above and below).
+- **MSEG preview:** the LFO panel MSEG preview is static (no playhead or
+  60 Hz animation), shows its hover `EDIT` chip centred over the graph and
+  omits the baseline for unipolar curves (zero line only when bipolar values
+  can be negative); the MSEG editor keeps the scrolling vertical playhead bar
+  without the dot on the curve.
 - **Sequencer Notes button:** new `NOTES` button right of the Rate/Division
   knob switches the 5-step sequencer directly into note mode (host parameter
   `seqNotesMode`, "Sequencer Note Mode"). It plays the step values as notes

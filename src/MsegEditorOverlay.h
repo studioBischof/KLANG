@@ -34,7 +34,7 @@ using MsegCurve = klang::mseg::Curve;
 using MsegPoint = klang::mseg::Point;
 
 // ---- panel preview ---------------------------------------------------------
-class MsegPreview : public juce::Component, private juce::Timer
+class MsegPreview : public juce::Component
 {
 public:
     explicit MsegPreview(MacroSixAudioProcessor& p) : processor(p)
@@ -45,41 +45,30 @@ public:
         setWantsKeyboardFocus(false);
     }
 
-    ~MsegPreview() override { stopTimer(); }
-
     void setLfoIndex(int index)
     {
         lfoIndex = juce::jlimit(0, 2, index);
+        seenRevision = processor.getMsegRevision();
+        cached = processor.getMsegCurve(lfoIndex);
         repaint();
     }
 
     std::function<void(int)> onOpen;
 
+    // Static panel display: only redraw when the stored curve revision changes
+    // (no playhead/animation here; the animated preview lives in the MSEG
+    // editor overlay).
     void refresh()
     {
         const auto rev = processor.getMsegRevision();
 
-        if (rev != seenRevision)
+        if (rev != seenRevision || cached.count < 2)
         {
             seenRevision = rev;
             cached = processor.getMsegCurve(lfoIndex);
+            repaint();
         }
-
-        repaint();
     }
-
-private:
-    void timerCallback() override { refresh(); }
-
-    void visibilityChanged() override
-    {
-        if (isVisible() && getParentComponent() != nullptr)
-            startTimerHz(60);
-        else
-            stopTimer();
-    }
-
-public:
 
     void paint(juce::Graphics& g) override
     {
@@ -115,9 +104,13 @@ public:
                        : zeroY - v * (plot.getHeight() * 0.5f);
         };
 
-        // zero line
-        g.setColour(white.withAlpha(0.26f));
-        g.fillRect(plot.getX(), zeroY - 0.5f, plot.getWidth(), 1.0f);
+        // Zero line: only needed when the curve can go negative (bipolar);
+        // unipolar runs 0..+1 and sits on the plot bottom without a baseline.
+        if (! uni)
+        {
+            g.setColour(white.withAlpha(0.26f));
+            g.fillRect(plot.getX(), zeroY - 0.5f, plot.getWidth(), 1.0f);
+        }
 
         // curve (filled with the same white-to-transparent gradient as the
         // filter and envelope displays)
@@ -172,33 +165,23 @@ public:
             g.fillRect(x - 1.1f, y - 1.1f, 2.2f, 2.2f);
         }
 
-        // playhead
-        const float phase = processor.getLfoDisplayPhase(lfoIndex);
-        const float phX = plot.getX() + phase * plot.getWidth();
-        const float phY = yFor(klang::mseg::evaluate(curve, phase));
-        g.setColour(white.withAlpha(0.42f));
-        g.fillRect(phX - 0.5f, r.getY(), 1.0f, r.getHeight());
-        g.setColour(klangtheme::film::colour::sideWell.withAlpha(0.45f));
-        g.fillEllipse(phX - 3.0f, phY - 3.0f, 6.0f, 6.0f);
-        g.setColour(white);
-        g.fillEllipse(phX - 2.4f, phY - 2.4f, 4.8f, 4.8f);
-
-        // EDIT affordance (top-right, only visible on hover) with a darkened
-        // backing chip so the white label stays readable over the curve
+        // EDIT affordance (only visible on hover): centred over the curve with
+        // a darkened backing chip so it reads as "click the graph to edit".
         if (hover)
         {
             const auto font = klangfont::filmLabelFont(14.0f, true, 0.06f);
             const float tw = juce::GlyphArrangement::getStringWidth(font, "EDIT");
-            const float chipX = r.getRight() - 8.0f - tw - 6.0f;
-            const float chipY = r.getY() + 1.0f;
-            g.setColour(klangtheme::film::colour::bg.withAlpha(0.65f));
-            g.fillRect(chipX, chipY, tw + 12.0f, 8.0f + 10.0f);
-
-            g.setColour(white.withAlpha(0.90f));
+            const float chipW = tw + 14.0f;
+            const float chipH = 20.0f;
+            const juce::Rectangle<float> chip(
+                r.getCentreX() - chipW * 0.5f,
+                r.getCentreY() - chipH * 0.5f,
+                chipW, chipH);
+            g.setColour(klangtheme::film::colour::bg.withAlpha(0.72f));
+            g.fillRect(chip);
+            g.setColour(white.withAlpha(0.95f));
             g.setFont(font);
-            g.drawText("EDIT",
-                       juce::Rectangle<float>(r.getRight() - 52.0f, chipY, 44.0f, 8.0f + 8.0f),
-                       juce::Justification::centredRight, false);
+            g.drawText("EDIT", chip, juce::Justification::centred, false);
         }
     }
 
@@ -268,6 +251,7 @@ public:
         activeTool = 0;
         dragMode = DragMode::none;
         updateSheetTransform();
+        layoutHeaderButtons();
         rebuildLfoKnobs(lfoIndex);
         placeKnobHost();
         reloadPresets();
@@ -332,8 +316,25 @@ public:
     void resized() override
     {
         updateSheetTransform();
+        layoutHeaderButtons();
         placeKnobHost();
         layoutPromptEditor();
+    }
+
+    void layoutHeaderButtons()
+    {
+        const float titleRight =
+            28.0f + textWidth(titleFont(), "MSEG EDITOR");
+        const float buttonW = 58.0f;
+        const float buttonH = 26.0f;
+        const float gap = 6.0f;
+        // The rotary circle sits 25 px below the 64 px row top (14 px caption
+        // below the 50 px knob area); centre UNDO/REDO on the same height.
+        const float knobCentreY = (float) kKnobRow.getY() + 25.0f;
+        undoRect = { titleRight + 22.0f, knobCentreY - buttonH * 0.5f,
+                     buttonW, buttonH };
+        redoRect = { undoRect.getRight() + gap,
+                     knobCentreY - buttonH * 0.5f, buttonW, buttonH };
     }
 
 private:
@@ -395,13 +396,15 @@ private:
     static constexpr int kTargetPresetValue = 5;
     static constexpr int kTargetPresetRight = 6;
     static constexpr int kTargetSave = 7;
-    static constexpr int kTargetToolFirst = 8;   // 8..14 seven tools
-    static constexpr int kTargetYBi = 15;
-    static constexpr int kTargetYUni = 16;
-    static constexpr int kTargetSnap = 17;
-    static constexpr int kTargetReset = 18;
-    static constexpr int kTargetClose = 19;
-    static constexpr int kTargetCount = 20;
+    static constexpr int kTargetUndo = 8;
+    static constexpr int kTargetRedo = 9;
+    static constexpr int kTargetToolFirst = 10;  // 10..16 seven tools
+    static constexpr int kTargetYBi = 17;
+    static constexpr int kTargetYUni = 18;
+    static constexpr int kTargetSnap = 19;
+    static constexpr int kTargetReset = 20;
+    static constexpr int kTargetClose = 21;
+    static constexpr int kTargetCount = 22;
     int tabFocusIndex = -1;
     juce::Rectangle<float> yModeBiRect;
     juce::Rectangle<float> yModeUniRect;
@@ -451,6 +454,10 @@ private:
     juce::Rectangle<int> promptCancelLocal;
 
     // computed hit rects (sheet design px)
+    juce::Rectangle<float> undoRect;
+    juce::Rectangle<float> redoRect;
+    bool hoverUndo = false;
+    bool hoverRedo = false;
     juce::Rectangle<float> saveRect { 826.0f, 14.0f, 66.0f, 26.0f };
     bool hoverSave = false;
     juce::Rectangle<float> presetValueRect;
@@ -599,6 +606,10 @@ private:
             return presetRightArrowRect;
         if (target == kTargetSave)
             return saveRect;
+        if (target == kTargetUndo)
+            return undoRect;
+        if (target == kTargetRedo)
+            return redoRect;
 
         if (target >= kTargetToolFirst && target < kTargetToolFirst + kToolCount)
             return { toolGroupX + kToolCellW * (float) (target - kTargetToolFirst),
@@ -830,6 +841,8 @@ private:
         case kTargetPresetValue: openPresetList(); return true;
         case kTargetPresetRight: stepPreset(1); return true;
         case kTargetSave: saveCurrentPreset(); return true;
+        case kTargetUndo: undo(); return true;
+        case kTargetRedo: redo(); return true;
         case kTargetYBi: setUnipolar(false); return true;
         case kTargetYUni: setUnipolar(true); return true;
         case kTargetSnap: showSnapMenuAtTarget(); return true;
@@ -978,6 +991,30 @@ private:
             undoStack.erase(undoStack.begin());
 
         redoStack.clear();
+    }
+
+    void undo()
+    {
+        if (undoStack.empty())
+            return;
+
+        redoStack.push_back(curve);
+        curve = undoStack.back();
+        undoStack.pop_back();
+        clampSelection();
+        applyLive();
+    }
+
+    void redo()
+    {
+        if (redoStack.empty())
+            return;
+
+        undoStack.push_back(curve);
+        curve = redoStack.back();
+        redoStack.pop_back();
+        clampSelection();
+        applyLive();
     }
 
     void applyLive(bool commitState = true)
@@ -1234,9 +1271,18 @@ private:
     // ---- drawing ----------------------------------------------------------
     void drawFramedButton(juce::Graphics& g, juce::Rectangle<float> r,
                           const juce::String& label, bool hovered,
-                          bool activeFill = false)
+                          bool activeFill = false, bool enabled = true)
     {
         const auto white = juce::Colours::white;
+
+        if (! enabled)
+        {
+            g.setColour(white.withAlpha(0.18f));
+            g.drawRect(r.reduced(0.5f), 1.0f);
+            paintText(g, label, r, labelFont(), white.withAlpha(0.32f),
+                      juce::Justification::centred);
+            return;
+        }
 
         if (activeFill)
         {
@@ -1641,16 +1687,12 @@ private:
             g.drawRect(juce::Rectangle<float>(gp.x - 3.5f, gp.y - 3.5f, 7.0f, 7.0f), 1.3f);
         }
 
-        // playhead
+        // playhead: only the vertical bar scrolling left to right (no dot on
+        // the curve)
         const float phase = processor.getLfoDisplayPhase(juce::jmax(0, lfoIndex));
         const float phX = valueToPixel(phase, 0.0f).x;
-        const float phY = valueToPixel(phase, klang::mseg::evaluate(curve, phase)).y;
         g.setColour(white.withAlpha(0.50f));
         g.fillRect(phX - 0.5f, kCanvas.getY() + 1.0f, 1.0f, kCanvas.getHeight() - 2.0f);
-        g.setColour(klangtheme::film::colour::bg.withAlpha(0.55f));
-        g.fillEllipse(phX - 4.4f, phY - 4.4f, 8.8f, 8.8f);
-        g.setColour(white);
-        g.fillEllipse(phX - 3.6f, phY - 3.6f, 7.2f, 7.2f);
 
         // marquee
         if (dragMode == DragMode::marquee && dragMoved)
@@ -2008,6 +2050,10 @@ private:
         g.fillRect(0.0f, 0.0f, kSheetW, kSheetH);
 
         paintText(g, "MSEG EDITOR", { 28.0f, 14.0f, 300.0f, 26.0f }, titleFont(), ink);
+        drawFramedButton(g, undoRect, "UNDO", hoverUndo, false,
+                         ! undoStack.empty());
+        drawFramedButton(g, redoRect, "REDO", hoverRedo, false,
+                         ! redoStack.empty());
         paintPresetField(g);
         drawFramedButton(g, saveRect, "SAVE", hoverSave);
         paintCanvas(g);
@@ -2990,6 +3036,19 @@ private:
             return;
         }
 
+        // header UNDO / REDO buttons left of the LFO knobs
+        if (undoRect.contains(pos))
+        {
+            undo();
+            return;
+        }
+
+        if (redoRect.contains(pos))
+        {
+            redo();
+            return;
+        }
+
         // header SAVE button (behind the preset field)
         if (saveRect.contains(pos))
         {
@@ -3782,6 +3841,8 @@ private:
         bool newHoverReset = resetRect.contains(pos);
         bool newHoverClose = closeRect.contains(pos);
         bool newHoverSave = saveRect.contains(pos);
+        bool newHoverUndo = ! undoStack.empty() && undoRect.contains(pos);
+        bool newHoverRedo = ! redoStack.empty() && redoRect.contains(pos);
         int newHoverTool = toolCellAt(pos);
         bool newHoverSnap = snapValueRect.contains(pos);
         bool newHoverPreset = presetValueRect.contains(pos);
@@ -3840,6 +3901,7 @@ private:
             || newHoverSegment != hoverSegment
             || newHoverCurve != hoverCurve || newHoverReset != hoverReset
             || newHoverClose != hoverClose || newHoverSave != hoverSave
+            || newHoverUndo != hoverUndo || newHoverRedo != hoverRedo
             || newHoverTool != hoverTool
             || newHoverSnap != hoverSnap
             || newHoverPresetField != hoverPresetField
@@ -3853,6 +3915,8 @@ private:
             hoverReset = newHoverReset;
             hoverClose = newHoverClose;
             hoverSave = newHoverSave;
+            hoverUndo = newHoverUndo;
+            hoverRedo = newHoverRedo;
             hoverTool = newHoverTool;
             hoverSnap = newHoverSnap;
             hoverPresetField = newHoverPresetField;
@@ -3867,7 +3931,8 @@ private:
         else if (kPlot.contains(pos) && (activeTool == 1 || activeTool >= 2))
             setMouseCursor(juce::MouseCursor::CrosshairCursor);
         else if (newHoverPoint >= 0 || newHoverReset || newHoverClose
-                 || newHoverSave || newHoverTool >= 0 || newHoverSnap
+                 || newHoverSave || newHoverUndo || newHoverRedo
+                 || newHoverTool >= 0 || newHoverSnap
                  || newHoverPreset || newHoverPresetArrow != 0
                  || presetHoverRow >= 0 || newHoverSegment >= 0
                  || newHoverYMode >= 0)
@@ -3880,12 +3945,13 @@ private:
     {
         if (hoverPoint >= 0 || hoverHandle >= 0 || hoverSegment >= 0
             || hoverCurve || hoverReset || hoverClose || hoverSave
+            || hoverUndo || hoverRedo
             || hoverTool >= 0 || hoverSnap || hoverPresetField
             || hoverPresetArrow != 0 || hoverYMode >= 0)
         {
             hoverPoint = hoverHandle = hoverTool = hoverSegment = hoverYMode = -1;
             hoverCurve = hoverReset = hoverClose = hoverSave = hoverSnap =
-                hoverPresetField = false;
+                hoverPresetField = hoverUndo = hoverRedo = false;
             hoverPresetArrow = 0;
             repaint();
         }
@@ -3999,24 +4065,9 @@ private:
             if (code == 'Z' || code == 'z')
             {
                 if (mods.isShiftDown())
-                {
-                    if (! redoStack.empty())
-                    {
-                        undoStack.push_back(curve);
-                        curve = redoStack.back();
-                        redoStack.pop_back();
-                        clampSelection();
-                        applyLive();
-                    }
-                }
-                else if (! undoStack.empty())
-                {
-                    redoStack.push_back(curve);
-                    curve = undoStack.back();
-                    undoStack.pop_back();
-                    clampSelection();
-                    applyLive();
-                }
+                    redo();
+                else
+                    undo();
 
                 return true;
             }

@@ -610,7 +610,8 @@ private:
     int currentIndex = 0;
 };
 
-class ModSlotSwitch : public juce::Button
+class ModSlotSwitch : public juce::Button,
+                      private juce::Timer
 {
 public:
     ModSlotSwitch() : juce::Button("Mod slot enabled")
@@ -619,6 +620,95 @@ public:
         interaction::declare(*this, interaction::Cursor::Hand, interaction::Hover::None);
         setTitle("Mod slot enabled");
         setDescription("On/off switch");
+    }
+
+    ~ModSlotSwitch() override
+    {
+        stopTimer();
+    }
+
+    // Optional row interactions (mod matrix slot switch). Left unset for the
+    // other uses of this switch so they keep the stock Button behaviour.
+    std::function<void(juce::Point<int>)> onRightClick;
+    std::function<bool()> onLongPressStart;
+    std::function<void(juce::Point<int>)> onLongPressDrag;
+    std::function<void()> onLongPressEnd;
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() && onRightClick != nullptr)
+        {
+            onRightClick(e.getScreenPosition());
+            return;
+        }
+
+        if (onLongPressStart == nullptr || ! e.mods.isLeftButtonDown())
+        {
+            juce::Button::mouseDown(e);
+            return;
+        }
+
+        stopTimer();
+        pointerDown = true;
+        longPressPending = true;
+        longPressActive = false;
+        pressScreen = e.getScreenPosition();
+        lastScreen = pressScreen;
+        startTimer(350);
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override
+    {
+        if (onLongPressStart == nullptr || ! pointerDown)
+        {
+            juce::Button::mouseDrag(e);
+            return;
+        }
+
+        lastScreen = e.getScreenPosition();
+
+        if (longPressActive)
+        {
+            if (onLongPressDrag != nullptr)
+                onLongPressDrag(lastScreen);
+
+            return;
+        }
+
+        if (longPressPending
+            && lastScreen.getDistanceFrom(pressScreen) > 8)
+        {
+            stopTimer();
+            longPressPending = false;
+        }
+    }
+
+    void mouseUp(const juce::MouseEvent& e) override
+    {
+        if (onLongPressStart == nullptr)
+        {
+            juce::Button::mouseUp(e);
+            return;
+        }
+
+        stopTimer();
+        const bool wasActive = longPressActive;
+        const bool wasDown = pointerDown;
+        longPressPending = false;
+        longPressActive = false;
+        pointerDown = false;
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+
+        if (wasActive)
+        {
+            if (onLongPressEnd != nullptr)
+                onLongPressEnd();
+
+            return;
+        }
+
+        if (wasDown && isEnabled() && contains(e.getPosition()))
+            internalClickCallback(e.mods);
     }
 
     // Compact bar for the master FX group in the title bar: the vertical bar
@@ -705,7 +795,30 @@ if (editorUsesNewTheme()) {
     }
 
 private:
+    void timerCallback() override
+    {
+        if (! longPressPending || ! pointerDown)
+            return;
+
+        stopTimer();
+        longPressPending = false;
+
+        if (onLongPressStart != nullptr && onLongPressStart())
+        {
+            longPressActive = true;
+            setMouseCursor(juce::MouseCursor::DraggingHandCursor);
+
+            if (onLongPressDrag != nullptr)
+                onLongPressDrag(lastScreen);
+        }
+    }
+
     bool compactBar = false;
+    bool pointerDown = false;
+    bool longPressPending = false;
+    bool longPressActive = false;
+    juce::Point<int> pressScreen{};
+    juce::Point<int> lastScreen{};
 };
 
 class DashedAddButton : public juce::Component,

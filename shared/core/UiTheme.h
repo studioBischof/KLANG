@@ -27,6 +27,8 @@ public:
     }
 
     std::function<void(bool)> onRightMouse;
+    // Hover enter/exit (used e.g. for the mod-matrix Amount live preview).
+    std::function<void(bool)> onHoverChange;
     // Called before a local mouse/wheel edit starts (e.g. to leave Morph
     // mode before the first value change).
     std::function<void()> onUserEditStart;
@@ -224,6 +226,22 @@ public:
     void paint(juce::Graphics& g) override
     {
         juce::Slider::paint(g);
+    }
+
+    void mouseEnter(const juce::MouseEvent& e) override
+    {
+        juce::Slider::mouseEnter(e);
+
+        if (onHoverChange != nullptr)
+            onHoverChange(true);
+    }
+
+    void mouseExit(const juce::MouseEvent& e) override
+    {
+        juce::Slider::mouseExit(e);
+
+        if (onHoverChange != nullptr)
+            onHoverChange(false);
     }
 
     void mouseDown(const juce::MouseEvent& e) override

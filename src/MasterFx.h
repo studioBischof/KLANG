@@ -253,6 +253,7 @@ private:
     double hostBpm = 120.0;
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> ampSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> ampSatSmooth;
     // One-pole DC blocker for the asymmetric Amp saturation (per channel).
     double ampDcBlockCoeff = 0.0;
     double ampDcBlockState[2] = { 0.0, 0.0 };

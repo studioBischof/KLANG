@@ -1017,12 +1017,13 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 <a id="amp/volume"></a>
 ### Amp/Volume
 
-> **What:** Modulates the per-voice amplitude level.
+> **What:** Modulates the per-voice amplitude level (always clean).
 >
-> **Effect:** Changes the gain of the voice's amp path. It is applied as a
-> per-voice gain multiplier before the final output, so it can create
-> note-dependent loudness swells, accents or attenuation without changing the
-> master volume.
+> **Effect:** Changes the gain of the voice's amp path before the master FX
+> chain. It is applied as a per-voice gain multiplier before the final output,
+> with no saturation, so it can create note-dependent loudness swells, accents
+> or attenuation without changing the master volume. For the saturating
+> pre-stage gain into the master FX chain use `Amp/Volume Sat`.
 >
 > **Use:** Velocity-shaped accents, envelope-controlled swells, per-voice
 > ducking, and turning individual voices down in layered patches.
@@ -1573,7 +1574,8 @@ index additions.
 | `Filter Mods/Keytrack` | 95 | Keyboard tracking amount |
 | `Amp/Vel > Amp` | 96 | Velocity to amplitude amount |
 | `Amp/LFO1 > Amp` | 97 | LFO 1 to amplitude amount |
-| `Amp/Amp Volume` | 98 | Amp-stage volume before the master FX chain |
+| `Amp/Volume Sat` | 98 | Gain into the master FX chain (saturation follows Amp Sat) |
+| `Amp/Sat` | 130 | Soft saturation on the Amp Volume knob (Bool gate, default on) |
 
 **LFO / Seq**
 

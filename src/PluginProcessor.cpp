@@ -328,7 +328,7 @@ constexpr int kModSourceCount = 27;
 // destination id via modDestChoiceIds(); ids never move, the visible order is
 // fixed and grouped by section.
 // 84 = "Multi" (appended last so existing choice indices stay valid).
-constexpr int kModDestCount = 130;
+constexpr int kModDestCount = 131;
 constexpr int kMultiDestChoiceValue = 84;
 // New destinations (ids 85..118) mirror the Multi Edit targets: continuous
 // parameters are applied through directParamDeltaNorm(), switches through the
@@ -454,7 +454,8 @@ const std::vector<ModEntry>& sortedModDests()
             { "Amp/Pan", 11 },
             { "Amp/Vel > Amp", 96 },
             { "Amp/LFO1 > Amp", 97 },
-            { "Amp/Amp Volume", 98 },
+            // Master-FX pre-stage gain (saturating while Amp Sat is on).
+            { "Amp/Volume Sat", 98 },
             { "Env/Amp Strength", 3 },
             { "Env/Filter Strength", 4 },
             { "Env/Aux Strength", 21 },
@@ -541,7 +542,8 @@ const std::vector<ModEntry>& sortedModDests()
             { "Tape/Enable", 126 },
             { "Master/Output", 118 },
             { "Master/Enable", 129 },
-            { "Multi", 84 }
+            { "Multi", 84 },
+            { "Amp/Sat", 130 }
         };
     }();
 
@@ -661,7 +663,7 @@ constexpr int kLegacyModDestIds[kModDestCount] = {
     74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91,
     92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107,
     108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121,
-    122, 123, 124, 125, 126, 127, 128, 129
+    122, 123, 124, 125, 126, 127, 128, 129, 130
 };
 
 bool parseModChoiceParamId(const juce::String& id, bool& isSource)
@@ -939,7 +941,8 @@ const std::vector<MatrixDestSpec>& matrixDestSpecs()
         { 126, "tapeEnabled", 1 },
         { 127, "wowSync", 1 },
         { 128, "flutterSync", 1 },
-        { 129, "masterFxEnabled", 1 }
+        { 129, "masterFxEnabled", 1 },
+        { 130, "ampSat", 1 }
     };
 
     return specs;
@@ -955,6 +958,36 @@ const MatrixDestSpec* matrixDestSpecForId(int destId)
             return &spec;
 
     return nullptr;
+}
+
+juce::String modParamIdForDestId(int destId)
+{
+    if (destId <= 0)
+        return {};
+
+    for (const auto& entry : paramDestTable())
+        if (entry.destId == destId)
+            return entry.paramId;
+
+    for (const auto& spec : matrixDestSpecs())
+    {
+        if (spec.destId != destId)
+            continue;
+
+        if (spec.paramId != nullptr)
+            return spec.paramId;
+
+        switch (spec.kind)
+        {
+        case 2: return "kill";
+        case 3: return "autoGainComp";
+        case 4: return "autoGainTape";
+        case 5: return "glideMode";
+        default: break;
+        }
+    }
+
+    return {};
 }
 
 const MatrixDestSpec* matrixDestSpecForParam(const juce::String& paramId)
@@ -1188,6 +1221,7 @@ juce::String modSlotDisplayName(const juce::String& fullOrLeaf)
         { "Filter Trig", "Flt Trig" },
         { "Resonance", "Reson" },
         { "Flut Depth", "Flut Dep" },
+        { "Volume Sat", "Vol Sat" },
         // Mod-matrix source slots: keep the LFO rate copies compact.
         { "LFO 1", "LFO1" },
         { "LFO 2", "LFO2" },
@@ -2965,6 +2999,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"ampVolume", 1}, "Amp Volume",
         juce::NormalisableRange<float>(0.0f, 2.0f, 0.001f), 1.0f));
+
+    // Switches the soft saturation stage on the Amp Volume knob on/off.
+    // Default on so existing presets/states keep the previous behaviour.
+    layout.add(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID{"ampSat", 1}, "Amp Sat", true));
 
     // Per-voice VCA level (0..2, 1.0 neutral) and pan offset (-1..1).
     // Available in VST3 as global parameters and in CLAP additionally as
@@ -6442,7 +6481,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     lfoSettings.scopeLfoIsGlobal = scopeLfoIsGlobal;
     lfoSettings.scopeVoiceIndex = scopeVoiceIndex;
 
-
     for (int offset = 0; offset < numSamples; offset += filterChunk)
     {
         const int n = juce::jmin(filterChunk, numSamples - offset);
@@ -6621,7 +6659,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 globalLfoOutSec > 0.0001f
                     ? 1.0f / (globalLfoOutSec * (float)currentSampleRate)
                     : 1.0f;
-
             if (!lfoFree && globalLfoDelayRemaining > 0.0f)
             {
                 globalLfoDelayRemaining -=
@@ -6793,7 +6830,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 globalLfo2OutSec > 0.0001f
                     ? 1.0f / (globalLfo2OutSec * (float)currentSampleRate)
                     : 1.0f;
-
             if (!lfo2Free && globalLfo2DelayRemaining > 0.0f)
             {
                 globalLfo2DelayRemaining -=
@@ -6963,7 +6999,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 globalLfo3OutSec > 0.0001f
                     ? 1.0f / (globalLfo3OutSec * (float)currentSampleRate)
                     : 1.0f;
-
             if (!lfo3Free && globalLfo3DelayRemaining > 0.0f)
             {
                 globalLfo3DelayRemaining -=
@@ -7601,15 +7636,14 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 sourceValues[(size_t)mi] =
                     uniqueSourceValues[(size_t)modSlots[(size_t)mi].sourceIndex];
 
-            // Publish the live source value per Multi matrix slot for the
-            // editor's live modulation view.
+            // Publish the live source value per matrix slot for the editor's
+            // live modulation view (SHOW on Multi rows and the Amount-slider
+            // hover/drag preview on normal rows).
             for (int m = 0; m < 10; ++m)
             {
                 float live = 0.0f;
 
-                if (modDest[(size_t) m] == kMultiDestChoiceValue
-                    && modEnabled[(size_t) m]
-                    && modSource[(size_t) m] != 0)
+                if (modEnabled[(size_t) m] && modSource[(size_t) m] != 0)
                 {
                     for (int ui = 0; ui < modUniqueSourceCount; ++ui)
                         if (modUniqueSources[(size_t) ui]
@@ -11762,6 +11796,26 @@ void MacroSixAudioProcessor::clearMultiSlot(int slot)
     {
         const juce::SpinLock::ScopedLockType lock(multiLock);
         multiSlots[(size_t) slot] = {};
+    }
+
+    writeMultiToState();
+    multiRevision.fetch_add(1, std::memory_order_relaxed);
+}
+
+void MacroSixAudioProcessor::setMultiSlot(int slot, const MultiSlot& data)
+{
+    if (slot < 0 || slot >= kMultiSlotCount)
+        return;
+
+    MultiSlot copy;
+    copy.count = juce::jlimit(0, kMultiMaxTargets, data.count);
+
+    for (int i = 0; i < copy.count; ++i)
+        copy.targets[(size_t) i] = data.targets[(size_t) i];
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        multiSlots[(size_t) slot] = copy;
     }
 
     writeMultiToState();

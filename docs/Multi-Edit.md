@@ -15,7 +15,9 @@ as host parameters) and is available through the MCP server.
   pager with arrows appears next to the title; the bar jumps to page 2 when
   the 9th target is added and back to page 1 when the count drops to 8.
 - Chips delete on hover `X` or right-click. **DONE** leaves edit mode; its
-  button is aligned with the hint/chip row (top offset 3.5 design px).
+  17 px high button sits vertically centred in the visible gutter between the
+  panel bottom and the 2.5 px amber frame (2.25 design px above and below, top
+  offset 3.25 in the 25 px bar).
 - **SHOW** on a Multi row displays the live modulation on the controls
   outside edit mode; only one SHOW row can be active. The edited row's SHOW
   button is disabled and entering edit clears that row's SHOW state. SHOW and
@@ -72,7 +74,9 @@ All Multi Edit targets are also available as normal mod matrix destinations
 (ids 85..129). The destination popup groups and sorts them by section:
 
 `Osc`, `Voices`, `Filter`, `Filter Mods`, `Amp`, `Env`, `LFO`, `Seq`, `Matrix`,
-`ER`, `Comp`, `Tape`, `Master`, `Multi`.
+`ER`, `Comp`, `Tape`, `Master`, `Multi`, plus the `Amp/Sat` switch (id 130)
+that gates the Amp Volume saturation; `Amp/Sat` is also a Multi Edit trigger
+target.
 
 - New continuous targets use the same direct-parameter path. Switch targets
   (Bool) gate at 50 % of the slot value; Choice targets distribute evenly over
