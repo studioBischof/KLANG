@@ -481,39 +481,225 @@ public:
         // some hosts starves the message thread). Decimate to at most ~2
         // points per pixel; the visible waveform and trigger shape stay
         // intact while paint cost becomes independent of the period.
-        const int maxPoints =
-            juce::jmax(64, (int)std::ceil(plot.getWidth()) * 2);
-        const int step =
-            juce::jmax(1, (available + maxPoints - 1) / maxPoints);
-
         auto& path = scopePath;
         path.clear();
+        const int maxPoints =
+            juce::jmax(64, (int)std::ceil(plot.getWidth()) * 2);
         path.preallocateSpace((maxPoints + 2) * 3);
 
-        int lastDrawn = -1;
-        const auto addPoint = [&](int sampleOffset)
+        if (lfoMode)
         {
-            const int index = trigger + sampleOffset;
-            const float x =
-                plot.getRight() - (float)(available - 1 - sampleOffset) * xStep;
-            const float y = plot.getCentreY()
-                            - juce::jlimit(-peak * 1.2f, peak * 1.2f,
-                                           samples[(size_t)index])
-                                  * displayGain;
+            // Sample at fixed screen columns instead of decimating the moving
+            // ring buffer on a sliding sample grid. Sharp MSEG transitions
+            // (e.g. the Vibrato valley) then scroll left as the exact same
+            // shape instead of snapping between different decimation phases.
+            const int columns = juce::jmax(2, maxPoints);
 
-            if (lastDrawn < 0)
-                path.startNewSubPath(x, y);
+            // Advance the scroll position fractionally with elapsed time
+            // instead of snapping to the newest published sample. The
+            // audio thread publishes in block-sized steps, which made the
+            // trace jump sideways; on steep slopes that reads as flicker.
+            // The phase re-syncs whenever the target jumps backwards
+            // (source switch / history reset) or falls far behind.
+            const double targetNewest = (double) juce::jmax(0, available - 1);
+            const auto nowMs = juce::Time::getMillisecondCounter();
+
+            if (smoothedScrollNewest < 0.0
+                || smoothedScrollNewest > targetNewest
+                || targetNewest - smoothedScrollNewest > (double) sampleSpan)
+            {
+                smoothedScrollNewest = targetNewest;
+            }
             else
-                path.lineTo(x, y);
+            {
+                const double dtSec =
+                    (double) juce::jmax<juce::int64>(0, nowMs - lastScrollPaintMs)
+                        / 1000.0;
+                smoothedScrollNewest += dtSec * sampleRate;
 
-            lastDrawn = sampleOffset;
-        };
+                if (smoothedScrollNewest > targetNewest)
+                    smoothedScrollNewest = targetNewest;
+            }
 
-        for (int i = 0; i < available; i += step)
-            addPoint(i);
+            lastScrollPaintMs = nowMs;
+            const float newestOffset = (float) smoothedScrollNewest;
 
-        if (available > 0 && lastDrawn != available - 1)
-            addPoint(available - 1);
+            // Bridge true discontinuities (e.g. the phase reset on a mono
+            // LFO retrigger) in the display copy only. A one-sample jump
+            // otherwise draws as a near-vertical stroke that crawls between
+            // columns as the ring scrolls and reads as flicker/breaks.
+            // Genuine MSEG slopes move by at most ~0.08 per ring sample at
+            // the subsampled scope rate, while a retrigger jump is ~0.65 in
+            // a single sample, so a 0.12 threshold separates the two. The
+            // ramp spans about ten screen columns (~60 ms here): clearly
+            // steep, but a calm continuous diagonal instead of a flickering
+            // vertical. The ring buffer and the audio path are untouched.
+            if (available >= 4)
+            {
+                const float samplesPerColumn =
+                    (float) juce::jmax(1, sampleSpan)
+                        / (float) juce::jmax(1, columns - 1);
+                int bridge = (int) std::lround(10.0f * samplesPerColumn);
+                bridge = juce::jlimit(
+                    2, juce::jmax(2, available / 8), bridge);
+
+                constexpr float jumpThreshold = 0.12f;
+                const int lastIndex = trigger + available - 1;
+
+                for (int i = trigger; i < lastIndex; ++i)
+                {
+                    const float before = samples[(size_t) i];
+                    const float after = samples[(size_t) (i + 1)];
+
+                    if (std::abs(after - before) <= jumpThreshold)
+                        continue;
+
+                    const int rampStart = juce::jmax(
+                        trigger, i - bridge / 2);
+                    const int rampEnd = juce::jmin(
+                        lastIndex, rampStart + bridge);
+                    const float startValue =
+                        samples[(size_t) rampStart];
+                    const float endValue = samples[(size_t) rampEnd];
+                    const float span =
+                        (float) juce::jmax(1, rampEnd - rampStart);
+
+                    for (int k = rampStart; k <= rampEnd; ++k)
+                    {
+                        const float t =
+                            (float) (k - rampStart) / span;
+                        samples[(size_t) k] =
+                            startValue + (endValue - startValue) * t;
+                    }
+
+                    i = rampEnd;
+                }
+            }
+
+            // Mild centred box blur over about one screen column, display
+            // copy only. It takes the remaining sub-pixel crawl out of
+            // sharp corners (MSEG peaks/valleys) without meaningfully
+            // altering the trace: genuine slopes span >= ~320 ring
+            // samples per LFO cycle, so a sine loses < 0.1 % amplitude
+            // and a cusp peak rounds by ~1-2 % of full scale over half a
+            // column. The audio (PRE/POST) branch is unaffected.
+            if (available >= 3)
+            {
+                const float samplesPerColumn =
+                    (float) juce::jmax(1, sampleSpan)
+                        / (float) juce::jmax(1, columns - 1);
+                const int radius = juce::jmax(
+                    1, (int) std::lround(0.5f * samplesPerColumn));
+
+                for (int i = 0; i < available; ++i)
+                    scopeSmooth[(size_t) i] =
+                        samples[(size_t) (trigger + i)];
+
+                double sum = 0.0;
+
+                for (int k = 0;
+                     k <= juce::jmin(available - 1, radius); ++k)
+                    sum += (double) scopeSmooth[(size_t) k];
+
+                for (int i = 0; i < available; ++i)
+                {
+                    const int lo = juce::jmax(0, i - radius);
+                    const int hi = juce::jmin(available - 1, i + radius);
+                    samples[(size_t) (trigger + i)] =
+                        (float) (sum / (double) (hi - lo + 1));
+
+                    if (i - radius >= 0)
+                        sum -= (double) scopeSmooth[(size_t) (i - radius)];
+
+                    if (i + radius + 1 < available)
+                        sum += (double) scopeSmooth[(size_t) (i + radius + 1)];
+                }
+            }
+
+            bool started = false;
+            float previousY = 0.0f;
+            // Display slew limit: no column-to-column step may exceed
+            // ~10 % of the plot height. Near-vertical segments disappear
+            // into sub-pixel rasterisation and crawl with the fractional
+            // scroll position, which reads as flicker at steep MSEG
+            // corners and retrigger resets; the clamp turns them into
+            // short stable ramps. Genuine slopes (<= ~0.06 value per
+            // column here, ~3 % of the plot height) are far below the
+            // limit and pass through unchanged.
+            const float maxColumnStep = plot.getHeight() * 0.10f;
+
+            for (int column = 0; column < columns; ++column)
+            {
+                const float x = plot.getX()
+                                + plot.getWidth() * (float) column
+                                      / (float) (columns - 1);
+                const float offset =
+                    newestOffset - (plot.getRight() - x) / xStep;
+
+                if (offset < 0.0f)
+                    continue;
+
+                const float clamped = juce::jlimit(0.0f, newestOffset, offset);
+                const int i0 = (int) std::floor(clamped);
+                const int i1 = juce::jmin(available - 1, i0 + 1);
+                const float frac = clamped - (float) i0;
+                const float v0 = samples[(size_t)(trigger + i0)];
+                const float v1 = samples[(size_t)(trigger + i1)];
+                const float value = v0 + (v1 - v0) * frac;
+                float y = plot.getCentreY()
+                                - juce::jlimit(-peak * 1.2f, peak * 1.2f,
+                                               value)
+                                      * displayGain;
+
+                if (started)
+                    y = juce::jlimit(previousY - maxColumnStep,
+                                     previousY + maxColumnStep, y);
+
+                previousY = y;
+
+                if (! started)
+                {
+                    path.startNewSubPath(x, y);
+                    started = true;
+                }
+                else
+                {
+                    path.lineTo(x, y);
+                }
+            }
+        }
+        else
+        {
+            // Audio traces can span thousands of samples while the plot is
+            // only a few hundred pixels wide. Decimate to at most ~2 points
+            // per pixel while keeping the trigger shape intact.
+            const int step =
+                juce::jmax(1, (available + maxPoints - 1) / maxPoints);
+            int lastDrawn = -1;
+            const auto addPoint = [&](int sampleOffset)
+            {
+                const int index = trigger + sampleOffset;
+                const float x =
+                    plot.getRight() - (float)(available - 1 - sampleOffset) * xStep;
+                const float y = plot.getCentreY()
+                                - juce::jlimit(-peak * 1.2f, peak * 1.2f,
+                                               samples[(size_t)index])
+                                      * displayGain;
+
+                if (lastDrawn < 0)
+                    path.startNewSubPath(x, y);
+                else
+                    path.lineTo(x, y);
+
+                lastDrawn = sampleOffset;
+            };
+
+            for (int i = 0; i < available; i += step)
+                addPoint(i);
+
+            if (available > 0 && lastDrawn != available - 1)
+                addPoint(available - 1);
+        }
 
         g.setColour(accent);
         g.strokePath(path, juce::PathStrokeType(1.2f));
@@ -956,7 +1142,13 @@ private:
     float introGlyphPlotHeight = -1.0f;
     int lastPathSwitchMode = -1;
     std::array<float, 32768> scopeData{};
+    std::array<float, 32768> scopeSmooth{};
     juce::Path scopePath;
+    // Fractional LFO scroll position (ring-sample domain), advanced by
+    // elapsed time at the scope sample rate so block-wise publishing does
+    // not step the trace. -1 = resync to the newest published sample.
+    double smoothedScrollNewest = -1.0;
+    juce::int64 lastScrollPaintMs = 0;
 };
 
 } // namespace polyui
