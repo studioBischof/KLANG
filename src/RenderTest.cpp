@@ -349,7 +349,7 @@ int auditInteraction(const juce::var& dump)
             "FilterSubtypeChoice", "SectionTitleSwitch", "SectionPageSwitch",
             "ModSlotSwitch", "DashedAddButton", "EnvelopeShapeButton",
             "MacroSixLinkLabel", "EnvelopeGraph", "FilterResponseGraph",
-            "FxChainArrow"
+            "FxChainArrow", "InputCurveGraph"
         };
         bool customA11y = false;
 
@@ -981,6 +981,83 @@ int runKlangRender(int argc, char** argv)
         return 0;
     }
 
+    // Development helper: render the INPUT CURVES page of the Mod Matrix
+    // section with one source/shape/amount and a live signal marker.
+    // Usage: KLANGRender --snapshot-input-curves out.png [source] [shape] [amount] [raw]
+    if (argc > 1 && juce::String(argv[1]) == "--snapshot-input-curves")
+    {
+        const juce::String outName =
+            argc > 2 ? argv[2] : "input_curves.png";
+        const int source = juce::jlimit(
+            0, inputcurve::sourceCount - 1,
+            argc > 3 ? parseIntArg(argv[3]) : 0);
+        const int shape = juce::jlimit(
+            0, inputcurve::kShapeCount - 1,
+            argc > 4 ? parseIntArg(argv[4]) : 1);
+        const float amount =
+            argc > 5 ? (float) parseDoubleArg(argv[5]) : 0.6f;
+        const float raw =
+            argc > 6 ? (float) parseDoubleArg(argv[6])
+                     : (source == inputcurve::kPitchBend ? 0.0f : 0.62f);
+        const float stretch =
+            argc > 8 ? (float) parseDoubleArg(argv[8]) : 0.0f;
+
+        auto processor = std::make_unique<MacroSixAudioProcessor>();
+        processor->apvts.state.setProperty("theme", (int) polytheme::themeFilm,
+                                           nullptr);
+
+        if (auto* shapeParam =
+                processor->apvts.getParameter(inputcurve::kShapeParamIds[source]))
+            shapeParam->setValueNotifyingHost(
+                shapeParam->convertTo0to1((float) shape));
+        if (auto* amountParam =
+                processor->apvts.getParameter(inputcurve::kAmountParamIds[source]))
+            amountParam->setValueNotifyingHost(
+                amountParam->convertTo0to1(amount));
+        if (auto* stretchParam =
+                processor->apvts.getParameter(inputcurve::kStretchParamIds[source]))
+            stretchParam->setValueNotifyingHost(
+                stretchParam->convertTo0to1(stretch));
+
+        auto editor = std::make_unique<MacroSixEditor>(*processor);
+        editor->setThemeForSnapshot((int) polytheme::themeFilm);
+        editor->setSize(1388, 748);
+        editor->setVisible(true);
+        processor->setInputCurveSignalForTests(source, raw);
+        editor->showInputCurvesForSnapshot(source);
+
+        if (argc > 7 && parseIntArg(argv[7]) != 0)
+        {
+            // Force the source dropdown hover state (flanking arrows).
+            std::function<void(juce::Component&)> forceSourceHover =
+                [&forceSourceHover](juce::Component& component)
+            {
+                if (auto* box = dynamic_cast<ModelComboBox*>(&component))
+                    if (box->getTitle() == "Input curve source")
+                        box->getProperties().set("filmForceHover", true);
+
+                for (auto* child : component.getChildren())
+                    if (child != nullptr)
+                        forceSourceHover(*child);
+            };
+            forceSourceHover(*editor);
+        }
+
+        const auto image =
+            editor->createComponentSnapshot(editor->getLocalBounds());
+        const auto outFile =
+            juce::File::getCurrentWorkingDirectory().getChildFile(outName);
+        outFile.deleteFile();
+        juce::FileOutputStream stream(outFile);
+
+        if (stream.openedOk())
+            juce::PNGImageFormat().writeImageToStream(image, stream);
+
+        std::cout << "input curves snapshot -> "
+                  << outFile.getFullPathName() << "\n";
+        return 0;
+    }
+
     // Development helper: render one GUI theme to a PNG. Usage:
     //   KLANGRender --theme-snapshot out.png [themeIndex]
     //   KLANGRender --snapshot-film-model out.png   (film model list open)
@@ -1131,6 +1208,429 @@ int runKlangRender(int argc, char** argv)
         if (stream.openedOk())
             juce::PNGImageFormat().writeImageToStream(image, stream);
         std::cout << "raw snapshot -> " << outFile.getFullPathName() << "\n";
+        return 0;
+    }
+
+    if (argc > 1 && juce::String(argv[1]) == "--multi-show-debug")
+    {
+        auto countAmber = [](const juce::Image& img)
+        {
+            int n = 0;
+
+            for (int y = 0; y < img.getHeight(); ++y)
+                for (int x = 0; x < img.getWidth(); ++x)
+                {
+                    const auto c = img.getPixelAt(x, y);
+                    if (c.getRed() > 200 && c.getGreen() > 110
+                        && c.getGreen() < 215 && c.getBlue() < 90)
+                        ++n;
+                }
+
+            return n;
+        };
+
+        for (int testTarget : { 16 })
+        {
+            const bool editFlow = false;
+            auto processor = std::make_unique<MacroSixAudioProcessor>();
+            auto* sp = dynamic_cast<juce::AudioParameterChoice*>(
+                processor->apvts.getParameter("mod1Source"));
+            auto* dp = dynamic_cast<juce::AudioParameterChoice*>(
+                processor->apvts.getParameter("mod1Dest"));
+            int constIdx = -1;
+            int multiIdx = -1;
+            const auto srcs = sp->getAllValueStrings();
+            const auto dsts = dp->getAllValueStrings();
+
+            for (int i = 0; i < srcs.size(); ++i)
+                if (srcs[i].containsIgnoreCase("MODW"))
+                    constIdx = i;
+
+            for (int i = 0; i < dsts.size(); ++i)
+                if (dsts[i].equalsIgnoreCase("Multi"))
+                    multiIdx = i;
+
+            auto setP = [&](const char* id, float v)
+            {
+                if (auto* p = processor->apvts.getParameter(id))
+                    p->setValueNotifyingHost(p->convertTo0to1(v));
+            };
+            setP("mod1Enabled", 1.0f);
+            setP("mod1Source", (float) constIdx);
+            setP("mod1Dest", (float) multiIdx);
+
+            static const char* const directIds[]
+                = { "irMix", "ampVolume", "gain", "compThrMid", "tapeInGain",
+                    "irPreDelay" };
+
+            static const char* const triggerIds[]
+                = { "autoGainComp", "tapeSpeed", "kill", "lfoSync" };
+
+            if (testTarget <= -10)
+                processor->addOrUpdateMultiTrigger(
+                    0, triggerIds[-testTarget - 10], 50.0f);
+            else if (testTarget < 0)
+                processor->addOrUpdateMultiParam(
+                    0, directIds[-testTarget - 1], 60.0f);
+            else
+                processor->addOrUpdateMultiTarget(0, testTarget, 60.0f);
+
+            auto editor = std::make_unique<MacroSixEditor>(*processor);
+            editor->setSize(1900, 1024);
+            editor->resized();
+            editor->addToDesktop(
+                juce::ComponentPeer::windowIsTemporary
+                | juce::ComponentPeer::windowIgnoresKeyPresses
+                | juce::ComponentPeer::windowIgnoresMouseClicks);
+            editor->setTopLeftPosition(-5000, -5000);
+            editor->setVisible(true);
+            editor->setFilmPostProcessForSnapshot(false);
+
+            juce::Button* showBtn = nullptr;
+            std::function<void(juce::Component&)> findShow =
+                [&](juce::Component& c)
+            {
+                if (auto* b = dynamic_cast<juce::Button*>(&c))
+                    if (b->getButtonText().equalsIgnoreCase("SHOW")
+                        && b->isVisible() && b->isEnabled())
+                        showBtn = b;
+
+                for (auto* child : c.getChildren())
+                    if (child != nullptr)
+                        findShow(*child);
+            };
+            findShow(*editor);
+
+            if (showBtn != nullptr && showBtn->onClick)
+                showBtn->onClick();
+
+            processor->setPlayConfigDetails(0, 2, 48000.0, 256);
+            processor->prepareToPlay(48000.0, 256);
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100),
+                          0);
+
+            for (int b = 0; b < 20; ++b)
+            {
+                buffer.clear();
+                processor->processBlock(buffer, midi);
+                midi.clear();
+            }
+
+            juce::Thread::sleep(40);
+            juce::Timer::callPendingTimersSynchronously();
+            const int a = countAmber(
+                editor->createComponentSnapshot(editor->getLocalBounds()));
+            editor->openMasterFxOverlayForTest();
+            juce::Thread::sleep(40);
+            juce::Timer::callPendingTimersSynchronously();
+            const auto overlaySnap =
+                editor->createComponentSnapshot(editor->getLocalBounds());
+            const int b = countAmber(overlaySnap);
+
+            if (testTarget == 36)
+            {
+                const auto f = juce::File::getSpecialLocation(
+                                   juce::File::tempDirectory)
+                                   .getChildFile("multi_show_overlay_debug.png");
+                f.deleteFile();
+                juce::FileOutputStream s(f);
+                juce::PNGImageFormat().writeImageToStream(overlaySnap, s);
+            }
+
+            juce::Button* closeBtn = nullptr;
+            std::function<void(juce::Component&)> findClose =
+                [&](juce::Component& c)
+            {
+                if (auto* btn = dynamic_cast<juce::Button*>(&c))
+                    if (btn->getButtonText().equalsIgnoreCase("Close")
+                        && btn->isShowing())
+                        closeBtn = btn;
+
+                for (auto* child : c.getChildren())
+                    if (child != nullptr)
+                        findClose(*child);
+            };
+            findClose(*editor);
+
+            if (closeBtn != nullptr && closeBtn->onClick)
+                closeBtn->onClick();
+            else
+                editor->closeOverlaysForTest();
+
+            juce::Thread::sleep(40);
+            juce::Timer::callPendingTimersSynchronously();
+            const int c = countAmber(
+                editor->createComponentSnapshot(editor->getLocalBounds()));
+
+            // Re-open overlay a second time and check again.
+            editor->openMasterFxOverlayForTest();
+            juce::Thread::sleep(40);
+            juce::Timer::callPendingTimersSynchronously();
+            const int d = countAmber(
+                editor->createComponentSnapshot(editor->getLocalBounds()));
+            editor->closeOverlaysForTest();
+            juce::Thread::sleep(40);
+            juce::Timer::callPendingTimersSynchronously();
+            const int e = countAmber(
+                editor->createComponentSnapshot(editor->getLocalBounds()));
+            std::cout << "target=" << testTarget
+                      << " showBtn=" << (showBtn != nullptr ? "yes" : "no")
+                      << " toggle=" << (showBtn != nullptr
+                                             && showBtn->getToggleState()
+                                           ? "on" : "off")
+                      << " live=" << processor->getMultiLiveSource(0)
+                      << " close=" << (closeBtn != nullptr ? "yes" : "no")
+                      << " before=" << a << " overlay=" << b
+                      << " after=" << c << " again=" << d << "/" << e
+                      << "\n";
+            if (testTarget == 16)
+            {
+                const auto snap = editor->createComponentSnapshot(
+                    editor->getLocalBounds());
+                const auto f = juce::File::getSpecialLocation(
+                                   juce::File::tempDirectory)
+                                   .getChildFile("multi_show_debug.png");
+                f.deleteFile();
+                juce::FileOutputStream s(f);
+                juce::PNGImageFormat().writeImageToStream(snap, s);
+
+                juce::Button* editBtn = nullptr;
+                std::function<void(juce::Component&)> findEdit =
+                    [&](juce::Component& c)
+                {
+                    if (auto* b = dynamic_cast<juce::Button*>(&c))
+                        if (b->getButtonText().equalsIgnoreCase("EDIT")
+                            && b->isVisible() && b->isEnabled())
+                            editBtn = b;
+
+                    for (auto* child : c.getChildren())
+                        if (child != nullptr)
+                            findEdit(*child);
+                };
+                findEdit(*editor);
+
+                if (editBtn != nullptr && editBtn->onClick)
+                    editBtn->onClick();
+
+                juce::Thread::sleep(40);
+                juce::Timer::callPendingTimersSynchronously();
+                const auto editSnap2 =
+                    editor->createComponentSnapshot(
+                        editor->getLocalBounds());
+                const auto f2 = juce::File::getSpecialLocation(
+                                    juce::File::tempDirectory)
+                                    .getChildFile("multi_edit16_debug.png");
+                f2.deleteFile();
+                juce::FileOutputStream s2(f2);
+                juce::PNGImageFormat().writeImageToStream(editSnap2, s2);
+            }
+        }
+
+        // Edit inside the Master FX overlay, exit edit, then SHOW.
+        {
+            const int testTarget = 36;
+            auto processor = std::make_unique<MacroSixAudioProcessor>();
+            auto* sp = dynamic_cast<juce::AudioParameterChoice*>(
+                processor->apvts.getParameter("mod1Source"));
+            auto* dp = dynamic_cast<juce::AudioParameterChoice*>(
+                processor->apvts.getParameter("mod1Dest"));
+            int constIdx = -1;
+            int multiIdx = -1;
+            const auto srcs = sp->getAllValueStrings();
+            const auto dsts = dp->getAllValueStrings();
+
+            for (int i = 0; i < srcs.size(); ++i)
+                if (srcs[i].endsWithIgnoreCase("LFO 1"))
+                    constIdx = i;
+
+            for (int i = 0; i < dsts.size(); ++i)
+                if (dsts[i].equalsIgnoreCase("Multi"))
+                    multiIdx = i;
+
+            auto setP = [&](const char* id, float v)
+            {
+                if (auto* p = processor->apvts.getParameter(id))
+                    p->setValueNotifyingHost(p->convertTo0to1(v));
+            };
+            setP("mod1Enabled", 1.0f);
+            setP("mod1Source", (float) constIdx);
+            setP("mod1Dest", (float) multiIdx);
+            processor->addOrUpdateMultiTarget(0, testTarget, 60.0f);
+
+            auto editor = std::make_unique<MacroSixEditor>(*processor);
+            editor->setSize(1388, 748);
+            editor->resized();
+            editor->addToDesktop(
+                juce::ComponentPeer::windowIsTemporary
+                | juce::ComponentPeer::windowIgnoresKeyPresses
+                | juce::ComponentPeer::windowIgnoresMouseClicks);
+            editor->setTopLeftPosition(-5000, -5000);
+            editor->setVisible(true);
+            editor->setFilmPostProcessForSnapshot(false);
+
+            processor->setPlayConfigDetails(0, 2, 48000.0, 256);
+            processor->prepareToPlay(48000.0, 256);
+            juce::AudioBuffer<float> buffer(2, 256);
+            juce::MidiBuffer midi;
+            midi.addEvent(juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100),
+                          0);
+
+            for (int b = 0; b < 20; ++b)
+            {
+                buffer.clear();
+                processor->processBlock(buffer, midi);
+                midi.clear();
+            }
+
+            auto findButton = [&](const juce::String& text,
+                                  bool needShowing) -> juce::Button*
+            {
+                juce::Button* found = nullptr;
+                std::function<void(juce::Component&)> walk =
+                    [&](juce::Component& c)
+                {
+                    if (auto* b = dynamic_cast<juce::Button*>(&c))
+                        if (b->getButtonText().equalsIgnoreCase(text)
+                            && b->isVisible() && b->isEnabled()
+                            && (! needShowing || b->isShowing()))
+                            found = b;
+
+                    for (auto* child : c.getChildren())
+                        if (child != nullptr)
+                            walk(*child);
+                };
+                walk(*editor);
+                return found;
+            };
+
+            auto* editBtn = findButton("EDIT", false);
+
+            if (editBtn != nullptr && editBtn->onClick)
+                editBtn->onClick();
+
+            editor->openMasterFxOverlayForTest();
+            juce::Thread::sleep(40);
+            juce::Timer::callPendingTimersSynchronously();
+            const auto editSnap =
+                editor->createComponentSnapshot(editor->getLocalBounds());
+            const int inEdit = countAmber(editSnap);
+            {
+                const auto f = juce::File::getSpecialLocation(
+                                   juce::File::tempDirectory)
+                                   .getChildFile("multi_edit_debug.png");
+                f.deleteFile();
+                juce::FileOutputStream s(f);
+                juce::PNGImageFormat().writeImageToStream(editSnap, s);
+            }
+            std::cout << "inEdit children:";
+
+            for (int ci = editor->getNumChildComponents() - 1; ci >= 0; --ci)
+            {
+                auto* ch = editor->getChildComponent(ci);
+                std::cout << " [" << ci << ":"
+                          << (ch->isVisible() ? "vis" : "hid") << " "
+                          << ch->getBounds().toString() << " "
+                          << typeid(*ch).name() << "]";
+            }
+
+            std::cout << "\n";
+
+            for (int sample = 0; sample < 6; ++sample)
+            {
+                for (int b = 0; b < 12; ++b)
+                {
+                    buffer.clear();
+                    processor->processBlock(buffer, midi);
+                    midi.clear();
+                }
+
+                juce::Thread::sleep(25);
+                juce::Timer::callPendingTimersSynchronously();
+                const auto img =
+                    editor->createComponentSnapshot(editor->getLocalBounds());
+                double sx = 0.0, sy = 0.0;
+                int cnt = 0;
+
+                for (int y = 0; y < img.getHeight(); ++y)
+                {
+                    for (int x = 0; x < img.getWidth(); ++x)
+                    {
+                        const auto c = img.getPixelAt(x, y);
+
+                        if (c.getRed() > 200 && c.getGreen() > 110
+                            && c.getGreen() < 215 && c.getBlue() < 90
+                            && x > 20 && x < 1368 && y > 20 && y < 720)
+                        {
+                            sx += x;
+                            sy += y;
+                            ++cnt;
+                        }
+                    }
+                }
+
+                std::cout << " live=" << processor->getMultiLiveSource(0)
+                          << " cnt=" << cnt;
+                if (cnt > 0)
+                    std::cout << " cx=" << (sx / cnt) << " cy=" << (sy / cnt);
+                std::cout << "\n";
+            }
+
+            // Click DONE on the edit bar (visible child at the bottom gutter).
+            juce::Component* bar = nullptr;
+
+            for (auto* child : editor->getChildren())
+                if (child != nullptr && child->isVisible()
+                    && child->getHeight() == 25
+                    && child->getWidth() == 1388)
+                    bar = child;
+
+            if (bar != nullptr)
+            {
+                const auto centre = juce::Point<float>(1331.0f, 12.0f);
+                const juce::MouseEvent e(
+                    juce::Desktop::getInstance().getMainMouseSource(), centre,
+                    juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f,
+                    0.0f, 0.0f, bar, bar, juce::Time::getCurrentTime(), centre,
+                    juce::Time::getCurrentTime(), 1, false);
+                bar->mouseDown(e);
+            }
+
+            juce::Thread::sleep(40);
+            juce::Timer::callPendingTimersSynchronously();
+            const int afterDoneOverlay = countAmber(
+                editor->createComponentSnapshot(editor->getLocalBounds()));
+
+            auto* showBtn = findButton("SHOW", false);
+
+            if (showBtn != nullptr && showBtn->onClick)
+                showBtn->onClick();
+
+            juce::Thread::sleep(40);
+            juce::Timer::callPendingTimersSynchronously();
+            const int showOverlay = countAmber(
+                editor->createComponentSnapshot(editor->getLocalBounds()));
+
+            auto* closeBtn = findButton("Close", true);
+
+            if (closeBtn != nullptr && closeBtn->onClick)
+                closeBtn->onClick();
+            else
+                editor->closeOverlaysForTest();
+
+            juce::Thread::sleep(40);
+            juce::Timer::callPendingTimersSynchronously();
+            const int showAfterClose = countAmber(
+                editor->createComponentSnapshot(editor->getLocalBounds()));
+            std::cout << "editFlow bar=" << (bar != nullptr ? "yes" : "no")
+                      << " editBtn=" << (editBtn != nullptr ? "yes" : "no")
+                      << " inEdit=" << inEdit
+                      << " done=" << afterDoneOverlay
+                      << " showOverlay=" << showOverlay
+                      << " showAfterClose=" << showAfterClose << "\n";
+        }
+
         return 0;
     }
 
@@ -4157,7 +4657,7 @@ int runKlangRender(int argc, char** argv)
             setParam(*p, "lfoFade", 0.0f);
             setParam(*p, "lfoFadeOut", 0.0f);
             setParam(*p, "mod1Source", 5.0f); // LFO/LFO1
-            setParam(*p, "mod1Dest", 26.0f);  // Amp/Pan
+            setParam(*p, "mod1Dest", 39.0f);  // Amp/Pan
             setParam(*p, "mod1Amount", modAmount);
             setParam(*p, "mod1Enabled", 1.0f);
             p->setPlayConfigDetails(0, 2, 48000.0, 256);
@@ -4469,7 +4969,7 @@ int runKlangRender(int argc, char** argv)
             set(p, "lfoMode", 0.0f);
             set(p, "lfoShape", 0.0f);
             set(p, "lfoRate", 2.0f);
-            set(p, "mod1Source", choiceIndex(p, "mod1Source", "LFO/LFO1"));
+            set(p, "mod1Source", choiceIndex(p, "mod1Source", "LFO/LFO 1"));
             set(p, "mod1Dest", choiceIndex(p, "mod1Dest", "Amp/Pan"));
             set(p, "mod1Amount", 100.0f);
             set(p, "mod1Enabled", 1.0f);
@@ -4480,19 +4980,19 @@ int runKlangRender(int argc, char** argv)
             set(p, "lfoMode", 0.0f);
             set(p, "lfoShape", 0.0f);
             set(p, "lfoRate", 2.0f);
-            set(p, "mod1Source", choiceIndex(p, "mod1Source", "LFO/LFO1"));
+            set(p, "mod1Source", choiceIndex(p, "mod1Source", "LFO/LFO 1"));
             set(p, "mod1Dest", choiceIndex(p, "mod1Dest", "Amp/Pan"));
             set(p, "mod1Amount", 100.0f);
             set(p, "mod1Enabled", 1.0f);
-            set(p, "mod2Source", choiceIndex(p, "mod2Source", "Ctrl/+1"));
+            set(p, "mod2Source", choiceIndex(p, "mod2Source", "Ctrl/Const"));
             set(p, "mod2Dest", choiceIndex(p, "mod2Dest", "LFO/LFO1Delay"));
             set(p, "mod2Amount", 50.0f);
             set(p, "mod2Enabled", 1.0f);
-            set(p, "mod3Source", choiceIndex(p, "mod3Source", "Ctrl/+1"));
+            set(p, "mod3Source", choiceIndex(p, "mod3Source", "Ctrl/Const"));
             set(p, "mod3Dest", choiceIndex(p, "mod3Dest", "LFO/LFO1Fade"));
             set(p, "mod3Amount", 50.0f);
             set(p, "mod3Enabled", 1.0f);
-            set(p, "mod4Source", choiceIndex(p, "mod4Source", "Ctrl/+1"));
+            set(p, "mod4Source", choiceIndex(p, "mod4Source", "Ctrl/Const"));
             set(p, "mod4Dest", choiceIndex(p, "mod4Dest", "LFO/LFO1FadeOut"));
             set(p, "mod4Amount", 50.0f);
             set(p, "mod4Enabled", 1.0f);
@@ -4510,7 +5010,7 @@ int runKlangRender(int argc, char** argv)
             set(p, "lfoMode", 1.0f);
             set(p, "lfoRate", 0.2f);
             set(p, "ampRelease", 0.005f);
-            set(p, "mod1Source", choiceIndex(p, "mod1Source", "LFO/LFO1"));
+            set(p, "mod1Source", choiceIndex(p, "mod1Source", "LFO/LFO 1"));
             set(p, "mod1Dest", choiceIndex(p, "mod1Dest", "Amp/Volume"));
             set(p, "mod1Amount", 50.0f);
             set(p, "mod1Enabled", 1.0f);
@@ -4742,7 +5242,7 @@ int runKlangRender(int argc, char** argv)
                 if (amount != 0.0f)
                 {
                     set(a, "mod1Source",
-                        choiceIndex(a, "mod1Source", "Ctrl/+1"));
+                        choiceIndex(a, "mod1Source", "Ctrl/Const"));
                     set(a, "mod1Dest",
                         choiceIndex(a, "mod1Dest", "LFO/LFO1Rate"));
                     set(a, "mod1Amount", amount);
@@ -4818,7 +5318,7 @@ int runKlangRender(int argc, char** argv)
                 set(p, "lfoFade", 0.5f);
                 set(p, "lfoFadeOut", 0.0f);
                 set(p, "mod1Source",
-                    choiceIndex(p, "mod1Source", "LFO/LFO1"));
+                    choiceIndex(p, "mod1Source", "LFO/LFO 1"));
                 set(p, "mod1Dest",
                     choiceIndex(p, "mod1Dest", "Amp/Volume"));
                 set(p, "mod1Amount", 80.0f);
@@ -4830,14 +5330,14 @@ int runKlangRender(int argc, char** argv)
         auto monoBase = makeMonoMod([](MacroSixAudioProcessor&) {});
         auto monoDelayMod = makeMonoMod([&](MacroSixAudioProcessor& p)
         {
-            set(p, "mod2Source", choiceIndex(p, "mod2Source", "Ctrl/+1"));
+            set(p, "mod2Source", choiceIndex(p, "mod2Source", "Ctrl/Const"));
             set(p, "mod2Dest", choiceIndex(p, "mod2Dest", "LFO/LFO1Delay"));
             set(p, "mod2Amount", 50.0f);
             set(p, "mod2Enabled", 1.0f);
         });
         auto monoFadeMod = makeMonoMod([&](MacroSixAudioProcessor& p)
         {
-            set(p, "mod2Source", choiceIndex(p, "mod2Source", "Ctrl/+1"));
+            set(p, "mod2Source", choiceIndex(p, "mod2Source", "Ctrl/Const"));
             set(p, "mod2Dest", choiceIndex(p, "mod2Dest", "LFO/LFO1Fade"));
             set(p, "mod2Amount", 50.0f);
             set(p, "mod2Enabled", 1.0f);
@@ -4869,7 +5369,7 @@ int runKlangRender(int argc, char** argv)
         auto fadeOutMod = makeMonoFadeOutScope([&](MacroSixAudioProcessor& p)
         {
             set(p, "mod1Source",
-                choiceIndex(p, "mod1Source", "Ctrl/+1"));
+                choiceIndex(p, "mod1Source", "Ctrl/Const"));
             set(p, "mod1Dest",
                 choiceIndex(p, "mod1Dest", "LFO/LFO1FadeOut"));
             set(p, "mod1Amount", 20.0f);
@@ -4925,7 +5425,7 @@ int runKlangRender(int argc, char** argv)
             set(p, "lfoFadeOut", 0.0f);
             set(p, "ampRelease", 0.005f);
             set(p, "scopeLfo", 1.0f);
-            set(p, "mod1Source", choiceIndex(p, "mod1Source", "Ctrl/+1"));
+            set(p, "mod1Source", choiceIndex(p, "mod1Source", "Ctrl/Const"));
             set(p, "mod1Dest", choiceIndex(p, "mod1Dest", "LFO/LFO1Rate"));
             set(p, "mod1Amount", 100.0f);
             set(p, "mod1Enabled", 1.0f);
@@ -5251,7 +5751,7 @@ int runKlangRender(int argc, char** argv)
                   << " corrSpread=" << paraSpread.correlation
                   << " result=" << (paraPassed ? "ok" : "bad") << "\n";
 
-        // The Pan Spread matrix destination (Ctrl/+1 at +100%, base 0)
+        // The Pan Spread matrix destination (Ctrl/Const at +100%, base 0)
         // must activate the internal Chords stereo spread.
         const auto modSpread = renderModel(modelcatalog::plaitsBase + 6,
                                            0.0f, 0.0f, 0, 18, 77, 100.0f);
@@ -5441,23 +5941,29 @@ int runKlangRender(int argc, char** argv)
         const auto sources = sourceParam->getAllValueStrings();
         const auto dests = destParam->getAllValueStrings();
         const bool choicesOk =
-            sources.size() == 22 && sources[16] == "Rand/RAND+"
-            && sources[17] == "Ctrl/BendW" && sources[18] == "Ctrl/+1"
-            && sources[19] == "LFO/LFO3"
-            && sources[20] == "LFO/LFO3/2"
-            && sources[21] == "LFO/LFO3/4"
-            && dests.size() == 84
-            && dests[47] == "Tape/Flut Rate" && dests[48] == "Env/Amp Atk"
-            && dests[62] == "Env/Aux Trig"
-            && dests[63] == "Osc/Bend Range"
-            && dests[66] == "Osc/Level Accent"
-            && dests[77] == "Osc/Pan Spread"
-            && dests[78] == "Osc/Aux OSC"
-            && dests[79] == "LFO/LFO3Rate"
-            && dests[80] == "LFO/LFO3Shape"
-            && dests[81] == "LFO/LFO3Delay"
-            && dests[82] == "LFO/LFO3Fade"
-            && dests[83] == "LFO/LFO3FadeOut";
+            sources.size() == 27 && sources[16] == "Rand/RAND+"
+            && sources[17] == "Ctrl/BendW" && sources[18] == "Ctrl/Const"
+            && sources[19] == "LFO/LFO 3"
+            && sources[20] == "LFO/LFO 3 Half"
+            && sources[21] == "LFO/LFO 3 Quarter"
+            && sources[22] == "Ctrl/Expression"
+            && sources[23] == "Ctrl/Foot"
+            && sources[24] == "Macro/Macro 1"
+            && sources[25] == "Macro/Macro 2"
+            && sources[26] == "Macro/Macro 3"
+            && dests.size() == 130
+            && dests[46] == "Env/Amp Atk"
+            && dests[60] == "Env/Aux Trig"
+            && dests[17] == "Osc/Bend Range"
+            && dests[13] == "Osc/Level Accent"
+            && dests[23] == "Voices/Pan Spread"
+            && dests[18] == "Osc/Aux OSC"
+            && dests[77] == "LFO/LFO3Rate"
+            && dests[78] == "LFO/LFO3Shape"
+            && dests[79] == "LFO/LFO3Delay"
+            && dests[80] == "LFO/LFO3Fade"
+            && dests[81] == "LFO/LFO3FadeOut"
+            && dests[129] == "Multi";
         std::cout << "choices=" << (choicesOk ? "ok" : "bad")
                   << " sources=" << sources.size() << " dests=" << dests.size()
                   << "\n";
@@ -5772,7 +6278,7 @@ int runKlangRender(int argc, char** argv)
             return rms / (double)juce::jmax(1, count);
         };
 
-        // Choice 18 = Ctrl/+1, choice 25 = Amp/Volume, choice 28 = MOD2Am.
+        // Choice 18 = Ctrl/Const, choice 25 = Amp/Volume, choice 28 = MOD2Am.
         const double rmsBase = renderSlots(0, 0, 0.0f, 18, 25, 0.0f);
         const double rmsAmountMod = renderSlots(18, 28, 50.0f, 18, 25, 0.0f);
         const double rmsSingle = renderSlots(0, 0, 0.0f, 18, 25, 20.0f);
@@ -7898,22 +8404,62 @@ int runKlangRender(int argc, char** argv)
             if (auto* macro = dynamic_cast<MacroSixEditor*>(editor.get()))
                 macro->setThemeForSnapshot(parseIntArg(argv[2]));
 
-        auto findSettings = [](auto&& self, juce::Component& c) -> juce::TextButton*
+        if (auto* macro = dynamic_cast<MacroSixEditor*>(editor.get()))
+            macro->openSettingsOverlayForTest();
+
+        if (argc > 3 && juce::String(argv[3]) == "popup")
         {
-            if (auto* button = dynamic_cast<juce::TextButton*>(&c))
-                if (button->getButtonText() == "...")
-                    return button;
+            auto findCombo = [](auto&& self, juce::Component& c,
+                                const juce::String& titleNeedle)
+                -> juce::ComboBox*
+            {
+                if (auto* combo = dynamic_cast<juce::ComboBox*>(&c))
+                    if (combo->getTitle().contains(titleNeedle))
+                        return combo;
 
-            for (auto* child : c.getChildren())
-                if (auto* found = self(self, *child))
-                    return found;
+                for (auto* child : c.getChildren())
+                    if (auto* found = self(self, *child, titleNeedle))
+                        return found;
 
-            return nullptr;
-        };
+                return nullptr;
+            };
 
-        if (auto* button = findSettings(findSettings, *editor))
-            if (button->onClick)
-                button->onClick();
+            const juce::String needle =
+                argc > 4 ? juce::String(argv[4]) : juce::String("MIDI CC");
+
+            juce::Image popupImage;
+
+            if (auto* combo = findCombo(findCombo, *editor, needle))
+            {
+                juce::Timer::callAfterDelay(
+                    250,
+                    [&popupImage, &editor]
+                    {
+                        popupImage = editor->createComponentSnapshot(
+                            editor->getLocalBounds());
+                        juce::MessageManager::getInstance()->stopDispatchLoop();
+                    });
+                combo->showPopup();
+                juce::MessageManager::getInstance()->runDispatchLoop();
+
+                if (popupImage.isValid())
+                {
+                    const auto file =
+                        juce::File::getCurrentWorkingDirectory()
+                            .getChildFile("settings_popup.png");
+                    file.deleteFile();
+
+                    if (auto out = file.createOutputStream())
+                    {
+                        juce::PNGImageFormat png;
+                        png.writeImageToStream(popupImage, *out);
+                    }
+
+                    std::cout << "Wrote " << file.getFullPathName() << "\n";
+                    return 0;
+                }
+            }
+        }
 
         const auto image = editor->createComponentSnapshot(editor->getLocalBounds());
         const auto file = juce::File::getCurrentWorkingDirectory().getChildFile("settings.png");

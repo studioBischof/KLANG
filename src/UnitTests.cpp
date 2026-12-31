@@ -966,6 +966,173 @@ void testModMatrixSlotLabels(TestRun& t)
     klangfont::filmFontActive() = wasActive;
 }
 
+void testInputCurves(TestRun& t)
+{
+    auto processor = std::make_unique<MacroSixAudioProcessor>();
+
+    for (int s = 0; s < inputcurve::sourceCount; ++s)
+    {
+        auto* shape = dynamic_cast<juce::AudioParameterChoice*>(
+            processor->apvts.getParameter(inputcurve::kShapeParamIds[s]));
+        auto* amount = dynamic_cast<juce::RangedAudioParameter*>(
+            processor->apvts.getParameter(inputcurve::kAmountParamIds[s]));
+        auto* stretch = dynamic_cast<juce::RangedAudioParameter*>(
+            processor->apvts.getParameter(inputcurve::kStretchParamIds[s]));
+
+        t.check(shape != nullptr && shape->choices.size() == 3
+                    && shape->getIndex() == 0,
+                std::string(inputcurve::kShapeParamIds[s])
+                    + " default LIN");
+        t.check(amount != nullptr
+                    && std::abs(amount->convertFrom0to1(amount->getValue())
+                                - 0.6f) < 0.001f,
+                std::string(inputcurve::kAmountParamIds[s])
+                    + " default amount 0.6");
+        t.check(stretch != nullptr
+                    && std::abs(stretch->convertFrom0to1(stretch->getValue()))
+                           < 0.001f,
+                std::string(inputcurve::kStretchParamIds[s])
+                    + " default stretch 0");
+    }
+
+    // Horizontal stretch/compress warp: identity at 0, endpoints stay fixed,
+    // k > 1 shifts the curve to the right.
+    t.check(inputcurve::warpInput(0.37f, 0.0f) == 0.37f,
+            "stretch 0 is identity");
+    t.check(inputcurve::warpInput(0.0f, 1.0f) == 0.0f
+                && inputcurve::warpInput(1.0f, 1.0f) == 1.0f,
+            "stretch keeps endpoints");
+    t.check(inputcurve::warpInput(0.25f, 1.0f)
+                == 0.25f / (0.25f + 3.0f * 0.75f),
+            "positive stretch shifts right");
+    t.check(inputcurve::warpInput(0.25f, -1.0f) > 0.25f,
+            "negative stretch shifts left");
+    t.check(std::abs(inputcurve::inverseWarpInput(
+                         inputcurve::warpInput(0.37f, 0.6f), 0.6f)
+                     - 0.37f)
+                < 0.0001f,
+            "warp inverse round-trip");
+    t.check(inputcurve::shapeValue(0.25f, 1, 0.6f, 1.0f)
+                < inputcurve::shapeValue(0.25f, 1, 0.6f, 0.0f),
+            "horizontal stretch changes CURVE shape");
+    t.check(inputcurve::shapeValue(0.25f, 2, 0.6f, 1.0f)
+                != inputcurve::shapeValue(0.25f, 2, 0.6f, 0.0f),
+            "horizontal stretch changes S shape");
+    t.check(inputcurve::shapeValue(0.25f, 0, 0.6f, 1.0f) == 0.25f,
+            "LIN ignores stretch");
+
+    // LIN is the exact identity, including bipolar pitch bend values.
+    t.check(inputcurve::apply(0.37f, 0, 0.6f) == 0.37f,
+            "LIN identity positive");
+    t.check(inputcurve::apply(-0.37f, 0, 0.6f) == -0.37f,
+            "LIN identity negative");
+    t.check(inputcurve::apply(0.37f, 1, 0.0f) == 0.37f,
+            "zero amount identity");
+
+    const float expMid = inputcurve::shapeValue(0.5f, 1, 0.6f);
+    const float logMid = inputcurve::shapeValue(0.5f, 1, -0.6f);
+    t.check(expMid < 0.5f && expMid > 0.0f,
+            "CURVE positive (exponential) below diagonal");
+    t.check(logMid > 0.5f && logMid < 1.0f,
+            "CURVE negative (logarithmic) above diagonal");
+    t.check(std::abs(inputcurve::shapeValue(0.5f, 1, 0.0f) - 0.5f)
+                < 0.0001f,
+            "CURVE amount 0 is linear");
+    t.check(inputcurve::apply(-0.5f, 1, 0.6f) == -expMid,
+            "bipolar curve is symmetric");
+    t.check(inputcurve::shapeValue(0.5f, 1, -0.001f) > 0.5f
+                && inputcurve::shapeValue(0.5f, 1, 0.001f) < 0.5f,
+            "CURVE transitions continuously through linear");
+
+    const float sQuarter = inputcurve::shapeValue(0.25f, 2, 1.0f);
+    t.check(sQuarter > 0.0f && sQuarter < 0.05f,
+            "S-curve reaches strong sigmoid at full amount");
+    t.check(std::abs(inputcurve::shapeValue(0.5f, 2, 0.6f) - 0.5f) < 0.0001f,
+            "S-curve stays centred on the diagonal");
+    t.check(inputcurve::shapeValue(0.25f, 1, 1.0f)
+                == std::pow(0.25f, inputcurve::kExponentBase),
+            "CURVE full amount uses the extended exponent");
+    t.check(inputcurve::shapeValue(0.25f, 1, -1.0f)
+                == std::pow(0.25f, 1.0f / inputcurve::kExponentBase),
+            "CURVE negative full amount uses the inverse exponent");
+
+    // Older presets without the new parameters get linear defaults.
+    auto oldState = processor->apvts.copyState();
+
+    for (int i = oldState.getNumChildren() - 1; i >= 0; --i)
+    {
+        const auto child = oldState.getChild(i);
+        if (child.hasType("PARAM"))
+        {
+            const auto id = child.getProperty("id").toString();
+            for (int s = 0; s < inputcurve::sourceCount; ++s)
+                if (id == inputcurve::kShapeParamIds[s]
+                    || id == inputcurve::kAmountParamIds[s]
+                    || id == inputcurve::kStretchParamIds[s])
+                    oldState.removeChild(i, nullptr);
+        }
+    }
+
+    auto prepared = processor->prepareState(oldState);
+    bool defaultsOk = true;
+
+    for (int s = 0; s < inputcurve::sourceCount; ++s)
+    {
+        defaultsOk =
+            defaultsOk
+            && prepared.getChildWithProperty("id",
+                                             inputcurve::kShapeParamIds[s])
+                   .isValid()
+            && prepared.getChildWithProperty("id",
+                                             inputcurve::kAmountParamIds[s])
+                   .isValid()
+            && prepared.getChildWithProperty("id",
+                                             inputcurve::kStretchParamIds[s])
+                   .isValid();
+    }
+
+    t.check(defaultsOk, "old presets gain input curve defaults");
+
+    // Early development states with the old four-shape list (LIN/EXP/LOG/S)
+    // migrate LOG to CURVE with a negative amount and S to index 2.
+    auto legacy = processor->apvts.copyState();
+    legacy.removeProperty("inputCurveOrder", nullptr);
+
+    auto setParamValue = [&legacy](const char* id, double value)
+    {
+        for (int i = 0; i < legacy.getNumChildren(); ++i)
+        {
+            auto child = legacy.getChild(i);
+            if (child.hasType("PARAM")
+                && child.getProperty("id").toString() == id)
+                child.setProperty("value", value, nullptr);
+        }
+    };
+
+    setParamValue(inputcurve::kShapeParamIds[0], 2.0);
+    setParamValue(inputcurve::kAmountParamIds[0], 0.6);
+    setParamValue(inputcurve::kShapeParamIds[1], 3.0);
+
+    auto migrated = processor->prepareState(legacy);
+    const int migratedLogShape = juce::roundToInt(
+        (double) migrated.getChildWithProperty(
+                       "id", inputcurve::kShapeParamIds[0])
+            .getProperty("value"));
+    const double migratedLogAmount =
+        (double) migrated.getChildWithProperty(
+                       "id", inputcurve::kAmountParamIds[0])
+            .getProperty("value");
+    const int migratedSShape = juce::roundToInt(
+        (double) migrated.getChildWithProperty(
+                       "id", inputcurve::kShapeParamIds[1])
+            .getProperty("value"));
+
+    t.check(migratedLogShape == 1
+                && std::abs(migratedLogAmount + 0.6) < 0.001,
+            "legacy LOG state migrates to CURVE with negative amount");
+    t.check(migratedSShape == 2, "legacy S state migrates to index 2");
+}
+
 int runKlangUnitTests()
 {
     TestRun t;
@@ -978,6 +1145,7 @@ int runKlangUnitTests()
     testEnvelopeDisplayPositions(t);
     testTapeHysteresisInvariant(t);
     testModMatrixSlotLabels(t);
+    testInputCurves(t);
 
     std::cout << "unit-tests: pass=" << t.pass << " fail=" << t.fail << "\n";
 

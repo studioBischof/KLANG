@@ -84,7 +84,7 @@ Sondermaße ohne Token in `shared/core/KlangTheme.h`.
 | Sektion 3 oben | **Filter Envelope** (Umschalter auf **Aux Envelope**) | `FILTER ENVELOPE` / `AUX ENVELOPE`, `A`/`D`/`S`/`R` | `filterEnvSection`, `auxEnvSection` |
 | Sektion 3 unten | **LFO** (LFO 1/2/3) | `LFO 1`, `LFO 2`, `LFO 3`, Shape-Titelwert (Label `Shape` ausgeblendet), `MONO`/`SYNC`/`FREE`, `RATE`, `DELAY`, `IN`, `OUT` | `lfoSection`, `lfo2Section`, `lfo3Section` |
 | Sektion 4 oben | **Amp Envelope** (mit **Sequencer**-Umschalter) | `AMP ENVELOPE` / `SEQUENCER` | `ampEnvSection`, `seq`-Controls |
-| Sektion 4 unten | **Mod Matrix** | `MOD MATRIX 1/2`, Spalten `SOURCE` / `DEST` / `AMOUNT` | `modMatrixSection` |
+| Sektion 4 unten | **Mod Matrix** / **Input Curves** | Titel-Dropdown `MOD MATRIX` (`MOD MATRIX 1` / `MOD MATRIX 2` bei >1 Seite) → `INPUT CURVES`; Spalten `SOURCE` / `DEST` / `AMOUNT` bzw. Quellen-Dropdown, Kurvengrafik mit 2D-Griff, `LINEAR`/`CURVE`/`S-CURVE`, `CURVE`-/`STRETCH`-Wert | `modMatrixSection` |
 | Sektion 5 oben | **Voices** | `VOICES`, `UNISON`, `DETUNE`, `PAN SPREAD`, `VOICE PHASE`, `STEAL MODE`, `GLIDE`, `GLIDE TIME`, `HOLD` (`LATCH`/`KILL`) | `voicesSection` |
 | Sektion 5 unten | **Amp** | `VEL > AMP`, `LFO1 > AMP`, `AMP VOLUME` | `ampSection` |
 | Master-Effekt-Kette | **Master-FX** | `ER`, `COMP`, `TAPE`, `WOW`, `FLUTTER` | `MasterFxOverlay` |
@@ -218,7 +218,7 @@ Diese Liste ist die gemeinsame Sprache für Anmerkungen zum Film-Theme
 | **Filter Envelope / Aux Envelope** | Spalte-3-oben-Sektion, Umschalter `FILTER ENVELOPE` ↔ `AUX ENVELOPE` | `filterEnvSection`, `auxEnvSection` |
 | **LFO-Sektion (LFO 1/2/3)** | Spalte-3-unten; Titel-Dropdown `LFO 1/2/3`, Shape-Titelwert, `MONO`/`SYNC`/`FREE`, `RATE`, `DELAY`, `IN`, `OUT` | `lfoSection`, `lfo2Section`, `lfo3Section` |
 | **Amp Envelope / Sequencer** | Spalte-4-oben-Sektion, Umschalter `AMP ENVELOPE` ↔ `SEQUENCER` | `ampEnvSection` |
-| **Mod Matrix** | Spalte-4-unten-Sektion `MOD MATRIX` bzw. `MOD MATRIX 1/2`, Spalten `SOURCE` / `DEST` / `AMOUNT` | `modMatrixSection` |
+| **Mod Matrix / Input Curves** | Spalte-4-unten-Sektion mit Titel-Dropdown `MOD MATRIX` (`MOD MATRIX 1` / `MOD MATRIX 2` bei >1 Seite) → `INPUT CURVES`; Spalten `SOURCE` / `DEST` / `AMOUNT` bzw. Input-Curve-Seite (Quellen-Dropdown, Grafik mit Live-MIDI-Marker und 2D-Griff, `LINEAR`/`CURVE`/`S-CURVE`, `CURVE`-/`STRETCH`-Wert) | `modMatrixSection` |
 | **Voices** | Spalte-5-oben-Sektion `VOICES`: `VOICES`, `UNISON`, `DETUNE`, `PAN SPREAD`, `VOICE PHASE`, `STEAL MODE`, `GLIDE`, `GLIDE TIME`, `HOLD` (`LATCH`/`KILL`) | `voicesSection` |
 | **Amp** | Spalte-5-unten-Sektion `AMP`: `VEL > AMP`, `LFO1 > AMP`, `AMP VOLUME` | `ampSection` |
 | **Tutorial-Overlay / Dock** | Tutorial-Fenster bzw. angedockter rechter Bereich | `TutorialOverlay` |

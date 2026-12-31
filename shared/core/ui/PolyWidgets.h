@@ -3868,6 +3868,9 @@ struct GuiSettingsTexts
     juce::String animationsOff { "Off" };
     juce::String animationsOn { "On" };
     juce::String animationsIcon { "Icon" };
+    juce::String tooltips    { "TOOLTIPS" };
+    juce::String tooltipsOff { "Off" };
+    juce::String tooltipsOn  { "On" };
     juce::String folder      { "USER FOLDER" };
     juce::String rescan      { "Rescan Folder" };
     juce::String openFolder  { "Open Folder" };
@@ -3883,7 +3886,7 @@ struct GuiSettingsTexts
         "GPU mode is not active: grain only, no glow. The Film design is not reproduced 100 %." };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 32;
+inline constexpr int guiSettingsSchemaVersion = 33;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -3927,6 +3930,9 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("animationsOff", t.animationsOff);
     root->setProperty("animationsOn", t.animationsOn);
     root->setProperty("animationsIcon", t.animationsIcon);
+    root->setProperty("tooltips", t.tooltips);
+    root->setProperty("tooltipsOff", t.tooltipsOff);
+    root->setProperty("tooltipsOn", t.tooltipsOn);
     root->setProperty("folder", t.folder);
     root->setProperty("rescan", t.rescan);
     root->setProperty("openFolder", t.openFolder);
@@ -4012,6 +4018,9 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("animationsOff", texts.animationsOff);
         take("animationsOn", texts.animationsOn);
         take("animationsIcon", texts.animationsIcon);
+        take("tooltips", texts.tooltips);
+        take("tooltipsOff", texts.tooltipsOff);
+        take("tooltipsOn", texts.tooltipsOn);
         take("folder", texts.folder);
         take("rescan", texts.rescan);
         take("openFolder", texts.openFolder);

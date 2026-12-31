@@ -1539,3 +1539,87 @@ a rising-edge gate. <a id="env/amp atk"></a>
 > changing its source/amount settings.
 >
 > **Details:** Choice index `0`; always the first entry.
+
+---
+
+## Multi Edit Targets (IDs 85-129)
+
+These destinations mirror the controls available in Multi Edit. Choice
+indices are frozen in the section-grouped base order; presets also store a
+`stableId` attribute so the loader can resolve them independently of future
+index additions.
+
+**Osc / Voices**
+
+| Destination | ID | What it changes |
+|---|---:|---|
+| `Osc/Trim` | 85 | Oscillator level before the filter (dB) |
+| `Voices/Count` | 86 | Polyphony limit (`voiceCount`) |
+| `Voices/Unison` | 87 | Unison voices per note |
+| `Voices/Glide Mode` | 88 | 3-state `Off / Portamento / Always` |
+| `Voices/Latch` | 89 | Hold/latch switch (Bool gate) |
+| `Voices/Kill` | 90 | Release all latched notes (rising-edge action) |
+| `Voices/Voice Phase` | 119 | Oscillator phase `Free / Retrig` |
+| `Voices/Steal Mode` | 120 | Stolen voice behaviour `Current / Retrig` |
+
+**Filter Mods / Amp**
+
+| Destination | ID | What it changes |
+|---|---:|---|
+| `Filter Mods/Mode` | 91 | `Poly / Paraphonic` filter mode |
+| `Filter Mods/EG Amount` | 92 | Filter-envelope amount |
+| `Filter Mods/LFO1 Amount` | 93 | LFO 1 to cutoff amount |
+| `Filter Mods/Velocity Amount` | 94 | Velocity to cutoff amount |
+| `Filter Mods/Keytrack` | 95 | Keyboard tracking amount |
+| `Amp/Vel > Amp` | 96 | Velocity to amplitude amount |
+| `Amp/LFO1 > Amp` | 97 | LFO 1 to amplitude amount |
+| `Amp/Amp Volume` | 98 | Amp-stage volume before the master FX chain |
+
+**LFO / Seq**
+
+| Destination | ID | What it changes |
+|---|---:|---|
+| `LFO/LFO1 Sync` | 99 | LFO 1 tempo sync |
+| `LFO/LFO1 Free` | 100 | LFO 1 free-running switch |
+| `LFO/LFO2 Sync` | 101 | LFO 2 tempo sync |
+| `LFO/LFO2 Free` | 102 | LFO 2 free-running switch |
+| `LFO/LFO3 Sync` | 103 | LFO 3 tempo sync |
+| `LFO/LFO3 Free` | 104 | LFO 3 free-running switch |
+| `LFO/LFO1 Mode` | 121 | LFO 1 `Poly / Mono` |
+| `LFO/LFO2 Mode` | 122 | LFO 2 `Poly / Mono` |
+| `LFO/LFO3 Mode` | 123 | LFO 3 `Poly / Mono` |
+| `Seq/Sync` | 105 | Sequencer transport sync |
+| `Seq/Note Mode` | 106 | Sequencer notes mode switch |
+
+**ER / Comp / Tape / Master**
+
+| Destination | ID | What it changes |
+|---|---:|---|
+| `ER/Pre Delay` | 107 | Early-reflections pre-delay |
+| `ER/Low Cut` | 108 | Early-reflections low cut |
+| `ER/Mix` | 109 | Early-reflections mix |
+| `ER/Enable` | 124 | Early-reflections stage switch |
+| `Comp/Threshold` | 110 | Compressor threshold |
+| `Comp/Ratio` | 111 | Compressor ratio |
+| `Comp/Attack` | 112 | Compressor attack |
+| `Comp/Release` | 113 | Compressor release |
+| `Comp/Makeup` | 114 | Compressor makeup gain |
+| `Comp/Auto Gain` | 115 | Start compressor auto-gain measurement |
+| `Comp/Enable` | 125 | Compressor stage switch |
+| `Tape/Auto Gain` | 116 | Start tape auto-gain measurement |
+| `Tape/Speed` | 117 | IPS speed `Off / 30 IPS / 15 IPS` |
+| `Tape/Wow Sync` | 127 | Wow tempo sync |
+| `Tape/Flutter Sync` | 128 | Flutter tempo sync |
+| `Tape/Enable` | 126 | Tape stage switch |
+| `Master/Output` | 118 | Final output level (dB) |
+| `Master/Enable` | 129 | Whole master FX chain switch |
+
+**Multi**
+
+| Destination | ID | What it changes |
+|---|---:|---|
+| `Multi` | 84 | Fans the slot source out to up to 16 controls chosen in Multi Edit |
+
+`Multi` stores its targets in the plugin state (`MODMULTI`). See
+`docs/Multi-Edit.md` for the Edit/Show behaviour, gestures, thresholds and
+MCP tools.

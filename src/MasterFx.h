@@ -73,6 +73,15 @@ public:
     // Additive modulation from the mod matrix. The processor aggregates the
     // per-voice values once per block and forwards them here; they are applied
     // on top of the parameters read in processTape().
+    // Direct Multi parameter modulation delta (actual units) added in
+    // readParam() for the listed Master FX parameters.
+    void setParameterModulation(const char* id, float delta)
+    {
+        if (auto it = paramModDeltas.find(std::string_view(id));
+            it != paramModDeltas.end())
+            it->second = delta;
+    }
+
     void setTapeModulation(float drive, float sat, float bias, float inGain,
                            float outGain, float wowDepth, float wowRate,
                            float wowVar, float wowDrift, float flutterDepth,
@@ -197,6 +206,7 @@ private:
     // so the audio thread does not run a parameter-map lookup for every
     // readParam()/readBool() call.
     std::unordered_map<std::string_view, std::atomic<float>*> cachedParams;
+    std::unordered_map<std::string_view, float> paramModDeltas;
     float readParam(const char* id, float fallback) const;
     bool readBool(const char* id, bool fallback) const;
 

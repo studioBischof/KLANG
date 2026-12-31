@@ -177,7 +177,9 @@ row and **USER FOLDER | MCP SERVER** on the second; the **VERSION** footer and
   Endpoint `http://127.0.0.1:61170/mcp` (127.0.0.1 only); tools:
   `get_info`, `list_parameters`, `get_parameter`, `set_parameter`,
   `set_parameters`, `list_models`, `set_model`, `list_presets`,
-  `load_preset`, `save_preset`, `note_on`, `note_off`, `all_notes_off`.
+  `load_preset`, `save_preset`, `get_multi_targets`, `set_multi_target`,
+  `remove_multi_target`, `clear_multi_targets`, `note_on`, `note_off`,
+  `all_notes_off`.
   Remote-MCP client configuration (e.g. OpenCode): type `remote`, url
   `http://127.0.0.1:61170/mcp`.
 - **Footer** - Version, project link, open-source credits and **Close**.
@@ -237,7 +239,8 @@ switch; KLANG is Film-only.
 
 A preset can carry a description in its XML root (`description="..."`).
 Hovering a preset in the browser (or the closed preset dropdown) shows it as
-a tooltip card. Tooltip explanations are always on. To edit it, open **Save**
+a tooltip card. Tooltip explanations can be switched on or off under
+Settings (**GUI OPTIONS** → **TOOLTIPS**). To edit it, open **Save**
 (for the current preset) or **Save As**; both dialogs include a
 **DESCRIPTION** field prefilled with the current text so it can be kept or
 changed before saving.
@@ -245,9 +248,14 @@ changed before saving.
 Per-control tooltips come from `Documents/KLANG/Tooltips.json`. It is created
 as a template on first start and maps control/parameter IDs (for example
 `cutoff`, `shape`, `timbre`, `masterFxSwitch`, `save`) to text; keys starting
-with `_` are ignored. Only non-empty entries show a tooltip. Edit the file and
-press **Rescan Folder** (Settings → **USER FOLDER**) or reopen the plugin to
-reload it without rebuilding.
+with `_` are ignored. Missing filter-tooltip text falls back to the built-in
+default, while a non-empty entry overrides it. Filter dropdown texts use
+`filterType.<0-15>` for the character sentence, `filterType.<type>.art.<index>`
+for the tooltip of each entry in the art dropdown below Drive,
+`ladderSubtype.<0-5>` for the LP Vintage Ladder types, and
+`envMode.<0-3>`, `auxEnvMode.<0-3>` / `ampEnvMode.<0-3>` for the envelope
+mode dropdowns. Edit the file and press **Rescan Folder** (Settings → **USER
+FOLDER**) or reopen the plugin to reload it without rebuilding.
 
 ### Saving presets
 
@@ -3179,13 +3187,59 @@ Sources are grouped by section in the dropdown. In short:
 | `Ctrl/BendW` | Pitch-wheel position (independent of the Bend Range knob) |
 | `Ctrl/MODW` | Mod wheel (CC 1) |
 | `Ctrl/VEL` | Note velocity, per voice |
-| `Ctrl/+1` | Constant unipolar `+1`: with the Amount knob it becomes a manual offset from `-1 … +1` for any destination (e.g. set or lower `Osc/Level Accent`, `Osc/Plaits Decay` or other host-only parameters without a panel knob) |
+| `Ctrl/Const` | Constant unipolar `+1`: with the Amount knob it becomes a manual offset from `-1 … +1` for any destination (e.g. set or lower `Osc/Level Accent`, `Osc/Plaits Decay` or other host-only parameters without a panel knob) |
 | `Env/ENV Amp`, `Env/ENV Filter`, `Env/ENV AUX` | The three envelope levels, each scaled by its **Strength** control |
 | `LFO/LFO1`, `LFO/LFO2`, `LFO/LFO3` | The three LFOs; their `/2` and `/4` copies run at half and quarter rate |
 | `Rand/RAND+-`, `Rand/RAND+` | A random value drawn once per note (bipolar or unipolar) |
 | `Seq/SEQ` | Current sequencer step value |
 | `Seq/SEQ T` | Plays transposed notes when routed to `Seq/Notes` or `Seq/Pitch` (see [Sequencer](#Sequencer)) |
 | `None` | Slot inactive <a id="modulation matrix destination index"></a> |
+
+### Multi Edit (Dest `Multi`)
+
+Choosing `Multi` as a destination turns a matrix slot into a fan-out to up to
+16 targets. The first slot defaults to `Multi`; destination `None` is no
+longer offered (old states are migrated to `Multi`).
+
+- Press **EDIT** in the row to enter edit mode. The window gets an amber frame
+  (`#FFD23F`) flush with the VST border and the bottom bar shows
+  `MULTI EDIT FOR <SOURCE>` with target chips (8 per page, `1/2` pager with
+  arrows; page jumps to 2 on the 9th target and back to 1 at 8). Hover `X` or
+  right-click removes a chip; **DONE** leaves edit mode.
+- Drag on a knob/slider to set depth (`-100...+100`); horizontal sliders
+  follow the pointer (marker stays under the cursor, +-100 at slider ends;
+  markers never leave the slider bounds). Double-click removes an assignment.
+  `Alt+drag` changes the base value, `Shift` switches the drag to fine
+  (0.25x) dynamically, `Shift+Alt+drag` fine-adjusts the base value.
+- Drag bottom-to-top on a button/toggle to set its trigger threshold
+  (`0...100 %`). Bool targets gate on/off; Choice targets scale their states
+  from the threshold to the top state (e.g. `Tape/Speed` = `Off / 30 / 15`,
+  Glide = `Off / Portamento / Always`); `Kill`, `Comp/Auto Gain` and
+  `Tape/Auto Gain` fire on a rising edge.
+- **SHOW** displays live modulation on the controls outside edit mode (only
+  one active show; pulsing buttons). Live values update at 60 Hz while
+  active and stale values are cleared after 250 ms without audio.
+- All Multi Edit targets are also normal modulation destinations (ids
+  85..129, grouped by section in the popup, see
+  [Multi Edit Targets](Clap+Mod-Matrix-Desitinations.md#multi-edit-targets-ids-85-129)).
+- Targets are stored in the plugin state, not as host parameters; MCP tools
+  `get_multi_targets`, `set_multi_target`, `remove_multi_target`,
+  `clear_multi_targets` are available (see Settings -> MCP SERVER).
+
+### Stable destination IDs
+
+Destination choice indices use a frozen section-grouped base order. Presets
+and plugin states additionally store a `stableId` attribute for every
+`modNDest`/`modNSource` PARAM; the loader resolves it to the current choice
+index, so presets survive future menu extensions. New destinations are
+appended at the end after release to keep host automation stable. Old
+numeric-only states are migrated once through the original index order.
+
+### MIDI macro defaults
+
+The three macro sources default to channel **All** and CC **16 / 17 / 18**
+(Macro 1/2/3). Older `gui-state.json` files are migrated once to these
+defaults; change them in Settings -> MIDI.
 
 ## Modulation Matrix Destination Index
 
@@ -3677,8 +3731,8 @@ is the authoritative list of CLAP polyphonic parameters.
 > defaults to `1.0`. The level input is only patched on percussive/string/modal
 > models where Plaits uses its internal gate path. Because the base defaults to
 > the maximum, positive modulation alone cannot raise it further; lower the
-> host parameter or route `Ctrl/+1` with a negative Amount to create headroom
-> for velocity/envelope modulation. `Ctrl/+1` with a positive Amount can also
+> host parameter or route `Ctrl/Const` with a negative Amount to create headroom
+> for velocity/envelope modulation. `Ctrl/Const` with a positive Amount can also
 > provide a fixed base when the host parameter is zero. On one-shot Plaits drum
 > models (Snare, Bass Drum, Hi-Hat) the accent value is latched on each trigger;
 > matrix and CLAP modulation are applied before the trigger, so velocity,
@@ -4130,7 +4184,7 @@ sources (Amp, Filter, Aux) when they are used as matrix sources. <a id="env/amp 
 > runs, incoming MIDI notes only change its root note and do not start
 > voices directly - see [Sequencer](#Sequencer). Other modulation sources
 > (LFO, envelopes, random, mod wheel, aftertouch, velocity, pitch bend,
-> `Ctrl/+1`) can still drive `Seq/Notes` as a quantised pitch offset and
+> `Ctrl/Const`) can still drive `Seq/Notes` as a quantised pitch offset and
 > `Seq/Pitch` as a continuous pitch offset. <a id="seq/pitch"></a>
 
 ---
@@ -4715,3 +4769,4 @@ a rising-edge gate. <a id="env/amp atk"></a>
 > changing its source/amount settings.
 >
 > **Details:** Choice index `0`; always the first entry.
+

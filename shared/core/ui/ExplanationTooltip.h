@@ -51,8 +51,8 @@ public:
 
     const juce::String& getText() const noexcept { return text; }
 
-    // Optional heading above the body (bold white uppercase, separated by
-    // a blank line). Empty = description-only tip as before.
+    // Optional heading above the body (bold white uppercase, on its own
+    // line directly above the body). Empty = description-only tip as before.
     void setTitle(const juce::String& newTitle)
     {
         if (title != newTitle)
@@ -176,7 +176,7 @@ if (editorUsesNewTheme()) {
     }
 
 private:
-    // Title run (bold, uppercase, separated by a blank line) plus body.
+    // Title run (bold, uppercase, on its own line) plus body.
     static juce::AttributedString attributedFor(const juce::String& body,
                                                 const juce::String& tipTitle,
                                                 const juce::Font& font,
@@ -189,7 +189,7 @@ private:
 
         if (tipTitle.isNotEmpty())
             attributed.append(tipTitle.toUpperCase()
-                                  + (body.isNotEmpty() ? "\n\n" : ""),
+                                  + (body.isNotEmpty() ? "\n" : ""),
                               font.boldened(), titleColour);
 
         attributed.append(body, font, bodyColour);
@@ -265,9 +265,8 @@ inline juce::Rectangle<int> placeExplanationTipBelowOrAbove(
 // so texts can be filled in later without rewiring.
 //
 // The tip dismisses immediately when the pointer leaves the anchor area or
-// when any mouse button is clicked anywhere in the parent; it also hides on
-// its own after explanationHoverVisibleMs so a long explanation can never
-// keep covering adjacent controls while the pointer rests on the anchor.
+// when any mouse button is clicked anywhere in the parent; it stays visible
+// for as long as the pointer remains over the anchor.
 //
 // Registered anchors should have their native JUCE tooltip cleared by the
 // caller (see MacroSixEditor::registerExplanationAnchor), otherwise the
@@ -305,14 +304,16 @@ public:
     void addAnchor(juce::Component* anchor,
                    std::function<juce::String()> textProvider,
                    std::function<int()> maxWidthProvider = {},
-                   std::function<juce::String()> titleProvider = {})
+                   std::function<juce::String()> titleProvider = {},
+                   std::function<int()> textLeftProvider = {})
     {
         if (anchor == nullptr)
             return;
 
         entries.push_back({ anchor, std::move(textProvider),
                             std::move(maxWidthProvider),
-                            std::move(titleProvider) });
+                            std::move(titleProvider),
+                            std::move(textLeftProvider) });
         anchor->addMouseListener(this, true);
     }
 
@@ -443,6 +444,7 @@ private:
         std::function<juce::String()> provider;
         std::function<int()> maxWidthProvider;
         std::function<juce::String()> titleProvider;
+        std::function<int()> textLeftProvider;
     };
 
     juce::Component* findAnchor(juce::Component* component) const
@@ -488,15 +490,6 @@ private:
         if (! enabled)
             return;
 
-        if (tip.isVisible())
-        {
-            // Maximum on-screen time elapsed: dismiss so the card cannot
-            // block the controls under it; it only returns after the pointer
-            // leaves and enters the anchor again.
-            dismissCurrentAnchor();
-            return;
-        }
-
         if (currentAnchor == nullptr)
             return;
 
@@ -522,8 +515,20 @@ private:
         tip.setText(text);
         tip.setTitle(title);
 
-        const auto anchorRect = parent.getLocalArea(
+        auto anchorRect = parent.getLocalArea(
             currentAnchor, currentAnchor->getLocalBounds());
+
+        // Align the tip's text left edge with the visible value/title text
+        // of the hovered control instead of the control's outer bounds.
+        if (const auto* entry = findEntry(currentAnchor);
+            entry != nullptr && entry->textLeftProvider != nullptr)
+        {
+            const int localTextLeft = entry->textLeftProvider();
+
+            if (localTextLeft >= 0)
+                anchorRect.setX(anchorRect.getX() + localTextLeft
+                                - tip.paddingX());
+        }
 
         // Width cap: the section column the anchor sits in (the dropdowns
         // inside a section can be far narrower than their section), never
@@ -567,7 +572,6 @@ if (! editorUsesNewTheme()) {
             anchorRect, width, height, parent.getLocalBounds(), gap));
         tip.setVisible(true);
         tip.toFront(false);
-        startTimer(designtokens::presetPopup::explanationHoverVisibleMs);
     }
 
     juce::Component& parent;

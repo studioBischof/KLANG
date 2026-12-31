@@ -15,6 +15,7 @@
 #include "TutorialOverlay.h"
 #include "FilterResponseGraph.h"
 #include "EnvelopeGraph.h"
+#include "InputCurveGraph.h"
 #include "FilmEffect.h"
 #include "GithubUpdateCheck.h"
 
@@ -608,6 +609,9 @@ private:
     int scrollPx = 0;
 };
 
+class MultiEditSurface;
+class MultiEditBar;
+
 class MacroSixEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
@@ -628,6 +632,9 @@ public:
     // Development helper: write the raw UI without the Film post-process so
     // bloom algorithms can be compared offline on an identical base image.
     void setFilmPostProcessForSnapshot(bool enabled);
+    // Snapshot verification: opens the Input Curves page of the Mod Matrix
+    // section with the given source selected.
+    void showInputCurvesForSnapshot(int source = 0);
     // Forces the Value Labels mode for offline snapshots (0 hidden, 1 drag).
     void setNumbersModeForSnapshot(int mode) { setNumbersMode(mode, false); }
     // Opens the film OSC model dropdown list (snapshot verification).
@@ -705,6 +712,9 @@ private:
 #endif
     void setNumbersMode(int mode, bool saveToState);
     void applyNumbersMode();
+    void setTooltipsEnabled(bool enabled, bool saveToState);
+    void applyTooltipSetting();
+    void syncMidiSettingsUi();
     void registerExplanationAnchor(juce::Component* anchor,
                                    const juce::String& text,
                                    std::function<int()> maxWidthProvider = {},
@@ -722,6 +732,14 @@ private:
     void loadControlTooltips();
     void installControlTooltipsTemplate();
     juce::String controlTooltipText(const juce::String& key) const;
+    juce::String filterTypeTooltipText(int filterType) const;
+    juce::String ladderSubtypeTooltipText(int subtypeIndex) const;
+    juce::String filterArtTooltipText(int filterType, int artIndex) const;
+    juce::String envModeTooltipText(const juce::String& paramId,
+                                    int modeIndex) const;
+    juce::String irModelTooltipText(int modelIndex) const;
+    juce::String modMatrixEntryTooltipText(const juce::String& parameterId,
+                                            int choiceIndex) const;
     juce::File openSourceCreditsFile() const;
     void loadOpenSourceCredits();
     void installOpenSourceCreditsTemplate(const juce::String& heading,
@@ -964,6 +982,7 @@ private:
     bool filmThemeApplied = false;
     int numbersMode = 1;
     int animationMode = 2; // 0 Off, 1 On, 2 Icon (hover toggle)
+    bool tooltipsEnabled = true;
     bool monitorGpu = true; // internal: false after GL fallback
     bool filmCpuFallbackForced = false; // gui-state.json filmCpuFallback
     bool filmSnapshotMode = false; // snapshots keep the full CPU film reference
@@ -1223,17 +1242,68 @@ private:
     std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>,
                kModSlotCount> modAmountAttachment;
 
+    // Multi Edit mode: a slot whose DEST is "Multi" shows a neutral EDIT
+    // button instead of the Amount slider. Clicking it enters the mode; the
+    // DONE button in the bottom Multi Edit bar leaves it.
+    std::array<std::unique_ptr<juce::Button>, kModSlotCount> modMultiEditButton;
+    std::array<std::unique_ptr<juce::Button>, kModSlotCount> modMultiShowButton;
+    std::array<bool, kModSlotCount> multiShowState{};
+    std::array<float, kModSlotCount> multiLiveLast{};
+    juce::uint32 multiLiveRevision = 0;
+    mutable juce::uint32 multiAudioBlocksSeen = 0;
+    mutable double multiAudioLastBlockMs = 0.0;
+    bool multiLastFxOverlayVisible = false;
+    std::unique_ptr<MultiEditSurface> multiEditSurface;
+    std::unique_ptr<MultiEditBar> multiEditBar;
+    int multiEditSlot = -1;
+    juce::uint32 multiEditRevision = 0;
+    bool slotIsMultiDestination(int slot) const;
+    void startMultiEdit(int slot);
+    void stopMultiEdit();
+    void refreshMultiEditUI();
+    void updateMultiEditBounds();
+    void bringMultiEditToFront();
+    void tickMultiLive();
+    float multiLiveValueForDisplay(int slot) const;
+    void updateMultiRowButtons();
+    std::unique_ptr<juce::Timer> multiLiveTimer;
+    juce::String multiSourceName(int slot) const;
+
     // The matrix starts with one row and grows on demand. Once a page is full,
     // the title switch exposes the next page of slots.
     SectionPageSwitch modPageSwitch;
-    // Film: the section title itself becomes the page dropdown
-    // ("MOD MATRIX 1" / "MOD MATRIX 2") once a second page exists.
+    // Film: the section title is the page dropdown: "MOD MATRIX" (becomes
+    // "MOD MATRIX 1" / "MOD MATRIX 2" once a second page exists) followed by
+    // "INPUT CURVES".
     SectionTitleSwitch modMatrixTitleSwitch;
     DashedAddButton modAddButton;
     int modVisibleSlots = 1;
+    std::array<bool, kModSlotCount> modMultiRowState{};
     int modPage = 0;
+    int modPageCount = 1;
+    bool modShowInputCurves = false;
+    int modCurveSource = 0;
     void syncModMatrixSlots();
     void updateModSlotVisuals(int index);
+    friend class MultiEditSurface;
+    friend class MultiEditBar;
+
+    // Input Curves page (Mod Matrix section): source value dropdown, curve
+    // graph with live MIDI marker, LIN/EXP/LOG/S segment and readout.
+    ModelComboBox inputCurveSourceBox;
+    std::unique_ptr<InputCurveGraph> inputCurveGraph;
+    InputCurveReadout inputCurveReadout;
+    MacroSixPushButton curveLinButton { "LINEAR" };
+    MacroSixPushButton curveCurveButton { "CURVE" };
+    MacroSixPushButton curveSButton { "S-CURVE" };
+    std::array<std::unique_ptr<juce::ParameterAttachment>,
+               inputcurve::sourceCount * 3>
+        inputCurveAttachments;
+    std::unique_ptr<BrowserPopup> inputCurveSourceBrowser;
+    void syncInputCurveControls();
+    void setInputCurveShape(int shape);
+    void showInputCurveSourceMenu();
+    void layoutInputCurveControls(juce::Rectangle<int> contentFrame);
 
     juce::Label tuningLabel;
     juce::Label harmonicsTitle;

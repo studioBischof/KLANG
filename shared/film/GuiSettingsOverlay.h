@@ -5,6 +5,34 @@
 // style/CRT controls and highlight picker are not part of the Film overlay.
 // Created class names stay in namespace polyui.
 
+// Native combo popup bounded by the shared dropdown height limit
+// (presetPopup::panelMaxH = 470 px, scrollable, never full screen height).
+// Long lists such as MIDI CC 0..127 therefore scroll instead of covering the
+// entire display.
+class BoundedPopupComboBox : public PresetComboBox
+{
+public:
+    BoundedPopupComboBox()
+    {
+        interaction::declare(*this, interaction::Cursor::Hand,
+                             interaction::Hover::None);
+    }
+
+    void showPopup() override
+    {
+        if (! isEnabled())
+            return;
+
+        // Let JUCE build the menu from the items and show it through the
+        // standard async combo popup path (the earlier custom in-panel host
+        // never became visible inside the settings sheet).
+        juce::ComboBox::showPopup();
+    }
+
+private:
+    juce::Component popupAreaHost;
+};
+
 class GuiSettingsOverlay : public juce::Component
 {
 public:
@@ -73,8 +101,10 @@ public:
             const int rightEnd = panel.getWidth() - pad;
             drawTitleRule(numbersCaption, leftEnd);
             drawTitleRule(animationsCaption, rightEnd);
-            drawTitleRule(folderCaption, leftEnd);
+            drawTitleRule(tooltipsCaption, leftEnd);
+            drawTitleRule(folderCaption, rightEnd);
             drawTitleRule(mcpCaption, rightEnd);
+            drawTitleRule(midiCaption, leftEnd);
 
         };
 
@@ -92,6 +122,14 @@ public:
         animationsCaption.setText(texts.animations, juce::dontSendNotification);
         styleCaptionLabel(animationsCaption);
         panel.addAndMakeVisible(animationsCaption);
+
+        tooltipsCaption.setText(texts.tooltips, juce::dontSendNotification);
+        styleCaptionLabel(tooltipsCaption);
+        panel.addAndMakeVisible(tooltipsCaption);
+
+        midiCaption.setText("MIDI", juce::dontSendNotification);
+        styleCaptionLabel(midiCaption);
+        panel.addAndMakeVisible(midiCaption);
 
         folderCaption.setText(texts.folder, juce::dontSendNotification);
         styleCaptionLabel(folderCaption);
@@ -173,6 +211,12 @@ public:
         animOffButton.setV05SegmentGroup(0, 3, false);
         animOnButton.setV05SegmentGroup(1, 3, false);
         animIconButton.setV05SegmentGroup(2, 3, false);
+        setup(tooltipOffButton, texts.tooltipsOff);
+        setup(tooltipOnButton, texts.tooltipsOn);
+        tooltipOffButton.setV05SegmentGroup(0, 2, false);
+        tooltipOnButton.setV05SegmentGroup(1, 2, false);
+        tooltipOffButton.setTooltip("Turn hover explanations off");
+        tooltipOnButton.setTooltip("Turn hover explanations on");
         animOffButton.setTooltip("Hide live graph animations completely");
         animOnButton.setTooltip(
             "Always show live graph animations (learning aid for beginners)");
@@ -274,12 +318,90 @@ public:
         animOffButton.onClick = [this] { if (onAnimationModeSelected) onAnimationModeSelected(0); };
         animOnButton.onClick = [this] { if (onAnimationModeSelected) onAnimationModeSelected(1); };
         animIconButton.onClick = [this] { if (onAnimationModeSelected) onAnimationModeSelected(2); };
+        tooltipOffButton.onClick = [this]
+        {
+            if (onTooltipsEnabledChanged) onTooltipsEnabledChanged(false);
+        };
+        tooltipOnButton.onClick = [this]
+        {
+            if (onTooltipsEnabledChanged) onTooltipsEnabledChanged(true);
+        };
+
+        for (int m = 0; m < 3; ++m)
+        {
+            auto& label = macroMidiLabel[(size_t) m];
+            label.setText("MACRO " + juce::String(m + 1),
+                          juce::dontSendNotification);
+            styleCaptionLabel(label);
+            panel.addAndMakeVisible(label);
+
+            auto setupCombo = [this](juce::ComboBox& box)
+            {
+                box.setColour(juce::ComboBox::backgroundColourId, control);
+                box.setColour(juce::ComboBox::textColourId, text);
+                box.setColour(juce::ComboBox::outlineColourId, outline);
+                box.setColour(juce::ComboBox::arrowColourId, accent);
+                box.setLookAndFeel(&editorLookAndFeel());
+                box.getProperties().set("filmValueUpperCase", true);
+                box.getProperties().set("filmValueNoCondense", true);
+                // Reserve room for the left step triangle inside the box,
+                // matching the mod-matrix dropdowns; without the inset the
+                // left arrow is clipped at the box edge.
+                box.getProperties().set(
+                    "filmTextLeftInset",
+                    klangtheme::film::listLayout::valueArrowRoom);
+                panel.addAndMakeVisible(box);
+            };
+
+            setupCombo(macroChannelBox[(size_t) m]);
+            setupCombo(macroCcBox[(size_t) m]);
+            macroChannelBox[(size_t) m].setTitle(
+                "Macro " + juce::String(m + 1) + " MIDI channel");
+            macroChannelBox[(size_t) m].setDescription(
+                "MIDI channel filter for this macro source");
+            macroCcBox[(size_t) m].setTitle(
+                "Macro " + juce::String(m + 1) + " MIDI CC");
+            macroCcBox[(size_t) m].setDescription(
+                "MIDI controller number for this macro source");
+            macroChannelBox[(size_t) m].addItem("All", 1);
+
+            for (int ch = 1; ch <= 16; ++ch)
+                macroChannelBox[(size_t) m].addItem(
+                    "Ch " + juce::String(ch), ch + 1);
+
+            macroCcBox[(size_t) m].addItem("Off", 1);
+
+            for (int cc = 0; cc <= 127; ++cc)
+                macroCcBox[(size_t) m].addItem(
+                    "CC " + juce::String(cc), cc + 2);
+
+            macroChannelBox[(size_t) m].setSelectedId(1,
+                                                       juce::dontSendNotification);
+            macroCcBox[(size_t) m].setSelectedId(1,
+                                                 juce::dontSendNotification);
+
+            const auto notify = [this, m]
+            {
+                const int channel =
+                    juce::jmax(0, macroChannelBox[(size_t) m].getSelectedId() - 1);
+                const int ccId = macroCcBox[(size_t) m].getSelectedId();
+                const int cc = ccId <= 1 ? -1 : ccId - 2;
+
+                if (onMacroMidiAssignmentChanged)
+                    onMacroMidiAssignmentChanged(m, channel, cc);
+            };
+
+            macroChannelBox[(size_t) m].onChange = notify;
+            macroCcBox[(size_t) m].onChange = notify;
+        }
         closeButton.onClick = [this] { if (onClose) onClose(); };
     }
 
     std::function<void(int)> onThemeSelected;
     std::function<void(int)> onNumbersModeSelected;
     std::function<void(int)> onAnimationModeSelected;
+    std::function<void(bool)> onTooltipsEnabledChanged;
+    std::function<void(int, int, int)> onMacroMidiAssignmentChanged;
     std::function<void()> onClose;
     std::function<void()> onRescan;
     std::function<void()> onOpenFolder;
@@ -419,7 +541,23 @@ public:
         resized();
     }
 
-    void setState(int themeIndex, int numbersMode, int animationMode)
+    void setMacroMidiAssignments(const std::array<int, 3>& channels,
+                                 const std::array<int, 3>& ccs)
+    {
+        for (int m = 0; m < 3; ++m)
+        {
+            const int channel = juce::jlimit(0, 16, channels[(size_t) m]);
+            const int cc = ccs[(size_t) m];
+            macroChannelBox[(size_t) m].setSelectedId(
+                channel + 1, juce::dontSendNotification);
+            macroCcBox[(size_t) m].setSelectedId(
+                cc < 0 ? 1 : juce::jlimit(0, 127, cc) + 2,
+                juce::dontSendNotification);
+        }
+    }
+
+    void setState(int themeIndex, int numbersMode, int animationMode,
+                  bool tooltipsEnabled)
     {
         juce::ignoreUnused(themeIndex);
         hideButton.setToggleState(numbersMode == 0, juce::dontSendNotification);
@@ -430,6 +568,10 @@ public:
                                     juce::dontSendNotification);
         animIconButton.setToggleState(animationMode == 2,
                                       juce::dontSendNotification);
+        tooltipOffButton.setToggleState(! tooltipsEnabled,
+                                        juce::dontSendNotification);
+        tooltipOnButton.setToggleState(tooltipsEnabled,
+                                       juce::dontSendNotification);
 
         versionLabel.setColour(juce::Label::textColourId, text);
         hintLabel.setColour(juce::Label::textColourId, dimText);
@@ -470,8 +612,8 @@ public:
                 ? 14 + 6 + creditRows * creditLineHeight
                       + (creditRows > 0 ? (creditRows - 1) * creditLineGap : 0)
                 : 0;
-        constexpr float baseHeight = 364.0f;
-        constexpr float creditsBase = 380.0f;
+        constexpr float baseHeight = 458.0f;
+        constexpr float creditsBase = 474.0f;
         const float statusHeight = renderStatusVisible ? 40.0f : 0.0f;
         const float virtHeight =
             (creditsVisible ? (float)(creditsBase + creditsHeight) : baseHeight)
@@ -529,9 +671,11 @@ public:
             body.removeFromTop(8);
         }
 
-        // Two-column settings grid:
-        //   VALUE LABELS | ANIMATIONS
-        //   USER FOLDER  | MCP SERVER
+        // Two-column settings grid. Left and right sections always start at
+        // the same height, row by row, so titles and rule lines are flush:
+        //   Row 1: VALUE LABELS | ANIMATIONS
+        //   Row 2: TOOLTIPS     | USER FOLDER
+        //   Row 3: MIDI         | MCP SERVER
         // followed by the full-width VERSION footer and THANKS credits block.
         constexpr int columnGap = 24;
         const int columnWidth = (body.getWidth() - columnGap) / 2;
@@ -543,44 +687,66 @@ public:
         const int hintLines = juce::jmax(
             1, juce::StringArray::fromLines(wrappedHint).size());
         const int hintHeight = hintLines * 16;
-        auto topRow =
-            body.removeFromTop(14 + 8 + buttonRowH + 8 + hintHeight);
-        auto numbersColumn = topRow.removeFromLeft(columnWidth);
-        topRow.removeFromLeft(columnGap);
-        auto animationsColumn = topRow.removeFromLeft(columnWidth);
+        constexpr int sectionGap = 20;
+        constexpr int mcpHintHeight = 32;
+        constexpr int midiRowGap = 6;
+        constexpr int midiRows = 3;
 
-        numbersCaption.setBounds(numbersColumn.removeFromTop(14));
-        numbersColumn.removeFromTop(8);
+        const int row1Height = juce::jmax(
+            14 + 8 + buttonRowH + 8 + hintHeight,
+            14 + 8 + buttonRowH);
+        const int row2Height = 14 + 8 + buttonRowH;
+        const int midiBlockHeight =
+            14 + 8 + midiRows * buttonRowH + (midiRows - 1) * midiRowGap;
+        const int mcpBlockHeight =
+            14 + 8 + buttonRowH + 4 + 16 + 6 + mcpHintHeight;
+        const int row3Height = juce::jmax(midiBlockHeight, mcpBlockHeight);
 
-        auto numbersRow = numbersColumn.removeFromTop(buttonRowH);
-        // Compact 2-cell segmented toggle: both cells equal width from the
-        // widest label + padding, left-aligned; the rest of the row stays free.
+        auto grid = body.removeFromTop(
+            row1Height + sectionGap + row2Height + sectionGap + row3Height);
+        auto leftColumn = grid.removeFromLeft(columnWidth);
+        grid.removeFromLeft(columnGap);
+        auto rightColumn = grid.removeFromLeft(columnWidth);
+
+        // ---- Row 1 left: VALUE LABELS ------------------------------------
         {
-            const auto measureFont = juce::Font(klangfont::options(
-                juce::jmin(designtokens::typography::buttonMax,
-                           (float) numbersRow.getHeight()
-                               * designtokens::typography::heightRatio)));
-            const int labelW = juce::jmax(
-                juce::roundToInt(juce::GlyphArrangement::getStringWidth(
-                    measureFont, hideButton.getButtonText())),
-                juce::roundToInt(juce::GlyphArrangement::getStringWidth(
-                    measureFont, dragButton.getButtonText())));
-            const int cellWidth = juce::jmin(
-                labelW + 28, juce::jmax(1, numbersRow.getWidth() / 2));
-            hideButton.setBounds(numbersRow.removeFromLeft(cellWidth));
-            dragButton.setBounds(numbersRow.removeFromLeft(cellWidth));
+            auto numbersBox = leftColumn.removeFromTop(row1Height);
+            numbersCaption.setBounds(numbersBox.removeFromTop(14));
+            numbersBox.removeFromTop(8);
+
+            auto numbersRow = numbersBox.removeFromTop(buttonRowH);
+            // Compact 2-cell segmented toggle: both cells equal width from the
+            // widest label + padding, left-aligned; the rest of the row stays
+            // free.
+            {
+                const auto measureFont = juce::Font(klangfont::options(
+                    juce::jmin(designtokens::typography::buttonMax,
+                               (float) numbersRow.getHeight()
+                                   * designtokens::typography::heightRatio)));
+                const int labelW = juce::jmax(
+                    juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                        measureFont, hideButton.getButtonText())),
+                    juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                        measureFont, dragButton.getButtonText())));
+                const int cellWidth = juce::jmin(
+                    labelW + 28, juce::jmax(1, numbersRow.getWidth() / 2));
+                hideButton.setBounds(numbersRow.removeFromLeft(cellWidth));
+                dragButton.setBounds(numbersRow.removeFromLeft(cellWidth));
+            }
+
+            numbersBox.removeFromTop(8);
+            hintLabel.setText(wrappedHint, juce::dontSendNotification);
+            hintLabel.setJustificationType(juce::Justification::topLeft);
+            hintLabel.setBounds(numbersBox.removeFromTop(hintHeight));
         }
 
-        numbersColumn.removeFromTop(8);
-        hintLabel.setText(wrappedHint, juce::dontSendNotification);
-        hintLabel.setJustificationType(juce::Justification::topLeft);
-        hintLabel.setBounds(numbersColumn.removeFromTop(hintHeight));
-
-        animationsCaption.setBounds(animationsColumn.removeFromTop(14));
-        animationsColumn.removeFromTop(8);
-
-        auto animationsRow = animationsColumn.removeFromTop(buttonRowH);
+        // ---- Row 1 right: ANIMATIONS -------------------------------------
         {
+            auto animationsBox = rightColumn.removeFromTop(row1Height);
+            animationsCaption.setBounds(animationsBox.removeFromTop(14));
+            animationsBox.removeFromTop(8);
+
+            auto animationsRow = animationsBox.removeFromTop(buttonRowH);
             const auto measureFont = juce::Font(klangfont::options(
                 juce::jmin(designtokens::typography::buttonMax,
                            (float) animationsRow.getHeight()
@@ -597,35 +763,107 @@ public:
             animIconButton.setBounds(animationsRow.removeFromLeft(cellWidth));
         }
 
-        body.removeFromTop(10);
-        constexpr int mcpHintHeight = 32;
-        auto secondRow = body.removeFromTop(
-            14 + 8 + buttonRowH + 4 + 16 + 6 + mcpHintHeight);
-        auto folderColumn = secondRow.removeFromLeft(columnWidth);
-        secondRow.removeFromLeft(columnGap);
-        auto mcpColumn = secondRow.removeFromLeft(columnWidth);
-
-        folderCaption.setBounds(folderColumn.removeFromTop(14));
-        folderColumn.removeFromTop(8);
-
-        auto folderRow = folderColumn.removeFromTop(buttonRowH);
-        const int folderLabelW = juce::jmax(
-            textWidth(rescanButton.getButtonText()),
-            textWidth(openFolderButton.getButtonText()));
-        const int folderWidth = juce::jmin(
-            juce::jmax(folderLabelW + 40, 120),
-            juce::jmax(1, (folderRow.getWidth() - gap) / 2));
-        rescanButton.setBounds(folderRow.removeFromLeft(folderWidth));
-        folderRow.removeFromLeft(gap);
-        openFolderButton.setBounds(folderRow.removeFromLeft(folderWidth));
-
-        // MCP server: off/on toggle, Copy URL and the local endpoint URL (or
-        // an error status when the port is already in use).
-        mcpCaption.setBounds(mcpColumn.removeFromTop(14));
-        mcpColumn.removeFromTop(8);
-
-        auto mcpRow = mcpColumn.removeFromTop(buttonRowH);
+        // ---- Row 2 left: TOOLTIPS ----------------------------------------
+        leftColumn.removeFromTop(sectionGap);
         {
+            auto tooltipsBox = leftColumn.removeFromTop(row2Height);
+            tooltipsCaption.setBounds(tooltipsBox.removeFromTop(14));
+            tooltipsBox.removeFromTop(8);
+            auto tooltipsRow = tooltipsBox.removeFromTop(buttonRowH);
+            const auto measureFont = juce::Font(klangfont::options(
+                juce::jmin(designtokens::typography::buttonMax,
+                           (float) tooltipsRow.getHeight()
+                               * designtokens::typography::heightRatio)));
+            const int labelW = juce::jmax(
+                juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                    measureFont, tooltipOffButton.getButtonText())),
+                juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                    measureFont, tooltipOnButton.getButtonText())));
+            const int cellWidth = juce::jmin(
+                labelW + 28, juce::jmax(1, tooltipsRow.getWidth() / 2));
+            tooltipOffButton.setBounds(
+                tooltipsRow.removeFromLeft(cellWidth));
+            tooltipOnButton.setBounds(
+                tooltipsRow.removeFromLeft(cellWidth));
+        }
+
+        // ---- Row 2 right: USER FOLDER ------------------------------------
+        rightColumn.removeFromTop(sectionGap);
+        {
+            auto folderBox = rightColumn.removeFromTop(row2Height);
+            folderCaption.setBounds(folderBox.removeFromTop(14));
+            folderBox.removeFromTop(8);
+            auto folderRow = folderBox.removeFromTop(buttonRowH);
+            const int folderLabelW = juce::jmax(
+                textWidth(rescanButton.getButtonText()),
+                textWidth(openFolderButton.getButtonText()));
+            const int folderWidth = juce::jmin(
+                juce::jmax(folderLabelW + 40, 120),
+                juce::jmax(1, (folderRow.getWidth() - gap) / 2));
+            rescanButton.setBounds(folderRow.removeFromLeft(folderWidth));
+            folderRow.removeFromLeft(gap);
+            openFolderButton.setBounds(folderRow.removeFromLeft(folderWidth));
+        }
+
+        // ---- Row 3 left: MIDI macro source assignments -------------------
+        // (Channel All/1..16 + CC Off/0..127), one stacked row per macro.
+        leftColumn.removeFromTop(sectionGap);
+        {
+            auto midiBlock = leftColumn.removeFromTop(row3Height);
+            midiCaption.setBounds(midiBlock.removeFromTop(14));
+            midiBlock.removeFromTop(8);
+
+            int labelW = 0;
+
+            for (int m = 0; m < 3; ++m)
+                labelW = juce::jmax(
+                    labelW,
+                    juce::roundToInt(
+                        juce::GlyphArrangement::getStringWidth(
+                            macroMidiLabel[(size_t) m].getFont(),
+                            macroMidiLabel[(size_t) m].getText())));
+
+            labelW += 8;
+
+            for (int m = 0; m < 3; ++m)
+            {
+                auto midiRow = midiBlock.removeFromTop(buttonRowH);
+
+                if (m + 1 < midiRows)
+                    midiBlock.removeFromTop(midiRowGap);
+
+                const int labelWidth =
+                    juce::jmin(labelW, juce::jmax(1, midiRow.getWidth()));
+                macroMidiLabel[(size_t) m].setBounds(
+                    midiRow.removeFromLeft(labelWidth));
+                midiRow.removeFromLeft(6);
+                // Compact content-width dropdowns kept close together (do
+                // not stretch them across the section column).
+                constexpr int boxGap = 12;
+                constexpr int channelBoxW = 74;
+                constexpr int ccBoxW = 86;
+                macroChannelBox[(size_t) m].setBounds(
+                    midiRow.removeFromLeft(
+                        juce::jmax(1, juce::jmin(channelBoxW,
+                                                 midiRow.getWidth()))));
+                midiRow.removeFromLeft(boxGap);
+                macroCcBox[(size_t) m].setBounds(
+                    midiRow.removeFromLeft(
+                        juce::jmax(1, juce::jmin(ccBoxW,
+                                                 midiRow.getWidth()))));
+            }
+        }
+
+        // ---- Row 3 right: MCP SERVER -------------------------------------
+        // Off/on toggle, Copy URL and the local endpoint URL (or an error
+        // status when the port is already in use).
+        rightColumn.removeFromTop(sectionGap);
+        {
+            auto mcpBox = rightColumn.removeFromTop(row3Height);
+            mcpCaption.setBounds(mcpBox.removeFromTop(14));
+            mcpBox.removeFromTop(8);
+
+            auto mcpRow = mcpBox.removeFromTop(buttonRowH);
             const auto measureFont = juce::Font(klangfont::options(
                 juce::jmin(designtokens::typography::buttonMax,
                            (float) mcpRow.getHeight()
@@ -644,20 +882,20 @@ public:
                 textWidth(copyMcpButton.getButtonText()) + 28,
                 juce::jmax(1, mcpRow.getWidth()));
             copyMcpButton.setBounds(mcpRow.removeFromLeft(copyWidth));
-        }
 
-        mcpColumn.removeFromTop(4);
-        mcpStatusLabel.setBounds(mcpColumn.removeFromTop(16));
-        mcpColumn.removeFromTop(6);
-        mcpHintLabel.setText(
-            preventWidowLine(texts.mcpHint, mcpHintLabel.getFont(),
-                             (float) columnWidth),
-            juce::dontSendNotification);
-        mcpHintLabel.setBounds(mcpColumn.removeFromTop(mcpHintHeight));
+            mcpBox.removeFromTop(4);
+            mcpStatusLabel.setBounds(mcpBox.removeFromTop(16));
+            mcpBox.removeFromTop(6);
+            mcpHintLabel.setText(
+                preventWidowLine(texts.mcpHint, mcpHintLabel.getFont(),
+                                 (float) columnWidth),
+                juce::dontSendNotification);
+            mcpHintLabel.setBounds(mcpBox.removeFromTop(mcpHintHeight));
+        }
 
         // The version/URL/credits footer is only supporting text: give it
         // clearly more air below the last menu row.
-        body.removeFromTop(14);
+        body.removeFromTop(28);
         auto aboutRow = body.removeFromTop(40);
         auto versionRow = aboutRow.removeFromTop(18);
         {
@@ -764,14 +1002,21 @@ private:
     juce::Label title;
     juce::Label numbersCaption;
     juce::Label animationsCaption;
+    juce::Label tooltipsCaption;
     juce::Label folderCaption;
     juce::Label mcpCaption;
+    juce::Label midiCaption;
+    std::array<juce::Label, 3> macroMidiLabel;
+    std::array<BoundedPopupComboBox, 3> macroChannelBox;
+    std::array<BoundedPopupComboBox, 3> macroCcBox;
     PolyOverlayPanel panel;
     GuiSettingsButton hideButton;
     GuiSettingsButton dragButton;
     GuiSettingsButton animOffButton;
     GuiSettingsButton animOnButton;
     GuiSettingsButton animIconButton;
+    GuiSettingsButton tooltipOffButton;
+    GuiSettingsButton tooltipOnButton;
     FlashTextButton rescanButton;
     FlashTextButton openFolderButton;
     GuiSettingsButton mcpOffButton;

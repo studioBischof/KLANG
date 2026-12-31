@@ -101,10 +101,39 @@ Mehrfacheinträge.
 - **Build bleibt Pflicht** für Code-, DSP-, UI-Layout- und neue
   Parameter-/Schema-Änderungen.
 
+### Tooltip- und Textänderungen (kein Build)
+
+- **Tooltip-Stil:** Titelbegriffe nicht in der Erklärung wiederholen. Wörter,
+  die bereits im Control-/Eintrags-Titel stehen (z. B. `LFO 1 Half`,
+  `Amp Atk`, `Filter/Cutoff`), im Tooltip-Satz nicht erneut nennen; nur den
+  Effekt/Charakter in einem Satz beschreiben (Beispiel: Titel `LFO 1 Half` →
+  „Runs at the slower rate with the same waveform and fades.“). Das gilt für
+  alle neu generierten Tooltips und Textvorschläge.
+- Reine Wortlaut- und Tooltip-Änderungen ausschließlich in den Textdateien
+  unter `Documents/KLANG/` vornehmen (z. B. `Tooltips.json`,
+  `ui/settings.json`, `ui/*.json`, `Credits.json`).
+- Dafür **keinen CMake-Build, kein Deploy und keinen `run-checks`-Lauf**
+  anstoßen – auch nicht „zur Kontrolle“.
+- Keine Texte in C++-Fallbacks/Defaults nachziehen, solange ohnehin kein
+  Code-Build ansteht. Eingebettete Defaults und ggf. neue Keys werden erst
+  beim nächsten Release oder bei einem aus anderen Gründen notwendigen Build
+  übernommen.
+- Ein Build/Check ist nur nötig, wenn sich das Code-Verhalten ändert (neue
+  Tooltip-Logik, neue UI-Controls, Layout/Schema/Parameter); danach die
+  Textdateien wie gewohnt mitpflegen.
+
 ## Verifikations-Pipeline (headless)
 
-- Vor Abschluss von Code-/DSP-/UI-Änderungen: `pwsh tools/run-checks.ps1` laufen
-  lassen (baut `KLANGRender`, 40 Gate-Checks inkl. Unit-Tests, Layout- und
+- **Feature-Entwicklung: nicht zu viel testen.** Während der Planung und
+  Umsetzung neuer Features/Fixes keine vollständige Testpipeline nach jedem
+  Zwischenschritt fahren (kein `run-checks.ps1`, keine Audio-Safety-, Nulltest-,
+  Layout-/Content- oder MCP-Gates als Zwischenkontrolle). Ein normaler
+  CMake-Build des benötigten Targets (z. B. `KLANG_VST3`) plus kurzer Host-Test
+  reicht für die Iteration. Erst beim **Release** (oder auf ausdrückliche
+  Anweisung des Nutzers) die echten Tests/Prüfungen für die Plugin-Dateien
+  fahren.
+- Beim Release / auf Anweisung: `pwsh tools/run-checks.ps1` laufen lassen (baut
+  `KLANGRender`, 40 Gate-Checks inkl. Unit-Tests, Layout- und
   Content-Validierung, `--check-mcp` + Doku-Sync, Nulltest-Hashes, advisory
   Benchmark). Erwartet:
   `run-checks: pass=40 fail=0 known-fail=0 nulltest=11/11 bench=14/14 ...`.

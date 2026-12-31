@@ -1024,6 +1024,29 @@ public:
         updateExplanationCard();
     }
 
+    // Hovering a plain entry in an ancestor column means the user is browsing
+    // that column, not a deeper folder: close the subfolder column(s) below it.
+    void collapseHierarchicalBelow(int column)
+    {
+        if (! hierarchicalFolders || column < 0
+            || column >= (int) hPath.size())
+            return;
+
+        const int lastVisibleColumn = juce::jlimit(0, kMaxColumns - 1, column);
+        hPath.resize((size_t) lastVisibleColumn);
+        selectedFolder = hPath.empty() ? nullptr : hPath.back();
+
+        for (int c = lastVisibleColumn + 1; c < kMaxColumns; ++c)
+        {
+            hoverFor(c) = -1;
+            highlightFor(c) = -1;
+        }
+
+        activeColumn = lastVisibleColumn;
+        rebuildHierarchicalRows();
+        layoutHierarchical();
+    }
+
     void layoutHierarchical()
     {
         if (getWidth() <= 0 || getHeight() <= 0)
@@ -2318,6 +2341,15 @@ private:
                     {
                         selectFolder(row.folder, column == 1);
                     }
+                    updateExplanationCard();
+                    return;
+                }
+
+                if (! row.isFolder && row.entry != nullptr
+                    && hierarchicalFolders
+                    && column < (int) hPath.size())
+                {
+                    collapseHierarchicalBelow(column);
                     updateExplanationCard();
                     return;
                 }

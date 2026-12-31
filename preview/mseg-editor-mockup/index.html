@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>KLANG - MSEG Editor Overlay (Mockup)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 36px 64px;
+    background: #141517; color: #f5f2ed;
+    font-family: "Segoe UI", -apple-system, Arial, sans-serif;
+  }
+  h1 { font-size: 1.05rem; letter-spacing: .1em; font-weight: 600; margin: 0 0 6px; }
+  p.sub { margin: 0 0 28px; color: #a9acb2; font-size: .86rem; max-width: 960px; line-height: 1.5; }
+  h2 { font-size: .8rem; letter-spacing: .12em; color: #c9ccd1; font-weight: 600;
+       margin: 34px 0 10px; text-transform: uppercase; }
+  figure { margin: 0 0 14px; background: #1d2024; border: 1px solid #34383e; padding: 12px; }
+  img { display: block; width: 100%; height: auto; }
+  figcaption { margin-top: 10px; color: #9ea2a9; font-size: .8rem; line-height: 1.55; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 16px; align-items: start; }
+  @media (max-width: 1100px) { .pair { grid-template-columns: 1fr; } }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: .78rem; color: #d8dbe0; }
+</style>
+</head>
+<body>
+  <h1>MSEG-EDITOR &mdash; OVERLAY-MOCKUP (FILM, BITWIG-CURVES-ANGELEHNT)</h1>
+  <p class="sub">
+    Konzeptvorschau, kein Plugin-Code. Sheet 920 &times; 444 &uuml;ber dem abgedunkelten Editor
+    (Scrim #141517 70 %). Titel <code>MSEG EDITOR</code> oben links, Preset-Dropdown oben rechts,
+    Canvas 864 &times; 312. Unten: Tool-Leiste (Pointer, Stift, Step/Half-Step/Saw up/Saw down/Triangle),
+    Punkt-Readout, <code>SNAP 16 &times; 4</code>, <code>RESET</code>, <code>CLOSE</code>.
+    Anordnung und Gesten angelehnt an Bitwigs Curves-Editor.
+  </p>
+
+  <h2>1 &middot; Overlay im Editor-Kontext (1388 &times; 748)</h2>
+  <figure>
+    <img src="mseg-editor-overlay.png" alt="MSEG Overlay &uuml;ber dem Film-Editor">
+    <figcaption>Sheet 920 &times; 444 zentriert &uuml;ber dem Scrim; der Editor bleibt als Kontext sichtbar.</figcaption>
+  </figure>
+
+  <h2>2 &middot; Overlay-Detail (2&times;)</h2>
+  <figure>
+    <img src="mseg-editor-overlay-detail.png" alt="MSEG Overlay Detail">
+    <figcaption>
+      Beispielkurve mit 5 Punkten, Segment 3 ausgew&auml;hlt (Ring); Segment-Griffe als offene Kreise;
+      Playhead bei Phase 0,775. Toolbar: Pointer aktiv; Readout <code>P3  X 0.438  Y -0.400  C +0.300</code>;
+      <code>SNAP 16 &times; 4</code> = 16 Divisionen &times; 4 Unterteilungen.
+    </figcaption>
+  </figure>
+
+  <div class="pair">
+    <div>
+      <h2>3 &middot; Preset-Dropdown + Rechtsklick auf Namen</h2>
+      <figure>
+        <img src="mseg-editor-preset-menu.png" alt="Preset-Dropdown mit Liste und Kontextmen&uuml;">
+        <figcaption>
+          Oben rechts: <code>PRESET  LFO DEFAULT*</code> (Stern = ungespeicherte &Auml;nderung).
+          Liste mit <code>INIT</code> + User-Formen, unten nur <code>SAVE AS...</code>.
+          Rechtsklick auf einen Namen (&bdquo;PLUCK&ldquo;) &ouml;ffnet das bekannte
+          Preset-Kontextmen&uuml;: <code>RENAME</code>, <code>SHOW FILE IN OS</code>,
+          <code>DELETE PRESET</code> (mit R&uuml;ckfrage). <code>INIT</code> hat keins.
+        </figcaption>
+      </figure>
+    </div>
+    <div>
+      <h2>4 &middot; Bereich markieren + Kontextmen&uuml;</h2>
+      <figure>
+        <img src="mseg-editor-context-menu.png" alt="Auswahlrechteck und Kontextmen&uuml;">
+        <figcaption>
+          Ziehen in freier Fl&auml;che = Auswahlrechteck (P2&ndash;P3); Readout
+          <code>2 POINTS  X 0.188-0.438</code>. Rechtsklick: COPY, DUPLICATE, PASTE AT PLAYHEAD,
+          REPEAT &times;2 / &times;4 / TO END, DELETE.
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <h2>5 &middot; LFO-Panel mit MSEG (Ausschnitt 3&times;)</h2>
+  <div class="pair">
+    <div>
+      <figure>
+        <img src="mseg-lfo-panel-preview.png" alt="LFO-Panel mit MSEG-Vorschau">
+        <figcaption>
+          Shape-Wert <code>MSEG</code>, 48-px-Vorschau-Well (read-only, Playhead) mit
+          <code>EDIT</code>-Affordance; Kn&ouml;pfe bleiben 42 px.
+        </figcaption>
+      </figure>
+    </div>
+    <div></div>
+  </div>
+</body>
+</html>

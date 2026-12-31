@@ -107,6 +107,7 @@ constexpr const char* kModAmountIds[10] = {
 constexpr const char* kModEnabledIds[10] = {
     "mod1Enabled", "mod2Enabled", "mod3Enabled", "mod4Enabled", "mod5Enabled",
     "mod6Enabled", "mod7Enabled", "mod8Enabled", "mod9Enabled", "mod10Enabled" };
+constexpr const char* kMacroParamIds[3] = { "macro1", "macro2", "macro3" };
 
 // Free-running poly LFOs spread the unison members of one note evenly around
 // the shared free-running clock. Slot 0 (a single voice, or the main voice of
@@ -322,11 +323,20 @@ inline juce::String modSortName(const ModEntry& entry)
                                      : juce::String(entry.name);
 }
 
-constexpr int kModSourceCount = 22;
+constexpr int kModSourceCount = 27;
 // Number of destination choices. The choice index is mapped to the stable
 // destination id via modDestChoiceIds(); ids never move, the visible order is
 // fixed and grouped by section.
-constexpr int kModDestCount = 84;
+// 84 = "Multi" (appended last so existing choice indices stay valid).
+constexpr int kModDestCount = 130;
+constexpr int kMultiDestChoiceValue = 84;
+// New destinations (ids 85..118) mirror the Multi Edit targets: continuous
+// parameters are applied through directParamDeltaNorm(), switches through the
+// deferred matrix trigger destinations.
+constexpr int kMatrixDestFirst = 85;
+constexpr int kMatrixDestCount = kModDestCount - kMatrixDestFirst;
+constexpr int kMaxModPlans = 10 + MacroSixAudioProcessor::kMultiSlotCount
+                             * MacroSixAudioProcessor::kMultiMaxTargets;
 
 // Names are sorted at startup; the ids stay stable so the DSP switches do not
 // depend on the visible order. The legacy plain names are used as sort keys so
@@ -339,16 +349,16 @@ const std::vector<ModEntry>& sortedModSources()
         std::vector<ModEntry> e{
             { "None", 0 }, { "Ctrl/AT", 1, "AT" },
             { "Env/ENV Amp", 2, "ENV A" }, { "Env/ENV Filter", 3, "ENV F" },
-            { "LFO/LFO1", 4, "LFO1" }, { "Ctrl/MODW", 5, "MODW" },
+            { "LFO/LFO 1", 4, "LFO1" }, { "Ctrl/MODW", 5, "MODW" },
             { "Rand/RAND+-", 6, "RAND" }, { "Seq/SEQ", 7, "SEQ" },
             { "Seq/SEQ T", 8, "SEQ T" }, { "Ctrl/VEL", 9, "VEL" },
-            { "LFO/LFO2", 10, "LFO2" }, { "Env/ENV AUX", 11, "ENV AUX" },
+            { "LFO/LFO 2", 10, "LFO2" }, { "Env/ENV AUX", 11, "ENV AUX" },
             // Appended at the end of the choice list so existing source
             // indices never shift; the popup groups them under "LFO".
-            { "LFO/LFO1/2", 12, "Zz/LFO1/2" },
-            { "LFO/LFO1/4", 13, "Zz/LFO1/4" },
-            { "LFO/LFO2/2", 14, "Zz/LFO2/2" },
-            { "LFO/LFO2/4", 15, "Zz/LFO2/4" },
+            { "LFO/LFO 1 Half", 12, "Zz/LFO1/2" },
+            { "LFO/LFO 1 Quarter", 13, "Zz/LFO1/4" },
+            { "LFO/LFO 2 Half", 14, "Zz/LFO2/2" },
+            { "LFO/LFO 2 Quarter", 15, "Zz/LFO2/4" },
             // Unipolar version of RAND using the same per-note random value.
             { "Rand/RAND+", 16, "Zz/RAND+" },
             // Pitch-bend wheel, bipolar (-1..+1). Appended after all existing
@@ -358,12 +368,22 @@ const std::vector<ModEntry>& sortedModSources()
             // manual offset for any destination (for example Plaits Level /
             // Accent, which otherwise only has a host parameter and no knob).
             // Appended last so existing source choice indices never move.
-            { "Ctrl/+1", 18, "Zzzz/Const +1" },
+            { "Ctrl/Const", 18, "Zzzz/Const +1" },
             // LFO3 sources. Sort keys keep them at the very end of the choice
             // list so existing source indices never shift.
-            { "LFO/LFO3", 19, "Zzzzz/LFO3" },
-            { "LFO/LFO3/2", 20, "Zzzzz/LFO3/2" },
-            { "LFO/LFO3/4", 21, "Zzzzz/LFO3/4" }
+            { "LFO/LFO 3", 19, "Zzzzz/LFO3" },
+            { "LFO/LFO 3 Half", 20, "Zzzzz/LFO3/2" },
+            { "LFO/LFO 3 Quarter", 21, "Zzzzz/LFO3/4" },
+            // MIDI expression pedal (CC 11) and foot controller (CC 4).
+            // Appended so existing source choice indices never move; the
+            // popup sorts its Ctrl folder alphabetically on display.
+            { "Ctrl/Expression", 22, "Zzzzzzz/Expr" },
+            { "Ctrl/Foot", 23, "Zzzzzzz/Foot" },
+            // Host-automatable macro parameters. Appended last so existing
+            // source choice indices never shift; grouped under "Macro".
+            { "Macro/Macro 1", 24, "Zzzzzzzz/Macro 1" },
+            { "Macro/Macro 2", 25, "Zzzzzzzz/Macro 2" },
+            { "Macro/Macro 3", 26, "Zzzzzzzz/Macro 3" }
         };
 
         std::sort(e.begin(), e.end(), [](const ModEntry& a, const ModEntry& b)
@@ -385,10 +405,10 @@ const std::vector<ModEntry>& sortedModSources()
 
 const std::vector<ModEntry>& sortedModDests()
 {
-    // Fixed, grouped order. The list is intentionally not sorted
-    // alphabetically: the choice index is stored in presets and must stay put
-    // when labels change. Braids-only targets use the ids 7/14/20 that the
-    // Plaits list left unused; Plaits-only targets keep 6/8.
+    // Frozen, section-grouped base order. The choice index of every existing
+    // entry must stay fixed for host automation; new destinations are only
+    // appended at the end (the popup groups/sorts by section for display).
+    // Presets additionally store the stable id, resolved by the loader.
     static const auto entries = []
     {
         return std::vector<ModEntry>{
@@ -402,47 +422,42 @@ const std::vector<ModEntry>& sortedModDests()
             { "Osc/Morph", 8 },
             { "Osc/Noise", 9 },
             { "Osc/Noise Filter", 47 },
-            { "Osc/Detune", 19 },
+            { "Osc/Trim", 85 },
+            { "Osc/Plaits Decay", 64 },
+            { "Osc/LPG Colour", 65 },
+            { "Osc/Level Accent", 66 },
+            { "Osc/FM Att", 67 },
+            { "Osc/Timbre Att", 68 },
+            { "Osc/Morph Att", 69 },
+            { "Osc/Bend Range", 63 },
+            { "Osc/Aux OSC", 78 },
             { "Osc/Trigger", 18 },
+            { "Voices/Count", 86 },
+            { "Voices/Unison", 87 },
+            { "Voices/Detune", 19 },
+            { "Voices/Pan Spread", 77 },
+            { "Voices/Voice Phase", 119 },
+            { "Voices/Steal Mode", 120 },
+            { "Voices/Glide Mode", 88 },
+            { "Voices/Glide Time", 17 },
+            { "Voices/Latch", 89 },
+            { "Voices/Kill", 90 },
             { "Filter/Cutoff", 2 },
             { "Filter/Resonance", 15 },
+            { "Filter/Drive", 70 },
+            { "Filter Mods/Mode", 91 },
+            { "Filter Mods/EG Amount", 92 },
+            { "Filter Mods/LFO1 Amount", 93 },
+            { "Filter Mods/Velocity Amount", 94 },
+            { "Filter Mods/Keytrack", 95 },
+            { "Amp/Volume", 1 },
+            { "Amp/Pan", 11 },
+            { "Amp/Vel > Amp", 96 },
+            { "Amp/LFO1 > Amp", 97 },
+            { "Amp/Amp Volume", 98 },
             { "Env/Amp Strength", 3 },
             { "Env/Filter Strength", 4 },
             { "Env/Aux Strength", 21 },
-            { "LFO/LFO1Rate", 22 },
-            { "LFO/LFO2Rate", 23 },
-            { "LFO/LFO1Shape", 24 },
-            { "LFO/LFO2Shape", 25 },
-            { "Seq/Notes", 10 },
-            { "Seq/Pitch", 12 },
-            { "Seq/Range", 13 },
-            { "Seq/Time", 17 },
-            { "Amp/Volume", 1 },
-            { "Amp/Pan", 11 },
-            { "Matrix/MOD1Am", 26 },
-            { "Matrix/MOD2Am", 27 },
-            { "Matrix/MOD3Am", 28 },
-            { "Matrix/MOD4Am", 29 },
-            { "Matrix/MOD5Am", 30 },
-            { "Matrix/MOD6Am", 31 },
-            { "Matrix/MOD7Am", 32 },
-            { "Matrix/MOD8Am", 33 },
-            { "Matrix/MOD9Am", 34 },
-            { "Matrix/MOD10Am", 35 },
-            { "Tape/Drive", 36 },
-            { "Tape/Sat", 37 },
-            { "Tape/Bias", 38 },
-            { "Tape/In", 39 },
-            { "Tape/Out", 40 },
-            { "Tape/Wow Depth", 41 },
-            { "Tape/Wow Rate", 42 },
-            { "Tape/Wow Var", 43 },
-            { "Tape/Wow Drift", 44 },
-            { "Tape/Flut Depth", 45 },
-            { "Tape/Flut Rate", 46 },
-            // Envelope 1 = Amp, 2 = Filter, 3 = Aux. Attack/Decay/Sustain/
-            // Release modulate the envelope parameters; Trig retriggers the
-            // envelope on a rising edge. Appended to keep old choice indices.
             { "Env/Amp Atk", 48 },
             { "Env/Amp Dec", 49 },
             { "Env/Amp Sus", 50 },
@@ -458,40 +473,75 @@ const std::vector<ModEntry>& sortedModDests()
             { "Env/Aux Sus", 60 },
             { "Env/Aux Rel", 61 },
             { "Env/Aux Trig", 62 },
-            // Pitch-bend range target. Appended at the end so old preset
-            // choice indices stay valid.
-            { "Osc/Bend Range", 63 },
-            // Plaits oscillator inputs. Appended after Bend Range so old
-            // preset choice indices stay valid.
-            { "Osc/Plaits Decay", 64 },
-            { "Osc/LPG Colour", 65 },
-            { "Osc/Level Accent", 66 },
-            { "Osc/FM Att", 67 },
-            { "Osc/Timbre Att", 68 },
-            { "Osc/Morph Att", 69 },
-            // Filter drive and LFO delay/fade destinations. Appended so old
-            // preset choice indices stay valid.
-            { "Filter/Drive", 70 },
+            { "LFO/LFO1Rate", 22 },
+            { "LFO/LFO1Shape", 24 },
             { "LFO/LFO1Delay", 71 },
             { "LFO/LFO1Fade", 72 },
             { "LFO/LFO1FadeOut", 73 },
+            { "LFO/LFO1 Sync", 99 },
+            { "LFO/LFO1 Free", 100 },
+            { "LFO/LFO1 Mode", 121 },
+            { "LFO/LFO2Rate", 23 },
+            { "LFO/LFO2Shape", 25 },
             { "LFO/LFO2Delay", 74 },
             { "LFO/LFO2Fade", 75 },
             { "LFO/LFO2FadeOut", 76 },
-            // Pan Spread (unison and internal model-source stereo spread)
-            // appended at the end so existing destination choice indices
-            // stay valid.
-            { "Osc/Pan Spread", 77 },
-            // Plaits AUX OSC mix; appended so existing destination choice
-            // indices stay valid.
-            { "Osc/Aux OSC", 78 },
-            // LFO3 modulation targets. Appended at the end so existing
-            // destination choice indices stay valid.
+            { "LFO/LFO2 Sync", 101 },
+            { "LFO/LFO2 Free", 102 },
+            { "LFO/LFO2 Mode", 122 },
             { "LFO/LFO3Rate", 79 },
             { "LFO/LFO3Shape", 80 },
             { "LFO/LFO3Delay", 81 },
             { "LFO/LFO3Fade", 82 },
-            { "LFO/LFO3FadeOut", 83 }
+            { "LFO/LFO3FadeOut", 83 },
+            { "LFO/LFO3 Sync", 103 },
+            { "LFO/LFO3 Free", 104 },
+            { "LFO/LFO3 Mode", 123 },
+            { "Seq/Notes", 10 },
+            { "Seq/Pitch", 12 },
+            { "Seq/Range", 13 },
+            { "Seq/Sync", 105 },
+            { "Seq/Note Mode", 106 },
+            { "Matrix/MOD1Am", 26 },
+            { "Matrix/MOD2Am", 27 },
+            { "Matrix/MOD3Am", 28 },
+            { "Matrix/MOD4Am", 29 },
+            { "Matrix/MOD5Am", 30 },
+            { "Matrix/MOD6Am", 31 },
+            { "Matrix/MOD7Am", 32 },
+            { "Matrix/MOD8Am", 33 },
+            { "Matrix/MOD9Am", 34 },
+            { "Matrix/MOD10Am", 35 },
+            { "ER/Pre Delay", 107 },
+            { "ER/Low Cut", 108 },
+            { "ER/Mix", 109 },
+            { "ER/Enable", 124 },
+            { "Comp/Threshold", 110 },
+            { "Comp/Ratio", 111 },
+            { "Comp/Attack", 112 },
+            { "Comp/Release", 113 },
+            { "Comp/Makeup", 114 },
+            { "Comp/Auto Gain", 115 },
+            { "Comp/Enable", 125 },
+            { "Tape/Drive", 36 },
+            { "Tape/Sat", 37 },
+            { "Tape/Bias", 38 },
+            { "Tape/In", 39 },
+            { "Tape/Out", 40 },
+            { "Tape/Wow Depth", 41 },
+            { "Tape/Wow Rate", 42 },
+            { "Tape/Wow Var", 43 },
+            { "Tape/Wow Drift", 44 },
+            { "Tape/Wow Sync", 127 },
+            { "Tape/Flut Depth", 45 },
+            { "Tape/Flut Rate", 46 },
+            { "Tape/Flutter Sync", 128 },
+            { "Tape/Auto Gain", 116 },
+            { "Tape/Speed", 117 },
+            { "Tape/Enable", 126 },
+            { "Master/Output", 118 },
+            { "Master/Enable", 129 },
+            { "Multi", 84 }
         };
     }();
 
@@ -506,6 +556,15 @@ juce::StringArray modSourceNames()
         names.add(entry.name);
 
     return names;
+}
+
+// Index of the default modulation source (MODW). "None" stays at index 0 in
+// the parameter list for backward compatibility with old presets but is
+// hidden from the UI; new/empty slots default to MODW.
+int modSourceDefaultChoiceIndex()
+{
+    const int index = modSourceNames().indexOf("Ctrl/MODW");
+    return index >= 0 ? index : 0;
 }
 
 juce::StringArray modDestNames()
@@ -548,6 +607,415 @@ const std::array<int, kModDestCount>& modDestChoiceIds()
     return ids;
 }
 
+} // namespace
+
+int modDestIdForChoice(int choiceIndex)
+{
+    if (choiceIndex < 0 || choiceIndex >= kModDestCount)
+        return 0;
+
+    return modDestChoiceIds()[(size_t) choiceIndex];
+}
+
+int modDestChoiceIndexForId(int id)
+{
+    if (id == 0)
+        return 0;
+
+    for (int i = 0; i < kModDestCount; ++i)
+        if (modDestChoiceIds()[(size_t) i] == id)
+            return i;
+
+    return 0;
+}
+
+int modSourceIdForChoice(int choiceIndex)
+{
+    if (choiceIndex < 0 || choiceIndex >= kModSourceCount)
+        return 0;
+
+    return modSourceChoiceIds()[(size_t) choiceIndex];
+}
+
+int modSourceChoiceIndexForId(int id)
+{
+    if (id == 0)
+        return 0;
+
+    for (int i = 0; i < kModSourceCount; ++i)
+        if (modSourceChoiceIds()[(size_t) i] == id)
+            return i;
+
+    return 0;
+}
+
+namespace
+{
+// Destination ids in the legacy index order (before the section-grouped
+// reorder). Used once to convert old numeric presets/states to stable ids.
+constexpr int kLegacyModDestIds[kModDestCount] = {
+    0, 7, 5, 16, 14, 20, 6, 8, 9, 47, 19, 18, 2, 15, 3, 4, 21, 22, 23, 24,
+    25, 10, 12, 13, 17, 1, 11, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
+    37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55,
+    56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73,
+    74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91,
+    92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107,
+    108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121,
+    122, 123, 124, 125, 126, 127, 128, 129
+};
+
+bool parseModChoiceParamId(const juce::String& id, bool& isSource)
+{
+    if (! id.startsWith("mod"))
+        return false;
+
+    const bool source = id.endsWith("Source");
+    const bool dest = id.endsWith("Dest");
+
+    if (! source && ! dest)
+        return false;
+
+    const auto numberPart =
+        id.substring(3, id.length() - (source ? 6 : 4));
+
+    if (numberPart.isEmpty() || ! numberPart.containsOnly("0123456789"))
+        return false;
+
+    const int slot = numberPart.getIntValue();
+
+    if (slot < 1 || slot > 10)
+        return false;
+
+    isSource = source;
+    return true;
+}
+} // namespace
+
+void annotateModChoiceStableIds(juce::ValueTree& state)
+{
+    for (int i = 0; i < state.getNumChildren(); ++i)
+    {
+        auto child = state.getChild(i);
+
+        if (! child.hasType("PARAM"))
+            continue;
+
+        const auto id = child.getProperty("id").toString();
+        bool isSource = false;
+
+        if (! parseModChoiceParamId(id, isSource))
+            continue;
+
+        const int choiceIndex =
+            (int) (double) child.getProperty("value");
+
+        if (isSource)
+        {
+            if (choiceIndex >= 0 && choiceIndex < kModSourceCount)
+                child.setProperty(
+                    "stableId", modSourceIdForChoice(choiceIndex), nullptr);
+        }
+        else if (choiceIndex >= 0 && choiceIndex < kModDestCount)
+        {
+            child.setProperty(
+                "stableId", modDestIdForChoice(choiceIndex), nullptr);
+        }
+    }
+}
+
+namespace
+{
+void migrateModChoiceStableIds(juce::ValueTree& state)
+{
+    for (int i = 0; i < state.getNumChildren(); ++i)
+    {
+        auto child = state.getChild(i);
+
+        if (! child.hasType("PARAM"))
+            continue;
+
+        const auto id = child.getProperty("id").toString();
+        bool isSource = false;
+
+        if (! parseModChoiceParamId(id, isSource))
+            continue;
+
+        const int rawValue = (int) (double) child.getProperty("value");
+        int newIndex = -1;
+
+        if (child.hasProperty("stableId"))
+        {
+            const int stableId = (int) child.getProperty("stableId");
+            newIndex = isSource
+                           ? modSourceChoiceIndexForId(stableId)
+                           : modDestChoiceIndexForId(stableId);
+        }
+        else if (! isSource && rawValue >= 0
+                 && rawValue < kModDestCount)
+        {
+            // Numeric legacy state: old index -> legacy stable id -> new index.
+            newIndex = modDestChoiceIndexForId(
+                kLegacyModDestIds[(size_t) rawValue]);
+        }
+
+        if (newIndex >= 0)
+        {
+            // Destination "None" is no longer offered: old rows fall back to
+            // Multi (an empty Multi row modulates nothing).
+            if (! isSource && modDestIdForChoice(newIndex) == 0)
+                newIndex = modDestChoiceIndexForId(kMultiDestChoiceValue);
+
+            child.setProperty("value", newIndex, nullptr);
+        }
+    }
+}
+} // namespace
+
+namespace
+{
+struct ParamDestEntry
+{
+    const char* paramId;
+    int destId;
+};
+
+const std::vector<ParamDestEntry>& paramDestTable()
+{
+    static const std::vector<ParamDestEntry> table = {
+        { "tuning", 7 },            // Osc/Coarse
+        { "fineTuning", 5 },        // Osc/Fine
+        { "timbre", 16 },           // Osc/Timbre
+        { "color", 14 },            // Osc/Color
+        { "oscFm", 20 },            // Osc/FM
+        { "harmonics", 6 },         // Osc/Harmonics
+        { "morph", 8 },             // Osc/Morph
+        { "noiseLevel", 9 },        // Osc/Noise
+        { "noiseTilt", 47 },        // Osc/Noise Filter
+        { "detune", 19 },           // Osc/Detune
+        { "oscTrigger", 18 },       // Osc/Trigger
+        { "bendRange", 63 },        // Osc/Bend Range
+        { "spread", 77 },           // Osc/Pan Spread
+        { "auxOscLevel", 78 },      // Osc/Aux OSC
+        { "plaitsDecay", 64 },      // Osc/Plaits Decay
+        { "plaitsLpgColour", 65 },  // Osc/LPG Colour
+        { "plaitsLevel", 66 },      // Osc/Level Accent
+        { "plaitsFmAmount", 67 },   // Osc/FM Att
+        { "plaitsTimbreAmount", 68 }, // Osc/Timbre Att
+        { "plaitsMorphAmount", 69 },  // Osc/Morph Att
+        { "cutoff", 2 },            // Filter/Cutoff
+        { "resonance", 15 },        // Filter/Resonance
+        { "drive", 70 },            // Filter/Drive
+        { "envAmpStrength", 3 },    // Env/Amp Strength
+        { "envFilterStrength", 4 }, // Env/Filter Strength
+        { "envAuxStrength", 21 },   // Env/Aux Strength
+        { "lfoRate", 22 },          // LFO/LFO1Rate
+        { "lfo2Rate", 23 },         // LFO/LFO2Rate
+        { "lfo3Rate", 79 },         // LFO/LFO3Rate
+        { "lfoCurve", 24 },         // LFO/LFO1Shape
+        { "lfo2Curve", 25 },        // LFO/LFO2Shape
+        { "lfo3Curve", 80 },        // LFO/LFO3Shape
+        { "lfoDelay", 71 },         // LFO/LFO1Delay
+        { "lfoFade", 72 },          // LFO/LFO1Fade
+        { "lfoFadeOut", 73 },       // LFO/LFO1FadeOut
+        { "lfo2Delay", 74 },        // LFO/LFO2Delay
+        { "lfo2Fade", 75 },         // LFO/LFO2Fade
+        { "lfo2FadeOut", 76 },      // LFO/LFO2FadeOut
+        { "lfo3Delay", 81 },        // LFO/LFO3Delay
+        { "lfo3Fade", 82 },         // LFO/LFO3Fade
+        { "lfo3FadeOut", 83 },      // LFO/LFO3FadeOut
+        { "voiceAmp", 1 },          // Amp/Volume
+        { "pan", 11 },              // Amp/Pan
+        { "tapeDrive", 36 },        // Tape/Drive
+        { "tapeSaturation", 37 },   // Tape/Sat
+        { "tapeBias", 38 },         // Tape/Bias
+        { "tapeInGain", 39 },       // Tape/In
+        { "tapeOutGain", 40 },      // Tape/Out
+        { "wowDepth", 41 },         // Tape/Wow Depth
+        { "wowRate", 42 },          // Tape/Wow Rate
+        { "wowVariance", 43 },      // Tape/Wow Var
+        { "wowDrift", 44 },         // Tape/Wow Drift
+        { "flutterDepth", 45 },     // Tape/Flut Depth
+        { "flutterRate", 46 },      // Tape/Flut Rate
+        { "ampAttack", 48 },        // Env/Amp Atk
+        { "ampDecay", 49 },         // Env/Amp Dec
+        { "ampSustain", 50 },       // Env/Amp Sus
+        { "ampRelease", 51 },       // Env/Amp Rel
+        { "filterAttack", 53 },     // Env/Filter Atk
+        { "filterDecay", 54 },      // Env/Filter Dec
+        { "filterSustain", 55 },    // Env/Filter Sus
+        { "filterRelease", 56 },    // Env/Filter Rel
+        { "auxAttack", 58 },        // Env/Aux Atk
+        { "auxDecay", 59 },         // Env/Aux Dec
+        { "auxSustain", 60 },       // Env/Aux Sus
+        { "auxRelease", 61 },       // Env/Aux Rel
+        { "seqRange", 13 },         // Seq/Range
+        { "glideTime", 17 }         // Seq/Time
+    };
+
+    return table;
+}
+} // namespace
+
+int modDestIdForParameterId(const juce::String& parameterId)
+{
+    for (const auto& entry : paramDestTable())
+        if (parameterId == entry.paramId)
+            return entry.destId;
+
+    return 0;
+}
+
+bool isDirectMultiParamId(const juce::String& parameterId)
+{
+    static const char* const ids[] = {
+        "unison", "velocityToAmp", "lfoToAmp", "ampVolume",
+        "filterEnvAmount", "lfoAmount", "velocityToCutoff", "keytrack",
+        "oscTrim", "gain", "irPreDelay", "irLowCut", "irMix",
+        "compThrMid", "compRatioMid", "compAttackMid", "compReleaseMid",
+        "compMakeupMid", "voiceCount", "tapeInGain", "tapeOutGain"
+    };
+
+    for (const auto* id : ids)
+        if (parameterId == id)
+            return true;
+
+    return false;
+}
+
+struct MatrixDestSpec
+{
+    int destId = 0;
+    const char* paramId = nullptr;
+    int kind = 0; // 0 cont, 1 bool, 2 kill, 3 compAutoGain, 4 tapeAutoGain,
+                  // 5 glideMode, 6 choice
+};
+
+const std::vector<MatrixDestSpec>& matrixDestSpecs()
+{
+    static const std::vector<MatrixDestSpec> specs = {
+        { 85, "oscTrim", 0 },
+        { 86, "voiceCount", 0 },
+        { 87, "unison", 0 },
+        { 88, nullptr, 5 },
+        { 89, "latch", 1 },
+        { 90, nullptr, 2 },
+        { 91, "filterMode", 6 },
+        { 92, "filterEnvAmount", 0 },
+        { 93, "lfoAmount", 0 },
+        { 94, "velocityToCutoff", 0 },
+        { 95, "keytrack", 0 },
+        { 96, "velocityToAmp", 0 },
+        { 97, "lfoToAmp", 0 },
+        { 98, "ampVolume", 0 },
+        { 99, "lfoSync", 1 },
+        { 100, "lfoFree", 1 },
+        { 101, "lfo2Sync", 1 },
+        { 102, "lfo2Free", 1 },
+        { 103, "lfo3Sync", 1 },
+        { 104, "lfo3Free", 1 },
+        { 105, "seqSync", 1 },
+        { 106, "seqNotesMode", 1 },
+        { 107, "irPreDelay", 0 },
+        { 108, "irLowCut", 0 },
+        { 109, "irMix", 0 },
+        { 110, "compThrMid", 0 },
+        { 111, "compRatioMid", 0 },
+        { 112, "compAttackMid", 0 },
+        { 113, "compReleaseMid", 0 },
+        { 114, "compMakeupMid", 0 },
+        { 115, nullptr, 3 },
+        { 116, nullptr, 4 },
+        { 117, "tapeSpeed", 6 },
+        { 118, "gain", 0 },
+        { 119, "oscTrigger", 1 },
+        { 120, "stealMode", 1 },
+        { 121, "lfoMode", 1 },
+        { 122, "lfo2Mode", 1 },
+        { 123, "lfo3Mode", 1 },
+        { 124, "irEnabled", 1 },
+        { 125, "compEnabled", 1 },
+        { 126, "tapeEnabled", 1 },
+        { 127, "wowSync", 1 },
+        { 128, "flutterSync", 1 },
+        { 129, "masterFxEnabled", 1 }
+    };
+
+    return specs;
+}
+
+const MatrixDestSpec* matrixDestSpecForId(int destId)
+{
+    if (destId < kMatrixDestFirst || destId >= kModDestCount)
+        return nullptr;
+
+    for (const auto& spec : matrixDestSpecs())
+        if (spec.destId == destId)
+            return &spec;
+
+    return nullptr;
+}
+
+const MatrixDestSpec* matrixDestSpecForParam(const juce::String& paramId)
+{
+    for (const auto& spec : matrixDestSpecs())
+        if (spec.kind == 0 && spec.paramId != nullptr
+            && paramId == spec.paramId)
+            return &spec;
+
+    return nullptr;
+}
+
+int modDestIdForName(const juce::String& name)
+{
+    const auto wanted = name.trim().toLowerCase();
+
+    if (wanted.isEmpty())
+        return 0;
+
+    if (wanted == "multi")
+        return kMultiDestChoiceValue;
+
+    for (const auto& entry : sortedModDests())
+    {
+        const juce::String full(entry.name);
+        if (full.equalsIgnoreCase(wanted))
+            return entry.id;
+
+        const int slash = full.lastIndexOfChar('/');
+        const juce::String leaf =
+            slash >= 0 ? full.substring(slash + 1) : full;
+
+        if (leaf.equalsIgnoreCase(wanted))
+            return entry.id;
+    }
+
+    return 0;
+}
+
+juce::String modDestShortLabel(int destId)
+{
+    for (const auto& entry : sortedModDests())
+    {
+        if (entry.id != destId)
+            continue;
+
+        juce::String full(entry.name);
+        const int slash = full.lastIndexOfChar('/');
+        juce::String leaf = slash >= 0 ? full.substring(slash + 1) : full;
+
+        if (full.startsWith("Tape/"))
+            leaf = "TAPE " + leaf;
+        else if (full.startsWith("Matrix/") && leaf.endsWith("Am"))
+            leaf = leaf.dropLastCharacters(2) + " AMOUNT";
+
+        return leaf.toUpperCase();
+    }
+
+    return {};
+}
+
+namespace
+{
 float nextNoiseSample(uint32_t& state)
 {
     state ^= state << 13;
@@ -710,11 +1178,32 @@ juce::String modSlotDisplayName(const juce::String& fullOrLeaf)
         { "Filter Trig", "Flt Trig" },
         { "Resonance", "Reson" },
         { "Flut Depth", "Flut Dep" },
+        // Mod-matrix source slots: keep the LFO rate copies compact.
+        { "LFO 1", "LFO1" },
+        { "LFO 2", "LFO2" },
+        { "LFO 3", "LFO3" },
+        { "Expression", "Expr" },
+        { "Macro 1", "Macro1" },
+        { "Macro 2", "Macro2" },
+        { "Macro 3", "Macro3" },
     };
 
     for (const auto& entry : abbreviations)
         if (leaf.equalsIgnoreCase(entry.first))
             return juce::String(entry.second);
+
+    if (leaf.equalsIgnoreCase("LFO 1 Half"))
+        return juce::String("LFO1 ") + juce::String::charToString(0x00BD);
+    if (leaf.equalsIgnoreCase("LFO 1 Quarter"))
+        return juce::String("LFO1 ") + juce::String::charToString(0x00BC);
+    if (leaf.equalsIgnoreCase("LFO 2 Half"))
+        return juce::String("LFO2 ") + juce::String::charToString(0x00BD);
+    if (leaf.equalsIgnoreCase("LFO 2 Quarter"))
+        return juce::String("LFO2 ") + juce::String::charToString(0x00BC);
+    if (leaf.equalsIgnoreCase("LFO 3 Half"))
+        return juce::String("LFO3 ") + juce::String::charToString(0x00BD);
+    if (leaf.equalsIgnoreCase("LFO 3 Quarter"))
+        return juce::String("LFO3 ") + juce::String::charToString(0x00BC);
 
     return leaf;
 }
@@ -1496,12 +1985,33 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
         sample.store(0.0f, std::memory_order_relaxed);
     for (auto& sample : filterSpectrumBuffer)
         sample.store(0.0f, std::memory_order_relaxed);
+    for (auto& signal : inputCurveSignal)
+        signal.store(0.0f, std::memory_order_relaxed);
     scopeWriteCursor = 0;
     scopeValidCursor = 0;
     scopeHistoryDirty = false;
     filterSpectrumWasActiveAudio = false;
     gainSmooth.setCurrentAndTargetValue(0.0f);
     oscTrimSmooth.setCurrentAndTargetValue(1.0f);
+    for (auto& fired : multiTriggerFired)
+        fired.store(false, std::memory_order_relaxed);
+
+    for (auto& level : multiTriggerLevel)
+        level.store(0.0f, std::memory_order_relaxed);
+
+    multiTriggerLevelPrev.fill(-1.0f);
+    multiTriggerGatePrev.fill(false);
+    multiTriggerAppliedChoice.fill(-1);
+
+    directMatrixValues.fill(0.0f);
+    matrixDestValues.fill(0.0f);
+
+    for (auto& level : matrixDestLevels)
+        level.store(0.0f, std::memory_order_relaxed);
+
+    matrixDestLevelPrev.fill(-1.0f);
+    matrixDestAppliedGate.fill(false);
+    matrixDestAppliedChoice.fill(-1);
 
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
     const auto clapHash = [](const char* id)
@@ -1642,6 +2152,8 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_detune = apvts.getRawParameterValue("detune");
     cachedParam.p_diodeSubtype = apvts.getRawParameterValue("diodeSubtype");
     cachedParam.p_drive = apvts.getRawParameterValue("drive");
+    for (int i = 0; i < MacroSixAudioProcessor::kMacroCount; ++i)
+        cachedParam.p_macro[(size_t) i] = apvts.getRawParameterValue(kMacroParamIds[i]);
     cachedParam.p_envMode = apvts.getRawParameterValue("envMode");
     cachedParam.p_filterAttack = apvts.getRawParameterValue("filterAttack");
     cachedParam.p_filterAttackCurve = apvts.getRawParameterValue("filterAttackCurve");
@@ -1764,6 +2276,15 @@ void MacroSixAudioProcessor::cacheParameterPointers()
             apvts.getRawParameterValue(kModAmountIds[i]);
         cachedParam.p_modEnabled[(size_t)i] =
             apvts.getRawParameterValue(kModEnabledIds[i]);
+    }
+    for (int s = 0; s < inputcurve::sourceCount; ++s)
+    {
+        cachedParam.p_inputCurveShape[(size_t)s] =
+            apvts.getRawParameterValue(inputcurve::kShapeParamIds[s]);
+        cachedParam.p_inputCurveAmount[(size_t)s] =
+            apvts.getRawParameterValue(inputcurve::kAmountParamIds[s]);
+        cachedParam.p_inputCurveStretch[(size_t)s] =
+            apvts.getRawParameterValue(inputcurve::kStretchParamIds[s]);
     }
 
     // Immutable parameter metadata. Caching these avoids per-block
@@ -2298,6 +2819,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     // indices stay valid. "ENV A" / "ENV F" match the destination list.
     const auto modSources = modSourceNames();
     const auto modDests = modDestNames();
+    const int defaultModDest = modDestChoiceIndexForId(kMultiDestChoiceValue);
+    const int defaultModSource = modSourceDefaultChoiceIndex();
     for (int m = 1; m <= 10; ++m)
     {
         const auto prefix = juce::String("mod") + juce::String(m);
@@ -2310,17 +2833,54 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
         layout.add(std::make_unique<juce::AudioParameterChoice>(
             juce::ParameterID{ prefix + "Source", 1 },
-            "Mod " + juce::String(m) + " Source", modSources, 0));
+            "Mod " + juce::String(m) + " Source", modSources,
+            defaultModSource));
 
         layout.add(std::make_unique<juce::AudioParameterChoice>(
             juce::ParameterID{ prefix + "Dest", 1 },
-            "Mod " + juce::String(m) + " Dest", modDests, 0));
+            "Mod " + juce::String(m) + " Dest", modDests, defaultModDest));
 
         layout.add(std::make_unique<polyparam::PolyFloatParameter>(
             juce::ParameterID{ prefix + "Amount", 1 },
             "Mod " + juce::String(m) + " Amount",
             juce::NormalisableRange<float>(-100.0f, 100.0f, 1.0f), 0.0f));
     }
+
+    // Input response curves for velocity, aftertouch, mod wheel and pitch
+    // bend. Defaults (LIN, amount 0.6) are the identity curve, so older
+    // presets/states keep their exact sound; amount is stored ready to use
+    // when one of the shaped modes is selected.
+    {
+        const juce::StringArray curveShapes{ "LINEAR", "CURVE", "S-CURVE" };
+        const char* const sourceTitles[inputcurve::sourceCount] = {
+            "Velocity", "Aftertouch", "Mod Wheel", "Pitch Bend",
+            "Expression", "Foot" };
+
+        for (int s = 0; s < inputcurve::sourceCount; ++s)
+        {
+            const juce::String sourceName(sourceTitles[s]);
+            layout.add(std::make_unique<juce::AudioParameterChoice>(
+                juce::ParameterID{ inputcurve::kShapeParamIds[s], 1 },
+                sourceName + " Curve Shape", curveShapes, 0));
+            layout.add(std::make_unique<juce::AudioParameterFloat>(
+                juce::ParameterID{ inputcurve::kAmountParamIds[s], 1 },
+                sourceName + " Curve Amount",
+                juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f),
+                inputcurve::kDefaultAmount));
+            layout.add(std::make_unique<juce::AudioParameterFloat>(
+                juce::ParameterID{ inputcurve::kStretchParamIds[s], 1 },
+                sourceName + " Curve Stretch",
+                juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
+        }
+    }
+
+    // Three host-automatable macro parameters, usable as Mod Matrix sources.
+    // They can additionally be driven by MIDI CC from Settings -> MIDI.
+    for (int m = 0; m < MacroSixAudioProcessor::kMacroCount; ++m)
+        layout.add(std::make_unique<KlangClapFloatParam>(
+            juce::ParameterID{ kMacroParamIds[m], 1 },
+            "Macro " + juce::String(m + 1),
+            juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
 
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"gain", 1}, "Master Volume",
@@ -2582,6 +3142,14 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     pitchBend = 0.0f;
     pitchBendSmooth.reset(sampleRate, 0.01);
     pitchBendSmooth.setCurrentAndTargetValue(0.0f);
+    expressionPedal = 0.0f;
+    footPedal = 0.0f;
+    expressionSmooth.reset(sampleRate, 0.008);
+    expressionSmooth.setCurrentAndTargetValue(0.0f);
+    footSmooth.reset(sampleRate, 0.008);
+    footSmooth.setCurrentAndTargetValue(0.0f);
+    for (auto& signal : inputCurveSignal)
+        signal.store(0.0f, std::memory_order_relaxed);
     presetFadeSmooth.reset(sampleRate, 0.01);
     presetFadeSmooth.setCurrentAndTargetValue(1.0f);
     filterSwitchSmooth.reset(sampleRate, 0.004);
@@ -2666,6 +3234,8 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     }
     modWheel = 0.0f;
     aftertouch = 0.0f;
+    expressionPedal = 0.0f;
+    footPedal = 0.0f;
     sustainPedal = false;
     keyHeld.fill(false);
     noteSustained.fill(false);
@@ -3045,6 +3615,29 @@ void MacroSixAudioProcessor::startNote(
 {
     noteOnCount.fetch_add(1, std::memory_order_relaxed);
 
+    // Velocity input curve: remember the raw MIDI velocity for the live graph
+    // marker and hand the shaped value to the voices (amp, filter cutoff,
+    // mod-matrix VEL source, model destinations all see the same value).
+    inputCurveSignal[(size_t) inputcurve::kVelocity].store(
+        velocity, std::memory_order_relaxed);
+    {
+        const auto* shapeParam =
+            cachedParam.p_inputCurveShape[(size_t) inputcurve::kVelocity];
+        const auto* amountParam =
+            cachedParam.p_inputCurveAmount[(size_t) inputcurve::kVelocity];
+        const int shape =
+            shapeParam != nullptr
+                ? juce::jlimit(0, inputcurve::kShapeCount - 1,
+                               juce::roundToInt(shapeParam->load()))
+                : 0;
+        const float amount = amountParam != nullptr ? amountParam->load() : 0.0f;
+        const auto* stretchParam =
+            cachedParam.p_inputCurveStretch[(size_t) inputcurve::kVelocity];
+        const float stretch =
+            stretchParam != nullptr ? stretchParam->load() : 0.0f;
+        velocity = inputcurve::apply(velocity, shape, amount, stretch);
+    }
+
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
     std::array<float, Voice::kClapTargetCount> initialClapMods = clapGlobalMods;
     if (clapNoteId >= 0)
@@ -3098,10 +3691,14 @@ void MacroSixAudioProcessor::startNote(
             break;
         }
 
+    const float voiceCountValue = modulatedParamActual(
+        "voiceCount", cachedParam.p_voiceCount->load());
     const int voiceCount =
-        juce::jlimit(1, kMaxVoices, (int)cachedParam.p_voiceCount->load());
+        juce::jlimit(1, kMaxVoices, (int) std::lround(voiceCountValue));
+    const float unisonValue = modulatedParamActual(
+        "unison", cachedParam.p_unison->load());
     const int unisonCount = juce::jlimit(
-        1, voiceCount, (int)cachedParam.p_unison->load());
+        1, voiceCount, (int) std::lround(unisonValue));
     const bool retriggerSteal =
         (int)cachedParam.p_stealMode->load() == 1;
     const bool freeRun =
@@ -4087,7 +4684,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     constexpr int maxVoices = kMaxVoices;
     const float spreadBase = juce::jlimit(
         0.0f, 1.0f, cachedParam.p_spread->load());
-    const float gainDb = cachedParam.p_gain->load();
+    const float gainDb =
+        modulatedParamActual("gain", cachedParam.p_gain->load());
     const float gain = juce::Decibels::decibelsToGain(gainDb);
 
     const int shape = modelcatalog::clampIndex(
@@ -4158,10 +4756,11 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         juce::jlimit(0.0f, 1.0f,
             cachedParam.p_auxOscLevel != nullptr
                 ? cachedParam.p_auxOscLevel->load() : 0.0f);
-    const float oscTrimDb =
-        juce::jlimit(-12.0f, 12.0f,
-            cachedParam.p_oscTrim != nullptr
-                ? cachedParam.p_oscTrim->load() : 0.0f);
+    const float oscTrimBase =
+        cachedParam.p_oscTrim != nullptr ? cachedParam.p_oscTrim->load()
+                                         : 0.0f;
+    const float oscTrimDb = juce::jlimit(
+        -12.0f, 12.0f, modulatedParamActual("oscTrim", oscTrimBase));
     const float oscTrimGain = juce::Decibels::decibelsToGain(oscTrimDb);
     const int filterType =
         juce::jlimit(0, 15, (int)cachedParam.p_filterType->load());
@@ -4274,15 +4873,21 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         }
     }
 
-    const float keytrack = cachedParam.p_keytrack->load();
-    const float filterEnvAmount = cachedParam.p_filterEnvAmount->load();
-    const float velocityToCutoff = cachedParam.p_velocityToCutoff->load();
-    const float velocityToAmp = cachedParam.p_velocityToAmp->load();
+    const float keytrack = modulatedParamActual(
+        "keytrack", cachedParam.p_keytrack->load());
+    const float filterEnvAmount = modulatedParamActual(
+        "filterEnvAmount", cachedParam.p_filterEnvAmount->load());
+    const float velocityToCutoff = modulatedParamActual(
+        "velocityToCutoff", cachedParam.p_velocityToCutoff->load());
+    const float velocityToAmp = modulatedParamActual(
+        "velocityToAmp", cachedParam.p_velocityToAmp->load());
     const float detuneCents =
         juce::jlimit(0.0f, 100.0f, cachedParam.p_detune->load());
 
-    const int voiceCount =
-        juce::jlimit(1, kMaxVoices, (int)cachedParam.p_voiceCount->load());
+    const int voiceCount = juce::jlimit(
+        1, kMaxVoices,
+        (int) std::lround(modulatedParamActual(
+            "voiceCount", cachedParam.p_voiceCount->load())));
 
     if (voiceCount != lastVoiceCount)
     {
@@ -4398,8 +5003,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float lfoRate = cachedParam.p_lfoRate->load();
     const float lfoFade = cachedParam.p_lfoFade->load();
     const float lfoFadeOut = cachedParam.p_lfoFadeOut->load();
-    const float lfoAmount = cachedParam.p_lfoAmount->load();
-    const float lfoToAmp = cachedParam.p_lfoToAmp->load();
+    const float lfoAmount = modulatedParamActual(
+        "lfoAmount", cachedParam.p_lfoAmount->load());
+    const float lfoToAmp = modulatedParamActual(
+        "lfoToAmp", cachedParam.p_lfoToAmp->load());
     const bool lfoFree = cachedParam.p_lfoFree->load() > 0.5f;
     // Free only changes how the phase runs; Mono/Poly stays independent, so
     // Free in Poly mode keeps the per-voice LFOs.
@@ -4617,6 +5224,27 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             cachedParam.p_modEnabled[(size_t)m]->load() > 0.5f;
     }
 
+    // Input response curves for this block (LIN = exact identity).
+    std::array<int, inputcurve::sourceCount> inputCurveShapes{};
+    std::array<float, inputcurve::sourceCount> inputCurveAmounts{};
+    std::array<float, inputcurve::sourceCount> inputCurveStretches{};
+
+    for (int s = 0; s < inputcurve::sourceCount; ++s)
+    {
+        const auto* shapeParam = cachedParam.p_inputCurveShape[(size_t)s];
+        const auto* amountParam = cachedParam.p_inputCurveAmount[(size_t)s];
+        const auto* stretchParam = cachedParam.p_inputCurveStretch[(size_t)s];
+        inputCurveShapes[(size_t)s] =
+            shapeParam != nullptr
+                ? juce::jlimit(0, inputcurve::kShapeCount - 1,
+                               juce::roundToInt(shapeParam->load()))
+                : 0;
+        inputCurveAmounts[(size_t)s] =
+            amountParam != nullptr ? amountParam->load() : 0.0f;
+        inputCurveStretches[(size_t)s] =
+            stretchParam != nullptr ? stretchParam->load() : 0.0f;
+    }
+
     // Map the alphabetical choice index to the stable internal id.
     for (int m = 0; m < 10; ++m)
     {
@@ -4653,9 +5281,31 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     seqNoteMode = seqNoteMode && seqNoteDepth > 0.0001f;
 
+    for (auto& live : multiLiveSource)
+        live.store(0.0f, std::memory_order_relaxed);
+
+    directMatrixValues.fill(0.0f);
+    matrixDestValues.fill(0.0f);
+    multiAudioBlockCounter.fetch_add(1, std::memory_order_relaxed);
+
+    // Refresh the audio-thread view of the Multi target lists. Writers hold
+    // multiLock only for a small struct copy; if the try-lock fails this block
+    // reuses the previous snapshot.
+    {
+        const juce::SpinLock::ScopedTryLockType multiTryLock(multiLock);
+
+        if (multiTryLock.isLocked())
+        {
+            multiAudioCache = multiSlots;
+            multiTriggerAudio = multiTriggerPlans;
+            multiTriggerAudioCount = multiTriggerPlanCount;
+        }
+    }
+
     // Compact list of enabled slots so disabled slots cost nothing in the
-    // per-voice mod-matrix loops.
-    std::array<ModSlotPlan, 10> modSlots{};
+    // per-voice mod-matrix loops. Multi slots expand into one plan entry per
+    // target (same source, own depth).
+    std::array<ModSlotPlan, kMaxModPlans> modSlots{};
     int modEnabledCount = 0;
     bool modUsesAmountTargets = false;
 
@@ -4664,6 +5314,50 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         if (!modEnabled[(size_t)m] || modSource[(size_t)m] == 0
             || modDest[(size_t)m] == 0)
             continue;
+
+        if (modDest[(size_t)m] == kMultiDestChoiceValue)
+        {
+            const auto& multi = multiAudioCache[(size_t)m];
+            bool addedPlan = false;
+
+            for (int t = 0; t < multi.count
+                            && modEnabledCount < kMaxModPlans; ++t)
+            {
+                const auto& target = multi.targets[(size_t)t];
+
+                if (target.dest <= 0 || target.dest == kMultiDestChoiceValue)
+                    continue;
+
+                auto& slot = modSlots[(size_t)modEnabledCount++];
+                slot.source = modSource[(size_t)m];
+                slot.dest = target.dest;
+                slot.physical = m;
+                slot.amount = juce::jlimit(-1.0f, 1.0f, target.amount / 100.0f);
+                slot.seqNoteDest =
+                    slot.source == 8
+                    && (slot.dest == kNotesDest || slot.dest == kPitchDest);
+                addedPlan = true;
+
+                if (slot.dest >= kModAmountDestFirst
+                    && slot.dest <= kModAmountDestLast)
+                    modUsesAmountTargets = true;
+            }
+
+            // Trigger-only Multi rows still need their source evaluated so
+            // the button/toggle threshold logic and live view get a value.
+            if (! addedPlan && multi.count > 0
+                && modEnabledCount < kMaxModPlans)
+            {
+                auto& slot = modSlots[(size_t)modEnabledCount++];
+                slot.source = modSource[(size_t)m];
+                slot.dest = 0;
+                slot.physical = m;
+                slot.amount = 0.0f;
+                slot.seqNoteDest = false;
+            }
+
+            continue;
+        }
 
         auto& slot = modSlots[(size_t)modEnabledCount++];
         slot.source = modSource[(size_t)m];
@@ -4682,7 +5376,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     // One entry per distinct source used by the enabled slots, so the
     // per-voice loop evaluates each source exactly once even when ten slots
     // share one LFO or envelope.
-    std::array<int, 10> modUniqueSources{};
+    std::array<int, kMaxModPlans> modUniqueSources{};
     int modUniqueSourceCount = 0;
 
     for (int si = 0; si < modEnabledCount; ++si)
@@ -5180,8 +5874,51 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         }
         else if (msg.isController())
         {
+            const int controller = msg.getControllerNumber();
+            const int messageChannel = msg.getChannel();
+            const float controllerValue =
+                (float) msg.getControllerValue() / 127.0f;
+
+            for (int m = 0; m < kMacroCount; ++m)
+            {
+                const int assignedCC =
+                    macroMidiCC[(size_t) m].load(std::memory_order_relaxed);
+
+                if (assignedCC < 0 || controller != assignedCC)
+                    continue;
+
+                const int assignedChannel =
+                    macroMidiChannel[(size_t) m].load(std::memory_order_relaxed);
+
+                if (assignedChannel != 0 && assignedChannel != messageChannel)
+                    continue;
+
+                if (auto* param = dynamic_cast<juce::RangedAudioParameter*>(
+                        apvts.getParameter(kMacroParamIds[m])))
+                    param->setValueNotifyingHost(
+                        param->convertTo0to1(controllerValue));
+            }
+
             if (msg.getControllerNumber() == 1)
+            {
                 modWheel = (float) msg.getControllerValue() / 127.0f;
+                inputCurveSignal[(size_t) inputcurve::kModWheel].store(
+                    modWheel, std::memory_order_relaxed);
+            }
+            else if (msg.getControllerNumber() == 11)
+            {
+                expressionPedal = (float) msg.getControllerValue() / 127.0f;
+                inputCurveSignal[(size_t) inputcurve::kExpression].store(
+                    expressionPedal, std::memory_order_relaxed);
+                expressionSmooth.setTargetValue(expressionPedal);
+            }
+            else if (msg.getControllerNumber() == 4)
+            {
+                footPedal = (float) msg.getControllerValue() / 127.0f;
+                inputCurveSignal[(size_t) inputcurve::kFoot].store(
+                    footPedal, std::memory_order_relaxed);
+                footSmooth.setTargetValue(footPedal);
+            }
             else if (msg.getControllerNumber() == 64)
             {
                 const bool down = msg.getControllerValue() >= 64;
@@ -5197,11 +5934,21 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             pitchBend = juce::jlimit(
                 -1.0f, 1.0f,
                 (float)(msg.getPitchWheelValue() - 8192) / 8192.0f);
+            inputCurveSignal[(size_t) inputcurve::kPitchBend].store(
+                pitchBend, std::memory_order_relaxed);
         }
         else if (msg.isChannelPressure())
+        {
             aftertouch = (float) msg.getChannelPressureValue() / 127.0f;
+            inputCurveSignal[(size_t) inputcurve::kAftertouch].store(
+                aftertouch, std::memory_order_relaxed);
+        }
         else if (msg.isAftertouch())
+        {
             aftertouch = (float) msg.getAfterTouchValue() / 127.0f;
+            inputCurveSignal[(size_t) inputcurve::kAftertouch].store(
+                aftertouch, std::memory_order_relaxed);
+        }
     }
 
     // Filter type / compensation switches change the topology and can click.
@@ -5576,6 +6323,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         const int n = juce::jmin(filterChunk, numSamples - offset);
         const float pitchBendNorm = pitchBendSmooth.getNextValue();
         pitchBendSmooth.skip(n - 1);
+        const float expressionNorm = expressionSmooth.getNextValue();
+        expressionSmooth.skip(n - 1);
+        const float footNorm = footSmooth.getNextValue();
+        footSmooth.skip(n - 1);
         scopeLfoSampleRate.store(currentSampleRate / (double)juce::jmax(1, n));
 
         // Buchla-style step sequencer (shown behind AMP ENV).
@@ -6554,8 +7305,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             if (modEnabledCount > 0)
             {
-            std::array<float, 10> sourceValues;
-            std::array<float, 10> uniqueSourceValues;
+            std::array<float, kMaxModPlans> sourceValues;
+            std::array<float, kMaxModPlans> uniqueSourceValues;
 
             for (int ui = 0; ui < modUniqueSourceCount; ++ui)
             {
@@ -6564,7 +7315,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 switch (modUniqueSources[(size_t)ui])
                 {
                 case 1:     // AT
-                    sourceValue = aftertouch;
+                    sourceValue = inputcurve::apply(
+                        aftertouch, inputCurveShapes[(size_t) inputcurve::kAftertouch],
+                        inputCurveAmounts[(size_t) inputcurve::kAftertouch],
+                        inputCurveStretches[(size_t) inputcurve::kAftertouch]);
                     break;
                 case 2:     // ENV Amp
                     sourceValue = v.env.currentLevel() * v.envAStrength;
@@ -6576,7 +7330,10 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     sourceValue = lfoNorm * v.lfoStrength;
                     break;
                 case 5:     // MODW
-                    sourceValue = modWheel;
+                    sourceValue = inputcurve::apply(
+                        modWheel, inputCurveShapes[(size_t) inputcurve::kModWheel],
+                        inputCurveAmounts[(size_t) inputcurve::kModWheel],
+                        inputCurveStretches[(size_t) inputcurve::kModWheel]);
                     break;
                 case 6:     // RAND+- (bipolar -1..+1)
                     sourceValue = v.random1Value;
@@ -6609,12 +7366,24 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 case 15:    // LFO2/4
                     sourceValue = lfo2Div4Norm * v.lfo2Strength;
                     break;
-                case 17:    // Pitch bend (-1..+1, smoothed)
-                    sourceValue = pitchBendNorm;
+                case 17:    // Pitch bend (-1..+1, smoothed, shaped)
+                    sourceValue = inputcurve::apply(
+                        pitchBendNorm, inputCurveShapes[(size_t) inputcurve::kPitchBend],
+                        inputCurveAmounts[(size_t) inputcurve::kPitchBend],
+                        inputCurveStretches[(size_t) inputcurve::kPitchBend]);
                     break;
                 case 18:    // Constant +1 (manual offset via Amount)
                     sourceValue = 1.0f;
                     break;
+                case 24:
+                case 25:
+                case 26:
+                {
+                    const auto* macroValue =
+                        cachedParam.p_macro[(size_t) (modUniqueSources[(size_t) ui] - 24)];
+                    sourceValue = macroValue != nullptr ? macroValue->load() : 0.0f;
+                    break;
+                }
                 case 19:    // LFO3
                     sourceValue = lfo3Norm * v.lfo3Strength;
                     break;
@@ -6623,6 +7392,20 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     break;
                 case 21:    // LFO3/4
                     sourceValue = lfo3Div4Norm * v.lfo3Strength;
+                    break;
+                case 22:    // MIDI expression pedal (CC 11)
+                    sourceValue = inputcurve::apply(
+                        expressionNorm,
+                        inputCurveShapes[(size_t) inputcurve::kExpression],
+                        inputCurveAmounts[(size_t) inputcurve::kExpression],
+                        inputCurveStretches[(size_t) inputcurve::kExpression]);
+                    break;
+                case 23:    // MIDI foot controller (CC 4)
+                    sourceValue = inputcurve::apply(
+                        footNorm,
+                        inputCurveShapes[(size_t) inputcurve::kFoot],
+                        inputCurveAmounts[(size_t) inputcurve::kFoot],
+                        inputCurveStretches[(size_t) inputcurve::kFoot]);
                     break;
                 default:
                     break;
@@ -6634,6 +7417,31 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             for (int mi = 0; mi < modEnabledCount; ++mi)
                 sourceValues[(size_t)mi] =
                     uniqueSourceValues[(size_t)modSlots[(size_t)mi].sourceIndex];
+
+            // Publish the live source value per Multi matrix slot for the
+            // editor's live modulation view.
+            for (int m = 0; m < 10; ++m)
+            {
+                float live = 0.0f;
+
+                if (modDest[(size_t) m] == kMultiDestChoiceValue
+                    && modEnabled[(size_t) m]
+                    && modSource[(size_t) m] != 0)
+                {
+                    for (int ui = 0; ui < modUniqueSourceCount; ++ui)
+                        if (modUniqueSources[(size_t) ui]
+                            == modSource[(size_t) m])
+                        {
+                            live = juce::jlimit(
+                                -1.0f, 1.0f,
+                                uniqueSourceValues[(size_t) ui]);
+                            break;
+                        }
+                }
+
+                multiLiveSource[(size_t) m].store(live,
+                                                  std::memory_order_relaxed);
+            }
 
             std::array<float, 10> amountMod;
 
@@ -6668,6 +7476,27 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     juce::jlimit(-1.0f, 1.0f, rawAmount);
                 const float value = sourceValues[(size_t)mi] * effectiveAmount;
                 const int dest = slot.dest;
+
+                if (dest >= kMatrixDestFirst && dest < kModDestCount)
+                {
+                    const int di = dest - kMatrixDestFirst;
+
+                    if (di >= 0 && di < kMatrixDestSlots
+                        && vi == scopeVoiceIndex)
+                    {
+                        const auto* spec = matrixDestSpecForId(dest);
+
+                        if (spec != nullptr)
+                        {
+                            if (spec->kind == 0)
+                                directMatrixValues[(size_t) di] += value;
+                            else
+                                matrixDestValues[(size_t) di] += value;
+                        }
+                    }
+
+                    continue;
+                }
 
                 if (dest >= kEnvDestFirst && dest <= kEnvDestLast)
                 {
@@ -7374,7 +8203,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             // full 0..12 semitone parameter range.
             const float voiceBendRange = juce::jlimit(
                 0.0f, 12.0f, bendRangeSemitones + bendRangeMod * 12.0f);
-            const float pitchBendSemitones = pitchBendNorm * voiceBendRange;
+            const float pitchBendSemitones =
+                inputcurve::apply(
+                    pitchBendNorm, inputCurveShapes[(size_t) inputcurve::kPitchBend],
+                    inputCurveAmounts[(size_t) inputcurve::kPitchBend],
+                    inputCurveStretches[(size_t) inputcurve::kPitchBend])
+                * voiceBendRange;
 
             const float voiceDetuneCents =
                 juce::jlimit(0.0f, 100.0f, detuneCents + detuneMod);
@@ -9182,6 +10016,21 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                tapeInGainMod, tapeOutGainMod,
                                wowDepthMod, wowRateMod, wowVarMod, wowDriftMod,
                                flutterDepthMod, flutterRateMod);
+
+    // Direct Multi parameter targets inside the Master FX chain.
+    for (const auto* id : { "ampVolume", "irPreDelay", "irLowCut", "irMix",
+                            "compThrMid", "compRatioMid", "compAttackMid",
+                            "compReleaseMid", "compMakeupMid", "tapeInGain",
+                            "tapeOutGain" })
+    {
+        if (auto* p = apvts.getParameter(id))
+        {
+            const float baseActual = p->convertFrom0to1(p->getValue());
+            masterFx.setParameterModulation(
+                id, modulatedParamActual(id, baseActual) - baseActual);
+        }
+    }
+
     masterFx.process(buffer, numSamples);
     gainSmooth.applyGain(buffer, numSamples);
 
@@ -9341,6 +10190,76 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 blockPeak = juce::jmax(blockPeak, std::abs(samples[i]));
             }
         }
+    }
+
+    for (int m = 0; m < kMultiSlotCount; ++m)
+        multiLivePrev[(size_t) m] =
+            multiLiveSource[(size_t) m].load(std::memory_order_relaxed);
+
+    // Evaluate Multi button/toggle triggers once per block from the live
+    // source values published above. Running this outside the per-voice loop
+    // also releases the gate when no voice is rendering (live value 0).
+    for (int ti = 0; ti < multiTriggerAudioCount; ++ti)
+    {
+        const auto& plan = multiTriggerAudio[(size_t) ti];
+        const float src = multiLiveSource[(size_t) plan.slot].load(
+            std::memory_order_relaxed);
+        const bool gate = src >= plan.threshold;
+        const float level = juce::jlimit(0.0f, 1.0f, src);
+        bool notify = false;
+
+        if (gate != multiTriggerGatePrev[(size_t) ti])
+        {
+            multiTriggerGatePrev[(size_t) ti] = gate;
+            multiTriggerFired[(size_t) ti].store(gate,
+                                                 std::memory_order_relaxed);
+            notify = true;
+        }
+
+        if (std::abs(level - multiTriggerLevelPrev[(size_t) ti]) > 0.001f)
+        {
+            multiTriggerLevelPrev[(size_t) ti] = level;
+            multiTriggerLevel[(size_t) ti].store(level,
+                                                 std::memory_order_relaxed);
+
+            // Multi-state (Choice) targets follow the live level scale, so
+            // intermediate states need updates even while the gate stays off.
+            if (plan.choiceParam)
+                notify = true;
+        }
+
+        if (notify)
+            triggerAsyncUpdate();
+    }
+
+    // Publish normal mod-matrix switch destinations once per block and wake
+    // the message thread when a level changes.
+    {
+        bool matrixTriggersChanged = false;
+
+        for (int di = 0; di < kMatrixDestSlots; ++di)
+        {
+            const auto* spec =
+                matrixDestSpecForId(kMatrixDestFirst + di);
+
+            if (spec == nullptr || spec->kind == 0)
+                continue;
+
+            const float level =
+                juce::jlimit(0.0f, 1.0f, matrixDestValues[(size_t) di]);
+            matrixDestLevels[(size_t) di].store(
+                level, std::memory_order_relaxed);
+
+            if (std::abs(level - matrixDestLevelPrev[(size_t) di])
+                > 0.001f)
+            {
+                matrixDestLevelPrev[(size_t) di] = level;
+                matrixTriggersChanged = true;
+            }
+        }
+
+        if (matrixTriggersChanged)
+            triggerAsyncUpdate();
     }
 
     if (filterSpectrumActive)
@@ -10014,6 +10933,8 @@ void MacroSixAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
     apvts.state.setProperty("bipolarDefaultsFixed", 2, nullptr);
     apvts.state.setProperty("irMixOrder", 2, nullptr);
     apvts.state.setProperty("tapeDriveGainComp", 1, nullptr);
+    apvts.state.setProperty("inputCurveOrder", 2, nullptr);
+    apvts.state.setProperty("modSourceVersion", 2, nullptr);
 
     // Keep the stable model id next to the numeric shape value in host states
     // as well: after a model switch following a preset load, a stale modelId
@@ -10036,6 +10957,8 @@ void MacroSixAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
         }
     }
 
+    annotateModChoiceStableIds(apvts.state);
+
     if (auto xml = apvts.state.createXml())
         copyXmlToBinary(*xml, destData);
 }
@@ -10049,6 +10972,44 @@ juce::ValueTree MacroSixAudioProcessor::prepareState(const juce::ValueTree& stat
     // that were added later. Fill those in with their defaults so loading an old
     // preset resets the new controls instead of keeping the previous values.
     auto merged = state.createCopy();
+
+    // Resolve stable mod source/destination ids to current choice indices;
+    // legacy numeric destination indices are mapped through the old order.
+    migrateModChoiceStableIds(merged);
+
+    // Source "None" is no longer offered in the matrix: old states with
+    // source choice 0 (None) default to MODW. Indices of all other sources
+    // stay unchanged because None remains at slot 0 internally.
+    if ((int) state.getProperty("modSourceVersion", 0) < 2)
+    {
+        const int defaultSource = modSourceDefaultChoiceIndex();
+
+        for (int i = 0; i < merged.getNumChildren(); ++i)
+        {
+            auto child = merged.getChild(i);
+
+            if (! child.hasType("PARAM"))
+                continue;
+
+            const auto id = child.getProperty("id").toString();
+
+            if (! id.startsWith("mod") || ! id.endsWith("Source"))
+                continue;
+
+            const auto number = id.substring(3, id.length() - 6);
+
+            if (! number.containsOnly("0123456789"))
+                continue;
+
+            const int oldIndex =
+                juce::roundToInt((double) child.getProperty("value", 0.0));
+
+            if (oldIndex <= 0)
+                child.setProperty("value", (double) defaultSource, nullptr);
+        }
+
+        merged.setProperty("modSourceVersion", 2, nullptr);
+    }
 
     // Presets saved by newer versions carry a stable model id on the shape
     // PARAM. Resolve it to the current master index; the numeric value remains
@@ -10090,6 +11051,50 @@ juce::ValueTree MacroSixAudioProcessor::prepareState(const juce::ValueTree& stat
             shapeIndex = modelcatalog::clampIndex(
                 (int) (double) child.getProperty("value"));
             break;
+        }
+    }
+
+    // Input curve migration: early development states used four shapes
+    // (LIN/EXP/LOG/S) before LOG and EXP were merged into the signed CURVE
+    // mode. Older released presets have no curve parameters at all and are
+    // left to the default filling below.
+    if ((int) state.getProperty("inputCurveOrder", 0) < 2)
+    {
+        auto findParam = [&merged](const char* id) -> juce::ValueTree
+        {
+            for (int i = 0; i < merged.getNumChildren(); ++i)
+            {
+                auto child = merged.getChild(i);
+                if (child.hasType("PARAM")
+                    && child.getProperty("id").toString() == id)
+                    return child;
+            }
+            return {};
+        };
+
+        for (int s = 0; s < inputcurve::sourceCount; ++s)
+        {
+            auto shapeChild = findParam(inputcurve::kShapeParamIds[s]);
+            if (! shapeChild.isValid())
+                continue;
+
+            const int oldShape =
+                juce::roundToInt((double) shapeChild.getProperty("value"));
+            if (oldShape == 2) // old LOG -> CURVE with negative amount
+            {
+                shapeChild.setProperty("value", 1.0, nullptr);
+                if (auto amountChild =
+                        findParam(inputcurve::kAmountParamIds[s]);
+                    amountChild.isValid())
+                    amountChild.setProperty(
+                        "value",
+                        -std::abs((double) amountChild.getProperty("value")),
+                        nullptr);
+            }
+            else if (oldShape == 3) // old S -> S at index 2
+            {
+                shapeChild.setProperty("value", 2.0, nullptr);
+            }
         }
     }
 
@@ -10188,7 +11193,865 @@ void MacroSixAudioProcessor::loadState(const juce::ValueTree& state)
         return;
 
     apvts.replaceState(merged);
+    syncMacroMidiAssignmentsFromState();
+    syncMultiFromState();
     stateLoadGeneration.fetch_add(1, std::memory_order_relaxed);
+}
+
+void MacroSixAudioProcessor::getMultiSlot(int slot, MultiSlot& out) const
+{
+    out = {};
+
+    if (slot < 0 || slot >= kMultiSlotCount)
+        return;
+
+    const juce::SpinLock::ScopedLockType lock(multiLock);
+    out = multiSlots[(size_t) slot];
+}
+
+bool MacroSixAudioProcessor::addOrUpdateMultiTarget(int slot, int destId,
+                                                    float amount)
+{
+    if (slot < 0 || slot >= kMultiSlotCount)
+        return false;
+
+    if (destId <= 0 || destId >= kMultiDestChoiceValue
+        || modDestChoiceIndexForId(destId) <= 0)
+        return false;
+
+    amount = juce::jlimit(-100.0f, 100.0f, amount);
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        auto& ms = multiSlots[(size_t) slot];
+        bool changed = false;
+
+        for (int i = 0; i < ms.count; ++i)
+        {
+            if (ms.targets[(size_t) i].dest == destId)
+            {
+                ms.targets[(size_t) i].amount = amount;
+                changed = true;
+                break;
+            }
+        }
+
+        if (! changed)
+        {
+            if (ms.count >= kMultiMaxTargets)
+                return false;
+
+            ms.targets[(size_t) ms.count].dest = destId;
+            ms.targets[(size_t) ms.count].amount = amount;
+            ++ms.count;
+        }
+    }
+
+    writeMultiToState();
+    multiRevision.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
+bool MacroSixAudioProcessor::removeMultiTarget(int slot, int destId)
+{
+    if (slot < 0 || slot >= kMultiSlotCount)
+        return false;
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        auto& ms = multiSlots[(size_t) slot];
+
+        for (int i = 0; i < ms.count; ++i)
+        {
+            if (ms.targets[(size_t) i].paramId.isNotEmpty()
+                || ms.targets[(size_t) i].dest != destId)
+                continue;
+
+            for (int j = i; j + 1 < ms.count; ++j)
+                ms.targets[(size_t) j] = ms.targets[(size_t) (j + 1)];
+
+            --ms.count;
+            ms.targets[(size_t) ms.count] = {};
+            break;
+        }
+    }
+
+    writeMultiToState();
+    multiRevision.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
+bool MacroSixAudioProcessor::removeMultiTargetAt(int slot, int index)
+{
+    if (slot < 0 || slot >= kMultiSlotCount)
+        return false;
+
+    bool removed = false;
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        auto& ms = multiSlots[(size_t) slot];
+
+        if (index >= 0 && index < ms.count)
+        {
+            for (int j = index; j + 1 < ms.count; ++j)
+                ms.targets[(size_t) j] = ms.targets[(size_t) (j + 1)];
+
+            --ms.count;
+            ms.targets[(size_t) ms.count] = {};
+            removed = true;
+        }
+    }
+
+    if (removed)
+    {
+        writeMultiToState();
+        multiRevision.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    return removed;
+}
+
+bool MacroSixAudioProcessor::addOrUpdateMultiTrigger(int slot,
+                                                     const juce::String& paramId,
+                                                     float thresholdPercent)
+{
+    if (slot < 0 || slot >= kMultiSlotCount || paramId.isEmpty())
+        return false;
+
+    const bool specialAction =
+        paramId == "kill" || paramId == "autoGainComp"
+        || paramId == "autoGainTape" || paramId == "glideMode";
+
+    if (! specialAction)
+    {
+        auto* param = apvts.getParameter(paramId);
+
+        if (param == nullptr)
+            return false;
+
+        if (dynamic_cast<juce::AudioParameterBool*>(param) == nullptr
+            && dynamic_cast<juce::AudioParameterChoice*>(param) == nullptr)
+            return false;
+    }
+
+    const float threshold = juce::jlimit(0.0f, 100.0f, thresholdPercent);
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        auto& ms = multiSlots[(size_t) slot];
+        bool changed = false;
+
+        for (int i = 0; i < ms.count; ++i)
+        {
+            if (ms.targets[(size_t) i].paramId == paramId
+                && ms.targets[(size_t) i].isTrigger)
+            {
+                ms.targets[(size_t) i].dest = 0;
+                ms.targets[(size_t) i].amount = threshold;
+                changed = true;
+                break;
+            }
+        }
+
+        if (! changed)
+        {
+            if (ms.count >= kMultiMaxTargets)
+                return false;
+
+            auto& t = ms.targets[(size_t) ms.count];
+            t = {};
+            t.dest = 0;
+            t.amount = threshold;
+            t.paramId = paramId;
+            t.isTrigger = true;
+            ++ms.count;
+        }
+    }
+
+    writeMultiToState();
+    multiRevision.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
+bool MacroSixAudioProcessor::addOrUpdateMultiParam(int slot,
+                                                   const juce::String& paramId,
+                                                   float amount)
+{
+    if (slot < 0 || slot >= kMultiSlotCount || paramId.isEmpty())
+        return false;
+
+    if (! isDirectMultiParamId(paramId) || apvts.getParameter(paramId) == nullptr)
+        return false;
+
+    const float value = juce::jlimit(-100.0f, 100.0f, amount);
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        auto& ms = multiSlots[(size_t) slot];
+        bool changed = false;
+
+        for (int i = 0; i < ms.count; ++i)
+        {
+            if (ms.targets[(size_t) i].paramId == paramId
+                && ! ms.targets[(size_t) i].isTrigger)
+            {
+                ms.targets[(size_t) i].dest = 0;
+                ms.targets[(size_t) i].amount = value;
+                changed = true;
+                break;
+            }
+        }
+
+        if (! changed)
+        {
+            if (ms.count >= kMultiMaxTargets)
+                return false;
+
+            auto& t = ms.targets[(size_t) ms.count];
+            t = {};
+            t.dest = 0;
+            t.amount = value;
+            t.paramId = paramId;
+            t.isTrigger = false;
+            ++ms.count;
+        }
+    }
+
+    writeMultiToState();
+    multiRevision.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
+bool MacroSixAudioProcessor::removeMultiTrigger(int slot,
+                                                const juce::String& paramId)
+{
+    if (slot < 0 || slot >= kMultiSlotCount)
+        return false;
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        auto& ms = multiSlots[(size_t) slot];
+
+        for (int i = 0; i < ms.count; ++i)
+        {
+            if (ms.targets[(size_t) i].paramId != paramId)
+                continue;
+
+            for (int j = i; j + 1 < ms.count; ++j)
+                ms.targets[(size_t) j] = ms.targets[(size_t) (j + 1)];
+
+            --ms.count;
+            ms.targets[(size_t) ms.count] = {};
+            break;
+        }
+    }
+
+    writeMultiToState();
+    multiRevision.fetch_add(1, std::memory_order_relaxed);
+    return true;
+}
+
+void MacroSixAudioProcessor::clearMultiSlot(int slot)
+{
+    if (slot < 0 || slot >= kMultiSlotCount)
+        return;
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        multiSlots[(size_t) slot] = {};
+    }
+
+    writeMultiToState();
+    multiRevision.fetch_add(1, std::memory_order_relaxed);
+}
+
+void MacroSixAudioProcessor::writeMultiToState()
+{
+    std::array<MultiSlot, kMultiSlotCount> copy;
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        copy = multiSlots;
+    }
+
+    auto state = apvts.state;
+
+    for (int i = state.getNumChildren() - 1; i >= 0; --i)
+        if (state.getChild(i).hasType("MODMULTI"))
+            state.removeChild(i, nullptr);
+
+    juce::ValueTree root("MODMULTI");
+
+    for (int s = 0; s < kMultiSlotCount; ++s)
+    {
+        const auto& ms = copy[(size_t) s];
+
+        if (ms.count <= 0)
+            continue;
+
+        juce::ValueTree slotTree("SLOT");
+        slotTree.setProperty("index", s, nullptr);
+
+        for (int t = 0; t < juce::jmin(ms.count, kMultiMaxTargets); ++t)
+        {
+            const auto& entry = ms.targets[(size_t) t];
+            juce::ValueTree target("TARGET");
+
+            if (entry.paramId.isNotEmpty())
+            {
+                target.setProperty("param", entry.paramId, nullptr);
+                target.setProperty("amount", entry.amount, nullptr);
+                target.setProperty("trigger", entry.isTrigger ? 1 : 0, nullptr);
+            }
+            else
+            {
+                target.setProperty("dest", entry.dest, nullptr);
+                target.setProperty("amount", entry.amount, nullptr);
+            }
+
+            slotTree.appendChild(target, nullptr);
+        }
+
+        root.appendChild(slotTree, nullptr);
+    }
+
+    if (root.getNumChildren() > 0)
+        state.appendChild(root, nullptr);
+
+    rebuildMultiTriggers();
+}
+
+void MacroSixAudioProcessor::syncMultiFromState()
+{
+    std::array<MultiSlot, kMultiSlotCount> loaded{};
+    const auto root = apvts.state.getChildWithName("MODMULTI");
+
+    if (root.isValid())
+    {
+        for (int i = 0; i < root.getNumChildren(); ++i)
+        {
+            const auto slotTree = root.getChild(i);
+
+            if (! slotTree.hasType("SLOT"))
+                continue;
+
+            const int s = (int) slotTree.getProperty("index", -1);
+
+            if (s < 0 || s >= kMultiSlotCount)
+                continue;
+
+            auto& dst = loaded[(size_t) s];
+            dst.count = 0;
+
+            for (int t = 0; t < slotTree.getNumChildren()
+                            && dst.count < kMultiMaxTargets; ++t)
+            {
+                const auto target = slotTree.getChild(t);
+
+                if (! target.hasType("TARGET"))
+                    continue;
+
+                const juce::String paramId =
+                    target.getProperty("param", {}).toString();
+
+                if (paramId.isNotEmpty())
+                {
+                    const bool isTrigger =
+                        (bool) target.getProperty("trigger", true);
+
+                    if (isTrigger)
+                    {
+                        const bool specialAction =
+                            paramId == "kill" || paramId == "autoGainComp"
+                            || paramId == "autoGainTape"
+                            || paramId == "glideMode";
+
+                        if (! specialAction)
+                        {
+                            auto* param = apvts.getParameter(paramId);
+
+                            if (param == nullptr
+                                || (dynamic_cast<juce::AudioParameterBool*>(param)
+                                        == nullptr
+                                    && dynamic_cast<
+                                           juce::AudioParameterChoice*>(param)
+                                           == nullptr))
+                                continue;
+                        }
+                    }
+                    else
+                    {
+                        if (! isDirectMultiParamId(paramId)
+                            || apvts.getParameter(paramId) == nullptr)
+                            continue;
+                    }
+
+                    bool duplicate = false;
+
+                    for (int k = 0; k < dst.count; ++k)
+                        if (dst.targets[(size_t) k].paramId == paramId
+                            && dst.targets[(size_t) k].isTrigger == isTrigger)
+                            duplicate = true;
+
+                    if (duplicate)
+                        continue;
+
+                    auto& entry = dst.targets[(size_t) dst.count];
+                    entry = {};
+                    entry.paramId = paramId;
+                    entry.isTrigger = isTrigger;
+                    entry.amount = isTrigger
+                                       ? juce::jlimit(
+                                             0.0f, 100.0f,
+                                             (float) (double) target
+                                                 .getProperty("amount", 0.0))
+                                       : juce::jlimit(
+                                             -100.0f, 100.0f,
+                                             (float) (double) target
+                                                 .getProperty("amount", 0.0));
+                    ++dst.count;
+                    continue;
+                }
+
+                const int dest = (int) target.getProperty("dest", 0);
+
+                if (dest <= 0 || dest >= kMultiDestChoiceValue
+                    || modDestChoiceIndexForId(dest) <= 0)
+                    continue;
+
+                bool duplicate = false;
+
+                for (int k = 0; k < dst.count; ++k)
+                    if (dst.targets[(size_t) k].paramId.isEmpty()
+                        && dst.targets[(size_t) k].dest == dest)
+                        duplicate = true;
+
+                if (duplicate)
+                    continue;
+
+                dst.targets[(size_t) dst.count].dest = dest;
+                dst.targets[(size_t) dst.count].amount = juce::jlimit(
+                    -100.0f, 100.0f,
+                    (float) (double) target.getProperty("amount", 0.0));
+                ++dst.count;
+            }
+        }
+    }
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        multiSlots = loaded;
+    }
+
+    multiRevision.fetch_add(1, std::memory_order_relaxed);
+}
+
+void MacroSixAudioProcessor::rebuildMultiTriggers()
+{
+    std::array<MultiSlot, kMultiSlotCount> copy;
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        copy = multiSlots;
+    }
+
+    std::array<MultiTriggerPlan, kMultiMaxTriggers> plans{};
+    int count = 0;
+
+    for (int s = 0; s < kMultiSlotCount; ++s)
+    {
+        const auto& ms = copy[(size_t) s];
+
+        for (int t = 0; t < ms.count && count < kMultiMaxTriggers; ++t)
+        {
+            const auto& target = ms.targets[(size_t) t];
+
+            if (target.paramId.isEmpty() || ! target.isTrigger)
+                continue;
+
+            plans[(size_t) count] = {};
+            plans[(size_t) count].slot = s;
+            plans[(size_t) count].threshold =
+                juce::jlimit(0.0f, 1.0f, target.amount / 100.0f);
+
+            if (target.paramId == "kill")
+                plans[(size_t) count].action = 1;
+            else if (target.paramId == "autoGainComp")
+                plans[(size_t) count].action = 2;
+            else if (target.paramId == "autoGainTape")
+                plans[(size_t) count].action = 3;
+            else if (target.paramId == "glideMode")
+            {
+                // 3-state glide (Off / Portamento / Always), scaled by level.
+                plans[(size_t) count].action = 4;
+                plans[(size_t) count].choiceParam = true;
+            }
+            else
+            {
+                auto* param = apvts.getParameter(target.paramId);
+
+                if (param == nullptr)
+                    continue;
+
+                if (dynamic_cast<juce::AudioParameterBool*>(param) == nullptr
+                    && dynamic_cast<juce::AudioParameterChoice*>(param)
+                           == nullptr)
+                    continue;
+
+                plans[(size_t) count].param = param;
+                plans[(size_t) count].choiceParam =
+                    dynamic_cast<juce::AudioParameterChoice*>(param) != nullptr;
+            }
+
+            ++count;
+        }
+    }
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        multiTriggerPlans = plans;
+        multiTriggerPlanCount = count;
+    }
+
+    multiTriggerAppliedGate.fill(false);
+    multiTriggerAppliedChoice.fill(-1);
+    multiTriggerLevelPrev.fill(-1.0f);
+
+    for (int i = count; i < kMultiMaxTriggers; ++i)
+    {
+        multiTriggerFired[(size_t) i].store(false,
+                                             std::memory_order_relaxed);
+        multiTriggerLevel[(size_t) i].store(0.0f,
+                                            std::memory_order_relaxed);
+    }
+}
+
+void MacroSixAudioProcessor::handleAsyncUpdate()
+{
+    std::array<MultiTriggerPlan, kMultiMaxTriggers> plans;
+    int count = 0;
+
+    {
+        const juce::SpinLock::ScopedLockType lock(multiLock);
+        plans = multiTriggerPlans;
+        count = multiTriggerPlanCount;
+    }
+
+    // The depth/threshold value defines the level at which the top state is
+    // reached; the states below scale evenly across the remaining range.
+    auto scaledChoiceIndex = [this](int triggerIndex,
+                                    const MultiTriggerPlan& plan,
+                                    int numChoices) -> int
+    {
+        const float level = multiTriggerLevel[(size_t) triggerIndex].load(
+            std::memory_order_relaxed);
+        const float threshold = plan.threshold;
+
+        if (threshold <= 0.0001f)
+            return juce::jmax(0, numChoices - 1);
+
+        if (numChoices <= 1)
+            return 0;
+
+        return juce::jlimit(
+            0, numChoices - 1,
+            (int) std::floor(level * (float) (numChoices - 1) / threshold
+                             + 0.00001f));
+    };
+
+    auto setGlideModeIndex = [this](int mode)
+    {
+        const bool glideOn = mode >= 1;
+        const bool alwaysOn = mode >= 2;
+
+        if (auto* glide =
+                dynamic_cast<juce::AudioParameterBool*>(
+                    apvts.getParameter("glide")))
+            if ((glide->get() > 0.5f) != glideOn)
+                glide->setValueNotifyingHost(glideOn ? 1.0f : 0.0f);
+
+        if (auto* always =
+                dynamic_cast<juce::AudioParameterBool*>(
+                    apvts.getParameter("glideAlways")))
+            if ((always->get() > 0.5f) != alwaysOn)
+                always->setValueNotifyingHost(alwaysOn ? 1.0f : 0.0f);
+    };
+
+    for (int i = 0; i < count; ++i)
+    {
+        const bool desired =
+            multiTriggerFired[(size_t) i].load(std::memory_order_relaxed);
+        const bool gateChanged =
+            desired != multiTriggerAppliedGate[(size_t) i];
+
+        if (plans[(size_t) i].action == 1)
+        {
+            if (gateChanged && desired)
+                killLatchedNotes();
+
+            multiTriggerAppliedGate[(size_t) i] = desired;
+            continue;
+        }
+        else if (plans[(size_t) i].action == 2)
+        {
+            if (gateChanged && desired)
+                setCompressorAutoGain(true);
+
+            multiTriggerAppliedGate[(size_t) i] = desired;
+            continue;
+        }
+        else if (plans[(size_t) i].action == 3)
+        {
+            if (gateChanged && desired)
+                setTapeAutoGain(true);
+
+            multiTriggerAppliedGate[(size_t) i] = desired;
+            continue;
+        }
+        else if (plans[(size_t) i].action == 4)
+        {
+            // 3-state glide (0 = Off, 1 = Portamento, 2 = Always), top state at
+            // the trigger threshold, lower states scaled evenly below it.
+            const int targetIndex =
+                scaledChoiceIndex(i, plans[(size_t) i], 3);
+
+            if (targetIndex != multiTriggerAppliedChoice[(size_t) i])
+            {
+                multiTriggerAppliedChoice[(size_t) i] = targetIndex;
+                setGlideModeIndex(targetIndex);
+            }
+
+            multiTriggerAppliedGate[(size_t) i] = desired;
+            continue;
+        }
+
+        auto* param = plans[(size_t) i].param;
+
+        if (param == nullptr)
+            continue;
+
+        if (auto* boolParam = dynamic_cast<juce::AudioParameterBool*>(param))
+        {
+            // Gate behaviour: on above the threshold, off below it again.
+            if (gateChanged)
+                boolParam->setValueNotifyingHost(desired ? 1.0f : 0.0f);
+        }
+        else if (auto* choiceParam =
+                     dynamic_cast<juce::AudioParameterChoice*>(param))
+        {
+            const int numChoices = choiceParam->choices.size();
+
+            if (numChoices > 0)
+            {
+                const int targetIndex =
+                    scaledChoiceIndex(i, plans[(size_t) i], numChoices);
+
+                if (targetIndex != multiTriggerAppliedChoice[(size_t) i])
+                {
+                    multiTriggerAppliedChoice[(size_t) i] = targetIndex;
+
+                    if (choiceParam->getIndex() != targetIndex)
+                        choiceParam->setValueNotifyingHost(
+                            choiceParam->convertTo0to1((float) targetIndex));
+                }
+            }
+        }
+
+        multiTriggerAppliedGate[(size_t) i] = desired;
+    }
+
+    // Normal mod-matrix rows routed to Multi Edit switch targets.
+    for (int di = 0; di < kMatrixDestSlots; ++di)
+    {
+        const auto* spec = matrixDestSpecForId(kMatrixDestFirst + di);
+
+        if (spec == nullptr || spec->kind == 0)
+            continue;
+
+        const float level =
+            matrixDestLevels[(size_t) di].load(std::memory_order_relaxed);
+
+        if (spec->kind == 2 || spec->kind == 3 || spec->kind == 4)
+        {
+            const bool gate = level >= 0.5f;
+
+            if (gate && ! matrixDestAppliedGate[(size_t) di])
+            {
+                if (spec->kind == 2)
+                    killLatchedNotes();
+                else if (spec->kind == 3)
+                    setCompressorAutoGain(true);
+                else
+                    setTapeAutoGain(true);
+            }
+
+            matrixDestAppliedGate[(size_t) di] = gate;
+            continue;
+        }
+
+        if (spec->kind == 5)
+        {
+            const int mode = juce::jlimit(
+                0, 2, (int) std::floor(level * 3.0f + 0.00001f));
+
+            if (mode != matrixDestAppliedChoice[(size_t) di])
+            {
+                matrixDestAppliedChoice[(size_t) di] = mode;
+                setGlideModeIndex(mode);
+            }
+            continue;
+        }
+
+        if (spec->kind == 1)
+        {
+            auto* parameter = apvts.getParameter(spec->paramId);
+
+            if (auto* boolParam =
+                    dynamic_cast<juce::AudioParameterBool*>(parameter))
+            {
+                const bool desired = level >= 0.5f;
+
+                if (desired != matrixDestAppliedGate[(size_t) di])
+                {
+                    matrixDestAppliedGate[(size_t) di] = desired;
+                    boolParam->setValueNotifyingHost(
+                        desired ? 1.0f : 0.0f);
+                }
+            }
+            else if (auto* choiceParam =
+                         dynamic_cast<juce::AudioParameterChoice*>(parameter))
+            {
+                if (choiceParam->choices.isEmpty())
+                    continue;
+
+                const int numChoices = choiceParam->choices.size();
+                const int targetIndex = juce::jlimit(
+                    0, numChoices - 1,
+                    (int) std::floor(level * (float) numChoices
+                                     + 0.00001f));
+
+                if (targetIndex != matrixDestAppliedChoice[(size_t) di])
+                {
+                    matrixDestAppliedChoice[(size_t) di] = targetIndex;
+
+                    if (choiceParam->getIndex() != targetIndex)
+                        choiceParam->setValueNotifyingHost(
+                            choiceParam->convertTo0to1((float) targetIndex));
+                }
+            }
+            continue;
+        }
+
+        if (spec->kind == 6)
+        {
+            auto* choiceParam = dynamic_cast<juce::AudioParameterChoice*>(
+                apvts.getParameter(spec->paramId));
+
+            if (choiceParam == nullptr || choiceParam->choices.isEmpty())
+                continue;
+
+            const int numChoices = choiceParam->choices.size();
+            const int targetIndex = juce::jlimit(
+                0, numChoices - 1,
+                (int) std::floor(level * (float) numChoices + 0.00001f));
+
+            if (targetIndex != matrixDestAppliedChoice[(size_t) di])
+            {
+                matrixDestAppliedChoice[(size_t) di] = targetIndex;
+
+                if (choiceParam->getIndex() != targetIndex)
+                    choiceParam->setValueNotifyingHost(
+                        choiceParam->convertTo0to1((float) targetIndex));
+            }
+        }
+    }
+}
+
+float MacroSixAudioProcessor::directParamDeltaNorm(
+    const juce::String& paramId) const
+{
+    float sum = 0.0f;
+
+    if (const auto* spec = matrixDestSpecForParam(paramId))
+    {
+        const int di = spec->destId - kMatrixDestFirst;
+
+        if (di >= 0 && di < kMatrixDestSlots)
+            sum += directMatrixValues[(size_t) di];
+    }
+
+    for (int s = 0; s < kMultiSlotCount; ++s)
+    {
+        const auto& ms = multiAudioCache[(size_t) s];
+        const float live = multiLivePrev[(size_t) s];
+
+        if (std::abs(live) < 0.00005f)
+            continue;
+
+        for (int t = 0; t < ms.count; ++t)
+        {
+            const auto& target = ms.targets[(size_t) t];
+
+            if (! target.isTrigger && target.dest == 0
+                && target.paramId == paramId)
+                sum += live * target.amount / 100.0f;
+        }
+    }
+
+    return juce::jlimit(-1.0f, 1.0f, sum);
+}
+
+float MacroSixAudioProcessor::modulatedParamActual(const juce::String& paramId,
+                                                   float baseActual) const
+{
+    const float delta = directParamDeltaNorm(paramId);
+
+    if (std::abs(delta) < 1.0e-5f)
+        return baseActual;
+
+    auto* p = apvts.getParameter(paramId);
+
+    if (p == nullptr)
+        return baseActual;
+
+    const float normBase = p->getValue();
+    const float normTarget = juce::jlimit(0.0f, 1.0f, normBase + delta);
+    return baseActual
+           + (p->convertFrom0to1(normTarget) - p->convertFrom0to1(normBase));
+}
+
+void MacroSixAudioProcessor::setMacroMidiAssignment(int macroIndex,
+                                                     int channel, int cc)
+{
+    if (macroIndex < 0 || macroIndex >= kMacroCount)
+        return;
+
+    channel = juce::jlimit(0, 16, channel);
+    cc = cc < 0 ? -1 : juce::jlimit(0, 127, cc);
+
+    const auto suffix = juce::String(macroIndex + 1);
+    apvts.state.setProperty("midiMacro" + suffix + "Channel", channel, nullptr);
+    apvts.state.setProperty("midiMacro" + suffix + "CC", cc, nullptr);
+    macroMidiChannel[(size_t) macroIndex].store(channel,
+                                                std::memory_order_relaxed);
+    macroMidiCC[(size_t) macroIndex].store(cc, std::memory_order_relaxed);
+}
+
+void MacroSixAudioProcessor::syncMacroMidiAssignmentsFromState()
+{
+    for (int m = 0; m < kMacroCount; ++m)
+    {
+        const auto suffix = juce::String(m + 1);
+        const int channel = juce::jlimit(
+            0, 16,
+            (int) apvts.state.getProperty("midiMacro" + suffix + "Channel", 0));
+        const int rawCC = (int) apvts.state.getProperty(
+            "midiMacro" + suffix + "CC", 16 + m);
+        const int cc = rawCC < 0 ? -1 : juce::jlimit(0, 127, rawCC);
+        macroMidiChannel[(size_t) m].store(channel, std::memory_order_relaxed);
+        macroMidiCC[(size_t) m].store(cc, std::memory_order_relaxed);
+    }
 }
 
 namespace
@@ -10199,7 +12062,7 @@ bool isGlobalUiStateProperty(const juce::Identifier& name)
 
     if (text == "theme" || text == "numbersMode" || text == "monitorOn"
         || text == "settingsOpen" || text == "masterFxOpen"
-        || text.startsWith("saveDialog"))
+        || text.startsWith("saveDialog") || text.startsWith("midiMacro"))
         return true;
 
     static const char* const bases[] = {
@@ -10375,6 +12238,17 @@ void MacroSixAudioProcessor::applyStatePreservingUndoHistory(
             current.appendChild(targetChild.createCopy(), nullptr);
     }
 
+    // Keep the Multi target list in sync with the restored snapshot.
+    for (int i = current.getNumChildren() - 1; i >= 0; --i)
+        if (current.getChild(i).hasType("MODMULTI"))
+            current.removeChild(i, nullptr);
+
+    if (const auto targetMulti = target.getChildWithName("MODMULTI");
+        targetMulti.isValid())
+        current.appendChild(targetMulti.createCopy(), nullptr);
+
+    syncMacroMidiAssignmentsFromState();
+    syncMultiFromState();
     stateLoadGeneration.fetch_add(1, std::memory_order_relaxed);
 }
 

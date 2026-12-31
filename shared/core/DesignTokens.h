@@ -139,6 +139,9 @@ inline constexpr int headerH = 26;
 inline constexpr int margin = 8;
 inline constexpr int gap = 3;
 inline constexpr int panelW = 460;
+// Global dropdown/list height limit (film design rule): every open list,
+// including native popup menus, is capped at this height and scrolls beyond
+// it instead of covering the full window/screen height.
 inline constexpr int panelMaxH = 470;
 
 // Explanation tips (design-system §14.6): description only, no title and no

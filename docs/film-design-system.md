@@ -330,6 +330,23 @@ Wertbogen **3,2 px**, Marker **2,4 px** rund. ER-Mix (Titelleiste, Ø 20):
   (`BrowserPopup::hierarchicalColumnsAtPointer`). Film-Listen nutzen immer die
   Editor-Skalierung (nicht die Ankerhöhe), damit z. B. die LFO-Shape-Liste
   dieselbe Schriftgröße hat wie alle anderen Dropdowns.
+- **Pfeil-Raum (Designregel für alle Film-Wert-Dropdowns):** Jedes
+  Wert-Dropdown reserviert links `film::listLayout::valueArrowRoom` (12 px)
+  über `filmTextLeftInset`, damit Text, Unterstrich und beide Hover-Pfeile
+  (je 8 px neben der Textkante) vollständig innerhalb der Control-Bounds
+  liegen; ohne diesen Inset wird der linke Zurück-Pfeil am linken Rand
+  abgeschnitten. Texte bleiben kondensierungsfrei (`filmValueNoCondense`),
+  die Pfeilzonen schrittet links zurück / rechts vor
+  (`PresetComboBox`-Logik mit `arrow::hitDirectionWithLeftArrow`). Die Breite
+  wird so bemessen, dass Text + 12 px links + Pfeilzone rechts hineinpassen;
+  kurze Wert-Dropdowns bleiben kompakt und werden nicht über die
+  Sektionsbreite gezogen.
+- **Allgemeine Dropdown-Höhenregel (Film):** Jede offene Liste ist in der
+  Höhe auf `presetPopup::panelMaxH` **470 px** begrenzt und wird bei mehr
+  Einträgen scrollbar; sie nimmt **nie die volle Fenster-/Bildschirmhöhe**
+  ein. Das gilt auch für native Popup-Menüs, etwa die ComboBox-Listen in den
+  GUI-Optionen (MIDI-Kanal, MIDI-CC 0..127); lange Listen scrollen innerhalb
+  der 470-px-Grenze.
 - **Preset-Titel (Titelleiste):** behalten ihre Dreiecke um den Text
   (±11 px) wie in §10.
 - **Öffnungsposition horizontal (Designregel für alle Dropdowns):** Das
@@ -627,6 +644,18 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   Der **Close-Button** sitzt in der rechten unteren Ecke des Panel-Inhalts
   (24-virt.-Rand wie die übrigen Panelränder), nicht mehr auf Höhe der
   letzten Credits-Zeile.
+  **Zweispaltiges Raster (Designregel):** Die Bereiche links und rechts
+  unter `GUI OPTIONS` beginnen zeilenweise **immer auf gleicher Höhe**;
+  Caption und Hairline-Regel sind bündig zueinander. Zeile 1:
+  `VALUE LABELS` | `ANIMATIONS`; Zeile 2: `TOOLTIPS` | `USER FOLDER`;
+  Zeile 3: `MIDI` | `MCP SERVER`. Die MIDI-Makrozeilen (Kanal + CC) stehen
+  untereinander in der linken Spalte. Darunter folgt die Versionsangabe
+  vollbreit mit **28 virt. px** Abstand zur letzten Zeile, dann Credits.
+  **Gruppenabstände:** Caption zum zugehörigen Control 8 virt. px; zwischen
+  den Zeilen (Zeile 1→2, Zeile 2→3) 20 virt. px; zwischen letzter Zeile und
+  Version 28 virt. px. Gruppenabstände nicht auf die engen
+  Control-Abstände (6/10 px) zusammenziehen; das Overlay wächst entsprechend
+  (Basis 458 virt. px, Credits-Basis 474).
 - **TUTORIAL-OVERLAY:** Close/Dock-Buttons im Film 26 px hoch (22 px nur in
   den übrigen Themes). **Preset-Dialog:** Accept/Cancel im Film 26 px.
 - Umschalt-Logik und `@`-Regeln der Overlays wie §8/§9 (gerahmte Buttons

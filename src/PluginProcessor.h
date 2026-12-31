@@ -32,6 +32,143 @@
 // abbreviated so the Film slot titles never have to be condensed.
 juce::String modSlotDisplayName(const juce::String& fullOrLeaf);
 
+// Input response curves (Mod Matrix -> Input Curves page): velocity,
+// aftertouch, mod wheel and pitch bend each get a transfer curve applied at
+// the source before any matrix slot or fixed velocity/bend routing reads it.
+namespace inputcurve
+{
+inline constexpr int sourceCount = 6;
+inline constexpr int kVelocity = 0;
+inline constexpr int kAftertouch = 1;
+inline constexpr int kModWheel = 2;
+inline constexpr int kPitchBend = 3;
+inline constexpr int kExpression = 4;
+inline constexpr int kFoot = 5;
+
+// Display order of the source dropdown (alphabetical by label).
+inline constexpr int kSourceDisplayOrder[sourceCount] = {
+    kAftertouch, kExpression, kFoot, kModWheel, kPitchBend, kVelocity
+};
+
+inline constexpr const char* kShapeParamIds[sourceCount] = {
+    "velocityCurveShape", "aftertouchCurveShape", "modWheelCurveShape",
+    "pitchBendCurveShape", "expressionCurveShape", "footCurveShape"
+};
+inline constexpr const char* kAmountParamIds[sourceCount] = {
+    "velocityCurveAmount", "aftertouchCurveAmount", "modWheelCurveAmount",
+    "pitchBendCurveAmount", "expressionCurveAmount", "footCurveAmount"
+};
+inline constexpr const char* kStretchParamIds[sourceCount] = {
+    "velocityCurveStretch", "aftertouchCurveStretch", "modWheelCurveStretch",
+    "pitchBendCurveStretch", "expressionCurveStretch", "footCurveStretch"
+};
+inline constexpr const char* kSourceNames[sourceCount] = {
+    "VELOCITY", "AFTERTOUCH", "MOD WHEEL", "PITCH BEND", "EXPRESSION",
+    "FOOT"
+};
+// Toggle modes: 0 Linear, 1 Curve (continuous logarithmic <-> exponential,
+// signed amount), 2 S-curve (amount magnitude 0..1).
+inline constexpr const char* kShapeNames[3] = { "LINEAR", "CURVE", "S-CURVE" };
+inline constexpr int kShapeCount = 3;
+
+inline constexpr float kDefaultAmount = 0.6f;
+// Full-scale exponent for EXP/LOG: p = kExponentBase ^ amount (1..4).
+inline constexpr float kExponentBase = 4.0f;
+// Steepness of the full S curve (normalised tanh sigmoid).
+inline constexpr float kSigmoidSteepness = 4.0f;
+// Horizontal stretch/compress range: k = kStretchBase ^ stretch (1/3..3).
+inline constexpr float kStretchBase = 3.0f;
+
+// Möbius horizontal warp: k = 1 (stretch 0) is the exact identity; k > 1
+// shifts the curve to the right (stretch), k < 1 to the left (compress).
+inline float warpInput(float x, float stretch) noexcept
+{
+    const float cx = juce::jlimit(0.0f, 1.0f, x);
+
+    if (stretch == 0.0f || cx <= 0.0f || cx >= 1.0f)
+        return cx;
+
+    const float k =
+        std::pow(kStretchBase, juce::jlimit(-1.0f, 1.0f, stretch));
+    return cx / (cx + k * (1.0f - cx));
+}
+
+// Inverse of warpInput: the graph x position whose warped value is u.
+inline float inverseWarpInput(float u, float stretch) noexcept
+{
+    const float cu = juce::jlimit(0.0f, 1.0f, u);
+
+    if (stretch == 0.0f || cu <= 0.0f || cu >= 1.0f)
+        return cu;
+
+    const float k =
+        std::pow(kStretchBase, juce::jlimit(-1.0f, 1.0f, stretch));
+    return (cu * k) / (1.0f - cu + cu * k);
+}
+
+// Normalised S reference curve at full amount.
+inline float sCurveBase(float x) noexcept
+{
+    const float cx = juce::jlimit(0.0f, 1.0f, x);
+    const float k = kSigmoidSteepness;
+    const float s = 0.5f
+                    + 0.5f * std::tanh(k * (2.0f * cx - 1.0f))
+                          / std::tanh(k);
+    return juce::jlimit(0.0f, 1.0f, s);
+}
+
+// Shape indices: 0 Linear, 1 Curve (power, signed amount: negative =
+// logarithmic/concave above the diagonal, positive = exponential/convex
+// below it), 2 S-curve (uses |amount|).
+// Input x is the magnitude 0..1; the caller restores the sign for bipolar
+// sources (pitch bend), keeping the curve symmetric around the centre.
+// Stretch (bipolar -1..1) warps the horizontal axis before the vertical
+// shape is applied; LIN ignores both amount and stretch.
+inline float shapeValue(float x, int shape, float amount,
+                        float stretch = 0.0f) noexcept
+{
+    if (shape <= 0)
+        return x;
+
+    const float cx = juce::jlimit(0.0f, 1.0f, x);
+    const float u = warpInput(cx, stretch);
+
+    if (shape == 1)
+    {
+        const float a = juce::jlimit(-1.0f, 1.0f, amount);
+        if (a == 0.0f)
+            return u;
+
+        return std::pow(u, std::pow(kExponentBase, a));
+    }
+
+    if (shape == 2)
+    {
+        // Signed amount: positive bends the S below the diagonal on the left
+        // and above it on the right; negative flips it (above left, below
+        // right) while keeping (0,0), (0.5,0.5) and (1,1) fixed.
+        const float a = juce::jlimit(-1.0f, 1.0f, amount);
+        if (std::abs(a) <= 0.0001f)
+            return u;
+
+        return u + (sCurveBase(u) - u) * a;
+    }
+
+    return u;
+}
+
+inline float apply(float value, int shape, float amount,
+                   float stretch = 0.0f) noexcept
+{
+    if (shape <= 0)
+        return value;
+
+    const float mag = std::fabs(value);
+    const float shaped = shapeValue(mag, shape, amount, stretch);
+    return value < 0.0f ? -shaped : shaped;
+}
+} // namespace inputcurve
+
 // Surge-style ADSR using the same envelope code as Surge XT's EGs.
 class SurgeVoiceEnvelope
 {
@@ -395,7 +532,21 @@ private:
 
 class KlangMcp;
 
-class MacroSixAudioProcessor : public juce::AudioProcessor
+// Mod-matrix destination helpers shared with the editor.
+// Choice index <-> stable destination id (sortedModDests), parameter id ->
+// destination id for the Multi Edit drag targets, and a short label for chips.
+int modDestIdForChoice(int choiceIndex);
+int modDestChoiceIndexForId(int id);
+int modSourceIdForChoice(int choiceIndex);
+int modSourceChoiceIndexForId(int id);
+void annotateModChoiceStableIds(juce::ValueTree& state);
+int modDestIdForParameterId(const juce::String& parameterId);
+bool isDirectMultiParamId(const juce::String& parameterId);
+int modDestIdForName(const juce::String& name);
+juce::String modDestShortLabel(int destId);
+
+class MacroSixAudioProcessor : public juce::AudioProcessor,
+                               private juce::AsyncUpdater
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
     , public clap_juce_extensions::clap_juce_audio_processor_capabilities
 #endif
@@ -466,6 +617,82 @@ public:
 
     bool hasHostStateRestored() const noexcept { return hostStateRestored; }
 
+    // --- Multi modulation targets -------------------------------------------
+    // A matrix slot whose destination choice is "Multi" (stable dest id 84)
+    // fans its source out to up to 16 destinations with individual depths.
+    // The target list lives in the APVTS state tree (child MODMULTI), not in
+    // host parameters; UI editing happens in the Multi Edit mode, remote
+    // editing through MCP.
+    static constexpr int kMultiDestId = 84;
+    static constexpr int kMultiSlotCount = 10;
+    static constexpr int kMultiMaxTargets = 16;
+    struct MultiTarget
+    {
+        int dest = 0;
+        float amount = 0.0f; // continuous: -100..+100; trigger: threshold 0..100
+        // Non-empty for button/toggle targets (isTrigger) or direct parameter
+        // targets (continuous, e.g. unison, filter mod amounts).
+        juce::String paramId;
+        bool isTrigger = true;
+    };
+    struct MultiSlot
+    {
+        int count = 0;
+        std::array<MultiTarget, kMultiMaxTargets> targets{};
+    };
+    static constexpr int kMultiMaxTriggers =
+        kMultiSlotCount * kMultiMaxTargets;
+    void getMultiSlot(int slot, MultiSlot& out) const;
+    bool addOrUpdateMultiTarget(int slot, int destId, float amount);
+    bool removeMultiTarget(int slot, int destId);
+    bool removeMultiTargetAt(int slot, int index);
+    bool addOrUpdateMultiTrigger(int slot, const juce::String& paramId,
+                                 float thresholdPercent);
+    bool removeMultiTrigger(int slot, const juce::String& paramId);
+    bool addOrUpdateMultiParam(int slot, const juce::String& paramId,
+                               float amount);
+    void clearMultiSlot(int slot);
+    juce::uint32 getMultiRevision() const noexcept
+    {
+        return multiRevision.load(std::memory_order_relaxed);
+    }
+    // Live value of the source driving a Multi matrix slot (updated on the
+    // audio thread, -1..+1) for the live modulation view in the editor.
+    float getMultiLiveSource(int slot) const noexcept
+    {
+        return slot >= 0 && slot < kMultiSlotCount
+                   ? multiLiveSource[(size_t) slot].load(
+                         std::memory_order_relaxed)
+                   : 0.0f;
+    }
+
+    // Incremented once per processed audio block so the editor can tell a
+    // stale live value (audio suspended / plugin idle) from a fresh one.
+    juce::uint32 getMultiAudioBlockCounter() const noexcept
+    {
+        return multiAudioBlockCounter.load(std::memory_order_relaxed);
+    }
+
+    static constexpr int kMacroCount = 3;
+    // Global MIDI CC assignment for the three macro sources. channel is
+    // 0 = all channels or 1..16; cc is -1 = off or 0..127.
+    void setMacroMidiAssignment(int macroIndex, int channel, int cc);
+    void syncMacroMidiAssignmentsFromState();
+    int getMacroMidiChannel(int macroIndex) const noexcept
+    {
+        return macroIndex >= 0 && macroIndex < kMacroCount
+                   ? macroMidiChannel[(size_t) macroIndex].load(
+                         std::memory_order_relaxed)
+                   : 0;
+    }
+    int getMacroMidiCC(int macroIndex) const noexcept
+    {
+        return macroIndex >= 0 && macroIndex < kMacroCount
+                   ? macroMidiCC[(size_t) macroIndex].load(
+                         std::memory_order_relaxed)
+                   : -1;
+    }
+
     // Incremented on every setStateInformation() call that actually loads a
     // host state. The editor uses it to re-apply the global GUI state after
     // every host restore instead of only once at startup.
@@ -527,6 +754,25 @@ public:
     juce::uint32 getNoteOnCount() const noexcept
     {
         return noteOnCount.load(std::memory_order_relaxed);
+    }
+
+    // Raw (un-curved) incoming signal of the four input curve sources, for
+    // the live markers in the Input Curves graph. Values persist until the
+    // next MIDI event (velocity: last note-on, pitch bend: centred at 0).
+    float getInputCurveSignal(int source) const noexcept
+    {
+        return source >= 0 && source < inputcurve::sourceCount
+                   ? inputCurveSignal[(size_t) source].load(
+                         std::memory_order_relaxed)
+                   : 0.0f;
+    }
+
+    // Test/snapshot hook: injects a raw signal value without MIDI timing.
+    void setInputCurveSignalForTests(int source, float value) noexcept
+    {
+        if (source >= 0 && source < inputcurve::sourceCount)
+            inputCurveSignal[(size_t) source].store(value,
+                                                    std::memory_order_relaxed);
     }
 
     // Current step of the built-in sequencer (for the running light).
@@ -667,6 +913,52 @@ public:
     bool hostStateRestored = false;
     std::atomic<juce::uint32> stateLoadGeneration { 0 };
     std::atomic<juce::uint32> hostStateGeneration { 0 };
+
+    // Multi modulation targets: written on the message thread under
+    // multiLock, read on the audio thread through a try-locked snapshot.
+    mutable juce::SpinLock multiLock;
+    std::array<MultiSlot, kMultiSlotCount> multiSlots{};
+    std::array<MultiSlot, kMultiSlotCount> multiAudioCache{};
+    std::array<std::atomic<float>, kMultiSlotCount> multiLiveSource{};
+    std::array<float, kMultiSlotCount> multiLivePrev{};
+    std::atomic<juce::uint32> multiAudioBlockCounter { 0 };
+    std::atomic<juce::uint32> multiRevision { 0 };
+
+    struct MultiTriggerPlan
+    {
+        int slot = 0;
+        float threshold = 0.5f;
+        juce::RangedAudioParameter* param = nullptr;
+        int action = 0; // 0 = parameter, 1 = Kill, 2/3 = Auto Gain, 4 = glide
+        bool choiceParam = false; // multi-state targets scale by live level
+    };
+    std::array<MultiTriggerPlan, kMultiMaxTriggers> multiTriggerPlans{};
+    int multiTriggerPlanCount = 0;
+    std::array<MultiTriggerPlan, kMultiMaxTriggers> multiTriggerAudio{};
+    int multiTriggerAudioCount = 0;
+    std::array<std::atomic<bool>, kMultiMaxTriggers> multiTriggerFired{};
+    std::array<std::atomic<float>, kMultiMaxTriggers> multiTriggerLevel{};
+    std::array<float, kMultiMaxTriggers> multiTriggerLevelPrev{};
+    std::array<bool, kMultiMaxTriggers> multiTriggerGatePrev{};
+    std::array<bool, kMultiMaxTriggers> multiTriggerAppliedGate{};
+    std::array<int, kMultiMaxTriggers> multiTriggerAppliedChoice{};
+
+    // Normal mod-matrix destinations for the Multi Edit targets (ids 85..118).
+    static constexpr int kMatrixDestSlots = 45;
+    std::array<float, kMatrixDestSlots> directMatrixValues{};
+    std::array<float, kMatrixDestSlots> matrixDestValues{};
+    std::array<std::atomic<float>, kMatrixDestSlots> matrixDestLevels{};
+    std::array<float, kMatrixDestSlots> matrixDestLevelPrev{};
+    std::array<bool, kMatrixDestSlots> matrixDestAppliedGate{};
+    std::array<int, kMatrixDestSlots> matrixDestAppliedChoice{};
+
+    void writeMultiToState();
+    void syncMultiFromState();
+    void rebuildMultiTriggers();
+    void handleAsyncUpdate() override;
+    float directParamDeltaNorm(const juce::String& paramId) const;
+    float modulatedParamActual(const juce::String& paramId,
+                               float baseActual) const;
 
     // One-shot startup animations per plug-in instance (not persisted and not
     // restarted when the editor window is closed and reopened by the host).
@@ -1372,7 +1664,14 @@ private:
     float modWheel = 0.0f;
     float aftertouch = 0.0f;
     float pitchBend = 0.0f;
+    float expressionPedal = 0.0f;
+    float footPedal = 0.0f;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> pitchBendSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> expressionSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> footSmooth;
+    std::array<std::atomic<float>, inputcurve::sourceCount> inputCurveSignal {};
+    std::array<std::atomic<int>, kMacroCount> macroMidiChannel { { 0, 0, 0 } };
+    std::array<std::atomic<int>, kMacroCount> macroMidiCC { { 16, 17, 18 } };
 
     static constexpr int kScopeBufferSize = 32768;
     std::atomic<juce::uint32> noteOnCount{0};
@@ -1508,6 +1807,13 @@ private:
         std::array<std::atomic<float>*, 10> p_modDest{};
         std::array<std::atomic<float>*, 10> p_modAmount{};
         std::array<std::atomic<float>*, 10> p_modEnabled{};
+        std::array<std::atomic<float>*, inputcurve::sourceCount>
+            p_inputCurveShape{};
+        std::array<std::atomic<float>*, inputcurve::sourceCount>
+            p_inputCurveAmount{};
+        std::array<std::atomic<float>*, inputcurve::sourceCount>
+            p_inputCurveStretch{};
+        std::array<std::atomic<float>*, kMacroCount> p_macro{};
 
         std::atomic<float>* p_ampAttack = nullptr;
         std::atomic<float>* p_ampAttackCurve = nullptr;

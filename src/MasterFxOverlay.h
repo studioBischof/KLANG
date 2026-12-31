@@ -201,6 +201,7 @@ public:
                                           const juce::String& tip)
         {
             button.setTooltip(tip);
+            button.getProperties().set("tooltipKey", paramID);
             button.setClickingTogglesState(true);
 
             if (state.getParameter(paramID) == nullptr)
@@ -221,9 +222,16 @@ public:
         setupToggle(chainMasterSwitch, "masterFxEnabled",
                     "Enable the whole master FX chain");
         chainMasterSwitch.setCompactBar(true);
-        setupToggle(wowSyncToggle, "wowSync", "Tempo-sync the wow rate");
+        setupToggle(wowSyncToggle, "wowSync",
+                    "Wow rate follows host tempo as a musical division");
         setupToggle(flutterSyncToggle, "flutterSync",
-                    "Tempo-sync the flutter rate");
+                    "Flutter rate follows host tempo as a musical division");
+        hoverTips.addAnchor(
+            &wowSyncToggle,
+            "Wow rate follows host tempo as a musical division.");
+        hoverTips.addAnchor(
+            &flutterSyncToggle,
+            "Flutter rate follows host tempo as a musical division.");
 
         // Chain stages read as calmly as the title bar words: regular weight,
         // the underline alone marks "on" (see MacroSixPushButton::setCalmText).
@@ -376,17 +384,14 @@ public:
         // the compressor controls measures the required Makeup value once and
         // writes it into the Makeup parameter (the knob is greyed meanwhile).
         compAutoGainButton.setTooltip(
-            "Auto Gain: set Makeup once for the current compressor settings "
-            "(one-shot, holds until controls change)");
+            "Sets Makeup automatically once for the current compressor settings");
         panel.addAndMakeVisible(compAutoGainButton);
         compAutoGainButton.onClick = [this] { toggleCompAutoGain(); };
+        compAutoGainButton.getProperties().set("tooltipKey", "autoGainComp");
 
         hoverTips.addAnchor(
             &compAutoGainButton,
-            "Auto Gain: while active, changing Threshold, Ratio, Attack or "
-            "Release measures the required Makeup once and writes it into "
-            "the Makeup knob. The value then stays fixed until the controls "
-            "change again; input level changes do not affect it.");
+            "Sets Makeup automatically once for the current compressor settings.");
 
         tapeDrive = addKnob(state, "tapeDrive", "Drive");
         tapeSaturation = addKnob(state, "tapeSaturation", "Saturation");
@@ -398,17 +403,14 @@ public:
         // Changing Drive/Saturation/Bias/Input measures the required Output
         // value once and writes it into the Output parameter.
         tapeAutoGainButton.setTooltip(
-            "Auto Gain: set Output once for the current tape settings "
-            "(one-shot, holds until controls change)");
+            "Sets Output automatically once for the current tape settings");
         panel.addAndMakeVisible(tapeAutoGainButton);
         tapeAutoGainButton.onClick = [this] { toggleTapeAutoGain(); };
+        tapeAutoGainButton.getProperties().set("tooltipKey", "autoGainTape");
 
         hoverTips.addAnchor(
             &tapeAutoGainButton,
-            "Tape Auto Gain: while active, changing Drive, Saturation, Bias, "
-            "Input or Speed measures the required Output gain once and writes "
-            "it into the Output knob. The value then stays fixed until the "
-            "controls change again; input level changes do not affect it.");
+            "Sets Output automatically once for the current tape settings.");
 
         wowDepth = addKnob(state, "wowDepth", "Wow Depth");
         wowRate = addKnob(state, "wowRate", "Wow Rate");
@@ -627,6 +629,17 @@ public:
                 knob->setValuesEnabled(shouldShow);
     }
 
+    void setExplanationTipsEnabled(bool enabled)
+    {
+        hoverTips.setEnabled(enabled);
+    }
+
+    void setTooltipTextProvider(
+        std::function<juce::String(const juce::String&)> provider)
+    {
+        tooltipTextProvider = std::move(provider);
+    }
+
     void paint(juce::Graphics& g) override
     {
         g.fillAll(polytheme::roles::scrim());
@@ -784,8 +797,8 @@ public:
         tapeAutoGainButton.setBounds(216, 484, 96, chipH);
 
         ipsOffButton.setBounds(189, 547, 50, chipH);
-        ipsFifteenButton.setBounds(239, 547, 50, chipH);
-        ipsThirtyButton.setBounds(289, 547, 50, chipH);
+        ipsThirtyButton.setBounds(239, 547, 50, chipH);
+        ipsFifteenButton.setBounds(289, 547, 50, chipH);
         ipsCaption.setBounds(189, 580, 150, 18);
 
         wowCaption.setVisible(false);
@@ -858,8 +871,8 @@ public:
         markOrder(wowVariance);
         markOrder(wowDrift);
         markOrder(&ipsOffButton);
-        markOrder(&ipsFifteenButton);
         markOrder(&ipsThirtyButton);
+        markOrder(&ipsFifteenButton);
         markOrder(&flutterSyncToggle);
         markOrder(&closeButton);
     }
@@ -1100,9 +1113,9 @@ private:
         if (flutterDivision != nullptr) flutterDivision->setVisible(lastFlutterSync);
     }
 
-    // IPS speed as a three-segment radio group bound to tapeSpeed. The
-    // parameter order is 0 = Off, 1 = 30 IPS, 2 = 15 IPS; display order is
-    // OFF / 15 / 30, so the display index maps to {0, 2, 1}.
+    // IPS speed as a three-segment radio group bound to tapeSpeed. Parameter
+    // and display order both follow degradation strength: 0 = Off, 1 = 30 IPS,
+    // 2 = 15 IPS (darkest).
     void setupIpsSpeed(juce::AudioProcessorValueTreeState& state)
     {
         auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(
@@ -1119,9 +1132,21 @@ private:
 
         ipsAvailable = true;
 
-        ipsOffButton.setTooltip("Tape speed off");
-        ipsFifteenButton.setTooltip("15 IPS tape speed");
-        ipsThirtyButton.setTooltip("30 IPS tape speed");
+        ipsOffButton.setTooltip("Tape-speed colouration is off");
+        ipsFifteenButton.setTooltip("Darker, warmer vintage tape colour at 15 IPS");
+        ipsThirtyButton.setTooltip("Brighter, more extended tape colour at 30 IPS");
+        ipsOffButton.getProperties().set("tooltipKey", "tapeSpeed");
+        ipsFifteenButton.getProperties().set("tooltipKey", "tapeSpeed");
+        ipsThirtyButton.getProperties().set("tooltipKey", "tapeSpeed");
+        hoverTips.addAnchor(
+            &ipsOffButton,
+            "Tape-speed colouration is off.");
+        hoverTips.addAnchor(
+            &ipsFifteenButton,
+            "Darker, warmer vintage tape colour at 15 IPS.");
+        hoverTips.addAnchor(
+            &ipsThirtyButton,
+            "Brighter, more extended tape colour at 30 IPS.");
 
         auto setupSegment = [this](MacroSixPushButton& button, int displayIndex)
         {
@@ -1138,18 +1163,14 @@ private:
                 if (tapeSpeedAttachment == nullptr)
                     return;
 
-                // Display order OFF / 15 / 30 maps to tapeSpeed 0 / 2 / 1.
-                const int paramIndex = displayIndex == 1
-                                           ? 2
-                                           : (displayIndex == 2 ? 1 : 0);
                 tapeSpeedAttachment->setValueAsCompleteGesture(
-                    (float)paramIndex);
+                    (float) displayIndex);
             };
         };
 
         setupSegment(ipsOffButton, 0);
-        setupSegment(ipsFifteenButton, 1);
-        setupSegment(ipsThirtyButton, 2);
+        setupSegment(ipsThirtyButton, 1);
+        setupSegment(ipsFifteenButton, 2);
 
         tapeSpeedAttachment = std::make_unique<juce::ParameterAttachment>(
             *ranged,
@@ -1158,16 +1179,13 @@ private:
                 // ParameterAttachment delivers the denormalised choice index.
                 const int paramIndex =
                     juce::jlimit(0, 2, juce::roundToInt(value));
-                const int displayIndex = paramIndex == 1
-                                             ? 2
-                                             : (paramIndex == 2 ? 1 : 0);
 
-                ipsOffButton.setToggleState(displayIndex == 0,
+                ipsOffButton.setToggleState(paramIndex == 0,
                                             juce::dontSendNotification);
-                ipsFifteenButton.setToggleState(displayIndex == 1,
-                                                juce::dontSendNotification);
-                ipsThirtyButton.setToggleState(displayIndex == 2,
+                ipsThirtyButton.setToggleState(paramIndex == 1,
                                                juce::dontSendNotification);
+                ipsFifteenButton.setToggleState(paramIndex == 2,
+                                                juce::dontSendNotification);
             },
             state.undoManager);
 
@@ -1183,9 +1201,20 @@ private:
 
         auto knob = std::make_unique<MacroSixKnob>(
             state, paramID, labelText, MacroSixKnobStyle::Rotary);
+        auto* raw = knob.get();
         panel.addAndMakeVisible(*knob);
         knobs.push_back(std::move(knob));
-        return knobs.back().get();
+
+        hoverTips.addAnchor(
+            raw,
+            [this, paramID]
+            {
+                return tooltipTextProvider != nullptr
+                           ? tooltipTextProvider(paramID)
+                           : juce::String();
+            });
+
+        return raw;
     }
 
     void setupCaption(juce::Label& label, const juce::String& captionText)
@@ -1214,6 +1243,7 @@ private:
     }
 
     HoverExplanationTipController hoverTips;
+    std::function<juce::String(const juce::String&)> tooltipTextProvider;
     PolyOverlayPanel panel;
     PolyLevelMeter meter;
 

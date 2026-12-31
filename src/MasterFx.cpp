@@ -168,13 +168,27 @@ MasterFxChain::MasterFxChain(juce::AudioProcessorValueTreeState& state)
     for (const auto* id : ids)
         cachedParams.emplace(std::string_view(id),
                              apvts.getRawParameterValue(id));
+
+    for (const auto* id : { "ampVolume", "irPreDelay", "irLowCut", "irMix",
+                            "compThrMid", "compRatioMid", "compAttackMid",
+                            "compReleaseMid", "compMakeupMid", "tapeInGain",
+                            "tapeOutGain" })
+        paramModDeltas.emplace(std::string_view(id), 0.0f);
 }
 
 float MasterFxChain::readParam(const char* id, float fallback) const
 {
     if (const auto it = cachedParams.find(std::string_view(id));
         it != cachedParams.end() && it->second != nullptr)
-        return it->second->load();
+    {
+        float value = it->second->load();
+
+        if (const auto mod = paramModDeltas.find(std::string_view(id));
+            mod != paramModDeltas.end())
+            value += mod->second;
+
+        return value;
+    }
 
     return fallback;
 }

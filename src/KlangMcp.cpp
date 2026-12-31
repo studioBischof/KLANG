@@ -255,6 +255,42 @@ std::vector<klangmcp::Tool> KlangMcp::buildTools() const
         }, { "name" })));
 
     tools.push_back(makeTool(
+        "get_multi_targets",
+        "Return the Multi modulation target lists. A matrix slot whose "
+        "destination is Multi fans its source out to up to 16 targets, each "
+        "with its own amount (-100..100). Optional slot (1..10) limits the "
+        "result to one matrix slot.",
+        schemaObject({
+            { "slot", schemaNumber("Optional matrix slot 1..10") }
+        })));
+
+    tools.push_back(makeTool(
+        "set_multi_target",
+        "Add or update one target of a Multi modulation slot. dest is the "
+        "matrix destination name (e.g. 'Filter/Cutoff', 'Cutoff' or "
+        "'Tape/Drive') or the stable destination id. amount is -100..100.",
+        schemaObject({
+            { "slot", schemaNumber("Matrix slot 1..10") },
+            { "dest", schemaString("Destination name or stable id") },
+            { "amount", schemaNumber("Depth -100..100") }
+        }, { "slot", "dest", "amount" })));
+
+    tools.push_back(makeTool(
+        "remove_multi_target",
+        "Remove one target from a Multi modulation slot.",
+        schemaObject({
+            { "slot", schemaNumber("Matrix slot 1..10") },
+            { "dest", schemaString("Destination name or stable id") }
+        }, { "slot", "dest" })));
+
+    tools.push_back(makeTool(
+        "clear_multi_targets",
+        "Remove all targets from a Multi modulation slot.",
+        schemaObject({
+            { "slot", schemaNumber("Matrix slot 1..10") }
+        }, { "slot" })));
+
+    tools.push_back(makeTool(
         "note_on",
         "Send a MIDI note-on to KLANG (channel 1..16, note 0..127, velocity 1..127).",
         schemaObject({
@@ -400,6 +436,108 @@ klangmcp::ToolResult KlangMcp::callToolOnMessageThread(
             apvts.copyState();
 
         return result;
+    }
+
+    if (name == "get_multi_targets" || name == "set_multi_target"
+        || name == "remove_multi_target" || name == "clear_multi_targets")
+    {
+        const auto slotArg = args != nullptr ? args->getProperty("slot") : juce::var();
+        const int slotOneBased = slotArg.isVoid() ? 0 : (int) slotArg;
+        const int slot = slotOneBased - 1;
+        const bool slotGiven = ! slotArg.isVoid();
+
+        if (slotGiven && (slot < 0 || slot >= MacroSixAudioProcessor::kMultiSlotCount))
+            return ToolResult::error("slot must be 1..10");
+
+        auto resolveDest = [this](const juce::var& v) -> int
+        {
+            if (v.isInt() || v.isInt64() || v.isDouble())
+                return (int) v;
+
+            const auto text = v.toString().trim();
+
+            if (text.isEmpty())
+                return 0;
+
+            if (text.containsOnly("0123456789"))
+                return text.getIntValue();
+
+            return modDestIdForName(text);
+        };
+
+        if (name == "set_multi_target")
+        {
+            if (! slotGiven)
+                return ToolResult::error("Missing slot (1..10)");
+
+            const int destId = resolveDest(args->getProperty("dest"));
+
+            if (destId <= 0)
+                return ToolResult::error("Unknown destination");
+
+            const double amount = (double) args->getProperty("amount");
+
+            if (! processor.addOrUpdateMultiTarget(slot, destId, (float) amount))
+                return ToolResult::error(
+                    "Could not store target (slot full or destination invalid)");
+        }
+        else if (name == "remove_multi_target")
+        {
+            if (! slotGiven)
+                return ToolResult::error("Missing slot (1..10)");
+
+            const int destId = resolveDest(args->getProperty("dest"));
+
+            if (destId <= 0)
+                return ToolResult::error("Unknown destination");
+
+            processor.removeMultiTarget(slot, destId);
+        }
+        else if (name == "clear_multi_targets")
+        {
+            if (! slotGiven)
+                return ToolResult::error("Missing slot (1..10)");
+
+            processor.clearMultiSlot(slot);
+        }
+
+        auto* out = new juce::DynamicObject();
+        juce::Array<juce::var> slots;
+
+        for (int s = 0; s < MacroSixAudioProcessor::kMultiSlotCount; ++s)
+        {
+            if (slotGiven && s != slot)
+                continue;
+
+            MacroSixAudioProcessor::MultiSlot data;
+            processor.getMultiSlot(s, data);
+
+            if (slotGiven && name == "get_multi_targets" && data.count == 0)
+            {
+                // still report the requested slot with an empty target list
+            }
+
+            auto* slotObj = new juce::DynamicObject();
+            slotObj->setProperty("slot", s + 1);
+            juce::Array<juce::var> targets;
+
+            for (int t = 0; t < data.count; ++t)
+            {
+                auto* targetObj = new juce::DynamicObject();
+                targetObj->setProperty("destId", data.targets[(size_t) t].dest);
+                targetObj->setProperty(
+                    "dest", modDestShortLabel(data.targets[(size_t) t].dest));
+                targetObj->setProperty("amount",
+                                       data.targets[(size_t) t].amount);
+                targets.add(juce::var(targetObj));
+            }
+
+            slotObj->setProperty("targets", targets);
+            slots.add(juce::var(slotObj));
+        }
+
+        out->setProperty("slots", slots);
+        return ToolResult::okJson(juce::var(out));
     }
 
     if (name == "list_models")

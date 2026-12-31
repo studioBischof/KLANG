@@ -281,7 +281,13 @@ polyui::BrowserFolderNode buildModMenuTree(const juce::AudioParameterChoice& par
 
     const auto hiddenDest = [isDest, family](const juce::String& full)
     {
-        if (! isDest || ! full.startsWith("Osc/"))
+        if (full == "None")
+            return true; // source/destination None are no longer offered
+
+        if (! isDest)
+            return false;
+
+        if (! full.startsWith("Osc/"))
             return false;
 
         const auto leaf = full.fromFirstOccurrenceOf("/", false, false);
@@ -503,8 +509,2340 @@ const std::vector<SeqPatternPreset>& seqPatternPresets()
 
     return presets;
 }
+
+// Left edge of the control's visible text in anchor-local coordinates, used
+// to align hover explanation tips under the text of dropdowns. Returns -1
+// when the anchor has no text-specific geometry (buttons, knobs, ...).
+int explanationAnchorTextLeft(juce::Component* anchor)
+{
+    if (anchor == nullptr)
+        return -1;
+
+    juce::Component* combo = anchor;
+    int extraX = 0;
+
+    if (auto* choice = dynamic_cast<MacroSixChoice*>(anchor))
+    {
+        combo = &choice->comboBox();
+        extraX = combo->getX();
+    }
+    else if (auto* filter = dynamic_cast<FilterSubtypeChoice*>(anchor))
+    {
+        combo = &filter->comboBox();
+        extraX = combo->getX();
+    }
+
+    float textX = 0.0f;
+    float textEnd = 0.0f;
+
+    if (auto* model = dynamic_cast<ModelComboBox*>(combo))
+    {
+        if (model->filmTitleControl())
+        {
+            model->filmTextRange(textX, textEnd);
+            return extraX + juce::roundToInt(textX);
+        }
+
+        if (model->filmValueDropdown())
+        {
+            model->filmValueTextRange(textX, textEnd);
+            return extraX + juce::roundToInt(textX);
+        }
+
+        return -1;
+    }
+
+    if (auto* preset = dynamic_cast<PresetComboBox*>(combo))
+    {
+        if (preset->filmPresetTitle())
+            return extraX
+                   + klangtheme::film::listLayout::presetTextInset;
+
+        if (preset->filmValueDropdown())
+        {
+            preset->filmValueTextRange(textX, textEnd);
+            return extraX + juce::roundToInt(textX);
+        }
+    }
+
+    return -1;
 }
 
+// --- Filter type tooltips -------------------------------------------------
+// Compact one-liner shown on hover over the closed filter dropdown and for
+// every entry of the open filter list: "Name · Art — character; art note."
+// The Art part always reflects the currently selected subtype of that family.
+const char* filterArtParameterId(int filterType)
+{
+    switch (filterType)
+    {
+    case 0:
+    case 5:
+        return "filterSubtype";
+    case 1:
+        return "ladderSubtype";
+    case 2:
+    case 6:
+    case 7:
+    case 8:
+        return "obxd2Subtype";
+    case 3:
+        return "obxd4Subtype";
+    case 4:
+        return "diodeSubtype";
+    case 9:
+        return "xpanderSubtype";
+    case 10:
+        return "cascadeLpSubtype";
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 15:
+        return "cascadeSubtype";
+    default:
+        return "filterSubtype";
+    }
+}
+
+const char* filterTypeCharacter(int filterType)
+{
+    switch (filterType)
+    {
+    case 0:
+        return "Buzzy, nasal 12-dB Korg-35 lowpass whose resonance sings instead of whistling";
+    case 1:
+        return "Creamy, thick 24-dB transistor ladder with a classic analogue low end";
+    case 2:
+        return "Bright, open 12-dB state-variable lowpass with clear mids and a whistling resonance";
+    case 3:
+        return "Darker, more compact 24-dB OB-Xd lowpass with a vocal resonance";
+    case 4:
+        return "Dark, asymmetric diode ladder whose odd harmonics grow with level";
+    case 5:
+        return "Throaty, thin and aggressive 12-dB Korg highpass with a pronounced resonant peak";
+    case 6:
+        return "Open, rounder 12-dB OB-Xd highpass that thins without biting";
+    case 7:
+        return "Narrow, focused 12-dB bandpass with a vocal core, level-compensated so the band never vanishes";
+    case 8:
+        return "Hollow, phasey 12-dB notch that cuts a narrow band around cutoff while leaving the rest intact";
+    case 9:
+        return "Oberheim Xpander multimode filter with 15 characters";
+    case 10:
+        return "Modern, hi-fi 24-dB lowpass that stays stable at any resonance";
+    case 11:
+        return "Steep, clean, precise 24-dB highpass for carving space in a mix";
+    case 12:
+        return "Focused, steep 24-dB bandpass with the stable Cascade resonance";
+    case 13:
+        return "Deep, steep 24-dB notch with stable level and phase behaviour";
+    case 14:
+        return "24-dB peak filter that boosts a band around cutoff without removing the rest of the signal";
+    case 15:
+        return "24-dB allpass with an essentially flat magnitude response that turns phase rather than tone";
+    default:
+        return "";
+    }
+}
+
+juce::String filterArtNote(int filterType, int artIndex)
+{
+    switch (filterType)
+    {
+    case 0:
+    case 5:
+        switch (artIndex)
+        {
+        case 0: return "No keeps it clean and unsaturated.";
+        case 1: return "Mild adds a light warmth and edge.";
+        case 2:
+            return filterType == 0
+                       ? "Moderate stays warm and round, while Heavy/Extreme drive it into distortion."
+                       : "Moderate stays gritty and firm, Extreme tips into fuzz.";
+        case 3:
+            return filterType == 0
+                       ? "Heavy drives the filter hard into overdrive."
+                       : "Heavy makes it sharper and more saturated.";
+        case 4:
+            return filterType == 0
+                       ? "Extreme turns the filter into full fuzzy distortion."
+                       : "Extreme tips into fuzz-like distortion.";
+        default:
+            return {};
+        }
+    case 1:
+        switch (artIndex)
+        {
+        case 0: return "Type 1 Comp. keeps the bass solid at high resonance.";
+        case 1: return "Type 2 Comp. keeps the bass solid at high resonance with looser tuning.";
+        case 2: return "Type 3 Comp. is the lightest model and keeps the bass solid with vintage grit.";
+        case 3: return "Type 1 is the cleanest, most stable ladder model without bass compensation.";
+        case 4: return "Type 2 loosens the high-resonance tuning without bass compensation.";
+        case 5: return "Type 3 is the lightest model, with the most vintage grit and looser high-resonance tuning.";
+        default: return {};
+        }
+    case 2:
+    case 6:
+    case 7:
+    case 8:
+        switch (artIndex)
+        {
+        case 0:
+            if (filterType == 2)
+                return "Standard stays balanced, Pushed adds bite and earlier resonance.";
+            if (filterType == 6)
+                return "Standard is gentle, Pushed adds resonance and drive.";
+            if (filterType == 7)
+                return "Standard stays balanced, Pushed sharpens the resonance.";
+            return "Standard keeps the notch narrow, Pushed makes it more pronounced.";
+        case 1:
+            if (filterType == 2)
+                return "Pushed adds bite and earlier resonance.";
+            if (filterType == 6)
+                return "Pushed adds resonance and drive.";
+            if (filterType == 7)
+                return "Pushed sharpens the resonance.";
+            return "Pushed makes the notch more pronounced.";
+        default:
+            return {};
+        }
+    case 3:
+        switch (artIndex)
+        {
+        case 0: return "the 6 dB slope keeps the 4-pole resonance open with a very gentle rolloff.";
+        case 1: return "the 12 dB slope keeps the 4-pole resonance open with a moderate rolloff.";
+        case 2: return "the 18 dB slope keeps the 4-pole resonance open with a steeper rolloff.";
+        case 3: return "the 24 dB slope rolls off steeply, while 24 dB Legacy is softer and less defined.";
+        case 4: return "24 dB Legacy offers a softer, less defined vintage top end.";
+        default: return {};
+        }
+    case 4:
+        switch (artIndex)
+        {
+        case 0: return "the 6 dB slope gives subtle grit and stays open.";
+        case 1: return "the 12 dB slope adds bite while staying open.";
+        case 2: return "the 18 dB slope pushes further into resonant grit.";
+        case 3: return "the 24 dB slope delivers the full resonant scream.";
+        default: return {};
+        }
+    case 9:
+        switch (artIndex)
+        {
+        case 0: return "LP1 is a gentle 1-pole lowpass with built-in level trim.";
+        case 1: return "LP2 is a soft 2-pole lowpass with built-in level trim.";
+        case 2: return "LP3 is a 3-pole lowpass with built-in level trim.";
+        case 3: return "LP4 is the full 4-pole lowpass, while PH3 and N2+LP1 conjure vowel and comb colours.";
+        case 4: return "HP1 is a gentle 1-pole highpass with built-in level trim.";
+        case 5: return "HP2 is a 2-pole highpass with built-in level trim.";
+        case 6: return "HP3 is a steep 3-pole highpass with built-in level trim.";
+        case 7: return "BP2 is a focused 2-pole bandpass.";
+        case 8: return "BP4 is a steep 4-pole bandpass.";
+        case 9: return "N2 is a hollow 2-pole notch.";
+        case 10: return "PH3 is a phaser-like allpass for vowel and comb colours.";
+        case 11: return "HP2+LP1 is a parallel highpass/lowpass hybrid shape.";
+        case 12: return "HP3+LP1 is a steep hybrid with a vocal, asymmetric colour.";
+        case 13: return "N2+LP1 combines a hollow notch with a gentle lowpass for vowel and comb colours.";
+        case 14: return "PH3+LP1 layers phase movement with a gentle lowpass for rich vowel colours.";
+        default: return {};
+        }
+    case 10:
+        switch (artIndex)
+        {
+        case 0: return "Standard is linear and clean, Compensated holds the bass, Driven saturates.";
+        case 1: return "Driven adds tanh saturation in the resonance loop and can self-oscillate.";
+        case 2: return "Compensated holds the passband level as resonance increases so the sound does not thin out.";
+        case 3: return "Driven Compensated combines resonance-loop saturation with steady passband level.";
+        default: return {};
+        }
+    case 11:
+        switch (artIndex)
+        {
+        case 0: return "Driven adds a sharper, more aggressive edge.";
+        case 1: return "Driven adds resonance-loop saturation and a sharper, more aggressive edge.";
+        default: return {};
+        }
+    case 12:
+        switch (artIndex)
+        {
+        case 0:
+        case 1:
+            return "Driven adds harmonic saturation in the resonance path.";
+        default:
+            return {};
+        }
+    case 13:
+        switch (artIndex)
+        {
+        case 0:
+        case 1:
+            return "Driven colours the notch with nonlinearity.";
+        default:
+            return {};
+        }
+    case 14:
+        switch (artIndex)
+        {
+        case 0: return "Standard is clean, Driven adds grit.";
+        case 1: return "Driven adds grit.";
+        default: return {};
+        }
+    case 15:
+        switch (artIndex)
+        {
+        case 0:
+        case 1:
+            return "Driven adds nonlinearity, audible against the dry signal.";
+        default:
+            return {};
+        }
+    default:
+        return {};
+    }
+}
+
+juce::String defaultIrModelTooltip(int modelIndex)
+{
+    switch (juce::jlimit(0, 4, modelIndex))
+    {
+    case 0:
+        return "Short, tight and bright small tiled room reflections.";
+    case 1:
+        return "Woody, warm and compact room character.";
+    case 2:
+        return "Open, balanced medium room with a natural tail.";
+    case 3:
+        return "Dry, neutral and tight close-room response.";
+    case 4:
+        return "Shorter, darker and softer intimate room.";
+    default:
+        return {};
+    }
+}
+
+// One-sentence defaults for the main-screen buttons/toggles. Tooltips.json
+// overrides each entry under the same key.
+juce::String defaultButtonTooltip(const juce::String& key)
+{
+    if (key == "detune")
+        return "Spreads the unison stack in pitch (cents) for a thicker, slowly beating sound.";
+    if (key == "spread")
+        return "Spreads the unison stack across the stereo field, from centered to fully wide.";
+    if (key == "ampVolume")
+        return "Sets the level into the effect chain, adding soft saturation above unity.";
+    if (key == "gain")
+        return "Sets the final output level after all processing.";
+    if (key == "irPreDelay")
+        return "Separates the direct sound from the room reflections so the room feels larger and transients stay clear.";
+    if (key == "irLowCut")
+        return "Keeps bass out of the room reflections.";
+    if (key == "irMix")
+        return "Sets the balance between the dry signal and room reflections.";
+    if (key == "compThrMid")
+        return "Sets the level at which compression starts.";
+    if (key == "compRatioMid")
+        return "Sets how strongly signals above the threshold are compressed.";
+    if (key == "compAttackMid")
+        return "Sets how quickly compression reacts to transients.";
+    if (key == "compReleaseMid")
+        return "Sets how quickly compression recovers after a peak.";
+    if (key == "compMakeupMid")
+        return "Restores the level lost to compression.";
+    if (key == "tapeInGain")
+        return "Sets the level going into the tape stage.";
+    if (key == "tapeSaturation")
+        return "Sets how strongly the tape medium compresses and softens the signal.";
+    if (key == "tapeDrive")
+        return "Pushes the signal harder into the hysteresis curve without changing level.";
+    if (key == "tapeBias")
+        return "Sets the width of the hysteresis loop for more coloration.";
+    if (key == "tapeOutGain")
+        return "Compensates the level lost in the hysteresis model.";
+    if (key == "wowDepth")
+        return "Sets how strongly the slow pitch movement bends the signal.";
+    if (key == "wowRate")
+        return "Sets the speed of the slow pitch movement in Hz.";
+    if (key == "wowDivision")
+        return "Sets the speed of the slow pitch movement as a musical division.";
+    if (key == "wowVariance")
+        return "Adds irregular randomness to the slow pitch movement.";
+    if (key == "wowDrift")
+        return "Adds a slow, wandering component to the pitch movement.";
+    if (key == "flutterDepth")
+        return "Sets how strongly the fast pitch movement modulates the signal.";
+    if (key == "flutterRate")
+        return "Sets the speed of the fast pitch movement in Hz.";
+    if (key == "flutterDivision")
+        return "Sets the speed of the fast pitch movement as a musical division.";
+    if (key == "oscTrigger")
+        return "Oscillators run freely between notes in Free mode and restart their phase on every note-on in Retrigger mode.";
+    if (key == "stealMode")
+        return "A stolen voice continues from its current envelope in Current mode or starts a fresh attack in Retrigger mode.";
+    if (key == "glideOff")
+        return "Glide is off, so every note starts directly at its own pitch.";
+    if (key == "glide")
+        return "Pitch slides between overlapping notes over the Glide Time.";
+    if (key == "glideAlways")
+        return "Pitch glides to every new note, even when notes do not overlap.";
+    if (key == "latch")
+        return "Played notes keep sounding after key release until Latch is off or Kill is used.";
+    if (key == "kill")
+        return "All latched notes are released immediately while Latch stays armed.";
+    if (key == "filterMode")
+        return "Poly gives every voice its own filter; Paraphonic routes all voices through one shared filter.";
+    if (key == "seqSync")
+        return "The sequencer follows host tempo and transport using musical divisions.";
+    if (key == "seqNotesMode")
+        return "The sequencer plays the step values as transposed notes, with MIDI keys setting the root pitch.";
+    if (key == "seqSteps")
+        return "Each light marks a step that plays or is skipped in the sequence.";
+    if (key == "lfoMode" || key == "lfo2Mode" || key == "lfo3Mode")
+        return "Mono uses one shared LFO for all voices; Poly gives every voice its own LFO.";
+    if (key == "lfoSync" || key == "lfo2Sync" || key == "lfo3Sync")
+        return "The LFO rate follows host tempo as a musical division.";
+    if (key == "lfoFree" || key == "lfo2Free" || key == "lfo3Free")
+        return "The LFO runs continuously and ignores note restarts, Delay and Fades.";
+    return {};
+}
+
+// One-sentence descriptions for the four envelope mode choices shared by the
+// Filter, Aux and Amp envelopes. Tooltips.json can override each entry via
+// "<param>.<index>" (for example "envMode.0", "ampEnvMode.2").
+juce::String defaultEnvModeTooltip(int modeIndex)
+{
+    switch (juce::jlimit(0, 3, modeIndex))
+    {
+    case 0:
+        return "Rounded, exponential-style stages in the normal fast time range - classic, snappy envelope feel.";
+    case 1:
+        return "Even, linear-style stage motion in the normal fast time range - predictable and precise.";
+    case 2:
+        return "Rounded, exponential-style stages with the knobs stretched to very long times - ideal for pads and ambient swells.";
+    case 3:
+        return "Even, linear-style stage motion with the knobs stretched to very long times - slow and precise.";
+    default:
+        return {};
+    }
+}
+
+// One-sentence defaults for every mod-matrix source/destination entry, keyed
+// by the full choice string from the parameter (for example "LFO/LFO 1" or
+// "Osc/Coarse"). Tooltips.json overrides each entry under
+// "modSource.<name>" / "modDest.<name>".
+juce::String defaultModEntryTooltip(const juce::String& fullName)
+{
+    static const std::vector<std::pair<const char*, const char*>> entries = {
+        // Sources.
+        { "None", "Slot inactive; no modulation is applied." },
+        { "Ctrl/AT", "Channel pressure adds expression to the destination." },
+        { "Ctrl/MODW", "Wheel position (CC 1) drives the modulation amount." },
+        { "Ctrl/VEL", "Key strike strength controls the modulation amount per voice." },
+        { "Ctrl/BendW", "Pitch-wheel position, bipolar around center." },
+        { "Ctrl/Const", "Fixed positive value for manual offsets with the Amount knob." },
+        { "Macro/Macro 1", "Host-automatable value for the matrix, from 0 to 1." },
+        { "Macro/Macro 2", "Host-automatable value for the matrix, from 0 to 1." },
+        { "Macro/Macro 3", "Host-automatable value for the matrix, from 0 to 1." },
+        { "Env/ENV Amp", "Contour level, scaled by its Strength control." },
+        { "Env/ENV Filter", "Contour level, scaled by its Strength control." },
+        { "Env/ENV AUX", "Contour level, scaled by its Strength control." },
+        { "LFO/LFO 1", "Shapes modulation with its own waveform, speed and fades." },
+        { "LFO/LFO 1 Half", "Runs at the slower rate with the same waveform and fades." },
+        { "LFO/LFO 1 Quarter", "Runs at the slowest rate with the same waveform and fades." },
+        { "LFO/LFO 2", "Shapes modulation with its own waveform, speed and fades." },
+        { "LFO/LFO 2 Half", "Runs at the slower rate with the same waveform and fades." },
+        { "LFO/LFO 2 Quarter", "Runs at the slowest rate with the same waveform and fades." },
+        { "LFO/LFO 3", "Shapes modulation with its own waveform, speed and fades." },
+        { "LFO/LFO 3 Half", "Runs at the slower rate with the same waveform and fades." },
+        { "LFO/LFO 3 Quarter", "Runs at the slowest rate with the same waveform and fades." },
+        { "Rand/RAND+-", "Bipolar value drawn once per note between -1 and +1." },
+        { "Rand/RAND+", "Unipolar value drawn once per note, from 0 to +1." },
+        { "Seq/SEQ", "Current step value as a continuous modulation source." },
+        { "Seq/SEQ T", "Turns step advances into transposed notes when routed to Notes or Pitch." },
+
+        // Destinations.
+        { "Osc/Coarse", "Adds a quantised semitone offset to the active Braids model." },
+        { "Osc/Fine", "Adds a continuous offset in semitones." },
+        { "Osc/Timbre", "Moves the tone-shaping macro control in normalized range." },
+        { "Osc/Color", "Moves the second tone-shaping axis of Braids models." },
+        { "Osc/FM", "Provides a continuous pitch offset to the oscillator." },
+        { "Osc/Harmonics", "Moves the partial-count axis of the active Plaits engine." },
+        { "Osc/Morph", "Blends through the shape axis of the active Plaits engine." },
+        { "Osc/Noise", "Adds or removes hiss in the oscillator mix." },
+        { "Osc/Noise Filter", "Controls a 12-dB/oct lowpass on the added hiss." },
+        { "Voices/Detune", "Changes how far apart the stacked unison voices are tuned." },
+        { "Voices/Pan Spread", "Fans the unison stack and internal sources across the stereo field." },
+        { "Osc/Aux OSC", "Blends between the main model output and its independent secondary signal path." },
+        { "Osc/Trigger", "Fires a fresh restart when the accumulated value crosses the threshold." },
+        { "Osc/Bend Range", "Changes how many semitones the wheel travels." },
+        { "Osc/Plaits Decay", "Changes the internal envelope and engine release time." },
+        { "Osc/LPG Colour", "Controls how bright or dark the internal low-pass gate response is." },
+        { "Osc/Level Accent", "Changes how strongly the exciter and internal LPG are driven." },
+        { "Osc/FM Att", "Scales the frequency-modulation input amount, bipolar." },
+        { "Osc/Timbre Att", "Scales the tone-shaping modulation input amount, bipolar." },
+        { "Osc/Morph Att", "Scales the shape-axis modulation input amount, bipolar." },
+        { "Filter/Cutoff", "Moves the roll-off boundary across the logarithmic frequency range." },
+        { "Filter/Resonance", "Changes the feedback/emphasis around the roll-off boundary." },
+        { "Filter/Drive", "Adjusts the input gain into the signal path and the resulting saturation." },
+        { "Env/Amp Strength", "Scales how strongly the contour drives its destination." },
+        { "Env/Filter Strength", "Scales how strongly the contour drives its destination." },
+        { "Env/Aux Strength", "Scales how strongly the contour drives its destination." },
+        { "Env/Amp Atk", "Changes how quickly the contour rises." },
+        { "Env/Amp Dec", "Changes how quickly the contour falls from peak to hold level." },
+        { "Env/Amp Sus", "Raises or lowers the held contour level." },
+        { "Env/Amp Rel", "Changes how long the contour takes to fade after note-off." },
+        { "Env/Amp Trig", "A rising edge across 0.5 restarts the contour." },
+        { "Env/Filter Atk", "Changes how quickly the contour rises." },
+        { "Env/Filter Dec", "Changes how quickly the contour falls toward hold level." },
+        { "Env/Filter Sus", "Raises or lowers the held contour level." },
+        { "Env/Filter Rel", "Changes how long the contour takes to fade after note-off." },
+        { "Env/Filter Trig", "A rising edge across 0.5 restarts the contour." },
+        { "Env/Aux Atk", "Changes how quickly the contour rises." },
+        { "Env/Aux Dec", "Changes how quickly the contour falls toward hold level." },
+        { "Env/Aux Sus", "Raises or lowers the held contour level." },
+        { "Env/Aux Rel", "Changes how long the contour takes to fade after note-off." },
+        { "Env/Aux Trig", "A rising edge across 0.5 restarts the contour." },
+        { "LFO/LFO1Rate", "Moves the speed across its normalized range." },
+        { "LFO/LFO2Rate", "Moves the speed across its normalized range." },
+        { "LFO/LFO3Rate", "Moves the speed across its normalized range." },
+        { "LFO/LFO1Shape", "Adjusts rounding and edge softness of the selected waveform." },
+        { "LFO/LFO2Shape", "Adjusts rounding and edge softness of the selected waveform." },
+        { "LFO/LFO3Shape", "Adjusts rounding and edge softness of the selected waveform." },
+        { "LFO/LFO1Delay", "Sets the wait time after note-on before it starts for a voice." },
+        { "LFO/LFO1Fade", "Ramps up gradually from zero after the wait time." },
+        { "LFO/LFO1FadeOut", "Ramps down to zero when the voice is released." },
+        { "LFO/LFO2Delay", "Sets the wait time after note-on before it starts for a voice." },
+        { "LFO/LFO2Fade", "Ramps up gradually from zero after the wait time." },
+        { "LFO/LFO2FadeOut", "Ramps down to zero when the voice is released." },
+        { "LFO/LFO3Delay", "Sets the wait time after note-on before it starts for a voice." },
+        { "LFO/LFO3Fade", "Ramps up gradually from zero after the wait time." },
+        { "LFO/LFO3FadeOut", "Ramps down to zero when the voice is released." },
+        { "Seq/Notes", "Adds a quantised semitone offset to the sequence's effective pitch output." },
+        { "Seq/Pitch", "Adds a continuous offset to the note generation path." },
+        { "Seq/Range", "Changes the effective number of active steps." },
+        { "Voices/Glide Time", "Scales the speed of portamento and step advances." },
+        { "Amp/Volume", "Changes the gain of the voice path." },
+        { "Amp/Pan", "Moves the voice left or right in the stereo field." },
+        { "Matrix/MOD1Am", "Changes the effective depth of slot 1, allowing slots to modulate each other." },
+        { "Matrix/MOD2Am", "Changes the effective depth of slot 2, allowing slots to modulate each other." },
+        { "Matrix/MOD3Am", "Changes the effective depth of slot 3, allowing slots to modulate each other." },
+        { "Matrix/MOD4Am", "Changes the effective depth of slot 4, allowing slots to modulate each other." },
+        { "Matrix/MOD5Am", "Changes the effective depth of slot 5, allowing slots to modulate each other." },
+        { "Matrix/MOD6Am", "Changes the effective depth of slot 6, allowing slots to modulate each other." },
+        { "Matrix/MOD7Am", "Changes the effective depth of slot 7, allowing slots to modulate each other." },
+        { "Matrix/MOD8Am", "Changes the effective depth of slot 8, allowing slots to modulate each other." },
+        { "Matrix/MOD9Am", "Changes the effective depth of slot 9, allowing slots to modulate each other." },
+        { "Matrix/MOD10Am", "Changes the effective depth of slot 10, allowing slots to modulate each other." },
+        { "Tape/Drive", "Changes the input gain into the saturation stage." },
+        { "Tape/Sat", "Changes the compression and overdrive character of the stage." },
+        { "Tape/Bias", "Changes the width of the hysteresis loop." },
+        { "Tape/In", "Drives the stage harder or softer before processing." },
+        { "Tape/Out", "Changes the level after the stage." },
+        { "Tape/Wow Depth", "Changes how strongly the slow pitch modulation bends the signal." },
+        { "Tape/Wow Rate", "Changes the speed of the slow pitch LFO." },
+        { "Tape/Wow Var", "Changes how irregular the slow pitch movement becomes." },
+        { "Tape/Wow Drift", "Changes the slow wandering component of the pitch movement." },
+        { "Tape/Flut Depth", "Changes how strongly the fast pitch modulation bends the signal." },
+        { "Tape/Flut Rate", "Changes the speed of the fast pitch LFO." },
+        { "Multi", "Fans this slot's source out to up to 16 targets set directly on the controls." },
+        { "Osc/Trim", "Offsets the oscillator level before the filter, in decibels." },
+        { "Voices/Count", "Sets how many notes can sound at once." },
+        { "Voices/Unison", "Stacks extra voices per note for a wider sound." },
+        { "Voices/Glide Mode", "Steps through off, portamento and always glide." },
+        { "Voices/Latch", "Keeps notes sounding after key release when the source crosses halfway." },
+        { "Voices/Kill", "Releases all held and latched notes when the source crosses halfway." },
+        { "Filter Mods/Mode", "Switches between polyphonic and shared paraphonic filtering." },
+        { "Filter Mods/EG Amount", "Scales how far the filter envelope moves the cutoff." },
+        { "Filter Mods/LFO1 Amount", "Scales how far LFO 1 moves the cutoff." },
+        { "Filter Mods/Velocity Amount", "Scales how much playing strength moves the cutoff." },
+        { "Filter Mods/Keytrack", "Scales how much the played note moves the cutoff." },
+        { "Amp/Vel > Amp", "Scales how much playing strength affects loudness." },
+        { "Amp/LFO1 > Amp", "Scales how far LFO 1 moves the amplitude." },
+        { "Amp/Amp Volume", "Changes the level of the amp stage before the master FX chain." },
+        { "LFO/LFO1 Sync", "Locks LFO 1 to the host tempo when the source crosses halfway." },
+        { "LFO/LFO1 Free", "Lets LFO 1 keep running independently of notes." },
+        { "LFO/LFO2 Sync", "Locks LFO 2 to the host tempo when the source crosses halfway." },
+        { "LFO/LFO2 Free", "Lets LFO 2 keep running independently of notes." },
+        { "LFO/LFO3 Sync", "Locks LFO 3 to the host tempo when the source crosses halfway." },
+        { "LFO/LFO3 Free", "Lets LFO 3 keep running independently of notes." },
+        { "Seq/Sync", "Locks the sequencer to the host tempo when the source crosses halfway." },
+        { "Seq/Note Mode", "Turns sequencer steps into transposed note triggers." },
+        { "ER/Pre Delay", "Changes the wait time before early reflections start." },
+        { "ER/Low Cut", "Raises or lowers the low-frequency cut of the early reflections." },
+        { "ER/Mix", "Blends early reflections into the signal." },
+        { "Comp/Threshold", "Raises or lowers the level where compression starts." },
+        { "Comp/Ratio", "Changes how strongly peaks are reduced above the threshold." },
+        { "Comp/Attack", "Changes how quickly compression reacts." },
+        { "Comp/Release", "Changes how quickly compression recovers." },
+        { "Comp/Makeup", "Adds or removes gain after compression." },
+        { "Comp/Auto Gain", "Starts the automatic makeup measurement when the source crosses halfway." },
+        { "Tape/Auto Gain", "Starts the automatic output measurement when the source crosses halfway." },
+        { "Tape/Speed", "Steps through off, 30 IPS and 15 IPS tape colouration." },
+        { "Master/Output", "Changes the final output level in decibels." },
+        { "Voices/Voice Phase", "Switches between free-running and note-triggered oscillator phase." },
+        { "Voices/Steal Mode", "Selects whether a stolen voice restarts its envelope and phase." },
+        { "LFO/LFO1 Mode", "Selects monophonic or per-voice operation." },
+        { "LFO/LFO2 Mode", "Selects monophonic or per-voice operation." },
+        { "LFO/LFO3 Mode", "Selects monophonic or per-voice operation." },
+        { "ER/Enable", "Switches the early reflections stage in or out." },
+        { "Comp/Enable", "Switches the master compressor stage in or out." },
+        { "Tape/Enable", "Switches the tape stage in or out." },
+        { "Tape/Wow Sync", "Locks the wow rate to host tempo divisions." },
+        { "Tape/Flutter Sync", "Locks the flutter rate to host tempo divisions." },
+        { "Master/Enable", "Bypasses or enables the whole master FX chain." }
+    };
+
+    for (const auto& entry : entries)
+        if (fullName == entry.first)
+            return juce::String(entry.second);
+
+    return {};
+}
+
+// Short default descriptions for the six LP Vintage Ladder variants shown
+// when the Type dropdown is opened (and when hovering the closed dropdown).
+// Tooltips.json can override each entry via "ladderSubtype.<index>".
+juce::String defaultLadderSubtypeTooltip(int subtypeIndex)
+{
+    switch (juce::jlimit(0, 5, subtypeIndex))
+    {
+    case 0:
+        return "Precise, stable and clean; the most CPU-hungry model, with bass compensation.";
+    case 1:
+        return "Classic, slightly livelier Huovilainen middle ground, with bass compensation.";
+    case 2:
+        return "Lightest, rawest and most vintage-flavoured model, with bass compensation.";
+    case 3:
+        return "Precise, stable and clean; the most CPU-hungry model, without bass compensation.";
+    case 4:
+        return "Classic, slightly livelier Huovilainen middle ground, without bass compensation.";
+    case 5:
+        return "Lightest, rawest and most vintage-flavoured model, without bass compensation.";
+    default:
+        return {};
+    }
+}
+}
+
+
+namespace
+{
+const juce::Colour multiAmberColour { 0xFFFFD23F };
+const juce::Colour multiDarkColour  { 0xFF141517 };
+const juce::Colour multiInkColour   { 0xFFF5F2ED };
+const juce::Colour multiMutedColour { 0xFFA9ADB5 };
+
+void collectMacroSixKnobs(juce::Component& root,
+                          std::vector<MacroSixKnob*>& out)
+{
+    for (auto* child : root.getChildren())
+    {
+        if (child == nullptr)
+            continue;
+
+        if (auto* knob = dynamic_cast<MacroSixKnob*>(child))
+            out.push_back(knob);
+
+        collectMacroSixKnobs(*child, out);
+    }
+}
+
+void collectLfoCurveSliders(juce::Component& root,
+                            std::vector<LfoCurveSlider*>& out)
+{
+    for (auto* child : root.getChildren())
+    {
+        if (child == nullptr)
+            continue;
+
+        if (auto* curve = dynamic_cast<LfoCurveSlider*>(child))
+            out.push_back(curve);
+
+        collectLfoCurveSliders(*child, out);
+    }
+}
+
+juce::Point<float> rotaryPoint(juce::Point<float> centre, float radius,
+                               float angle)
+{
+    return { centre.x + radius * std::sin(angle),
+             centre.y - radius * std::cos(angle) };
+}
+
+// Small neutral action button used inside the mod matrix Multi row
+// (EDIT / SHOW). No accent colour, white hairline outline, white text.
+class MatrixActionButton : public juce::Button
+{
+public:
+    explicit MatrixActionButton(const juce::String& textIn)
+        : juce::Button(textIn)
+    {
+    }
+
+    void setPulse(float newPulse)
+    {
+        newPulse = juce::jlimit(0.0f, 1.0f, newPulse);
+
+        if (std::abs(newPulse - pulse) > 0.02f)
+        {
+            pulse = newPulse;
+            repaint();
+        }
+    }
+
+    void paintButton(juce::Graphics& g, bool over, bool down) override
+    {
+        const auto b = getLocalBounds().toFloat();
+        const bool active = getToggleState();
+        const float glow = active ? pulse : 0.0f;
+
+        // No dark fill: like the Poly toggle, only a white hairline box on the
+        // panel surface (subtle white wash on hover/press/active/pulse).
+        if (down || over)
+        {
+            g.setColour(multiInkColour.withAlpha(down ? 0.16f : 0.07f));
+            g.fillRect(b);
+        }
+        else if (active)
+        {
+            g.setColour(multiInkColour.withAlpha(0.05f + 0.14f * glow));
+            g.fillRect(b);
+        }
+
+        g.setColour(multiInkColour.withAlpha(
+            ! isEnabled()
+                ? 0.3f
+                : (active ? 0.55f + 0.4f * glow : (over ? 0.9f : 0.6f))));
+        g.drawRect(b, active ? 1.5f : 1.0f);
+
+        g.setColour(multiInkColour.withAlpha(isEnabled() ? 1.0f : 0.4f));
+        g.setFont(klangfont::filmLabelMediumFont(
+            klangtheme::film::typography::labelScale, 0.02f));
+        g.drawText(getButtonText(), b, juce::Justification::centred, false);
+    }
+
+private:
+    float pulse = 0.0f;
+};
+
+// Small helper timer so the live Multi view can run at 60 Hz without waking
+// the rest of the editor timer more often.
+class LambdaTimer : public juce::Timer
+{
+public:
+    std::function<void()> onTick;
+
+    void timerCallback() override
+    {
+        if (onTick)
+            onTick();
+    }
+};
+} // namespace
+
+// Full-editor overlay used while Multi Edit is active. It only intercepts
+// mouse events over modulatable knobs/sliders, draws the amber target marks
+// and turns mouse drags into modulation depths.
+class MultiEditSurface : public juce::Component
+{
+public:
+    explicit MultiEditSurface(MacroSixEditor& editorIn)
+        : editor(editorIn)
+    {
+        setInterceptsMouseClicks(true, false);
+        setOpaque(false);
+    }
+
+    struct Target
+    {
+        MacroSixKnob* knob = nullptr;
+        juce::Component* comp = nullptr;
+        juce::Slider* slider = nullptr;
+        juce::String paramId;
+        int destId = 0;
+    };
+
+    struct TriggerTarget
+    {
+        juce::Component* comp = nullptr;
+        juce::String paramId;
+    };
+
+    static void collectTriggerComponents(
+        juce::Component& root,
+        const juce::AudioProcessorValueTreeState& apvts,
+        std::vector<TriggerTarget>& out)
+    {
+        for (auto* child : root.getChildren())
+        {
+            if (child == nullptr)
+                continue;
+
+            if (dynamic_cast<MacroSixKnob*>(child) != nullptr)
+                continue;
+
+            const bool candidate =
+                dynamic_cast<MacroSixToggle*>(child) != nullptr
+                || dynamic_cast<juce::Button*>(child) != nullptr;
+
+            if (candidate)
+            {
+                const auto key =
+                    child->getProperties()["tooltipKey"].toString();
+
+                if (key == "kill" || key == "autoGainComp"
+                    || key == "autoGainTape")
+                {
+                    out.push_back({ child, key });
+                }
+                else if (key == "glideOff" || key == "glide"
+                         || key == "glideAlways")
+                {
+                    // The three glide segments (Off / Portamento / Always)
+                    // form one 3-state trigger target.
+                    out.push_back({ child, "glideMode" });
+                }
+                else if (key.isNotEmpty())
+                {
+                    auto* param = apvts.getParameter(key);
+
+                    if (param != nullptr
+                        && (dynamic_cast<juce::AudioParameterBool*>(param)
+                                != nullptr
+                            || dynamic_cast<juce::AudioParameterChoice*>(param)
+                                   != nullptr))
+                        out.push_back({ child, key });
+                }
+            }
+
+            collectTriggerComponents(*child, apvts, out);
+        }
+    }
+
+    std::vector<TriggerTarget> collectTriggerTargets() const
+    {
+        std::vector<TriggerTarget> out;
+        juce::Component* root = &editor.content;
+
+        if (editor.masterFxOverlay != nullptr
+            && editor.masterFxOverlay->isVisible())
+            root = editor.masterFxOverlay.get();
+
+        collectTriggerComponents(*root, editor.processor.apvts, out);
+
+        out.erase(std::remove_if(out.begin(), out.end(),
+                                 [](const TriggerTarget& t)
+                                 {
+                                     return t.comp == nullptr
+                                            || ! t.comp->isShowing()
+                                            || ! t.comp->isEnabled();
+                                 }),
+                  out.end());
+        return out;
+    }
+
+    bool findTriggerTarget(juce::Point<int> p, TriggerTarget& out) const
+    {
+        for (const auto& t : collectTriggerTargets())
+        {
+            const auto rect = getLocalArea(t.comp, t.comp->getLocalBounds());
+
+            if (rect.expanded(2).contains(p))
+            {
+                out = t;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    std::vector<Target> collectTargets() const
+    {
+        std::vector<Target> out;
+
+        juce::Component* root = &editor.content;
+        const bool fxOverlayVisible =
+            editor.masterFxOverlay != nullptr
+            && editor.masterFxOverlay->isVisible();
+
+        if (fxOverlayVisible)
+            root = editor.masterFxOverlay.get();
+
+        std::vector<MacroSixKnob*> knobs;
+        collectMacroSixKnobs(*root, knobs);
+
+        for (auto* knob : knobs)
+        {
+            if (knob == nullptr || ! knob->isShowing() || ! knob->isEnabled())
+                continue;
+
+            const auto paramId = knob->getParameterId();
+            const int dest = modDestIdForParameterId(paramId);
+
+            if (dest == MacroSixAudioProcessor::kMultiDestId)
+                continue;
+
+            const bool direct =
+                dest <= 0 && isDirectMultiParamId(paramId);
+
+            if (dest <= 0 && ! direct)
+                continue;
+
+            juce::Slider* slider = nullptr;
+
+            for (auto* child : knob->getChildren())
+                if (auto* s = dynamic_cast<juce::Slider*>(child))
+                {
+                    slider = s;
+                    break;
+                }
+
+            if (slider == nullptr || ! slider->isVisible())
+                continue;
+
+            out.push_back(
+                { knob, knob, slider, paramId, direct ? 0 : dest });
+        }
+
+        // LFO shape/curve strips (LfoCurveSlider) are targets for
+        // LFO/LFO1Shape, LFO2Shape and LFO3Shape.
+        std::vector<LfoCurveSlider*> curves;
+        collectLfoCurveSliders(*root, curves);
+
+        for (auto* curve : curves)
+        {
+            if (curve == nullptr || ! curve->isShowing()
+                || ! curve->isEnabled())
+                continue;
+
+            const auto paramId =
+                curve->getProperties()["tooltipKey"].toString();
+            const int dest = modDestIdForParameterId(paramId);
+
+            if (dest > 0 && dest != MacroSixAudioProcessor::kMultiDestId)
+                out.push_back({ nullptr, curve, curve, paramId, dest });
+        }
+
+        // The Amount sliders of the normal matrix rows are targets too
+        // (Matrix/MOD1Am .. Matrix/MOD10Am).
+        if (! fxOverlayVisible)
+        {
+            for (int i = 0; i < 10; ++i)
+            {
+                auto& amountSlider = editor.modAmountSlider[(size_t) i];
+
+                if (! amountSlider.isShowing() || ! amountSlider.isEnabled())
+                    continue;
+
+                out.push_back(
+                    { nullptr, &amountSlider, &amountSlider,
+                      "mod" + juce::String(i + 1) + "Amount", 26 + i });
+            }
+        }
+
+        return out;
+    }
+
+    bool findTarget(juce::Point<int> p, Target& out) const
+    {
+        for (const auto& t : collectTargets())
+        {
+            if (t.comp == nullptr)
+                continue;
+
+            const auto rect = getLocalArea(t.comp, t.comp->getLocalBounds());
+
+            if (rect.expanded(3).contains(p))
+            {
+                out = t;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    bool hitTest(int x, int y) override
+    {
+        if (editor.multiEditSlot < 0)
+            return false;
+
+        Target t;
+        TriggerTarget trigger;
+        return findTarget({ x, y }, t)
+               || findTriggerTarget({ x, y }, trigger);
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        if (editor.multiEditSlot < 0)
+            return;
+
+        Target t;
+
+        if (! findTarget(e.getPosition(), t))
+        {
+            TriggerTarget trigger;
+
+            if (findTriggerTarget(e.getPosition(), trigger))
+            {
+                draggingTrigger = true;
+                triggerSlot = editor.multiEditSlot;
+                triggerComp = trigger.comp;
+                triggerParamId = trigger.paramId;
+                editor.processor.addOrUpdateMultiTrigger(
+                    triggerSlot, triggerParamId,
+                    triggerThresholdAt(e.getPosition()) * 100.0f);
+                editor.refreshMultiEditUI();
+            }
+
+            return;
+        }
+
+        active = t;
+        dragDest = t.destId;
+        dragActive = true;
+        dragStart = e.getPosition();
+        dragHorizontal = ! t.slider->isRotary();
+        dragReference = 100.0f;
+
+        if (dragHorizontal)
+        {
+            const auto r = getLocalArea(t.slider, t.slider->getLocalBounds());
+            dragReference = juce::jmax(1.0f, (float) r.getWidth());
+        }
+
+        dragMoved = false;
+        dragLastPos = e.position;
+        adjustingBase = false;
+        baseParam = nullptr;
+
+        float startAmount = 0.0f;
+        MacroSixAudioProcessor::MultiSlot data;
+        editor.processor.getMultiSlot(editor.multiEditSlot, data);
+
+        for (int i = 0; i < data.count; ++i)
+        {
+            const auto& target = data.targets[(size_t) i];
+            const bool match =
+                (t.destId == 0 && ! t.paramId.isEmpty())
+                    ? (target.paramId == t.paramId && ! target.isTrigger)
+                    : (target.paramId.isEmpty()
+                       && target.dest == t.destId);
+
+            if (match)
+            {
+                startAmount = target.amount;
+                break;
+            }
+        }
+
+        dragStartAmount = startAmount;
+        dragCurrentAmount = startAmount;
+        dragAbsolute = false;
+
+        // Alt+drag steers the original control, Shift while dragging switches
+        // to fine steps (for both depth and base value) on the fly.
+        const bool altDown = e.mods.isAltDown();
+
+        if (altDown)
+        {
+            if (auto* param = editor.processor.apvts.getParameter(t.paramId))
+            {
+                adjustingBase = true;
+                baseParam = param;
+                baseStartNorm = param->getValue();
+                param->beginChangeGesture();
+            }
+        }
+        else if (dragHorizontal && ! e.mods.isShiftDown())
+        {
+            // Sliders grab the modulation marker directly: the amber target
+            // thumb sits under the pointer and follows it while dragging.
+            dragAbsolute = true;
+            dragMoved = true;
+            applySliderDepthFromPoint(e.getPosition());
+        }
+    }
+
+    // Side spans for horizontal slider depth marks: +-100 always sits at the
+    // slider ends and never leaves the slider, even when the thumb is right at
+    // an end (a small minimum drag span keeps the other direction reachable).
+    void sliderSpansFor(const juce::Rectangle<float>& track, float baseProp,
+                        float& leftSpan, float& rightSpan) const
+    {
+        juce::ignoreUnused(track);
+        leftSpan = juce::jmax(0.04f, baseProp);
+        rightSpan = juce::jmax(0.04f, 1.0f - baseProp);
+    }
+
+    void applySliderDepthFromPoint(juce::Point<int> p)
+    {
+        if (active.slider == nullptr)
+            return;
+
+        auto& slider = *active.slider;
+        // JUCE's slider layout insets horizontal sliders by the thumb radius;
+        // use the actual track bounds so the mark stops at the visible end.
+        const auto layout = slider.getLookAndFeel().getSliderLayout(slider);
+        const auto track =
+            getLocalArea(&slider,
+                         slider.isRotary() ? slider.getLocalBounds()
+                                           : layout.sliderBounds)
+                .toFloat();
+
+        if (track.getWidth() <= 1.0f)
+            return;
+
+        // Map the pointer onto the side spans so the marker stays under it.
+        const float prop =
+            ((float) p.x - track.getX()) / track.getWidth();
+        const float baseProp = (float) juce::jlimit(
+            0.0, 1.0,
+            slider.valueToProportionOfLength(slider.getValue()));
+        float leftSpan = 0.5f;
+        float rightSpan = 0.5f;
+        sliderSpansFor(track, baseProp, leftSpan, rightSpan);
+        const float amount =
+            prop >= baseProp
+                ? juce::jlimit(0.0f, 100.0f,
+                               (prop - baseProp) / rightSpan * 100.0f)
+                : juce::jlimit(-100.0f, 0.0f,
+                               -(baseProp - prop) / leftSpan * 100.0f);
+        dragCurrentAmount = amount;
+        setActiveAmount(amount);
+    }
+
+    void setActiveAmount(float amount)
+    {
+        if (active.slider == nullptr)
+            return;
+
+        if (active.destId == 0 && ! active.paramId.isEmpty())
+            editor.processor.addOrUpdateMultiParam(
+                editor.multiEditSlot, active.paramId, amount);
+        else
+            editor.processor.addOrUpdateMultiTarget(
+                editor.multiEditSlot, active.destId, amount);
+
+        editor.refreshMultiEditUI();
+    }
+
+    float triggerThresholdAt(juce::Point<int> p) const
+    {
+        if (triggerComp == nullptr)
+            return 0.5f;
+
+        const auto rect =
+            getLocalArea(triggerComp.getComponent(),
+                         triggerComp->getLocalBounds()).toFloat();
+
+        if (rect.getHeight() <= 1.0f)
+            return 0.5f;
+
+        const float t =
+            1.0f - (float) (p.y - rect.getY()) / rect.getHeight();
+        return juce::jlimit(0.0f, 1.0f, t);
+    }
+
+    void mouseDrag(const juce::MouseEvent& e) override
+    {
+        if (draggingTrigger && triggerComp != nullptr)
+        {
+            editor.processor.addOrUpdateMultiTrigger(
+                triggerSlot, triggerParamId,
+                triggerThresholdAt(e.getPosition()) * 100.0f);
+            editor.refreshMultiEditUI();
+            return;
+        }
+
+        if (! dragActive || active.slider == nullptr)
+            return;
+
+        // Shift can be pressed or released at any point during the drag:
+        // movement while Shift is down is fine (0.25x), otherwise coarse.
+        const float fineScale = e.mods.isShiftDown() ? 0.25f : 1.0f;
+        const float stepX =
+            (float) e.position.x - dragLastPos.x;
+        const float stepY =
+            dragLastPos.y - (float) e.position.y;
+
+        if (adjustingBase)
+        {
+            dragLastPos = e.position;
+
+            if (baseParam != nullptr)
+            {
+                const float normDelta =
+                    (dragHorizontal ? stepX / dragReference
+                                    : stepY / 200.0f)
+                    * fineScale;
+                baseParam->setValueNotifyingHost(juce::jlimit(
+                    0.0f, 1.0f,
+                    (float) (baseParam->getValue() + normDelta)));
+            }
+            return;
+        }
+
+        if (dragAbsolute)
+        {
+            if (! e.mods.isShiftDown())
+            {
+                // Coarse: the amber thumb follows the pointer directly.
+                dragLastPos = e.position;
+                applySliderDepthFromPoint(e.getPosition());
+                return;
+            }
+
+            // Shift pressed mid-drag: continue from the current depth in
+            // relative fine steps instead of jumping back to the pointer.
+            dragAbsolute = false;
+            dragMoved = true;
+            dragLastPos = e.position;
+            return;
+        }
+
+        const float fromStartX =
+            (float) (e.getPosition().x - dragStart.x);
+        const float fromStartY =
+            (float) (dragStart.y - e.getPosition().y);
+        const float travelled = dragHorizontal ? fromStartX : fromStartY;
+
+        if (! dragMoved
+            && std::abs(travelled) < (dragHorizontal ? 1.5f : 2.0f))
+            return;
+
+        dragMoved = true;
+        dragLastPos = e.position;
+        const float pixels = dragHorizontal ? stepX : stepY;
+        const float amountDelta =
+            (dragHorizontal ? pixels / dragReference * 100.0f : pixels)
+            * fineScale;
+        dragCurrentAmount = juce::jlimit(
+            -100.0f, 100.0f, dragCurrentAmount + amountDelta);
+        setActiveAmount(dragCurrentAmount);
+    }
+
+    void mouseUp(const juce::MouseEvent&) override
+    {
+        if (draggingTrigger)
+        {
+            draggingTrigger = false;
+            triggerComp = nullptr;
+            triggerParamId = {};
+            triggerSlot = -1;
+            return;
+        }
+
+        if (adjustingBase && baseParam != nullptr)
+            baseParam->endChangeGesture();
+        else if (dragActive && active.slider != nullptr && ! dragMoved)
+        {
+            MacroSixAudioProcessor::MultiSlot data;
+            editor.processor.getMultiSlot(editor.multiEditSlot, data);
+            bool assigned = false;
+
+            for (int i = 0; i < data.count; ++i)
+            {
+                const auto& target = data.targets[(size_t) i];
+                const bool match =
+                    (active.destId == 0 && ! active.paramId.isEmpty())
+                        ? (target.paramId == active.paramId
+                           && ! target.isTrigger)
+                        : (target.paramId.isEmpty()
+                           && target.dest == active.destId);
+
+                if (match)
+                    assigned = true;
+            }
+
+            if (! assigned)
+                setActiveAmount(25.0f);
+        }
+
+        dragActive = false;
+        dragMoved = false;
+        dragAbsolute = false;
+        adjustingBase = false;
+        baseParam = nullptr;
+        active = {};
+        dragDest = -1;
+    }
+
+    void mouseDoubleClick(const juce::MouseEvent& e) override
+    {
+        if (editor.multiEditSlot < 0)
+            return;
+
+        Target t;
+
+        if (findTarget(e.getPosition(), t))
+        {
+            MacroSixAudioProcessor::MultiSlot data;
+            editor.processor.getMultiSlot(editor.multiEditSlot, data);
+
+            for (int i = 0; i < data.count; ++i)
+            {
+                const auto& target = data.targets[(size_t) i];
+                const bool match =
+                    (t.destId == 0 && ! t.paramId.isEmpty())
+                        ? (target.paramId == t.paramId
+                           && ! target.isTrigger)
+                        : (target.paramId.isEmpty()
+                           && target.dest == t.destId);
+
+                if (match)
+                {
+                    editor.processor.removeMultiTargetAt(editor.multiEditSlot,
+                                                         i);
+                    editor.refreshMultiEditUI();
+                    return;
+                }
+            }
+
+            return;
+        }
+
+        TriggerTarget trigger;
+
+        if (findTriggerTarget(e.getPosition(), trigger))
+        {
+            editor.processor.removeMultiTrigger(editor.multiEditSlot,
+                                                trigger.paramId);
+            editor.refreshMultiEditUI();
+        }
+    }
+
+    void mouseWheelMove(const juce::MouseEvent& e,
+                        const juce::MouseWheelDetails& wheel) override
+    {
+        Target t;
+
+        if (editor.multiEditSlot < 0 || ! findTarget(e.getPosition(), t))
+            return;
+
+        if (auto* param = editor.processor.apvts.getParameter(t.paramId))
+            param->setValueNotifyingHost(juce::jlimit(
+                0.0f, 1.0f,
+                param->getValue() + wheel.deltaY * 0.05f));
+    }
+
+    struct LiveEntry
+    {
+        int destId = 0;
+        float delta = 0.0f;
+        juce::String paramId;
+        float level = 0.0f;
+        bool isTrigger = false;
+    };
+
+    std::vector<LiveEntry> collectLiveTargets() const
+    {
+        std::vector<LiveEntry> out;
+
+        for (int m = 0; m < MacroSixAudioProcessor::kMultiSlotCount; ++m)
+        {
+            if (! editor.multiShowState[(size_t) m]
+                && editor.multiEditSlot != m)
+                continue;
+
+            if (! editor.slotIsMultiDestination(m))
+                continue;
+
+            const auto prefix = juce::String("mod") + juce::String(m + 1);
+            const auto* enabled =
+                editor.processor.apvts.getRawParameterValue(prefix + "Enabled");
+            const auto* source =
+                editor.processor.apvts.getRawParameterValue(prefix + "Source");
+
+            if (enabled == nullptr || enabled->load() <= 0.5f)
+                continue;
+            if (source == nullptr || (int) source->load() == 0)
+                continue;
+
+            const float live = editor.multiLiveValueForDisplay(m);
+
+            if (std::abs(live) < 0.0005f)
+                continue;
+
+            MacroSixAudioProcessor::MultiSlot data;
+            editor.processor.getMultiSlot(m, data);
+
+            for (int t = 0; t < data.count; ++t)
+            {
+                const auto& target = data.targets[(size_t) t];
+
+                if (target.paramId.isNotEmpty() && target.isTrigger)
+                {
+                    const float level = juce::jlimit(0.0f, 1.0f, live);
+                    bool merged = false;
+
+                    for (auto& e : out)
+                        if (e.isTrigger && e.paramId == target.paramId)
+                        {
+                            e.level = juce::jmax(e.level, level);
+                            merged = true;
+                            break;
+                        }
+
+                    if (! merged)
+                        out.push_back(
+                            { 0, 0.0f, target.paramId, level, true });
+                    continue;
+                }
+
+                const float delta = live * target.amount / 100.0f;
+
+                if (std::abs(delta) < 0.00005f)
+                    continue;
+
+                bool merged = false;
+                const bool isParam = target.paramId.isNotEmpty();
+
+                for (auto& e : out)
+                    if (! e.isTrigger
+                        && (isParam ? e.paramId == target.paramId
+                                    : (e.paramId.isEmpty()
+                                       && e.destId == target.dest)))
+                    {
+                        e.delta += delta;
+                        merged = true;
+                        break;
+                    }
+
+                if (! merged)
+                    out.push_back({ isParam ? 0 : target.dest, delta,
+                                    isParam ? target.paramId : juce::String(),
+                                    0.0f, false });
+            }
+        }
+
+        return out;
+    }
+
+    void repaintLiveArea()
+    {
+        const float sc = juce::jmax(0.01f, editor.contentScale());
+        const auto targets = collectTargets();
+        const auto triggers = collectTriggerTargets();
+        juce::Rectangle<int> area;
+
+        auto addDest = [&](int dest)
+        {
+            for (const auto& c : targets)
+                if (c.destId == dest && c.comp != nullptr)
+                {
+                    const auto r =
+                        getLocalArea(c.comp, c.comp->getLocalBounds())
+                            .expanded((int) std::ceil(26.0f * sc));
+                    area = area.isEmpty() ? r : area.getUnion(r);
+                }
+        };
+
+        auto addTrigger = [&](const juce::String& paramId)
+        {
+            for (const auto& t : triggers)
+                if (t.paramId == paramId)
+                {
+                    const auto r =
+                        getLocalArea(t.comp, t.comp->getLocalBounds())
+                            .expanded((int) std::ceil(8.0f * sc));
+                    area = area.isEmpty() ? r : area.getUnion(r);
+                }
+        };
+
+        auto addParam = [&](const juce::String& paramId)
+        {
+            for (const auto& c : targets)
+                if (c.paramId == paramId && c.comp != nullptr)
+                {
+                    const auto r =
+                        getLocalArea(c.comp, c.comp->getLocalBounds())
+                            .expanded((int) std::ceil(26.0f * sc));
+                    area = area.isEmpty() ? r : area.getUnion(r);
+                }
+        };
+
+        auto addTarget = [&](const MacroSixAudioProcessor::MultiTarget& t)
+        {
+            if (t.paramId.isNotEmpty() && t.isTrigger)
+                addTrigger(t.paramId);
+            else if (t.paramId.isNotEmpty() && t.dest == 0)
+                addParam(t.paramId);
+            else
+                addDest(t.dest);
+        };
+
+        for (const auto& live : collectLiveTargets())
+        {
+            if (live.isTrigger)
+                addTrigger(live.paramId);
+            else if (! live.paramId.isEmpty())
+                addParam(live.paramId);
+            else
+                addDest(live.destId);
+        }
+
+        if (editor.multiEditSlot >= 0)
+        {
+            MacroSixAudioProcessor::MultiSlot data;
+            editor.processor.getMultiSlot(editor.multiEditSlot, data);
+
+            for (int i = 0; i < data.count; ++i)
+                addTarget(data.targets[(size_t) i]);
+        }
+        else
+        {
+            for (int m = 0; m < MacroSixAudioProcessor::kMultiSlotCount; ++m)
+            {
+                if (! editor.multiShowState[(size_t) m]
+                    || ! editor.slotIsMultiDestination(m))
+                    continue;
+
+                MacroSixAudioProcessor::MultiSlot data;
+                editor.processor.getMultiSlot(m, data);
+
+                for (int i = 0; i < data.count; ++i)
+                    addTarget(data.targets[(size_t) i]);
+            }
+        }
+
+        if (! area.isEmpty())
+            repaint(area);
+        else
+            repaint();
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const float sc = juce::jmax(0.01f, editor.contentScale());
+        const auto targets = collectTargets();
+        const auto triggerTargets = collectTriggerTargets();
+
+        // Frame the VST window edge in amber while Multi Edit is active: fill
+        // the outermost pixel bands directly from 0 so the frame is flush with
+        // the window border (no drawn-rect inset).
+        if (editor.multiEditSlot >= 0)
+        {
+            const float thickness = juce::jmax(2.5f, 2.5f * sc);
+            const float w = (float) getWidth();
+            const float h = (float) getHeight();
+            g.setColour(multiAmberColour);
+            g.fillRect(0.0f, 0.0f, w, thickness);
+            g.fillRect(0.0f, h - thickness, w, thickness);
+            g.fillRect(0.0f, 0.0f, thickness, h);
+            g.fillRect(w - thickness, 0.0f, thickness, h);
+        }
+
+        auto findControl = [&targets](int dest, const juce::String& paramId,
+                                      bool isTrigger) -> const Target*
+        {
+            if (! isTrigger && paramId.isNotEmpty())
+            {
+                for (const auto& c : targets)
+                    if (c.destId == 0 && c.paramId == paramId)
+                        return &c;
+
+                // Direct parameter targets whose id is also a mapped
+                // destination (e.g. tapeInGain): collectTargets lists them
+                // under their destination id, so match by parameter id too.
+                for (const auto& c : targets)
+                    if (c.paramId == paramId && c.comp != nullptr)
+                        return &c;
+
+                return nullptr;
+            }
+
+            for (const auto& c : targets)
+                if (c.destId == dest)
+                    return &c;
+
+            return nullptr;
+        };
+
+        auto triggerArea = [&triggerTargets, this](
+                               const juce::String& paramId)
+            -> juce::Rectangle<int>
+        {
+            juce::Rectangle<int> r;
+
+            for (const auto& t : triggerTargets)
+                if (t.paramId == paramId && t.comp != nullptr)
+                {
+                    const auto rr =
+                        getLocalArea(t.comp, t.comp->getLocalBounds());
+                    r = r.isEmpty() ? rr : r.getUnion(rr);
+                }
+
+            return r;
+        };
+
+        // Edit marks of the active Multi row: range, pointer, bottom bar, chip
+        // (continuous controls) and threshold bar (buttons/toggles).
+        if (editor.multiEditSlot >= 0)
+        {
+            MacroSixAudioProcessor::MultiSlot data;
+            editor.processor.getMultiSlot(editor.multiEditSlot, data);
+
+            for (int i = 0; i < data.count; ++i)
+            {
+                const auto& t = data.targets[(size_t) i];
+
+                if (t.paramId.isNotEmpty() && t.isTrigger)
+                {
+                    drawTriggerThreshold(
+                        g, triggerArea(t.paramId),
+                        juce::jlimit(0.0f, 1.0f, t.amount / 100.0f), sc);
+                    continue;
+                }
+
+                if (const auto* found =
+                        findControl(t.dest, t.paramId, t.isTrigger))
+                {
+                    const bool isParamTarget =
+                        t.dest == 0 && t.paramId.isNotEmpty();
+                    const bool dragging =
+                        dragActive
+                        && (isParamTarget
+                                ? (active.destId == 0
+                                   && active.paramId == t.paramId)
+                                : dragDest == t.dest);
+                    const auto text =
+                        (t.amount > 0.0f ? "+" : (t.amount < 0.0f ? "-" : ""))
+                        + juce::String(juce::roundToInt(std::abs(t.amount)));
+                    drawMark(g, *found, t.amount / 100.0f, true, text,
+                             dragging, sc);
+                }
+            }
+        }
+
+        // Live modulation marks (shown rows, plus the row being edited),
+        // without numeric chips outside the editor.
+        for (const auto& live : collectLiveTargets())
+        {
+            if (live.isTrigger)
+            {
+                drawTriggerLive(g, triggerArea(live.paramId), live.level, sc);
+                continue;
+            }
+
+            if (std::abs(live.delta) < 0.0005f)
+                continue;
+
+            if (const auto* found =
+                    findControl(live.destId, live.paramId, false))
+                drawMark(g, *found, live.delta, false, {}, false, sc);
+        }
+    }
+
+private:
+    void drawTriggerThreshold(juce::Graphics& g, juce::Rectangle<int> rect,
+                              float threshold01, float sc)
+    {
+        const auto r = rect.toFloat();
+
+        if (r.isEmpty())
+            return;
+
+        const auto inner = r.reduced(2.0f * sc, 2.0f * sc);
+        const float fillH =
+            inner.getHeight() * juce::jlimit(0.0f, 1.0f, threshold01);
+        g.setColour(multiAmberColour.withAlpha(0.38f));
+        g.fillRect(inner.getX(), inner.getBottom() - fillH, inner.getWidth(),
+                   fillH);
+        g.setColour(multiAmberColour);
+        g.fillRect(inner.getX(), inner.getBottom() - fillH - 1.0f * sc,
+                   inner.getWidth(), 2.0f * sc);
+    }
+
+    void drawTriggerLive(juce::Graphics& g, juce::Rectangle<int> rect,
+                         float level01, float sc)
+    {
+        if (level01 <= 0.005f)
+            return;
+
+        const auto r = rect.toFloat();
+
+        if (r.isEmpty())
+            return;
+
+        const auto inner = r.reduced(2.0f * sc, 2.0f * sc);
+        const float y = inner.getBottom()
+                        - inner.getHeight() * juce::jlimit(0.0f, 1.0f, level01);
+        g.setColour(multiAmberColour.withAlpha(0.22f));
+        g.fillRect(inner.getX(), y, inner.getWidth(), inner.getBottom() - y);
+        g.setColour(multiAmberColour);
+        g.fillRect(inner.getX(), y - 1.0f * sc, inner.getWidth(), 2.0f * sc);
+    }
+
+    // Annular band with the radial extent of the knob marker (rInner..rOuter),
+    // fading from transparent at `from` to amber at `to`.
+    void drawFadingBand(juce::Graphics& g, float cx, float cy,
+                        float rInner, float rOuter, float from, float to)
+    {
+        if (std::abs(to - from) < 0.001f || rOuter <= rInner)
+            return;
+
+        const int steps = 120;
+        const float overlap = 0.0015f * (to >= from ? 1.0f : -1.0f);
+
+        for (int i = 0; i < steps; ++i)
+        {
+            const float t0 = (float) i / steps;
+            const float t1 = (float) (i + 1) / steps;
+            const float a0 = from + (to - from) * t0;
+            const float a1 = from + (to - from) * t1 + overlap;
+            const auto outer0 = rotaryPoint({ cx, cy }, rOuter, a0);
+            const auto outer1 = rotaryPoint({ cx, cy }, rOuter, a1);
+            const auto inner1 = rotaryPoint({ cx, cy }, rInner, a1);
+            const auto inner0 = rotaryPoint({ cx, cy }, rInner, a0);
+            juce::Path slice;
+            slice.startNewSubPath(outer0);
+            slice.lineTo(outer1);
+            slice.lineTo(inner1);
+            slice.lineTo(inner0);
+            slice.closeSubPath();
+            const float alpha =
+                std::pow(juce::jlimit(0.0f, 1.0f, 0.5f * (t0 + t1)), 0.9f);
+            g.setColour(multiAmberColour.withAlpha(alpha));
+            g.fillPath(slice);
+        }
+    }
+
+    void drawChip(juce::Graphics& g, float cx, float topY,
+                  const juce::String& text, bool dragging, float sc,
+                  const juce::Rectangle<float>* keepInside = nullptr)
+    {
+        const float h = (dragging ? 20.0f : 15.0f) * sc;
+        const float fs = (dragging ? 12.0f : 9.8f) * sc;
+        const auto font = klangfont::filmNumeralFont(fs, true);
+        const float tw = juce::GlyphArrangement::getStringWidth(font, text);
+        const float w = juce::jmax(32.0f * sc, tw + 13.0f * sc);
+        const float maxX = juce::jmax(1.0f, (float) getWidth() - w - 1.0f);
+        const float maxY = juce::jmax(1.0f, (float) getHeight() - h - 1.0f);
+        float rx = cx - w * 0.5f;
+
+        if (keepInside != nullptr && keepInside->getWidth() >= w)
+            rx = juce::jlimit(keepInside->getX(),
+                              keepInside->getRight() - w, rx);
+
+        juce::Rectangle<float> r(juce::jlimit(1.0f, maxX, rx),
+                                 juce::jlimit(1.0f, maxY, topY), w, h);
+        g.setColour(dragging ? multiAmberColour : multiDarkColour);
+        g.fillRect(r);
+        g.setColour(multiAmberColour);
+        g.drawRect(r, 1.2f * sc);
+        g.setColour(dragging ? multiDarkColour : multiAmberColour);
+        g.setFont(font);
+        g.drawText(text, r, juce::Justification::centred, false);
+    }
+
+    void drawMark(juce::Graphics& g, const Target& t, float deltaNorm,
+                  bool editChrome, const juce::String& chipText,
+                  bool dragging, float sc)
+    {
+        juce::RangedAudioParameter* param =
+            editor.processor.apvts.getParameter(t.paramId);
+        // Horizontal sliders use JUCE's thumb-inset slider bounds (the visible
+        // track), rotaries keep their full component bounds.
+        const auto sliderLayout =
+            t.slider->getLookAndFeel().getSliderLayout(*t.slider);
+        const auto track =
+            getLocalArea(t.slider,
+                         t.slider->isRotary()
+                             ? t.slider->getLocalBounds()
+                             : sliderLayout.sliderBounds)
+                .toFloat();
+
+        if (track.isEmpty())
+            return;
+
+        // Anchor at the slider's actual thumb position and map the target
+        // through the parameter range so skew/bipolar controls line up.
+        const double baseNormParam =
+            param != nullptr
+                ? (double) param->getValue()
+                : (double) juce::jlimit(
+                      0.0, 1.0,
+                      t.slider->valueToProportionOfLength(
+                          t.slider->getValue()));
+        const double targetNormParam = juce::jlimit(
+            0.0, 1.0, baseNormParam + (double) deltaNorm);
+        const double targetValue =
+            param != nullptr
+                ? (double) param->convertFrom0to1((float) targetNormParam)
+                : t.slider->getValue();
+        const float baseProp = (float) juce::jlimit(
+            0.0, 1.0,
+            t.slider->valueToProportionOfLength(t.slider->getValue()));
+        const float targetPropClamped = (float) juce::jlimit(
+            0.0, 1.0, t.slider->valueToProportionOfLength(targetValue));
+        // Sliders may show negative/overshooting modulation beyond their
+        // zero/minimum or maximum (thumb at zero + negative depth). The side
+        // spans normally reach the slider ends; only a cramped side extends
+        // to the window edge (see sliderSpansFor).
+        float leftSpan = 0.5f;
+        float rightSpan = 0.5f;
+        sliderSpansFor(track, baseProp, leftSpan, rightSpan);
+        const float targetPropSlider = juce::jlimit(
+            0.0f, 1.0f,
+            baseProp + deltaNorm * (deltaNorm >= 0.0f ? rightSpan : leftSpan));
+
+        const float amount = deltaNorm * 100.0f;
+
+        if (t.slider->isRotary())
+        {
+            // Mirror the Film rotary geometry from KlangLookAndFeel so the
+            // amber pointer sits exactly where the knob's own pointer is.
+            const auto props = t.slider->getProperties();
+            const bool centreReadout =
+                (bool) props["klangCentreReadout"]
+                || (bool) props["polyCentreValue"];
+            const bool volumeRing = (bool) props["klangVolumeRing"];
+            const bool compactRotary = (bool) props["klangCompactRotary"];
+            const bool hasSatRing = props.contains("polySatStart");
+            const float padding =
+                volumeRing
+                    ? 8.0f
+                    : (compactRotary
+                           ? klangtheme::knob::outerRingMax
+                                 + klangtheme::knob::headerMixBarGap
+                           : (klangtheme::knob::outerRingMax + 1.0f
+                              + (hasSatRing
+                                     ? klangtheme::knob::outerRingGap + 1.0f
+                                     : 0.0f)));
+            const float available =
+                juce::jmin(track.getWidth(), track.getHeight())
+                - 2.0f * padding * sc;
+            float standardDiameter = (float) props["klangStandardRotaryDiameter"];
+
+            if (props.contains("klangFilmStandardRotaryDiameter"))
+                standardDiameter =
+                    (float) props["klangFilmStandardRotaryDiameter"];
+
+            float diameter = juce::jmax(1.0f, available);
+
+            if (standardDiameter > 0.0f)
+                diameter = juce::jmin(diameter, standardDiameter * sc);
+
+            const float R = juce::jmax(0.0f, diameter * 0.5f - 0.5f * sc);
+            const float markerInner =
+                centreReadout ? R * 0.72f - 3.0f * sc : R * 0.48f - 1.0f * sc;
+            const float markerOuter = R * 0.84f - 1.0f * sc;
+            const float markerW = (compactRotary ? 2.3f : 2.4f) * sc;
+
+            const auto rp = t.slider->getRotaryParameters();
+            const float baseAngle = rp.startAngleRadians
+                                    + baseProp * (rp.endAngleRadians
+                                                  - rp.startAngleRadians);
+            const float targetAngle = rp.startAngleRadians
+                                      + targetPropClamped
+                                            * (rp.endAngleRadians
+                                               - rp.startAngleRadians);
+            const auto centre = track.getCentre();
+
+            // Span: band as thick as the full (capsule) pointer marker,
+            // fading from the original pointer to the target.
+            if (std::abs(amount) > 0.05f)
+                drawFadingBand(g, centre.x, centre.y,
+                               markerInner - markerW * 0.5f,
+                               markerOuter + markerW * 0.5f,
+                               baseAngle, targetAngle);
+
+            // Second pointer: same radial span, width and rounded capsule as
+            // the knob's own pointer.
+            const auto dir = juce::Point<float>(
+                std::sin(targetAngle), -std::cos(targetAngle));
+            const auto from = centre + dir * markerInner;
+            const auto to = centre + dir * markerOuter;
+            juce::Path marker;
+            marker.startNewSubPath(from);
+            marker.lineTo(to);
+            g.setColour(multiAmberColour);
+            g.strokePath(marker,
+                         juce::PathStrokeType(markerW,
+                                              juce::PathStrokeType::curved,
+                                              juce::PathStrokeType::rounded));
+
+            if (editChrome)
+            {
+                const float barW = 23.5f * sc; // same length as the slider bar
+                g.fillRect(centre.x - barW * 0.5f, centre.y + R * 0.80f,
+                           barW, 3.4f * sc);
+
+                drawChip(g, centre.x, track.getY() - 18.0f * sc, chipText,
+                         dragging, sc);
+            }
+        }
+        else
+        {
+            // Film horizontal slider: full-width track, 4 px wide thumb,
+            // thumb height = min(16, slider height). The amber target mark
+            // uses the same size and position as the thumb; the gradient
+            // spans that full marker width from the original thumb.
+            const float thumbW = 4.0f * sc;
+            const float thumbH = juce::jmin(16.0f * sc, track.getHeight());
+            const float y = track.getCentreY();
+            const float baseX = track.getX() + baseProp * track.getWidth();
+            // Negative/overshooting modulation is allowed: the target may
+            // sit left of zero or past the maximum.
+            const float targetX =
+                track.getX() + targetPropSlider * track.getWidth();
+
+            if (std::abs(amount) > 0.05f && std::abs(targetX - baseX) > 0.5f)
+            {
+                // Smooth amber fade along the track, as tall as the thumb.
+                juce::ColourGradient grad(
+                    multiAmberColour.withAlpha(0.0f), baseX, y,
+                    multiAmberColour, targetX, y, false);
+                g.setGradientFill(grad);
+                g.fillRect(juce::Rectangle<float>(
+                    juce::jmin(baseX, targetX), y - thumbH * 0.5f,
+                    std::abs(targetX - baseX), thumbH));
+            }
+
+            g.setColour(multiAmberColour);
+            g.fillRect(juce::Rectangle<float>(thumbW, thumbH)
+                           .withCentre({ targetX, y }));
+
+            if (editChrome)
+            {
+                const float barW = 23.5f * sc; // same length as the knob bar
+                g.fillRect(track.getCentreX() - barW * 0.5f, y + 10.0f * sc,
+                           barW, 3.4f * sc);
+                const bool insideTrack =
+                    targetX >= track.getX() && targetX <= track.getRight();
+                drawChip(g, targetX, track.getBottom() + 3.0f * sc, chipText,
+                         dragging, sc, insideTrack ? &track : nullptr);
+            }
+        }
+    }
+
+    MacroSixEditor& editor;
+    Target active;
+    int dragDest = -1;
+    float dragStartAmount = 0.0f;
+    float dragCurrentAmount = 0.0f;
+    bool dragActive = false;
+    bool dragMoved = false;
+    bool dragHorizontal = false;
+    bool dragAbsolute = false;
+    float dragReference = 100.0f;
+    bool adjustingBase = false;
+    bool draggingTrigger = false;
+    int triggerSlot = -1;
+    juce::Component::SafePointer<juce::Component> triggerComp;
+    juce::String triggerParamId;
+    juce::Point<int> dragStart;
+    juce::Point<float> dragLastPos;
+    juce::RangedAudioParameter* baseParam = nullptr;
+    double baseStartNorm = 0.0;
+};
+
+// Bottom Multi Edit bar, anchored to the dark window gutter. Only the DONE
+// button leaves the mode.
+class MultiEditBar : public juce::Component
+{
+public:
+    explicit MultiEditBar(MacroSixEditor& editorIn)
+        : editor(editorIn)
+    {
+        setInterceptsMouseClicks(true, true);
+    }
+
+    struct ChipLayout
+    {
+        juce::Rectangle<float> chip;
+        juce::Rectangle<float> closeZone;
+        juce::String label;
+        int targetIndex = -1;
+    };
+
+    struct BarLayout
+    {
+        std::vector<ChipLayout> chips;
+        bool showHint = true;
+        float hintWidth = 0.0f;
+        bool showPager = false;
+        juce::Rectangle<float> pagerPrev;
+        juce::Rectangle<float> pagerNext;
+        juce::Rectangle<float> pagerLabel;
+        juce::String pageText;
+        int page = 0;
+        int pageCount = 1;
+    };
+
+    BarLayout computeBarLayout() const
+    {
+        BarLayout layout;
+
+        if (editor.multiEditSlot < 0)
+            return layout;
+
+        const auto chakra = klangfont::filmNumeralFont(12.0f, true);
+        const auto source = editor.multiSourceName(editor.multiEditSlot);
+        const auto title = juce::String("MULTI EDIT FOR ") + source;
+        const float titleWidth =
+            juce::GlyphArrangement::getStringWidth(chakra, title);
+
+        MacroSixAudioProcessor::MultiSlot data;
+        editor.processor.getMultiSlot(editor.multiEditSlot, data);
+        const int count = data.count;
+        layout.pageCount = juce::jmax(1, (count + 7) / 8);
+        layout.page = juce::jlimit(0, layout.pageCount - 1, chipPage);
+        layout.showPager = layout.pageCount > 1;
+        layout.pageText = juce::String(layout.page + 1) + "/"
+                          + juce::String(layout.pageCount);
+
+        float x = 24.0f + titleWidth + 22.0f;
+
+        if (layout.showPager)
+        {
+            layout.pagerPrev = { x, 4.0f, 14.0f, 17.0f };
+            layout.pagerLabel = { x + 14.0f, 4.0f, 30.0f, 17.0f };
+            layout.pagerNext = { x + 44.0f, 4.0f, 14.0f, 17.0f };
+            x += 44.0f + 14.0f + 10.0f;
+        }
+
+        const auto chipFont = klangfont::filmNumeralFont(10.4f, false);
+        const float closeW = 15.0f;
+        const float gap = 6.0f;
+
+        struct Entry
+        {
+            juce::String label;
+            float width = 0.0f;
+            int index = 0;
+        };
+
+        std::vector<Entry> entries;
+
+        for (int i = 0; i < count; ++i)
+        {
+            const auto label = chipLabelFor(data.targets[(size_t) i]);
+            const float w = juce::jmax(
+                44.0f,
+                juce::GlyphArrangement::getStringWidth(chipFont, label)
+                    + 13.0f + closeW);
+            entries.push_back({ label, w, i });
+        }
+
+        const auto hintFont = klangfont::filmLabelMediumFont(10.4f);
+        const juce::String hintText =
+            "DRAG = DEPTH  |  ALT = BASE VALUE  |  SHIFT = FINE  |  DOUBLE-CLICK = RESET";
+        layout.hintWidth =
+            juce::GlyphArrangement::getStringWidth(hintFont, hintText);
+
+        const float hardEnd = doneRect().getX() - 12.0f;
+        const float hintStart = hardEnd - layout.hintWidth;
+
+        const int start = layout.page * 8;
+        const int end = juce::jmin(count, start + 8);
+        float totalWidth = 0.0f;
+
+        for (int i = start; i < end; ++i)
+            totalWidth += entries[(size_t) i].width
+                          + (i + 1 < end ? gap : 0.0f);
+
+        layout.showHint =
+            totalWidth <= juce::jmax(0.0f, hintStart - 12.0f - x);
+
+        for (int i = start; i < end; ++i)
+        {
+            const float w = entries[(size_t) i].width;
+            const juce::Rectangle<float> chip(x, 4.0f, w, 17.0f);
+            layout.chips.push_back(
+                { chip,
+                  { chip.getRight() - closeW, chip.getY(), closeW,
+                    chip.getHeight() },
+                  entries[(size_t) i].label, i });
+            x += w + gap;
+        }
+
+        return layout;
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        if (editor.multiEditSlot < 0)
+            return;
+
+        const float sc = juce::jmax(0.01f, editor.contentScale());
+        g.saveState();
+        g.addTransform(juce::AffineTransform::scale(sc));
+
+        const auto chakra = klangfont::filmNumeralFont(12.0f, true);
+        g.setFont(chakra);
+        g.setColour(multiAmberColour);
+        const auto source = editor.multiSourceName(editor.multiEditSlot);
+        const auto title = juce::String("MULTI EDIT FOR ") + source;
+        const float titleWidth =
+            juce::GlyphArrangement::getStringWidth(chakra, title);
+        g.drawText(title,
+                   juce::Rectangle<float>(24.0f, 3.0f, titleWidth + 20.0f,
+                                          19.0f),
+                   juce::Justification::centredLeft, false);
+
+        float x = 24.0f + titleWidth + 22.0f;
+
+        // Auto page switch: 9th target opens page 2, dropping back to 8
+        // returns to page 1.
+        {
+            MacroSixAudioProcessor::MultiSlot pageData;
+            editor.processor.getMultiSlot(editor.multiEditSlot, pageData);
+
+            if (pageData.count != lastTargetCount)
+            {
+                if (lastTargetCount <= 8 && pageData.count > 8)
+                    chipPage = 1;
+                else if (pageData.count <= 8)
+                    chipPage = 0;
+
+                lastTargetCount = pageData.count;
+            }
+
+            const int pageCount = juce::jmax(1, (pageData.count + 7) / 8);
+            chipPage = juce::jlimit(0, pageCount - 1, chipPage);
+        }
+
+        const auto chipFont = klangfont::filmNumeralFont(10.4f, false);
+        g.setFont(chipFont);
+        const auto layout = computeBarLayout();
+
+        if (layout.showPager)
+        {
+            g.setColour(multiAmberColour);
+            g.setFont(chipFont);
+            auto c = layout.pagerPrev.getCentre();
+            juce::Path prev;
+            prev.startNewSubPath(c.x + 2.5f, c.y - 4.0f);
+            prev.lineTo(c.x - 2.5f, c.y);
+            prev.lineTo(c.x + 2.5f, c.y + 4.0f);
+            prev.closeSubPath();
+            g.fillPath(prev);
+            c = layout.pagerNext.getCentre();
+            juce::Path next;
+            next.startNewSubPath(c.x - 2.5f, c.y - 4.0f);
+            next.lineTo(c.x + 2.5f, c.y);
+            next.lineTo(c.x - 2.5f, c.y + 4.0f);
+            next.closeSubPath();
+            g.fillPath(next);
+            g.drawText(layout.pageText, layout.pagerLabel,
+                       juce::Justification::centred, false);
+        }
+
+        for (const auto& chip : layout.chips)
+        {
+            const bool hovered = hoveredChip == chip.targetIndex;
+            g.setColour(juce::Colour(0xFF101113));
+            g.fillRect(chip.chip);
+            g.setColour(multiAmberColour);
+            g.drawRect(chip.chip, hovered ? 1.5f : 1.0f);
+            g.setColour(multiAmberColour);
+            g.drawText(chip.label,
+                       chip.chip.withTrimmedRight(chip.closeZone.getWidth()),
+                       juce::Justification::centred, false);
+
+            if (hovered)
+            {
+                const auto z = chip.closeZone;
+                const auto c = z.getCentre();
+                const float r = 3.4f;
+                g.setColour(multiAmberColour);
+                g.drawLine(c.x - r, c.y - r, c.x + r, c.y + r, 1.6f);
+                g.drawLine(c.x - r, c.y + r, c.x + r, c.y - r, 1.6f);
+            }
+        }
+
+        if (layout.showHint)
+        {
+            g.setFont(klangfont::filmLabelMediumFont(10.4f));
+            g.setColour(multiMutedColour);
+            g.drawText("DRAG = DEPTH  |  ALT = BASE VALUE  |  SHIFT = FINE  |  DOUBLE-CLICK = RESET",
+                       juce::Rectangle<float>(
+                           doneRect().getX() - 12.0f - layout.hintWidth, 3.0f,
+                           layout.hintWidth, 19.0f),
+                       juce::Justification::centredRight, false);
+        }
+
+        const auto done = doneRect();
+        g.setColour(multiAmberColour);
+        g.fillRect(done);
+        g.setColour(multiDarkColour);
+        g.setFont(klangfont::filmNumeralFont(11.4f, true));
+        g.drawText("DONE", done, juce::Justification::centred, false);
+
+        g.restoreState();
+    }
+
+    void mouseMove(const juce::MouseEvent& e) override
+    {
+        updateHover(e);
+    }
+
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        setMouseCursor(juce::MouseCursor::NormalCursor);
+
+        if (hoveredChip != -1)
+        {
+            hoveredChip = -1;
+            repaint();
+        }
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        if (editor.multiEditSlot < 0)
+            return;
+
+        const float sc = juce::jmax(0.01f, editor.contentScale());
+        const juce::Point<float> p((float) e.x / sc, (float) e.y / sc);
+
+        if (doneRect().contains(p))
+        {
+            editor.stopMultiEdit();
+            return;
+        }
+
+        const auto layout = computeBarLayout();
+        const bool rightClick = e.mods.isPopupMenu();
+
+        for (const auto& chip : layout.chips)
+        {
+            const bool hit = rightClick ? chip.chip.contains(p)
+                                        : chip.closeZone.contains(p);
+
+            if (! hit)
+                continue;
+
+            editor.processor.removeMultiTargetAt(editor.multiEditSlot,
+                                                 chip.targetIndex);
+            hoveredChip = -1;
+            editor.refreshMultiEditUI();
+            return;
+        }
+
+        if (layout.showPager && layout.pagerPrev.contains(p))
+        {
+            chipPage = juce::jmax(0, layout.page - 1);
+            hoveredChip = -1;
+            repaint();
+        }
+        else if (layout.showPager && layout.pagerNext.contains(p))
+        {
+            chipPage = juce::jmin(layout.pageCount - 1, layout.page + 1);
+            hoveredChip = -1;
+            repaint();
+        }
+    }
+
+    void mouseWheelMove(const juce::MouseEvent& e,
+                        const juce::MouseWheelDetails& wheel) override
+    {
+        const auto layout = computeBarLayout();
+
+        if (! layout.showPager)
+            return;
+
+        const float sc = juce::jmax(0.01f, editor.contentScale());
+        const juce::Point<float> p((float) e.x / sc, (float) e.y / sc);
+
+        if (p.x < 24.0f)
+            return;
+
+        if (wheel.deltaY > 0.0f)
+            chipPage = juce::jmin(layout.pageCount - 1, layout.page + 1);
+        else if (wheel.deltaY < 0.0f)
+            chipPage = juce::jmax(0, layout.page - 1);
+
+        hoveredChip = -1;
+        repaint();
+    }
+
+    void updateHover(const juce::MouseEvent& e)
+    {
+        if (editor.multiEditSlot < 0)
+            return;
+
+        const float sc = juce::jmax(0.01f, editor.contentScale());
+        const juce::Point<float> p((float) e.x / sc, (float) e.y / sc);
+        int hover = -1;
+        const auto layout = computeBarLayout();
+
+        const bool pointer =
+            doneRect().contains(p)
+            || (layout.showPager
+                && (layout.pagerPrev.contains(p)
+                    || layout.pagerNext.contains(p)));
+        setMouseCursor(pointer ? juce::MouseCursor::PointingHandCursor
+                               : juce::MouseCursor::NormalCursor);
+
+        for (const auto& chip : layout.chips)
+            if (chip.chip.contains(p))
+            {
+                hover = chip.targetIndex;
+                break;
+            }
+
+        if (hover != hoveredChip)
+        {
+            hoveredChip = hover;
+            repaint();
+        }
+    }
+
+private:
+    static juce::Rectangle<float> doneRect()
+    {
+        // Right edge flush with the AMP panel / content right edge.
+        return { 1298.0f, 3.5f, 66.0f, 18.0f };
+    }
+
+    juce::String chipLabelFor(
+        const MacroSixAudioProcessor::MultiTarget& t) const
+    {
+        if (t.paramId.isNotEmpty())
+        {
+            juce::String name = t.paramId.toUpperCase();
+
+            if (t.paramId == "kill")
+                name = "KILL";
+            else if (t.paramId == "autoGainComp")
+                name = "COMP AUTO GAIN";
+            else if (t.paramId == "autoGainTape")
+                name = "TAPE AUTO GAIN";
+            else if (t.paramId == "glideMode")
+                name = "GLIDE";
+            else if (auto* param =
+                         editor.processor.apvts.getParameter(t.paramId))
+            {
+                const auto full = param->getName(28).toUpperCase();
+
+                if (full.isNotEmpty())
+                    name = full;
+            }
+
+            if (t.isTrigger)
+                return name + " "
+                       + juce::String(juce::roundToInt(t.amount)) + "%";
+
+            return name + " "
+                   + (t.amount > 0.0f ? "+" : (t.amount < 0.0f ? "-" : ""))
+                   + juce::String(juce::roundToInt(std::abs(t.amount)));
+        }
+
+        const auto amountText =
+            (t.amount > 0.0f ? "+" : (t.amount < 0.0f ? "-" : ""))
+            + juce::String(juce::roundToInt(std::abs(t.amount)));
+        return modDestShortLabel(t.dest) + " " + amountText;
+    }
+
+    MacroSixEditor& editor;
+    int hoveredChip = -1;
+    int chipPage = 0;
+    int lastTargetCount = 0;
+};
 
 MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     : AudioProcessorEditor(&p), processor(p), fullscreenButton(*this)
@@ -541,6 +2879,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         0, 1, (int)processor.apvts.state.getProperty("numbersMode", 1));
     animationMode = juce::jlimit(
         0, 2, (int)processor.apvts.state.getProperty("animationMode", 2));
+    tooltipsEnabled =
+        (bool)processor.apvts.state.getProperty("tooltipsEnabled", true);
 
     addAndMakeVisible(content);
     content.setBounds(0, 0, designtokens::editorWidth, designtokens::editorHeight);
@@ -718,6 +3058,31 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     auto subtypeChoice = std::make_unique<FilterSubtypeChoice>(processor.apvts);
     filterSubtypeControl = subtypeChoice.get();
     registerTooltipKey(*filterSubtypeControl, "filterSubtype");
+    registerDynamicExplanationAnchor(
+        filterSubtypeControl,
+        [this]
+        {
+            const auto* filterValue =
+                processor.apvts.getRawParameterValue("filterType");
+            const int filterType = filterValue != nullptr
+                                       ? juce::jlimit(0, 15,
+                                                      (int) filterValue->load())
+                                       : 0;
+
+            const auto* subtypeValue = processor.apvts.getRawParameterValue(
+                filterArtParameterId(filterType));
+            const int subtype = subtypeValue != nullptr
+                                    ? juce::jlimit(0, 15,
+                                                   (int) subtypeValue->load())
+                                    : 0;
+            return filterArtTooltipText(filterType, subtype);
+        },
+        [this]
+        {
+            const int width = explanationSectionWidthFor(filterSubtypeControl);
+            return width > 0 ? width : designtokens::columnWidth;
+        },
+        "filterSubtype");
     content.addAndMakeVisible(*subtypeChoice);
     controls.push_back(std::move(subtypeChoice));
 
@@ -754,6 +3119,23 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         {
             selectFilterTypeEdge(last);
         });
+        registerDynamicExplanationAnchor(
+            filterTypeChoice,
+            [this]
+            {
+                const auto* value =
+                    processor.apvts.getRawParameterValue("filterType");
+                const int filterType = value != nullptr
+                                           ? juce::jlimit(0, 15, (int) value->load())
+                                           : 0;
+                return filterTypeTooltipText(filterType);
+            },
+            [this]
+            {
+                const int width = explanationSectionWidthFor(filterTypeChoice);
+                return width > 0 ? width : designtokens::columnWidth;
+            },
+            "filterType");
     }
 
     auto setupEnvSection = [this](std::unique_ptr<UiSectionBuilder>& builder,
@@ -1534,6 +3916,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         setupFilmGlideButton(filmGlideAlwaysButton, 2);
 
         filmGlideOffButton.setTooltip("Disable glide");
+        registerTooltipKey(filmGlideOffButton, "glideOff");
         filmGlideButton.setTooltip("Enable glide");
         registerTooltipKey(filmGlideButton, "glide");
         filmGlideAlwaysButton.setTooltip(
@@ -1867,7 +4250,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         if (settingsOverlay != nullptr)
         {
             processor.apvts.state.setProperty("settingsOpen", true, nullptr);
-            settingsOverlay->setState(currentTheme, numbersMode, animationMode);
+            settingsOverlay->setState(currentTheme, numbersMode, animationMode,
+                                  tooltipsEnabled);
             settingsOverlay->setBounds(overlayAreaBounds());
             settingsOverlay->setVisible(true);
             settingsOverlay->toFront(true);
@@ -1979,6 +4363,9 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             masterFxOverlay->setVisible(true);
             masterFxOverlay->toFront(true);
             bringTutorialOverlayToFront();
+            // Keep the Multi live/edit overlay above the Master FX overlay
+            // right away (without waiting for the next 60 Hz tick).
+            tickMultiLive();
         }
     };
 
@@ -2154,7 +4541,23 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                 nullptr);
         }
 
-        // Mod-matrix controls intentionally carry no hover explanation tips.
+        registerDynamicExplanationAnchor(
+            &combo,
+            [this, parameterId]
+            {
+                const auto* choice =
+                    dynamic_cast<juce::AudioParameterChoice*>(
+                        processor.apvts.getParameter(parameterId));
+                const int index =
+                    choice != nullptr ? choice->getIndex() : 0;
+                return modMatrixEntryTooltipText(parameterId, index);
+            },
+            [this, comboPtr = &combo]
+            {
+                const int width = explanationSectionWidthFor(comboPtr);
+                return width > 0 ? width : designtokens::columnWidth;
+            });
+
         setComboTextFont(combo, 10.0f);
         content.addAndMakeVisible(combo);
     };
@@ -2281,6 +4684,60 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         updateModSlotVisuals(i);
     }
 
+    for (int i = 0; i < kModSlotCount; ++i)
+    {
+        auto editBtn = std::make_unique<MatrixActionButton>("EDIT");
+        editBtn->setTitle("Edit Multi targets");
+        editBtn->setDescription("Edit the targets of this Multi modulation row");
+        editBtn->onClick = [this, i]
+        {
+            if (multiEditSlot == i)
+                stopMultiEdit();
+            else
+                startMultiEdit(i);
+        };
+        content.addAndMakeVisible(*editBtn);
+        editBtn->setVisible(false);
+        modMultiEditButton[(size_t) i] = std::move(editBtn);
+
+        auto showBtn = std::make_unique<MatrixActionButton>("SHOW");
+        showBtn->setClickingTogglesState(true);
+        showBtn->setTitle("Show live Multi modulation");
+        showBtn->setDescription(
+            "Show the live modulation of this Multi row on the controls");
+        showBtn->onClick = [this, i]
+        {
+            // Only one active Multi show at a time.
+            const bool newState = ! multiShowState[(size_t) i];
+
+            for (int s = 0; s < kModSlotCount; ++s)
+            {
+                multiShowState[(size_t) s] = false;
+
+                if (modMultiShowButton[(size_t) s] != nullptr)
+                    modMultiShowButton[(size_t) s]->setToggleState(
+                        false, juce::dontSendNotification);
+            }
+
+            if (newState)
+            {
+                multiShowState[(size_t) i] = true;
+                modMultiShowButton[(size_t) i]->setToggleState(
+                    true, juce::dontSendNotification);
+            }
+
+            updateMultiRowButtons();
+
+            if (multiEditSurface != nullptr)
+                multiEditSurface->repaint();
+
+            tickMultiLive();
+        };
+        content.addAndMakeVisible(*showBtn);
+        showBtn->setVisible(false);
+        modMultiShowButton[(size_t) i] = std::move(showBtn);
+    }
+
     modAddButton.setTitle("Add modulation slot");
     modAddButton.setDescription("Add another modulation matrix row");
     modAddButton.onClick = [this]
@@ -2318,11 +4775,96 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     content.addAndMakeVisible(modPageSwitch);
     modPageSwitch.setVisible(false);
 
-    modMatrixTitleSwitch.setTitles("MOD MATRIX 1", "MOD MATRIX 2");
+    // Film: the title dropdown lists MOD MATRIX (MOD MATRIX 1 / MOD MATRIX 2
+    // once the first page is full) followed by the INPUT CURVES page.
+    modMatrixTitleSwitch.setTitles("MOD MATRIX", "INPUT CURVES");
     modMatrixTitleSwitch.setFilmDropdownMode(true);
-    modMatrixTitleSwitch.onSelect = selectModPage;
+    modMatrixTitleSwitch.onSelect = [this, selectModPage](int index)
+    {
+        if (index >= modPageCount)
+        {
+            modShowInputCurves = true;
+            resized();
+            return;
+        }
+
+        modShowInputCurves = false;
+        selectModPage(index);
+    };
     content.addAndMakeVisible(modMatrixTitleSwitch);
-    modMatrixTitleSwitch.setVisible(false);
+    modMatrixTitleSwitch.setVisible(true);
+
+    // ---- INPUT CURVES page ------------------------------------------------
+    inputCurveGraph = std::make_unique<InputCurveGraph>(processor);
+    content.addAndMakeVisible(*inputCurveGraph);
+    inputCurveGraph->setVisible(false);
+
+    inputCurveReadout.setVisible(false);
+    content.addAndMakeVisible(inputCurveReadout);
+
+    inputCurveSourceBox.setLookAndFeel(&editorLookAndFeel());
+    inputCurveSourceBox.setTitle("Input curve source");
+    inputCurveSourceBox.setDescription(
+        "Selects the controller whose response curve is edited");
+    inputCurveSourceBox.getProperties().set("filmValueUpperCase", true);
+    // Reserve the standard value-dropdown arrow room on the left so both
+    // flanking hover triangles sit inside the component bounds (text stays
+    // flush with the section content edge).
+    inputCurveSourceBox.getProperties().set(
+        "filmTextLeftInset", klangtheme::film::listLayout::valueArrowRoom);
+
+    // Dropdown order is alphabetical by label; item ids stay source+1 so the
+    // selection maps straight to the internal source index.
+    for (int s : inputcurve::kSourceDisplayOrder)
+        inputCurveSourceBox.addItem(inputcurve::kSourceNames[s], s + 1);
+
+    inputCurveSourceBox.setSelectedId(inputcurve::kVelocity + 1,
+                                      juce::dontSendNotification);
+    inputCurveSourceBox.onChange = [this]
+    {
+        modCurveSource =
+            juce::jlimit(0, inputcurve::sourceCount - 1,
+                         inputCurveSourceBox.getSelectedId() - 1);
+        syncInputCurveControls();
+    };
+    inputCurveSourceBox.onShowPopup = [this] { showInputCurveSourceMenu(); };
+    content.addAndMakeVisible(inputCurveSourceBox);
+    inputCurveSourceBox.setVisible(false);
+
+    auto setupCurveShapeCell = [this](MacroSixPushButton& button, int index)
+    {
+        button.setClickingTogglesState(true);
+        button.setV05SegmentGroup(index, inputcurve::kShapeCount, false);
+        button.setTitle(juce::String("Input curve shape ")
+                        + inputcurve::kShapeNames[index]);
+        button.setDescription("Selects the response curve shape");
+        content.addAndMakeVisible(button);
+        button.setVisible(false);
+        button.onClick = [this, index] { setInputCurveShape(index); };
+    };
+
+    setupCurveShapeCell(curveLinButton, 0);
+    setupCurveShapeCell(curveCurveButton, 1);
+    setupCurveShapeCell(curveSButton, 2);
+
+    // Shape/amount/stretch parameter callbacks keep graph, segment, readout
+    // and source selection in sync with preset loads, automation and edits.
+    for (int s = 0; s < inputcurve::sourceCount; ++s)
+    {
+        for (int k = 0; k < 3; ++k)
+        {
+            const auto id = k == 0 ? inputcurve::kShapeParamIds[s]
+                                   : (k == 1 ? inputcurve::kAmountParamIds[s]
+                                             : inputcurve::kStretchParamIds[s]);
+
+            if (auto* param = processor.apvts.getParameter(id))
+                inputCurveAttachments[(size_t)(3 * s + k)] =
+                    std::make_unique<juce::ParameterAttachment>(
+                        *param,
+                        [this](float) { syncInputCurveControls(); },
+                        nullptr);
+        }
+    }
 
     auto setupMiniHeader = [this](juce::Label& label, const juce::String& labelText)
     {
@@ -2524,6 +5066,16 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         applyGraphAnimationSettings();
         saveGuiState();
     };
+    settingsOverlay->onTooltipsEnabledChanged = [this](bool enabled)
+    {
+        setTooltipsEnabled(enabled, true);
+    };
+    settingsOverlay->onMacroMidiAssignmentChanged =
+        [this](int macro, int channel, int cc)
+        {
+            processor.setMacroMidiAssignment(macro, channel, cc);
+            saveGuiState();
+        };
     settingsOverlay->onClose = [this]
     {
         processor.apvts.state.setProperty("settingsOpen", false, nullptr);
@@ -2548,7 +5100,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
         if (settingsOverlay != nullptr)
         {
-            settingsOverlay->setState(currentTheme, numbersMode, animationMode);
+            settingsOverlay->setState(currentTheme, numbersMode, animationMode,
+                                  tooltipsEnabled);
             settingsOverlay->repaint();
         }
 
@@ -2587,10 +5140,12 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     };
     addChildComponent(*settingsOverlay);
     settingsOverlay->setVisible(false);
-    settingsOverlay->setState(currentTheme, numbersMode, animationMode);
+    settingsOverlay->setState(currentTheme, numbersMode, animationMode,
+                                  tooltipsEnabled);
     settingsOverlay->setMcpState(processor.isMcpRunning(),
                                  processor.getMcpStatusText(),
                                  processor.getMcpUrl());
+    syncMidiSettingsUi();
     updateSettingsRenderStatus();
     applyGraphAnimationSettings();
 
@@ -2632,7 +5187,24 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
 
         if (masterFxOverlay != nullptr)
             masterFxOverlay->setVisible(false);
+
+        // Restore the Multi live view / edit marks in the normal view
+        // immediately after the overlay closes.
+        tickMultiLive();
+
+        if (multiEditSurface != nullptr)
+            multiEditSurface->repaint();
     };
+    masterFxOverlay->setTooltipTextProvider(
+        [this](const juce::String& key)
+        {
+            const auto fromFile = controlTooltipText(key);
+
+            if (fromFile.isNotEmpty())
+                return fromFile;
+
+            return defaultButtonTooltip(key);
+        });
     masterFxOverlay->onShowIrMenu = [this] { showIrMenu(); };
     masterFxOverlay->onHistoryStep = [this](bool redo)
     {
@@ -2646,6 +5218,19 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     masterFxOverlay->refreshHistoryButtons(true);
     addChildComponent(*masterFxOverlay);
     masterFxOverlay->setVisible(false);
+
+    multiEditSurface = std::make_unique<MultiEditSurface>(*this);
+    addAndMakeVisible(*multiEditSurface);
+
+    multiEditBar = std::make_unique<MultiEditBar>(*this);
+    addChildComponent(*multiEditBar);
+    multiEditBar->setVisible(false);
+
+    {
+        auto timer = std::make_unique<LambdaTimer>();
+        timer->onTick = [this] { tickMultiLive(); };
+        multiLiveTimer = std::move(timer);
+    }
 
     tutorialOverlay = std::make_unique<TutorialOverlay>();
     tutorialOverlay->onClose = [this]
@@ -2697,6 +5282,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     // key (parameter controls from the JSON sections and the direct editor
     // controls). Texts come from Documents/KLANG/Tooltips.json.
     registerControlTooltipAnchors();
+    applyTooltipSetting();
 
     resized();
     // The host can restore a project state (with an older theme value) while
@@ -3072,7 +5658,8 @@ void MacroSixEditor::applyGraphAnimationSettings()
     applyGraph("ampEnvAnim", ampEnvGraph.get());
 
     if (settingsOverlay != nullptr)
-        settingsOverlay->setState(currentTheme, numbersMode, animationMode);
+        settingsOverlay->setState(currentTheme, numbersMode, animationMode,
+                                  tooltipsEnabled);
 }
 
 void MacroSixEditor::setTheme(int index, bool saveToState)
@@ -3197,7 +5784,8 @@ void MacroSixEditor::applyTheme()
     if (settingsOverlay != nullptr)
     {
         styleComponentForTheme(*settingsOverlay);
-        settingsOverlay->setState(currentTheme, numbersMode, animationMode);
+        settingsOverlay->setState(currentTheme, numbersMode, animationMode,
+                                  tooltipsEnabled);
         // Theme switches can change the compact/segmented button layout.
         settingsOverlay->resized();
         settingsOverlay->repaint();
@@ -3253,6 +5841,9 @@ void MacroSixEditor::applyTheme()
 
     if (irBrowser != nullptr)
         irBrowser->applyTheme();
+
+    if (inputCurveSourceBrowser != nullptr)
+        inputCurveSourceBrowser->applyTheme();
 
     if (filterResponseGraph != nullptr)
     {
@@ -3482,6 +6073,54 @@ void MacroSixEditor::ensureGpuMonitorEffect()
 }
 #endif
 
+void MacroSixEditor::applyTooltipSetting()
+{
+    if (hoverExplanationTips != nullptr)
+        hoverExplanationTips->setEnabled(tooltipsEnabled);
+
+    if (masterFxOverlay != nullptr)
+        masterFxOverlay->setExplanationTipsEnabled(tooltipsEnabled);
+
+    for (auto* browser :
+         { presetBrowser.get(), filterBrowser.get(), modelBrowser.get(),
+           choiceBrowser.get(), seqPatternBrowser.get(), modBrowser.get(),
+           irBrowser.get(), inputCurveSourceBrowser.get() })
+        if (browser != nullptr)
+            browser->setExplanationTipsEnabled(tooltipsEnabled);
+}
+
+void MacroSixEditor::syncMidiSettingsUi()
+{
+    if (settingsOverlay == nullptr)
+        return;
+
+    const std::array<int, 3> channels{
+        processor.getMacroMidiChannel(0), processor.getMacroMidiChannel(1),
+        processor.getMacroMidiChannel(2) };
+    const std::array<int, 3> ccs{ processor.getMacroMidiCC(0),
+                                  processor.getMacroMidiCC(1),
+                                  processor.getMacroMidiCC(2) };
+    settingsOverlay->setMacroMidiAssignments(channels, ccs);
+}
+
+void MacroSixEditor::setTooltipsEnabled(bool enabled, bool saveToState)
+{
+    tooltipsEnabled = enabled;
+
+    if (saveToState)
+        processor.apvts.state.setProperty("tooltipsEnabled", tooltipsEnabled,
+                                          nullptr);
+
+    applyTooltipSetting();
+
+    if (settingsOverlay != nullptr)
+        settingsOverlay->setState(currentTheme, numbersMode, animationMode,
+                                  tooltipsEnabled);
+
+    if (saveToState)
+        saveGuiState();
+}
+
 void MacroSixEditor::setNumbersMode(int mode, bool saveToState)
 {
     numbersMode = juce::jlimit(0, 1, mode);
@@ -3492,7 +6131,8 @@ void MacroSixEditor::setNumbersMode(int mode, bool saveToState)
     applyNumbersMode();
 
     if (settingsOverlay != nullptr)
-        settingsOverlay->setState(currentTheme, numbersMode, animationMode);
+        settingsOverlay->setState(currentTheme, numbersMode, animationMode,
+                                  tooltipsEnabled);
 
     if (saveToState)
         saveGuiState();
@@ -3509,22 +6149,60 @@ juce::File MacroSixEditor::controlTooltipsFile() const
 void MacroSixEditor::installControlTooltipsTemplate()
 {
     const auto file = controlTooltipsFile();
+    const bool fileExists = file.existsAsFile();
+    juce::var parsed;
 
-    if (file.existsAsFile())
-        return;
+    if (fileExists)
+    {
+        parsed = juce::JSON::parse(file.loadFileAsString());
 
-    auto* object = new juce::DynamicObject();
-    object->setProperty(
+        // Never overwrite an unreadable user file; loadControlTooltips()
+        // falls back to the built-in texts in that case.
+        if (parsed.getDynamicObject() == nullptr)
+            return;
+    }
+    else
+    {
+        parsed = juce::var(new juce::DynamicObject());
+    }
+
+    auto* object = parsed.getDynamicObject();
+    bool changed = ! fileExists;
+
+    const auto setIfMissing = [&](const juce::String& key,
+                                  const juce::String& value)
+    {
+        if (! object->hasProperty(key))
+        {
+            object->setProperty(key, value);
+            changed = true;
+        }
+    };
+
+    setIfMissing(
         "_readme",
         "KLANG control tooltips. Add text to any control/parameter ID below. "
         "Keys starting with _ are ignored. Press Rescan Folder in Settings to "
         "reload this file without rebuilding the plugin.");
+    setIfMissing(
+        "_filterTooltipKeys",
+        "Filter dropdown tooltips: filterType.<0-15> is the character "
+        "sentence; filterType.<type>.art.<index> is the note for the selected "
+        "art (index follows the art parameter choice order); "
+        "ladderSubtype.<0-5> describes the LP Vintage Ladder types. Leave a "
+        "value empty to use the built-in default.");
+    setIfMissing(
+        "_modTooltipKeys",
+        "Mod-matrix entry tooltips use the full choice name after the prefix: "
+        "modSource.<name> (for example modSource.Ctrl/AT) and "
+        "modDest.<name> (for example modDest.Osc/Coarse). Leave a value empty "
+        "to use the built-in default.");
 
     for (auto* parameter : processor.getParameters())
         if (auto* withId =
                 dynamic_cast<juce::AudioProcessorParameterWithID*>(parameter))
             if (withId->paramID.isNotEmpty())
-                object->setProperty(withId->paramID, juce::String());
+                setIfMissing(withId->paramID, juce::String());
 
     static const char* manualKeys[] = {
         "preset", "save", "saveAs", "undo", "redo", "prevPreset",
@@ -3537,10 +6215,119 @@ void MacroSixEditor::installControlTooltipsTemplate()
     };
 
     for (auto* key : manualKeys)
-        if (! object->hasProperty(key))
-            object->setProperty(key, juce::String());
+        setIfMissing(key, juce::String());
 
-    file.replaceWithText(juce::JSON::toString(juce::var(object), false));
+    const auto setDefaultIfEmpty = [&](const char* key)
+    {
+        const juce::String value = defaultButtonTooltip(key);
+
+        if (value.isEmpty())
+            return;
+
+        if (! object->hasProperty(key)
+            || object->getProperty(key).toString().trim().isEmpty())
+        {
+            object->setProperty(key, value);
+            changed = true;
+        }
+    };
+
+    for (auto* key :
+         { "detune", "spread", "ampVolume", "gain", "irPreDelay", "irLowCut",
+           "irMix", "compThrMid", "compRatioMid", "compAttackMid",
+           "compReleaseMid", "compMakeupMid", "tapeInGain", "tapeSaturation",
+           "tapeDrive", "tapeBias", "tapeOutGain", "wowDepth", "wowRate",
+           "wowDivision", "wowVariance", "wowDrift", "flutterDepth",
+           "flutterRate", "flutterDivision", "oscTrigger", "stealMode",
+           "glideOff", "glide", "glideAlways", "latch", "kill", "filterMode",
+           "seqSync", "seqNotesMode", "seqSteps", "lfoMode", "lfo2Mode",
+           "lfo3Mode", "lfoSync", "lfo2Sync", "lfo3Sync", "lfoFree",
+           "lfo2Free", "lfo3Free" })
+        setDefaultIfEmpty(key);
+
+    // Filter-type and art tooltips are plain entries in the same file.
+    for (int type = 0; type < 16; ++type)
+    {
+        const juce::String baseKey = "filterType." + juce::String(type);
+        setIfMissing(baseKey, juce::String(filterTypeCharacter(type)));
+
+        if (type == 1)
+        {
+            // LP Vintage Ladder uses ladderSubtype.<0-5> below. Drop the
+            // earlier auto-generated per-art keys if they are still untouched
+            // defaults, so the file has only one editable source per entry.
+            for (int art = 0; art < 6; ++art)
+            {
+                const auto oldKey =
+                    baseKey + ".art." + juce::String(art);
+
+                if (object->hasProperty(oldKey)
+                    && object->getProperty(oldKey).toString()
+                           == juce::String(filterArtNote(1, art)))
+                {
+                    object->removeProperty(oldKey);
+                    changed = true;
+                }
+            }
+
+            continue;
+        }
+
+        int artCount = 0;
+
+        if (const auto* artChoice = dynamic_cast<juce::AudioParameterChoice*>(
+                processor.apvts.getParameter(filterArtParameterId(type))))
+            artCount = artChoice->choices.size();
+
+        for (int art = 0; art < artCount; ++art)
+        {
+            const auto note = filterArtNote(type, art);
+
+            if (note.isNotEmpty())
+                setIfMissing(baseKey + ".art." + juce::String(art), note);
+        }
+    }
+
+    for (int subtype = 0; subtype < 6; ++subtype)
+    {
+        const auto text = defaultLadderSubtypeTooltip(subtype);
+
+        if (text.isNotEmpty())
+            setIfMissing("ladderSubtype." + juce::String(subtype), text);
+    }
+
+    for (auto* paramId : { "envMode", "auxEnvMode", "ampEnvMode" })
+        for (int mode = 0; mode < 4; ++mode)
+            setIfMissing(juce::String(paramId) + "." + juce::String(mode),
+                         defaultEnvModeTooltip(mode));
+
+    for (int model = 0; model < 5; ++model)
+        setIfMissing("irModel." + juce::String(model),
+                     defaultIrModelTooltip(model));
+
+    for (auto* paramId : { "mod1Source", "mod1Dest" })
+    {
+        const auto prefix = juce::String(paramId).endsWith("Dest")
+                                ? juce::String("modDest.")
+                                : juce::String("modSource.");
+
+        if (const auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+                processor.apvts.getParameter(paramId)))
+        {
+            const auto names = choice->getAllValueStrings();
+
+            for (const auto& full : names)
+            {
+                const auto value = defaultModEntryTooltip(full);
+
+                if (value.isNotEmpty())
+                    setIfMissing(prefix + full, value);
+            }
+        }
+    }
+
+    if (changed)
+        file.replaceWithText(juce::JSON::toString(parsed, false));
 }
 
 void MacroSixEditor::loadControlTooltips()
@@ -3570,6 +6357,176 @@ juce::String MacroSixEditor::controlTooltipText(const juce::String& key) const
 {
     const auto found = controlTooltips.find(key);
     return found != controlTooltips.end() ? found->second : juce::String();
+}
+
+juce::String MacroSixEditor::ladderSubtypeTooltipText(int subtypeIndex) const
+{
+    const int index = juce::jlimit(0, 5, subtypeIndex);
+    const auto fromFile =
+        controlTooltipText("ladderSubtype." + juce::String(index));
+
+    if (fromFile.isNotEmpty())
+        return fromFile;
+
+    return defaultLadderSubtypeTooltip(index);
+}
+
+juce::String MacroSixEditor::envModeTooltipText(
+    const juce::String& paramId, int modeIndex) const
+{
+    const int index = juce::jlimit(0, 3, modeIndex);
+    const auto fromFile =
+        controlTooltipText(paramId + "." + juce::String(index));
+
+    if (fromFile.isNotEmpty())
+        return fromFile;
+
+    return defaultEnvModeTooltip(index);
+}
+
+juce::String MacroSixEditor::irModelTooltipText(int modelIndex) const
+{
+    const int index = juce::jlimit(0, 4, modelIndex);
+    const auto fromFile = controlTooltipText("irModel." + juce::String(index));
+
+    if (fromFile.isNotEmpty())
+        return fromFile;
+
+    return defaultIrModelTooltip(index);
+}
+
+juce::String MacroSixEditor::modMatrixEntryTooltipText(
+    const juce::String& parameterId, int choiceIndex) const
+{
+    const auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+        processor.apvts.getParameter(parameterId));
+
+    if (choice == nullptr)
+        return {};
+
+    const auto names = choice->getAllValueStrings();
+
+    if (! juce::isPositiveAndBelow(choiceIndex, names.size()))
+        return {};
+
+    const auto full = names[choiceIndex];
+    const auto prefix = parameterId.endsWith("Dest")
+                            ? juce::String("modDest.")
+                            : juce::String("modSource.");
+    juce::String text = controlTooltipText(prefix + full);
+
+    if (text.isEmpty())
+        text = defaultModEntryTooltip(full);
+
+    if (text.isNotEmpty() && full.startsWith("Macro/Macro "))
+    {
+        const int macroIndex = full.getTrailingIntValue() - 1;
+
+        if (juce::isPositiveAndBelow(macroIndex,
+                                     MacroSixAudioProcessor::kMacroCount))
+        {
+            if (text.endsWithChar('.'))
+                text = text.dropLastCharacters(1);
+
+            const int cc = processor.getMacroMidiCC(macroIndex);
+
+            if (cc < 0)
+            {
+                text += "; no MIDI CC assigned.";
+            }
+            else
+            {
+                const int channel =
+                    processor.getMacroMidiChannel(macroIndex);
+                text += "; MIDI CC " + juce::String(cc)
+                        + (channel <= 0
+                               ? juce::String(", all channels.")
+                               : juce::String(", channel ")
+                                     + juce::String(channel) + ".");
+            }
+        }
+    }
+
+    return text;
+}
+
+juce::String MacroSixEditor::filterArtTooltipText(int filterType,
+                                                   int artIndex) const
+{
+    filterType = juce::jlimit(0, 15, filterType);
+
+    if (filterType == 1)
+        return ladderSubtypeTooltipText(artIndex);
+
+    const auto* artChoice = dynamic_cast<juce::AudioParameterChoice*>(
+        processor.apvts.getParameter(filterArtParameterId(filterType)));
+    const int maxIndex =
+        artChoice != nullptr && ! artChoice->choices.isEmpty()
+            ? artChoice->choices.size() - 1
+            : 0;
+    artIndex = juce::jlimit(0, maxIndex, artIndex);
+
+    const auto fromFile = controlTooltipText(
+        "filterType." + juce::String(filterType) + ".art."
+        + juce::String(artIndex));
+
+    if (fromFile.isNotEmpty())
+        return fromFile;
+
+    return filterArtNote(filterType, artIndex);
+}
+
+juce::String MacroSixEditor::filterTypeTooltipText(int filterType) const
+{
+    filterType = juce::jlimit(0, 15, filterType);
+
+    const auto* typeChoice = dynamic_cast<juce::AudioParameterChoice*>(
+        processor.apvts.getParameter("filterType"));
+
+    if (typeChoice == nullptr
+        || ! juce::isPositiveAndBelow(filterType, typeChoice->choices.size()))
+        return {};
+
+    const auto* artChoice = dynamic_cast<juce::AudioParameterChoice*>(
+        processor.apvts.getParameter(filterArtParameterId(filterType)));
+
+    int artIndex = 0;
+    juce::String artValue;
+
+    if (artChoice != nullptr && ! artChoice->choices.isEmpty())
+    {
+        artIndex = juce::jlimit(0, artChoice->choices.size() - 1,
+                                artChoice->getIndex());
+        artValue = artChoice->choices[artIndex];
+    }
+
+    juce::String artLabel;
+
+    if (artValue.isNotEmpty())
+    {
+        if (filterType == 0 || filterType == 5)
+            artValue = "Saturation " + artValue;
+
+        artLabel = artValue;
+    }
+
+    const juce::String characterKey =
+        "filterType." + juce::String(filterType);
+    juce::String character = controlTooltipText(characterKey);
+
+    if (character.isEmpty())
+        character = filterTypeCharacter(filterType);
+
+    juce::String text = character;
+
+    if (! text.endsWithChar('.'))
+        text += ".";
+
+    if (artLabel.isEmpty())
+        return text;
+
+    const juce::String emDash = juce::String::charToString(0x2014);
+    return artLabel + " " + emDash + " " + text;
 }
 
 // The Settings credits live in Documents/KLANG/Credits.json so they can be
@@ -3708,11 +6665,17 @@ void MacroSixEditor::registerExplanationAnchor(juce::Component* anchor,
 
                 if (fromFile.isNotEmpty())
                     return fromFile;
+
+                const auto builtIn = defaultButtonTooltip(tooltipKey);
+
+                if (builtIn.isNotEmpty())
+                    return builtIn;
             }
 
             return text;
         },
-        std::move(maxWidthProvider));
+        std::move(maxWidthProvider), {},
+        [anchor] { return explanationAnchorTextLeft(anchor); });
 
     juce::ComboBox* combo = dynamic_cast<juce::ComboBox*>(anchor);
 
@@ -3747,11 +6710,17 @@ void MacroSixEditor::registerDynamicExplanationAnchor(
 
                 if (fromFile.isNotEmpty())
                     return fromFile;
+
+                const auto builtIn = defaultButtonTooltip(tooltipKey);
+
+                if (builtIn.isNotEmpty())
+                    return builtIn;
             }
 
             return textProvider != nullptr ? textProvider() : juce::String();
         },
-        std::move(maxWidthProvider), std::move(titleProvider));
+        std::move(maxWidthProvider), std::move(titleProvider),
+        [anchor] { return explanationAnchorTextLeft(anchor); });
 
     juce::ComboBox* combo = dynamic_cast<juce::ComboBox*>(anchor);
 
@@ -3784,14 +6753,34 @@ void MacroSixEditor::registerControlTooltipAnchors()
                 fallback = combo->getTooltip();
 
             auto* anchor = &component;
-            registerExplanationAnchor(
-                anchor, fallback,
-                [this, anchor]
-                {
-                    const int width = explanationSectionWidthFor(anchor);
-                    return width > 0 ? width : designtokens::columnWidth;
-                },
-                key);
+            const auto maxWidthProvider = [this, anchor]
+            {
+                const int width = explanationSectionWidthFor(anchor);
+                return width > 0 ? width : designtokens::columnWidth;
+            };
+
+            if (key == "envMode" || key == "auxEnvMode"
+                || key == "ampEnvMode")
+            {
+                registerDynamicExplanationAnchor(
+                    anchor,
+                    [this, key]
+                    {
+                        const auto* value =
+                            processor.apvts.getRawParameterValue(key);
+                        const int mode = value != nullptr
+                                             ? juce::jlimit(
+                                                   0, 3, (int) value->load())
+                                             : 0;
+                        return envModeTooltipText(key, mode);
+                    },
+                    maxWidthProvider, key);
+            }
+            else
+            {
+                registerExplanationAnchor(anchor, fallback, maxWidthProvider,
+                                          key);
+            }
         }
 
         for (auto* child : component.getChildren())
@@ -4178,6 +7167,7 @@ void MacroSixEditor::showPresetMenu()
     if (presetBrowser == nullptr)
     {
         presetBrowser = std::make_unique<BrowserPopup>();
+        presetBrowser->setExplanationTipsEnabled(tooltipsEnabled);
         presetBrowser->onFilmHaloChanged =
             [this](juce::Rectangle<int> r1, juce::Rectangle<int> r2, bool open)
             { onFilmHaloChanged(r1, r2, open); };
@@ -4415,6 +7405,7 @@ void MacroSixEditor::showFilterMenu()
     if (filterBrowser == nullptr)
     {
         filterBrowser = std::make_unique<BrowserPopup>();
+        filterBrowser->setExplanationTipsEnabled(tooltipsEnabled);
         filterBrowser->onFilmHaloChanged =
             [this](juce::Rectangle<int> r1, juce::Rectangle<int> r2, bool open)
             { onFilmHaloChanged(r1, r2, open); };
@@ -4431,6 +7422,11 @@ void MacroSixEditor::showFilterMenu()
             if (auto* parameter = processor.apvts.getParameter("filterType"))
                 parameter->setValueNotifyingHost(
                     parameter->convertTo0to1((float) id));
+        };
+        filterBrowser->onEntryExplanation =
+            [this](const BrowserEntry& entry)
+        {
+            return filterTypeTooltipText(juce::jlimit(0, 15, entry.id));
         };
         addChildComponent(*filterBrowser);
     }
@@ -4475,6 +7471,7 @@ void MacroSixEditor::showModelMenu()
     if (modelBrowser == nullptr)
     {
         modelBrowser = std::make_unique<BrowserPopup>();
+        modelBrowser->setExplanationTipsEnabled(tooltipsEnabled);
         modelBrowser->onFilmHaloChanged =
             [this](juce::Rectangle<int> r1, juce::Rectangle<int> r2, bool open)
             { onFilmHaloChanged(r1, r2, open); };
@@ -4555,6 +7552,7 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
     if (choiceBrowser == nullptr)
     {
         choiceBrowser = std::make_unique<BrowserPopup>();
+        choiceBrowser->setExplanationTipsEnabled(tooltipsEnabled);
         choiceBrowser->onFilmHaloChanged =
             [this](juce::Rectangle<int> r1, juce::Rectangle<int> r2, bool open)
             { onFilmHaloChanged(r1, r2, open); };
@@ -4566,6 +7564,26 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
             if (auto* parameter = processor.apvts.getParameter(choiceParamId))
                 parameter->setValueNotifyingHost(
                     parameter->convertTo0to1((float) id));
+        };
+        choiceBrowser->onEntryExplanation =
+            [this](const BrowserEntry& entry)
+        {
+            if (choiceParamId == "envMode"
+                || choiceParamId == "auxEnvMode"
+                || choiceParamId == "ampEnvMode")
+                return envModeTooltipText(choiceParamId, entry.id);
+
+            const auto* filterValue =
+                processor.apvts.getRawParameterValue("filterType");
+            const int filterType = filterValue != nullptr
+                                       ? juce::jlimit(0, 15,
+                                                      (int) filterValue->load())
+                                       : 0;
+
+            if (choiceParamId == filterArtParameterId(filterType))
+                return filterArtTooltipText(filterType, entry.id);
+
+            return juce::String();
         };
         addChildComponent(*choiceBrowser);
     }
@@ -4657,6 +7675,7 @@ void MacroSixEditor::showSeqPatternMenu()
     if (seqPatternBrowser == nullptr)
     {
         seqPatternBrowser = std::make_unique<BrowserPopup>();
+        seqPatternBrowser->setExplanationTipsEnabled(tooltipsEnabled);
         seqPatternBrowser->onFilmHaloChanged =
             [this](juce::Rectangle<int> r1, juce::Rectangle<int> r2, bool open)
             { onFilmHaloChanged(r1, r2, open); };
@@ -4888,7 +7907,7 @@ void MacroSixEditor::closeBrowserPopups()
     for (auto* browser : { presetBrowser.get(), filterBrowser.get(),
                             modelBrowser.get(), choiceBrowser.get(),
                             seqPatternBrowser.get(), modBrowser.get(),
-                            irBrowser.get() })
+                            irBrowser.get(), inputCurveSourceBrowser.get() })
         if (browser != nullptr && browser->isVisible())
             browser->close();
 
@@ -4938,6 +7957,7 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
     if (modBrowser == nullptr)
     {
         modBrowser = std::make_unique<BrowserPopup>();
+        modBrowser->setExplanationTipsEnabled(tooltipsEnabled);
         modBrowser->onFilmHaloChanged =
             [this](juce::Rectangle<int> r1, juce::Rectangle<int> r2, bool open)
             { onFilmHaloChanged(r1, r2, open); };
@@ -4956,9 +7976,12 @@ void MacroSixEditor::showModMenu(PresetComboBox& box,
             }
         };
         modBrowser->onEntryExplanation =
-            [](const BrowserEntry& entry)
+            [this](const BrowserEntry& entry)
         {
-            return entry.fullName;
+            const auto text =
+                modMatrixEntryTooltipText(modBrowserParamId, entry.id);
+
+            return text.isNotEmpty() ? text : entry.fullName;
         };
         addChildComponent(*modBrowser);
     }
@@ -4990,6 +8013,7 @@ void MacroSixEditor::showIrMenu()
     if (irBrowser == nullptr)
     {
         irBrowser = std::make_unique<BrowserPopup>();
+        irBrowser->setExplanationTipsEnabled(tooltipsEnabled);
         irBrowser->onFilmHaloChanged =
             [this](juce::Rectangle<int> r1, juce::Rectangle<int> r2, bool open)
             { onFilmHaloChanged(r1, r2, open); };
@@ -5001,6 +8025,11 @@ void MacroSixEditor::showIrMenu()
         {
             if (masterFxOverlay != nullptr)
                 masterFxOverlay->selectIrIndex(id);
+        };
+        irBrowser->onEntryExplanation =
+            [this](const BrowserEntry& entry)
+        {
+            return irModelTooltipText(entry.id);
         };
         addChildComponent(*irBrowser);
     }
@@ -5764,6 +8793,15 @@ bool MacroSixEditor::loadPreset(const juce::File& file)
     removePerThemeStyleProperties(state);
     state.removeProperty("numbersMode", nullptr);
     state.removeProperty("animationMode", nullptr);
+    state.removeProperty("tooltipsEnabled", nullptr);
+
+    for (int m = 1; m <= 3; ++m)
+    {
+        const auto suffix = juce::String(m);
+        state.removeProperty("midiMacro" + suffix + "Channel", nullptr);
+        state.removeProperty("midiMacro" + suffix + "CC", nullptr);
+    }
+
     state.removeProperty("filterAnim", nullptr);
     state.removeProperty("envAnim", nullptr);
     state.removeProperty("filterEnvAnim", nullptr);
@@ -5870,12 +8908,22 @@ void MacroSixEditor::writePreset(const juce::File& file,
     state.setProperty("bipolarDefaultsFixed", 2, nullptr);
     state.setProperty("irMixOrder", 2, nullptr);
     state.setProperty("tapeDriveGainComp", 1, nullptr);
+    state.setProperty("inputCurveOrder", 2, nullptr);
     state.setProperty("preset", presetKey(file), nullptr);
     // Presets must not carry the theme; it is part of the plugin/DAW state.
     state.removeProperty("theme", nullptr);
     removePerThemeStyleProperties(state);
     state.removeProperty("numbersMode", nullptr);
     state.removeProperty("animationMode", nullptr);
+    state.removeProperty("tooltipsEnabled", nullptr);
+
+    for (int m = 1; m <= 3; ++m)
+    {
+        const auto suffix = juce::String(m);
+        state.removeProperty("midiMacro" + suffix + "Channel", nullptr);
+        state.removeProperty("midiMacro" + suffix + "CC", nullptr);
+    }
+
     state.removeProperty("filterAnim", nullptr);
     state.removeProperty("envAnim", nullptr);
     state.removeProperty("filterEnvAnim", nullptr);
@@ -5911,6 +8959,8 @@ void MacroSixEditor::writePreset(const juce::File& file,
             break;
         }
     }
+
+    annotateModChoiceStableIds(state);
 
     auto xml = state.createXml();
 
@@ -6742,6 +9792,157 @@ void MacroSixEditor::filmAnimationTick()
         stopFilmAnimationClock();
 }
 
+float MacroSixEditor::multiLiveValueForDisplay(int slot) const
+{
+    const double nowMs = juce::Time::getMillisecondCounterHiRes();
+    const auto blocks = processor.getMultiAudioBlockCounter();
+
+    if (blocks != multiAudioBlocksSeen)
+    {
+        multiAudioBlocksSeen = blocks;
+        multiAudioLastBlockMs = nowMs;
+    }
+
+    // Audio suspended / plugin idle: do not show a stale value from an
+    // earlier source or preset as a live modulation marker.
+    if (nowMs - multiAudioLastBlockMs > 250.0)
+        return 0.0f;
+
+    return processor.getMultiLiveSource(slot);
+}
+
+void MacroSixEditor::tickMultiLive()
+{
+    if (multiEditSurface == nullptr)
+        return;
+
+    {
+        const auto blocks = processor.getMultiAudioBlockCounter();
+
+        if (blocks != multiAudioBlocksSeen)
+        {
+            multiAudioBlocksSeen = blocks;
+            multiAudioLastBlockMs = juce::Time::getMillisecondCounterHiRes();
+        }
+    }
+
+    // Pulse EDIT/SHOW buttons of the active edit row / shown row.
+    {
+        const double ms = juce::Time::getMillisecondCounterHiRes();
+        const float phase = 0.5f + 0.5f * (float) std::sin(
+            ms * 0.001 * juce::MathConstants<double>::twoPi * 1.1);
+
+        for (int i = 0; i < kModSlotCount; ++i)
+        {
+            if (auto* editBtn = dynamic_cast<MatrixActionButton*>(
+                    modMultiEditButton[(size_t) i].get()))
+                editBtn->setPulse(multiEditSlot == i ? phase : 0.0f);
+
+            if (auto* showBtn = dynamic_cast<MatrixActionButton*>(
+                    modMultiShowButton[(size_t) i].get()))
+                showBtn->setPulse(
+                    (multiShowState[(size_t) i] && multiEditSlot != i)
+                        ? phase
+                        : 0.0f);
+        }
+    }
+
+    const bool fxVisible = masterFxOverlay != nullptr
+                           && masterFxOverlay->isVisible();
+    bool needsRepaint = false;
+
+    if (fxVisible != multiLastFxOverlayVisible)
+    {
+        multiLastFxOverlayVisible = fxVisible;
+        needsRepaint = true;
+
+        if (fxVisible)
+            multiEditSurface->toFront(false);
+        else
+            multiEditSurface->repaint();
+    }
+
+    bool liveChanged = false;
+    bool anyShown = false;
+    bool revisionChanged = processor.getMultiRevision() != multiLiveRevision;
+
+    for (int m = 0; m < kModSlotCount; ++m)
+    {
+        float value = 0.0f;
+        const bool shown =
+            slotIsMultiDestination(m)
+            && (multiShowState[(size_t) m] || multiEditSlot == m);
+
+        if (shown)
+        {
+            anyShown = true;
+            value = multiLiveValueForDisplay(m);
+        }
+
+        if (std::abs(value - multiLiveLast[(size_t) m]) > 0.0004f)
+        {
+            multiLiveLast[(size_t) m] = value;
+            liveChanged = true;
+        }
+    }
+
+    // Keep the Multi surface above the Master FX overlay while a live view or
+    // Multi Edit is active, even if the overlay was raised again (for example
+    // by a click on its panel header).
+    if (fxVisible && anyShown && masterFxOverlay != nullptr)
+    {
+        const int surfaceIdx = getIndexOfChildComponent(multiEditSurface.get());
+        const int overlayIdx =
+            getIndexOfChildComponent(masterFxOverlay.get());
+
+        if (surfaceIdx >= 0 && overlayIdx >= 0 && surfaceIdx < overlayIdx)
+            multiEditSurface->toFront(false);
+    }
+
+    // 60 Hz animation timer only while a Multi Show (or the editor) is active;
+    // otherwise it stays stopped.
+    if (multiLiveTimer != nullptr)
+    {
+        if (anyShown)
+        {
+            if (! multiLiveTimer->isTimerRunning())
+                multiLiveTimer->startTimerHz(60);
+        }
+        else if (multiLiveTimer->isTimerRunning())
+        {
+            multiLiveTimer->stopTimer();
+        }
+    }
+
+    if (revisionChanged)
+    {
+        multiLiveRevision = processor.getMultiRevision();
+        needsRepaint = true;
+    }
+
+    if (multiEditSlot >= 0)
+    {
+        if (processor.getMultiRevision() != multiEditRevision || needsRepaint)
+            refreshMultiEditUI();
+        else
+            bringMultiEditToFront();
+
+        if (liveChanged)
+            multiEditSurface->repaintLiveArea();
+    }
+    else if (revisionChanged)
+    {
+        multiEditSurface->repaint();
+    }
+    else if (liveChanged || needsRepaint)
+    {
+        if (liveChanged && ! anyShown)
+            multiEditSurface->repaint();
+        else
+            multiEditSurface->repaintLiveArea();
+    }
+}
+
 void MacroSixEditor::timerCallback()
 {
     reconcileFilmWindowSize();
@@ -6820,6 +10021,7 @@ void MacroSixEditor::timerCallback()
 #endif
 
     syncModMatrixSlots();
+    tickMultiLive();
 
     if (noiseTiltKnob != nullptr)
     {
@@ -7596,6 +10798,9 @@ void MacroSixEditor::collectTabTargets(juce::Component& root,
         if (auto* graph = dynamic_cast<EnvelopeGraph*>(&c))
             return graph->canAcceptTabFocus();
 
+        if (auto* graph = dynamic_cast<InputCurveGraph*>(&c))
+            return graph->canAcceptTabFocus();
+
         if (dynamic_cast<juce::Button*>(&c) != nullptr
             || dynamic_cast<juce::ComboBox*>(&c) != nullptr
             || dynamic_cast<juce::Slider*>(&c) != nullptr
@@ -7634,6 +10839,7 @@ bool MacroSixEditor::handleTabKey(bool reverse)
         || modalOpen(modelBrowser.get()) || modalOpen(choiceBrowser.get())
         || modalOpen(seqPatternBrowser.get())
         || modalOpen(modBrowser.get()) || modalOpen(irBrowser.get())
+        || modalOpen(inputCurveSourceBrowser.get())
         || modalOpen(filmModelList.get())
         || modalOpen(tutorialImageViewer.get()))
         return true;
@@ -7736,6 +10942,9 @@ bool MacroSixEditor::dispatchTabFocusKey(const juce::KeyPress& key)
         if (auto* graph = dynamic_cast<EnvelopeGraph*>(target))
             return graph->keyboardTabArrow(delta);
 
+        if (auto* graph = dynamic_cast<InputCurveGraph*>(target))
+            return graph->keyboardTabArrow(delta);
+
         return polyui::dispatchArrowKeyToControl(target, key, delta);
     }
 
@@ -7749,6 +10958,9 @@ bool MacroSixEditor::dispatchTabFocusKey(const juce::KeyPress& key)
             return graph->keyboardActivate();
 
         if (auto* graph = dynamic_cast<FilterResponseGraph*>(target))
+            return graph->keyboardActivate();
+
+        if (auto* graph = dynamic_cast<InputCurveGraph*>(target))
             return graph->keyboardActivate();
 
         if (auto* arrow = dynamic_cast<FxChainArrow*>(target))
@@ -7908,7 +11120,7 @@ bool MacroSixEditor::isHoverArrowBlocked() const
     for (auto* browser : { presetBrowser.get(), filterBrowser.get(),
                            modelBrowser.get(), choiceBrowser.get(),
                            seqPatternBrowser.get(), modBrowser.get(),
-                           irBrowser.get() })
+                           irBrowser.get(), inputCurveSourceBrowser.get() })
     {
         if (browser != nullptr && browser->isVisible())
             return true;
@@ -8455,12 +11667,41 @@ void MacroSixEditor::loadGuiState()
 
     apply("numbersMode");
     apply("animationMode");
+    apply("tooltipsEnabled");
+
+    const int guiStateVersion =
+        (int) obj->getProperty("version");
+
+    for (int m = 1; m <= 3; ++m)
+    {
+        const auto suffix = juce::String(m);
+
+        if (guiStateVersion < 11)
+        {
+            // v11: macros default to CC 16 / 17 / 18 on all channels.
+            processor.apvts.state.setProperty(
+                "midiMacro" + suffix + "Channel", 0, nullptr);
+            processor.apvts.state.setProperty(
+                "midiMacro" + suffix + "CC", 16 + m - 1, nullptr);
+        }
+        else
+        {
+            apply("midiMacro" + suffix + "Channel");
+            apply("midiMacro" + suffix + "CC");
+        }
+    }
+
+    processor.syncMacroMidiAssignmentsFromState();
+    syncMidiSettingsUi();
     apply("filterAnim");
     apply("filterEnvAnim");
     apply("auxEnvAnim");
     apply("ampEnvAnim");
+    tooltipsEnabled =
+        (bool) state.getProperty("tooltipsEnabled", tooltipsEnabled);
 
     applyGraphAnimationSettings();
+    applyTooltipSetting();
 }
 
 void MacroSixEditor::saveGuiState()
@@ -8470,10 +11711,20 @@ void MacroSixEditor::saveGuiState()
     state.setProperty("theme", polytheme::themeFilm, nullptr);
 
     auto* root = new juce::DynamicObject();
-    root->setProperty("version", 10);
+    root->setProperty("version", 11);
     root->setProperty("filmCpuFallback", filmCpuFallbackForced);
     root->setProperty("numbersMode", numbersMode);
     root->setProperty("animationMode", animationMode);
+    root->setProperty("tooltipsEnabled", tooltipsEnabled);
+
+    for (int m = 1; m <= 3; ++m)
+    {
+        const auto suffix = juce::String(m);
+        root->setProperty("midiMacro" + suffix + "Channel",
+                          processor.getMacroMidiChannel(m - 1));
+        root->setProperty("midiMacro" + suffix + "CC",
+                          processor.getMacroMidiCC(m - 1));
+    }
     root->setProperty("filterAnim",
                       (bool) state.getProperty("filterAnim", false));
     root->setProperty("filterEnvAnim",
@@ -9337,11 +12588,157 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
     }
 }
 
+bool MacroSixEditor::slotIsMultiDestination(int slot) const
+{
+    if (slot < 0 || slot >= kModSlotCount)
+        return false;
+
+    const auto prefix = juce::String("mod") + juce::String(slot + 1);
+
+    if (const auto* raw =
+            processor.apvts.getRawParameterValue(prefix + "Dest"))
+        return modDestIdForChoice((int) raw->load())
+               == MacroSixAudioProcessor::kMultiDestId;
+
+    return false;
+}
+
+juce::String MacroSixEditor::multiSourceName(int slot) const
+{
+    const auto prefix = juce::String("mod") + juce::String(slot + 1);
+
+    if (auto* param = dynamic_cast<juce::AudioParameterChoice*>(
+            processor.apvts.getParameter(prefix + "Source")))
+    {
+        const auto names = param->getAllValueStrings();
+        const int index = param->getIndex();
+
+        if (index >= 0 && index < names.size())
+        {
+            const auto full = names[index];
+            return full.contains("/")
+                       ? full.fromFirstOccurrenceOf("/", false, false)
+                       : full;
+        }
+    }
+
+    return "NONE";
+}
+
+void MacroSixEditor::startMultiEdit(int slot)
+{
+    if (slot < 0 || slot >= kModSlotCount || ! slotIsMultiDestination(slot))
+        return;
+
+    multiEditSlot = slot;
+    // Entering edit on this row clears its Show state; the Show button is
+    // disabled while that row is being edited.
+    multiShowState[(size_t) slot] = false;
+    updateMultiEditBounds();
+    updateMultiRowButtons();
+
+    if (multiEditSurface != nullptr)
+        multiEditSurface->repaint();
+
+    if (multiEditBar != nullptr)
+    {
+        multiEditBar->setVisible(true);
+        multiEditBar->repaint();
+    }
+
+    bringMultiEditToFront();
+    tickMultiLive();
+}
+
+void MacroSixEditor::updateMultiRowButtons()
+{
+    for (int i = 0; i < kModSlotCount; ++i)
+    {
+        const bool editing = multiEditSlot == i;
+        const bool showActive =
+            multiShowState[(size_t) i] && ! editing;
+
+        if (modMultiEditButton[(size_t) i] != nullptr)
+            modMultiEditButton[(size_t) i]->setToggleState(
+                editing, juce::dontSendNotification);
+
+        if (modMultiShowButton[(size_t) i] != nullptr)
+        {
+            modMultiShowButton[(size_t) i]->setToggleState(
+                showActive, juce::dontSendNotification);
+            modMultiShowButton[(size_t) i]->setEnabled(! editing);
+        }
+    }
+}
+
+void MacroSixEditor::stopMultiEdit()
+{
+    if (multiEditSlot < 0)
+        return;
+
+    multiEditSlot = -1;
+
+    if (multiEditBar != nullptr)
+        multiEditBar->setVisible(false);
+
+    updateMultiRowButtons();
+
+    if (multiEditSurface != nullptr)
+        multiEditSurface->repaint();
+
+    tickMultiLive();
+}
+
+void MacroSixEditor::bringMultiEditToFront()
+{
+    if (multiEditSlot < 0)
+        return;
+
+    if (multiEditSurface != nullptr && multiEditSurface->isVisible())
+        multiEditSurface->toFront(false);
+
+    if (multiEditBar != nullptr && multiEditBar->isVisible())
+        multiEditBar->toFront(false);
+}
+
+void MacroSixEditor::refreshMultiEditUI()
+{
+    if (multiEditSlot < 0)
+        return;
+
+    if (! slotIsMultiDestination(multiEditSlot))
+    {
+        stopMultiEdit();
+        return;
+    }
+
+    multiEditRevision = processor.getMultiRevision();
+
+    if (multiEditSurface != nullptr)
+        multiEditSurface->repaint();
+
+    if (multiEditBar != nullptr)
+        multiEditBar->repaint();
+
+    bringMultiEditToFront();
+}
+
+void MacroSixEditor::updateMultiEditBounds()
+{
+    if (multiEditSurface != nullptr)
+        multiEditSurface->setBounds(getLocalBounds());
+
+    if (multiEditBar != nullptr)
+        multiEditBar->setBounds(getLocalArea(
+            &content, juce::Rectangle<int>(0, 723, 1388, 25)));
+}
+
 void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
                                             const UiNodeSpec& node)
 {
     const int x = frame.getX();
     const int y = frame.getY();
+    const bool curvesPage = modShowInputCurves;
 
     auto headerText = [&node](int index, const juce::String& fallback)
     {
@@ -9351,9 +12748,14 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
     modSourceHeader.setText(headerText(0, "SOURCE"), juce::dontSendNotification);
     modDestHeader.setText(headerText(1, "DEST"), juce::dontSendNotification);
     modAmountHeader.setText(headerText(2, "AMOUNT"), juce::dontSendNotification);
+    modSourceHeader.setVisible(! curvesPage);
+    modDestHeader.setVisible(! curvesPage);
+    modAmountHeader.setVisible(! curvesPage);
+    modSeparator.setVisible(! curvesPage);
 
     const int contentW = frame.getWidth();
     const int arrowRoom = klangtheme::film::listLayout::valueArrowRoom;
+    const int destX = x + 78; // DEST sits closer to SOURCE
 
     // Film follows the prototype: 4 x 16 bar switch, flat value dropdowns
     // (text on the column edge, combo bounds widened left for the flanking
@@ -9362,7 +12764,6 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
     const int amountW = 64;
     const int amountX = x + contentW - amountW;
     const int sourceX = x + klangtheme::film::layout::panelPadding;
-    const int destX = x + 89;
     const int headerY = y + klangtheme::film::layout::panelPadding
                         + klangtheme::film::layout::sectionHeaderHeight
                         + klangtheme::film::layout::blockGap; // 46
@@ -9397,19 +12798,28 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
 
     for (int i = 0; i < kModSlotCount; ++i)
     {
-        const bool onPage = i >= firstSlot && i < firstSlot + pageSlots;
+        const bool onPage = ! curvesPage && i >= firstSlot
+                            && i < firstSlot + pageSlots;
 
         auto& src = modSourceBox[(size_t) i];
         auto& dst = modDestBox[(size_t) i];
         auto& amt = modAmountSlider[(size_t) i];
         auto& value = modAmountValue[(size_t) i];
         auto& slotSwitch = modSlotSwitch[(size_t) i];
+        auto* editButton = modMultiEditButton[(size_t) i].get();
+        auto* showButton = modMultiShowButton[(size_t) i].get();
+        const bool multiRow =
+            onPage && ! curvesPage && slotIsMultiDestination(i);
 
         src.setVisible(onPage);
         dst.setVisible(onPage);
-        amt.setVisible(onPage);
+        amt.setVisible(onPage && ! multiRow);
         value.setVisible(false);
         slotSwitch.setVisible(onPage);
+        if (editButton != nullptr)
+            editButton->setVisible(multiRow);
+        if (showButton != nullptr)
+            showButton->setVisible(multiRow);
 
         if (! onPage)
             continue;
@@ -9439,7 +12849,11 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
         const int srcLeft = sourceX - arrowRoom - sourceArrowShift;
         const int dstLeft = destX - arrowRoom;
         src.setBounds(srcLeft, rowY, dstLeft - srcLeft, klangtheme::film::layout::controlHeight);
-        dst.setBounds(dstLeft, rowY, amountX - dstLeft, klangtheme::film::layout::controlHeight);
+        // Multi rows borrow room from the destination column so EDIT and
+        // SHOW fit at standard button height and readable width.
+        const int dstRight = multiRow ? amountX - 32 : amountX;
+        dst.setBounds(dstLeft, rowY, dstRight - dstLeft,
+                      klangtheme::film::layout::controlHeight);
 
         if (amt.getSliderStyle() != juce::Slider::LinearHorizontal)
         {
@@ -9449,6 +12863,18 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
 
         amt.getProperties().set("polyFullTrack", true);
         amt.setBounds(amountX, rowY, amountW, klangtheme::film::layout::controlHeight);
+        if (multiRow && editButton != nullptr && showButton != nullptr)
+        {
+            const int btnW = 44;
+            const int btnGap = 4;
+            const int totalW = btnW * 2 + btnGap;
+            const int btnX = x + contentW - totalW;
+            const int btnH = klangtheme::film::layout::buttonHeight;
+            const int btnY = rowY + (klangtheme::film::layout::controlHeight
+                                     - btnH) / 2;
+            editButton->setBounds(btnX, btnY, btnW, btnH);
+            showButton->setBounds(btnX + btnW + btnGap, btnY, btnW, btnH);
+        }
         // Value readout centred under the horizontal slider (hidden until
         // the slider is adjusted, see onDragStart/onValueChange).
         value.setFont(klangfont::filmNumeralFont(
@@ -9460,7 +12886,7 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
     }
 
     // Only the last page can offer another row, and only while it has space.
-    const bool canAdd = modVisibleSlots < kModSlotCount
+    const bool canAdd = ! curvesPage && modVisibleSlots < kModSlotCount
                         && pageSlots < kModPageSize;
     modAddButton.setVisible(canAdd);
 
@@ -9471,29 +12897,225 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
         modAddButton.setBounds(x, addCentreY - klangtheme::film::space::md, contentW, klangtheme::film::space::xxl);
     }
 
-    // The page index only appears once a second page actually exists.
+    // Film: the title is always the page dropdown now: MOD MATRIX (becomes
+    // MOD MATRIX 1 / MOD MATRIX 2 once a second page exists), followed by
+    // INPUT CURVES. The static section title stays hidden behind it.
     const bool showPages = pageCount > 1;
-
-    // Film: the section title becomes the page dropdown once a second
-    // page exists; the static title stays for a single page.
     modPageSwitch.setVisible(false);
-    modMatrixTitleSwitch.setVisible(showPages);
+    modMatrixTitleSwitch.setVisible(true);
+    modPageCount = pageCount;
+
+    if (modMatrixTitleSwitch.isVisible())
+    {
+        std::vector<juce::String> wanted;
+        wanted.push_back(showPages ? "MOD MATRIX 1" : "MOD MATRIX");
+        if (showPages)
+            wanted.push_back("MOD MATRIX 2");
+        wanted.push_back("INPUT CURVES");
+
+        if (modMatrixTitleSwitch.currentTitleTexts() != wanted)
+        {
+            if (showPages)
+                modMatrixTitleSwitch.setTitles(wanted[0], wanted[1], wanted[2]);
+            else
+                modMatrixTitleSwitch.setTitles(wanted[0], wanted[1]);
+        }
+
+        modMatrixTitleSwitch.setActiveIndex(curvesPage ? pageCount : modPage);
+    }
 
     if (modMatrixSection != nullptr)
     {
-        modMatrixSection->setFilmHideTitle(showPages);
+        modMatrixSection->setFilmHideTitle(true);
         modMatrixSection->setTitleLineRightInset(0);
 
-        if (showPages)
+        const auto panel = modMatrixSection->getFrameBounds();
+        modMatrixTitleSwitch.setBounds(
+            panel.getX(), panel.getY() + klangtheme::film::space::md,
+            panel.getWidth() - klangtheme::film::layout::panelPadding,
+            klangtheme::film::layout::sectionHeaderHeight);
+    }
+
+    layoutInputCurveControls(frame);
+}
+
+void MacroSixEditor::showInputCurvesForSnapshot(int source)
+{
+    modCurveSource =
+        juce::jlimit(0, inputcurve::sourceCount - 1, source);
+    modShowInputCurves = true;
+    resized();
+    syncInputCurveControls();
+}
+
+void MacroSixEditor::layoutInputCurveControls(juce::Rectangle<int> frame)
+{
+    const bool show = modShowInputCurves;
+    const int x = frame.getX();
+    const int y = frame.getY();
+    const int width = frame.getWidth();
+
+    inputCurveSourceBox.setVisible(show);
+    const int arrowRoom = klangtheme::film::listLayout::valueArrowRoom;
+    inputCurveSourceBox.setBounds(x - arrowRoom, y + 44, width + arrowRoom, 20);
+
+    if (inputCurveGraph != nullptr)
+    {
+        inputCurveGraph->setVisible(show);
+        inputCurveGraph->setBounds(x, y + 70, width, 118);
+        inputCurveGraph->setSourceIndex(modCurveSource);
+    }
+
+    inputCurveReadout.setVisible(show);
+    inputCurveReadout.setBounds(x, y + 232, width, 20);
+
+    std::array<MacroSixPushButton*, inputcurve::kShapeCount> cells{
+        &curveLinButton, &curveCurveButton, &curveSButton
+    };
+
+    for (int i = 0; i < inputcurve::kShapeCount; ++i)
+    {
+        const int left = x + juce::roundToInt(
+                                 (float) width * (float) i
+                                 / (float) inputcurve::kShapeCount);
+        const int right = x
+                          + juce::roundToInt(
+                                (float) width * (float)(i + 1)
+                                / (float) inputcurve::kShapeCount);
+        cells[(size_t) i]->setVisible(show);
+        cells[(size_t) i]->setBounds(left, y + 198, right - left, 26);
+    }
+
+    if (show)
+        syncInputCurveControls();
+}
+
+void MacroSixEditor::syncInputCurveControls()
+{
+    const int source = juce::jlimit(0, inputcurve::sourceCount - 1, modCurveSource);
+
+    int shape = 0;
+    float amount = inputcurve::kDefaultAmount;
+    float stretch = 0.0f;
+
+    if (const auto* ptr =
+            processor.apvts.getRawParameterValue(inputcurve::kShapeParamIds[source]))
+        shape = juce::jlimit(0, inputcurve::kShapeCount - 1,
+                             juce::roundToInt(ptr->load()));
+    if (const auto* ptr =
+            processor.apvts.getRawParameterValue(inputcurve::kAmountParamIds[source]))
+        amount = ptr->load();
+    if (const auto* ptr =
+            processor.apvts.getRawParameterValue(inputcurve::kStretchParamIds[source]))
+        stretch = ptr->load();
+
+    inputCurveSourceBox.setSelectedId(source + 1, juce::dontSendNotification);
+
+    if (inputCurveGraph != nullptr)
+    {
+        inputCurveGraph->setSourceIndex(source);
+        inputCurveGraph->repaint();
+    }
+
+    inputCurveReadout.setCurve(shape, amount, stretch);
+
+    curveLinButton.setToggleState(shape == 0, juce::dontSendNotification);
+    curveCurveButton.setToggleState(shape == 1, juce::dontSendNotification);
+    curveSButton.setToggleState(shape == 2, juce::dontSendNotification);
+}
+
+void MacroSixEditor::setInputCurveShape(int shape)
+{
+    shape = juce::jlimit(0, inputcurve::kShapeCount - 1, shape);
+    const int source = juce::jlimit(0, inputcurve::sourceCount - 1, modCurveSource);
+
+    auto* shapeParam = dynamic_cast<juce::AudioParameterChoice*>(
+        processor.apvts.getParameter(inputcurve::kShapeParamIds[source]));
+    auto* amountParam = dynamic_cast<juce::RangedAudioParameter*>(
+        processor.apvts.getParameter(inputcurve::kAmountParamIds[source]));
+
+    float amount = 0.0f;
+    if (const auto* ptr =
+            processor.apvts.getRawParameterValue(inputcurve::kAmountParamIds[source]))
+        amount = ptr->load();
+
+    if (amountParam != nullptr)
+    {
+        if (shape == 2)
         {
-            const auto panel = modMatrixSection->getFrameBounds();
-            modMatrixTitleSwitch.setBounds(
-                panel.getX(), panel.getY() + klangtheme::film::space::md,
-                panel.getWidth() - klangtheme::film::layout::panelPadding,
-                klangtheme::film::layout::sectionHeaderHeight);
-            modMatrixTitleSwitch.setActiveIndex(modPage);
+            // S-curve keeps its signed strength (negative flips it) when
+            // switching from CURVE; use the default when it is still neutral.
+            const float wanted =
+                std::abs(amount) < 0.05f ? inputcurve::kDefaultAmount : amount;
+            if (std::abs(amount - wanted) > 0.0005f)
+                amountParam->setValueNotifyingHost(
+                    amountParam->convertTo0to1(wanted));
+        }
+        else if (shape == 1 && std::abs(amount) < 0.05f)
+        {
+            amountParam->setValueNotifyingHost(
+                amountParam->convertTo0to1(inputcurve::kDefaultAmount));
         }
     }
+
+    if (shapeParam != nullptr && shapeParam->getIndex() != shape)
+        shapeParam->setValueNotifyingHost(
+            shapeParam->convertTo0to1((float) shape));
+
+    syncInputCurveControls();
+}
+
+void MacroSixEditor::showInputCurveSourceMenu()
+{
+    if (inputCurveSourceBrowser != nullptr
+        && inputCurveSourceBrowser->isVisible())
+        return;
+
+    closeBrowserPopups();
+
+    if (inputCurveSourceBrowser == nullptr)
+    {
+        inputCurveSourceBrowser = std::make_unique<BrowserPopup>();
+        inputCurveSourceBrowser->setExplanationTipsEnabled(tooltipsEnabled);
+        inputCurveSourceBrowser->onFilmHaloChanged =
+            [this](juce::Rectangle<int> r1, juce::Rectangle<int> r2, bool open)
+            { onFilmHaloChanged(r1, r2, open); };
+        inputCurveSourceBrowser->emptyEntryText = "No options";
+        inputCurveSourceBrowser->emptyFolderText = "Empty folder";
+        inputCurveSourceBrowser->openFirstFolderIfUnselected = false;
+        inputCurveSourceBrowser->onEntryChosen = [this](int id)
+        {
+            modCurveSource =
+                juce::jlimit(0, inputcurve::sourceCount - 1, id);
+            inputCurveSourceBox.setSelectedId(modCurveSource + 1,
+                                              juce::dontSendNotification);
+            syncInputCurveControls();
+        };
+        addChildComponent(*inputCurveSourceBrowser);
+    }
+
+    polyui::BrowserFolderNode tree;
+
+    for (int s : inputcurve::kSourceDisplayOrder)
+    {
+        polyui::BrowserEntry entry;
+        entry.name = juce::String(inputcurve::kSourceNames[s]).toUpperCase();
+        entry.id = s;
+        tree.entries.push_back(std::move(entry));
+    }
+
+    inputCurveSourceBrowser->leftHeaderTitle = "INPUT CURVE";
+    inputCurveSourceBrowser->setBounds(overlayAreaBounds());
+    inputCurveSourceBrowser->setMinimumPanelWidth(0);
+    inputCurveSourceBrowser->explanationSectionWidth =
+        explanationSectionWidthFor(&inputCurveSourceBox);
+    const int textInset = (int) inputCurveSourceBox.getProperties().getWithDefault(
+        "filmTextLeftInset", 0);
+    inputCurveSourceBrowser->open(
+        std::move(tree), modCurveSource,
+        getLocalArea(&inputCurveSourceBox, inputCurveSourceBox.getLocalBounds()),
+        filmTextLeftX(inputCurveSourceBox, textInset));
+    inputCurveSourceBrowser->toFront(true);
 }
 
 void MacroSixEditor::updateModSlotVisuals(int index)
@@ -9501,19 +13123,26 @@ void MacroSixEditor::updateModSlotVisuals(int index)
     if (index < 0 || index >= kModSlotCount)
         return;
 
-    const bool on = modSlotSwitch[(size_t)index].getToggleState();
-    // Film: an inactive slot only hollows its bar switch; dropdown values and
-    // the amount slider keep full ink (prototype mod-matrix mockup).
-    const float alpha = 1.0f;
+    const bool on = modSlotSwitch[(size_t) index].getToggleState();
+    const auto prefix = juce::String("mod") + juce::String(index + 1);
+    const auto* destRaw =
+        processor.apvts.getRawParameterValue(prefix + "Dest");
+    const bool destNone =
+        destRaw == nullptr
+        || modDestIdForChoice((int) destRaw->load()) == 0;
+    const bool amountOff = ! on || destNone;
+    const float dim = 0.35f;
+    const float slotAlpha = on ? 1.0f : dim;
+    const float amountAlpha = amountOff ? dim : 1.0f;
 
-    modSourceBox[(size_t)index].setAlpha(alpha);
-    modDestBox[(size_t)index].setAlpha(alpha);
-    modAmountSlider[(size_t)index].setAlpha(alpha);
-    modAmountValue[(size_t)index].setAlpha(alpha);
+    modSourceBox[(size_t) index].setAlpha(slotAlpha);
+    modDestBox[(size_t) index].setAlpha(slotAlpha);
+    modAmountSlider[(size_t) index].setAlpha(amountAlpha);
+    modAmountValue[(size_t) index].setAlpha(amountAlpha);
 
-    modSourceBox[(size_t)index].setEnabled(on);
-    modDestBox[(size_t)index].setEnabled(on);
-    modAmountSlider[(size_t)index].setEnabled(on);
+    modSourceBox[(size_t) index].setEnabled(on);
+    modDestBox[(size_t) index].setEnabled(on);
+    modAmountSlider[(size_t) index].setEnabled(! amountOff);
 }
 
 void MacroSixEditor::syncModMatrixSlots()
@@ -9536,8 +13165,9 @@ void MacroSixEditor::syncModMatrixSlots()
         if (source == nullptr || dest == nullptr || amount == nullptr)
             continue;
 
-        if ((int) source->load() > 0 || (int) dest->load() > 0
-            || std::abs(amount->load()) > 0.0001f)
+        // Source defaults to MODW now, so only an actual destination or
+        // amount marks a row as in use.
+        if ((int) dest->load() > 0 || std::abs(amount->load()) > 0.0001f)
             count = juce::jmax(count, i + 1);
     }
 
@@ -9546,6 +13176,28 @@ void MacroSixEditor::syncModMatrixSlots()
         modVisibleSlots = count;
         resized();
     }
+
+    bool multiRowsChanged = false;
+
+    for (int i = 0; i < kModSlotCount; ++i)
+    {
+        const bool now = slotIsMultiDestination(i);
+
+        if (now != modMultiRowState[(size_t) i])
+        {
+            modMultiRowState[(size_t) i] = now;
+            multiRowsChanged = true;
+        }
+    }
+
+    for (int i = 0; i < kModSlotCount; ++i)
+        updateModSlotVisuals(i);
+
+    if (multiRowsChanged)
+        resized();
+
+    if (multiEditSlot >= 0 && ! slotIsMultiDestination(multiEditSlot))
+        stopMultiEdit();
 }
 
 void MacroSixEditor::resized()
@@ -9566,6 +13218,7 @@ void MacroSixEditor::resized()
                    (float)getHeight() / (float)designH);
 
     content.setTransform(juce::AffineTransform::scale(scale));
+    updateMultiEditBounds();
 
     const auto overlayBounds = overlayAreaBounds();
 
@@ -9655,6 +13308,14 @@ void MacroSixEditor::resized()
             irBrowser->close();
 
         irBrowser->setBounds(overlayBounds);
+    }
+
+    if (inputCurveSourceBrowser != nullptr)
+    {
+        if (inputCurveSourceBrowser->isVisible())
+            inputCurveSourceBrowser->close();
+
+        inputCurveSourceBrowser->setBounds(overlayBounds);
     }
 
     if (modelChoice != nullptr)

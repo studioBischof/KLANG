@@ -1952,7 +1952,7 @@ public:
         switch (type)
         {
         case 1:
-            labelText = "Comp";
+            labelText = "Type";
             paramID = "ladderSubtype";
             break;
         case 2:
@@ -2072,6 +2072,8 @@ public:
         if (klangtheme::filmBase)
             resized(); // dropdown width follows the new text
     }
+
+    ModelComboBox& comboBox() { return box; }
 
     // Hover arrow-key operation: caption and bleed area step the active
     // subtype dropdown through its existing key handler (sorted display
