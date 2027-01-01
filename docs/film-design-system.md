@@ -532,7 +532,12 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   die ruhige `sideWell`-Fläche mit Mittellinie (kein statischer Text, kein
   Dauer-Welcome; die optionale Versions-Einblendung bleibt hinter
   `scopeVersionIntroEnabled = false` deaktiviert); sobald ein Signal
-  anliegt, wächst die Spur aus dem rechten Rand.
+  anliegt, wächst die Spur aus dem rechten Rand. Die LFO-Spur wird spaltenweise
+  (feste Screen-Spalten) aus dem Ring gelesen und mit fraktionaler
+  Scroll-Position (Zeit × Scope-Sample-Rate) bewegt; steile Flanken und
+  Retrigger-Sprünge werden nur in der Display-Kopie beruhigt
+  (Brücken-Rampe, leichter Box-Blur, Slope-Klemme pro Spalte) – Ringpuffer und
+  Audio-Pfad bleiben unverändert.
 - **FILTER / FILTER-ENV / AUX-ENV / AMP-ENV (Dropdown-Pfeile umgesetzt):**
   Filtertyp als Titel-Dropdown und die beiden Envelope-Titelschalter
   (FILTER ENVELOPE ↔ AUX ENVELOPE, AMP ENVELOPE ↔ SEQUENCER) zeigen im

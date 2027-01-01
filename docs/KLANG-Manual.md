@@ -185,7 +185,7 @@ row and **USER FOLDER | MCP SERVER** on the second; the **VERSION** footer and
 - **Footer** - Version, project link, open-source credits and **Close**.
   If a newer release exists on GitHub (`studioBischof/KLANG`), a plain-text
   update hint appears next to the version, e.g.
-  `KLANG v1.7.3 - an update is available on GitHub: v1.7.4` (status text
+  `KLANG v1.7.4 - an update is available on GitHub: v1.7.5` (status text
   only, not clickable; the project URL line below stays clickable).
 
 The Film theme is fixed; legacy theme XML/palette customization controls are
@@ -3232,7 +3232,11 @@ line (or clicking the waveform itself) cycles through **PRE / POST / LFO**:
   are doing.
 - **LFO** shows the currently selected LFO tab (LFO1, LFO2 or LFO3), including its
   delay and fade shaping. A Free-running Poly LFO keeps drawing without a
-  held note, and the displayed time window follows rate modulation.
+  held note, and the displayed time window follows rate modulation. The LFO
+  trace is drawn at fixed screen columns and scrolls fractionally between
+  audio blocks; steep MSEG edges and LFO retriggers are bridged in the
+  display copy only, so the trace stays a calm continuous line while the ring
+  buffer and the audio path keep the exact values.
 
 In Poly mode the scope follows the most recently triggered voice. Before the
 first note arrives it shows a short greeting once, then stays empty until a

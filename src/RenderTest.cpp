@@ -872,7 +872,7 @@ int runKlangRender(int argc, char** argv)
         const auto s = klangupdate::fetchLatestReleaseTag("studioBischof/SCHLAG");
         std::cout << "KLANG latest tag: " << k.toStdString() << "\n";
         std::cout << "SCHLAG latest tag: " << s.toStdString() << "\n";
-        return (k == "v1.7.3" && s == "v1.1.3") ? 0 : 1;
+        return (k == "v1.7.4" && s == "v1.1.3") ? 0 : 1;
     }
 
     if (argc > 1 && juce::String(argv[1]) == "--preset-budget-probe")
@@ -5849,7 +5849,7 @@ int runKlangRender(int argc, char** argv)
         // The Pan Spread matrix destination (Ctrl/Const at +100%, base 0)
         // must activate the internal Chords stereo spread.
         const auto modSpread = renderModel(modelcatalog::plaitsBase + 6,
-                                           0.0f, 0.0f, 0, 18, 77, 100.0f);
+                                           0.0f, 0.0f, 0, 18, 23, 100.0f);
         const bool modSpreadPassed = modSpread.rms > 1.0e-5
                                      && modSpread.correlation < 0.98;
         if (!modSpreadPassed)
@@ -6301,7 +6301,7 @@ int runKlangRender(int argc, char** argv)
         const double bendZeroHz = renderFreq(16383, 0, 0, 0.0f, 0.0f);
         const double bendAltHz = renderFreq(16383, 17, 2, 100.0f, 0.0f);
         const double bendRangeModHz =
-            renderFreq(16383, 11, 63, 100.0f, 0.0f);
+            renderFreq(16383, 11, 17, 100.0f, 0.0f);
         const double expectedBendRangeMod = std::pow(2.0, 100.0 / 127.0);
         const bool pitchOk = std::abs(bendHz / centerHz - 1.12246) < 0.03
                              && std::abs(bendModHz / bendHz - 1.12246) < 0.03
@@ -6331,7 +6331,7 @@ int runKlangRender(int argc, char** argv)
             set(*p, "masterFxEnabled", 0.0f);
             set(*p, "voiceCount", 1.0f);
             set(*p, "mod1Source", 11.0f);  // VEL
-            set(*p, "mod1Dest", 48.0f);    // Env/Amp Atk
+            set(*p, "mod1Dest", 46.0f);    // Env/Amp Atk
             set(*p, "mod1Amount", attackMod);
             p->setPlayConfigDetails(0, 2, 48000.0, 256);
             p->prepareToPlay(48000.0, 256);
@@ -6377,7 +6377,7 @@ int runKlangRender(int argc, char** argv)
         set(*p, "masterFxEnabled", 0.0f);
         set(*p, "voiceCount", 1.0f);
         set(*p, "mod1Source", 7.0f);  // MODW
-        set(*p, "mod1Dest", 52.0f);   // Env/Amp Trig
+        set(*p, "mod1Dest", 50.0f);   // Env/Amp Trig
         set(*p, "mod1Amount", 100.0f);
         p->setPlayConfigDetails(0, 2, 48000.0, 256);
         p->prepareToPlay(48000.0, 256);
@@ -6549,11 +6549,11 @@ int runKlangRender(int argc, char** argv)
             return rms / (double)juce::jmax(1, count);
         };
 
-        // Choice 18 = Ctrl/Const, choice 25 = Amp/Volume, choice 28 = MOD2Am.
-        const double rmsBase = renderSlots(0, 0, 0.0f, 18, 25, 0.0f);
-        const double rmsAmountMod = renderSlots(18, 28, 50.0f, 18, 25, 0.0f);
-        const double rmsSingle = renderSlots(0, 0, 0.0f, 18, 25, 20.0f);
-        const double rmsSplit = renderSlots(18, 25, 10.0f, 18, 25, 10.0f);
+        // Choice 18 = Ctrl/Const, choice 38 = Amp/Volume, choice 91 = MOD2Am.
+        const double rmsBase = renderSlots(0, 0, 0.0f, 18, 38, 0.0f);
+        const double rmsAmountMod = renderSlots(18, 91, 50.0f, 18, 38, 0.0f);
+        const double rmsSingle = renderSlots(0, 0, 0.0f, 18, 38, 20.0f);
+        const double rmsSplit = renderSlots(18, 38, 10.0f, 18, 38, 10.0f);
         const double amountRatio =
             rmsAmountMod / juce::jmax(1.0e-9, rmsBase);
         const bool amountModOk =
@@ -8308,14 +8308,14 @@ int runKlangRender(int argc, char** argv)
         {
             set(p, "mod1Enabled", 1.0f);
             set(p, "mod1Source", 19.0f);
-            set(p, "mod1Dest", 12.0f);
+            set(p, "mod1Dest", 30.0f);
             set(p, "mod1Amount", 100.0f);
         });
         const auto matrixLfo2 = render([&](MacroSixAudioProcessor& p)
         {
             set(p, "mod1Enabled", 1.0f);
             set(p, "mod1Source", 6.0f);
-            set(p, "mod1Dest", 12.0f);
+            set(p, "mod1Dest", 30.0f);
             set(p, "mod1Amount", 100.0f);
         });
         const auto rateBase = render([&](MacroSixAudioProcessor& p)
@@ -8329,7 +8329,7 @@ int runKlangRender(int argc, char** argv)
             set(p, "lfo3Amount", 100.0f);
             set(p, "mod1Enabled", 1.0f);
             set(p, "mod1Source", 18.0f);
-            set(p, "mod1Dest", 79.0f);
+            set(p, "mod1Dest", 77.0f);
             set(p, "mod1Amount", 100.0f);
         });
 

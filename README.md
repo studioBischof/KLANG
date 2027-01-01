@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.7.3** - [`KLANG-1.7.3-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.7.3/KLANG-1.7.3-win64.zip)
+Latest release: **KLANG 1.7.4** - [`KLANG-1.7.4-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.7.4/KLANG-1.7.4-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`), the
 manual and the Film-theme screenshot. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -53,11 +53,11 @@ overwritten.
   inside the VOICES card.
   MIDI pitch bend with a dedicated **BEND RANGE** knob (0–12 semitones,
   default 2).
-- **CLAP with polyphonic modulation:** the CLAP build exposes all 84
-  modulation-matrix destinations as host parameters - 62 of them per-voice
-  (`PER_NOTE_ID`, `PER_KEY`, `PER_CHANNEL`, `PER_PORT`), so modulators from
-  the host can modulate individual voices. The VST3 build keeps the same
-  matrix global. See `docs/KLANG-Manual.md`, section "CLAP Polyphonic Host
+- **CLAP with polyphonic modulation:** the CLAP build exposes all 131
+  modulation-matrix destinations as host parameters, with per-voice
+  note-addressed modulation (`PER_NOTE_ID`, `PER_KEY`, `PER_CHANNEL`,
+  `PER_PORT`) in capable hosts, so modulators from the host can modulate
+  individual voices. The VST3 build keeps the same matrix global. See `docs/KLANG-Manual.md`, section "CLAP Polyphonic Host
   Parameters".
 - **Undo/Redo across preset switches:** loading a preset is one undoable
   step with a full state snapshot (parameters, preset selection, description
@@ -69,7 +69,7 @@ overwritten.
 - Envelopes, Surge filters, three identical LFOs, 10-slot mod matrix and step
   sequencer from the shared core. 16 filter types, including OB-Xd Xpander and
   the 24 dB Cytomic Cascade; K35 runs with 2× filter oversampling.
-- **Unified, grouped mod-matrix:** 84 destinations with a per-family mask,
+- **Unified, grouped mod-matrix:** 131 destinations with a per-family mask,
   including envelope ADSR/trigger targets (`Env/Amp Atk` …), `Filter/Drive`
   and the LFO timing targets; Braids-only targets are `Osc/Coarse`,
   `Osc/Color`, Plaits-only are `Osc/Harmonics`, `Osc/Morph`, `Osc/Plaits
@@ -80,6 +80,17 @@ overwritten.
   Amount for host-only parameters such as Plaits Level / Accent). Menus sort
   alphabetically and new entries are appended, so existing presets keep their
   routings.
+- **MSEG LFO shape:** draw custom multi-segment LFO curves (up to 64 points)
+  in the MSEG editor - snap, drawing tools, curvature, presets, copy/paste
+  and undo/redo. The LFO panel shows a static curve preview; MSEG curves are
+  saved with presets.
+- **Sequencer note mode & arp patterns:** the 5-step sequencer can play its
+  steps as notes without a matrix routing (NOTES), with an arp-pattern
+  dropdown and note-name step readouts.
+- **Mod-matrix workflow:** copy/paste/remove slots, drag rows to reorder, and
+  see live modulation on the destination while adjusting Amount.
+- **Scope:** the LFO scope scrolls smoothly and keeps sharp MSEG edges and
+  LFO retriggers readable.
 - **Unified numeric value display:** one formatter for editor and host/DAW.
   No percentages or percent scaling: unitless controls show normalised
   numbers (`0.000 … 1.000` / `-1.000 … +1.000`); physical values carry units
@@ -108,7 +119,7 @@ overwritten.
   `all_notes_off`). Remote-MCP clients (e.g. OpenCode) use type `remote` and
   url `http://127.0.0.1:61170/mcp`. When a newer GitHub release exists, the
   Settings version line shows the plain text hint
-  `KLANG v1.7.3 - an update is available on GitHub: v1.7.4` (not a link; the
+  `KLANG v1.7.4 - an update is available on GitHub: v1.7.5` (not a link; the
   project URL line below remains clickable).
 - **Keyboard & accessibility:** Tab / Shift+Tab traverses every visible
   control in visual order (including graphs, overlays and open lists keep

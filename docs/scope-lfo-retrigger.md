@@ -214,19 +214,13 @@ deployed nach `../VST3`. Visueller Gegencheck im Host steht aus.
   GUI-Test für `paint()`). Volle Pipeline (`run-checks.ps1`) via
   Pre-push-Hook bzw. Release.
 
-## Commit-Umfang
+## Commit-Umfang / Code-Stand
 
-Committet werden nur `shared/film/ScopeComponent.h` (Fixed-Column-
-Sampling + die vier Display-Maßnahmen oben) und diese Datei.
-`PluginProcessor.cpp` (analytische Subsamples) bleibt uncommitted
- — die Datei enthält fremde Hunks (Mod-Dests/Matrix-Specs/Layout)
-und wird separat committet; der committete Stand läuft mit dem alten
-Processor-Feed (API-kompatibel).
-
-## Hinweis zum Code-Stand
-
-Die Scope-Anpassungen (feste Screen-Spalten in
-`ScopeComponent.h`, analytische Subsamples/`pushMonoLfoScope` im
-Processor) liegen im Working Tree **uncommitted** vor; das Video
-wurde mit diesem Stand aufgenommen. Die Analyse oben bezieht sich
-auf den Working-Tree-Code.
+Umgesetzt und committet (Commit `62d1ef5`) ist ausschließlich
+`shared/film/ScopeComponent.h` (Fixed-Column-Sampling + die vier
+Display-Maßnahmen oben) sowie diese Datei. Der `PluginProcessor.cpp`-Feed
+ist wieder der einfache Stand: ein Sample pro 16-Sample-Chunk
+(`pushScopeSample`), keine analytischen Subsamples/`pushMonoLfoScope` –
+diese früheren Versuche haben für das Problem nichts gebracht und wurden
+in `9004737` entfernt. Der committete Scope-Stand ist mit diesem Feed
+API-kompatibel und läuft so im Release 1.7.4.
