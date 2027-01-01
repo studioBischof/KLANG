@@ -1,9 +1,9 @@
 name: checks
 
-# Official gate: run the full headless check suite when a GitHub release is
+# Official gate: runs the full headless check suite when a GitHub release is
 # published (or manually via workflow_dispatch), not on every local build.
-# Also builds the release plugin formats (VST3 from the default build, CLAP
-# from the separate CLAP release build).
+# Plugin bundles (VST3/CLAP/Standalone) are intentionally not built here:
+# build those locally or on demand when JUCE or the format wrappers change.
 on:
   release:
     types: [published]
@@ -15,27 +15,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configure (VST3/Render)
+      - name: Configure
         run: >
           cmake -S . -B build -A x64
           -DKLANG_RUN_CHECKS_AFTER_BUILD=OFF
 
-      - name: Build KLANGRender and KLANG_VST3
+      - name: Build KLANGRender
         run: >
-          cmake --build build --config Release --target KLANGRender KLANG_VST3
-          --parallel 8
+          cmake --build build --config Release --target KLANGRender --parallel 8
 
       - name: Run checks
         shell: pwsh
         run: pwsh tools/run-checks.ps1 -SkipBuild
-
-      - name: Configure (CLAP release build)
-        run: >
-          cmake -S . -B build-clap -A x64
-          -DKLANG_CLAP_PROTOTYPE=ON
-          -DKLANG_RUN_CHECKS_AFTER_BUILD=OFF
-
-      - name: Build KLANG_CLAP
-        run: >
-          cmake --build build-clap --config Release --target KLANG_CLAP
-          --parallel 8
