@@ -324,8 +324,9 @@ is the authoritative list of CLAP polyphonic parameters.
 
 > **What:** Modulates the NOISE slider (noise mix level).
 >
-> **Effect:** Adds or removes noise from the oscillator mix. The noise level
-> control is normalized `0 … 1` (shown `0 … 100 %` on the linear NOISE
+> **Effect:** Adds or removes noise from the oscillator mix. The noise source
+> is chosen with the **White Noise / Pink Noise / Brown Noise** dropdown in
+> the title row above the slider. The noise level control is normalized `0 … 1` (shown `0 … 100 %` on the linear NOISE
 > slider); modulation can push it from silent to full noise mix.
 >
 > **Use:** Breath-like attacks, percussive noise bursts synced to an envelope,
@@ -333,7 +334,7 @@ is the authoritative list of CLAP polyphonic parameters.
 >
 > **Details:** Shared by both families. The noise source is mixed after the
 > oscillator path and before the filter; the destination modulates the level
-> control, not the noise colour. In the CLAP build this is also the
+> control, not the noise colour or filter shape. In the CLAP build this is also the
 > polyphonic host parameter `noiseLevel` (`0 … 1`), including note-addressed
 > per-voice modulation. <a id="osc/noise filter"></a>
 
@@ -343,8 +344,9 @@ is the authoritative list of CLAP polyphonic parameters.
 
 > **What:** Modulates the FILTER knob next to NOISE (noise lowpass cutoff).
 >
-> **Effect:** Controls a 12 dB/oct lowpass on the added white noise. `100 %`
-> is fully open white noise; the knob's `0 … 100` display remaps the old open
+> **Effect:** Sets the cutoff of the added noise filter (12 dB/oct). The
+> noise shape is selected separately by the **LP FILTER / BP FILTER / HP FILTER** dropdown in the
+> title row above NOISE FILTER. In LP mode `100 %` is fully open; the knob's `0 … 100` display remaps the old open
 > half so the new `0 %` is the old 50 % cutoff point (about 775 Hz). Turning
 > it up sweeps the cutoff logarithmically from there to 20 kHz. There is no
 > bright-boost side.

@@ -626,7 +626,7 @@ public:
     // host parameters; UI editing happens in the Multi Edit mode, remote
     // editing through MCP.
     static constexpr int kMultiDestId = 84;
-    static constexpr int kMultiSlotCount = 10;
+    static constexpr int kMultiSlotCount = 12;
     static constexpr int kMultiMaxTargets = 16;
     struct MultiTarget
     {
@@ -1240,6 +1240,12 @@ private:
         float pink2 = 0.0f;
         float noiseLp = 0.0f;
         float noiseLp2 = 0.0f;
+        // Brown noise leaky integrator and DC blocker.
+        float noiseBrown = 0.0f;
+        float noiseBrownDc = 0.0f;
+        // TPT state-variable filter state for the noise BP/HP modes.
+        float noiseSvfIc1 = 0.0f;
+        float noiseSvfIc2 = 0.0f;
                     int noiseSign = 0;
         float noiseModValue = 0.0f;
         float noiseFilterModValue = 0.0f;
@@ -1851,10 +1857,10 @@ private:
         // Mod-matrix slot parameters (source/dest/amount/enabled for the
         // 10 slots), cached like the single parameters so the per-block
         // read does not run 40 string-table lookups.
-        std::array<std::atomic<float>*, 10> p_modSource{};
-        std::array<std::atomic<float>*, 10> p_modDest{};
-        std::array<std::atomic<float>*, 10> p_modAmount{};
-        std::array<std::atomic<float>*, 10> p_modEnabled{};
+        std::array<std::atomic<float>*, 12> p_modSource{};
+        std::array<std::atomic<float>*, 12> p_modDest{};
+        std::array<std::atomic<float>*, 12> p_modAmount{};
+        std::array<std::atomic<float>*, 12> p_modEnabled{};
         std::array<std::atomic<float>*, inputcurve::sourceCount>
             p_inputCurveShape{};
         std::array<std::atomic<float>*, inputcurve::sourceCount>
@@ -1954,6 +1960,8 @@ private:
         std::atomic<float>* p_morph = nullptr;
         std::atomic<float>* p_noiseLevel = nullptr;
         std::atomic<float>* p_noiseTilt = nullptr;
+        std::atomic<float>* p_noiseColor = nullptr;
+        std::atomic<float>* p_noiseFilterMode = nullptr;
         std::atomic<float>* p_auxOscLevel = nullptr;
         std::atomic<float>* p_oscTrim = nullptr;
         std::atomic<float>* p_obxd2Subtype = nullptr;
@@ -2030,6 +2038,11 @@ private:
     // open position passes white noise bit-exactly.
     static constexpr int kNoiseFilterTableSize = 1024;
     std::array<float, kNoiseFilterTableSize + 1> noiseFilterCoeffTable{};
+    // TPT SVF coefficients (fixed Q) for the noise filter's BP/HP modes,
+    // indexed by the same normalised cutoff as the legacy lowpass table.
+    std::array<float, kNoiseFilterTableSize + 1> noiseFilterSvfa1Table{};
+    std::array<float, kNoiseFilterTableSize + 1> noiseFilterSvfa2Table{};
+    std::array<float, kNoiseFilterTableSize + 1> noiseFilterSvfa3Table{};
 
     // Buchla-style step sequencer (lives behind AMP ENV).
     float seqPhase = 0.0f;

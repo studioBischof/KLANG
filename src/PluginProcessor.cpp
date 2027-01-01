@@ -95,18 +95,22 @@ using KlangClapFloatParam = polyparam::PolyFloatParameter;
 
 namespace
 {
-constexpr const char* kModSourceIds[10] = {
+constexpr const char* kModSourceIds[12] = {
     "mod1Source", "mod2Source", "mod3Source", "mod4Source", "mod5Source",
-    "mod6Source", "mod7Source", "mod8Source", "mod9Source", "mod10Source" };
-constexpr const char* kModDestIds[10] = {
+    "mod6Source", "mod7Source", "mod8Source", "mod9Source", "mod10Source",
+    "mod11Source", "mod12Source" };
+constexpr const char* kModDestIds[12] = {
     "mod1Dest", "mod2Dest", "mod3Dest", "mod4Dest", "mod5Dest",
-    "mod6Dest", "mod7Dest", "mod8Dest", "mod9Dest", "mod10Dest" };
-constexpr const char* kModAmountIds[10] = {
+    "mod6Dest", "mod7Dest", "mod8Dest", "mod9Dest", "mod10Dest",
+    "mod11Dest", "mod12Dest" };
+constexpr const char* kModAmountIds[12] = {
     "mod1Amount", "mod2Amount", "mod3Amount", "mod4Amount", "mod5Amount",
-    "mod6Amount", "mod7Amount", "mod8Amount", "mod9Amount", "mod10Amount" };
-constexpr const char* kModEnabledIds[10] = {
+    "mod6Amount", "mod7Amount", "mod8Amount", "mod9Amount", "mod10Amount",
+    "mod11Amount", "mod12Amount" };
+constexpr const char* kModEnabledIds[12] = {
     "mod1Enabled", "mod2Enabled", "mod3Enabled", "mod4Enabled", "mod5Enabled",
-    "mod6Enabled", "mod7Enabled", "mod8Enabled", "mod9Enabled", "mod10Enabled" };
+    "mod6Enabled", "mod7Enabled", "mod8Enabled", "mod9Enabled", "mod10Enabled",
+    "mod11Enabled", "mod12Enabled" };
 constexpr const char* kMacroParamIds[3] = { "macro1", "macro2", "macro3" };
 
 // Free-running poly LFOs spread the unison members of one note evenly around
@@ -335,7 +339,7 @@ constexpr int kMultiDestChoiceValue = 84;
 // deferred matrix trigger destinations.
 constexpr int kMatrixDestFirst = 85;
 constexpr int kMatrixDestCount = kModDestCount - kMatrixDestFirst;
-constexpr int kMaxModPlans = 10 + MacroSixAudioProcessor::kMultiSlotCount
+constexpr int kMaxModPlans = 12 + MacroSixAudioProcessor::kMultiSlotCount
                              * MacroSixAudioProcessor::kMultiMaxTargets;
 
 // Names are sorted at startup; the ids stay stable so the DSP switches do not
@@ -2318,6 +2322,9 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_morph = apvts.getRawParameterValue("morph");
     cachedParam.p_noiseLevel = apvts.getRawParameterValue("noiseLevel");
     cachedParam.p_noiseTilt = apvts.getRawParameterValue("noiseTilt");
+    cachedParam.p_noiseColor = apvts.getRawParameterValue("noiseColor");
+    cachedParam.p_noiseFilterMode =
+        apvts.getRawParameterValue("noiseFilterMode");
     cachedParam.p_auxOscLevel = apvts.getRawParameterValue("auxOscLevel");
     cachedParam.p_oscTrim = apvts.getRawParameterValue("oscTrim");
     cachedParam.p_obxd2Subtype = apvts.getRawParameterValue("obxd2Subtype");
@@ -2366,7 +2373,7 @@ void MacroSixAudioProcessor::cacheParameterPointers()
         seqStepOnParams[(size_t)i] =
             apvts.getRawParameterValue("seqStepOn" + juce::String(i + 1));
     }
-    for (int i = 0; i < 10; ++i)
+    for (int i = 0; i < kMultiSlotCount; ++i)
     {
         cachedParam.p_modSource[(size_t)i] =
             apvts.getRawParameterValue(kModSourceIds[i]);
@@ -2473,6 +2480,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"noiseTilt", 1}, "Noise Filter",
         juce::NormalisableRange<float>(0.5f, 1.0f, 0.001f), 1.0f));
+
+    layout.add(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"noiseColor", 1}, "Noise Color",
+        juce::StringArray{ "White Noise", "Pink Noise", "Brown Noise" }, 0));
+
+    layout.add(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID{"noiseFilterMode", 1}, "Noise Filter Mode",
+        juce::StringArray{ "LP FILTER", "BP FILTER", "HP FILTER" }, 0));
 
     layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"auxOscLevel", 1}, "Aux Oscillator",
@@ -2930,7 +2945,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
     const auto modDests = modDestNames();
     const int defaultModDest = modDestChoiceIndexForId(kMultiDestChoiceValue);
     const int defaultModSource = modSourceDefaultChoiceIndex();
-    for (int m = 1; m <= 10; ++m)
+    for (int m = 1; m <= kMultiSlotCount; ++m)
     {
         const auto prefix = juce::String("mod") + juce::String(m);
 
@@ -3230,9 +3245,11 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
 
     {
         // Logarithmic cutoff sweep from 30 Hz (very dark) to 20 kHz (open).
-        // Two cascaded one-poles give a 12 dB/oct lowpass.
+        // Two cascaded one-poles give a 12 dB/oct lowpass (legacy LP path).
+        // The TPT SVF tables use the same cutoff for the BP/HP modes.
         constexpr float minHz = 30.0f;
         constexpr float maxHz = 20000.0f;
+        constexpr float svfK = 1.41421356237f;
 
         for (int i = 0; i <= kNoiseFilterTableSize; ++i)
         {
@@ -3242,6 +3259,17 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
                 -2.0f * juce::MathConstants<float>::pi * hz
                 / (float)currentSampleRate);
             noiseFilterCoeffTable[(size_t)i] = juce::jlimit(0.0f, 1.0f, coeff);
+
+            const float svfHz = juce::jmin(
+                hz, 0.45f * (float) currentSampleRate);
+            const float g = std::tan(
+                juce::MathConstants<float>::pi * svfHz
+                / (float) currentSampleRate);
+            const float a1 = 1.0f / (1.0f + g * (g + svfK));
+            const float a2 = g * a1;
+            noiseFilterSvfa1Table[(size_t)i] = a1;
+            noiseFilterSvfa2Table[(size_t)i] = a2;
+            noiseFilterSvfa3Table[(size_t)i] = g * a2;
         }
 
         // Open position: coefficient 1.0 makes both one-pole stages a plain
@@ -4168,6 +4196,8 @@ void MacroSixAudioProcessor::startNote(
             v.random1Value = random.nextFloat() * 2.0f - 1.0f;
             v.noiseRng = (uint32_t)random.nextInt() | 1u;
             v.pink0 = v.pink1 = v.pink2 = 0.0f;
+            v.noiseBrown = v.noiseBrownDc = 0.0f;
+            v.noiseSvfIc1 = v.noiseSvfIc2 = 0.0f;
             v.noiseSign = 0;
             v.plaitsModTriggerPending = false;
             v.lfoDelayModValue = 0.0f;
@@ -4400,6 +4430,8 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
     v.random1Value = random.nextFloat() * 2.0f - 1.0f;
     v.noiseRng = (uint32_t)random.nextInt() | 1u;
     v.pink0 = v.pink1 = v.pink2 = 0.0f;
+    v.noiseBrown = v.noiseBrownDc = 0.0f;
+    v.noiseSvfIc1 = v.noiseSvfIc2 = 0.0f;
         v.noiseSign = 0;
     v.plaitsModTriggerPending = false;
     v.lfoDelayModValue = 0.0f;
@@ -4903,6 +4935,72 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         juce::jlimit(0.0f, 1.0f, cachedParam.p_noiseLevel->load());
     const float noiseFilter =
         juce::jlimit(0.0f, 1.0f, cachedParam.p_noiseTilt->load());
+    const int noiseColor =
+        juce::jlimit(0, 2, (int) cachedParam.p_noiseColor->load());
+    const int noiseFilterMode =
+        juce::jlimit(0, 2, (int) cachedParam.p_noiseFilterMode->load());
+
+    // Per-sample noise generator for the selected colour and filter shape.
+    // White + LP runs the legacy two-pole path bit-exactly (the default and
+    // all existing presets stay unchanged). Pink uses the economy Kellet
+    // filter, brown a leaky integrator with DC blocker; BP/HP use a TPT SVF
+    // with the same cutoff table as the lowpass.
+    const auto processNoiseSample = [noiseColor, noiseFilterMode](
+        Voice& v, float coeff, float a1, float a2, float a3) noexcept -> float
+    {
+        constexpr float pinkGain = 0.3338f;
+        constexpr float brownGain = 10.3f;
+        constexpr float svfK = 1.41421356237f;
+
+        const float white = nextNoiseSample(v.noiseRng);
+        float colored = white;
+
+        if (noiseColor == 1)
+        {
+            v.pink0 = 0.99765f * v.pink0 + white * 0.0990460f;
+            v.pink1 = 0.96300f * v.pink1 + white * 0.2965164f;
+            v.pink2 = 0.57000f * v.pink2 + white * 1.0526913f;
+            colored = (v.pink0 + v.pink1 + v.pink2 + white * 0.1848f)
+                      * pinkGain;
+        }
+        else if (noiseColor == 2)
+        {
+            v.noiseBrown = (v.noiseBrown + 0.02f * white) / 1.02f;
+            v.noiseBrownDc += 0.001f * (v.noiseBrown - v.noiseBrownDc);
+            colored = (v.noiseBrown - v.noiseBrownDc) * brownGain;
+        }
+
+        // Legacy two-pole lowpass; also kept warm in BP/HP so switching
+        // back to LP does not step from a stale state.
+        float lpOut = colored;
+
+        if (coeff < 0.9999f)
+        {
+            v.noiseLp += coeff * (colored - v.noiseLp);
+            v.noiseLp2 += coeff * (v.noiseLp - v.noiseLp2);
+            lpOut = v.noiseLp2;
+        }
+        else
+        {
+            v.noiseLp = colored;
+            v.noiseLp2 = colored;
+        }
+
+        if (noiseFilterMode == 0)
+            return lpOut;
+
+        const float v3 = colored - v.noiseSvfIc2;
+        const float v1 = a1 * v.noiseSvfIc1 + a2 * v3;
+        const float v2 = v.noiseSvfIc2 + a2 * v.noiseSvfIc1 + a3 * v3;
+        v.noiseSvfIc1 = 2.0f * v1 - v.noiseSvfIc1;
+        v.noiseSvfIc2 = 2.0f * v2 - v.noiseSvfIc2;
+
+        if (noiseFilterMode == 1)
+            return v1 * svfK;
+
+        return colored - svfK * v1 - v2;
+    };
+
     const float auxOscLevelBase =
         juce::jlimit(0.0f, 1.0f,
             cachedParam.p_auxOscLevel != nullptr
@@ -5371,12 +5469,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         bool seqNoteDest = false;
     };
 
-    std::array<int, 10> modSource{};
-    std::array<int, 10> modDest{};
-    std::array<float, 10> modAmount{};
-    std::array<bool, 10> modEnabled{};
+    std::array<int, kMultiSlotCount> modSource{};
+    std::array<int, kMultiSlotCount> modDest{};
+    std::array<float, kMultiSlotCount> modAmount{};
+    std::array<bool, kMultiSlotCount> modEnabled{};
 
-    for (int m = 0; m < 10; ++m)
+    for (int m = 0; m < kMultiSlotCount; ++m)
     {
         modSource[(size_t)m] =
             (int)cachedParam.p_modSource[(size_t)m]->load();
@@ -5410,7 +5508,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     }
 
     // Map the alphabetical choice index to the stable internal id.
-    for (int m = 0; m < 10; ++m)
+    for (int m = 0; m < kMultiSlotCount; ++m)
     {
         const int sourceChoice = juce::jlimit(
             0, kModSourceCount - 1, modSource[(size_t)m]);
@@ -5434,7 +5532,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     bool seqNoteMode = seqDirectNoteMode;
     float seqNoteDepth = seqDirectNoteMode ? 1.0f : 0.0f;
 
-    for (int m = 0; m < 10; ++m)
+    for (int m = 0; m < kMultiSlotCount; ++m)
         if (modEnabled[(size_t)m] && modSource[(size_t)m] == 8
             && (modDest[(size_t)m] == kNotesDest
                 || modDest[(size_t)m] == kPitchDest))
@@ -5473,7 +5571,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     int modEnabledCount = 0;
     bool modUsesAmountTargets = false;
 
-    for (int m = 0; m < 10; ++m)
+    for (int m = 0; m < kMultiSlotCount; ++m)
     {
         if (!modEnabled[(size_t)m] || modSource[(size_t)m] == 0
             || modDest[(size_t)m] == 0)
@@ -6331,6 +6429,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     // chunk where needed.
     std::array<float, kMaxVoices> voiceNoiseLevel;
     std::array<float, kMaxVoices> voiceNoiseFilterCoeff;
+    std::array<float, kMaxVoices> voiceNoiseSvfa1;
+    std::array<float, kMaxVoices> voiceNoiseSvfa2;
+    std::array<float, kMaxVoices> voiceNoiseSvfa3;
     std::array<float, kMaxVoices> voicePanLeft;
     std::array<float, kMaxVoices> voicePanRight;
     std::array<float, kMaxVoices> voicePanUnisonPos;
@@ -7647,7 +7748,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             // Publish the live source value per matrix slot for the editor's
             // live modulation view (SHOW on Multi rows and the Amount-slider
             // hover/drag preview on normal rows).
-            for (int m = 0; m < 10; ++m)
+            for (int m = 0; m < kMultiSlotCount; ++m)
             {
                 float live = 0.0f;
 
@@ -8379,6 +8480,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     juce::roundToInt(cutoffNorm * (float)kNoiseFilterTableSize));
                 voiceNoiseFilterCoeff[(size_t)vi] =
                     noiseFilterCoeffTable[(size_t)tableIndex];
+                voiceNoiseSvfa1[(size_t)vi] =
+                    noiseFilterSvfa1Table[(size_t)tableIndex];
+                voiceNoiseSvfa2[(size_t)vi] =
+                    noiseFilterSvfa2Table[(size_t)tableIndex];
+                voiceNoiseSvfa3[(size_t)vi] =
+                    noiseFilterSvfa3Table[(size_t)tableIndex];
             }
 
             v.harmonicsValue = juce::jlimit(0.0f, 1.0f, harmonics + harmonicsMod);
@@ -9528,23 +9635,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                     if (effectiveLevel > 0.0001f)
                     {
-                        const float white = nextNoiseSample(v.noiseRng);
-                        const float coeff = voiceNoiseFilterCoeff[(size_t)vi];
-                        float noiseOut = white;
-
-                        if (coeff < 0.9999f)
-                        {
-                            v.noiseLp += coeff * (white - v.noiseLp);
-                            v.noiseLp2 += coeff * (v.noiseLp - v.noiseLp2);
-                            noiseOut = v.noiseLp2;
-                        }
-                        else
-                        {
-                            v.noiseLp = white;
-                            v.noiseLp2 = white;
-                        }
-
-                        const float noise = noiseOut * effectiveLevel * 0.5f;
+                        const float noiseOut = processNoiseSample(
+                            v, voiceNoiseFilterCoeff[(size_t)vi],
+                            voiceNoiseSvfa1[(size_t)vi],
+                            voiceNoiseSvfa2[(size_t)vi],
+                            voiceNoiseSvfa3[(size_t)vi]);
+                        const float noise = noiseOut * effectiveLevel * 0.70711f;
 
                         if (stereo)
                         {
@@ -9733,29 +9829,15 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
                 if (effectiveLevel > 0.0001f)
                 {
-                    const float white = nextNoiseSample(v.noiseRng);
-                    const float coeff = voiceNoiseFilterCoeff[(size_t)vi];
-                    float noiseOut = white;
-
-                    // Two cascaded one-poles (12 dB/oct): the FILTER knob is a
-                    // lowpass cutoff for the added white noise, from white at
-                    // open down to very dark rumble. At coeff 1 the stages are
-                    // assigned directly so the open position is exact white.
-                    if (coeff < 0.9999f)
-                    {
-                        v.noiseLp += coeff * (white - v.noiseLp);
-                        v.noiseLp2 += coeff * (v.noiseLp - v.noiseLp2);
-                        noiseOut = v.noiseLp2;
-                    }
-                    else
-                    {
-                        v.noiseLp = white;
-                        v.noiseLp2 = white;
-                    }
+                    const float noiseOut = processNoiseSample(
+                        v, voiceNoiseFilterCoeff[(size_t)vi],
+                        voiceNoiseSvfa1[(size_t)vi],
+                        voiceNoiseSvfa2[(size_t)vi],
+                        voiceNoiseSvfa3[(size_t)vi]);
 
                     // The noise is part of the voice signal, so it passes
                     // through the filter and amp ADSRs like the oscillator.
-                    const float noise = noiseOut * effectiveLevel * 0.5f;
+                    const float noise = noiseOut * effectiveLevel * 0.70711f;
 
                     if (stereo)
                     {

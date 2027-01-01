@@ -683,9 +683,13 @@ public:
                 "filmValueRightAlign", false);
             const bool noCondense = (bool) box.getProperties().getWithDefault(
                 "filmValueNoCondense", false);
+            const bool smallEllipsis = (bool) box.getProperties()
+                                           .getWithDefault(
+                                               "filmValueSmallEllipsis", false);
             auto glyphs = film::dropdown::layoutValueText(
                 font, text, bounds, leftInset, rightAlign,
-                noCondense ? 1.0f : film::dropdown::valueTextMinScale);
+                noCondense ? 1.0f : film::dropdown::valueTextMinScale,
+                smallEllipsis);
             const auto inkBox = glyphs.getBoundingBox(
                 0, glyphs.getNumGlyphs(), true);
 

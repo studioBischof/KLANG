@@ -121,7 +121,9 @@ Regeln:
   (OSC-Beschreibung) **nicht** verschieben.
 - Werte stehen bei Knobs in der unteren Caption-Zeile (ersetzen das Label,
   gleiche Grundlinie), bei Makro-Slidern daneben oder als Ersatz, bei
-  NOISE LEVEL/FILTER mittig über dem Slider. Kein `+` bei Center-Readouts;
+  den Noise-Dropdowns (Farb-/Filterform-Titelzeile) dahinter, sonst
+  zentriert als Ersatz über dem jeweiligen Slider (Dropdown wird während
+  des Ziehens ausgeblendet, wie bei den Makro-Titeln). Kein `+` bei Center-Readouts;
   Vorzeichen nur wo fachlich nötig (TRIM, bipolare Prozentwerte).
 
 ## 5. Abstände & Ausrichtung
@@ -303,7 +305,7 @@ Wertbogen **3,2 px**, Marker **2,4 px** rund. ER-Mix (Titelleiste, Ø 20):
 - **Klickzonen der Pfeile:** je Seite 16 px neben der Textkante
   (`film::arrow::hitReach = 2 × textGap`, `film::arrow::hitDirection`):
   links = vorheriger Eintrag, rechts = nächster Eintrag. Ein Klick auf den
-  Text selbst behält seine eigene Aktion (Liste öffnen bzw. bei ≤ 2
+  Text selbst behält seine eigene Aktion (Liste öffnen bzw. bei ≤ 3
   Einträgen direkt zyklen). Es gibt keine externen Pfeil-Buttons und keine
   median-/breitestenbasierten Anker mehr.
 - **Filter-/Env-Wertzeilen (einzeilig):** `COMP` links, rechts auf gleicher
@@ -344,14 +346,20 @@ Wertbogen **3,2 px**, Marker **2,4 px** rund. ER-Mix (Titelleiste, Ø 20):
   angewandt, sodass sie beim Zeilenwechsel mitwandert; reicht der Platz
   unter der Zeile nicht für die volle Spaltenhöhe, wird sie an die
   Unterkante des Menübereichs geklemmt (nie über den Menü-Anfang hinaus).
-- **Pfeil-Raum (Designregel für alle Film-Wert-Dropdowns):** Jedes
+- **Pfeil-Raum (Standardregel für alle Film-Wert-Dropdowns):** Jedes
   Wert-Dropdown reserviert links `film::listLayout::valueArrowRoom` (12 px)
   über `filmTextLeftInset`, damit Text, Unterstrich und beide Hover-Pfeile
   (je 8 px neben der Textkante) vollständig innerhalb der Control-Bounds
   liegen; ohne diesen Inset wird der linke Zurück-Pfeil am linken Rand
-  abgeschnitten. Texte bleiben kondensierungsfrei (`filmValueNoCondense`),
-  die Pfeilzonen schrittet links zurück / rechts vor
-  (`PresetComboBox`-Logik mit `arrow::hitDirectionWithLeftArrow`). Die Breite
+  abgeschnitten. Der Inset ist der **Default** im Film-Layout von
+  `MacroSixChoice` (`filmLeftBleed` fällt auf `valueArrowRoom` zurück, wenn
+  nichts gesetzt ist) – er gilt damit auch für manuell platzierte
+  Dropdowns, nicht nur für die vom Section-Builder nach links erweiterten.
+  Wer ein Dropdown manuell setzt, muss die Reserve in seine Bounds
+  einrechnen (Feld um 12 px nach links ziehen bzw. verbreitern); Text und
+  Caption bleiben dabei bündig auf der Content-Kante. Die Pfeilzonen
+  schreiten links zurück / rechts vor (`PresetComboBox`-Logik mit
+  `arrow::hitDirectionWithLeftArrow`, `ModelComboBox` analog). Die Breite
   wird so bemessen, dass Text + 12 px links + Pfeilzone rechts hineinpassen;
   kurze Wert-Dropdowns bleiben kompakt und werden nicht über die
   Sektionsbreite gezogen.
@@ -523,7 +531,10 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   14 px Regular direkt darunter (max. 2 Zeilen); das Herkunftssuffix
   („- MI“ etc.) steht nur in der Modellliste/Hover. Makrozeilen: nur
   Beschreibungslabel uppercase über dem Slider (keine TIMBRE/COLOR-Titel).
-  Noise als Paar halbbreiter Slider (NOISE LEVEL | NOISE LP). Hairline,
+  Noise als Paar halbbreiter Slider; in der Titelzeile darüber sitzen die
+  Farb- (`White Noise` …) und Filterform-Dropdowns (`LP FILTER`/`BP FILTER`/`HP FILTER`) an Stelle
+  der früheren `NOISE LEVEL`-/`NOISE FILTER`-Titel, mit drei Einträgen je
+  per Klick durchschaltend statt Liste. Hairline,
   TUNING-Label, vier 42-px-Knobs COARSE/FINE/BEND/TRIM (Center-Werte s. §6).
 - **SCOPE (fertig):** Titel links (statisch, ohne Unterstrich),
   Segment `PRE|POST|LFO` rechts (132 × 22). Display: `sideWell`-Fläche in
@@ -570,7 +581,8 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   in der Standard-72-px-Zeile. Bei aktivem `1SHOT` ist `FREE` ausgegraut
   (1SHOT überschreibt Free und hält am Zyklusende an, Retrigger je Note).
   Andere Themes unverändert.
-- **MOD MATRIX (Prototyp-Layout umgesetzt):** Spaltenraster SOURCE / DEST /
+- **MOD MATRIX (Prototyp-Layout umgesetzt):** Zwölf Slots in zwei Seiten à
+  sechs Zeilen. Spaltenraster SOURCE / DEST /
   AMOUNT; links pro Zeile der Balkenschalter (4 × 16: aktiv weiß gefüllt,
   inaktiv hohle Hairline-Kontur; Zeileninhalt bleibt auch inaktiv voll
   deckend). Source-/Dest-Dropdowns sind flache Film-Wert-Dropdowns mit
@@ -580,8 +592,9 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   Source-/Dest-Namen (geschlossen und in der offenen Liste samt Ordnernamen)
   werden im Film nur in Großbuchstaben dargestellt. Im geschlossenen Slot
   werden zu lange Namen abgekürzt statt horizontal gestaucht: bei 14 px
-  Regular/0,02 Tracking passen ohne Verschmälerung 49 px in die Quellen-
-  und 63 px in die Ziel-Spalte (rund 7 bzw. 9 Zeichen); Menü und
+  Regular/0,02 Tracking passen ohne Verschmälerung je 48 px in die Quellen-
+  und die Ziel-Spalte (rund 7 Zeichen); längere Namen enden mit kleinem,
+  horizontal auf 62 % gestauchtem Drei-Punkte-Suffix; Menü und
   geschlossener Slot zeigen dasselbe Kürzel, die Tooltip-Karte der offenen
   Liste nennt den vollen Namen (`BrowserEntry::fullName`). Kürzel zentral in
   `modSlotDisplayName`
@@ -591,8 +604,8 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   `P_Timbre`, `P_Morph`, `P_MorphA`, `P_Harm`, `P_Aux` sowie `B_Coarse`,
   `B_Color`; die LFO-Fade-Paare heißen `LFO1/2/3 FIn` und `LFO1/2/3 FOut`.
   Lange, abgeschnittene Listentitel (auch der Mod-Matrix-Liste) zeigen die
-  Vollform als Tooltip-Karte. AMOUNT ist ein horizontaler Slider (dünne Linie, weißer vertikaler Thumb) und nutzt dieselbe 92 px breite
-  Aktionsspalte wie EDIT + SHOW in Multi-Zeilen (4 px Abstand zum DEST-Feld);
+  Vollform als Tooltip-Karte. AMOUNT ist ein horizontaler Slider (dünne Linie, weißer vertikaler Thumb) und nutzt dieselbe 82 px breite
+  Aktionsspalte wie EDIT (36 px) + SHOW (42 px) in Multi-Zeilen (4 px Abstand zum DEST-Feld);
   der Wert erscheint nur beim Regeln mittig unter dem Slider (16 px Zeile).
   Die Zeile zum Hinzufügen ist eine dünne Hairline mit mittigem `+`; beim
   Hovern hellt die ganze Zeilenfläche auf (8 % Weiß-Wash) und Linien/Plus

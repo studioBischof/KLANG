@@ -201,7 +201,7 @@ public:
                 return;
             }
 
-            if (getNumItems() <= 2)
+            if (getNumItems() <= 3)
             {
                 filmStepPending = 2;
                 return;
@@ -1644,7 +1644,9 @@ public:
             font, text, getLocalBounds().toFloat(), leftInset, rightAlign,
             (bool) getProperties().getWithDefault("filmValueNoCondense", false)
                 ? 1.0f
-                : klangtheme::ui::dropdown::valueTextMinScale);
+                : klangtheme::ui::dropdown::valueTextMinScale,
+            (bool) getProperties().getWithDefault("filmValueSmallEllipsis",
+                                                  false));
         const auto ink = glyphs.getBoundingBox(0, glyphs.getNumGlyphs(), true);
         textX = ink.getX();
         textEnd = ink.getRight();
@@ -1674,10 +1676,10 @@ public:
                     return;
                 }
 
-                // Prototype title dropdown: up to two entries toggle
-                // directly; three or more open the list. Title values
+                // Prototype title dropdown: up to three entries toggle
+                // directly; four or more open the list. Title values
                 // (model) always open their list on text click.
-                if (filmTitleDropdown() && getNumItems() <= 2)
+                if (filmTitleDropdown() && getNumItems() <= 3)
                 {
                     filmStepPending = 2; // cycle marker
                     return;
@@ -1699,7 +1701,7 @@ public:
                     return;
                 }
 
-                if (getNumItems() <= 2)
+                if (getNumItems() <= 3)
                 {
                     filmStepPending = 2; // toggle marker
                     return;
@@ -1891,8 +1893,15 @@ public:
             || paramID == "diodeSubtype" || paramID == "xpanderSubtype"
             || paramID == "cascadeLpSubtype" || paramID == "cascadeSubtype"
             || paramID == "envMode" || paramID == "auxEnvMode"
-            || paramID == "ampEnvMode")
+            || paramID == "ampEnvMode" || paramID == "noiseColor"
+            || paramID == "noiseFilterMode")
             box.getProperties().set("filmValueUpperCase", true);
+
+        // Film noise title-row choices: semi-bold like the section-title
+        // dropdowns. (The left arrow room is the standard film value-
+        // dropdown inset, see resized().)
+        if (paramID == "noiseColor" || paramID == "noiseFilterMode")
+            box.getProperties().set("filmValueSemiBold", true);
 
         // Film: env-mode rows are right-aligned; the section builder adds
         // right arrow room so the value ends flush with the content edge.
@@ -2111,9 +2120,11 @@ public:
 
         if (klangtheme::filmBase)
         {
-            // Film value/panel dropdowns: the combo spans the full row
-            // including the left arrow room (the section builder widens the
-            // component left by that amount, see filmLeftBleed). Caption and
+            // Film value/panel dropdowns (standard rule): the combo spans
+            // the full row including the left arrow room. The inset defaults
+            // to valueArrowRoom so every manually placed dropdown also
+            // reserves it; the section builder widens its components left by
+            // the same amount and sets filmLeftBleed explicitly. Caption and
             // value text stay flush with the section content edge; hover
             // triangles flank the text and are hit-tested inside the combo.
             prevButton.setVisible(false);
@@ -2122,7 +2133,7 @@ public:
             label.setBorderSize(juce::BorderSize<int>(0));
 
             const int bleed = (int) getProperties().getWithDefault(
-                "filmLeftBleed", 0);
+                "filmLeftBleed", klangtheme::ui::listLayout::valueArrowRoom);
             auto r = getLocalBounds();
 
             if (showLabel)

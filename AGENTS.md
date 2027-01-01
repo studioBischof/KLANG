@@ -132,6 +132,14 @@ Mehrfacheinträge.
   reicht für die Iteration. Erst beim **Release** (oder auf ausdrückliche
   Anweisung des Nutzers) die echten Tests/Prüfungen für die Plugin-Dateien
   fahren.
+- **Builds/Unit-Tests nur für den Release-Zyklus (Nutzer-Vorgabe):** Bei
+  lokalen Feature-Änderungen und -Entwicklungen **keine** Unit-Tests laufen
+  lassen und kein `KLANGRender` nur zur Zwischenkontrolle bauen — auch keine
+  `--unit-tests`- oder Probe-Läufe „zur Sicherheit". Lokal reicht der Build
+  des benötigten Targets (z. B. `KLANG_VST3`) plus kurzer Host-Test durch den
+  Nutzer. Die vollständigen Tests (Unit-Tests, `KLANGRender`-Probes,
+  `run-checks.ps1`) sind dem Release-Zyklus bzw. einer ausdrücklichen
+  Anweisung des Nutzers vorbehalten.
 - Beim Release / auf Anweisung: `pwsh tools/run-checks.ps1` laufen lassen (baut
   `KLANGRender`, 40 Gate-Checks inkl. Unit-Tests, Layout- und
   Content-Validierung, `--check-mcp` + Doku-Sync, Nulltest-Hashes, advisory

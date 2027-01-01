@@ -930,6 +930,42 @@ juce::String defaultEnvModeTooltip(int modeIndex)
     }
 }
 
+// One-sentence character descriptions for the noise colour choices. The
+// title words (colour and source kind) are not repeated in the text.
+// Tooltips.json can override each entry via "noiseColor.<index>".
+juce::String defaultNoiseColorTooltip(int index)
+{
+    switch (juce::jlimit(0, 2, index))
+    {
+    case 0:
+        return "Bright and even, carrying equal energy across the whole frequency range.";
+    case 1:
+        return "Balanced and natural, gently leaning toward the low end like wind or rainfall.";
+    case 2:
+        return "Deep and dark, with nearly all its energy gathered in the lowest frequencies.";
+    default:
+        return {};
+    }
+}
+
+// Tooltip tail for the noise filter shapes: the title already names the
+// shape, so only the closing clause (what happens beyond the cutoff) is
+// stated. Tooltips.json can override each entry via "noiseFilterMode.<index>".
+juce::String defaultNoiseFilterModeTooltip(int index)
+{
+    switch (juce::jlimit(0, 2, index))
+    {
+    case 0:
+        return "Rolls off the highs above it at 12 dB per octave.";
+    case 1:
+        return "Falling away at 12 dB per octave on both sides.";
+    case 2:
+        return "Removes the lows below it at 12 dB per octave.";
+    default:
+        return {};
+    }
+}
+
 // One-sentence defaults for every mod-matrix source/destination entry, keyed
 // by the full choice string from the parameter (for example "LFO/LFO 1" or
 // "Osc/Coarse"). Tooltips.json overrides each entry under
@@ -972,8 +1008,8 @@ juce::String defaultModEntryTooltip(const juce::String& fullName)
         { "Osc/FM", "Provides a continuous pitch offset to the oscillator." },
         { "Osc/Harmonics", "Moves the partial-count axis of the active Plaits engine." },
         { "Osc/Morph", "Blends through the shape axis of the active Plaits engine." },
-        { "Osc/Noise", "Adds or removes hiss in the oscillator mix." },
-        { "Osc/Noise Filter", "Controls a 12-dB/oct lowpass on the added hiss." },
+        { "Osc/Noise", "Adds or removes noise in the oscillator mix." },
+        { "Osc/Noise Filter", "Sets the cutoff of the noise filter." },
         { "Voices/Detune", "Changes how far apart the stacked unison voices are tuned." },
         { "Voices/Pan Spread", "Fans the unison stack and internal sources across the stereo field." },
         { "Osc/Aux OSC", "Blends between the main model output and its independent secondary signal path." },
@@ -3690,7 +3726,26 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     noiseKnob->setFullWidthTrack(true);
     noiseKnob->onDragText = [this](const juce::String& valueText)
     {
-        updateFilmSliderLabel(filmNoiseLevelLabel, "NOISE LEVEL", valueText);
+        // The choice dropdown occupies this title slot; the label only
+        // overlays it while the level slider is being dragged. The value
+        // sits behind the dropdown text when it fits, otherwise it replaces
+        // the dropdown text at the same position.
+        juce::String title;
+
+        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+                processor.apvts.getParameter("noiseColor")))
+            title = choice->getCurrentChoiceName().toUpperCase();
+
+        filmNoiseLevelLabel.setVisible(valueText.isNotEmpty());
+        updateFilmSliderLabel(filmNoiseLevelLabel, title, valueText);
+        filmNoiseLevelLabel.setVisible(valueText.isNotEmpty());
+        // Like the macro titles: inline behind the dropdown text when it
+        // fits in its half, otherwise the centred value replaces the
+        // dropdown. The dropdown itself stays hidden while dragging so its
+        // text cannot show through doubled under the overlay.
+        if (noiseColorChoice != nullptr)
+            noiseColorChoice->setVisible(valueText.isEmpty());
+        filmNoiseLevelLabel.toFront(false);
     };
     content.addAndMakeVisible(*noiseKnob);
 
@@ -3819,10 +3874,56 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     noiseTiltSlider->setFullWidthTrack(true);
     noiseTiltSlider->onDragText = [this](const juce::String& valueText)
     {
-        updateFilmSliderLabel(filmNoiseFilterLabel, "NOISE LP", valueText);
+        // Like the level: value behind the dropdown text (here the filter
+        // shape) when it fits, otherwise replacing it. The filter value is
+        // shown as a frequency (the stored 0.5..1.0 range is the upper half
+        // of the 30 Hz..20 kHz logarithmic table).
+        juce::String title;
+
+        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
+                processor.apvts.getParameter("noiseFilterMode")))
+            title = choice->getCurrentChoiceName().toUpperCase();
+
+        juce::String hzText;
+
+        if (valueText.isNotEmpty())
+        {
+            const float stored = juce::jlimit(
+                0.5f, 1.0f,
+                processor.apvts.getRawParameterValue("noiseTilt")->load());
+            const float hz = 30.0f * std::pow(20000.0f / 30.0f, stored);
+            hzText = polyparam::formatFrequency(hz);
+        }
+
+        filmNoiseFilterLabel.setVisible(valueText.isNotEmpty());
+        updateFilmSliderLabel(filmNoiseFilterLabel, title, hzText);
+        filmNoiseFilterLabel.setVisible(valueText.isNotEmpty());
+        if (noiseFilterModeChoice != nullptr)
+            noiseFilterModeChoice->setVisible(valueText.isEmpty());
+        filmNoiseFilterLabel.toFront(false);
     };
     noiseTiltSlider->setVisible(false);
     content.addAndMakeVisible(*noiseTiltSlider);
+
+    // The noise colour and filter-shape choices sit in the title row above
+    // the sliders (in place of the NOISE LEVEL / NOISE FILTER captions), in
+    // the same semi-bold title style with an underline. With three entries
+    // each they cycle on click instead of opening a list.
+    noiseColorChoice = std::make_unique<MacroSixChoice>(
+        processor.apvts, "noiseColor", "Noise Color");
+    registerTooltipKey(*noiseColorChoice, "noiseColor");
+    noiseColorChoice->setLabelVisible(false);
+    noiseColorChoice->setCompact(true);
+    noiseColorChoice->setVisible(false);
+    content.addAndMakeVisible(*noiseColorChoice);
+
+    noiseFilterModeChoice = std::make_unique<MacroSixChoice>(
+        processor.apvts, "noiseFilterMode", "Noise Filter Mode");
+    registerTooltipKey(*noiseFilterModeChoice, "noiseFilterMode");
+    noiseFilterModeChoice->setLabelVisible(false);
+    noiseFilterModeChoice->setCompact(true);
+    noiseFilterModeChoice->setVisible(false);
+    content.addAndMakeVisible(*noiseFilterModeChoice);
 
     for (auto* noiseLabel : { &filmNoiseLevelLabel, &filmNoiseFilterLabel })
     {
@@ -3834,8 +3935,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         noiseLabel->setVisible(false);
         content.addAndMakeVisible(*noiseLabel);
     }
-    filmNoiseLevelLabel.setText("NOISE LEVEL", juce::dontSendNotification);
-    filmNoiseFilterLabel.setText("NOISE LP", juce::dontSendNotification);
+    filmNoiseLevelLabel.setText("WHITE NOISE", juce::dontSendNotification);
+    filmNoiseFilterLabel.setText("LP FILTER", juce::dontSendNotification);
 
     filmDivider.setInterceptsMouseClicks(false, false);
     filmDivider.setVisible(false);
@@ -6580,6 +6681,14 @@ void MacroSixEditor::installControlTooltipsTemplate()
         setIfMissing("irModel." + juce::String(model),
                      defaultIrModelTooltip(model));
 
+    for (int choice = 0; choice < 3; ++choice)
+    {
+        setIfMissing("noiseColor." + juce::String(choice),
+                     defaultNoiseColorTooltip(choice));
+        setIfMissing("noiseFilterMode." + juce::String(choice),
+                     defaultNoiseFilterModeTooltip(choice));
+    }
+
     for (auto* paramId : { "mod1Source", "mod1Dest" })
     {
         const auto prefix = juce::String(paramId).endsWith("Dest")
@@ -6657,6 +6766,21 @@ juce::String MacroSixEditor::envModeTooltipText(
         return fromFile;
 
     return defaultEnvModeTooltip(index);
+}
+
+juce::String MacroSixEditor::noiseChoiceTooltipText(
+    const juce::String& paramId, int choiceIndex) const
+{
+    const int index = juce::jlimit(0, 2, choiceIndex);
+    const auto fromFile =
+        controlTooltipText(paramId + "." + juce::String(index));
+
+    if (fromFile.isNotEmpty())
+        return fromFile;
+
+    return paramId == "noiseFilterMode"
+               ? defaultNoiseFilterModeTooltip(index)
+               : defaultNoiseColorTooltip(index);
 }
 
 juce::String MacroSixEditor::irModelTooltipText(int modelIndex) const
@@ -7048,6 +7172,25 @@ void MacroSixEditor::registerControlTooltipAnchors()
                                                    0, 3, (int) value->load())
                                              : 0;
                         return envModeTooltipText(key, mode);
+                    },
+                    maxWidthProvider, key);
+            }
+            else if (key == "noiseColor" || key == "noiseFilterMode")
+            {
+                // Hovering the closed dropdown describes the currently
+                // selected entry (one sentence, without repeating its title).
+                registerDynamicExplanationAnchor(
+                    anchor,
+                    [this, key]
+                    {
+                        const auto* value =
+                            processor.apvts.getRawParameterValue(key);
+                        const int choiceIndex = value != nullptr
+                                                    ? juce::jlimit(
+                                                          0, 2,
+                                                          (int) value->load())
+                                                    : 0;
+                        return noiseChoiceTooltipText(key, choiceIndex);
                     },
                     maxWidthProvider, key);
             }
@@ -7848,6 +7991,10 @@ void MacroSixEditor::showChoiceMenu(ModelComboBox& box)
                 || choiceParamId == "ampEnvMode")
                 return envModeTooltipText(choiceParamId, entry.id);
 
+            if (choiceParamId == "noiseColor"
+                || choiceParamId == "noiseFilterMode")
+                return noiseChoiceTooltipText(choiceParamId, entry.id);
+
             const auto* filterValue =
                 processor.apvts.getRawParameterValue("filterType");
             const int filterType = filterValue != nullptr
@@ -8125,7 +8272,7 @@ float MacroSixEditor::seqNoteDisplayDepth() const
     if (seqNoteSourceChoice < 0)
         return depth;
 
-    for (int m = 1; m <= 10; ++m)
+    for (int m = 1; m <= kModSlotCount; ++m)
     {
         const auto prefix = "mod" + juce::String(m);
         auto* enabled =
@@ -10865,7 +11012,7 @@ void MacroSixEditor::applyNoiseOscControls()
         noiseOscDescription.setText(
             auxMode ? (auxText != nullptr ? juce::String(auxText)
                                           : juce::String())
-                    : juce::String("Adds filtered white noise to the signal."),
+                    : juce::String("Adds noise at the selected color and filter."),
             juce::dontSendNotification);
     noiseOscDescription.setVisible(true);
     resized();
@@ -12511,9 +12658,10 @@ void MacroSixEditor::setFilmGlideMode(int mode)
     syncFilmGlideButtons();
 }
 
-void MacroSixEditor::updateFilmSliderLabel(juce::Label& label,
+bool MacroSixEditor::updateFilmSliderLabel(juce::Label& label,
                                            const juce::String& title,
-                                           const juce::String& valueText)
+                                           const juce::String& valueText,
+                                           bool centredFallback)
 {
     const bool active = (bool) label.getProperties().getWithDefault(
         "filmSliderValueActive", false);
@@ -12536,7 +12684,7 @@ void MacroSixEditor::updateFilmSliderLabel(juce::Label& label,
         }
 
         label.setText(title, juce::dontSendNotification);
-        return;
+        return true;
     }
 
     if (! active)
@@ -12569,14 +12717,27 @@ void MacroSixEditor::updateFilmSliderLabel(juce::Label& label,
         label.setJustificationType(juce::Justification::centredLeft);
         label.setBounds(baseX, baseY, baseW, baseH);
         label.setText(inlineText, juce::dontSendNotification);
+        return true;
     }
-    else
+
+    if (centredFallback)
     {
-        // Fallback: hide the label text and centre the value over the slider.
+        // Fallback (macro sliders): hide the label text and centre the value
+        // over the slider.
         label.setJustificationType(juce::Justification::centred);
         label.setBounds(baseX + border.getLeft(), baseY, baseW, baseH);
         label.setText(valueText, juce::dontSendNotification);
     }
+    else
+    {
+        // Fallback: the value replaces the title text at the same
+        // left-aligned position instead of centring over it.
+        label.setJustificationType(juce::Justification::centredLeft);
+        label.setBounds(baseX, baseY, baseW, baseH);
+        label.setText(valueText, juce::dontSendNotification);
+    }
+
+    return false;
 }
 
 void MacroSixEditor::layoutFilmVoices()
@@ -12892,7 +13053,11 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
         const int tuningRowY = sectionBottom - pad - knobRowH;
         const int tuningHeaderY = tuningRowY - 8 - tuningHeaderH;
         const int dividerY = tuningHeaderY - 6 - 1;
-        const int noiseRowY = dividerY - 8 - 40;
+        // Title row (noise colour / filter shape choices) plus slider row.
+        constexpr int noiseTitleRowH = 24;
+        constexpr int noiseSliderRowH = 23;
+        const int noiseRowH = noiseTitleRowH + noiseSliderRowH;
+        const int noiseRowY = dividerY - 8 - noiseRowH;
         const int rowsBottom = noiseRowY - 8;
         const int rowsTop = headerY + 26 + 34 + 10;
 
@@ -12971,49 +13136,86 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
             auxOscKnob->setVisible(false);
         }
 
-        // Noise pair: two half-width horizontal sliders.
+        // Noise pair: the title row holds the noise colour (left) and
+        // filter-shape (right) choices in place of the former captions;
+        // the two half-width sliders sit directly below them. The caption
+        // labels only overlay the choices while a slider is dragged.
+        const int noiseHalfW = (w - 8) / 2;
+
+        // Both fields carry the 12 px left arrow room inside their bounds
+        // (standard filmLeftBleed default in MacroSixChoice): the text stays flush with
+        // the former captions at x - 5 while the left hover triangle gets
+        // room inside the field instead of being clipped at its edge. The
+        // extra width keeps the text area (minus both arrow rooms) at
+        // least the half width, so "BROWN NOISE" is not squeezed.
+        if (noiseColorChoice != nullptr)
+        {
+            noiseColorChoice->setVisible(true);
+            noiseColorChoice->setBounds(x - 5 - 12, noiseRowY,
+                                        noiseHalfW + 24, noiseTitleRowH);
+        }
+
+        if (noiseFilterModeChoice != nullptr)
+        {
+            noiseFilterModeChoice->setVisible(true);
+            noiseFilterModeChoice->setBounds(x + noiseHalfW + 8 - 5 - 12,
+                                             noiseRowY, noiseHalfW + 24,
+                                             noiseTitleRowH);
+        }
+
         if (noiseKnob != nullptr)
         {
             noiseKnob->setVisible(true);
             noiseKnob->setFullWidthTrack(false);
-            const int halfW = (w - 8) / 2;
-            noiseKnob->setBounds(x, noiseRowY + 17, halfW, 23);
+            noiseKnob->setBounds(x, noiseRowY + noiseTitleRowH, noiseHalfW,
+                                 noiseSliderRowH);
         }
 
         if (noiseTiltSlider != nullptr)
         {
             noiseTiltSlider->setVisible(true);
             noiseTiltSlider->setFullWidthTrack(false);
-            const int halfW = (w - 8) / 2;
-            noiseTiltSlider->setBounds(x + halfW + 8, noiseRowY + 17, halfW,
-                                       23);
+            noiseTiltSlider->setBounds(x + noiseHalfW + 8,
+                                       noiseRowY + noiseTitleRowH, noiseHalfW,
+                                       noiseSliderRowH);
         }
+
+        // The drag overlays use the dropdowns' own font (semi-bold, value
+        // tracking) so the title part aligns exactly over the dropdown text
+        // and the value can sit right behind it.
+        const auto noiseLabelFont = klangfont::filmLabelFont(
+            klangtheme::film::typography::minTextScale, true,
+            klangtheme::film::typography::trackingValue);
 
         for (auto* noiseLabel : { &filmNoiseLevelLabel,
                                   &filmNoiseFilterLabel })
         {
-            noiseLabel->setFont(rowFont);
+            noiseLabel->setFont(noiseLabelFont);
             noiseLabel->setColour(juce::Label::textColourId,
                                   klangtheme::film::colour::textLabel);
-            noiseLabel->setVisible(true);
+            noiseLabel->setVisible(
+                (bool) noiseLabel->getProperties().getWithDefault(
+                    "filmSliderValueActive", false));
         }
 
-        // Centred value display must sit exactly over its slider (no -5
-        // left-alignment inset); left-aligned titles keep the inset.
-        const int levelInset =
-            filmNoiseLevelLabel.getJustificationType()
-                    == juce::Justification::centred
-                ? 0
-                : 5;
-        const int filterInset =
-            filmNoiseFilterLabel.getJustificationType()
-                    == juce::Justification::centred
-                ? 0
-                : 5;
-        filmNoiseLevelLabel.setBounds(x - levelInset, noiseRowY,
-                                      (w - 8) / 2, 17);
-        filmNoiseFilterLabel.setBounds(x + (w - 8) / 2 + 8 - filterInset,
-                                       noiseRowY, (w - 8) / 2, 17);
+        // Drag overlays start flush with the dropdown text (x - 5) and stay
+        // inside their half, like the macro titles: value inline behind the
+        // dropdown text when it fits in the half, otherwise the centred
+        // value replaces the dropdown. The dropdown stays hidden for the
+        // whole drag (drag handler, and a resize during the drag keeps it
+        // hidden here) so its text cannot double with the overlay. The
+        // overlay sits 4 px lower than the field top: the label's centred
+        // text otherwise lands above the dropdown glyph baseline.
+        filmNoiseLevelLabel.setBounds(x - 5, noiseRowY + 4, noiseHalfW,
+                                      noiseTitleRowH);
+        filmNoiseFilterLabel.setBounds(x + noiseHalfW + 8 - 5, noiseRowY + 4,
+                                       noiseHalfW, noiseTitleRowH);
+
+        if (noiseColorChoice != nullptr && filmNoiseLevelLabel.isVisible())
+            noiseColorChoice->setVisible(false);
+
+        if (noiseFilterModeChoice != nullptr && filmNoiseFilterLabel.isVisible())
+            noiseFilterModeChoice->setVisible(false);
 
         filmDivider.setBounds(x, dividerY, w, 1);
         filmDivider.setVisible(true);
@@ -13230,23 +13432,27 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
 
     const int contentW = frame.getWidth();
     const int arrowRoom = klangtheme::film::listLayout::valueArrowRoom;
-    const int destX = x + 78; // DEST sits closer to SOURCE
+    const int destX = x + 82; // DEST starts here: source/dest text budgets equal (48 px each)
 
     // Film follows the prototype: 4 x 16 bar switch, flat value dropdowns
     // (text on the column edge, combo bounds widened left for the flanking
-    // back arrow) and a full-width bipolar amount slider in the same 92 px
-    // right-hand column that holds EDIT + SHOW on Multi rows.
-    const int btnW = 44;
+    // back arrow) and a full-width bipolar amount slider in the same 82 px
+    // right-hand column that holds EDIT (36 px) + SHOW (42 px) on Multi
+    // rows. The narrower buttons (SHOW text is ~34 px at 14 px Medium)
+    // free 10 px of the old 92 px column for the destination dropdown.
+    const int editBtnW = 36;
+    const int showBtnW = 42;
     const int btnGap = 4;
-    const int amountW = btnW * 2 + btnGap;
+    const int amountW = editBtnW + btnGap + showBtnW;
     const int amountX = x + contentW - amountW;
     const int sourceX = x + klangtheme::film::layout::panelPadding;
     const int headerY = y + klangtheme::film::layout::panelPadding
                         + klangtheme::film::layout::sectionHeaderHeight
                         + klangtheme::film::layout::blockGap; // 46
     const int rowOffset = 25;
-    const int rowGap =
-        klangtheme::film::space::xxl + klangtheme::film::space::xs; // 40
+    // 6 slots per page: first row at y+71, pitch 34 (28 px control height
+    // + 6 px gap), last row ends at y+269 of the 282 px section.
+    const int rowGap = 34;
 
     // The default Label border shifts text right by 5 px; move the header
     // boxes left by that amount so headers align with the column text.
@@ -13323,9 +13529,21 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
         // horizontally condense the already-small 14 px lettering.
         src.getProperties().set("filmValueNoCondense", true);
         dst.getProperties().set("filmValueNoCondense", true);
+        // Ellipsised slot names end in a small (0.62x squeezed) three-dot
+        // suffix instead of the full-width shaped-text ellipsis.
+        src.getProperties().set("filmValueSmallEllipsis", true);
+        dst.getProperties().set("filmValueSmallEllipsis", true);
         const int srcLeft = sourceX - arrowRoom - sourceArrowShift;
         const int dstLeft = destX - arrowRoom;
-        src.setBounds(srcLeft, rowY, dstLeft - srcLeft, klangtheme::film::layout::controlHeight);
+        // Shared arrow corridor: the source combo extends 6 px into the
+        // destination combo's left arrow room. Only one dropdown shows its
+        // flanking arrows at a time, so the middle gap does not need
+        // reserving room for two arrows. With destX at +82 the source and
+        // destination text budgets come out equal (48 px each): source
+        // combo 88 px wide (28 left inset + 12 right room), destination
+        // combo 72 px (12 + 12), leaving an 18 px corridor between texts.
+        const int corridorShare = 6;
+        src.setBounds(srcLeft, rowY, dstLeft - srcLeft + corridorShare, klangtheme::film::layout::controlHeight);
         // Multi rows and normal rows share the right-hand action column: the
         // destination ends 4 px before it (where EDIT/SHOW start on Multi
         // rows) and the Amount slider spans its full width on normal rows.
@@ -13347,8 +13565,8 @@ void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,
             const int btnH = klangtheme::film::layout::buttonHeight;
             const int btnY = rowY + (klangtheme::film::layout::controlHeight
                                      - btnH) / 2;
-            editButton->setBounds(btnX, btnY, btnW, btnH);
-            showButton->setBounds(btnX + btnW + btnGap, btnY, btnW, btnH);
+            editButton->setBounds(btnX, btnY, editBtnW, btnH);
+            showButton->setBounds(btnX + editBtnW + btnGap, btnY, showBtnW, btnH);
         }
         // Value readout centred under the horizontal slider (hidden until
         // the slider is adjusted, see onDragStart/onValueChange).
@@ -14183,6 +14401,12 @@ void MacroSixEditor::resized()
 
     if (modelChoice != nullptr)
         modelChoice->setPopupScale(scale);
+
+    if (noiseColorChoice != nullptr)
+        noiseColorChoice->setPopupScale(scale);
+
+    if (noiseFilterModeChoice != nullptr)
+        noiseFilterModeChoice->setPopupScale(scale);
 
     const float filmScale = klangtheme::film::layout::titlebarScale;
     const auto filmPx = [filmScale](float value)

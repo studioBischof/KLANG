@@ -31,11 +31,15 @@ overwritten.
   (`0.000…1.000`). Braids uses TIMBRE + COLOR, Plaits uses HARMONICS + TIMBRE
   + MORPH.
 - Noise: `noiseLevel` (normalised `0.000…1.000`, linear slider) plus
-  `noiseTilt` (normalised `0.000…1.000` noise filter lowpass cutoff; `0.000`
-  is the old 50 % point ~775 Hz, `1.000` = fully open white noise, sweeping
-  to 20 kHz at 12 dB/oct). Both are modulation-matrix destinations
-  (`Osc/Noise`, `Osc/Noise Filter`) and CLAP polyphonic host parameters
-  (`noiseLevel`, `noiseTilt`). On Plaits models with an independent AUX
+  `noiseColor` (**White Noise** / **Pink Noise** / **Brown Noise**),
+  `noiseFilterMode` (**LP FILTER** / **BP FILTER** / **HP FILTER**) and `noiseTilt` (noise filter
+  cutoff; `0.000` is the old 50 % point ~775 Hz, `1.000` = fully open,
+  sweeping to 20 kHz; LP is the legacy 12 dB/oct lowpass, BP/HP use a
+  12 dB/oct SVF). Defaults are White Noise + LP, so existing presets keep
+  their exact sound. `noiseLevel` and `noiseTilt` are modulation-matrix
+  destinations (`Osc/Noise`, `Osc/Noise Filter`) and CLAP polyphonic host
+  parameters (`noiseLevel`, `noiseTilt`); colour and filter shape are
+  host/menu choice parameters. On Plaits models with an independent AUX
   output the title switches between **AUX OSC** (default) and **NOISE**; the
   AUX slider blends `0.000` main only / `0.500` main + AUX / `1.000` AUX only
   (`auxOscLevel`, `Osc/Aux OSC`).
@@ -66,7 +70,7 @@ overwritten.
   evaluation across lockstep voices, envelope-modulation fast path, tape
   and resampler fast paths; around 10–20 % less CPU in 24-voice unison
   benchmarks (48 kHz/512 samples). Details: `docs/r4-klangneutral-plan.md`.
-- Envelopes, Surge filters, three identical LFOs, 10-slot mod matrix and step
+- Envelopes, Surge filters, three identical LFOs, 12-slot mod matrix and step
   sequencer from the shared core. 16 filter types, including OB-Xd Xpander and
   the 24 dB Cytomic Cascade; K35 runs with 2× filter oversampling.
 - **Unified, grouped mod-matrix:** 131 destinations with a per-family mask,

@@ -907,9 +907,13 @@ int runKlangRender(int argc, char** argv)
             klangtheme::film::typography::minTextScale, false,
             klangtheme::film::typography::trackingValue);
         // Film layoutModMatrixSection (228 px content column, 14 px text,
-        // tracking 0.02):
-        //   source text box = 89 - (12 + 16) - 12 = 49 px
-        //   destination text box = 87 - 12 - 12 = 63 px
+        // tracking 0.02): source and destination budgets are equal:
+        //   source text box = 88 - (12 + 16) - 12 = 48 px (combo overlaps
+        //     the destination's left arrow room by the 6 px shared corridor)
+        //   destination text box = 72 - 12 - 12 = 48 px
+        // Names over budget are ellipsised in the slot (small squeezed
+        // three-dot suffix); the tooltip card carries the full name
+        // (BrowserEntry::fullName).
         auto dump = [&](const char* paramId, float budget)
         {
             auto* choice = dynamic_cast<juce::AudioParameterChoice*>(
@@ -940,8 +944,8 @@ int runKlangRender(int argc, char** argv)
                           << juce::String(r.width, 1) << " px  ["
                           << r.leaf << "]\n";
         };
-        dump("mod1Source", 49.0f);
-        dump("mod1Dest", 63.0f);
+        dump("mod1Source", 48.0f);
+        dump("mod1Dest", 48.0f);
         klangfont::filmFontActive() = wasActive;
         return 0;
     }
@@ -4863,6 +4867,174 @@ int runKlangRender(int argc, char** argv)
                  && approx(levelFromText, 0.25f);
         }
 
+        // Colour and filter-shape choice parameters (defaults keep the old
+        // white + lowpass sound bit-exactly).
+        juce::StringArray colorNames;
+        juce::StringArray modeNames;
+        int colorDefault = -1;
+        int modeDefault = -1;
+
+        if (auto* color = dynamic_cast<juce::AudioParameterChoice*>(
+                p->apvts.getParameter("noiseColor")))
+        {
+            colorNames = color->choices;
+            colorDefault = color->getIndex();
+        }
+
+        if (auto* mode = dynamic_cast<juce::AudioParameterChoice*>(
+                p->apvts.getParameter("noiseFilterMode")))
+        {
+            modeNames = mode->choices;
+            modeDefault = mode->getIndex();
+        }
+
+        ok = ok
+             && colorNames == juce::StringArray{ "White Noise", "Pink Noise",
+                                                 "Brown Noise" }
+             && modeNames == juce::StringArray{ "LP FILTER", "BP FILTER",
+                                                "HP FILTER" }
+             && colorDefault == 0 && modeDefault == 0;
+
+        // Audio checks: render the same note with and without noise under a
+        // fixed seed and subtract the oscillator bed. Every colour/filter
+        // combination must stay finite and clearly audible, and colours and
+        // filter shapes must produce different noise signals.
+        const auto oldSeed = juce::SystemStats::getEnvironmentVariable(
+            "KLANG_RANDOM_SEED", {});
+#if defined(_WIN32)
+        _putenv_s("KLANG_RANDOM_SEED", "20260101");
+#else
+        setenv("KLANG_RANDOM_SEED", "20260101", 1);
+#endif
+
+        auto setParam = [](MacroSixAudioProcessor& proc, const char* id,
+                           float value)
+        {
+            if (auto* param = proc.apvts.getParameter(id))
+                param->setValueNotifyingHost(param->convertTo0to1(value));
+        };
+
+        auto buildNoiseProcessor = [&](float noiseLevel, int color, int mode)
+        {
+            auto proc = std::make_unique<MacroSixAudioProcessor>();
+            setParam(*proc, "shape", 0.0f);
+            setParam(*proc, "timbre", 0.0f);
+            setParam(*proc, "color", 0.0f);
+            setParam(*proc, "cutoff", 20000.0f);
+            setParam(*proc, "resonance", 0.0f);
+            setParam(*proc, "drive", 0.0f);
+            setParam(*proc, "filterEnvAmount", 0.0f);
+            setParam(*proc, "velocityToCutoff", 0.0f);
+            setParam(*proc, "velocityToAmp", 0.0f);
+            setParam(*proc, "keytrack", 0.0f);
+            setParam(*proc, "noiseLevel", noiseLevel);
+            setParam(*proc, "noiseTilt", 0.70f);
+            setParam(*proc, "noiseColor", (float) color);
+            setParam(*proc, "noiseFilterMode", (float) mode);
+            setParam(*proc, "ampAttack", 0.001f);
+            setParam(*proc, "ampDecay", 0.1f);
+            setParam(*proc, "ampSustain", 100.0f);
+            setParam(*proc, "ampRelease", 0.02f);
+            setParam(*proc, "lfoAmount", 0.0f);
+            setParam(*proc, "lfo2Amount", 0.0f);
+            setParam(*proc, "lfo3Amount", 0.0f);
+            setParam(*proc, "lfoToAmp", 0.0f);
+            setParam(*proc, "lfo2ToAmp", 0.0f);
+            setParam(*proc, "lfo3ToAmp", 0.0f);
+            setParam(*proc, "masterFxEnabled", 0.0f);
+            setParam(*proc, "voiceCount", 1.0f);
+            setParam(*proc, "unison", 1.0f);
+            setParam(*proc, "spread", 0.0f);
+            setParam(*proc, "detune", 0.0f);
+            setParam(*proc, "oscTrigger", 1.0f);
+            proc->setPlayConfigDetails(0, 2, 48000.0, 256);
+            proc->prepareToPlay(48000.0, 256);
+            return proc;
+        };
+
+        auto noiseDiffRms = [&](int color, int mode)
+        {
+            auto base = buildNoiseProcessor(0.0f, color, mode);
+            auto test = buildNoiseProcessor(1.0f, color, mode);
+            juce::AudioBuffer<float> baseBuffer(2, 256);
+            juce::AudioBuffer<float> testBuffer(2, 256);
+            juce::MidiBuffer baseMidi;
+            juce::MidiBuffer testMidi;
+            double sum = 0.0;
+            int count = 0;
+
+            for (int block = 0; block < 24; ++block)
+            {
+                baseMidi.clear();
+                testMidi.clear();
+                baseBuffer.clear();
+                testBuffer.clear();
+
+                if (block == 0)
+                {
+                    baseMidi.addEvent(
+                        juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100),
+                        0);
+                    testMidi.addEvent(
+                        juce::MidiMessage::noteOn(1, 60, (juce::uint8) 100),
+                        0);
+                }
+
+                base->processBlock(baseBuffer, baseMidi);
+                test->processBlock(testBuffer, testMidi);
+
+                if (block >= 2)
+                {
+                    for (int i = 0; i < 256; ++i)
+                    {
+                        const float d = testBuffer.getSample(0, i)
+                                        - baseBuffer.getSample(0, i);
+
+                        if (! std::isfinite(d))
+                            return -1.0;
+
+                        sum += (double) d * (double) d;
+                        ++count;
+                    }
+                }
+            }
+
+            return count > 0 ? std::sqrt(sum / (double) count) : 0.0;
+        };
+
+        double noiseRms[3][3] {};
+
+        for (int color = 0; color < 3; ++color)
+            for (int mode = 0; mode < 3; ++mode)
+            {
+                noiseRms[color][mode] = noiseDiffRms(color, mode);
+                ok = ok && noiseRms[color][mode] > 0.005;
+            }
+
+        // Different colours and filter shapes must not collapse to the same
+        // signal.
+        ok = ok && std::abs(noiseRms[0][0] - noiseRms[1][0]) > 0.002
+             && std::abs(noiseRms[0][0] - noiseRms[2][0]) > 0.002
+             && std::abs(noiseRms[0][0] - noiseRms[0][1]) > 0.002
+             && std::abs(noiseRms[0][0] - noiseRms[0][2]) > 0.002;
+
+        if (oldSeed.isEmpty())
+        {
+#if defined(_WIN32)
+            _putenv_s("KLANG_RANDOM_SEED", "");
+#else
+            unsetenv("KLANG_RANDOM_SEED");
+#endif
+        }
+        else
+        {
+#if defined(_WIN32)
+            _putenv_s("KLANG_RANDOM_SEED", oldSeed.toRawUTF8());
+#else
+            setenv("KLANG_RANDOM_SEED", oldSeed.toRawUTF8(), 1);
+#endif
+        }
+
         std::cout << "noiseLevelQuarter=" << levelQuarter
                   << " noiseTiltMinMidMax=" << tiltMin << "/" << tiltMid
                   << "/" << tiltMax
@@ -4870,6 +5042,11 @@ int runKlangRender(int argc, char** argv)
                   << "/" << tiltMaxText
                   << " tiltFromHalf=" << tiltFromHalf
                   << " levelFrom025=" << levelFromText
+                  << " colors=" << colorNames.joinIntoString("|")
+                  << " modes=" << modeNames.joinIntoString("|")
+                  << " rms=" << noiseRms[0][0] << "/" << noiseRms[1][0]
+                  << "/" << noiseRms[2][0] << ";"
+                  << noiseRms[0][1] << "/" << noiseRms[0][2]
                   << " result=" << (ok ? "ok" : "bad") << "\n";
         return ok ? 0 : 1;
     }

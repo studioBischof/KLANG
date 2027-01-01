@@ -721,8 +721,8 @@ public:
     int visibleModSlotCountForTest() const noexcept { return modVisibleSlots; }
 
 private:
-    static constexpr int kModSlotCount = 10;
-    static constexpr int kModPageSize = 5;
+    static constexpr int kModSlotCount = 12;
+    static constexpr int kModPageSize = 6;
 
     void timerCallback() override;
     void mouseEnter(const juce::MouseEvent&) override;
@@ -764,6 +764,8 @@ private:
     juce::String filterArtTooltipText(int filterType, int artIndex) const;
     juce::String envModeTooltipText(const juce::String& paramId,
                                     int modeIndex) const;
+    juce::String noiseChoiceTooltipText(const juce::String& paramId,
+                                        int choiceIndex) const;
     juce::String irModelTooltipText(int modelIndex) const;
     juce::String modMatrixEntryTooltipText(const juce::String& parameterId,
                                             int choiceIndex) const;
@@ -1091,6 +1093,8 @@ private:
     // layoutMacroOscBody film branch).
     std::unique_ptr<MacroSixKnob> filmTrimKnob;
     std::unique_ptr<MacroSixKnob> noiseTiltSlider;
+    std::unique_ptr<MacroSixChoice> noiseColorChoice;
+    std::unique_ptr<MacroSixChoice> noiseFilterModeChoice;
     juce::Label filmNoiseLevelLabel;
     juce::Label filmNoiseFilterLabel;
     polyui::HorizontalSeparator filmDivider;
@@ -1182,9 +1186,12 @@ private:
     void syncFilmGlideButtons();
     void setFilmGlideMode(int mode);
     void layoutFilmVoices();
-    void updateFilmSliderLabel(juce::Label& label,
+    // Returns true when the value is shown inline behind the title (or no
+    // value is active); false when the centred/replacing fallback is shown.
+    bool updateFilmSliderLabel(juce::Label& label,
                                const juce::String& title,
-                               const juce::String& valueText);
+                               const juce::String& valueText,
+                               bool centredFallback = true);
     MacroSixPushButton latchButton{ "LATCH" };
     MacroSixPushButton killButton{ "KILL" };
     // Master FX chain section in the title bar, left to right as in the

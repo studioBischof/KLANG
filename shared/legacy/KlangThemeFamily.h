@@ -550,15 +550,60 @@ inline juce::GlyphArrangement layoutValueText(const juce::Font& font,
                                               float leftInset,
                                               bool rightAlign = false,
                                               float minimumHorizontalScale
-                                                  = valueTextMinScale)
+                                                  = valueTextMinScale,
+                                              bool smallEllipsis = false)
 {
     juce::GlyphArrangement glyphs;
+    const float maxWidth = juce::jmax(1.0f,
+                                      bounds.getWidth() - leftInset
+                                          - (float) listLayout::valueArrowRoom);
+
+    // Small ellipsis (mod-matrix slots): three dots in a horizontally
+    // squeezed font (0.62x) after manually curtailed text, since the
+    // shaped-text ellipsis glyph is as wide as "..." in IBM Plex.
+    if (smallEllipsis && !rightAlign
+        && juce::GlyphArrangement::getStringWidth(font, text) > maxWidth)
+    {
+        const auto suffixFont = font.withHorizontalScale(
+            font.getHorizontalScale() * 0.62f);
+        const juce::String suffix = "...";
+        const float suffixWidth = juce::GlyphArrangement::getStringWidth(
+            suffixFont, suffix);
+
+        auto cut = text;
+        while (cut.isNotEmpty()
+               && juce::GlyphArrangement::getStringWidth(font, cut)
+                      + suffixWidth
+                  > maxWidth)
+            cut = cut.dropLastCharacters(1);
+
+        while (cut.endsWithChar(' '))
+            cut = cut.dropLastCharacters(1);
+
+        const float textWidth = juce::GlyphArrangement::getStringWidth(
+            font, cut);
+
+        if (cut.isNotEmpty())
+            glyphs.addFittedText(font, cut,
+                                 bounds.getX() + leftInset, bounds.getY(),
+                                 juce::jmax(1.0f, maxWidth - suffixWidth),
+                                 bounds.getHeight(),
+                                 juce::Justification::centredLeft,
+                                 1, 1.0f);
+
+        glyphs.addFittedText(suffixFont, suffix,
+                             bounds.getX() + leftInset + textWidth,
+                             bounds.getY(), suffixWidth,
+                             bounds.getHeight(),
+                             juce::Justification::centredLeft,
+                             1, 1.0f);
+        return glyphs;
+    }
+
     glyphs.addFittedText(
         font, text,
         bounds.getX() + leftInset, bounds.getY(),
-        juce::jmax(1.0f,
-                   bounds.getWidth() - leftInset
-                       - (float) listLayout::valueArrowRoom),
+        maxWidth,
         bounds.getHeight(),
         rightAlign ? juce::Justification::centredRight
                    : juce::Justification::centredLeft,

@@ -2195,11 +2195,28 @@ below).
   path after the oscillator, **NOISE** and **AUX OSC** are mixed and before the
   filter, so it changes how hard the filter and its **Drive** stage are driven
   without affecting pitch or cutoff. Double-click resets it to `0 dB`.
-- **Noise** mixes white noise into the signal before the filter, so the
+- **Noise** mixes noise into the signal before the filter, so the
   filter shapes the noise together with the oscillator. The slider is linear
   across `0.000 ... 1.000` (normalised mix) with `0.001` steps: the first quarter of
   the travel covers `0 … 0.25`, while the upper ranges step directly toward
-  `1`.
+  `1`. While dragging, the value appears behind the underlined dropdown in
+  the title row above the slider, or centred in its place if it does not fit.
+  That dropdown selects
+  the noise source: **White Noise** (default), **Pink Noise** (balanced 1/f
+  tilt) or **Brown Noise** (deep, low-heavy rumble). All three are
+  level-matched so switching colour does not jump in loudness. With only
+  three entries, clicking the dropdown cycles to the next colour instead of
+  opening a list (hover triangles step back and forth).
+- The underlined dropdown in the title row above the **Noise FILTER** slider
+  selects the filter shape: **LP FILTER** (default, the legacy 12 dB/oct
+  lowpass), **BP FILTER** (12 dB/oct bandpass) or **HP FILTER** (12 dB/oct
+  highpass). It likewise
+  cycles on click. LP is bit-identical to the previous behavior when White
+  Noise is selected, so existing presets keep their sound. BP and HP use the
+  same cutoff scale as LP; lower the Filter control to bring the band or
+  highpass edge into the audible range. While dragging the filter slider,
+  the value is shown behind the dropdown as a frequency (`775 Hz` at the
+  left stop, up to `20.00 kHz` fully open).
 - **AUX OSC (Plaits):** models whose AUX output is an independent sound
   expose a clickable **AUX OSC | NOISE** title on the noise slider, with
   AUX OSC selected by default. Click the title to switch between
@@ -2221,8 +2238,8 @@ below).
   available to AUX OSC: Chords blends the root/alternate voice group and
   Swarm blends the sine swarm layer into both stereo channels while the
   spread stays intact.
-- The **FILTER** knob is a lowpass cutoff for that noise (12 dB/oct). `1.000`
-  is fully open white noise. The knob's normalised `0.000 ... 1.000` scale remaps the old open
+- The **FILTER** knob is the cutoff for that noise. In LP mode `1.000`
+  is fully open (no filtering). The knob's normalised `0.000 ... 1.000` scale remaps the old open
   half: its `0.000` is the old 50 % cutoff point (about 775 Hz), and the full
   travel sweeps logarithmically from there up to 20 kHz. Matrix modulation
   can still darken below the new `0` down to 30 Hz. There is no
@@ -2236,11 +2253,12 @@ below).
   adjustable even when Noise is at zero, because a matrix/CLAP modulation of
   Noise Level can still bring noise in.
 
-**Settings worth trying:** for a breathy attack, Noise `0.05-0.15` with the
-Filter open (`0.80-1.00`) and a short amp envelope. For wind and drone textures,
-Noise `0.30-0.60` with the main filter opened and the noise Filter kept in
-slow motion through the matrix (`Osc/Noise Filter`). For a dark rumble under
-the note, keep Noise low and turn the noise Filter down toward `0.000-0.250` on its
+**Settings worth trying:** for a breathy attack, White Noise at Noise
+`0.05-0.15` with LP FILTER open (`0.80-1.00`) and a short amp envelope.
+For wind and drone textures, Pink Noise `0.30-0.60` with BP FILTER around
+mid travel, the main filter open and the noise Filter kept in slow motion
+through the matrix (`Osc/Noise Filter`). For a dark rumble under
+the note, Brown Noise low with LP FILTER down toward `0.000-0.250` on its
 new scale (matrix modulation can darken further below `0`) so the pitch stays
 dominant. <a id="filter"></a>
 
@@ -3244,11 +3262,11 @@ note plays. <a id="modulation sources"></a>
 
 ## Modulation Sources
 
-The modulation matrix has ten slots (shown in two pages of five; the `+`
+The modulation matrix has twelve slots (shown in two pages of six; the `+`
 button reveals the next slot). Each slot has an enable switch, a **Source**
 dropdown, a **Destination** dropdown and an **Amount** knob (`-1.000 ... +1.000`;
-negative values invert the modulation, double-click resets to `0`). A slot's
-amount can itself be modulated with a `Matrix/MODnAm` destination.
+negative values invert the modulation, double-click resets to `0`). The amounts
+of slots 1–10 can themselves be modulated with a `Matrix/MODnAm` destination.
 
 - **Slot switch actions:** right-click the left enable bar for `Copy`, `Paste`
   and `Remove`. `Copy` captures the whole slot (source, destination, amount,
@@ -3634,9 +3652,11 @@ is the authoritative list of CLAP polyphonic parameters.
 
 ### Osc/Noise Filter
 
-> **What:** Modulates the FILTER knob next to NOISE (noise lowpass cutoff).
+> **What:** Modulates the FILTER knob next to NOISE (noise filter cutoff; LP FILTER, BP FILTER or HP FILTER).
 >
-> **Effect:** Controls a 12 dB/oct lowpass on the added white noise. `100 %`
+> **Effect:** Sets the cutoff of the added noise filter (12 dB/oct); the
+> noise shape is chosen with the **LP FILTER / BP FILTER / HP FILTER** dropdown in the title row
+> above NOISE FILTER. In LP mode `100 %`
 > is fully open white noise; the knob's `0 … 100` display remaps the old open
 > half so the new `0 %` is the old 50 % cutoff point (about 775 Hz). Turning
 > it up sweeps the cutoff logarithmically from there to 20 kHz. There is no
