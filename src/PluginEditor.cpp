@@ -13204,11 +13204,12 @@ void MacroSixEditor::layoutMacroOscBody(juce::Rectangle<int> frame)
         // value replaces the dropdown. The dropdown stays hidden for the
         // whole drag (drag handler, and a resize during the drag keeps it
         // hidden here) so its text cannot double with the overlay. The
-        // overlay sits 4 px lower than the field top: the label's centred
-        // text otherwise lands above the dropdown glyph baseline.
-        filmNoiseLevelLabel.setBounds(x - 5, noiseRowY + 4, noiseHalfW,
+        // overlay sits 2 px lower than the field top so the bottom edge of
+        // its glyphs lands on the dropdown text baseline (the label's
+        // centred text otherwise sits slightly above it).
+        filmNoiseLevelLabel.setBounds(x - 5, noiseRowY + 2, noiseHalfW,
                                       noiseTitleRowH);
-        filmNoiseFilterLabel.setBounds(x + noiseHalfW + 8 - 5, noiseRowY + 4,
+        filmNoiseFilterLabel.setBounds(x + noiseHalfW + 8 - 5, noiseRowY + 2,
                                        noiseHalfW, noiseTitleRowH);
 
         if (noiseColorChoice != nullptr && filmNoiseLevelLabel.isVisible())
