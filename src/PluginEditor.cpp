@@ -4267,7 +4267,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                     return fallback;
 
                 const int voiceLimit = juce::jlimit(
-                    1, 24,
+                    1, 32,
                     (int) processor.apvts.getRawParameterValue("voiceCount")
                         ->load());
                 return juce::String(juce::jmin(rawUnison, voiceLimit) * sources);

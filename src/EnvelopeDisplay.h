@@ -13,7 +13,7 @@
 namespace klangenv
 {
 
-inline constexpr int kMaxDisplayVoices = 24;
+inline constexpr int kMaxDisplayVoices = 32;
 inline constexpr int kEnvelopeCount = 3;
 
 // Envelope channel indices (must match the order used by the processor).

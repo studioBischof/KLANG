@@ -687,10 +687,10 @@ public:
                 : 0.0;
         setCentreValueVisible(centreValueWhenNonZero);
 
-        // VOICES defaults to 12; anchor that default at top centre so the
-        // marker/arc sits at 12 o'clock exactly (range is 1..24).
+        // VOICES defaults to 16; anchor that default at top centre so the
+        // marker/arc sits at 12 o'clock exactly (range is 1..32).
         if (paramID == "voiceCount")
-            slider.getProperties().set("klangRotaryAnchorValue", 12.0);
+            slider.getProperties().set("klangRotaryAnchorValue", 16.0);
 
         slider.onRightMouse = [this](bool down)
         {

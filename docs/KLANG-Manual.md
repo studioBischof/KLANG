@@ -2924,7 +2924,7 @@ The **VOICES** panel contains the **VOICE PHASE**, **VOICE STEAL**, **GLIDE**
 and **HOLD** titled rows and controls polyphony, unison stacking, pitch
 transitions and latched notes.
 
-- **Voices** (`1 … 24`) sets how many voices can sound at once.
+- **Voices** (`1 … 32`) sets how many voices can sound at once.
 - **Unison** stacks several voices per note (up to 8, limited by Voices) for
   a thicker sound; **Detune** spreads the stack in cents, and **Pan Spread**
   distributes the voices across the stereo field. Each stack member is

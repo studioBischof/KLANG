@@ -2906,7 +2906,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::NormalisableRange<float>(-100.0f, 100.0f, 1.0f), 0.0f));
 
     layout.add(std::make_unique<juce::AudioParameterInt>(
-        juce::ParameterID{"voiceCount", 1}, "Voices", 1, 24, 12));
+        juce::ParameterID{"voiceCount", 1}, "Voices", 1, 32, 16));
 
     // Unison: every note claims this many voices. The effective value is
     // limited to the current voice count.

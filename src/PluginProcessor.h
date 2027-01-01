@@ -1011,7 +1011,7 @@ private:
     juce::CriticalSection mcpMidiLock;
     juce::MidiBuffer mcpPendingMidi;
 
-    static constexpr int kMaxVoices = 24;
+    static constexpr int kMaxVoices = 32;
     static constexpr int kRingSize = 32768;
     static constexpr int kFilterSpectrumRingSize = 16384;
 

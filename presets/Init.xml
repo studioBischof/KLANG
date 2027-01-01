@@ -54,7 +54,7 @@
   <PARAM id="stealMode" value="1.0"/>
   <PARAM id="timbre" value="-1.0"/>
   <PARAM id="velocityToCutoff" value="0.2700001001358032"/>
-  <PARAM id="voiceCount" value="12.0"/>
+  <PARAM id="voiceCount" value="16.0"/>
   <PARAM id="velocityToAmp" value="0.0"/>
   <PARAM id="lfoToAmp" value="2.0"/>
   <PARAM id="oscTrigger" value="0.0"/>

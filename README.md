@@ -51,7 +51,7 @@ overwritten.
   bias, in/out gain, wow/flutter with sync, IPS 15/30, gain-normalised Drive
   and a runtime Tape Auto Gain helper). Dedicated overlay, per-stage toggles
   in the title bar and a master bypass.
-- **Polyphony & unison:** up to 24 voices with round-robin allocation and
+- **Polyphony & unison:** up to 32 voices with round-robin allocation and
   current/retrigger voice stealing; unison stacks up to the voice count with
   spread, detune and equal-power panning; glide/legato and voice hold/latch
   inside the VOICES card.
