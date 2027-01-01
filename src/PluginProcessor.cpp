@@ -2920,7 +2920,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"stealMode", 1}, "Voice Steal",
-        juce::StringArray{"Carry", "Restart"}, 1));
+        juce::StringArray{"Carry Mod", "Restart"}, 1));
 
     layout.add(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID{"oscTrigger", 1}, "Oscillator Phase",

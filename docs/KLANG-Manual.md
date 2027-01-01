@@ -2947,9 +2947,9 @@ transitions and latched notes.
   fires a fresh start on every note-on for phase-critical tonal models. Braids'
   physical/percussive models (`PLUK`, `BOWD`, `BLOW`, `FLUT`, `BELL`, `DRUM`,
   `KICK`, `CYMB`, `SNAR`) always receive their note-on strike in both modes.
-- **Voice Steal** (`Carry | Restart`; host parameter `Voice Steal`) decides
+- **Voice Steal** (`Carry Mod | Restart`; host parameter `Voice Steal`) decides
   what happens when a new note needs a voice that is still sounding:
-  **Carry** continues from the current envelope level and LFO phases for
+  **Carry Mod** continues from the current envelope level and LFO phases for
   smooth, legato-like transitions; **Restart** fades the old note out briefly
   and starts the new note with fresh envelopes and LFO phases, so every
   attack is fully audible.
@@ -3311,8 +3311,13 @@ demand via `+` or the page switch and open as `Multi` rows.
   arrows; page jumps to 2 on the 9th target and back to 1 at 8). Hover `X` or
   right-click removes a chip; **DONE** leaves edit mode.
 - Drag on a knob/slider to set depth (`-100...+100`); horizontal sliders
-  follow the pointer (marker stays under the cursor, +-100 at slider ends;
-  markers never leave the slider bounds). Double-click removes an assignment.
+  follow the pointer (marker stays under the cursor). Modulation that reaches
+  beyond the control limits is shown past the track end in the section margin
+  (up to the typical section gap to the panel edge, capped at one track
+  length), also in live SHOW animation when it saturates; dragging into that
+  margin sets depths beyond the track end. On rotary knobs the marker and
+  fading band continue past the sweep ends into the bottom opening, almost to
+  the bottom centre. Double-click removes an assignment.
   `Alt+drag` changes the base value, `Shift` switches the drag to fine
   (0.25x) dynamically, `Shift+Alt+drag` fine-adjusts the base value.
 - Drag bottom-to-top on a button/toggle to set its trigger threshold

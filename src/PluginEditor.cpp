@@ -880,7 +880,7 @@ juce::String defaultButtonTooltip(const juce::String& key)
     if (key == "oscTrigger")
         return "Oscillators run freely between notes in Free mode and restart their phase on every note-on in Retrigger mode.";
     if (key == "stealMode")
-        return "A stolen voice continues from its running envelopes and LFO phases in Carry mode or restarts them with a fresh attack in Restart mode.";
+        return "A stolen voice continues from its running envelopes and LFO phases in Carry Mod mode or restarts them with a fresh attack in Restart mode.";
     if (key == "glideOff")
         return "Glide is off, so every note starts directly at its own pitch.";
     if (key == "glide")
@@ -1607,15 +1607,58 @@ public:
         }
     }
 
-    // Side spans for horizontal slider depth marks: +-100 always sits at the
-    // slider ends and never leaves the slider, even when the thumb is right at
-    // an end (a small minimum drag span keeps the other direction reachable).
-    void sliderSpansFor(const juce::Rectangle<float>& track, float baseProp,
-                        float& leftSpan, float& rightSpan) const
+    juce::Rectangle<float> trackBoundsFor(const Target& t) const
     {
-        juce::ignoreUnused(track);
-        leftSpan = juce::jmax(0.04f, baseProp);
-        rightSpan = juce::jmax(0.04f, 1.0f - baseProp);
+        if (t.slider == nullptr)
+            return {};
+
+        const auto layout =
+            t.slider->getLookAndFeel().getSliderLayout(*t.slider);
+
+        return getLocalArea(t.slider,
+                            t.slider->isRotary()
+                                ? t.slider->getLocalBounds()
+                                : layout.sliderBounds)
+            .toFloat();
+    }
+
+    struct HorizontalRooms
+    {
+        float left = 0.0f;
+        float right = 0.0f;
+    };
+
+    // Horizontal space a modulation marker may travel beyond the visible
+    // slider track: from the track end up to the typical section gap inside
+    // the enclosing section/panel edge, capped at the track length itself.
+    HorizontalRooms horizontalMarkerRooms(const Target& t,
+                                          const juce::Rectangle<float>& track,
+                                          float sc) const
+    {
+        HorizontalRooms rooms;
+
+        if (track.getWidth() <= 1.0f)
+            return rooms;
+
+        const float markerHalf = 2.0f * sc; // half of the 4 px marker tile
+        const float gap = (klangtheme::filmBase
+                               ? (float) klangtheme::film::space::md
+                               : (float) designtokens::sectionGap)
+                          * sc;
+        auto section = editor.sectionBoundsForControl(t.comp);
+
+        if (section.isEmpty())
+            section = getLocalBounds();
+
+        const float leftEdge = (float) section.getX() + gap + markerHalf;
+        const float rightEdge =
+            (float) section.getRight() - gap - markerHalf;
+        const float maxRoom = track.getWidth();
+
+        rooms.left = juce::jlimit(0.0f, maxRoom, track.getX() - leftEdge);
+        rooms.right =
+            juce::jlimit(0.0f, maxRoom, rightEdge - track.getRight());
+        return rooms;
     }
 
     void applySliderDepthFromPoint(juce::Point<int> p)
@@ -1625,32 +1668,59 @@ public:
 
         auto& slider = *active.slider;
         // JUCE's slider layout insets horizontal sliders by the thumb radius;
-        // use the actual track bounds so the mark stops at the visible end.
-        const auto layout = slider.getLookAndFeel().getSliderLayout(slider);
-        const auto track =
-            getLocalArea(&slider,
-                         slider.isRotary() ? slider.getLocalBounds()
-                                           : layout.sliderBounds)
-                .toFloat();
+        // use the actual track bounds so the mark tracks the visible groove.
+        const auto track = trackBoundsFor(active);
 
         if (track.getWidth() <= 1.0f)
             return;
 
-        // Map the pointer onto the side spans so the marker stays under it.
-        const float prop =
-            ((float) p.x - track.getX()) / track.getWidth();
+        auto* param = editor.processor.apvts.getParameter(active.paramId);
         const float baseProp = (float) juce::jlimit(
             0.0, 1.0,
             slider.valueToProportionOfLength(slider.getValue()));
-        float leftSpan = 0.5f;
-        float rightSpan = 0.5f;
-        sliderSpansFor(track, baseProp, leftSpan, rightSpan);
-        const float amount =
-            prop >= baseProp
-                ? juce::jlimit(0.0f, 100.0f,
-                               (prop - baseProp) / rightSpan * 100.0f)
-                : juce::jlimit(-100.0f, 0.0f,
-                               -(baseProp - prop) / leftSpan * 100.0f);
+        const double baseNorm =
+            param != nullptr ? (double) param->getValue()
+                             : (double) baseProp;
+        const float sc = juce::jmax(0.01f, editor.contentScale());
+        const auto rooms = horizontalMarkerRooms(active, track, sc);
+
+        // Map the pointer onto the same extended axis the mark is drawn on:
+        // inside the track it follows the parameter normalised range, beyond
+        // the ends the overflow fills the section margin.
+        double targetNorm = 0.0;
+
+        if ((float) p.x < track.getX())
+        {
+            const float room = rooms.left > 0.5f
+                                   ? rooms.left
+                                   : juce::jmax(1.0f, 10.0f * sc);
+            const float over = juce::jlimit(
+                0.0f, 1.0f, (track.getX() - (float) p.x) / room);
+            targetNorm = -(double) over;
+        }
+        else if ((float) p.x > track.getRight())
+        {
+            const float room = rooms.right > 0.5f
+                                   ? rooms.right
+                                   : juce::jmax(1.0f, 10.0f * sc);
+            const float over = juce::jlimit(
+                0.0f, 1.0f, ((float) p.x - track.getRight()) / room);
+            targetNorm = 1.0 + (double) over;
+        }
+        else
+        {
+            const float prop =
+                ((float) p.x - track.getX()) / track.getWidth();
+            const double value = slider.proportionOfLengthToValue(
+                (double) juce::jlimit(0.0f, 1.0f, prop));
+            targetNorm = param != nullptr
+                             ? (double) param->convertTo0to1((float) value)
+                             : (double) prop;
+        }
+
+        const float amount = juce::jlimit(
+            -100.0f, 100.0f,
+            (float) ((targetNorm - baseNorm) * 100.0));
         dragCurrentAmount = amount;
         setActiveAmount(amount);
     }
@@ -2047,14 +2117,33 @@ public:
         const auto triggers = collectTriggerTargets();
         juce::Rectangle<int> area;
 
+        auto repaintRectFor = [&](const Target& c)
+        {
+            auto r = getLocalArea(c.comp, c.comp->getLocalBounds());
+            const int pad = (int) std::ceil(26.0f * sc);
+            int extraLeft = pad;
+            int extraRight = pad;
+
+            if (c.slider != nullptr && ! c.slider->isRotary())
+            {
+                const auto rooms =
+                    horizontalMarkerRooms(c, trackBoundsFor(c), sc);
+                extraLeft += (int) std::ceil(rooms.left) + 2;
+                extraRight += (int) std::ceil(rooms.right) + 2;
+            }
+
+            return juce::Rectangle<int>(
+                r.getX() - extraLeft, r.getY() - pad,
+                r.getWidth() + extraLeft + extraRight,
+                r.getHeight() + 2 * pad);
+        };
+
         auto addDest = [&](int dest)
         {
             for (const auto& c : targets)
                 if (c.destId == dest && c.comp != nullptr)
                 {
-                    const auto r =
-                        getLocalArea(c.comp, c.comp->getLocalBounds())
-                            .expanded((int) std::ceil(26.0f * sc));
+                    const auto r = repaintRectFor(c);
                     area = area.isEmpty() ? r : area.getUnion(r);
                 }
         };
@@ -2076,9 +2165,7 @@ public:
             for (const auto& c : targets)
                 if (c.paramId == paramId && c.comp != nullptr)
                 {
-                    const auto r =
-                        getLocalArea(c.comp, c.comp->getLocalBounds())
-                            .expanded((int) std::ceil(26.0f * sc));
+                    const auto r = repaintRectFor(c);
                     area = area.isEmpty() ? r : area.getUnion(r);
                 }
         };
@@ -2420,8 +2507,9 @@ private:
                       0.0, 1.0,
                       t.slider->valueToProportionOfLength(
                           t.slider->getValue()));
-        const double targetNormParam = juce::jlimit(
-            0.0, 1.0, baseNormParam + (double) deltaNorm);
+        const double rawTargetNorm = baseNormParam + (double) deltaNorm;
+        const double targetNormParam =
+            juce::jlimit(0.0, 1.0, rawTargetNorm);
         const double targetValue =
             param != nullptr
                 ? (double) param->convertFrom0to1((float) targetNormParam)
@@ -2429,18 +2517,22 @@ private:
         const float baseProp = (float) juce::jlimit(
             0.0, 1.0,
             t.slider->valueToProportionOfLength(t.slider->getValue()));
-        const float targetPropClamped = (float) juce::jlimit(
-            0.0, 1.0, t.slider->valueToProportionOfLength(targetValue));
-        // Sliders may show negative/overshooting modulation beyond their
-        // zero/minimum or maximum (thumb at zero + negative depth). The side
-        // spans normally reach the slider ends; only a cramped side extends
-        // to the window edge (see sliderSpansFor).
-        float leftSpan = 0.5f;
-        float rightSpan = 0.5f;
-        sliderSpansFor(track, baseProp, leftSpan, rightSpan);
-        const float targetPropSlider = juce::jlimit(
-            0.0f, 1.0f,
-            baseProp + deltaNorm * (deltaNorm >= 0.0f ? rightSpan : leftSpan));
+        const float targetPropClamped =
+            param != nullptr
+                ? (float) juce::jlimit(
+                      0.0, 1.0,
+                      t.slider->valueToProportionOfLength(targetValue))
+                : (float) juce::jlimit(0.0f, 1.0f,
+                                       baseProp + deltaNorm);
+        // Part of the modulation that reaches past the parameter limits
+        // (negative below 0 or positive above 1); drawn in the section margin
+        // next to horizontal sliders so saturating modulation stays visible.
+        const float overflowNorm =
+            rawTargetNorm < 0.0
+                ? (float) -rawTargetNorm
+                : (rawTargetNorm > 1.0
+                       ? (float) (rawTargetNorm - 1.0)
+                       : 0.0f);
 
         const float amount = deltaNorm * 100.0f;
         // Edit chrome keeps the amber accent; live-only SHOW marks animate
@@ -2494,10 +2586,30 @@ private:
             const float baseAngle = rp.startAngleRadians
                                     + baseProp * (rp.endAngleRadians
                                                   - rp.startAngleRadians);
-            const float targetAngle = rp.startAngleRadians
-                                      + targetPropClamped
-                                            * (rp.endAngleRadians
-                                               - rp.startAngleRadians);
+            float targetAngle = rp.startAngleRadians
+                                + targetPropClamped
+                                      * (rp.endAngleRadians
+                                         - rp.startAngleRadians);
+
+            // Rotary knobs have a bottom opening between the sweep ends.
+            // Modulation beyond the limits continues the marker (and its
+            // fading band) into that gap, almost to the bottom centre.
+            if (overflowNorm > 0.0f)
+            {
+                const float sweep =
+                    rp.endAngleRadians - rp.startAngleRadians;
+                const float gapHalf = juce::jmax(
+                    0.0f, juce::MathConstants<float>::pi - sweep * 0.5f);
+                const float bottomStop =
+                    6.0f * juce::MathConstants<float>::pi / 180.0f;
+                const float extraMax = juce::jmax(0.0f, gapHalf - bottomStop);
+                const float extra = extraMax * overflowNorm;
+
+                targetAngle = rawTargetNorm < 0.0
+                                  ? rp.startAngleRadians - extra
+                                  : rp.endAngleRadians + extra;
+            }
+
             const auto centre = track.getCentre();
 
             // Span: band as thick as the full (capsule) pointer marker,
@@ -2543,10 +2655,22 @@ private:
             const float thumbH = juce::jmin(16.0f * sc, track.getHeight());
             const float y = track.getCentreY();
             const float baseX = track.getX() + baseProp * track.getWidth();
-            // Negative/overshooting modulation is allowed: the target may
-            // sit left of zero or past the maximum.
-            const float targetX =
-                track.getX() + targetPropSlider * track.getWidth();
+            // Follow the parameter range inside the track; modulation that
+            // reaches into negative/positive beyond the limits continues into
+            // the section margin (up to the typical section gap to the edge),
+            // clamped to a maximum of one track length.
+            float targetX =
+                track.getX() + targetPropClamped * track.getWidth();
+
+            if (overflowNorm > 0.0f)
+            {
+                const auto rooms = horizontalMarkerRooms(t, track, sc);
+
+                if (rawTargetNorm < 0.0)
+                    targetX -= rooms.left * overflowNorm;
+                else
+                    targetX += rooms.right * overflowNorm;
+            }
 
             if (std::abs(amount) > 0.05f && std::abs(targetX - baseX) > 0.5f)
             {
@@ -2571,8 +2695,15 @@ private:
                            barW, 3.4f * sc);
                 const bool insideTrack =
                     targetX >= track.getX() && targetX <= track.getRight();
+                const auto sectionLocal =
+                    editor.sectionBoundsForControl(t.comp).toFloat();
+                const auto* chipKeep =
+                    insideTrack
+                        ? &track
+                        : (sectionLocal.getWidth() > 1.0f ? &sectionLocal
+                                                          : nullptr);
                 drawChip(g, targetX, track.getBottom() + 3.0f * sc, chipText,
-                         dragging, sc, insideTrack ? &track : nullptr);
+                         dragging, sc, chipKeep);
             }
         }
     }
@@ -13409,6 +13540,46 @@ void MacroSixEditor::updateMultiEditBounds()
     if (multiEditBar != nullptr)
         multiEditBar->setBounds(getLocalArea(
             &content, juce::Rectangle<int>(0, 723, 1388, 25)));
+}
+
+juce::Rectangle<int> MacroSixEditor::sectionBoundsForControl(
+    const juce::Component* control) const
+{
+    if (control == nullptr)
+        return {};
+
+    if (content.isParentOf(control))
+    {
+        const auto centre = content.getLocalPoint(
+            control, control->getLocalBounds().getCentre());
+        const std::unique_ptr<UiSectionBuilder>* sections[] = {
+            &voicesSection, &filterSection, &filterEnvSection, &auxEnvSection,
+            &ampEnvSection, &ampSection, &lfoSection, &lfo2Section,
+            &lfo3Section, &macroOscSection, &modMatrixSection, &scopeSection,
+            &filterModsSection };
+
+        for (auto* section : sections)
+        {
+            if (section == nullptr || *section == nullptr
+                || ! (*section)->isVisible())
+                continue;
+
+            const auto frame = (*section)->getFrameBounds();
+
+            if (! frame.isEmpty() && frame.contains(centre))
+                return getLocalArea(&content, frame);
+        }
+
+        return getLocalArea(&content, content.getLocalBounds());
+    }
+
+    if (masterFxOverlay != nullptr
+        && masterFxOverlay->isVisible()
+        && masterFxOverlay->isParentOf(control))
+        return getLocalArea(masterFxOverlay.get(),
+                            masterFxOverlay->getLocalBounds());
+
+    return getLocalBounds();
 }
 
 void MacroSixEditor::layoutModMatrixSection(juce::Rectangle<int> frame,

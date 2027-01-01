@@ -1320,6 +1320,11 @@ private:
     void stopMultiEdit();
     void refreshMultiEditUI();
     void updateMultiEditBounds();
+    // Enclosing section frame (editor-local coordinates) for a control; used
+    // by Multi Edit to let horizontal slider markers overshoot the track up
+    // to the typical section gap before the panel edge.
+    juce::Rectangle<int> sectionBoundsForControl(
+        const juce::Component* control) const;
     void bringMultiEditToFront();
     void tickMultiLive();
     float multiLiveValueForDisplay(int slot) const;

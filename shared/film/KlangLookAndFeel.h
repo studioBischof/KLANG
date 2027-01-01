@@ -869,9 +869,20 @@ public:
 
                 const float thumbW = 4.0f;
                 const float thumbH = juce::jmin(16.0f, bounds.getHeight());
+                // Full-width tracks reach the component edges; keep the
+                // thumb inside the track so its full width stays visible at
+                // the minimum and maximum instead of being clipped in half.
+                float thumbX = valueX - thumbW * 0.5f;
+
+                if ((bool) slider.getProperties()["polyFullTrack"]
+                    && track.getWidth() >= thumbW)
+                    thumbX = juce::jlimit(track.getX(),
+                                          track.getRight() - thumbW, thumbX);
+
                 g.setColour(thumbColour);
-                g.fillRect(juce::Rectangle<float>(thumbW, thumbH)
-                               .withCentre({ valueX, centreY }));
+                g.fillRect(juce::Rectangle<float>(thumbX,
+                                                  centreY - thumbH * 0.5f,
+                                                  thumbW, thumbH));
                 return;
             }
 

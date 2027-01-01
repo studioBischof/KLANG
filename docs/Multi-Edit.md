@@ -49,9 +49,15 @@ as host parameters) and is available through the MCP server.
   adjustment (0.25x) **dynamically while dragging**; `Shift+Alt+drag` fine-
   adjusts the base value. For sliders, pressing Shift mid-drag continues from
   the current depth without a jump.
-- **Slider marker geometry:** markers never leave the slider; +-100 sits at
-  the slider ends. A minimum side span of 4 % keeps both directions reachable
-  when the thumb sits at an end. The chip stays inside the slider bounds.
+- **Slider marker geometry:** horizontal slider markers follow the parameter
+  range inside the track and, when the modulation reaches into negative or
+  positive beyond the limits, continue beyond the track end into the section
+  margin (up to the typical section gap to the panel edge, capped at one track
+  length). This is also shown in live SHOW animation even when the modulation
+  saturates and therefore has no audible effect. Dragging into that margin
+  sets depths beyond the track end. The chip stays inside the slider or section
+  bounds. Rotary knobs likewise extend the marker and fading band past the
+  left/right sweep ends into the bottom opening, almost to the bottom centre.
 - **Buttons / toggles:** drag bottom-to-top to set the trigger threshold
   (0..100 %). Bool targets gate on above the threshold and off below it.
   Multi-state Choice targets scale evenly: the threshold defines the level of

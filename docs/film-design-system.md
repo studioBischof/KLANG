@@ -636,9 +636,9 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
     (x + 127, 117 × 26, y + 172); beide `RETRIG`-Zellen (Voice Phase und
     Steal Mode) haben dieselbe feste Zellbreite, die linke Zelle nimmt die
     Restbreite ein; `Retrigger` heißt im Film `RETRIG`;
-  - `VOICE STEAL` links, rechts `CARRY | RESTART`
+  - `VOICE STEAL` links, rechts `CARRY MOD | RESTART`
     (x + 115, 129 × 26, y + 227), proportional geteilt; Host-Parameter
-    `Voice Steal` mit Choices `Carry` / `Restart`;
+    `Voice Steal` mit Choices `Carry Mod` / `Restart`;
   - Hairline (20 % Weiß) bei y + 268;
   - `GLIDE` links, rechts 3-Zellen-Segment `OFF | PORTAMENTO | ALWAYS`
     (ab x + 67 bis Content-Rand, y + 282; `OFF` und `ALWAYS` mit je 4 px
