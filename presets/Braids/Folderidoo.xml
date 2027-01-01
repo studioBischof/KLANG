@@ -176,7 +176,7 @@
   <PARAM id="ampVolume" value="0.64000004529953"/>
   <PARAM id="harmonics" value="0"/>
   <PARAM id="morph" value="0"/>
-  <PARAM id="noiseLevel" value="0.2260000109672546"/>
+  <PARAM id="noiseLevel" value="0.159805413"/>
   <PARAM id="noiseTilt" value="1.0"/>
   <PARAM id="oscFm" value="0.0"/>
   <PARAM id="oscTriggerGate" value="0.0"/>

@@ -185,7 +185,7 @@ row and **USER FOLDER | MCP SERVER** on the second; the **VERSION** footer and
 - **Footer** - Version, project link, open-source credits and **Close**.
   If a newer release exists on GitHub (`studioBischof/KLANG`), a plain-text
   update hint appears next to the version, e.g.
-  `KLANG v1.7.4 - an update is available on GitHub: v1.7.5` (status text
+  `KLANG v1.7.5 - an update is available on GitHub: v1.7.6` (status text
   only, not clickable; the project URL line below stays clickable).
 
 The Film theme is fixed; legacy theme XML/palette customization controls are

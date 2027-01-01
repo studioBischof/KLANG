@@ -175,7 +175,7 @@
   <PARAM id="seqStepOn4" value="1"/>
   <PARAM id="seqStep5" value="50"/>
   <PARAM id="seqStepOn5" value="1"/>
-  <PARAM id="noiseLevel" value="0.492000013589859"/>
+  <PARAM id="noiseLevel" value="0.347894962"/>
   <PARAM id="noiseTilt" value="1.0"/>
   <PARAM id="oscFm" value="0.0"/>
   <PARAM id="oscTriggerGate" value="0.0"/>

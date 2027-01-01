@@ -39,7 +39,7 @@
         "60",
         "1"
       ],
-      "sha256": "f8eddb3cccdee535434070ee1c5905ad37f3bc5df3ff7f4cf92258c6d7e0dbd8"
+      "sha256": "45b66a503bec9d1e132f2ddbc1d1da1157b6d68368dbf608a379eee895518181"
     },
     {
       "name": "rings",
@@ -61,7 +61,7 @@
         "60",
         "1"
       ],
-      "sha256": "3991702ff2d769c09422aede4cd6562d53f0f9f54ef7a60d771b60f973fc9a6f"
+      "sha256": "6efa2594148674acf205625b0e909d720c3163f73724ef46393a2ec64a656b99"
     },
     {
       "name": "masterfx_mono",
@@ -95,7 +95,7 @@
         "{out}",
         "60"
       ],
-      "sha256": "3991702ff2d769c09422aede4cd6562d53f0f9f54ef7a60d771b60f973fc9a6f"
+      "sha256": "6efa2594148674acf205625b0e909d720c3163f73724ef46393a2ec64a656b99"
     },
     {
       "name": "idle_default",

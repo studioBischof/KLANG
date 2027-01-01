@@ -170,6 +170,6 @@
   <PARAM id="ampVolume" value="0.72000002861022949"/>
   <PARAM id="harmonics" value="0"/>
   <PARAM id="morph" value="0"/>
-  <PARAM id="noiseLevel" value="0.23200011253356939"/>
+  <PARAM id="noiseLevel" value="0.164048106"/>
   <PARAM id="noiseTilt" value="1.0"/>
 </PARAMETERS>

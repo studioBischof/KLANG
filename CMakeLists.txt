@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(KLANG VERSION 1.7.4 LANGUAGES C CXX)
+project(KLANG VERSION 1.7.5 LANGUAGES C CXX)
 
 # KLANG is Film-only: the Film theme is the product identity, legacy themes
 # (Dark/Mid-Dark/Cream) are not selectable and their GUI customization

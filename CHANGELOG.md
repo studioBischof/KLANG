@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.7.5 - 2027-01-01
+
+### Changes
+
+- **Noise colour & filter shape:** two new choice parameters sit as
+  underlined dropdowns in the title row above the noise sliders -
+  `noiseColor` (**White Noise** / **Pink Noise** / **Brown Noise**) on the
+  left and `noiseFilterMode` (**LP FILTER** / **BP FILTER** / **HP FILTER**)
+  on the right. Pink uses a Kellet tilt filter, brown a leaky integrator
+  with DC blocker; BP/HP use a 12 dB/oct TPT state-variable filter sharing
+  the existing cutoff table (the filter slider shows the frequency in Hz
+  while dragging). Defaults are White Noise + LP FILTER and keep the legacy
+  sound. With only three entries each, clicking cycles to the next entry
+  instead of opening a list. Hovering a dropdown describes the selected
+  entry in one sentence without repeating its title words
+  (`noiseColor.<index>` / `noiseFilterMode.<index>` in `Tooltips.json`).
+- **Noise level +3 dB:** the noise layer is mixed 3 dB hotter overall
+  (all colours, level-matched). The 14 factory presets that use noise had
+  their stored `noiseLevel` scaled by 0.7071 so they sound exactly as
+  before; older presets and DAW projects load with the new colour/shape
+  defaults and otherwise keep their settings.
+- **Film dropdown stepping rule:** dropdowns with up to three entries now
+  cycle directly on click (hover triangles and arrow keys step back and
+  forth); only four or more entries open the list. Every Film value
+  dropdown now reserves the standard left arrow room (`valueArrowRoom` /
+  `filmLeftBleed`, default in `MacroSixChoice`) so both hover triangles
+  stay inside the field - documented as the standard rule in
+  `docs/film-design-system.md`.
+- **Noise drag value display:** while dragging a noise slider, the value
+  appears behind the dropdown text when it fits in its half, otherwise
+  centred in place of the dropdown (which hides during the drag, like the
+  macro titles), on the same baseline as the dropdown title.
+- **Mod-matrix slot labels:** source and destination slots share equal
+  48 px value budgets; overflowing destination names are ellipsised with
+  a small ellipsis in the slot (full name in the tooltip card), with the
+  known overflows listed in the unit tests so a new one still fails.
+- **Landing page:** the Modulation card now reads "12-Slot Mod Matrix"
+  (twelve slots, 131 destinations).
+- **Settings project link:** the clickable URL at the bottom of Settings
+  now points to the landing page (`studiobischof.github.io/KLANG/`, and
+  correspondingly `studiobischof.github.io/SCHLAG/` in SCHLAG) instead of
+  the GitHub repository.
+
 ## 1.7.4 - 2027-01-01
 
 ### Changes

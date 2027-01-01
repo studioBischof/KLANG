@@ -5512,7 +5512,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         versionText = versionText.dropLastCharacters(2);
 
     settingsOverlay->setAboutInfo(juce::String("KLANG v") + versionText,
-                                  "https://github.com/studioBischof/KLANG");
+                                  "https://studiobischof.github.io/KLANG/");
     settingsOverlay->setUpdateUrl("https://studiobischof.github.io/KLANG/");
     {
         juce::Component::SafePointer<MacroSixEditor> safeThis(this);

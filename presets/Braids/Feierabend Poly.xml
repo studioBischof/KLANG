@@ -176,7 +176,7 @@
   <PARAM id="ampVolume" value="0.6200000047683716"/>
   <PARAM id="harmonics" value="0"/>
   <PARAM id="morph" value="0"/>
-  <PARAM id="noiseLevel" value="0.232000008225441"/>
+  <PARAM id="noiseLevel" value="0.164048032"/>
   <PARAM id="noiseTilt" value="1.0"/>
   <PARAM id="xpanderSubtype" value="3.0"/>
   <PARAM id="cascadeLpSubtype" value="0.0"/>

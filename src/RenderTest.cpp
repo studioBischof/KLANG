@@ -872,7 +872,7 @@ int runKlangRender(int argc, char** argv)
         const auto s = klangupdate::fetchLatestReleaseTag("studioBischof/SCHLAG");
         std::cout << "KLANG latest tag: " << k.toStdString() << "\n";
         std::cout << "SCHLAG latest tag: " << s.toStdString() << "\n";
-        return (k == "v1.7.4" && s == "v1.1.3") ? 0 : 1;
+        return (k == "v1.7.5" && s == "v1.1.3") ? 0 : 1;
     }
 
     if (argc > 1 && juce::String(argv[1]) == "--preset-budget-probe")

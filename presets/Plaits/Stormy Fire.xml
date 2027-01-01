@@ -60,7 +60,7 @@
   <PARAM id="oscTrigger" value="0.0"/>
   <PARAM id="harmonics" value="-0.8140000104904175"/>
   <PARAM id="morph" value="0.6780000925064087"/>
-  <PARAM id="noiseLevel" value="1.0"/>
+  <PARAM id="noiseLevel" value="0.707103562"/>
   <PARAM id="noiseTilt" value="0.339000016450882"/>
   <PARAM id="latch" value="0.0"/>
   <PARAM id="tuning" value="0.0"/>
