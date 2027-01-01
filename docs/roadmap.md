@@ -46,6 +46,14 @@ Werteanzeige) zusammen. Details zu den Designregeln stehen in
 
 ### Verifikation
 - `pwsh tools/run-checks.ps1`: 39/39 OK, Nulltest 11/11, Bench 14/14.
+- GitHub Actions `checks` (Post-Release-Clean-Room, 01.01.2027): Workflow
+  repariert (kein festes `-G "Visual Studio 17 2022"` mehr, Commit `1fe240a`)
+  und um die Release-Plugin-Formate erweitert (`2327346`): baut `KLANGRender` +
+  `KLANG_VST3` aus dem Default-Build, fährt die 40 Gates und baut danach
+  `KLANG_CLAP` im `build-clap` (`-DKLANG_CLAP_PROTOTYPE=ON`); Standalone/Zip
+  bleiben lokal. Letzte Läufe grün: 13m 53s mit VST3 + CLAP (`53127350436`),
+  5m 53s ohne Plugin-Formate (`53126775861`); Zeiten in
+  `SCHLAG/docs/RELEASE-TIMES.md`.
 - Release 1.7.3 veroeffentlicht (Tag `v1.7.3`, Commit `0f66aba`,
   `out/KLANG-1.7.3-win64.zip`, 10.561.258 Bytes, SHA-256
   `86EA75823B30E53767264E615CD81D52EDECD5DEA4015BF665E7EE4096ECFC91`;

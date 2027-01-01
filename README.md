@@ -211,6 +211,12 @@ size and SHA-256. It does not build the plugins itself.
   nulltest (`tools/reference-hashes.json`) and an advisory benchmark
   (`tools/bench-baseline.json`). Audio safety stages and single-source limits
   (`tools/audio-safety-limits.json`): `docs/audio-safety.md`.
+- **GitHub Actions `checks`:** runs on `release: published` or manually via
+  `workflow_dispatch`; no release delay. Clean-room build of `KLANGRender` +
+  `KLANG_VST3` (default build) and `KLANG_CLAP` (`build-clap`,
+  `-DKLANG_CLAP_PROTOTYPE=ON`) plus the 40 gates (`run-checks.ps1 -SkipBuild`).
+  Standalone and the release zip stay local (`tools/release.ps1`). Timings:
+  `SCHLAG/docs/RELEASE-TIMES.md`.
 - **Close the plugin in the host before rebuilding**, then reopen it. Otherwise
   the host keeps the old DLL and the browser lists duplicate entries.
 - **Screenshots must not steal focus:** never raise a window just to capture it.
