@@ -15,7 +15,7 @@ jobs:
 
       - name: Configure
         run: >
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          cmake -S . -B build -A x64
           -DKLANG_RUN_CHECKS_AFTER_BUILD=OFF
 
       - name: Build KLANGRender
