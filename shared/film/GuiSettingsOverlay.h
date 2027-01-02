@@ -93,19 +93,21 @@ public:
                 }
             };
 
-            constexpr int columnGap = 24;
+            constexpr int columnGap = 20;
             const int pad = klangtheme::film::layout::overlayPadding;
             const int innerWidth = panel.getWidth() - 2 * pad;
-            const int columnWidth = (innerWidth - columnGap) / 2;
-            const int leftEnd = pad + columnWidth;
-            const int rightEnd = panel.getWidth() - pad;
-            drawTitleRule(numbersCaption, leftEnd);
-            drawTitleRule(animationsCaption, rightEnd);
-            drawTitleRule(tooltipsCaption, leftEnd);
-            drawTitleRule(folderCaption, rightEnd);
-            drawTitleRule(mcpCaption, rightEnd);
-            drawTitleRule(midiCaption, leftEnd);
-            drawTitleRule(multicoreCaption, rightEnd);
+            const int columnWidth =
+                (innerWidth - 2 * columnGap) / 3;
+            const auto columnEnd = [&](int column) {
+                return pad + column * (columnWidth + columnGap) + columnWidth;
+            };
+            drawTitleRule(numbersCaption, columnEnd(0));
+            drawTitleRule(animationsCaption, columnEnd(1));
+            drawTitleRule(tooltipsCaption, columnEnd(2));
+            drawTitleRule(folderCaption, columnEnd(0));
+            drawTitleRule(midiCaption, columnEnd(1));
+            drawTitleRule(mcpCaption, columnEnd(2));
+            drawTitleRule(multicoreCaption, columnEnd(0));
 
         };
 
@@ -679,13 +681,69 @@ public:
                 ? 14 + 6 + creditRows * creditLineHeight
                       + (creditRows > 0 ? (creditRows - 1) * creditLineGap : 0)
                 : 0;
-        // 458 + 20 px section gap + 104 px MULTICORE block.
-        constexpr float baseHeight = 582.0f;
-        constexpr float creditsBase = 598.0f;
+        // Three-column grid metrics. The panel grows with the wrapped hint
+        // texts so narrower columns never clip their descriptions.
+        const int pad = klangtheme::film::layout::overlayPadding;
+        const int innerWidth = (int)virtWidth - 2 * pad;
+        constexpr int columnGap = 20;
+        const int columnWidth = (innerWidth - 2 * columnGap) / 3;
+
+        // All overlay buttons derive from the section button height token
+        // (26 px in film design pixels). This overlay's virtual 660-px canvas
+        // is scaled by filmEditorHeight / editorHeight (~1.0747) at the
+        // reference window, so the virtual row height is 24 px -> 25.8 px
+        // ~ 26 px and scales with the rest of the UI like the sections.
+        const int buttonRowH = juce::jmax(
+            1, juce::roundToInt(
+                   (float) klangtheme::ui::layout::buttonHeight
+                   * (float) designtokens::editorHeight
+                   / (float) klangtheme::ui::layout::editorHeight));
+
+        constexpr int sectionGap = 20;
+        constexpr int hintLineHeight = 16;
+        constexpr int midiRowGap = 6;
+        constexpr int midiRows = 3;
+
+        const auto wrapHint = [&](const juce::String& text,
+                                  const juce::Font& font)
+        {
+            const auto wrapped =
+                preventWidowLine(text, font, (float) columnWidth);
+            const int lines = juce::jmax(
+                1, juce::StringArray::fromLines(wrapped).size());
+            return std::pair<juce::String, int>(
+                wrapped, lines * hintLineHeight);
+        };
+
+        const auto wrappedHint = wrapHint(texts.hint, hintLabel.getFont());
+        const auto wrappedMcpHint =
+            wrapHint(texts.mcpHint, mcpHintLabel.getFont());
+        const auto wrappedMulticoreHint =
+            wrapHint(texts.multicoreHint, multicoreHintLabel.getFont());
+
+        const int hintHeight = wrappedHint.second;
+        const int mcpHintHeight = wrappedMcpHint.second;
+        const int multicoreHintHeight = wrappedMulticoreHint.second;
+
+        const int row1Height = juce::jmax(
+            14 + 8 + buttonRowH + 8 + hintHeight,
+            14 + 8 + buttonRowH);
+        const int midiBlockHeight =
+            14 + 8 + midiRows * buttonRowH + (midiRows - 1) * midiRowGap;
+        const int mcpBlockHeight =
+            14 + 8 + buttonRowH + 4 + 16 + 6 + mcpHintHeight;
+        const int row2Height = juce::jmax(midiBlockHeight, mcpBlockHeight);
+        const int multicoreBlockHeight =
+            14 + 8 + buttonRowH + 4 + 16 + 6 + multicoreHintHeight;
+
         const float statusHeight = renderStatusVisible ? 40.0f : 0.0f;
-        const float virtHeight =
-            (creditsVisible ? (float)(creditsBase + creditsHeight) : baseHeight)
-            + statusHeight;
+        // Title block (20 + 18), grid rows with section gaps, footer
+        // (28 + 40) and a 40 px bottom margin for the Close button.
+        const int contentHeight = 20 + 18 + 2 + (int)statusHeight
+            + row1Height + sectionGap + row2Height + sectionGap
+            + multicoreBlockHeight + 28 + 40;
+        const float virtHeight = (float)(contentHeight + 2 * pad + 40)
+            + (creditsVisible ? (float)(14 + creditsHeight) : 0.0f);
 
         // Same scale factor as the main page (1220 x 696), so the overlay
         // grows and shrinks exactly with the editor content.
@@ -705,17 +763,6 @@ public:
 
         title.setBounds(body.removeFromTop(20));
         body.removeFromTop(18);
-
-        // All overlay buttons derive from the section button height token
-        // (26 px in film design pixels). This overlay's virtual 660-px canvas
-        // is scaled by filmEditorHeight / editorHeight (~1.0747) at the
-        // reference window, so the virtual row height is 24 px -> 25.8 px
-        // ~ 26 px and scales with the rest of the UI like the sections.
-        const int buttonRowH = juce::jmax(
-            1, juce::roundToInt(
-                   (float) klangtheme::ui::layout::buttonHeight
-                   * (float) designtokens::editorHeight
-                   / (float) klangtheme::ui::layout::editorHeight));
 
         constexpr int gap = 10;
         const auto buttonFont = juce::Font(klangfont::options(
@@ -739,48 +786,29 @@ public:
             body.removeFromTop(8);
         }
 
-        // Two-column settings grid. Left and right sections always start at
-        // the same height, row by row, so titles and rule lines are flush:
-        //   Row 1: VALUE LABELS | ANIMATIONS
-        //   Row 2: TOOLTIPS     | USER FOLDER
-        //   Row 3: MIDI         | MCP SERVER
+        // Three-column settings grid; rows stay aligned so titles and rule
+        // lines are flush:
+        //   Row 1: VALUE LABELS | ANIMATIONS | TOOLTIPS
+        //   Row 2: USER FOLDER  | MIDI       | MCP SERVER
+        //   Row 3: MULTICORE (one column wide)
         // followed by the full-width VERSION footer and THANKS credits block.
-        constexpr int columnGap = 24;
-        const int columnWidth = (body.getWidth() - columnGap) / 2;
-
         body.removeFromTop(2);
-        const auto hintFont = hintLabel.getFont();
-        const auto wrappedHint =
-            preventWidowLine(texts.hint, hintFont, (float) columnWidth);
-        const int hintLines = juce::jmax(
-            1, juce::StringArray::fromLines(wrappedHint).size());
-        const int hintHeight = hintLines * 16;
-        constexpr int sectionGap = 20;
-        constexpr int mcpHintHeight = 32;
-        constexpr int midiRowGap = 6;
-        constexpr int midiRows = 3;
+        auto row1Band = body.removeFromTop(row1Height);
+        body.removeFromTop(sectionGap);
+        auto row2Band = body.removeFromTop(row2Height);
+        body.removeFromTop(sectionGap);
+        auto row3Band = body.removeFromTop(multicoreBlockHeight);
 
-        const int row1Height = juce::jmax(
-            14 + 8 + buttonRowH + 8 + hintHeight,
-            14 + 8 + buttonRowH);
-        const int row2Height = 14 + 8 + buttonRowH;
-        const int midiBlockHeight =
-            14 + 8 + midiRows * buttonRowH + (midiRows - 1) * midiRowGap;
-        const int mcpBlockHeight =
-            14 + 8 + buttonRowH + 4 + 16 + 6 + mcpHintHeight;
-        const int multicoreBlockHeight =
-            14 + 8 + buttonRowH + 4 + 16 + 6 + mcpHintHeight;
-        const int row3Height = juce::jmax(midiBlockHeight, mcpBlockHeight);
-
-        auto grid = body.removeFromTop(
-            row1Height + sectionGap + row2Height + sectionGap + row3Height);
-        auto leftColumn = grid.removeFromLeft(columnWidth);
-        grid.removeFromLeft(columnGap);
-        auto rightColumn = grid.removeFromLeft(columnWidth);
-
-        // ---- Row 1 left: VALUE LABELS ------------------------------------
+        const auto columnAt = [&](juce::Rectangle<int> band, int column)
         {
-            auto numbersBox = leftColumn.removeFromTop(row1Height);
+            return juce::Rectangle<int>(
+                band.getX() + column * (columnWidth + columnGap),
+                band.getY(), columnWidth, band.getHeight());
+        };
+
+        // ---- Row 1 col 1: VALUE LABELS -----------------------------------
+        {
+            auto numbersBox = columnAt(row1Band, 0);
             numbersCaption.setBounds(numbersBox.removeFromTop(14));
             numbersBox.removeFromTop(8);
 
@@ -805,14 +833,14 @@ public:
             }
 
             numbersBox.removeFromTop(8);
-            hintLabel.setText(wrappedHint, juce::dontSendNotification);
+            hintLabel.setText(wrappedHint.first, juce::dontSendNotification);
             hintLabel.setJustificationType(juce::Justification::topLeft);
             hintLabel.setBounds(numbersBox.removeFromTop(hintHeight));
         }
 
-        // ---- Row 1 right: ANIMATIONS -------------------------------------
+        // ---- Row 1 col 2: ANIMATIONS -------------------------------------
         {
-            auto animationsBox = rightColumn.removeFromTop(row1Height);
+            auto animationsBox = columnAt(row1Band, 1);
             animationsCaption.setBounds(animationsBox.removeFromTop(14));
             animationsBox.removeFromTop(8);
 
@@ -833,10 +861,9 @@ public:
             animIconButton.setBounds(animationsRow.removeFromLeft(cellWidth));
         }
 
-        // ---- Row 2 left: TOOLTIPS ----------------------------------------
-        leftColumn.removeFromTop(sectionGap);
+        // ---- Row 1 col 3: TOOLTIPS ---------------------------------------
         {
-            auto tooltipsBox = leftColumn.removeFromTop(row2Height);
+            auto tooltipsBox = columnAt(row1Band, 2);
             tooltipsCaption.setBounds(tooltipsBox.removeFromTop(14));
             tooltipsBox.removeFromTop(8);
             auto tooltipsRow = tooltipsBox.removeFromTop(buttonRowH);
@@ -857,10 +884,9 @@ public:
                 tooltipsRow.removeFromLeft(cellWidth));
         }
 
-        // ---- Row 2 right: USER FOLDER ------------------------------------
-        rightColumn.removeFromTop(sectionGap);
+        // ---- Row 2 col 1: USER FOLDER ------------------------------------
         {
-            auto folderBox = rightColumn.removeFromTop(row2Height);
+            auto folderBox = columnAt(row2Band, 0);
             folderCaption.setBounds(folderBox.removeFromTop(14));
             folderBox.removeFromTop(8);
             auto folderRow = folderBox.removeFromTop(buttonRowH);
@@ -875,11 +901,10 @@ public:
             openFolderButton.setBounds(folderRow.removeFromLeft(folderWidth));
         }
 
-        // ---- Row 3 left: MIDI macro source assignments -------------------
+        // ---- Row 2 col 2: MIDI macro source assignments ------------------
         // (Channel All/1..16 + CC Off/0..127), one stacked row per macro.
-        leftColumn.removeFromTop(sectionGap);
         {
-            auto midiBlock = leftColumn.removeFromTop(row3Height);
+            auto midiBlock = columnAt(row2Band, 1);
             midiCaption.setBounds(midiBlock.removeFromTop(14));
             midiBlock.removeFromTop(8);
 
@@ -909,27 +934,27 @@ public:
                 midiRow.removeFromLeft(6);
                 // Compact content-width dropdowns kept close together (do
                 // not stretch them across the section column).
-                constexpr int boxGap = 12;
-                constexpr int channelBoxW = 74;
-                constexpr int ccBoxW = 86;
+                // Split the remaining column width evenly between the
+                // channel and CC dropdowns; with three columns there is no
+                // fixed-width room left for the old 74/86 px boxes.
+                constexpr int boxGap = 8;
+                const int channelW =
+                    juce::jmax(1, (midiRow.getWidth() - boxGap) / 2);
+                const int ccW =
+                    juce::jmax(1, midiRow.getWidth() - boxGap - channelW);
                 macroChannelBox[(size_t) m].setBounds(
-                    midiRow.removeFromLeft(
-                        juce::jmax(1, juce::jmin(channelBoxW,
-                                                 midiRow.getWidth()))));
+                    midiRow.removeFromLeft(channelW));
                 midiRow.removeFromLeft(boxGap);
                 macroCcBox[(size_t) m].setBounds(
-                    midiRow.removeFromLeft(
-                        juce::jmax(1, juce::jmin(ccBoxW,
-                                                 midiRow.getWidth()))));
+                    midiRow.removeFromLeft(ccW));
             }
         }
 
-        // ---- Row 3 right: MCP SERVER -------------------------------------
+        // ---- Row 2 col 3: MCP SERVER -------------------------------------
         // Off/on toggle, Copy URL and the local endpoint URL (or an error
         // status when the port is already in use).
-        rightColumn.removeFromTop(sectionGap);
         {
-            auto mcpBox = rightColumn.removeFromTop(row3Height);
+            auto mcpBox = columnAt(row2Band, 2);
             mcpCaption.setBounds(mcpBox.removeFromTop(14));
             mcpBox.removeFromTop(8);
 
@@ -956,17 +981,14 @@ public:
             mcpBox.removeFromTop(4);
             mcpStatusLabel.setBounds(mcpBox.removeFromTop(16));
             mcpBox.removeFromTop(6);
-            mcpHintLabel.setText(
-                preventWidowLine(texts.mcpHint, mcpHintLabel.getFont(),
-                                 (float) columnWidth),
-                juce::dontSendNotification);
+            mcpHintLabel.setText(wrappedMcpHint.first,
+                                 juce::dontSendNotification);
             mcpHintLabel.setBounds(mcpBox.removeFromTop(mcpHintHeight));
         }
 
-        // ---- Row 4: MULTICORE (full width) -------------------------------
-        body.removeFromTop(sectionGap);
+        // ---- Row 3: MULTICORE (one column wide) --------------------------
         {
-            auto multicoreBox = body.removeFromTop(multicoreBlockHeight);
+            auto multicoreBox = columnAt(row3Band, 0);
             multicoreCaption.setBounds(multicoreBox.removeFromTop(14));
             multicoreBox.removeFromTop(8);
 
@@ -991,13 +1013,10 @@ public:
             multicoreStatusLabel.setBounds(
                 multicoreBox.removeFromTop(16));
             multicoreBox.removeFromTop(6);
-            multicoreHintLabel.setText(
-                preventWidowLine(texts.multicoreHint,
-                                 multicoreHintLabel.getFont(),
-                                 (float) multicoreBox.getWidth()),
-                juce::dontSendNotification);
+            multicoreHintLabel.setText(wrappedMulticoreHint.first,
+                                       juce::dontSendNotification);
             multicoreHintLabel.setBounds(
-                multicoreBox.removeFromTop(mcpHintHeight));
+                multicoreBox.removeFromTop(multicoreHintHeight));
         }
 
         // The version/URL/credits footer is only supporting text: give it

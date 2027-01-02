@@ -275,6 +275,27 @@ public:
 
         const auto curveColour = klangtheme::film::whitePrimary().withAlpha(
             enabled ? 1.0f : 0.35f);
+
+        // Flat gradient fill under the curve (same language as the ADSR and
+        // filter graphs: white at the plot top fading to transparent at the
+        // bottom).
+        juce::Path areaPath(curve);
+        areaPath.lineTo(plot.getBottomRight());
+        areaPath.lineTo(plot.getBottomLeft());
+        areaPath.closeSubPath();
+
+        const float fillAlpha = enabled ? 1.0f : 0.35f;
+        juce::ColourGradient fill(
+            klangtheme::film::colour::curveFillTop.withMultipliedAlpha(fillAlpha),
+            plot.getX(), plot.getY(),
+            klangtheme::film::colour::curveFillBottom.withMultipliedAlpha(fillAlpha),
+            plot.getX(), plot.getBottom(), false);
+        g.saveState();
+        g.reduceClipRegion(plot.toNearestInt());
+        g.setGradientFill(fill);
+        g.fillPath(areaPath);
+        g.restoreState();
+
         g.setColour(curveColour.withAlpha(0.12f));
         g.strokePath(curve, juce::PathStrokeType(4.0f));
 

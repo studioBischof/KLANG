@@ -158,10 +158,10 @@ preset:
 
 ### Settings Sections at a Glance
 
-The overlay uses a two-column grid: **VALUE LABELS | ANIMATIONS** on the first
-row, **TOOLTIPS | USER FOLDER** on the second and **MIDI | MCP SERVER** on the
-third; the full-width **MULTICORE** row follows below, then the **VERSION**
-footer and **THANKS** credits span both columns.
+The overlay uses a three-column grid: **VALUE LABELS | ANIMATIONS | TOOLTIPS**
+on the first row, **USER FOLDER | MIDI | MCP SERVER** on the second and
+**MULTICORE** in the first column of the third; the **VERSION** footer and
+**THANKS** credits span the full width below.
 
 - **VALUE LABELS** - Switch value popups between **Hidden** and **While
   Dragging**. Values still appear while holding Shift or using the right mouse
@@ -198,7 +198,7 @@ footer and **THANKS** credits span both columns.
 - **Footer** - Version, project link, open-source credits and **Close**.
   If a newer release exists on GitHub (`studioBischof/KLANG`), a plain-text
   update hint appears next to the version, e.g.
-  `KLANG v1.7.5 - an update is available on GitHub: v1.7.6` (status text
+  `KLANG v1.7.6 - an update is available on GitHub: v1.7.7` (status text
   only, not clickable; the project URL line below stays clickable).
 
 The Film theme is fixed; legacy theme XML/palette customization controls are

@@ -235,6 +235,23 @@
       0 34px 90px rgba(0, 0, 0, 0.62);
   }
 
+  .shot-toggle {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .shot-toggle:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 4px;
+  }
+
   .shot img {
     display: block;
     width: 100%;
@@ -244,6 +261,10 @@
     border-radius: 4px;
     border: 1px solid rgba(0, 0, 0, 0.55);
     background: #0f1012;
+  }
+
+  .shot-hint {
+    color: var(--faint);
   }
 
   figcaption {
@@ -491,7 +512,7 @@
 <main id="top">
   <section class="hero wrap">
     <p class="eyebrow">
-      <span><strong>v1.7.5</strong></span>
+      <span><strong>v1.7.6</strong></span>
       <span>Windows x64</span>
       <span>VST3 + CLAP</span>
     </p>
@@ -505,7 +526,7 @@
       while the CLAP build adds per-voice polyphonic modulation.
     </p>
     <div class="actions">
-      <a class="btn btn-primary" href="https://github.com/studioBischof/KLANG/releases/download/v1.7.5/KLANG-1.7.5-win64.zip">Download v1.7.5</a>
+      <a class="btn btn-primary" href="https://github.com/studioBischof/KLANG/releases/download/v1.7.6/KLANG-1.7.6-win64.zip">Download v1.7.6</a>
       <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">Read the manual</a>
       <a class="btn btn-secondary" href="https://github.com/studioBischof/KLANG">View source</a>
     </div>
@@ -514,10 +535,13 @@
 
   <figure class="shot wrap">
     <div class="shot-frame">
-      <img src="screenshot-film.png?v=176" width="1388" height="748" draggable="false" alt="KLANG synthesizer interface in the Film theme, showing the matte crimson hero panels, grey side panels, live scope and filter spectrum, envelopes, LFOs, mod matrix, voices and amp sections.">
+      <button type="button" class="shot-toggle" id="shot-toggle" aria-label="Show Master FX Chain screenshot" aria-pressed="false">
+        <img id="shot-img" src="screenshot-film.png?v=176" width="1388" height="748" draggable="false" alt="KLANG synthesizer interface in the Film theme, showing the matte crimson hero panels, grey side panels, live scope and filter spectrum, envelopes, LFOs, mod matrix, voices and amp sections.">
+      </button>
     </div>
     <figcaption>
-      <span class="shot-caption-text"><strong>KLANG</strong> &middot; Film Theme</span>
+      <span class="shot-caption-text" id="shot-caption"><strong>KLANG</strong> &middot; Film Theme</span>
+      <span class="shot-hint" id="shot-hint">Click image &middot; Master FX Chain</span>
     </figcaption>
   </figure>
 
@@ -532,7 +556,7 @@
       <article class="card">
         <span class="num">02 / Polyphony &amp; Unison</span>
         <h3>Up to 32 Voices and Unison Stacks</h3>
-        <p>Up to 32 voices and unison stacks with spread, detune and equal-power panning. Some internally multi-voiced Plaits algorithms are also processed polyphonically in KLANG.</p>
+        <p>Up to 32 voices and unison stacks. Some internally multi-voiced Braids and Plaits algorithms are also processed polyphonically in KLANG. A Multicore switch distributes the workload across cores, which helps on weaker CPUs.</p>
       </article>
       <article class="card">
         <span class="num">03 / Filters</span>
@@ -547,7 +571,7 @@
       <article class="card">
         <span class="num">05 / UX</span>
         <h3>Made to Understand Synthesis</h3>
-        <p>The scope shows the oscillator output before and after the filter - or the LFOs, so modulation becomes visible. The filter graph can display the affected frequency spectrum, and animated dots in the envelopes follow the ADSR contour.</p>
+        <p>The scope shows the oscillator output before and after the filter - or the LFOs, so modulation becomes visible. The filter graph can display the affected frequency spectrum, and animated dots in the envelopes follow the ADSR and compressor contours.</p>
       </article>
       <article class="card">
         <span class="num">06 / Modulation</span>
@@ -562,7 +586,7 @@
       <article class="card">
         <span class="num">08 / Film Theme</span>
         <h3>Technology, Color, Form and Texture</h3>
-        <p>A film-inspired theme that inspires through the combination of technological clarity with beautiful colors, shapes and textures.</p>
+        <p>A Film theme that focuses on combining technological clarity with beautiful colors, shapes and textures.</p>
       </article>
       <article class="card">
         <span class="num">09 / Safety &amp; Performance</span>
@@ -579,7 +603,7 @@
       <ol class="steps">
         <li>
           <strong>Download the archive</strong>
-          Grab <a href="https://github.com/studioBischof/KLANG/releases/download/v1.7.5/KLANG-1.7.5-win64.zip">KLANG-1.7.5-win64.zip</a> from the latest release.
+          Grab <a href="https://github.com/studioBischof/KLANG/releases/download/v1.7.6/KLANG-1.7.6-win64.zip">KLANG-1.7.6-win64.zip</a> from the latest release.
         </li>
         <li>
           <strong>Install the plugin bundles</strong>
@@ -592,7 +616,7 @@
       </ol>
       <table class="specs" aria-label="Release details">
         <tbody>
-          <tr><th>Version</th><td>1.7.5</td></tr>
+          <tr><th>Version</th><td>1.7.6</td></tr>
           <tr><th>Formats</th><td>VST3, CLAP</td></tr>
           <tr><th>Platform</th><td>Windows x64</td></tr>
           <tr><th>Presets</th><td>Factory bank included</td></tr>
@@ -608,7 +632,7 @@
     <p class="section-intro">Manual, changelog and README are all in the repository.</p>
     <div class="doc-links">
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/docs/KLANG-Manual.md">KLANG Manual<span>All oscillator models, filters, FX chain, Film theme and value reference</span></a>
-      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.7.5</span></a>
+      <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/CHANGELOG.md">Changelog<span>Release history from 1.0 to 1.7.6</span></a>
       <a class="doc-link" href="https://github.com/studioBischof/KLANG/blob/main/README.md">README<span>Build instructions, architecture and feature overview</span></a>
     </div>
   </section>
@@ -624,6 +648,45 @@
     <a class="partner-link" href="https://studiobischof.github.io/SCHLAG/">Partner Project: SCHLAG Drum Synthesizer</a>
   </nav>
 </footer>
+
+<script>
+  (function () {
+    const toggle = document.getElementById('shot-toggle');
+    if (!toggle) return;
+    const img = document.getElementById('shot-img');
+    const caption = document.getElementById('shot-caption');
+    const hint = document.getElementById('shot-hint');
+    const views = [
+      {
+        src: 'screenshot-film.png?v=176',
+        alt: 'KLANG synthesizer interface in the Film theme, showing the matte crimson hero panels, grey side panels, live scope and filter spectrum, envelopes, LFOs, mod matrix, voices and amp sections.',
+        caption: '<strong>KLANG</strong> &middot; Film Theme',
+        hint: 'Click image &middot; Master FX Chain',
+        label: 'Show Master FX Chain screenshot'
+      },
+      {
+        src: 'screenshot-masterfx.png?v=176',
+        alt: 'KLANG Master FX Chain overlay with early reflections, compressor transfer graph, Voice Sum meter and tape stage controls.',
+        caption: '<strong>KLANG</strong> &middot; Master FX Chain',
+        hint: 'Click image &middot; Film Theme',
+        label: 'Show Film theme main window screenshot'
+      }
+    ];
+    const preload = new Image();
+    preload.src = views[1].src;
+    let current = 0;
+    toggle.addEventListener('click', function () {
+      current = 1 - current;
+      const view = views[current];
+      img.src = view.src;
+      img.alt = view.alt;
+      caption.innerHTML = view.caption;
+      hint.textContent = view.hint;
+      toggle.setAttribute('aria-label', view.label);
+      toggle.setAttribute('aria-pressed', current === 1 ? 'true' : 'false');
+    });
+  })();
+</script>
 
 </body>
 </html>

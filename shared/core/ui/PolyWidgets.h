@@ -3918,7 +3918,7 @@ public:
 // wording can be changed without a rebuild.
 struct GuiSettingsTexts
 {
-    juce::String title       { "Settings" };
+    juce::String title       { "SETTINGS" };
     juce::String theme       { "THEME" };
     juce::String valueLabels { "VALUE LABELS" };
     juce::String hint        { "Values still appear while holding shift or the right mouse button." };

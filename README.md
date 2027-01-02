@@ -14,7 +14,7 @@ them.
 
 ## Download
 
-Latest release: **KLANG 1.7.5** - [`KLANG-1.7.5-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.7.5/KLANG-1.7.5-win64.zip)
+Latest release: **KLANG 1.7.6** - [`KLANG-1.7.6-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.7.6/KLANG-1.7.6-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`), the
 manual and the Film-theme screenshot. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
@@ -51,10 +51,12 @@ overwritten.
   bias, in/out gain, wow/flutter with sync, IPS 15/30, gain-normalised Drive
   and a runtime Tape Auto Gain helper). Dedicated overlay, per-stage toggles
   in the title bar and a master bypass.
-- **Polyphony & unison:** up to 32 voices with round-robin allocation and
-  current/retrigger voice stealing; unison stacks up to the voice count with
-  spread, detune and equal-power panning; glide/legato and voice hold/latch
-  inside the VOICES card.
+- **Polyphony & unison:** up to 32 voices (default 16) with round-robin
+  allocation and current/retrigger voice stealing (Restart or Carry Mod);
+  unison stacks up to the voice count with spread, detune and equal-power
+  panning; glide/legato and voice hold/latch inside the VOICES card. An
+  optional Multicore switch (Settings) distributes active note stacks across
+  up to 4 worker threads; presets never change it.
   MIDI pitch bend with a dedicated **BEND RANGE** knob (0–12 semitones,
   default 2).
 - **CLAP with polyphonic modulation:** the CLAP build exposes all 131
@@ -123,7 +125,7 @@ overwritten.
   `all_notes_off`). Remote-MCP clients (e.g. OpenCode) use type `remote` and
   url `http://127.0.0.1:61170/mcp`. When a newer GitHub release exists, the
   Settings version line shows the plain text hint
-  `KLANG v1.7.5 - an update is available on GitHub: v1.7.6` (not a link; the
+  `KLANG v1.7.6 - an update is available on GitHub: v1.7.7` (not a link; the
   project URL line below remains clickable).
 - **Keyboard & accessibility:** Tab / Shift+Tab traverses every visible
   control in visual order (including graphs, overlays and open lists keep

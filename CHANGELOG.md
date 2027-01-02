@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (2026-01-02)
+## 1.7.6 - 2027-01-02
 
 ### Changes
 
@@ -13,15 +13,40 @@
   single-thread for <2 active stacks, stealing/pending notes, paraphonic mode,
   non-mono random LFO shapes, small blocks (<96 samples) or an unavailable
   pool. Hidden manual override (`manual`, 2/4) remains for benchmarking.
-- **Settings overlay:** the heading now reads **Settings** (formerly
-  `GUI OPTIONS`); `settings.json` schema 36 uses `multicoreOn` instead of
-  `multicoreAuto`.
+- **Settings overlay:** the heading now reads **SETTINGS** (formerly
+  `GUI OPTIONS`) and the layout is a three-column grid (**VALUE LABELS |
+  ANIMATIONS | TOOLTIPS**, **USER FOLDER | MIDI | MCP SERVER**, **MULTICORE**)
+  whose height grows with the wrapped hint texts; MIDI channel/CC dropdowns
+  share the column width. `settings.json` schema 36 uses `multicoreOn` instead
+  of `multicoreAuto`.
+- **Preset tags:** the preset browser gains a tag filter column (**All Tags**,
+  symmetric width growth, divider) and Save / Save As dialogs get tag chips
+  with completion; tags are stored in the preset XML.
+- **Voices:** maximum polyphony raised to 32 (default 16, preset
+  `voiceCount` default 12).
+- **Per-voice Amp and Voice Sum:** `ampVolume` and `ampSat` now run per voice;
+  `voiceAmp` and the `Amp/Volume Sat` / `Amp/Sat` mod-matrix destinations are
+  removed, and a neutral **Voice Sum** master input (`sumVolume`) joins the
+  mix. Factory and user presets were migrated to the new schema.
+- **Master FX overlay:** live Voice Sum meter, compressor transfer graph with
+  live input marker and gain reduction, smoothed ballistics, redesigned
+  ER/Comp layout, toned-down Envelope hover thickness and a gradient fill
+  under the Master FX curve; factory/user presets were migrated accordingly.
+- **Multi-Edit:** modulation is shown beyond slider/rotary limits, thumb
+  clamping spans the full width, and Voice Steal gains the **Carry Mod**
+  option (keeps envelope levels and LFO phases on voice steal).
 - **Master FX (bit-exact):** cached IR equal-power crossfade trig while the
   mix is settled, skipped flutter LFO cosines at zero depth, raw-pointer loops
   in IR/pre-delay/wow-flutter/crossfade, no redundant wet-buffer clear,
-  branch/index wrapping in the wow delay and the compressor input meter folded
+  branch/index wrapping in the wow delay, shared `coth` in tape hysteresis,
+  stereo hysteresis pair in SSE2 doubles and the compressor input meter folded
   into the processing loop. All nulltest outputs remain byte-identical to the
   previous tree.
+- **UI polish:** noise drag value display aligned to the dropdown text
+  baseline (2 px overlay offset).
+- **Landing page:** feature copy updated (Braids/Plaits polyphony, Multicore,
+  ADSR/compressor envelope dots, Film theme wording); the hero screenshot is
+  now clickable to toggle between Film Theme and the Master FX Chain view.
 - **Tests/docs:** updated stale mod-matrix/LFO3 check indices and the Master-FX
   overlay focus expectation for the current layout; refreshed reference hashes
   to the already-intended per-voice amp / voice sum sound state; documented

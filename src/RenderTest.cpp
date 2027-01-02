@@ -871,7 +871,7 @@ int runKlangRender(int argc, char** argv)
         const auto s = klangupdate::fetchLatestReleaseTag("studioBischof/SCHLAG");
         std::cout << "KLANG latest tag: " << k.toStdString() << "\n";
         std::cout << "SCHLAG latest tag: " << s.toStdString() << "\n";
-        return (k == "v1.7.5" && s == "v1.1.3") ? 0 : 1;
+        return (k == "v1.7.6" && s == "v1.1.3") ? 0 : 1;
     }
 
     if (argc > 1 && juce::String(argv[1]) == "--preset-budget-probe")
@@ -1147,11 +1147,13 @@ int runKlangRender(int argc, char** argv)
     // Development helper: render one GUI theme to a PNG. Usage:
     //   KLANGRender --theme-snapshot out.png [themeIndex]
     //   KLANGRender --snapshot-film-model out.png   (film model list open)
+    //   KLANGRender --snapshot-master-fx out.png    (Master FX overlay open)
     if (argc > 1 && (juce::String(argv[1]) == "--theme-snapshot"
                     || juce::String(argv[1]) == "--snapshot-film-model"
                     || juce::String(argv[1]) == "--snapshot-film-presets"
                     || juce::String(argv[1]) == "--snapshot-mseg-editor"
-                    || juce::String(argv[1]) == "--snapshot-mseg-panel"))
+                    || juce::String(argv[1]) == "--snapshot-mseg-panel"
+                    || juce::String(argv[1]) == "--snapshot-master-fx"))
     {
         const juce::String outName = argc > 2 ? argv[2] : "theme_snapshot.png";
         const bool filmModelSnapshot =
@@ -1162,6 +1164,8 @@ int runKlangRender(int argc, char** argv)
             juce::String(argv[1]) == "--snapshot-mseg-editor";
         const bool msegPanelSnapshot =
             juce::String(argv[1]) == "--snapshot-mseg-panel";
+        const bool masterFxSnapshot =
+            juce::String(argv[1]) == "--snapshot-master-fx";
         // KLANG is Film-only: the optional legacy theme argument is ignored.
         juce::ignoreUnused(filmModelSnapshot, filmPresetSnapshot);
         const int theme = polytheme::themeFilm;
@@ -1215,7 +1219,13 @@ int runKlangRender(int argc, char** argv)
         editor->setSize(width, height);
         editor->setVisible(true);
 
-        if (msegEditorSnapshot)
+        if (masterFxSnapshot)
+        {
+            editor->openMasterFxOverlayForTest();
+            juce::Thread::sleep(40);
+            juce::Timer::callPendingTimersSynchronously();
+        }
+        else if (msegEditorSnapshot)
             editor->openMsegEditorForTest(argc > 3 ? parseIntArg(argv[3]) : 0);
         else if (msegPanelSnapshot)
             editor->showMsegPanelForSnapshot(argc > 3 ? parseIntArg(argv[3]) : 0);
