@@ -740,8 +740,6 @@ void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
     if (wetBuffer.getNumSamples() < numSamples)
         wetBuffer.setSize(2, numSamples, false, true, false);
 
-    wetBuffer.clear();
-
     for (int ch = 0; ch < wetChannels; ++ch)
         wetBuffer.copyFrom(ch, 0, buffer, ch, 0, numSamples);
 
@@ -790,6 +788,8 @@ void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
 
     const float maxPreDelay =
         (float)juce::jmax(1, irPreDelayLine[0].getMaximumDelayInSamples());
+    float* wetChPtr[2] { wetBuffer.getWritePointer(0),
+                         wetBuffer.getWritePointer(1) };
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -799,31 +799,44 @@ void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
         for (int ch = 0; ch < 2; ++ch)
         {
             auto& line = irPreDelayLine[(size_t)ch];
-            line.pushSample(0, wetBuffer.getSample(ch, i));
+            line.pushSample(0, wetChPtr[ch][i]);
 
             const float delayed = line.popSample(0, delaySamples);
-            wetBuffer.setSample(
-                ch, i,
-                irLowCutFilter[(size_t)ch].processSample(delayed));
+            wetChPtr[ch][i] =
+                irLowCutFilter[(size_t)ch].processSample(delayed);
         }
     }
+
+    const float* wetReadPtr[2] { wetBuffer.getReadPointer(0),
+                                 wetBuffer.getReadPointer(1) };
+    float* outWritePtr[2] { buffer.getWritePointer(0),
+                            numChannels > 1 ? buffer.getWritePointer(1)
+                                            : nullptr };
+    float cachedMix = -1.0f;
+    float dryGain = 0.0f;
+    float wetGain = 0.0f;
 
     for (int i = 0; i < numSamples; ++i)
     {
         const float mix = juce::jlimit(0.0f, 1.0f, irMixSmooth.getNextValue());
 
         // Equal-power crossfade: cos^2 + sin^2 = 1, so the total energy stays
-        // roughly constant while sweeping the mix.
-        const float theta = mix * juce::MathConstants<float>::halfPi;
-        const float dryGain = std::cos(theta);
-        const float wetGain = std::sin(theta);
+        // roughly constant while sweeping the mix. While the smoothed mix is
+        // settled the trig result is constant; reuse the exact same values.
+        if (mix != cachedMix)
+        {
+            cachedMix = mix;
+            const float theta = mix * juce::MathConstants<float>::halfPi;
+            dryGain = std::cos(theta);
+            wetGain = std::sin(theta);
+        }
 
         for (int ch = 0; ch < wetChannels; ++ch)
         {
-            const float drySample = buffer.getSample(ch, i);
-            const float wetSample = wetBuffer.getSample(ch, i);
+            const float drySample = outWritePtr[ch][i];
+            const float wetSample = wetReadPtr[ch][i];
             const float y = drySample * dryGain + wetSample * wetGain;
-            buffer.setSample(ch, i, std::isfinite(y) ? y : 0.0f);
+            outWritePtr[ch][i] = std::isfinite(y) ? y : 0.0f;
         }
     }
 }
@@ -967,24 +980,27 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     // A fast-attack / slow-release envelope follower replaces the raw block
     // peak: a steady sine's per-block peak depends on its phase alignment
     // with the block boundary and would otherwise make the marker jitter.
-    for (int i = 0; i < numSamples; ++i)
+    const bool earlyBypass =
+        ! enabled && compEnableSmooth.getCurrentValue() < 1.0e-4f;
+
+    if (earlyBypass)
     {
-        const float l = std::abs(left[i]);
-        const float r = right != nullptr ? std::abs(right[i]) : 0.0f;
-        const float x = juce::jmax(l, r);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float l = std::abs(left[i]);
+            const float r = right != nullptr ? std::abs(right[i]) : 0.0f;
+            const float x = juce::jmax(l, r);
 
-        if (x > compressorInputMeter)
-            compressorInputMeter +=
-                meterAttackCoeff * (x - compressorInputMeter);
-        else
-            compressorInputMeter +=
-                meterReleaseCoeff * (x - compressorInputMeter);
-    }
+            if (x > compressorInputMeter)
+                compressorInputMeter +=
+                    meterAttackCoeff * (x - compressorInputMeter);
+            else
+                compressorInputMeter +=
+                    meterReleaseCoeff * (x - compressorInputMeter);
+        }
 
-    compressorInputPeak.store(compressorInputMeter, std::memory_order_relaxed);
-
-    if (! enabled && compEnableSmooth.getCurrentValue() < 1.0e-4f)
-    {
+        compressorInputPeak.store(compressorInputMeter,
+                                  std::memory_order_relaxed);
         compEnableSmooth.skip(numSamples);
         compMakeupMidSmooth.skip(numSamples);
         compressorGainReductionMeter = 0.0f;
@@ -1010,6 +1026,21 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     {
         const float l = left[i];
         const float r = right != nullptr ? right[i] : l;
+
+        // Feed the input-level meter from the untouched input sample.
+        {
+            const float meterL = std::abs(l);
+            const float meterR =
+                right != nullptr ? std::abs(r) : 0.0f;
+            const float x = juce::jmax(meterL, meterR);
+
+            if (x > compressorInputMeter)
+                compressorInputMeter +=
+                    meterAttackCoeff * (x - compressorInputMeter);
+            else
+                compressorInputMeter +=
+                    meterReleaseCoeff * (x - compressorInputMeter);
+        }
 
         const float e = compEnableSmooth.getNextValue();
         const float makeup = makeupMoving
@@ -1051,6 +1082,8 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
         if (right != nullptr)
             right[i] = std::isfinite(stereoR) ? stereoR : 0.0f;
     }
+
+    compressorInputPeak.store(compressorInputMeter, std::memory_order_relaxed);
 
     const float avgAppliedGain =
         juce::jlimit(1.0e-5f, 1.0f,
@@ -1582,6 +1615,21 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     const int delayCapacity = delayBuffer.getNumSamples();
     const float maxDelaySamples = (float)juce::jmax(1, delayCapacity - 2);
 
+    float* tapeOutPtr[2] { nullptr, nullptr };
+    float* delayWritePtr[2] { nullptr, nullptr };
+    const float* delayReadPtr[2] { nullptr, nullptr };
+    const int tapePtrChannels = juce::jmin(numChannels, 2);
+    const int delayPtrChannels = juce::jmin(delayChannels, 2);
+
+    for (int ch = 0; ch < tapePtrChannels; ++ch)
+        tapeOutPtr[ch] = buffer.getWritePointer(ch);
+
+    for (int ch = 0; ch < delayPtrChannels; ++ch)
+    {
+        delayWritePtr[ch] = delayBuffer.getWritePointer(ch);
+        delayReadPtr[ch] = delayBuffer.getReadPointer(ch);
+    }
+
     for (int i = 0; i < numSamples; ++i)
     {
         float gate = wowGateSmooth.getNextValue();
@@ -1619,11 +1667,14 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
             dSlewWow * ampWow * (std::cos(wowPhase) + wowNoise);
         const double wowOff = dSlewWow * ampWow;
 
-        const double flutterLFO =
-            dSlewFlutter
-            * (amp1 * std::cos(flutterPhase)
-               + amp2 * std::cos(flutterPhase2 + 13.0 * pi / 4.0)
-               + amp3 * std::cos(flutterPhase3 - pi / 10.0));
+        double flutterLFO = 0.0;
+
+        if (dSlewFlutter != 0.0)
+            flutterLFO =
+                dSlewFlutter
+                * (amp1 * std::cos(flutterPhase)
+                   + amp2 * std::cos(flutterPhase2 + 13.0 * pi / 4.0)
+                   + amp3 * std::cos(flutterPhase3 - pi / 10.0));
 
         const double newLength =
             (wowLFO + flutterLFO + dcOffsetFlutter + wowOff) * sampleRate
@@ -1634,28 +1685,32 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
 
         for (int ch = 0; ch < numChannels; ++ch)
         {
-            float out = buffer.getSample(ch, i);
+            float out = ch < tapePtrChannels ? tapeOutPtr[ch][i]
+                                             : buffer.getSample(ch, i);
 
             if (ch < delayChannels && delayCapacity > 0)
             {
-                auto* delayLine = delayBuffer.getWritePointer(ch);
+                auto* delayLine = delayWritePtr[ch];
                 delayLine[delayWriteIndex] = out;
 
                 if (delayActive)
                 {
                     float readPos = (float)delayWriteIndex - delaySamples;
 
-                    while (readPos < 0.0f)
+                    if (readPos < 0.0f)
                         readPos += (float)delayCapacity;
 
-                    while (readPos >= (float)delayCapacity)
+                    if (readPos >= (float)delayCapacity)
                         readPos -= (float)delayCapacity;
 
                     const int read0 = (int)readPos;
                     const float frac = readPos - (float)read0;
-                    const int read1 = (read0 + 1) % delayCapacity;
+                    int read1 = read0 + 1;
 
-                    const float* readLine = delayBuffer.getReadPointer(ch);
+                    if (read1 >= delayCapacity)
+                        read1 = 0;
+
+                    const float* readLine = delayReadPtr[ch];
                     const float wet = readLine[read0]
                                       + frac * (readLine[read1] - readLine[read0]);
 
@@ -1663,11 +1718,20 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
                 }
             }
 
-            buffer.setSample(ch, i, std::isfinite(out) ? out : 0.0f);
+            const float sanitised = std::isfinite(out) ? out : 0.0f;
+
+            if (ch < tapePtrChannels)
+                tapeOutPtr[ch][i] = sanitised;
+            else
+                buffer.setSample(ch, i, sanitised);
         }
 
         if (delayChannels > 0 && delayCapacity > 0)
-            delayWriteIndex = (delayWriteIndex + 1) % delayCapacity;
+        {
+            ++delayWriteIndex;
+            if (delayWriteIndex >= delayCapacity)
+                delayWriteIndex = 0;
+        }
 
         wowPhase += angleDeltaWow;
         flutterPhase += angleDeltaFlutter1;
@@ -1688,15 +1752,34 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
     }
 
     // Crossfade the tape stage in/out so toggling does not click.
+    const int crossChannels = juce::jmin(numChannels, 2);
+    float* crossOutPtr[2] { nullptr, nullptr };
+    const float* crossDryPtr[2] { nullptr, nullptr };
+
+    for (int ch = 0; ch < crossChannels; ++ch)
+    {
+        crossOutPtr[ch] = buffer.getWritePointer(ch);
+        crossDryPtr[ch] = tapeDryBuffer.getReadPointer(ch);
+    }
+
     for (int i = 0; i < numSamples; ++i)
     {
         const float e = tapeEnableSmooth.getNextValue();
 
         for (int ch = 0; ch < numChannels; ++ch)
         {
-            const float dry = tapeDryBuffer.getSample(ch, i);
-            const float wet = buffer.getSample(ch, i);
-            buffer.setSample(ch, i, dry + (wet - dry) * e);
+            if (ch < crossChannels)
+            {
+                const float dry = crossDryPtr[ch][i];
+                const float wet = crossOutPtr[ch][i];
+                crossOutPtr[ch][i] = dry + (wet - dry) * e;
+            }
+            else
+            {
+                const float dry = tapeDryBuffer.getSample(ch, i);
+                const float wet = buffer.getSample(ch, i);
+                buffer.setSample(ch, i, dry + (wet - dry) * e);
+            }
         }
     }
 }

@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased (2026-01-02)
+
+### Changes
+
+- **Multicore voices (Settings -> MULTICORE):** new `Off | On` toggle for
+  distributing active note stacks across worker threads (max. 4 workers,
+  selected from physical core count; status line shows the chosen worker
+  count). Stored globally as `multicoreMode` (`off`/`on`, legacy `auto` read)
+  and `multicoreThreads` in `Documents/KLANG/ui/gui-state.json`; presets never
+  change it. Off keeps the single-thread reference path; On falls back to
+  single-thread for <2 active stacks, stealing/pending notes, paraphonic mode,
+  non-mono random LFO shapes, small blocks (<96 samples) or an unavailable
+  pool. Hidden manual override (`manual`, 2/4) remains for benchmarking.
+- **Settings overlay:** the heading now reads **Settings** (formerly
+  `GUI OPTIONS`); `settings.json` schema 36 uses `multicoreOn` instead of
+  `multicoreAuto`.
+- **Master FX (bit-exact):** cached IR equal-power crossfade trig while the
+  mix is settled, skipped flutter LFO cosines at zero depth, raw-pointer loops
+  in IR/pre-delay/wow-flutter/crossfade, no redundant wet-buffer clear,
+  branch/index wrapping in the wow delay and the compressor input meter folded
+  into the processing loop. All nulltest outputs remain byte-identical to the
+  previous tree.
+- **Tests/docs:** updated stale mod-matrix/LFO3 check indices and the Master-FX
+  overlay focus expectation for the current layout; refreshed reference hashes
+  to the already-intended per-voice amp / voice sum sound state; documented
+  multicore architecture, stability caps and remaining optimization options in
+  `docs/performance-optimization.md`.
+
 ## 1.7.5 - 2027-01-01
 
 ### Changes

@@ -13,6 +13,7 @@
 #include "engines/plaits/PlaitsEngine.h"
 
 #include "FilterOversampler.h"
+#include "KlangMulticorePool.h"
 #include "Mseg.h"
 #include "MasterFx.h"
 
@@ -768,6 +769,22 @@ public:
     juce::String getMcpStatusText() const;
     juce::String getMcpUrl() const;
 
+    // Multicore voices (Settings -> MULTICORE). Global per plugin instance and
+    // persisted in Documents/KLANG/ui/gui-state.json (never part of a preset).
+    // Etappe A: state/persistence only; the worker pool follows in Etappe C.
+    enum class MulticoreMode { Off = 0, Auto = 1, Manual = 2 };
+
+    MulticoreMode getMulticoreMode() const noexcept;
+    int getMulticoreThreads() const noexcept;
+    // Requested worker thread count: 0 when off, Auto resolves to a
+    // conservative value from the CPU count, Manual returns its setting.
+    int getMulticoreWorkerCount() const noexcept;
+    // Message-thread setters: update the atomics (audio-thread safe) and
+    // persist multicoreMode / multicoreThreads into gui-state.json.
+    void setMulticoreConfig(MulticoreMode mode, int threads);
+    void setMulticoreMode(MulticoreMode mode);
+    void reloadMulticoreConfigFromGuiState();
+
     // Thread-safe MIDI injection for MCP note tools; merged on the audio
     // thread at the start of the next processBlock.
     void injectMcpMidiMessage(const juce::MidiMessage& message,
@@ -1026,6 +1043,22 @@ private:
     juce::CriticalSection mcpMidiLock;
     juce::MidiBuffer mcpPendingMidi;
 
+    // Multicore setting snapshot for the audio thread. Only message-thread
+    // code writes these; the render path (Etappe C) reads them atomically.
+    static constexpr int kMulticoreMinThreads = 2;
+    // 4 workers + the audio thread cap the useful gain (serial Master FX and
+    // per-chunk handoff); more lanes oversubscribe typical CPUs and hurt
+    // stability. Manual 8/16 settings are clamped to this limit on load.
+    static constexpr int kMulticoreMaxThreads = 4;
+    static constexpr int kDefaultMulticoreThreads = 4;
+    std::atomic<int> multicoreModeIndex { (int) MulticoreMode::Off };
+    std::atomic<int> multicoreThreadsSetting { kDefaultMulticoreThreads };
+    std::atomic<int> multicoreAutoWorkers { 0 };
+    klang::MulticorePool multicorePool;
+    int nextStackId = 1;
+    void writeMulticoreConfigToGuiState() const;
+    void ensureMulticorePoolForCurrentSetting();
+
     static constexpr int kMaxVoices = 32;
     static constexpr int kRingSize = 32768;
     static constexpr int kFilterSpectrumRingSize = 16384;
@@ -1086,6 +1119,11 @@ private:
         // single voice, so detune and unison pan stay neutral without unison.
         float unisonPos = 0.0f;
         float pendingUnisonPos = 0.0f;
+        // Note-stack identity for the multicore work split. All unison voices
+        // started by one note-on share one id; a stealing voice keeps its old
+        // id until the pending note takes over.
+        int stackId = 0;
+        int pendingStackId = 0;
         // 1/sqrt(unison) so a stack keeps roughly the level of one voice.
         float unisonGain = 1.0f;
         float pendingUnisonGain = 1.0f;
@@ -1540,7 +1578,8 @@ private:
 #endif
     void evaluateChunkLfos(int n, const int* activeVoices, int activeVoiceCount,
                            const VoiceLfoSettings& s,
-                           std::array<VoiceLfoValues, kMaxVoices>& out);
+                           std::array<VoiceLfoValues, kMaxVoices>& out,
+                           bool publishDisplay = true);
 
     void publishEnvelopeDisplayState() noexcept;
 
@@ -1864,7 +1903,8 @@ private:
                        int glideFromNote = -1, float unisonGain = 1.0f,
                        double lfoFreeOffset = 0.0,
                        double lfo2FreeOffset = 0.0,
-                       double lfo3FreeOffset = 0.0);
+                       double lfo3FreeOffset = 0.0,
+                       float driveGainCurrent = -1.0f);
     void renderEngineBlock(Voice& v);
     void configureVoiceEngine(Voice& v, OscTrigger triggerMode);
     void switchVoiceFamily(Voice& v, int fillSamples);

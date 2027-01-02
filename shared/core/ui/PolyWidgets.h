@@ -3918,7 +3918,7 @@ public:
 // wording can be changed without a rebuild.
 struct GuiSettingsTexts
 {
-    juce::String title       { "GUI OPTIONS" };
+    juce::String title       { "Settings" };
     juce::String theme       { "THEME" };
     juce::String valueLabels { "VALUE LABELS" };
     juce::String hint        { "Values still appear while holding shift or the right mouse button." };
@@ -3962,6 +3962,13 @@ struct GuiSettingsTexts
     juce::String folder      { "USER FOLDER" };
     juce::String rescan      { "Rescan Folder" };
     juce::String openFolder  { "Open Folder" };
+    juce::String multicore   { "MULTICORE" };
+    juce::String multicoreOff { "Off" };
+    juce::String multicoreOn { "On" };
+    juce::String multicoreSingle { "Single thread (reference path)" };
+    juce::String multicoreThreads { "worker threads" };
+    juce::String multicoreHint {
+        "Spreads active note stacks across CPU worker threads. Off keeps the single-thread reference path." };
     juce::String mcp         { "MCP SERVER" };
     juce::String mcpOff      { "Off" };
     juce::String mcpOn       { "On" };
@@ -3974,7 +3981,7 @@ struct GuiSettingsTexts
         "GPU mode is not active: grain only, no glow. The Film design is not reproduced 100 %." };
 };
 
-inline constexpr int guiSettingsSchemaVersion = 33;
+inline constexpr int guiSettingsSchemaVersion = 36;
 
 inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
 {
@@ -4024,6 +4031,12 @@ inline juce::String guiSettingsTextsToJson(const GuiSettingsTexts& t)
     root->setProperty("folder", t.folder);
     root->setProperty("rescan", t.rescan);
     root->setProperty("openFolder", t.openFolder);
+    root->setProperty("multicore", t.multicore);
+    root->setProperty("multicoreOff", t.multicoreOff);
+    root->setProperty("multicoreOn", t.multicoreOn);
+    root->setProperty("multicoreSingle", t.multicoreSingle);
+    root->setProperty("multicoreThreads", t.multicoreThreads);
+    root->setProperty("multicoreHint", t.multicoreHint);
     root->setProperty("mcp", t.mcp);
     root->setProperty("mcpOff", t.mcpOff);
     root->setProperty("mcpOn", t.mcpOn);
@@ -4112,6 +4125,12 @@ inline GuiSettingsTexts loadGuiSettingsTexts(const juce::File& file,
         take("folder", texts.folder);
         take("rescan", texts.rescan);
         take("openFolder", texts.openFolder);
+        take("multicore", texts.multicore);
+        take("multicoreOff", texts.multicoreOff);
+        take("multicoreOn", texts.multicoreOn);
+        take("multicoreSingle", texts.multicoreSingle);
+        take("multicoreThreads", texts.multicoreThreads);
+        take("multicoreHint", texts.multicoreHint);
         take("mcp", texts.mcp);
         take("mcpOff", texts.mcpOff);
         take("mcpOn", texts.mcpOn);

@@ -75,7 +75,7 @@ Sondermaße ohne Token in `shared/core/KlangTheme.h`.
 | Master-FX-Kette in der Titelbar | **FX-Chain / Master-FX-Chain** | `FX:` + `ER` (mit Mix-Knob) `COMP` `TAPE` | `masterFxSwitch`, `erMixKnob`, `erButton`, `compButton`, `tapeButton` |
 | Master-Lautstärke | Master-Volume | `MASTER VOLUME` | `masterVolume` |
 | Pegelanzeige | Meter / Pegelanzeige | – | `levelMeter` |
-| Einstellungen | GUI-Options-Overlay (Settings) | `GUI OPTIONS` | `settingsOverlay` |
+| Einstellungen | Settings-Overlay | `Settings` | `settingsOverlay` |
 | Overlay der FX-Kette | **Master-FX-Overlay** | `MASTER FX CHAIN` | `MasterFxOverlay` |
 | Sektion 1 oben | **OSC / Macro OSC** (je nach Familie `BRAIDS OSC` / `PLAITS OSC`) | Sektionstitel, Modellname, Makro-Regler | `macroOscSection`, `modelChoice`, `macroKnob` |
 | Sektion 1 unten | **Scope** | `SCOPE` / `PRE` `POST` `LFO` | `scopeSection`, `ScopeComponent` |
@@ -174,7 +174,7 @@ Preset-/Sound-Verhalten und Host-Kompatibilität bleiben unangetastet):
    sobald KLANG den Default umstellt.
 2. **Phase A — Film als Standard & einzige UI in KLANG:** Film im
    KLANG-Build zum Default machen; Theme-Auswahl und Titel-Klick-Zyklus aus
-   `GUI OPTIONS`/Titelbar entfernen; `gui-state`-Migration **v10** (alte
+   `Settings`/Titelbar entfernen; `gui-state`-Migration **v10** (alte
    Theme-/Style-/Monitor-Keys → Film, Style-Keys beim Laden/Speichern
    strippen, `gui-state-film.json` als Quelle akzeptieren); Settings auf die
    theme-neutralen Optionen (Value Labels, Animations, User Folder, Credits)
@@ -210,7 +210,7 @@ Diese Liste ist die gemeinsame Sprache für Anmerkungen zum Film-Theme
 | **FX-Stufen** | `ER` (Early Reflections inkl. `IR:`), `COMP` (Compressor), `TAPE` (mit `WOW`/`FLUTTER`) | `MasterFxChain`, `MasterFxOverlay` |
 | **Master-Volume** | `MASTER VOLUME` in Titelbar | `masterVolume` |
 | **Pegelanzeige (Meter)** | Pegelbalken rechts in der Titelbar | `levelMeter` |
-| **GUI-Options-Overlay** | Einstellungen; UI-Titel `GUI OPTIONS` (nicht „Settings“) | `settingsOverlay` (`GuiSettingsOverlay`) |
+| **Settings-Overlay** | Einstellungen; UI-Titel `Settings` | `settingsOverlay` (`GuiSettingsOverlay`) |
 | **OSC-Sektion** | Macro OSC; Titel familienabhängig `BRAIDS OSC` / `PLAITS OSC`; enthält Modell, Makros, Noise/Aux/Trim, Tuning | `macroOscSection` |
 | **Scope** | Sektion `SCOPE` mit `PRE` / `POST` / `LFO` | `scopeSection`, `ScopeComponent` |
 | **Filter** | Sektion `FILTER` mit Typ-Titel, Cutoff, Resonance, Drive, Response-Graph, Subtyp-Zeile | `filterSection` |
@@ -252,8 +252,8 @@ Diese Liste ist die gemeinsame Sprache für Anmerkungen zum Film-Theme
 
 | Nicht verwenden | Stattdessen sagen | Grund |
 |---|---|---|
-| „Settings“ für UI-Titel | **GUI-Options-Overlay** (`GUI OPTIONS`) | UI-Label heißt `GUI OPTIONS` |
-| „Amp“ für die Hüllkurve | **Amp Envelope** | `AMP` ist die Velocity-/Volume-Sektion |
+| "GUI Options" für UI-Titel | **Settings-Overlay** (`Settings`) | UI-Label heißt `Settings` |
+| "Amp" für die Hüllkurve | **Amp Envelope** | `AMP` ist die Velocity-/Volume-Sektion |
 | „Volume“ allein | **Amp-Volume** vs. **Master-Volume** | zwei verschiedene Parameter |
 | „COMP“ für Compensated | **Compressor (`COMP`)** vs. **Compensated (`COMP.`)** | `COMP` = FX-Stage, `COMP.` = Filter-Compensation |
 | „AUX“ ohne Zusatz | **Aux Envelope** vs. **Aux-Oszillator (`AUX OSC`)** | zwei verschiedene Einheiten |

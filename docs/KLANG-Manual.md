@@ -46,7 +46,7 @@ sections, neutral grey side panels, white ink, thin hairlines and a subtle
 film-grain/glow post-process over the whole editor. The primary sections
 (OSC, FILTER, FILTER ENVELOPE/AUX ENVELOPE, AMP ENVELOPE/SEQUENCER and
 VOICES) carry the red hero fill; secondary sections and the graph wells stay
-neutral grey. The **GUI OPTIONS** overlay matches the same flat, high-contrast
+neutral grey. The **Settings** overlay matches the same flat, high-contrast
 Film language. There is no theme switch: the wordmark is not clickable and the
 legacy Dark/Mid-Dark/Cream themes are not compiled into KLANG.
 
@@ -63,7 +63,7 @@ the plugin uses a deliberately simpler CPU fallback: the colours, panels,
 typography and layout are identical, the background keeps the static film
 grain (composited as a cached tiled overlay instead of a full-canvas CPU
 post-process, so it stays light on the CPU), but the glow and dropdown halo
-are omitted. GUI OPTIONS shows the
+are omitted. Settings shows the
 notice **FILM RENDERER: CPU FALLBACK** whenever this fallback is active,
 because the design is then not reproduced 100 %.
 
@@ -97,7 +97,7 @@ keyboard; **Esc** or a mouse click clears it.
   sliders use the fine step). Hovering another control takes the keys from a
   previously clicked one; open lists, dialogs and text fields keep their own
   keys.
-- **Overlays and lists** keep focus trapped: **GUI OPTIONS**, **MASTER FX
+- **Overlays and lists** keep focus trapped: **Settings**, **MASTER FX
   CHAIN** and the tutorial follow their visible-control order, and the Master
   FX overlay walks its top row left-to-right (Amp Sat, Amp Volume, FX switch,
   ER, COMP, TAPE, Master Volume), then the section cards ER -> COMP -> TAPE.
@@ -140,10 +140,12 @@ lane. The display is purely numeric: no percent signs or percent scaling.
 Theme and appearance are **user-global GUI settings**, not part of the sound
 preset:
 
-- `Documents/KLANG/ui/gui-state.json` (schema version 10) stores only the
+- `Documents/KLANG/ui/gui-state.json` (schema version 11) stores only the
   theme-neutral options: Value Labels mode, graph animation mode, the
-  per-graph animation toggles, the `mcpEnabled` MCP-server switch and the
-  optional `filmCpuFallback` switch for the simplified CPU renderer.
+  per-graph animation toggles, the `mcpEnabled` MCP-server switch, the
+  `multicoreMode` (`off`/`on`, legacy `auto` accepted) and `multicoreThreads`
+  (2/4) voice-rendering settings and the optional `filmCpuFallback` switch for
+  the simplified CPU renderer.
 - Older `gui-state.json` files and the former Film test file
   `gui-state-film.json` are accepted as migration sources. Legacy `theme`,
   per-theme colour/style and CRT/monitor keys are ignored and stripped; the
@@ -157,8 +159,9 @@ preset:
 ### Settings Sections at a Glance
 
 The overlay uses a two-column grid: **VALUE LABELS | ANIMATIONS** on the first
-row and **USER FOLDER | MCP SERVER** on the second; the **VERSION** footer and
-**THANKS** credits span both columns below.
+row, **TOOLTIPS | USER FOLDER** on the second and **MIDI | MCP SERVER** on the
+third; the full-width **MULTICORE** row follows below, then the **VERSION**
+footer and **THANKS** credits span both columns.
 
 - **VALUE LABELS** - Switch value popups between **Hidden** and **While
   Dragging**. Values still appear while holding Shift or using the right mouse
@@ -170,6 +173,16 @@ row and **USER FOLDER | MCP SERVER** on the second; the **VERSION** footer and
 - **USER FOLDER** - **Rescan Folder** refreshes presets, tooltip texts,
   tutorials and GUI state from `Documents/KLANG`; **Open Folder** opens
   `Documents/KLANG` (Presets, Tutorials, ui).
+- **MULTICORE** - **Off | On** toggle for parallel voice rendering. **Off**
+  keeps the single-thread reference path; **On** spreads active note stacks
+  across CPU worker threads (up to 4, chosen from the physical core count; the
+  status line shows e.g. `4 worker threads`). The setting is global,
+  persisted as `multicoreMode` / `multicoreThreads` in `gui-state.json` and
+  never changed by presets. With a single active stack, during voice stealing,
+  in paraphonic mode, for non-mono random LFO shapes and below 96 samples it
+  falls back to the single-thread path automatically. A hidden `manual`
+  override (`multicoreThreads: 2|4`) remains available in `gui-state.json`
+  for benchmarks.
 - **MCP SERVER** - Local Streamable-HTTP MCP server switch (**Off | On**),
   **Copy URL** (`http://127.0.0.1:61170/mcp`) and status line. The switch is
   saved as `mcpEnabled` in `Documents/KLANG/ui/gui-state.json`; the server
@@ -240,7 +253,7 @@ switch; KLANG is Film-only.
 A preset can carry a description in its XML root (`description="..."`).
 Hovering a preset in the browser (or the closed preset dropdown) shows it as
 a tooltip card. Tooltip explanations can be switched on or off under
-Settings (**GUI OPTIONS** → **TOOLTIPS**). To edit it, open **Save**
+Settings (**Settings** → **TOOLTIPS**). To edit it, open **Save**
 (for the current preset) or **Save As**; both dialogs include a
 **DESCRIPTION** field prefilled with the current text so it can be kept or
 changed before saving.
@@ -2283,7 +2296,7 @@ All filter types share the main controls:
 ### Filter Graph and Animation
 
 The graph at the top of the FILTER panel shows the current measured filter
-response curve. In **GUI OPTIONS** (Settings) the **ANIMATIONS** mode selects
+response curve. In **Settings** (Settings) the **ANIMATIONS** mode selects
 how the live graph animations behave:
 
 - **Off** - live animations are completely hidden; no hover icons are shown.
@@ -2674,7 +2687,7 @@ a segment highlights its curve line in red. The active envelope mode is
 selected with the **ENV MODE** dropdown below the knobs; the graph itself
 contains no mode text.
 
-In **GUI OPTIONS** (Settings) the **ANIMATIONS** mode controls all graph
+In **Settings** (Settings) the **ANIMATIONS** mode controls all graph
 animations: **Off** hides them completely, **On** always shows them, and
 **Icon** (default) shows a small playhead-icon button in the upper-right corner
 while hovering a graph (three equal circles without a line: a large main circle

@@ -790,6 +790,7 @@ private:
     juce::File guiStateFile() const;
     void loadGuiState();
     void saveGuiState();
+    void syncMulticoreSettingsUi();
     void refreshPresetList();
     bool selectPresetByName(const juce::String& fileName);
     juce::String presetKey(const juce::File& file) const;

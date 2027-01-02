@@ -6,7 +6,7 @@
       "args": [],
       "cwd": "temp",
       "output": "klang_render.wav",
-      "sha256": "ac7c4f253a0d1f8b09c5788aed656b8237ec9e897551ccb8cd8e45bcfdfa22f5"
+      "sha256": "af79d71a2e5b3f25bc8a62423ac99dbc4543bba4221d348b649817d887f1cc0f"
     },
     {
       "name": "init_mono",
@@ -17,7 +17,7 @@
         "60",
         "1"
       ],
-      "sha256": "59c389a8af1fbeb36fefd22a7c90bb0fb9bd3d644cdbfa3197f7435b15248878"
+      "sha256": "cbc47053ebef03de6f1cd209a053305f5157c2c778b780cbd5b5c3ed3815b75d"
     },
     {
       "name": "init_chord",
@@ -28,7 +28,7 @@
         "60",
         "3"
       ],
-      "sha256": "52f28599400f897d9feceb6ec862e20aa3e79c840da8448d789625e8dca29d76"
+      "sha256": "69c1a5badf476a7b7df512c66d42bdf2d277dfbde7016f1acf6f6a082ace600b"
     },
     {
       "name": "feenstaub",
@@ -39,7 +39,7 @@
         "60",
         "1"
       ],
-      "sha256": "45b66a503bec9d1e132f2ddbc1d1da1157b6d68368dbf608a379eee895518181"
+      "sha256": "73f496816792fc9111d765b45a8f2faa86ac8dd5d7ba2baaf922865692ad8685"
     },
     {
       "name": "rings",
@@ -50,7 +50,7 @@
         "60",
         "1"
       ],
-      "sha256": "02ab677b06915c4e7271975388504a42712071d7e5b9bd5f895e15944481d7fd"
+      "sha256": "5ae19ac2607e1de625c21fc88a92ac5159b949a6985aed5cf4bece9b09487e34"
     },
     {
       "name": "feierabend_poly",
@@ -61,7 +61,7 @@
         "60",
         "1"
       ],
-      "sha256": "6efa2594148674acf205625b0e909d720c3163f73724ef46393a2ec64a656b99"
+      "sha256": "a7a591164d849f9067b8c5affd107eeb443f1e7700e04de698385701a402b167"
     },
     {
       "name": "masterfx_mono",
@@ -72,7 +72,7 @@
         "60",
         "1"
       ],
-      "sha256": "fdd7b16cf31f6d3405e31ac34b4f048288f3c2daaf7da7e7b816f305535689e4"
+      "sha256": "ce4134b92b855321aef78170da314fe07a2b54f8e5626092cb21a0562abf8acb"
     },
     {
       "name": "masterfx_stereo",
@@ -83,7 +83,7 @@
         "60",
         "1"
       ],
-      "sha256": "9bb8ae6103200eb44f869e47343e6ecc579b25ea6ce4c6ff9f3d42ee17d1ea05"
+      "sha256": "1affcb4cc55fa7ec179d967f5d65182c2ff73426ed49b3f1e271814cdf38c810"
     },
     {
       "name": "lfo_check",
@@ -95,7 +95,7 @@
         "{out}",
         "60"
       ],
-      "sha256": "6efa2594148674acf205625b0e909d720c3163f73724ef46393a2ec64a656b99"
+      "sha256": "a7a591164d849f9067b8c5affd107eeb443f1e7700e04de698385701a402b167"
     },
     {
       "name": "idle_default",
@@ -103,7 +103,7 @@
         "--idle-render",
         "{out}"
       ],
-      "sha256": "14a32b2e6e3838630fc22694138e3e94897d261ee3d8c3c9ffab0f35ded5e3c3"
+      "sha256": "d0b73eead539f825c74cd01e63bca489e57b3837dfa7295b418e6175b0c166f9"
     },
     {
       "name": "idle_no_bypass",
@@ -114,7 +114,7 @@
       "env": {
         "KLANG_NO_IDLE_BYPASS": "1"
       },
-      "sha256": "14a32b2e6e3838630fc22694138e3e94897d261ee3d8c3c9ffab0f35ded5e3c3"
+      "sha256": "d0b73eead539f825c74cd01e63bca489e57b3837dfa7295b418e6175b0c166f9"
     }
   ]
 }

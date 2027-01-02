@@ -21,9 +21,9 @@ ueberholte Zwischenstaende sind unten als historisch markiert.
 
 - **Film** ist das einzige Theme in KLANG. Es gibt keinen Theme-Umschalter,
   keinen Titel-Klick-Zyklus, keine Theme-XML/Paletten-Installation und keine
-  Style/CRT-Spalten mehr; GUI OPTIONS enthält nur Value Labels, Animations,
+  Style/CRT-Spalten mehr; Settings enthält nur Value Labels, Animations,
   User Folder und Credits.
-- `Documents/KLANG/ui/gui-state.json` (v10) speichert nur theme-neutrale
+- `Documents/KLANG/ui/gui-state.json` (v11) speichert nur theme-neutrale
   Optionen. Alte `gui-state.json`- und `gui-state-film.json`-Dateien werden
   beim Laden migriert (Theme-/Style-/Monitor-Keys werden gestrippt).
 - Der Prototyp-Editorbar (GRAIN/WHITE LEVEL/GLOW-Slider, TEXT-Toggle) wurde
@@ -41,7 +41,7 @@ ueberholte Zwischenstaende sind unten als historisch markiert.
   oder ohne GPU gebaut) greift der schlanke **CPU-Fallback**: gleiche Farben,
   Panels und Layout, statischer Hintergrund-Grain als gecachtes Tile-Overlay
   (kein Vollbild-CPU-Effekt), aber **kein Glow/Halo**.
-  GUI OPTIONS zeigt dann `FILM RENDERER: CPU FALLBACK` (der Hinweis, dass das
+  Settings zeigt dann `FILM RENDERER: CPU FALLBACK` (der Hinweis, dass das
   Design nicht 100 % abgebildet wird). CPU-Modus lässt sich per
   `"filmCpuFallback": true` in `Documents/KLANG/ui/gui-state.json` erzwingen
   (Rescan oder Plugin neu öffnen); `false` stellt die automatische GPU-Wahl
@@ -137,7 +137,7 @@ Kurzfassung verweist nur auf die wichtigsten Tokens/Dateien:
   Listen `#242122` ohne Rahmen mit Glow/Halo.
 - **Overlays:** Sheets zentriert, Scrim ~70 %, Ecken 0; Tokens
   `overlayPadding` 24, `overlayPaddingWide` 32, `overlayContentInset` 28;
-  MASTER FX 920 × 682 (Karten 864 px), GUI OPTIONS 660 virt. px.
+  MASTER FX 920 × 682 (Karten 864 px), Settings 660 virt. px.
 - **Zustaende:** Disabled-Text 42-50 %, Icons 32 %, Fokusrahmen 82 %,
   Hit-Ziel 32 px (`filmHitBounds`), Tooltip-Policy in
   `docs/film-design-system.md` (Dropdowns).
@@ -186,11 +186,11 @@ Entwicklung und Release wird `KLANG_VST3` bzw. `KLANG_CLAP` gebaut.
 | Eingebettete Fonts (IBM Plex Sans, Chakra Petch, OFL) | `resources/fonts/`, `shared/core/UiFont.h` |
 | Flache Film-Optik (Slider, Knobs, Combos, Popups) | `shared/film/KlangLookAndFeel.h` (Legacy-V05: `shared/legacy/KlangLookAndFeel.h`) |
 | Sektionen, Panels, Buttons, Meter | `shared/core/ui/PolyWidgets.h`, `shared/core/ui/UiSectionBuilder.h`, Film-Widgets `shared/film/PolyWidgetsFamily.h` |
-| Film-Settings-Overlay (GUI OPTIONS) | `shared/film/GuiSettingsOverlay.h` |
+| Film-Settings-Overlay (Settings) | `shared/film/GuiSettingsOverlay.h` |
 | Graphen, Scope, Graph-Icons | `src/FilterResponseGraph.h`, `src/EnvelopeGraph.h`, `shared/film/ScopeComponent.h`, `src/GraphToggleButton.h` |
 | Film-Postprocess (CPU/Snapshot) | `shared/film/FilmEffect.h` |
 | Film-Postprocess (GPU, OpenGL-Hook) | `shared/film/MonitorEffectGL.h` (Details: `docs/ui/film-postprocess.md`) |
-| Editor-Lebenszyklus, Film-only-Theme, gui-state v10 | `src/PluginEditor.cpp/.h` |
+| Editor-Lebenszyklus, Film-only-Theme, gui-state v11 | `src/PluginEditor.cpp/.h` |
 | Build-Optionen (Film-only gesetzt), Font-Binary-Data | `CMakeLists.txt`, `shared/CMakeLists.txt` |
 
 ## Verifikation

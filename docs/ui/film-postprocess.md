@@ -34,7 +34,7 @@ Verbindliche Designregeln (Bloom, Grain, Intro, Dropdown-Halo):
 - **CPU-Fallback (schlank):** Ohne GPU/OpenGL oder wenn der GL-Kontext nicht
   innerhalb von 2 s bereitsteht, zeigt der Editor den Film-Look ohne Bloom
   und ohne Dropdown-Halo: gleiche Farben/Panels/Layout und ein gecachtes
-  statisches Grain-Tile-Overlay. GUI OPTIONS zeigt dann
+  statisches Grain-Tile-Overlay. Settings zeigt dann
   `FILM RENDERER: CPU FALLBACK`. Nach einem Kontextverlust wird der GPU-Pfad
   ueber `reconnect()` erneut verbunden (Timer-Retry nach 2 s und bei erneutem
   `visibilityChanged`), statt dauerhaft auf CPU zu bleiben.
@@ -72,7 +72,7 @@ Verbindliche Designregeln (Bloom, Grain, Intro, Dropdown-Halo):
 | `shared/film/FilmEffect.h` | CPU-Postprocess (Bloom, Grain, Intro, Halo), CPU-Referenz fuer Snapshots |
 | `shared/film/KlangThemeFamily.h` | Film-Tokens: Background, Grain/Glow/Halo/Intro-Defaults |
 | `src/PluginEditor.cpp/.h` | `applyMonitorSettings()`, `ensureGpuMonitorEffect()`, 2-s-Fallback, Grain-Overlay, gui-state |
-| `shared/film/GuiSettingsOverlay.h` | Anzeige des Renderer-Status in GUI OPTIONS |
+| `shared/film/GuiSettingsOverlay.h` | Anzeige des Renderer-Status in Settings |
 | `vendor/JUCE/modules/juce_opengl/opengl/juce_OpenGLContext.*` | Postprocess-Hook (`postProcessComponentRender`) und erster Frame ohne weisses Flackern |
 | `CMakeLists.txt` | Optionen `KLANG_CRT_GPU`, `KLANG_CPU_VARIANT` |
 
@@ -95,5 +95,5 @@ Verbindliche Designregeln (Bloom, Grain, Intro, Dropdown-Halo):
 - CPU-Variante: `KLANGRender --check-film-cpu` bzw. die volle Pipeline
   `pwsh tools/run-checks.ps1` (39 Checks, Nulltest 11/11, Bench 14/14).
 - Im Host: kein GL-Kontext -> nach 2 s CPU-Fallback, UI bleibt bedienbar;
-  GUI OPTIONS zeigt `FILM RENDERER: CPU FALLBACK` und der Rescan/Neustart
+  Settings zeigt `FILM RENDERER: CPU FALLBACK` und der Rescan/Neustart
   stellt die automatische GPU-Wahl wieder her.

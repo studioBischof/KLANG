@@ -39,8 +39,8 @@ public:
     explicit GuiSettingsOverlay(const GuiSettingsTexts& textsIn = {})
         : texts(textsIn)
     {
-        setTitle("GUI OPTIONS");
-        setDescription("GUI options overlay");
+        setTitle("Settings");
+        setDescription("Settings overlay");
         panel.setFilmSideFloor(true);
         addAndMakeVisible(panel);
 
@@ -105,6 +105,7 @@ public:
             drawTitleRule(folderCaption, rightEnd);
             drawTitleRule(mcpCaption, rightEnd);
             drawTitleRule(midiCaption, leftEnd);
+            drawTitleRule(multicoreCaption, rightEnd);
 
         };
 
@@ -138,6 +139,28 @@ public:
         mcpCaption.setText(texts.mcp, juce::dontSendNotification);
         styleCaptionLabel(mcpCaption);
         panel.addAndMakeVisible(mcpCaption);
+
+        multicoreCaption.setText(texts.multicore, juce::dontSendNotification);
+        styleCaptionLabel(multicoreCaption);
+        panel.addAndMakeVisible(multicoreCaption);
+
+        multicoreStatusLabel.setFont(juce::Font(
+            klangfont::options(designtokens::typography::valueCompact)));
+        multicoreStatusLabel.setColour(juce::Label::textColourId, dimText);
+        multicoreStatusLabel.setJustificationType(
+            juce::Justification::centredLeft);
+        multicoreStatusLabel.setInterceptsMouseClicks(false, false);
+        panel.addAndMakeVisible(multicoreStatusLabel);
+
+        multicoreHintLabel.setText(texts.multicoreHint,
+                                   juce::dontSendNotification);
+        multicoreHintLabel.setFont(juce::Font(
+            klangfont::options(designtokens::typography::description)));
+        multicoreHintLabel.setColour(juce::Label::textColourId, dimText);
+        multicoreHintLabel.setJustificationType(
+            juce::Justification::topLeft);
+        multicoreHintLabel.setInterceptsMouseClicks(false, false);
+        panel.addAndMakeVisible(multicoreHintLabel);
 
         mcpStatusLabel.setFont(juce::Font(
             klangfont::options(designtokens::typography::valueCompact)));
@@ -227,10 +250,31 @@ public:
         setup(mcpOffButton, texts.mcpOff);
         setup(mcpOnButton, texts.mcpOn);
         setup(copyMcpButton, texts.mcpCopy);
+        setup(multicoreOffButton, texts.multicoreOff);
+        setup(multicoreOnButton, texts.multicoreOn);
         setup(closeButton, texts.close);
 
         mcpOffButton.setV05SegmentGroup(0, 2, false);
         mcpOnButton.setV05SegmentGroup(1, 2, false);
+        multicoreOffButton.setV05SegmentGroup(0, 2, false);
+        multicoreOnButton.setV05SegmentGroup(1, 2, false);
+        multicoreOffButton.setTooltip(
+            "Render all voices on the audio thread (reference path)");
+        multicoreOnButton.setTooltip(
+            "Use CPU worker threads for voice rendering (count shown below)");
+        multicoreOffButton.setTitle("Multicore off");
+        multicoreOffButton.setDescription("Render voices single-threaded");
+        multicoreOnButton.setTitle("Multicore on");
+        multicoreOnButton.setDescription(
+            "Render voice stacks on CPU worker threads");
+        multicoreOffButton.onClick = [this]
+        {
+            notifyMulticoreSelection(0, multicoreThreadsValue);
+        };
+        multicoreOnButton.onClick = [this]
+        {
+            notifyMulticoreSelection(1, multicoreThreadsValue);
+        };
         mcpOffButton.setTooltip("MCP server off - no AI control");
         mcpOnButton.setTooltip("Start the local MCP server for AI control");
         rescanButton.setTooltip(
@@ -395,6 +439,7 @@ public:
             macroCcBox[(size_t) m].onChange = notify;
         }
         closeButton.onClick = [this] { if (onClose) onClose(); };
+        updateMulticorePresentation();
     }
 
     std::function<void(int)> onThemeSelected;
@@ -406,6 +451,9 @@ public:
     std::function<void()> onRescan;
     std::function<void()> onOpenFolder;
     std::function<void(bool)> onMcpEnabledSelected;
+    // mode: 0 = off, 1 = auto, 2 = manual (threads = requested worker count,
+    // currently limited to 2 or 4)
+    std::function<void(int, int)> onMulticoreChanged;
     // Legacy overlay API kept for source compatibility of editor callbacks
     // (not used by the Film overlay).
     std::function<void()> onLoadTheme;
@@ -504,6 +552,23 @@ public:
         repaint();
     }
 
+    // Multicore mode/threads shown in the MULTICORE section. mode:
+    // 0 = off, 1 = auto, 2 = manual; workerCount is the resolved worker count
+    // (0 when off). The caption/status reflect the requested setting.
+    void setMulticoreState(int mode, int threads, int workerCount)
+    {
+        multicoreModeValue = juce::jlimit(0, 2, mode);
+        multicoreThreadsValue = juce::jlimit(2, 4, threads);
+        multicoreWorkerCountValue = juce::jmax(0, workerCount);
+
+        multicoreOffButton.setToggleState(multicoreModeValue == 0,
+                                          juce::dontSendNotification);
+        multicoreOnButton.setToggleState(multicoreModeValue == 1,
+                                           juce::dontSendNotification);
+        updateMulticorePresentation();
+        repaint();
+    }
+
     // Optional open-source credits, shown as a section below the project link.
     // Pass an empty list to keep the section hidden (default for polyPlaits).
     // With second-column lines the credits are laid out in two columns so
@@ -585,6 +650,8 @@ public:
             juce::Label::textColourId,
             mcpOnButton.getToggleState() ? accent : dimText);
         mcpHintLabel.setColour(juce::Label::textColourId, dimText);
+        multicoreHintLabel.setColour(juce::Label::textColourId, dimText);
+        updateMulticorePresentation();
         creditsTitle.setColour(juce::Label::textColourId, accent);
 
         for (auto& line : creditLines)
@@ -612,8 +679,9 @@ public:
                 ? 14 + 6 + creditRows * creditLineHeight
                       + (creditRows > 0 ? (creditRows - 1) * creditLineGap : 0)
                 : 0;
-        constexpr float baseHeight = 458.0f;
-        constexpr float creditsBase = 474.0f;
+        // 458 + 20 px section gap + 104 px MULTICORE block.
+        constexpr float baseHeight = 582.0f;
+        constexpr float creditsBase = 598.0f;
         const float statusHeight = renderStatusVisible ? 40.0f : 0.0f;
         const float virtHeight =
             (creditsVisible ? (float)(creditsBase + creditsHeight) : baseHeight)
@@ -699,6 +767,8 @@ public:
         const int midiBlockHeight =
             14 + 8 + midiRows * buttonRowH + (midiRows - 1) * midiRowGap;
         const int mcpBlockHeight =
+            14 + 8 + buttonRowH + 4 + 16 + 6 + mcpHintHeight;
+        const int multicoreBlockHeight =
             14 + 8 + buttonRowH + 4 + 16 + 6 + mcpHintHeight;
         const int row3Height = juce::jmax(midiBlockHeight, mcpBlockHeight);
 
@@ -893,6 +963,43 @@ public:
             mcpHintLabel.setBounds(mcpBox.removeFromTop(mcpHintHeight));
         }
 
+        // ---- Row 4: MULTICORE (full width) -------------------------------
+        body.removeFromTop(sectionGap);
+        {
+            auto multicoreBox = body.removeFromTop(multicoreBlockHeight);
+            multicoreCaption.setBounds(multicoreBox.removeFromTop(14));
+            multicoreBox.removeFromTop(8);
+
+            auto multicoreRow = multicoreBox.removeFromTop(buttonRowH);
+            const auto measureFont = juce::Font(klangfont::options(
+                juce::jmin(designtokens::typography::buttonMax,
+                           (float) multicoreRow.getHeight()
+                               * designtokens::typography::heightRatio)));
+            const int labelW = juce::jmax(
+                juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                    measureFont, multicoreOffButton.getButtonText())),
+                juce::roundToInt(juce::GlyphArrangement::getStringWidth(
+                    measureFont, multicoreOnButton.getButtonText())));
+            const int cellWidth = juce::jmin(
+                labelW + 28, juce::jmax(1, multicoreRow.getWidth() / 2));
+            multicoreOffButton.setBounds(
+                multicoreRow.removeFromLeft(cellWidth));
+            multicoreOnButton.setBounds(
+                multicoreRow.removeFromLeft(cellWidth));
+
+            multicoreBox.removeFromTop(4);
+            multicoreStatusLabel.setBounds(
+                multicoreBox.removeFromTop(16));
+            multicoreBox.removeFromTop(6);
+            multicoreHintLabel.setText(
+                preventWidowLine(texts.multicoreHint,
+                                 multicoreHintLabel.getFont(),
+                                 (float) multicoreBox.getWidth()),
+                juce::dontSendNotification);
+            multicoreHintLabel.setBounds(
+                multicoreBox.removeFromTop(mcpHintHeight));
+        }
+
         // The version/URL/credits footer is only supporting text: give it
         // clearly more air below the last menu row.
         body.removeFromTop(28);
@@ -997,6 +1104,32 @@ public:
     }
 
 private:
+    void notifyMulticoreSelection(int mode, int threads)
+    {
+        if (onMulticoreChanged)
+            onMulticoreChanged(mode, threads);
+    }
+
+    void updateMulticorePresentation()
+    {
+        const bool active =
+            multicoreModeValue != 0 && multicoreWorkerCountValue > 1;
+        juce::String status;
+
+        if (! active)
+            status = texts.multicoreSingle;
+        else
+            status = juce::String(multicoreWorkerCountValue) + " "
+                     + texts.multicoreThreads;
+
+        multicoreStatusLabel.setText(status, juce::dontSendNotification);
+        multicoreStatusLabel.setColour(juce::Label::textColourId,
+                                       active ? accent : dimText);
+    }
+
+    int multicoreModeValue = 0;
+    int multicoreThreadsValue = 4;
+    int multicoreWorkerCountValue = 0;
     juce::Rectangle<int> visiblePanelBounds;
 
     juce::Label title;
@@ -1005,6 +1138,7 @@ private:
     juce::Label tooltipsCaption;
     juce::Label folderCaption;
     juce::Label mcpCaption;
+    juce::Label multicoreCaption;
     juce::Label midiCaption;
     std::array<juce::Label, 3> macroMidiLabel;
     std::array<BoundedPopupComboBox, 3> macroChannelBox;
@@ -1022,6 +1156,8 @@ private:
     GuiSettingsButton mcpOffButton;
     GuiSettingsButton mcpOnButton;
     FlashTextButton copyMcpButton;
+    GuiSettingsButton multicoreOffButton;
+    GuiSettingsButton multicoreOnButton;
     FlashTextButton closeButton;
     GuiSettingsTexts texts;
     juce::Label versionLabel;
@@ -1030,6 +1166,8 @@ private:
     juce::Label renderStatusDetail;
     juce::Label mcpStatusLabel;
     juce::Label mcpHintLabel;
+    juce::Label multicoreStatusLabel;
+    juce::Label multicoreHintLabel;
     bool renderStatusVisible = false;
     MacroSixLinkLabel linkLabel;
     juce::Label updateLabel;

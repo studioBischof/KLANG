@@ -728,7 +728,7 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   Fokusrahmen; der Save-/Rename-Dialog (420 × 170) nutzt ein dunkles
   Eingabefeld (`openList`, weiße Schrift) mit eigener Fehlerzeile darunter,
   die das Feld nie überlappt.
-- **GUI OPTIONS** (760 × 600 im Prototyp-Raster; Code: 660 virt. × 610/618
+- **Settings** (760 × 600 im Prototyp-Raster; Code: 660 virt. × 582/598
   + Credits, skaliert mit der Editorfläche): komplett `sidePanel`, ohne
   Rahmen. Titel 16 SemiBold bei (28, 24); Captions 14 Medium +
   Hairline-Regel; **alle Buttons/Toggles 26 px** (aus dem zentralen Token
@@ -740,11 +740,12 @@ Eintrag, **maximal zwei Spalten (530 px)**; Höhe **maximal 470 px**
   (24-virt.-Rand wie die übrigen Panelränder), nicht mehr auf Höhe der
   letzten Credits-Zeile.
   **Zweispaltiges Raster (Designregel):** Die Bereiche links und rechts
-  unter `GUI OPTIONS` beginnen zeilenweise **immer auf gleicher Höhe**;
+  unter `Settings` beginnen zeilenweise **immer auf gleicher Höhe**;
   Caption und Hairline-Regel sind bündig zueinander. Zeile 1:
   `VALUE LABELS` | `ANIMATIONS`; Zeile 2: `TOOLTIPS` | `USER FOLDER`;
-  Zeile 3: `MIDI` | `MCP SERVER`. Die MIDI-Makrozeilen (Kanal + CC) stehen
-  untereinander in der linken Spalte. Darunter folgt die Versionsangabe
+  Zeile 3: `MIDI` | `MCP SERVER`; danach die vollbreite Zeile `MULTICORE`
+  (`Off | On`). Die MIDI-Makrozeilen (Kanal + CC) stehen untereinander in der
+  linken Spalte. Darunter folgt die Versionsangabe
   vollbreit mit **28 virt. px** Abstand zur letzten Zeile, dann Credits.
   **Gruppenabstände:** Caption zum zugehörigen Control 8 virt. px; zwischen
   den Zeilen (Zeile 1→2, Zeile 2→3) 20 virt. px; zwischen letzter Zeile und

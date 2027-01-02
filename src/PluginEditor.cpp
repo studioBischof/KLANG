@@ -5592,6 +5592,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
             settingsOverlay->repaint();
         }
 
+        syncMulticoreSettingsUi();
         content.repaint();
         refreshPresetList();
 
@@ -5625,6 +5626,18 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                                          processor.getMcpStatusText(),
                                          processor.getMcpUrl());
     };
+    settingsOverlay->onMulticoreChanged = [this](int mode, int threads)
+    {
+        auto processorMode = MacroSixAudioProcessor::MulticoreMode::Off;
+
+        if (mode == 1)
+            processorMode = MacroSixAudioProcessor::MulticoreMode::Auto;
+        else if (mode == 2)
+            processorMode = MacroSixAudioProcessor::MulticoreMode::Manual;
+
+        processor.setMulticoreConfig(processorMode, threads);
+        syncMulticoreSettingsUi();
+    };
     addChildComponent(*settingsOverlay);
     settingsOverlay->setVisible(false);
     settingsOverlay->setState(currentTheme, numbersMode, animationMode,
@@ -5632,6 +5645,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     settingsOverlay->setMcpState(processor.isMcpRunning(),
                                  processor.getMcpStatusText(),
                                  processor.getMcpUrl());
+    syncMulticoreSettingsUi();
     syncMidiSettingsUi();
     updateSettingsRenderStatus();
     applyGraphAnimationSettings();
@@ -12387,9 +12401,29 @@ juce::File MacroSixEditor::guiStateFile() const
     return uiSectionFile("gui-state.json");
 }
 
+void MacroSixEditor::syncMulticoreSettingsUi()
+{
+    if (settingsOverlay == nullptr)
+        return;
+
+    const auto mode = processor.getMulticoreMode();
+    const int modeIndex =
+        mode == MacroSixAudioProcessor::MulticoreMode::Auto
+            ? 1
+            : (mode == MacroSixAudioProcessor::MulticoreMode::Manual ? 2 : 0);
+    settingsOverlay->setMulticoreState(modeIndex,
+                                       processor.getMulticoreThreads(),
+                                       processor.getMulticoreWorkerCount());
+}
+
 void MacroSixEditor::loadGuiState()
 {
     auto& state = processor.apvts.state;
+
+    // Multicore is a global plugin preference like the MCP switch: reload it
+    // from gui-state.json so a manual edit + Rescan takes effect without a
+    // rebuild (the processor also loads it on construction).
+    processor.reloadMulticoreConfigFromGuiState();
 
     // Strip every legacy theme/style/monitor key from host/project state and
     // pin the only supported theme. Old gui-state files are migrated v10:
@@ -12497,7 +12531,18 @@ void MacroSixEditor::saveGuiState()
                       (bool) state.getProperty("ampEnvAnim", false));
 
     // mcpEnabled is owned by the processor/MCP server; preserve it when the
-    // editor rewrites the shared gui-state.json.
+    // editor rewrites the shared gui-state.json. Multicore keys are normalised
+    // here from the processor so legacy manual 8/16 values are clamped to the
+    // supported 2/4 range on the next save.
+    const auto multicoreMode = processor.getMulticoreMode();
+    root->setProperty(
+        "multicoreMode",
+        multicoreMode == MacroSixAudioProcessor::MulticoreMode::Manual
+            ? "manual"
+            : (multicoreMode == MacroSixAudioProcessor::MulticoreMode::Auto
+                   ? "on"
+                   : "off"));
+    root->setProperty("multicoreThreads", processor.getMulticoreThreads());
     {
         auto existing = guiStateFile();
 

@@ -1,6 +1,9 @@
 # Multicore-Voices — Umsetzungsplan (Grundlage für die nächste Session)
 
-Stand: 2026-01-02. Status: Planung, noch keine Umsetzung.
+Stand: 2026-01-02. Status: Etappen A–D umgesetzt (Off|On-Schalter mit
+Worker-Anzeige, Note-Stack-Gruppen + Worker-Pool max. 4 Worker, Checks und
+Doku). `run-checks.ps1`: 40/40 Gates, Nulltest 11/11, Bench 14/14 (Off- und
+On-Lauf).
 Kurzfassung: Optionaler Schalter „Multicore“ in den Settings, der aktive
 Note-Stacks (Stimmen/Unison) blockweise auf Worker-Threads verteilt.
 Default **Aus**; der Single-Thread-Pfad bleibt die bit-exakte Referenz.
@@ -87,7 +90,7 @@ Messbasis heute (48 kHz, 512 Samples, `min`):
    oder laufendem Stealing bleibt der Single-Thread-Pfad (immer korrekt).
 7. **Schalter ist additiv:** Off = heutiger Code-Pfad, keine zusätzlichen
    Tasks/Puffer/Threads; entweder Pool schläft oder existiert gar nicht.
-8. **Format:** Setting-Wert z. B. `multicoreMode` (`off`/`auto`) und
+8. **Format:** Setting-Wert z. B. `multicoreMode` (`off`/`on`) und
    `multicoreThreads` (int) in `gui-state.json`; Lesen über die bestehende
    GUI-State-Persistenz, Anwendung ohne Rebuild (Rescan bzw. nächstes
    `prepareToPlay`). Gegen ein Preset-XML absichern (kein Preset-Parameter,
@@ -96,16 +99,30 @@ Messbasis heute (48 kHz, 512 Samples, `min`):
 ## 4. Etappen (MVP zuerst, jede einzeln rücknehmbar)
 
 ### Etappe A — Schalter in den Settings („anlegen und testen“)
-- `GuiSettingsOverlay`: neues Multikern-Segment (z. B. `OFF | AUTO | N`)
-  mit Tooltip und Strings (`ui/settings.json` + eingebetteter Fallback).
+- `GuiSettingsOverlay`: Multikern-Segment `OFF | ON` mit Tooltip,
+  Statuszeile und Strings (`ui/settings.json` Schema 34 + eingebetteter
+  Fallback). Auto wählt anhand der physischen Kerne 2..4 Worker
+  (`clamp(physische Kerne - 1, 2, 4)`; auf 6-Kern-CPUs also 4), Maximal 4
+  Worker (8/16 entfernt, da Oversubscription Störgeräusche/Dropouts
+  verursachte). Manuelle Thread-Zahlen bleiben nur als interner
+  `gui-state.json`-Override (`"multicoreMode": "manual"`,
+  `"multicoreThreads": 2|4`) für Benchmarks erhalten und werden auf 2..4
+  geklemmt.
 - Speichern/Laden in `gui-state.json` analog `mcpEnabled`; Benachrichtigung
   an den Processor (setter, thread-safe, nimmt Effekt ab nächstem Block /
-  `prepareToPlay`).
+  `prepareToPlay`). Format: `"multicoreMode": "off" | "on" | "manual"`,
+  `"multicoreThreads": 4` (Default Off / 4); Presets enthalten die Keys nicht.
 - Processor-Feld + Getter/Setter + Statusanzeige; noch **ohne** Worker-Wirkung
   (nur Zustand + Persistenz + Log/Anzeige). Layout-Check (`--verify-layout`)
   und Content-Check anpassen.
-- Akzeptanz: Schalter umlegen, Plugin schließen/öffnen → Zustand bleibt;
-  Presets ändern den Schalter nicht; Off-Pfad unverändert.
+- Akzeptanz: Schalter umlegen (wirkt sofort im Processor-Zustand und wird
+  sofort in `gui-state.json` geschrieben), Plugin schließen/öffnen → Zustand
+  bleibt (Persistenztest, kein Neustart für die Anwendung nötig); Presets
+  ändern den Schalter nicht; Off-Pfad unverändert.
+- Umschalten im Betrieb: Ab Etappe C wirkt die Änderung ab dem nächsten
+  Audio-Block ohne Editor-/Plugin-Neustart. Der Worker-Pool wird in
+  `prepareToPlay` fest (Maximalgröße) angelegt; Modus/aktive Workerzahl liest
+  der Audio-Thread atomar pro Block (keine Allokation/kein Lock im Audio-Thread).
 
 ### Etappe B — Refactoring (verhaltensgleich)
 - Die Render-Innenschleife pro Note-Stack in eine aufrufbare Funktion ziehen
@@ -125,6 +142,16 @@ Messbasis heute (48 kHz, 512 Samples, `min`):
   Modi; keine Dropouts/Deadlocks bei Noten-Stakkato, Stealing, Glide,
   Preset-Wechsel mitten im Block, `prepareToPlay`-Wechsel (SR/Blockgröße),
   mehrere Instanzen.
+- Umsetzung: Ein Worker-Session pro DAW-Block (Threads schlafen zwischen
+  Blöcken am Condition-Variable), im Block selbst kooperative Chunk-Übergabe
+  alle 16 Samples (Chunk-Vorbereitung/Mixdown auf dem Audio-Thread, Gruppen in
+  privaten Puffern, geordnete Summe). Fallback auf den Single-Thread-Pfad bei
+  <96 Samples, <2 aktiven Note-Stacks, Stealing/pending Note, paraphonischem
+  Modus, nicht-mono LFO-Zufallsformen (S&H/Smooth Random teilen RNG) oder
+  nicht verfügbarem Pool. Note-Stack-IDs (`Voice::stackId`) werden in
+  `startNote`/`startVoiceNow` vergeben. Der Fused-Scalar-Pfad läuft ebenfalls
+  nur über die Voices der eigenen Gruppe (Fix gegen Mehrfachverarbeitung bei
+  leerer/kleiner Gruppe).
 
 ### Etappe D — Verifikation/Release
 - `pwsh tools/run-checks.ps1` (40 Gates, Nulltests, Bench) mit

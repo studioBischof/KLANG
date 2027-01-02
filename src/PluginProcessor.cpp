@@ -8,6 +8,16 @@
 #include "PlaitsModelInfo.h"
 #include "PluginEditor.h"
 
+#if defined(_WIN32)
+ #ifndef NOMINMAX
+  #define NOMINMAX 1
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN 1
+ #endif
+ #include <windows.h>
+#endif
+
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
 static std::atomic<int> gClapLogCount{ 0 };
 
@@ -89,12 +99,74 @@ using KlangClapFloatParam = polyparam::PolyFloatParameter;
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <immintrin.h>
+#include <thread>
 #include <vector>
 
 namespace
 {
+juce::File klangMulticoreGuiStateFile()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+        .getChildFile("KLANG")
+        .getChildFile("ui")
+        .getChildFile("gui-state.json");
+}
+
+template <typename Fn>
+void klangInvokeIndexedTask(void* ctx, int index)
+{
+    (*static_cast<Fn*>(ctx))(index);
+}
+
+int klangPhysicalCoreCount()
+{
+#if defined(_WIN32)
+    DWORD length = 0;
+    GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &length);
+
+    if (length > 0)
+    {
+        std::vector<std::uint64_t> storage((length + 7) / 8);
+
+        if (GetLogicalProcessorInformationEx(
+                RelationProcessorCore,
+                reinterpret_cast<PSYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>(
+                    storage.data()),
+                &length))
+        {
+            int cores = 0;
+            std::size_t offset = 0;
+
+            while (offset + sizeof(SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)
+                   <= length)
+            {
+                const auto* info =
+                    reinterpret_cast<const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*>(
+                        reinterpret_cast<const std::uint8_t*>(storage.data())
+                        + offset);
+
+                if (info->Size == 0)
+                    break;
+
+                if (info->Relationship == RelationProcessorCore)
+                    ++cores;
+
+                offset += info->Size;
+            }
+
+            if (cores > 0)
+                return cores;
+        }
+    }
+#endif
+
+    const unsigned hardware = std::thread::hardware_concurrency();
+    return hardware > 0 ? juce::jmax(1, (int) hardware / 2) : 2;
+}
+
 constexpr const char* kModSourceIds[12] = {
     "mod1Source", "mod2Source", "mod3Source", "mod4Source", "mod5Source",
     "mod6Source", "mod7Source", "mod8Source", "mod9Source", "mod10Source",
@@ -1382,7 +1454,8 @@ struct ChunkLfoStateKey
 void MacroSixAudioProcessor::evaluateChunkLfos(
     int n, const int* activeVoices, int activeVoiceCount,
     const VoiceLfoSettings& s,
-    std::array<VoiceLfoValues, kMaxVoices>& out)
+    std::array<VoiceLfoValues, kMaxVoices>& out,
+    bool publishDisplay)
 {
     const auto advanceUnusedDivider =
         [&](DividedLfoState& state, double phaseInc, float rateScale,
@@ -2034,12 +2107,14 @@ void MacroSixAudioProcessor::evaluateChunkLfos(
     }
 
     // Preview playhead phase for the editor (poly/non-mono modes). Mono and
-    // free-running clocks are published by the global LFO code instead.
+    // free-running clocks are published by the global LFO code instead. Only
+    // the group containing the scope voice (the main driver group) publishes
+    // this, so workers never read a voice another worker is updating.
     const int rep =
         (s.scopeVoiceIndex >= 0 && s.scopeVoiceIndex < kMaxVoices)
             ? s.scopeVoiceIndex
             : (activeVoiceCount > 0 ? activeVoices[0] : -1);
-    if (rep >= 0)
+    if (publishDisplay && rep >= 0)
     {
         const auto& rv = voices[(size_t) rep];
 
@@ -2171,12 +2246,27 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
 
     if (KlangMcp::readEnabledFromGuiState())
         mcp->setEnabled(true);
+
+    {
+        // Auto scales with physical cores (hyper-threads add little for this
+        // FP-heavy work), leaves one core for the audio thread/host and caps
+        // at 4 workers (the serial Master FX stage limits further gains).
+        const int physicalCores = klangPhysicalCoreCount();
+        const int autoWorkers =
+            physicalCores <= 1 ? 0
+                               : juce::jlimit(2, kMulticoreMaxThreads,
+                                              physicalCores - 1);
+        multicoreAutoWorkers.store(autoWorkers, std::memory_order_relaxed);
+    }
+
+    reloadMulticoreConfigFromGuiState();
 }
 
 MacroSixAudioProcessor::~MacroSixAudioProcessor()
 {
     // KlangMcp's destructor stops the HTTP thread without touching the saved
-    // mcpEnabled preference.
+    // mcpEnabled preference. The multicore pool joins its workers too.
+    multicorePool.stop();
     mcp.reset();
 }
 
@@ -2201,6 +2291,159 @@ juce::String MacroSixAudioProcessor::getMcpStatusText() const
 juce::String MacroSixAudioProcessor::getMcpUrl() const
 {
     return mcp != nullptr ? mcp->getUrl() : juce::String();
+}
+
+MacroSixAudioProcessor::MulticoreMode
+MacroSixAudioProcessor::getMulticoreMode() const noexcept
+{
+    const int mode = multicoreModeIndex.load(std::memory_order_relaxed);
+
+    if (mode == (int) MulticoreMode::Auto)
+        return MulticoreMode::Auto;
+
+    if (mode == (int) MulticoreMode::Manual)
+        return MulticoreMode::Manual;
+
+    return MulticoreMode::Off;
+}
+
+int MacroSixAudioProcessor::getMulticoreThreads() const noexcept
+{
+    return multicoreThreadsSetting.load(std::memory_order_relaxed);
+}
+
+int MacroSixAudioProcessor::getMulticoreWorkerCount() const noexcept
+{
+    const auto mode = getMulticoreMode();
+
+    if (mode == MulticoreMode::Off)
+        return 0;
+
+    if (mode == MulticoreMode::Manual)
+        return juce::jlimit(kMulticoreMinThreads, kMulticoreMaxThreads,
+                            getMulticoreThreads());
+
+    // Conservative default, computed once in the constructor from the
+    // physical core count: 2..4 workers, capped by kMulticoreMaxThreads.
+    return multicoreAutoWorkers.load(std::memory_order_relaxed);
+}
+
+void MacroSixAudioProcessor::writeMulticoreConfigToGuiState() const
+{
+    const auto file = klangMulticoreGuiStateFile();
+    auto* root = new juce::DynamicObject();
+
+    if (file.existsAsFile())
+    {
+        const auto parsed = juce::JSON::parse(file.loadFileAsString());
+
+        if (auto* existing = parsed.getDynamicObject())
+            for (const auto& prop : existing->getProperties())
+                root->setProperty(prop.name, prop.value);
+    }
+
+    const auto mode = getMulticoreMode();
+    root->setProperty(
+        "multicoreMode",
+        mode == MulticoreMode::Manual ? "manual"
+        : mode == MulticoreMode::Auto ? "on"
+                                      : "off");
+    root->setProperty("multicoreThreads", getMulticoreThreads());
+    file.getParentDirectory().createDirectory();
+    file.replaceWithText(juce::JSON::toString(juce::var(root), true));
+}
+
+void MacroSixAudioProcessor::ensureMulticorePoolForCurrentSetting()
+{
+    if (getMulticoreMode() == MulticoreMode::Off)
+        return;
+
+    const int workers = juce::jmin(
+        kMaxVoices - 1, getMulticoreWorkerCount());
+
+    if (workers > 0)
+        multicorePool.ensureCapacity(workers);
+}
+
+void MacroSixAudioProcessor::setMulticoreConfig(MulticoreMode mode,
+                                                int threads)
+{
+    const int clampedThreads = juce::jlimit(
+        kMulticoreMinThreads, kMulticoreMaxThreads, threads);
+
+    if (mode != MulticoreMode::Off && mode != MulticoreMode::Auto
+        && mode != MulticoreMode::Manual)
+        mode = MulticoreMode::Off;
+
+    // Create the worker threads before the audio thread can observe the new
+    // mode, so a live switch never hits a half-initialised pool. Switching to
+    // Off just parks the pool (audio may still be inside a block right now);
+    // prepareToPlay/releaseResources tear it down safely.
+    if (mode != MulticoreMode::Off)
+    {
+        int requestedWorkers = 0;
+
+        if (mode == MulticoreMode::Manual)
+            requestedWorkers = clampedThreads;
+        else
+            requestedWorkers =
+                multicoreAutoWorkers.load(std::memory_order_relaxed);
+
+        if (requestedWorkers > 0)
+            multicorePool.ensureCapacity(
+                juce::jmin(kMaxVoices - 1, requestedWorkers));
+    }
+
+    const int modeIndex = (int) mode;
+    const bool changed =
+        multicoreModeIndex.load(std::memory_order_relaxed) != modeIndex
+        || multicoreThreadsSetting.load(std::memory_order_relaxed)
+               != clampedThreads;
+
+    multicoreModeIndex.store(modeIndex, std::memory_order_relaxed);
+    multicoreThreadsSetting.store(clampedThreads, std::memory_order_relaxed);
+
+    if (changed)
+        writeMulticoreConfigToGuiState();
+}
+
+void MacroSixAudioProcessor::setMulticoreMode(MulticoreMode mode)
+{
+    setMulticoreConfig(mode, getMulticoreThreads());
+}
+
+void MacroSixAudioProcessor::reloadMulticoreConfigFromGuiState()
+{
+    MulticoreMode mode = MulticoreMode::Off;
+    int threads = kDefaultMulticoreThreads;
+
+    if (auto file = klangMulticoreGuiStateFile(); file.existsAsFile())
+    {
+        const auto parsed = juce::JSON::parse(file.loadFileAsString());
+
+        if (auto* obj = parsed.getDynamicObject())
+        {
+            const auto modeText =
+                obj->getProperty("multicoreMode").toString().trim().toLowerCase();
+
+            if (modeText == "auto" || modeText == "on")
+                mode = MulticoreMode::Auto;
+            else if (modeText == "manual" || modeText == "on")
+                mode = MulticoreMode::Manual;
+            else if (modeText == "off")
+                mode = MulticoreMode::Off;
+
+            const auto threadsValue = obj->getProperty("multicoreThreads");
+
+            if (! threadsValue.isVoid())
+                threads = juce::jlimit(kMulticoreMinThreads,
+                                       kMulticoreMaxThreads,
+                                       (int) threadsValue);
+        }
+    }
+
+    multicoreModeIndex.store((int) mode, std::memory_order_relaxed);
+    multicoreThreadsSetting.store(threads, std::memory_order_relaxed);
 }
 
 void MacroSixAudioProcessor::injectMcpMidiMessage(
@@ -3215,6 +3458,11 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
 {
     currentSampleRate = sampleRate;
 
+    if (getMulticoreMode() != MulticoreMode::Off)
+        ensureMulticorePoolForCurrentSetting();
+    else
+        multicorePool.stop();
+
     // Offline A/B diagnostics: an optional fixed seed makes note/random
     // sources reproducible across runs. The default (no env variable) keeps
     // JUCE's normal random seeding unchanged.
@@ -3625,7 +3873,11 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     resetParaphonicFilter();
 }
 
-void MacroSixAudioProcessor::releaseResources() { masterFx.reset(); }
+void MacroSixAudioProcessor::releaseResources()
+{
+    multicorePool.stop();
+    masterFx.reset();
+}
 
 bool MacroSixAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 {
@@ -3918,6 +4170,9 @@ void MacroSixAudioProcessor::startNote(
     nextVoice = (selected[(size_t)(selectedCount - 1)] + 1) % voiceCount;
 
     const float stackGain = 1.0f / std::sqrt((float)selectedCount);
+    const int newStackId = nextStackId++;
+    if (nextStackId <= 0)
+        nextStackId = 1;
 
     if ((int)cachedParam.p_lfoMode->load() == 1
         && (cachedParam.p_lfoFree->load() <= 0.5f || cachedParam.p_lfoOneShot->load() > 0.5f))
@@ -4033,6 +4288,7 @@ void MacroSixAudioProcessor::startNote(
                 v.pendingLfoFreeOffset = lfoFreeOffset;
                 v.pendingLfo2FreeOffset = lfo2FreeOffset;
                 v.pendingLfo3FreeOffset = lfo3FreeOffset;
+                v.pendingStackId = newStackId;
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
                 v.pendingClapNoteId = clapNoteId;
                 v.pendingClapPort = clapPort;
@@ -4051,6 +4307,8 @@ void MacroSixAudioProcessor::startNote(
             v.stealing = false;
             v.stealFadeGain = 1.0f;
             v.pendingNote = -1;
+            v.stackId = newStackId;
+            v.pendingStackId = 0;
             v.unisonPos = unisonPos;
             v.unisonGain = stackGain;
             v.note = midiNote;
@@ -4265,6 +4523,8 @@ void MacroSixAudioProcessor::startNote(
             queueClapNoteEnd(v, 0);
 #endif
 
+        v.stackId = newStackId;
+        v.pendingStackId = 0;
         startVoiceNow(v, midiNote, velocity, false, 0, unisonPos, glideFromNote,
                       stackGain, lfoFreeOffset, lfo2FreeOffset, lfo3FreeOffset);
 
@@ -4309,7 +4569,8 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
                                            int glideFromNote, float unisonGain,
                                            double lfoFreeOffset,
                                            double lfo2FreeOffset,
-                                           double lfo3FreeOffset)
+                                           double lfo3FreeOffset,
+                                           float driveGainCurrent)
 {
     v.active = true;
     v.note = midiNote;
@@ -4448,7 +4709,8 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
     v.lastLfo2DelayMod = 0.0f;
     v.lastLfo3DelayMod = 0.0f;
     v.clapDriveSmooth.setCurrentAndTargetValue(
-        driveGainSmooth.getCurrentValue());
+        driveGainCurrent >= 0.0f ? driveGainCurrent
+                                 : driveGainSmooth.getCurrentValue());
     v.velocitySmooth.setCurrentAndTargetValue(velocity);
     v.lfoAmpSmooth.setCurrentAndTargetValue(0.0f);
     v.lfo2AmpSmooth.setCurrentAndTargetValue(0.0f);
@@ -6394,6 +6656,16 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     static const bool envSharingDisabled =
         klang::env::flag("KLANG_NO_ENV_SHARING");
+    static const bool coeffSharingDisabled =
+        klang::env::flag("KLANG_NO_COEFF_SHARING");
+    static const bool coeffTargetCacheDisabled =
+        klang::env::flag("KLANG_NO_COEFF_TARGET_CACHE");
+    static const bool filterPackDisabled =
+        klang::env::flag("KLANG_NO_FILTER_PACK");
+
+    // Offline diagnostic: steady sine replacing oscillator/noise (see below).
+    static const double testSineHz = klang::env::number("KLANG_FILTER_TEST_HZ");
+    const bool testSine = testSineHz > 0.0;
 
     // Recompute one envelope's modded ADSR only when its effective values
     // change. The envelope object keeps its release calculation intact when
@@ -6457,11 +6729,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     std::array<float, kMaxVoices> voicePanRight;
     std::array<float, kMaxVoices> voicePanUnisonPos;
     std::array<float, kMaxVoices> voicePanSpread;
-    std::array<CoeffMakerSnapshot, kMaxVoices> coeffGroups;
-    std::array<int, kMaxVoices> coeffGroupOfVoice;
-    std::array<int, kMaxVoices> filterEnvLeader;
-    std::array<int, kMaxVoices> auxEnvLeader;
-    std::array<float, kMaxVoices> chunkFilterEnvValue;
 
     struct MakeupCacheEntry
     {
@@ -6471,7 +6738,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         float resonance = -1.0f;
         float value = 1.0f;
     };
-    std::array<MakeupCacheEntry, 4> makeupCache;
 
     struct FilterPack
     {
@@ -6482,12 +6748,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         bool valid;
         sst::filters::QuadFilterUnitState state;
     };
-    std::array<FilterPack, kMaxVoices> filterPacks;
-    std::array<int, kMaxVoices> voicePackIndex;
-    std::array<int, kMaxVoices> ampEnvGroup;
-    std::array<bool, kMaxVoices> ampEnvPrecomputed;
-    std::array<std::array<float, filterChunk>, kMaxVoices> ampEnvValues;
-    std::array<std::array<bool, filterChunk>, kMaxVoices> ampEnvActive;
     std::array<float, kMaxVoices> voiceEnv;
     std::array<float, kMaxVoices> voiceScopePre;
     std::array<float, kMaxVoices> voiceFilterInput;
@@ -6497,6 +6757,15 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     std::array<float, kMaxVoices> voiceDriveG;
     std::array<bool, kMaxVoices> voiceInternalStereo;
     std::array<VoiceLfoValues, kMaxVoices> chunkLfoValues;
+
+    // Per-group outputs for one 16-sample chunk (group index -> samples).
+    // Workers write their own row, the audio thread sums groups in order.
+    std::array<std::array<float, filterChunk>, kMaxVoices> groupOutL;
+    std::array<std::array<float, filterChunk>, kMaxVoices> groupOutR;
+    std::array<float, filterChunk> chunkDriveG;
+    std::array<float, filterChunk> chunkOscTrimG;
+    std::array<float, filterChunk> chunkAmpSat;
+    std::array<float, filterChunk> chunkTestSignal;
 
     const bool scopeLfoIsGlobal =
         scopeLfoMode == 1 ? lfoMono
@@ -6610,6 +6879,128 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     lfoSettings.scopeLfoMode = scopeLfoMode;
     lfoSettings.scopeLfoIsGlobal = scopeLfoIsGlobal;
     lfoSettings.scopeVoiceIndex = scopeVoiceIndex;
+
+    // Multicore eligibility and note-stack grouping for this block. Stacks are
+    // disjoint voice sets; they are stable for the whole block because note
+    // events and stealing are handled before the render loop (blocks with
+    // active stealing fall back to the single-thread path).
+    constexpr int kMulticoreMinBlockSamples = 96;
+    int blockActiveVoices[kMaxVoices];
+    int blockActiveCount = 0;
+
+    for (int vi = 0; vi < maxVoices; ++vi)
+        if (voices[(size_t) vi].active)
+            blockActiveVoices[blockActiveCount++] = vi;
+
+    const int requestedWorkers = getMulticoreWorkerCount();
+    bool blockUsesMulticore =
+        requestedWorkers > 0 && numSamples >= kMulticoreMinBlockSamples
+        && ! paraphonic;
+
+    if (blockUsesMulticore
+        && ((! lfoMono && (sampleHoldLfo || smoothRandomLfo))
+            || (! lfo2Mono && (sampleHoldLfo2 || smoothRandomLfo2))
+            || (! lfo3Mono && (sampleHoldLfo3 || smoothRandomLfo3))))
+        blockUsesMulticore = false; // shared LFO RNGs stay single-threaded
+
+    if (blockUsesMulticore)
+        for (int ai = 0; ai < blockActiveCount; ++ai)
+        {
+            const auto& v = voices[(size_t) blockActiveVoices[ai]];
+
+            if (v.stealing || v.pendingNote >= 0)
+            {
+                blockUsesMulticore = false; // steal/retrigger affects mid-chunk
+                break;
+            }
+        }
+
+    int stackGroupVoices[kMaxVoices][kMaxVoices];
+    int stackGroupVoiceCount[kMaxVoices];
+    int stackGroupIds[kMaxVoices];
+    int stackGroupCount = 0;
+
+    if (blockUsesMulticore)
+    {
+        for (int ai = 0; ai < blockActiveCount; ++ai)
+        {
+            const int vi = blockActiveVoices[ai];
+            const int sid = voices[(size_t) vi].stackId > 0
+                                ? voices[(size_t) vi].stackId
+                                : -(vi + 1);
+            int group = -1;
+
+            for (int g = 0; g < stackGroupCount; ++g)
+                if (stackGroupIds[(size_t) g] == sid)
+                {
+                    group = g;
+                    break;
+                }
+
+            if (group < 0)
+            {
+                group = stackGroupCount++;
+                stackGroupIds[(size_t) group] = sid;
+                stackGroupVoiceCount[(size_t) group] = 0;
+            }
+
+            stackGroupVoices[(size_t) group]
+                            [(size_t) stackGroupVoiceCount[(size_t) group]++]
+                = vi;
+        }
+
+        if (stackGroupCount < 2)
+            blockUsesMulticore = false;
+    }
+
+    if (! blockUsesMulticore)
+    {
+        stackGroupCount = 1;
+        stackGroupVoiceCount[0] = blockActiveCount;
+
+        for (int ai = 0; ai < blockActiveCount; ++ai)
+            stackGroupVoices[0][ai] = blockActiveVoices[ai];
+    }
+
+    int driverGroupIndex = 0;
+
+    if (blockUsesMulticore)
+    {
+        int driverVoice = -1;
+
+        if (scopeVoiceIndex >= 0 && scopeVoiceIndex < maxVoices
+            && voices[(size_t) scopeVoiceIndex].active)
+            driverVoice = scopeVoiceIndex;
+        else if (blockActiveCount > 0)
+            driverVoice = blockActiveVoices[blockActiveCount - 1];
+
+        for (int g = 0; g < stackGroupCount; ++g)
+            for (int gi = 0; gi < stackGroupVoiceCount[(size_t) g]; ++gi)
+                if (stackGroupVoices[(size_t) g][(size_t) gi] == driverVoice)
+                    driverGroupIndex = g;
+    }
+
+    bool poolSessionActive = false;
+
+    if (blockUsesMulticore)
+    {
+        const int limit =
+            juce::jmin(requestedWorkers, stackGroupCount - 1);
+
+        if (limit > 0 && multicorePool.beginBlock(limit))
+            poolSessionActive = true;
+        else
+        {
+            blockUsesMulticore = false;
+            stackGroupCount = 1;
+            stackGroupVoiceCount[0] = blockActiveCount;
+
+            for (int ai = 0; ai < blockActiveCount; ++ai)
+                stackGroupVoices[0][ai] = blockActiveVoices[ai];
+
+            driverGroupIndex = 0;
+        }
+    }
 
     for (int offset = 0; offset < numSamples; offset += filterChunk)
     {
@@ -7296,8 +7687,103 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         lfoSettings.monoLfo3Octaves = monoLfo3Octaves;
         lfoSettings.monoLfo3Div2Norm = monoLfo3Div2Norm;
         lfoSettings.monoLfo3Div4Norm = monoLfo3Div4Norm;
-        evaluateChunkLfos(n, chunkActive, chunkActiveCount, lfoSettings,
-                          chunkLfoValues);
+
+        const int chunkLastActiveVoice =
+            chunkActiveCount > 0 ? chunkActive[chunkActiveCount - 1] : -1;
+        const bool multiLiveUsesScopeVoice =
+            scopeVoiceIndex >= 0 && scopeVoiceIndex < maxVoices
+            && voices[scopeVoiceIndex].active;
+        const int multiPublishVoice =
+            multiLiveUsesScopeVoice ? scopeVoiceIndex : chunkLastActiveVoice;
+        const float driveGainCurrentAtChunkStart =
+            driveGainSmooth.getCurrentValue();
+
+        for (int i = 0; i < n; ++i)
+        {
+            chunkAmpSat[(size_t) i] = ampSatSmooth.getNextValue();
+            chunkDriveG[(size_t) i] = driveGainSmooth.getNextValue();
+            chunkOscTrimG[(size_t) i] = oscTrimSmooth.getNextValue();
+
+            if (testSine)
+            {
+                chunkTestSignal[(size_t) i] =
+                    0.9f * (float) std::sin(testSignalPhase);
+                testSignalPhase += 2.0 * M_PI * testSineHz / currentSampleRate;
+
+                if (testSignalPhase >= 2.0 * M_PI)
+                    testSignalPhase -= 2.0 * M_PI;
+            }
+            else
+            {
+                chunkTestSignal[(size_t) i] = 0.0f;
+            }
+        }
+
+        voiceInternalStereo.fill(false);
+
+        bool presetFadeOut =
+            presetFadeRequested.load(std::memory_order_relaxed);
+
+        if (presetFadeOut)
+        {
+            const int fadeAgeLimit =
+                (int) (currentSampleRate * 0.25) + 1;
+
+            if (presetFadeOutAgeSamples < fadeAgeLimit)
+                presetFadeOutAgeSamples = juce::jmin(
+                    fadeAgeLimit, presetFadeOutAgeSamples + n);
+
+            // Safety net: if the editor disappears mid-change, never stay
+            // muted. The age saturates at the limit so a stale request can
+            // never overflow the sample counter.
+            if (presetFadeOutAgeSamples >= fadeAgeLimit)
+                presetFadeOut = false;
+        }
+        else
+        {
+            presetFadeOutAgeSamples = 0;
+        }
+
+        if (presetFadeOut != presetFadeOutActive)
+        {
+            presetFadeOutActive = presetFadeOut;
+            presetFadeSmooth.setTargetValue(presetFadeOut ? 0.0f : 1.0f);
+        }
+
+        auto renderGroup = [&](int groupIndex)
+        {
+            int chunkActive[kMaxVoices];
+            int chunkActiveCount = 0;
+            {
+                const int groupVoiceCount =
+                    stackGroupVoiceCount[(size_t) groupIndex];
+
+                for (int gi = 0; gi < groupVoiceCount; ++gi)
+                {
+                    const int vi = stackGroupVoices[(size_t) groupIndex]
+                                                   [(size_t) gi];
+
+                    if (voices[(size_t) vi].active)
+                        chunkActive[chunkActiveCount++] = vi;
+                }
+            }
+
+            std::array<CoeffMakerSnapshot, kMaxVoices> coeffGroups;
+            std::array<int, kMaxVoices> coeffGroupOfVoice;
+            std::array<int, kMaxVoices> filterEnvLeader;
+            std::array<int, kMaxVoices> auxEnvLeader;
+            std::array<float, kMaxVoices> chunkFilterEnvValue;
+            std::array<MakeupCacheEntry, 4> makeupCache;
+            std::array<FilterPack, kMaxVoices> filterPacks;
+            std::array<int, kMaxVoices> voicePackIndex;
+            std::array<int, kMaxVoices> ampEnvGroup;
+            std::array<bool, kMaxVoices> ampEnvPrecomputed;
+            std::array<std::array<float, filterChunk>, kMaxVoices> ampEnvValues;
+            std::array<std::array<bool, filterChunk>, kMaxVoices> ampEnvActive;
+
+            // Evaluate the per-voice LFOs (with lockstep sharing) once per chunk.
+            evaluateChunkLfos(n, chunkActive, chunkActiveCount, lfoSettings,
+                              chunkLfoValues, groupIndex == driverGroupIndex);
 
 
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
@@ -7538,14 +8024,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
         }
 
         int makeupCacheCount = 0;
-        voiceInternalStereo.fill(false);
-
-        // Live Multi display follows the most recently triggered voice so a
-        // new chord attack always reflects its own source value instead of
-        // whichever active/releasing voice happens to be processed last.
-        const bool multiLiveUsesScopeVoice =
-            scopeVoiceIndex >= 0 && scopeVoiceIndex < maxVoices
-            && voices[scopeVoiceIndex].active;
 
         for (int ai = 0; ai < chunkActiveCount; ++ai)
         {
@@ -7786,7 +8264,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         }
                 }
 
-                if (! multiLiveUsesScopeVoice || vi == scopeVoiceIndex)
+                if (vi == multiPublishVoice)
                     multiLiveSource[(size_t) m].store(
                         live, std::memory_order_relaxed);
             }
@@ -8217,7 +8695,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             const bool perVoiceDrive = driveMod != 0.0f;
             if (perVoiceDrive && !v.perVoiceDriveActive)
                 v.clapDriveSmooth.setCurrentAndTargetValue(
-                    driveGainSmooth.getCurrentValue());
+                    driveGainCurrentAtChunkStart);
             v.perVoiceDriveActive = perVoiceDrive;
             if (perVoiceDrive)
             {
@@ -8470,9 +8948,12 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             }
 
             v.glideTimeScale = juce::jlimit(0.0f, 2.0f, 1.0f + glideTimeMod);
-            glideTimeScale = v.glideTimeScale;
 
-            seqRangeOffset = seqRangeMod;
+            if (vi == chunkLastActiveVoice)
+            {
+                glideTimeScale = v.glideTimeScale;
+                seqRangeOffset = seqRangeMod;
+            }
 
             const bool triggerGate = triggerMod > 0.5f;
             if (v.triggerModLockout > 0)
@@ -8741,8 +9222,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             const float noteNum = v.filterNoteSmooth.getNextValue();
             v.filterNoteSmooth.skip(n - 1);
 
-            static const bool coeffSharingDisabled =
-                klang::env::flag("KLANG_NO_COEFF_SHARING");
             bool sharedCoeffs = false;
 
             if (!coeffSharingDisabled)
@@ -8780,8 +9259,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 snapshotCoeffMaker(v.coeffMaker, noteNum, resonanceValue,
                                    v.coeffMakerFirstRun, vi, group);
 
-                static const bool coeffTargetCacheDisabled =
-                    klang::env::flag("KLANG_NO_COEFF_TARGET_CACHE");
                 const bool sameTarget =
                     !coeffTargetCacheDisabled
                     && v.coeffTargetValid && !v.coeffMakerFirstRun
@@ -8838,9 +9315,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             return channel == 0 ? voices[(size_t)vi].filterOversampler
                                 : voices[(size_t)vi].filterOversamplerR;
         };
-
-        static const bool filterPackDisabled =
-            klang::env::flag("KLANG_NO_FILTER_PACK");
 
         if (filterPtr != nullptr && !filterPackDisabled)
         {
@@ -9222,41 +9696,6 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             }
         }
 
-        bool presetFadeOut =
-            presetFadeRequested.load(std::memory_order_relaxed);
-
-        if (presetFadeOut)
-        {
-            const int fadeAgeLimit =
-                (int) (currentSampleRate * 0.25) + 1;
-
-            if (presetFadeOutAgeSamples < fadeAgeLimit)
-                presetFadeOutAgeSamples = juce::jmin(
-                    fadeAgeLimit, presetFadeOutAgeSamples + n);
-
-            // Safety net: if the editor disappears mid-change, never stay
-            // muted. The age saturates at the limit so a stale request can
-            // never overflow the sample counter.
-            if (presetFadeOutAgeSamples >= fadeAgeLimit)
-                presetFadeOut = false;
-        }
-        else
-        {
-            presetFadeOutAgeSamples = 0;
-        }
-
-        if (presetFadeOut != presetFadeOutActive)
-        {
-            presetFadeOutActive = presetFadeOut;
-            presetFadeSmooth.setTargetValue(presetFadeOut ? 0.0f : 1.0f);
-        }
-
-        // Offline diagnostic: replace the oscillator/noise mix with a steady
-        // sine at KLANG_FILTER_TEST_HZ, so the filter (and its oversampling
-        // wrapper) can be measured with a known input.
-        static const double testHz = klang::env::number("KLANG_FILTER_TEST_HZ");
-        const bool testSine = testHz > 0.0;
-
         bool paraphonicStereoActive = false;
 
         if (paraphonic)
@@ -9474,7 +9913,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                         v.pendingClapMod.fill(0.0f);
                         v.pendingClapModMask = 0;
                         v.clapDriveSmooth.setCurrentAndTargetValue(
-                            driveGainSmooth.getCurrentValue());
+                            chunkDriveG[(size_t) i]);
                         if (v.clapMod[(size_t)Voice::CT_LfoDelay] != 0.0f)
                             v.lfoDelayRemaining = juce::jlimit(
                                 0.0f, 7.5f,
@@ -9501,7 +9940,13 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                       v.pendingUnisonGain,
                                       v.pendingLfoFreeOffset,
                                       v.pendingLfo2FreeOffset,
-                                      v.pendingLfo3FreeOffset);
+                                      v.pendingLfo3FreeOffset,
+                                      chunkDriveG[(size_t)i]);
+                        if (v.pendingStackId != 0)
+                        {
+                            v.stackId = v.pendingStackId;
+                            v.pendingStackId = 0;
+                        }
                         ampEnvPrecomputed[(size_t)vi] = false;
                     }
                     else
@@ -9688,33 +10133,28 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
         for (int i = 0; i < n; ++i)
         {
-            ampSatSampleValue = ampSatSmooth.getNextValue();
-            float testSignal = 0.0f;
-
-            if (testSine)
-            {
-                testSignal = 0.9f * (float) std::sin (testSignalPhase);
-                testSignalPhase += 2.0 * M_PI * testHz / currentSampleRate;
-
-                if (testSignalPhase >= 2.0 * M_PI)
-                    testSignalPhase -= 2.0 * M_PI;
-            }
+            ampSatSampleValue = chunkAmpSat[(size_t) i];
+            const float testSignal =
+                testSine ? chunkTestSignal[(size_t) i] : 0.0f;
 
             float l = 0.0f;
             float r = 0.0f;
             float paraInput = 0.0f;
             float paraInputRight = 0.0f;
 
-            const float driveG = driveGainSmooth.getNextValue();
-            const float oscTrimG = oscTrimSmooth.getNextValue();
+            const float driveG = chunkDriveG[(size_t) i];
+            const float oscTrimG = chunkOscTrimG[(size_t) i];
 
             if (filterPackCount == 0)
             {
                 // No SIMD pack exists for this chunk: process each voice in
-                // one fused pass, exactly like the scalar path.
-                for (int vi = 0; vi < maxVoices; ++vi)
+                // one fused pass, exactly like the scalar path. Only this
+                // group's active voices (a worker must not touch another
+                // stack's state).
+                for (int ai = 0; ai < chunkActiveCount; ++ai)
                 {
-                    auto& v = voices[vi];
+                    const int vi = chunkActive[ai];
+                    auto& v = voices[(size_t) vi];
                     if (!v.active)
                         continue;
 
@@ -10395,32 +10835,8 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 }
             }
 
-            const float fade = presetFadeSmooth.getNextValue();
-            const float switchFade = filterSwitchSmooth.getNextValue();
-            float outL = l * fade * switchFade;
-            float outR = r * fade * switchFade;
-
-            // Last line of defence: never hand NaN/Inf to the host.
-            if (!std::isfinite(outL))
-            {
-                safetyNonFiniteCount.fetch_add(1, std::memory_order_relaxed);
-                outL = 0.0f;
-            }
-
-            if (!std::isfinite(outR))
-            {
-                safetyNonFiniteCount.fetch_add(1, std::memory_order_relaxed);
-                outR = 0.0f;
-            }
-
-            left[offset + i] = outL;
-
-            if (right != nullptr)
-                right[offset + i] = outR;
-
-            // Live spectrum tap: voice-filtered mix before the master FX chain.
-            if (filterSpectrumActive)
-                pushFilterSpectrumSample((outL + outR) * 0.5f);
+            groupOutL[(size_t) groupIndex][(size_t) i] = l;
+            groupOutR[(size_t) groupIndex][(size_t) i] = r;
         }
 
         for (int p = 0; p < filterPackCount; ++p)
@@ -10439,7 +10855,71 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                     v.coeffMaker.updateCoefficients(v.filterState);
             }
         }
+        };
+
+        if (! poolSessionActive)
+        {
+            renderGroup(0);
+        }
+        else
+        {
+            klang::MulticorePool::Job job;
+            job.run = &klangInvokeIndexedTask<decltype(renderGroup)>;
+            job.ctx = &renderGroup;
+            job.taskCount = stackGroupCount;
+            multicorePool.runChunkTasks(job, driverGroupIndex);
+        }
+
+        for (int i = 0; i < n; ++i)
+        {
+            float l = 0.0f;
+            float r = 0.0f;
+
+            if (stackGroupCount == 1)
+            {
+                l = groupOutL[0][(size_t) i];
+                r = groupOutR[0][(size_t) i];
+            }
+            else
+            {
+                for (int g = 0; g < stackGroupCount; ++g)
+                {
+                    l += groupOutL[(size_t) g][(size_t) i];
+                    r += groupOutR[(size_t) g][(size_t) i];
+                }
+            }
+
+            const float fade = presetFadeSmooth.getNextValue();
+            const float switchFade = filterSwitchSmooth.getNextValue();
+            float outL = l * fade * switchFade;
+            float outR = r * fade * switchFade;
+
+            // Last line of defence: never hand NaN/Inf to the host.
+            if (! std::isfinite(outL))
+            {
+                safetyNonFiniteCount.fetch_add(1, std::memory_order_relaxed);
+                outL = 0.0f;
+            }
+
+            if (! std::isfinite(outR))
+            {
+                safetyNonFiniteCount.fetch_add(1, std::memory_order_relaxed);
+                outR = 0.0f;
+            }
+
+            left[offset + i] = outL;
+
+            if (right != nullptr)
+                right[offset + i] = outR;
+
+            // Live spectrum tap: voice-filtered mix before the master FX chain.
+            if (filterSpectrumActive)
+                pushFilterSpectrumSample((outL + outR) * 0.5f);
+        }
     }
+
+    if (poolSessionActive)
+        multicorePool.endBlock();
 
     // The complete voice mix is now in the buffer.
 

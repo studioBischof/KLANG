@@ -6,6 +6,82 @@ Alle Änderungen sind klangneutral ausgelegt und, wo möglich, per Nulltest
 (byte-identische WAV-Ausgabe alt vs. neu) abgesichert. Die Compressor- und
 Tape-Signalverarbeitung blieb bewusst unverändert.
 
+## 2026-01-02 - Multicore-Voices und bit-exakte Master-FX-Mikrooptimierungen
+
+### Multicore-Voices (Settings -> MULTICORE: Off | On)
+
+- **Arbeitseinheit Note-Stack:** `startNote`/`startVoiceNow` vergeben eine
+  `stackId` pro Note-Stack (Unison-Voices teilen sie). Der Render-Innenschleife
+  arbeitet pro Stack-Gruppe; Lockstep-Sharing (LFO, Envelopes, Filterkoeffizienten,
+  Filterpacks) bleibt innerhalb der Gruppe erhalten. Cross-Stack-Sharing wird
+  nur noch gruppenintern genutzt; die per-Voice-Ergebnisse bleiben gleich.
+- **Pool/Handoff:** persistenter `klang::MulticorePool` (max. 4 Worker; Pool-
+  Threads schlafen zwischen DAW-Blöcken am Condition-Variable). Pro Block läuft
+  eine Session; die Chunk-Vorbereitung (Sequencer, Mono-LFOs, gemeinsame
+  Smoother) bleibt auf dem Audio-Thread, Gruppen rendern parallel in private
+  Puffer, der Audio-Thread mischt in fester Gruppen-/Voice-Reihenfolge und macht
+  Master-Fade, Buffer-Write und Spektrum-Tap. Kein Lock/keine Allokation im
+  Audio-Thread; heiße Pool-Atomics sind auf eigenen Cache-Lines ausgerichtet.
+- **On-Auswahl:** `clamp(physische Kerne - 1, 2, 4)` (Windows: physische Kerne
+  über `GetLogicalProcessorInformationEx`, sonst Logical/2-Fallback). Auf einem
+  6-Kerner also 4 Worker. `multicoreMode` (`off`/`on`, alte `"auto"`-Werte
+  werden gelesen) und `multicoreThreads` (2/4) stehen in
+  `Documents/KLANG/ui/gui-state.json`; manueller Override nur intern
+  (`"manual"`) für Benchmarks. Presets enthalten die Keys nicht.
+- **Fallbacks auf Single-Thread:** <96 Samples, <2 aktive Note-Stacks, aktiver
+  Steal/pending Note, paraphonischer Modus, nicht-mono LFO-Zufallsformen
+  (S&H/Smooth Random teilen RNG) oder nicht verfügbarer Pool.
+- **Wichtiger Fix im Refactor:** Der Fused-Scalar-Pfad muss die gruppen-lokale
+  `chunkActive`-Liste verwenden; vorher scannte er bei leerer/kleiner Gruppe
+  alle 32 Voices und verursachte Parallel-Duplikate/Störgeräusche.
+- **Stabilität:** 8/16-Lanes wurden entfernt/auf 4 geklemmt, weil Oversubscription
+  auf 6 Kernen zu Dropouts/Knacksern führte. Audio-Thread wartet ohne frühes
+  `yield()`, Pause-Spin im Audio-Thread, Yield-Backoff in Worker-Wartezeiten.
+- **Verifikation:** `pwsh tools/run-checks.ps1` -> 40 Gates, Nulltest 11/11,
+  Bench 14/14 (Off); zusätzlicher Lauf mit `multicoreMode: "on"` -> 40 Gates
+  (`-SkipNulltest`), Bench 14/14, repräsentative Off/On-Renders bit-identisch.
+
+### Master FX - bit-exakte Mikrooptimierungen
+
+- **IR-Crossfade:** `std::cos`/`std::sin` nicht mehr pro Sample im Siedezustand;
+  der Mix-Wert wird gecacht und bei Gleichheit wiederverwendet. Pre-Delay- und
+  Crossfade-Schleifen nutzen rohe Buffer-Pointer; `wetBuffer.clear()` vor dem
+  vollständigen Kopieren entfällt.
+- **Tape Wow/Flutter:** Flutter-LFO (`3 x std::cos` pro Sample) wird nur noch
+  berechnet, wenn `dSlewFlutter != 0` (in vielen Presets `flutterDepth = 0`);
+  Phasen laufen weiter. Wow-Delay nutzt Pointer, ein `++`/Vergleich-Wrapping
+  statt Modulo und hoisted Delay-Read/Write-Pointer.
+- **Compressor:** Der separate Input-Meter-Pass ist in den Processing-Loop
+  gefaltet (Bypass-Pfad identisch); der Meter liest weiterhin den unbearbeiteten
+  Samplewert.
+- **Nulltest:** Alle 11 Fälle erzeugen vor/nach diesen Änderungen exakt dieselben
+  SHA-256-Hashes; die 11 Referenz-Hashes in `tools/reference-hashes.json` wurden
+  auf den bereits im HEAD geänderten Sound-Stand aktualisiert (vorherige
+  Referenz-Hashes waren seit dem Per-Voice-Amp/SumVolume-Commit stale).
+
+### Weitere Optimierungsmöglichkeiten (noch offen, nicht umgesetzt)
+
+- **Bit-exakte Restpunkte:** Compressor-Meter-Pass ist umgesetzt; weitere
+  Pointer-/Loop-Hygiene in seltenen Pfaden (z. B. Crossfade-/Silence-Pfade).
+- **Nicht bit-exakt, großer Hebel:** Tape-Hysterese (`std::tanh`/`coth` in
+  double per OS-Sample, ~8 `tanh` pro Stereo-Sample); vektorisierte/approximierte
+  `tanh`-/Langevin-Berechnung würde Tape deutlich entlasten, ändert Klangbits.
+- **Nicht bit-exakt:** Compressor-Gain in linearer Domäne (ein `pow` statt
+  `log10` + `powf`), Wow-LFO als komplexer Rotator/Tabelle statt `std::cos` pro
+  Sample, optional Fast-Exp2/Log2-Approximationen - jeweils mit neuer
+  Referenz-Hash-Freigabe und Hörcheck.
+- **Strukturell:** echter Per-Block-Fork/Join (Driver-Stack erzeugt
+  Chunk-Globals, weitere Stacks laufen blockweise parallel) würde die 16
+  Chunk-Barrieren pro 256er-Block entfernen und wäre Voraussetzung für >4
+  Worker auf Many-Core-CPUs; außerdem Cache-Line-Padding der Shared-Scratch-
+  Arrays (`voicePan*`, `voiceNoise*`, `voiceEnv*`, `voiceFilterInput/R`) gegen
+  False Sharing.
+- **CLAP optional:** `clap.thread-pool`-Backend mit eigenem Pool als Fallback;
+  im aktuellen VST3/CLAP-Pfad nicht aktiv.
+- **Decke:** Der serielle Master-FX-Anteil (~0,33 ms/256 Samples; Comp/IR/Tape)
+  limitiert den Multicore-Gewinn unabhängig von der Stimmenzahl; weitere
+  Multicore-Skalierung braucht zuerst eine effizientere Master-FX-Kette.
+
 ## 2026-12-28 - Phase-Weave-SSE, Stereo-Filterpack und effektive Unison-Anzeige
 
 - **Phase Weave (`vendor/eurorack/plaits/dsp/engine2/phase_weave_engine.cc`):**

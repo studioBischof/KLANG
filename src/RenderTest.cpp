@@ -683,10 +683,9 @@ int auditFocus(MacroSixEditor& editor, MacroSixAudioProcessor& processor)
                 return -1;
             };
 
-            // First row left-to-right: Amp Sat, Amp Volume, FX switch, ER,
-            // COMP, TAPE, Master Volume (not Master Volume before the stages).
-            const char* topTitles[] = { "AMP SAT", "AMP VOLUME",
-                                        "Master FX chain", "ER",
+            // First row left-to-right: Voice Sum, FX switch, ER, COMP,
+            // TAPE, Master Volume (not Master Volume before the stages).
+            const char* topTitles[] = { "VOICE SUM", "Master FX chain", "ER",
                                         "COMP", "TAPE", "MASTER VOLUME" };
             constexpr int topCount =
                 (int) (sizeof(topTitles) / sizeof(topTitles[0]));
@@ -6507,7 +6506,7 @@ int runKlangRender(int argc, char** argv)
             set(*p, "masterFxEnabled", 0.0f);
             set(*p, "voiceCount", 1.0f);
             set(*p, "mod1Source", 11.0f);  // VEL
-            set(*p, "mod1Dest", 46.0f);    // Env/Amp Atk
+            set(*p, "mod1Dest", 45.0f);    // Env/Amp Atk
             set(*p, "mod1Amount", attackMod);
             p->setPlayConfigDetails(0, 2, 48000.0, 256);
             p->prepareToPlay(48000.0, 256);
@@ -6553,7 +6552,7 @@ int runKlangRender(int argc, char** argv)
         set(*p, "masterFxEnabled", 0.0f);
         set(*p, "voiceCount", 1.0f);
         set(*p, "mod1Source", 7.0f);  // MODW
-        set(*p, "mod1Dest", 50.0f);   // Env/Amp Trig
+        set(*p, "mod1Dest", 49.0f);   // Env/Amp Trig
         set(*p, "mod1Amount", 100.0f);
         p->setPlayConfigDetails(0, 2, 48000.0, 256);
         p->prepareToPlay(48000.0, 256);
@@ -6691,6 +6690,7 @@ int runKlangRender(int argc, char** argv)
             setP("ampDecay", 0.1f);
             setP("ampSustain", 100.0f);
             setP("ampRelease", 0.02f);
+            setP("ampSat", 0.0f);
             setP("masterFxEnabled", 0.0f);
             setP("voiceCount", 1.0f);
             setP("unison", 1.0f);
@@ -6725,9 +6725,9 @@ int runKlangRender(int argc, char** argv)
             return rms / (double)juce::jmax(1, count);
         };
 
-        // Choice 18 = Ctrl/Const, choice 38 = Amp/Volume, choice 91 = MOD2Am.
+        // Choice 18 = Ctrl/Const, choice 38 = Amp/Volume, choice 90 = MOD2Am.
         const double rmsBase = renderSlots(0, 0, 0.0f, 18, 38, 0.0f);
-        const double rmsAmountMod = renderSlots(18, 91, 50.0f, 18, 38, 0.0f);
+        const double rmsAmountMod = renderSlots(18, 90, 50.0f, 18, 38, 0.0f);
         const double rmsSingle = renderSlots(0, 0, 0.0f, 18, 38, 20.0f);
         const double rmsSplit = renderSlots(18, 38, 10.0f, 18, 38, 10.0f);
         const double amountRatio =
@@ -8505,7 +8505,7 @@ int runKlangRender(int argc, char** argv)
             set(p, "lfo3Amount", 100.0f);
             set(p, "mod1Enabled", 1.0f);
             set(p, "mod1Source", 18.0f);
-            set(p, "mod1Dest", 77.0f);
+            set(p, "mod1Dest", 76.0f);
             set(p, "mod1Amount", 100.0f);
         });
 
