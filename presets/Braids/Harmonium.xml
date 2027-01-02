@@ -42,7 +42,7 @@
   <PARAM id="oscTrigger" value="0"/>
   <PARAM id="envMode" value="0"/>
   <PARAM id="mod1Source" value="5" stableId="4"/>
-  <PARAM id="mod1Dest" value="122" stableId="46"/>
+  <PARAM id="mod1Dest" value="121" stableId="46"/>
   <PARAM id="mod1Amount" value="4"/>
   <PARAM id="mod2Source" value="0" stableId="0"/>
   <PARAM id="mod2Dest" value="0" stableId="0"/>
@@ -173,6 +173,7 @@
   <PARAM id="mod10Dest" value="0" stableId="0"/>
   <PARAM id="mod10Amount" value="0"/>
   <PARAM id="ampVolume" value="0.40000000596046448"/>
+  <PARAM id="sumVolume" value="1.0"/>
   <PARAM id="harmonics" value="0"/>
   <PARAM id="morph" value="0"/>
   <PARAM id="noiseLevel" value="0"/>
@@ -197,5 +198,4 @@
   <PARAM id="envAuxTrig" value="0.0"/>
   <PARAM id="seqNotes" value="0.0"/>
   <PARAM id="seqPitch" value="0.0"/>
-  <PARAM id="voiceAmp" value="1.0"/>
 </PARAMETERS>

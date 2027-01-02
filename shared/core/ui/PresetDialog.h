@@ -9,6 +9,7 @@
 #include "../PluginLookAndFeel.h"
 #include "../DesignTokens.h"
 #include "../UiFont.h"
+#include "../PresetTags.h"
 
 namespace polyui
 {
@@ -118,6 +119,541 @@ private:
     juce::Colour textColour;
 };
 
+// Editable tag chips plus an inline entry field with completion suggestions.
+// Used below the tags label in the Save / Save As dialog. Chips carry a close
+// zone (X) like the Multi-Edit bar; while typing, matching known tags are
+// listed underneath and can be picked by click, Up/Down + Enter or Tab.
+class PresetTagEditor : public juce::Component
+{
+public:
+    struct Chip
+    {
+        juce::Rectangle<float> rect;
+        juce::Rectangle<float> closeZone;
+        juce::String label;
+        int index = -1;
+    };
+
+    struct TagInput : public juce::TextEditor
+    {
+        std::function<bool(const juce::KeyPress&)> keyHandler;
+
+        bool keyPressed(const juce::KeyPress& key) override
+        {
+            if (keyHandler != nullptr && keyHandler(key))
+                return true;
+
+            return juce::TextEditor::keyPressed(key);
+        }
+    };
+
+    PresetTagEditor()
+    {
+        input.setMultiLine(false);
+        input.setReturnKeyStartsNewLine(false);
+        input.setFont(juce::Font(klangfont::options(
+            designtokens::typography::dialogBody)));
+        input.setIndents(8, 5);
+        input.onTextChange = [this] { handleTextChanged(); };
+        input.onReturnKey = [this] { handleReturnKey(); };
+        input.keyHandler = [this](const juce::KeyPress& key)
+        {
+            return handleKey(key);
+        };
+        addAndMakeVisible(input);
+    }
+
+    std::function<void()> onLayoutChanged;
+    std::function<void()> onAcceptRequested;
+    std::function<void()> onCancelRequested;
+
+    void setKnownTags(const std::vector<juce::String>& known)
+    {
+        knownTags = known;
+        updateSuggestions(input.getText());
+    }
+
+    void setTags(const juce::StringArray& newTags)
+    {
+        tags.clear();
+
+        for (const auto& tag : newTags)
+            klangtags::addUnique(tags, tag);
+
+        updateSuggestions(input.getText());
+        repaint();
+    }
+
+    juce::StringArray getTags() const { return tags; }
+    juce::String getInputText() const { return input.getText(); }
+    int getInputCaret() const { return input.getCaretPosition(); }
+
+    void setInputText(const juce::String& text)
+    {
+        suppressTextChange = true;
+        input.setText(text, false);
+        suppressTextChange = false;
+        updateSuggestions(text);
+    }
+
+    void focusInput()
+    {
+        input.grabKeyboardFocus();
+    }
+
+    bool inputHasFocus() const
+    {
+        return input.hasKeyboardFocus(true);
+    }
+
+    void setInputCaret(int position)
+    {
+        input.setCaretPosition(juce::jlimit(0, input.getTotalNumChars(), position));
+    }
+
+    void commitPendingInput()
+    {
+        const auto text = input.getText().trim();
+
+        if (text.isEmpty())
+            return;
+
+        if (addTag(text))
+        {
+            clearInput();
+            updateSuggestions({});
+            repaint();
+        }
+    }
+
+    void applyTheme(juce::Colour controlIn, juce::Colour textIn,
+                    juce::Colour dimTextIn, juce::Colour accentIn,
+                    juce::Colour outlineIn)
+    {
+        controlColour = controlIn;
+        textColour = textIn;
+        dimTextColour = dimTextIn;
+        accentColour = accentIn;
+        outlineColour = outlineIn;
+
+        input.setColour(juce::TextEditor::backgroundColourId, controlColour);
+        input.applyColourToAllText(textColour, true);
+        input.setColour(juce::TextEditor::outlineColourId, outlineColour);
+        input.setColour(juce::TextEditor::focusedOutlineColourId, accentColour);
+        input.setColour(juce::TextEditor::highlightColourId,
+                        polytheme::roles::editorSelection());
+        input.setColour(juce::TextEditor::highlightedTextColourId, textColour);
+        input.setColour(juce::CaretComponent::caretColourId, accentColour);
+        input.setTextToShowWhenEmpty("Add tag and press Enter", dimTextColour);
+        repaint();
+    }
+
+    int measureHeight(int width) const
+    {
+        const auto layout = computeLayout(juce::jmax(1, width));
+        const int base = layout.inputY + kInputHeight;
+
+        if (layout.visibleSuggestions <= 0)
+            return base;
+
+        return layout.suggestionsY + layout.visibleSuggestions * kSuggestionRowH;
+    }
+
+    void resized() override
+    {
+        const auto layout = computeLayout(getWidth());
+        input.setBounds(0, layout.inputY, getWidth(), kInputHeight);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto layout = computeLayout(getWidth());
+        const auto chipFont = chipFontFor();
+
+        for (const auto& chip : layout.chips)
+        {
+            const bool hovered = chip.index == hoveredChip;
+            const auto rf = chip.rect;
+
+            g.setColour(controlColour);
+            g.fillRoundedRectangle(rf, 2.0f);
+            g.setColour(accentColour);
+            g.drawRoundedRectangle(rf.reduced(hovered ? 0.75f : 0.5f), 2.0f,
+                                   hovered ? 1.5f : 1.0f);
+
+            g.setFont(chipFont);
+            g.setColour(accentColour);
+            g.drawText(chip.label,
+                       rf.withTrimmedLeft(8.0f)
+                           .withTrimmedRight(chip.closeZone.getWidth())
+                           .toNearestInt(),
+                       juce::Justification::centredLeft, true);
+
+            const auto c = chip.closeZone.getCentre();
+            const float r = 3.2f;
+            g.setColour(accentColour.withAlpha(hovered ? 1.0f : 0.75f));
+            g.drawLine(c.x - r, c.y - r, c.x + r, c.y + r,
+                       hovered ? 1.7f : 1.3f);
+            g.drawLine(c.x - r, c.y + r, c.x + r, c.y - r,
+                       hovered ? 1.7f : 1.3f);
+        }
+
+        if (layout.visibleSuggestions > 0)
+        {
+            const int width = getWidth();
+            const auto box = juce::Rectangle<int>(
+                0, layout.suggestionsY, width,
+                layout.visibleSuggestions * kSuggestionRowH);
+            g.setColour(controlColour);
+            g.fillRect(box);
+            g.setColour(outlineColour);
+            g.drawRect(box, 1);
+
+            for (int i = 0; i < layout.visibleSuggestions; ++i)
+            {
+                const auto row = juce::Rectangle<int>(
+                    1, layout.suggestionsY + i * kSuggestionRowH + 1,
+                    juce::jmax(1, width - 2), kSuggestionRowH - 2);
+                const bool highlighted = i == highlightedSuggestion;
+                if (highlighted)
+                {
+                    g.setColour(polytheme::roles::accentSubtle());
+                    g.fillRect(row);
+                }
+
+                g.setFont(juce::Font(klangfont::options(
+                    designtokens::typography::popupRow)));
+                g.setColour(highlighted ? textColour : dimTextColour);
+                g.drawText(suggestions[(size_t) i],
+                           row.withTrimmedLeft(8).withTrimmedRight(8),
+                           juce::Justification::centredLeft, true);
+            }
+        }
+    }
+
+    void mouseMove(const juce::MouseEvent& e) override
+    {
+        updateHover(e.getPosition());
+    }
+
+    void mouseExit(const juce::MouseEvent&) override
+    {
+        if (hoveredChip != -1 || hoveredSuggestion != -1)
+        {
+            hoveredChip = -1;
+            hoveredSuggestion = -1;
+            repaint();
+        }
+    }
+
+    void mouseDown(const juce::MouseEvent& e) override
+    {
+        const auto p = e.getPosition().toFloat();
+        const auto layout = computeLayout(getWidth());
+
+        for (const auto& chip : layout.chips)
+        {
+            if (! chip.closeZone.contains(p))
+                continue;
+
+            if (juce::isPositiveAndBelow(chip.index, tags.size()))
+                tags.remove(chip.index);
+
+            hoveredChip = -1;
+            updateSuggestions(input.getText());
+            notifyLayoutChanged();
+            repaint();
+            input.grabKeyboardFocus();
+            return;
+        }
+
+        const int suggestion = suggestionAt(e.getPosition(), layout);
+        if (suggestion >= 0)
+        {
+            addTag(suggestions[(size_t) suggestion]);
+            clearInput();
+            updateSuggestions({});
+            notifyLayoutChanged();
+            repaint();
+            input.grabKeyboardFocus();
+            return;
+        }
+
+        input.grabKeyboardFocus();
+    }
+
+private:
+    struct Layout
+    {
+        std::vector<Chip> chips;
+        int inputY = 0;
+        int suggestionsY = 0;
+        int visibleSuggestions = 0;
+    };
+
+    static constexpr int kChipH = 22;
+    static constexpr int kChipGap = 6;
+    static constexpr int kChipRowGap = 6;
+    static constexpr int kCloseW = 18;
+    static constexpr int kInputHeight = 30;
+    static constexpr int kSuggestionRowH = 24;
+    static constexpr int kMaxVisibleSuggestions = 5;
+
+    static juce::Font chipFontFor()
+    {
+        return juce::Font(klangfont::options(
+            designtokens::typography::popupRow));
+    }
+
+    Layout computeLayout(int width) const
+    {
+        Layout layout;
+        const auto font = chipFontFor();
+        int x = 0;
+        int y = 0;
+
+        for (int i = 0; i < tags.size(); ++i)
+        {
+            const auto& label = tags[i];
+            const float textW = juce::GlyphArrangement::getStringWidth(
+                font, label);
+            const int w = juce::jmax(
+                46, juce::roundToInt(textW) + 10 + kCloseW + 8);
+            if (x > 0 && x + w > width)
+            {
+                x = 0;
+                y += kChipH + kChipRowGap;
+            }
+            const juce::Rectangle<float> chip(
+                (float) x, (float) y, (float) w, (float) kChipH);
+            Chip c;
+            c.rect = chip;
+            c.closeZone = { chip.getRight() - (float) kCloseW, chip.getY(),
+                            (float) kCloseW, chip.getHeight() };
+            c.label = label;
+            c.index = i;
+            layout.chips.push_back(c);
+            x += w + kChipGap;
+        }
+
+        layout.inputY = layout.chips.empty() ? 0 : y + kChipH + kChipRowGap;
+        layout.suggestionsY = layout.inputY + kInputHeight + 4;
+        layout.visibleSuggestions = juce::jlimit(
+            0, kMaxVisibleSuggestions, (int) suggestions.size());
+        return layout;
+    }
+
+    int suggestionAt(const juce::Point<int>& position,
+                     const Layout& layout) const
+    {
+        if (layout.visibleSuggestions <= 0
+            || position.y < layout.suggestionsY)
+            return -1;
+
+        const int row =
+            (position.y - layout.suggestionsY) / kSuggestionRowH;
+        return juce::jlimit(-1, layout.visibleSuggestions - 1, row);
+    }
+
+    void updateHover(const juce::Point<int>& position)
+    {
+        int chipIndex = -1;
+        const auto layout = computeLayout(getWidth());
+        const auto p = position.toFloat();
+
+        for (const auto& chip : layout.chips)
+            if (chip.closeZone.contains(p))
+            {
+                chipIndex = chip.index;
+                break;
+            }
+
+        const int suggestion = suggestionAt(position, layout);
+
+        if (chipIndex != hoveredChip || suggestion != hoveredSuggestion)
+        {
+            hoveredChip = chipIndex;
+            hoveredSuggestion = suggestion;
+            if (suggestion >= 0)
+                highlightedSuggestion = suggestion;
+            repaint();
+        }
+    }
+
+    bool addTag(const juce::String& raw)
+    {
+        const auto added = klangtags::addUnique(tags, raw);
+        if (added.isEmpty())
+            return false;
+
+        return true;
+    }
+
+    void clearInput()
+    {
+        suppressTextChange = true;
+        input.setText({}, false);
+        suppressTextChange = false;
+    }
+
+    void handleTextChanged()
+    {
+        if (suppressTextChange)
+            return;
+
+        auto text = input.getText();
+        if (text.containsChar(',') || text.containsChar(';'))
+        {
+            juce::String piece;
+            juce::String remainder;
+
+            for (int i = 0; i < text.length(); ++i)
+            {
+                const auto c = text[i];
+
+                if (c == ',' || c == ';')
+                {
+                    addTag(piece);
+                    piece.clear();
+                }
+                else
+                {
+                    piece += c;
+                }
+            }
+
+            remainder = piece.trimStart();
+            suppressTextChange = true;
+            input.setText(remainder, false);
+            input.setCaretPosition(remainder.length());
+            suppressTextChange = false;
+            text = remainder;
+            notifyLayoutChanged();
+        }
+
+        updateSuggestions(text);
+        repaint();
+    }
+
+    void updateSuggestions(const juce::String& typed)
+    {
+        auto next = klangtags::suggestionsFor(knownTags, tags, typed);
+
+        if (next == suggestions)
+            return;
+
+        suggestions = std::move(next);
+        highlightedSuggestion = -1;
+        hoveredSuggestion = -1;
+        notifyLayoutChanged();
+        repaint();
+    }
+
+    bool handleKey(const juce::KeyPress& key)
+    {
+        if (key == juce::KeyPress::escapeKey)
+        {
+            if (onCancelRequested != nullptr)
+                onCancelRequested();
+
+            return true;
+        }
+
+        if (key == juce::KeyPress::upKey
+            || key == juce::KeyPress::downKey)
+        {
+            if (suggestions.empty())
+                return false;
+
+            const int count = (int) suggestions.size();
+            const int delta = key == juce::KeyPress::downKey ? 1 : -1;
+
+            if (highlightedSuggestion < 0)
+                highlightedSuggestion = delta > 0 ? 0 : count - 1;
+            else
+                highlightedSuggestion =
+                    ((highlightedSuggestion + delta) % count + count) % count;
+
+            repaint();
+            return true;
+        }
+
+        if (key == juce::KeyPress::tabKey)
+        {
+            if (suggestions.empty())
+                return false;
+
+            const int index = juce::jlimit(
+                0, (int) suggestions.size() - 1,
+                highlightedSuggestion >= 0 ? highlightedSuggestion : 0);
+            const auto completion = suggestions[(size_t) index];
+            suppressTextChange = true;
+            input.setText(completion, false);
+            input.setCaretPosition(completion.length());
+            suppressTextChange = false;
+            updateSuggestions(input.getText());
+            repaint();
+            return true;
+        }
+
+        if (key == juce::KeyPress::returnKey)
+            return false; // handled by TextEditor::onReturnKey
+
+        return false;
+    }
+
+    void handleReturnKey()
+    {
+        const auto typed = input.getText().trim();
+
+        if (typed.isNotEmpty())
+        {
+            addTag(typed);
+            clearInput();
+            updateSuggestions({});
+            notifyLayoutChanged();
+            repaint();
+            return;
+        }
+
+        if (! suggestions.empty())
+        {
+            const int index = juce::jlimit(
+                0, (int) suggestions.size() - 1,
+                highlightedSuggestion >= 0 ? highlightedSuggestion : 0);
+            addTag(suggestions[(size_t) index]);
+            clearInput();
+            updateSuggestions({});
+            notifyLayoutChanged();
+            repaint();
+            return;
+        }
+
+        if (onAcceptRequested != nullptr)
+            onAcceptRequested();
+    }
+
+    void notifyLayoutChanged()
+    {
+        if (onLayoutChanged != nullptr)
+            onLayoutChanged();
+    }
+
+    juce::StringArray tags;
+    std::vector<juce::String> knownTags;
+    std::vector<juce::String> suggestions;
+    int highlightedSuggestion = -1;
+    int hoveredChip = -1;
+    int hoveredSuggestion = -1;
+    bool suppressTextChange = false;
+    TagInput input;
+    juce::Colour controlColour = polytheme::control;
+    juce::Colour textColour = polytheme::text;
+    juce::Colour dimTextColour = polytheme::dimText;
+    juce::Colour accentColour = polytheme::accent;
+    juce::Colour outlineColour = polytheme::outline;
+};
+
 // Square, theme-coloured replacement for the system alert window: dimmed
 // background, framed panel, optional message and folder rows, optional name
 // field and two buttons. Enter accepts, Escape cancels.
@@ -139,7 +675,7 @@ public:
         addAndMakeVisible(message);
 
         for (auto* label : { &folderLabel, &nameLabel, &presetLabel,
-                              &descriptionLabel })
+                              &descriptionLabel, &tagsLabel })
         {
             label->setJustificationType(juce::Justification::centredLeft);
             label->setFont(juce::Font(klangfont::options(
@@ -151,6 +687,16 @@ public:
         nameLabel.setText("NAME", juce::dontSendNotification);
         presetLabel.setText("PRESET", juce::dontSendNotification);
         descriptionLabel.setText("DESCRIPTION", juce::dontSendNotification);
+        tagsLabel.setText("TAGS", juce::dontSendNotification);
+
+        tagEditor.onLayoutChanged = [this]
+        {
+            resized();
+            repaint();
+        };
+        tagEditor.onAcceptRequested = [this] { accept(); };
+        tagEditor.onCancelRequested = [this] { cancel(); };
+        addChildComponent(tagEditor);
 
         presetKeyLabel.setJustificationType(juce::Justification::centredLeft);
         presetKeyLabel.setMinimumHorizontalScale(0.78f);
@@ -221,7 +767,10 @@ public:
                    const juce::String& initialFolderKey = {},
                    bool showDescription = false,
                    const juce::String& initialDescription = {},
-                   const juce::String& presetKeyText = {})
+                   const juce::String& presetKeyText = {},
+                   bool showTags = false,
+                   const juce::StringArray& initialTags = {},
+                   const std::vector<juce::String>* tagSuggestions = nullptr)
     {
         title.setText(titleText, juce::dontSendNotification);
         message.setText(messageText, juce::dontSendNotification);
@@ -232,8 +781,14 @@ public:
         hasMessage = messageText.isNotEmpty();
         hasFolder = folderOptions != nullptr && ! folderOptions->empty();
         hasDescription = showDescription;
+        hasTags = showTags;
         showPresetKey = ! hasFolder && ! hasName && presetKeyText.isNotEmpty();
         creatingFolder = false;
+        tagEditor.setKnownTags(tagSuggestions != nullptr
+                                   ? *tagSuggestions
+                                   : std::vector<juce::String>{});
+        tagEditor.setTags(hasTags ? initialTags : juce::StringArray());
+        tagEditor.setInputText({});
 
         folderOptionsList = hasFolder ? *folderOptions : std::vector<PresetFolderOption>{};
         selectedFolderKey.clear();
@@ -271,6 +826,9 @@ public:
         descriptionEditor.setVisible(hasDescription);
         descriptionEditor.setText(initialDescription, false);
 
+        tagsLabel.setVisible(hasTags);
+        tagEditor.setVisible(hasTags);
+
         presetLabel.setVisible(showPresetKey);
         presetKeyLabel.setVisible(showPresetKey);
         presetKeyLabel.setText(presetKeyText, juce::dontSendNotification);
@@ -288,6 +846,7 @@ public:
         nameLabel.setColour(juce::Label::textColourId, accent);
         presetLabel.setColour(juce::Label::textColourId, accent);
         descriptionLabel.setColour(juce::Label::textColourId, accent);
+        tagsLabel.setColour(juce::Label::textColourId, accent);
         presetKeyLabel.setFont(juce::Font(klangfont::options(
             designtokens::typography::dialogBody)));
         presetKeyLabel.setColour(juce::Label::backgroundColourId, control);
@@ -329,6 +888,8 @@ public:
         descriptionEditor.setTextToShowWhenEmpty(
             "Optional description shown in the preset tooltip", dimText);
 
+        tagEditor.applyTheme(control, text, dimText, accent, outline);
+
         for (auto* button : { &acceptButton, &cancelButton, &newFolderButton,
                               &createFolderButton, &cancelNewFolderButton })
         {
@@ -360,6 +921,10 @@ public:
             descriptionEditor.grabKeyboardFocus();
             descriptionEditor.moveCaretToEnd(true);
         }
+        else if (hasTags)
+        {
+            tagEditor.focusInput();
+        }
         else
         {
             acceptButton.grabKeyboardFocus();
@@ -368,7 +933,8 @@ public:
 
     std::function<void(const juce::String& name,
                        const juce::String& folderKey,
-                       const juce::String& description)> onAccept;
+                       const juce::String& description,
+                       const juce::StringArray& tags)> onAccept;
     // Returns an empty string when the entered name/folder target is valid,
     // otherwise the error text shown in the dialog (the dialog stays open).
     std::function<juce::String(const juce::String& name,
@@ -387,11 +953,14 @@ public:
         juce::String folderKey;
         juce::String messageText;
         juce::String newFolderText;
+        juce::StringArray tags;
+        juce::String tagsInput;
         bool creatingFolder = false;
-        int focusTarget = 0; // 0 none, 1 name, 2 description, 3 new folder, 4 folder
+        int focusTarget = 0; // 0 none, 1 name, 2 description, 3 new folder, 4 folder, 5 tags
         int nameCaret = 0;
         int descriptionCaret = 0;
         int newFolderCaret = 0;
+        int tagsCaret = 0;
     };
 
     State getState() const
@@ -402,6 +971,8 @@ public:
         state.folderKey = selectedFolderKey;
         state.messageText = message.getText();
         state.newFolderText = newFolderEditor.getText();
+        state.tags = tagEditor.getTags();
+        state.tagsInput = tagEditor.getInputText();
         state.creatingFolder = creatingFolder;
 
         if (hasName && nameEditor.hasKeyboardFocus(true))
@@ -423,6 +994,11 @@ public:
         {
             state.focusTarget = 4;
         }
+        else if (hasTags && tagEditor.inputHasFocus())
+        {
+            state.focusTarget = 5;
+            state.tagsCaret = tagEditor.getInputCaret();
+        }
 
         return state;
     }
@@ -434,6 +1010,12 @@ public:
 
         if (hasDescription)
             descriptionEditor.setText(state.descriptionText, false);
+
+        if (hasTags)
+        {
+            tagEditor.setTags(state.tags);
+            tagEditor.setInputText(state.tagsInput);
+        }
 
         if (hasFolder)
         {
@@ -500,6 +1082,11 @@ public:
         else if (state.focusTarget == 4 && hasFolder)
         {
             folderBox.grabKeyboardFocus();
+        }
+        else if (state.focusTarget == 5 && hasTags)
+        {
+            tagEditor.focusInput();
+            tagEditor.setInputCaret(state.tagsCaret);
         }
         else
         {
@@ -615,6 +1202,15 @@ if (editorUsesNewTheme()) {
             descriptionEditor.setBounds(panel.removeFromTop(76));
         }
 
+        if (hasTags)
+        {
+            panel.removeFromTop(12);
+            tagsLabel.setBounds(panel.removeFromTop(14));
+            panel.removeFromTop(4);
+            const int tagHeight = tagEditor.measureHeight(panel.getWidth());
+            tagEditor.setBounds(panel.removeFromTop(tagHeight));
+        }
+
         auto buttonRow = panel.removeFromBottom(30);
         constexpr int gap = 12;
         const int buttonHeight =
@@ -678,10 +1274,14 @@ private:
             }
         }
 
+        if (hasTags)
+            tagEditor.commitPendingInput();
+
         if (onAccept != nullptr)
             onAccept(value, hasFolder ? selectedFolderKey : juce::String(),
                      hasDescription ? descriptionEditor.getText().trim()
-                                    : juce::String());
+                                    : juce::String(),
+                     hasTags ? tagEditor.getTags() : juce::StringArray());
     }
 
     void cancel()
@@ -882,17 +1482,27 @@ private:
         if (hasDescription)
             height += 12 + 14 + 4 + 76;
 
+        if (hasTags)
+            height += 12 + 14 + 4
+                      + tagEditor.measureHeight(
+                            juce::jmax(1, dialogPanelWidth() - 48));
+
         return height;
+    }
+
+    int dialogPanelWidth() const
+    {
+        return juce::jlimit(320,
+                            (hasFolder || hasDescription || hasTags) ? 520 : 460,
+                            getWidth() - 60);
     }
 
     juce::Rectangle<int> panelBounds() const
     {
         const int panelHeight = 24 + contentHeight() + 24 + 30 + 24;
 
-        return getLocalBounds().withSizeKeepingCentre(
-            juce::jlimit(320, (hasFolder || hasDescription) ? 520 : 460,
-                         getWidth() - 60),
-            panelHeight);
+        return getLocalBounds().withSizeKeepingCentre(dialogPanelWidth(),
+                                                     panelHeight);
     }
 
     juce::Label title;
@@ -901,11 +1511,13 @@ private:
     juce::Label nameLabel;
     juce::Label presetLabel;
     juce::Label descriptionLabel;
+    juce::Label tagsLabel;
     juce::Label presetKeyLabel;
     PresetFolderBox folderBox;
     juce::TextEditor newFolderEditor;
     juce::TextEditor nameEditor;
     juce::TextEditor descriptionEditor;
+    PresetTagEditor tagEditor;
     FlashTextButton acceptButton;
     FlashTextButton cancelButton;
     FlashTextButton newFolderButton;
@@ -917,6 +1529,7 @@ private:
     bool hasMessage = true;
     bool hasFolder = false;
     bool hasDescription = false;
+    bool hasTags = false;
     bool showPresetKey = false;
     bool creatingFolder = false;
 };

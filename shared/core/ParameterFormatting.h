@@ -82,7 +82,7 @@ inline bool isNormalisedBipolarId(const juce::String& id)
 inline bool isDecibelId(const juce::String& id)
 {
     return id == "oscTrim" || id == "drive" || id == "gain"
-        || id == "ampVolume" || id == "voiceAmp" || id == "tapeInGain"
+        || id == "ampVolume" || id == "sumVolume" || id == "tapeInGain"
         || id == "tapeOutGain" || id.startsWith("compThr")
         || id.startsWith("compMakeup");
 }
@@ -213,7 +213,7 @@ inline juce::String formatValue(const juce::String& id, float value,
         return withUnit(fixed(value * 0.18f, 2, true), "dB");
     }
 
-    if (id == "ampVolume" || id == "voiceAmp")
+    if (id == "ampVolume" || id == "sumVolume")
     {
         const float db = 20.0f * std::log10(juce::jmax(0.001f, value));
         return withUnit(fixed(db, 2, true), "dB");
@@ -336,7 +336,7 @@ inline float parseValue(const juce::String& id, const juce::String& text,
     if (id == "drive")
         return clamp(numeric / 0.18f);
 
-    if (id == "ampVolume" || id == "voiceAmp")
+    if (id == "ampVolume" || id == "sumVolume")
         return clamp(std::pow(10.0f, numeric / 20.0f));
 
     if (id == "tapeOutGain")

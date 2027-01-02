@@ -332,7 +332,8 @@ constexpr int kModSourceCount = 27;
 // destination id via modDestChoiceIds(); ids never move, the visible order is
 // fixed and grouped by section.
 // 84 = "Multi" (appended last so existing choice indices stay valid).
-constexpr int kModDestCount = 131;
+constexpr int kModDestCount = 129;
+constexpr int kModDestStableIdMax = 129;
 constexpr int kMultiDestChoiceValue = 84;
 // New destinations (ids 85..118) mirror the Multi Edit targets: continuous
 // parameters are applied through directParamDeltaNorm(), switches through the
@@ -458,8 +459,6 @@ const std::vector<ModEntry>& sortedModDests()
             { "Amp/Pan", 11 },
             { "Amp/Vel > Amp", 96 },
             { "Amp/LFO1 > Amp", 97 },
-            // Master-FX pre-stage gain (saturating while Amp Sat is on).
-            { "Amp/Volume Sat", 98 },
             { "Env/Amp Strength", 3 },
             { "Env/Filter Strength", 4 },
             { "Env/Aux Strength", 21 },
@@ -546,8 +545,7 @@ const std::vector<ModEntry>& sortedModDests()
             { "Tape/Enable", 126 },
             { "Master/Output", 118 },
             { "Master/Enable", 129 },
-            { "Multi", 84 },
-            { "Amp/Sat", 130 }
+            { "Multi", 84 }
         };
     }();
 
@@ -657,19 +655,6 @@ int modSourceChoiceIndexForId(int id)
 
 namespace
 {
-// Destination ids in the legacy index order (before the section-grouped
-// reorder). Used once to convert old numeric presets/states to stable ids.
-constexpr int kLegacyModDestIds[kModDestCount] = {
-    0, 7, 5, 16, 14, 20, 6, 8, 9, 47, 19, 18, 2, 15, 3, 4, 21, 22, 23, 24,
-    25, 10, 12, 13, 17, 1, 11, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
-    37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55,
-    56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73,
-    74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91,
-    92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107,
-    108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121,
-    122, 123, 124, 125, 126, 127, 128, 129, 130
-};
-
 bool parseModChoiceParamId(const juce::String& id, bool& isSource)
 {
     if (! id.startsWith("mod"))
@@ -756,12 +741,13 @@ void migrateModChoiceStableIds(juce::ValueTree& state)
                            ? modSourceChoiceIndexForId(stableId)
                            : modDestChoiceIndexForId(stableId);
         }
-        else if (! isSource && rawValue >= 0
-                 && rawValue < kModDestCount)
+        else if (isSource && rawValue >= 0 && rawValue < kModSourceCount)
         {
-            // Numeric legacy state: old index -> legacy stable id -> new index.
-            newIndex = modDestChoiceIndexForId(
-                kLegacyModDestIds[(size_t) rawValue]);
+            newIndex = rawValue;
+        }
+        else if (! isSource && rawValue >= 0 && rawValue < kModDestCount)
+        {
+            newIndex = rawValue;
         }
 
         if (newIndex >= 0)
@@ -831,7 +817,6 @@ const std::vector<ParamDestEntry>& paramDestTable()
         { "lfo3Delay", 81 },        // LFO/LFO3Delay
         { "lfo3Fade", 82 },         // LFO/LFO3Fade
         { "lfo3FadeOut", 83 },      // LFO/LFO3FadeOut
-        { "voiceAmp", 1 },          // Amp/Volume
         { "pan", 11 },              // Amp/Pan
         { "tapeDrive", 36 },        // Tape/Drive
         { "tapeSaturation", 37 },   // Tape/Sat
@@ -876,7 +861,7 @@ int modDestIdForParameterId(const juce::String& parameterId)
 bool isDirectMultiParamId(const juce::String& parameterId)
 {
     static const char* const ids[] = {
-        "unison", "velocityToAmp", "lfoToAmp", "ampVolume",
+        "unison", "velocityToAmp", "lfoToAmp", "ampVolume", "sumVolume",
         "filterEnvAmount", "lfoAmount", "velocityToCutoff", "keytrack",
         "oscTrim", "gain", "irPreDelay", "irLowCut", "irMix",
         "compThrMid", "compRatioMid", "compAttackMid", "compReleaseMid",
@@ -914,7 +899,6 @@ const std::vector<MatrixDestSpec>& matrixDestSpecs()
         { 95, "keytrack", 0 },
         { 96, "velocityToAmp", 0 },
         { 97, "lfoToAmp", 0 },
-        { 98, "ampVolume", 0 },
         { 99, "lfoSync", 1 },
         { 100, "lfoFree", 1 },
         { 101, "lfo2Sync", 1 },
@@ -945,8 +929,7 @@ const std::vector<MatrixDestSpec>& matrixDestSpecs()
         { 126, "tapeEnabled", 1 },
         { 127, "wowSync", 1 },
         { 128, "flutterSync", 1 },
-        { 129, "masterFxEnabled", 1 },
-        { 130, "ampSat", 1 }
+        { 129, "masterFxEnabled", 1 }
     };
 
     return specs;
@@ -954,7 +937,7 @@ const std::vector<MatrixDestSpec>& matrixDestSpecs()
 
 const MatrixDestSpec* matrixDestSpecForId(int destId)
 {
-    if (destId < kMatrixDestFirst || destId >= kModDestCount)
+    if (destId < kMatrixDestFirst || destId > kModDestStableIdMax)
         return nullptr;
 
     for (const auto& spec : matrixDestSpecs())
@@ -2128,7 +2111,7 @@ MacroSixAudioProcessor::MacroSixAudioProcessor()
         clapHash("harmonics"), clapHash("timbre"), clapHash("color"),
         clapHash("morph"), clapHash("noiseLevel"), clapHash("noiseTilt"),
         clapHash("tuning"), clapHash("fineTuning"), clapHash("detune"),
-        clapHash("voiceAmp"), clapHash("pan"),
+        clapHash("ampVolume"), clapHash("pan"),
         clapHash("lfoRate"), clapHash("lfoDelay"), clapHash("lfoFade"),
         clapHash("lfoFadeOut"), clapHash("lfo2Rate"), clapHash("lfo2Delay"),
         clapHash("lfo2Fade"), clapHash("lfo2FadeOut"),
@@ -2362,7 +2345,8 @@ void MacroSixAudioProcessor::cacheParameterPointers()
     cachedParam.p_unison = apvts.getRawParameterValue("unison");
     cachedParam.p_velocityToAmp = apvts.getRawParameterValue("velocityToAmp");
     cachedParam.p_velocityToCutoff = apvts.getRawParameterValue("velocityToCutoff");
-    cachedParam.p_voiceAmp = apvts.getRawParameterValue("voiceAmp");
+    cachedParam.p_ampVolume = apvts.getRawParameterValue("ampVolume");
+    cachedParam.p_ampSat = apvts.getRawParameterValue("ampSat");
     cachedParam.p_pan = apvts.getRawParameterValue("pan");
     cachedParam.p_voiceCount = apvts.getRawParameterValue("voiceCount");
     cachedParam.p_xpanderSubtype = apvts.getRawParameterValue("xpanderSubtype");
@@ -2906,7 +2890,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
         juce::NormalisableRange<float>(-100.0f, 100.0f, 1.0f), 0.0f));
 
     layout.add(std::make_unique<juce::AudioParameterInt>(
-        juce::ParameterID{"voiceCount", 1}, "Voices", 1, 32, 16));
+        juce::ParameterID{"voiceCount", 1}, "Voices", 1, 32, 12));
 
     // Unison: every note claims this many voices. The effective value is
     // limited to the current voice count.
@@ -3019,21 +3003,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout MacroSixAudioProcessor::crea
 
     // Amp: saturating input gain of the master effect chain. Replaces the old
     // global "pan" offset; the mod-matrix "Pan" destination still exists.
+    // Amp: per-voice saturating VCA level of each voice (Amp Sat enables the
+    // soft saturation above unity); Sum Volume is the neutral gain into the
+    // master effect chain. The legacy global "pan" offset maps to Amp/Pan.
     layout.add(std::make_unique<polyparam::PolyFloatParameter>(
         juce::ParameterID{"ampVolume", 1}, "Amp Volume",
         juce::NormalisableRange<float>(0.0f, 2.0f, 0.001f), 1.0f));
 
-    // Switches the soft saturation stage on the Amp Volume knob on/off.
-    // Default on so existing presets/states keep the previous behaviour.
+    // Switches the per-voice soft saturation on the Amp Volume stage.
     layout.add(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID{"ampSat", 1}, "Amp Sat", true));
 
-    // Per-voice VCA level (0..2, 1.0 neutral) and pan offset (-1..1).
-    // Available in VST3 as global parameters and in CLAP additionally as
-    // polyphonic per-voice targets (fed into the internal Amp/Pan matrix
-    // destinations).
+    // Per-voice pan offset (-1..1); available in CLAP additionally as
+    // polyphonic per-voice target.
     layout.add(std::make_unique<KlangClapFloatParam>(
-        juce::ParameterID{"voiceAmp", 1}, "Voice Amp",
+        juce::ParameterID{"sumVolume", 1}, "Voice Sum",
         juce::NormalisableRange<float>(0.0f, 2.0f, 0.001f), 1.0f));
     layout.add(std::make_unique<KlangClapFloatParam>(
         juce::ParameterID{"pan", 1}, "Pan",
@@ -3575,6 +3559,12 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
         v.lfo3AmpSmooth.setCurrentAndTargetValue(0.0f);
         v.clapDriveSmooth.reset(sampleRate, 0.01);
         v.clapDriveSmooth.setCurrentAndTargetValue(1.0f);
+        v.ampGainState = 1.0f;
+        v.ampGainStateValid = false;
+        v.ampSatDcState[0] = 0.0;
+        v.ampSatDcState[1] = 0.0;
+        v.ampSatCachedGain = -1.0f;
+        v.ampSatCachedSat = -1.0f;
         v.clapNoteId = -1;
         v.clapPort = 0;
         v.clapChannel = 0;
@@ -3619,6 +3609,17 @@ void MacroSixAudioProcessor::prepareToPlay(double sampleRate, int samplesPerBloc
     }
 
     masterFx.prepare(sampleRate, samplesPerBlock);
+    ampSatSmooth.reset(sampleRate, 0.02);
+    ampSatSmooth.setCurrentAndTargetValue(
+        (cachedParam.p_ampSat != nullptr
+         && cachedParam.p_ampSat->load() > 0.5f)
+            ? 1.0f
+            : 0.0f);
+    ampGainSlewPerSample = 2.0f / juce::jmax(
+        1.0f, 0.0015f * (float) juce::jmax(1.0, sampleRate));
+    ampSatDcBlockCoeff = 1.0 - std::exp(
+        -juce::MathConstants<double>::twoPi * 25.0
+        / juce::jmax(1.0, sampleRate));
     paraFilterOversampler.prepare();
     paraFilterOversamplerR.prepare();
     resetParaphonicFilter();
@@ -4452,6 +4453,12 @@ void MacroSixAudioProcessor::startVoiceNow(Voice& v, int midiNote, float velocit
     v.lfoAmpSmooth.setCurrentAndTargetValue(0.0f);
     v.lfo2AmpSmooth.setCurrentAndTargetValue(0.0f);
     v.lfo3AmpSmooth.setCurrentAndTargetValue(0.0f);
+    v.ampGainState = 1.0f;
+    v.ampGainStateValid = false;
+    v.ampSatDcState[0] = 0.0;
+    v.ampSatDcState[1] = 0.0;
+    v.ampSatCachedGain = -1.0f;
+    v.ampSatCachedSat = -1.0f;
     v.lfo2RandomValue = random.nextFloat() * 2.0f - 1.0f;
     v.lfo2RandomPrevious = v.lfo2RandomValue;
     v.lfo2RandomTarget = random.nextFloat() * 2.0f - 1.0f;
@@ -4882,9 +4889,16 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     const float morph =
         (cachedParam.p_morph->load() + 1.0f) * 0.5f;
 
-    const float voiceAmpBase = juce::jlimit(0.0f, 2.0f,
-        cachedParam.p_voiceAmp != nullptr ? cachedParam.p_voiceAmp->load() : 1.0f);
-    const float voiceAmpBaseNorm = voiceAmpBase * 0.5f;
+    const float ampVolumeBase = juce::jlimit(
+        0.0f, 2.0f,
+        cachedParam.p_ampVolume != nullptr
+            ? cachedParam.p_ampVolume->load()
+            : 1.0f);
+    // Multi / direct parameter modulation of Amp Volume applies to the
+    // per-voice amp base (the mod-matrix Amp/Volume destination is added per
+    // voice below).
+    const float ampVolumeBaseActual = juce::jlimit(
+        0.0f, 2.0f, modulatedParamActual("ampVolume", ampVolumeBase));
     const float panBase = juce::jlimit(-1.0f, 1.0f,
         cachedParam.p_pan != nullptr ? cachedParam.p_pan->load() : 0.0f);
     const float oscFmBase = juce::jlimit(-100.0f, 100.0f,
@@ -6345,7 +6359,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
     // Filter coefficients are updated in small chunks, not once per host block.
     // This keeps fast filter envelopes (4 ms attack) from stepping.
-    constexpr int filterChunk = 16;
+    constexpr int filterChunk = kFilterChunkSize;
 
     // Tape modulation is block-level. Start from zero so a block without an
     // active voice does not inherit the previous block's offsets.
@@ -6364,6 +6378,13 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
     // The scope's selected voice is only changed from note-on handling above,
     // so it is constant for the whole chunk loop.
     const int scopeVoiceIndex = scopeVoice.load(std::memory_order_relaxed);
+
+    // One smoothed SAT on/off value per sample for the per-voice saturators.
+    ampSatSmooth.setTargetValue(
+        (cachedParam.p_ampSat != nullptr
+         && cachedParam.p_ampSat->load() > 0.5f)
+            ? 1.0f
+            : 0.0f);
 
     const float filterMakeup =
         filterMakeupFor (activeType, activeFilterSubtype, drive,
@@ -7804,7 +7825,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 const float value = sourceValues[(size_t)mi] * effectiveAmount;
                 const int dest = slot.dest;
 
-                if (dest >= kMatrixDestFirst && dest < kModDestCount)
+                if (dest >= kMatrixDestFirst && dest <= kModDestStableIdMax)
                 {
                     const int di = dest - kMatrixDestFirst;
 
@@ -8038,7 +8059,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
             // Host parameters for the Amp/Pan matrix destinations apply to
             // VST3 globally and to CLAP as the base of the per-voice delta.
-            ampMod += 2.0f * (voiceAmpBaseNorm - 0.5f);
+            // Amp Volume is now a per-voice control: no separate voice VCA base.
             panMod += panBase;
 
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
@@ -8561,7 +8582,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                        : 0.0f));
 
             v.panMod = panMod;
-            v.ampGain = juce::jlimit(0.0f, 2.0f, 1.0f + ampMod);
+            v.ampGain = juce::jlimit(0.0f, 2.0f, ampVolumeBaseActual + ampMod);
 
             float pan = v.unisonPos * 0.5f;
             if (voiceCount > 1)
@@ -9303,6 +9324,77 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             }
         };
 
+        // Per-voice Amp saturation (the Amp Sat button / ampSat switch makes
+        // Amp Volume saturate above unity). The same asymmetric tanh stage
+        // used before on the master sum, now with per-voice DC blocker state.
+        float ampSatSampleValue = 1.0f;
+
+        const auto applyVoiceAmpSaturation =
+            [&](Voice& v, float& s, float& sr, bool stereo, float ampGain)
+        {
+            const float satBase = juce::jlimit(0.0f, 1.0f, ampGain - 1.0f);
+            const float sat =
+                satBase * juce::jlimit(0.0f, 1.0f, ampSatSampleValue);
+            const int channelCount = stereo ? 2 : 1;
+
+            if (sat <= 1.0e-6f)
+            {
+                // Linear: the DC blocker only tracks the saturation offset and
+                // decays smoothly to zero; with no saturation ever applied the
+                // output is bit-identical to the input sample.
+                for (int ch = 0; ch < channelCount; ++ch)
+                {
+                    float& sample = ch == 0 ? s : sr;
+                    v.ampSatDcState[ch] *=
+                        (1.0 - ampSatDcBlockCoeff);
+                    sample = (float) ((double) sample
+                                      - v.ampSatDcState[ch]);
+                }
+
+                return;
+            }
+
+            const float drive = 1.0f + 2.0f * sat;
+            const float bias = 0.35f * sat;
+
+            if (ampGain != v.ampSatCachedGain || sat != v.ampSatCachedSat)
+            {
+                v.ampSatCachedGain = ampGain;
+                v.ampSatCachedSat = sat;
+                v.ampSatCachedBiasOffset = std::tanh(bias);
+                v.ampSatCachedTanhGainDrive = std::tanh(ampGain * drive);
+            }
+
+            for (int ch = 0; ch < channelCount; ++ch)
+            {
+                float& sample = ch == 0 ? s : sr;
+                const float u = sample;
+
+                if (!std::isfinite(u))
+                {
+                    sample = 0.0f;
+                    continue;
+                }
+
+                const float soft =
+                    (std::tanh(u * drive + bias) - v.ampSatCachedBiasOffset)
+                    / v.ampSatCachedTanhGainDrive;
+                // Only the saturation contribution is DC-blocked. This keeps
+                // the linear signal untouched, is continuous when the amp
+                // modulation crosses unity (sat -> 0), and removes only the
+                // offset created by the asymmetric saturation curve.
+                const float satPart = sat * (soft - u);
+                const double dc = v.ampSatDcState[ch]
+                                  + ampSatDcBlockCoeff
+                                        * ((double) satPart
+                                           - v.ampSatDcState[ch]);
+                v.ampSatDcState[ch] = dc;
+                const float y =
+                    (float) ((double) u + (double) satPart - dc);
+                sample = std::isfinite(y) ? y : 0.0f;
+            }
+        };
+
         // Per-voice post-processing shared by the fused single-voice loop and
         // the packed three-phase loop.
         const auto processVoicePost =
@@ -9311,6 +9403,30 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 float& l, float& r, float& paraInput, float& paraInputRight)
         {
             auto& v = voices[vi];
+
+            // Short per-sample slew of the voice Amp Volume target: hard LFO
+            // steps (Pulse / Saw reset) and mod jumps become 1.5-ms ramps
+            // instead of clicks. First sample takes the target directly.
+            if (!v.ampGainStateValid)
+            {
+                v.ampGainState = v.ampGain;
+                v.ampGainStateValid = true;
+            }
+            else if (ampGainSlewPerSample > 0.0f)
+            {
+                const float diff = v.ampGain - v.ampGainState;
+
+                if (diff > ampGainSlewPerSample)
+                    v.ampGainState += ampGainSlewPerSample;
+                else if (diff < -ampGainSlewPerSample)
+                    v.ampGainState -= ampGainSlewPerSample;
+                else
+                    v.ampGainState = v.ampGain;
+            }
+            else
+            {
+                v.ampGainState = v.ampGain;
+            }
 
             // NaN/Inf guard: a runaway recursive filter can poison its own
             // state, so reset the voice filter and mute this sample.
@@ -9459,13 +9575,18 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                 const float lfoAmp = v.lfoAmpSmooth.getNextValue()
                                      + v.lfo2AmpSmooth.getNextValue()
                                      + v.lfo3AmpSmooth.getNextValue();
-                const float amp = juce::jlimit(0.0f, 2.0f, v.ampGain + lfoAmp);
+                const float amp = juce::jlimit(
+                    0.0f, 2.0f, v.ampGainState + lfoAmp);
                 const float gain = env * velocityGain * amp;
                 sample *= gain;
 
                 if (stereo)
-                {
                     sampleRight *= gain;
+
+                applyVoiceAmpSaturation(v, sample, sampleRight, stereo, amp);
+
+                if (stereo)
+                {
                     paraInput += sample;
                     paraInputRight += sampleRight;
                 }
@@ -9502,14 +9623,18 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             const float lfoAmp = v.lfoAmpSmooth.getNextValue()
                                  + v.lfo2AmpSmooth.getNextValue()
                                  + v.lfo3AmpSmooth.getNextValue();
-            const float amp = juce::jlimit(0.0f, 2.0f, v.ampGain + lfoAmp);
+            const float amp = juce::jlimit(
+                0.0f, 2.0f, v.ampGainState + lfoAmp);
             const float envGain = env * velocityGain * amp;
             sample *= envGain;
 
             if (stereo)
-            {
                 sampleRight *= envGain;
 
+            applyVoiceAmpSaturation(v, sample, sampleRight, stereo, amp);
+
+            if (stereo)
+            {
                 // Engine panning (including the outer synth-voice pan) is
                 // already applied to both channels.
                 l += sample;
@@ -9563,6 +9688,7 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
 
         for (int i = 0; i < n; ++i)
         {
+            ampSatSampleValue = ampSatSmooth.getNextValue();
             float testSignal = 0.0f;
 
             if (testSine)
@@ -10325,8 +10451,9 @@ void MacroSixAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
                                wowDepthMod, wowRateMod, wowVarMod, wowDriftMod,
                                flutterDepthMod, flutterRateMod);
 
-    // Direct Multi parameter targets inside the Master FX chain.
-    for (const auto* id : { "ampVolume", "irPreDelay", "irLowCut", "irMix",
+    // Direct Multi parameter targets inside the Master FX chain. Amp Volume is
+    // a per-voice control now and is handled in the voice pass above.
+    for (const auto* id : { "sumVolume", "irPreDelay", "irLowCut", "irMix",
                             "compThrMid", "compRatioMid", "compAttackMid",
                             "compReleaseMid", "compMakeupMid", "tapeInGain",
                             "tapeOutGain" })
@@ -10834,7 +10961,7 @@ void MacroSixAudioProcessor::applyClapParamMod(const ClapInputEvent& e)
         "filterAttack", "filterDecay", "filterSustain", "filterRelease",
         "ampAttack", "ampDecay", "ampSustain", "ampRelease",
         "harmonics", "timbre", "color", "morph", "noiseLevel", "noiseTilt",
-        "tuning", "fineTuning", "detune", "voiceAmp", "pan",
+        "tuning", "fineTuning", "detune", "ampVolume", "pan",
         "lfoRate", "lfoDelay", "lfoFade", "lfoFadeOut",
         "lfo2Rate", "lfo2Delay", "lfo2Fade", "lfo2FadeOut",
         "bendRange", "oscFm", "oscTriggerGate", "envAmpStrength",
@@ -12414,18 +12541,10 @@ void MacroSixAudioProcessor::handleAsyncUpdate()
     }
 }
 
-float MacroSixAudioProcessor::directParamDeltaNorm(
+float MacroSixAudioProcessor::multiParamDeltaNorm(
     const juce::String& paramId) const
 {
     float sum = 0.0f;
-
-    if (const auto* spec = matrixDestSpecForParam(paramId))
-    {
-        const int di = spec->destId - kMatrixDestFirst;
-
-        if (di >= 0 && di < kMatrixDestSlots)
-            sum += directMatrixValues[(size_t) di];
-    }
 
     for (int s = 0; s < kMultiSlotCount; ++s)
     {
@@ -12445,14 +12564,29 @@ float MacroSixAudioProcessor::directParamDeltaNorm(
         }
     }
 
+    return sum;
+}
+
+float MacroSixAudioProcessor::directParamDeltaNorm(
+    const juce::String& paramId) const
+{
+    float sum = 0.0f;
+
+    if (const auto* spec = matrixDestSpecForParam(paramId))
+    {
+        const int di = spec->destId - kMatrixDestFirst;
+
+        if (di >= 0 && di < kMatrixDestSlots)
+            sum += directMatrixValues[(size_t) di];
+    }
+
+    sum += multiParamDeltaNorm(paramId);
     return juce::jlimit(-1.0f, 1.0f, sum);
 }
 
-float MacroSixAudioProcessor::modulatedParamActual(const juce::String& paramId,
-                                                   float baseActual) const
+float MacroSixAudioProcessor::modulatedParamActualWithDelta(
+    const juce::String& paramId, float baseActual, float delta) const
 {
-    const float delta = directParamDeltaNorm(paramId);
-
     if (std::abs(delta) < 1.0e-5f)
         return baseActual;
 
@@ -12465,6 +12599,13 @@ float MacroSixAudioProcessor::modulatedParamActual(const juce::String& paramId,
     const float normTarget = juce::jlimit(0.0f, 1.0f, normBase + delta);
     return baseActual
            + (p->convertFrom0to1(normTarget) - p->convertFrom0to1(normBase));
+}
+
+float MacroSixAudioProcessor::modulatedParamActual(
+    const juce::String& paramId, float baseActual) const
+{
+    return modulatedParamActualWithDelta(paramId, baseActual,
+                                         directParamDeltaNorm(paramId));
 }
 
 void MacroSixAudioProcessor::setMacroMidiAssignment(int macroIndex,

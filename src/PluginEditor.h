@@ -818,13 +818,16 @@ private:
     void requestHistoryStep(bool redo);
     void writePreset(const juce::File& file);
     void writePreset(const juce::File& file, const juce::String& description,
-                     bool detachTutorial = false);
+                     bool detachTutorial = false,
+                     const juce::StringArray& tags = {});
     void updatePresetSaveButtonState();
     void showSavePresetDialog(bool saveAs, bool restoringFromState = false);
     void persistSaveDialogState();
     void clearSaveDialogState();
     void restoreSaveDialogFromState();
     juce::String readPresetDescription(const juce::File& file) const;
+    juce::StringArray readPresetTags(const juce::File& file) const;
+    std::vector<juce::String> allKnownPresetTags() const;
     void showPresetContextMenu(int presetId, juce::Point<int> screenPosition);
     juce::LookAndFeel* presetContextMenuLookAndFeel();
     void showRenamePresetDialog(const juce::File& file);
@@ -1020,7 +1023,9 @@ private:
     juce::uint32 lastHostStateGeneration = 0;
     juce::String lastPresetProperty;
     juce::String currentPresetDescription;
+    juce::StringArray currentPresetTags;
     std::vector<juce::String> presetDescriptions;
+    std::vector<juce::StringArray> presetTags;
     std::map<juce::String, juce::String> controlTooltips;
     std::set<juce::Component*> explanationAnchorComponents;
     juce::String lastLoadedPresetPath;

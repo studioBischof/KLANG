@@ -155,7 +155,7 @@ MasterFxChain::MasterFxChain(juce::AudioProcessorValueTreeState& state)
     : apvts(state)
 {
     static constexpr const char* ids[] = {
-        "ampVolume", "ampSat", "masterFxEnabled", "irEnabled", "irMix", "irPreDelay",
+        "sumVolume", "masterFxEnabled", "irEnabled", "irMix", "irPreDelay",
         "irLowCut", "irModel", "compEnabled", "compThrMid", "compRatioMid",
         "compAttackMid", "compReleaseMid", "compMakeupMid", "tapeEnabled",
         "tapeDrive", "tapeSaturation", "tapeBias", "tapeInGain", "tapeOutGain",
@@ -169,7 +169,7 @@ MasterFxChain::MasterFxChain(juce::AudioProcessorValueTreeState& state)
         cachedParams.emplace(std::string_view(id),
                              apvts.getRawParameterValue(id));
 
-    for (const auto* id : { "ampVolume", "irPreDelay", "irLowCut", "irMix",
+    for (const auto* id : { "sumVolume", "irPreDelay", "irLowCut", "irMix",
                             "compThrMid", "compRatioMid", "compAttackMid",
                             "compReleaseMid", "compMakeupMid", "tapeInGain",
                             "tapeOutGain" })
@@ -209,14 +209,16 @@ void MasterFxChain::prepare(double sampleRate, int samplesPerBlock)
 
     ampSmooth.reset(sampleRate, 0.02);
     ampSmooth.setCurrentAndTargetValue(
-        juce::jlimit(0.0f, 2.0f, readParam("ampVolume", 1.0f)));
-    ampSatSmooth.reset(sampleRate, 0.02);
-    ampSatSmooth.setCurrentAndTargetValue(
-        readBool("ampSat", true) ? 1.0f : 0.0f);
-    ampDcBlockCoeff = 1.0 - std::exp(-juce::MathConstants<double>::twoPi * 25.0
-                                     / juce::jmax(1.0, sampleRate));
-    ampDcBlockState[0] = 0.0;
-    ampDcBlockState[1] = 0.0;
+        juce::jlimit(0.0f, 2.0f, readParam("sumVolume", 1.0f)));
+    voiceSumPeak.store(0.0f, std::memory_order_relaxed);
+    compressorInputPeak.store(0.0f, std::memory_order_relaxed);
+    compressorGainReductionDb.store(0.0f, std::memory_order_relaxed);
+    compressorInputMeter = 0.0f;
+    compressorGainReductionMeter = 0.0f;
+    meterAttackCoeff = 1.0f - std::exp(
+        -1.0f / (0.001f * juce::jmax(1.0f, (float) sampleRate)));
+    meterReleaseCoeff = 1.0f - std::exp(
+        -1.0f / (0.300f * juce::jmax(1.0f, (float) sampleRate)));
 
     irMixSmooth.reset(sampleRate, 0.05);
     irMixSmooth.setCurrentAndTargetValue(0.0f);
@@ -437,11 +439,13 @@ void MasterFxChain::reset()
     tapeStageRunning = false;
     tapeHysteresisBypassed = false;
     irStageRunning = false;
-    ampDcBlockState[0] = 0.0;
-    ampDcBlockState[1] = 0.0;
-
     // The processor sets these again on the next block; clearing them avoids
     // stale modulation after a reset while the tape stage is not running.
+    voiceSumPeak.store(0.0f, std::memory_order_relaxed);
+    compressorInputPeak.store(0.0f, std::memory_order_relaxed);
+    compressorGainReductionDb.store(0.0f, std::memory_order_relaxed);
+    compressorInputMeter = 0.0f;
+    compressorGainReductionMeter = 0.0f;
     tapeDriveMod = 0.0f;
     tapeSatMod = 0.0f;
     tapeBiasMod = 0.0f;
@@ -625,7 +629,7 @@ void MasterFxChain::process(juce::AudioBuffer<float>& buffer, int numSamples)
     const bool masterOn = readBool("masterFxEnabled", true);
     const bool irEnabled = readBool("irEnabled", true) && masterOn;
 
-    processAmp(buffer, numSamples);
+    processSumVolume(buffer, numSamples);
 
     if (idleBypassActive)
         advanceIrSilence(buffer, numSamples, irEnabled);
@@ -658,81 +662,32 @@ void MasterFxChain::process(juce::AudioBuffer<float>& buffer, int numSamples)
     }
 }
 
-void MasterFxChain::processAmp(juce::AudioBuffer<float>& buffer, int numSamples)
+void MasterFxChain::processSumVolume(juce::AudioBuffer<float>& buffer,
+                                     int numSamples)
 {
-    const float target =
-        juce::jlimit(0.0f, 2.0f, readParam("ampVolume", 1.0f));
-    ampSmooth.setTargetValue(target);
-    ampSatSmooth.setTargetValue(readBool("ampSat", true) ? 1.0f : 0.0f);
+    // Neutral gain of the summed voices into the master effect chain. The
+    // saturating voice amp lives per voice in the processor (Amp Volume +
+    // Amp Sat).
+    ampSmooth.setTargetValue(
+        juce::jlimit(0.0f, 2.0f, readParam("sumVolume", 1.0f)));
 
     const int numChannels = buffer.getNumChannels();
-
-    // The two input-independent tanh terms of the saturation curve only
-    // change while the gain smoother moves, so they are cached per gain/sat
-    // value. The DC blocker states are only reset when the saturated path
-    // actually ran (the linear path leaves them at exactly zero).
-    bool dcBlockNeedsReset = false;
-    float cachedGain = -1.0f;
-    float cachedSat = -1.0f;
-    float cachedBiasOffset = 0.0f;
-    float cachedTanhGainDrive = 1.0f;
+    float blockPeak = 0.0f;
 
     for (int i = 0; i < numSamples; ++i)
     {
         const float gain = juce::jmax(0.0f, ampSmooth.getNextValue());
-        const float satBase = juce::jlimit(0.0f, 1.0f, gain - 1.0f);
-        const float sat = satBase * ampSatSmooth.getNextValue();
-
-        if (sat <= 1.0e-6f)
-        {
-            if (dcBlockNeedsReset)
-            {
-                ampDcBlockState[0] = 0.0;
-                ampDcBlockState[1] = 0.0;
-                dcBlockNeedsReset = false;
-            }
-
-            for (int ch = 0; ch < numChannels; ++ch)
-            {
-                const float x = buffer.getSample(ch, i);
-                const float y = x * gain;
-                buffer.setSample(ch, i, std::isfinite(y) ? y : 0.0f);
-            }
-
-            continue;
-        }
-
-        dcBlockNeedsReset = true;
-
-        const float drive = 1.0f + 2.0f * sat;
-        const float bias = 0.35f * sat;
-
-        if (gain != cachedGain || sat != cachedSat)
-        {
-            cachedGain = gain;
-            cachedSat = sat;
-            cachedBiasOffset = std::tanh(bias);
-            cachedTanhGainDrive = std::tanh(gain * drive);
-        }
 
         for (int ch = 0; ch < numChannels; ++ch)
         {
             const float x = buffer.getSample(ch, i);
-            const int procCh = juce::jmin(ch, 1);
-            const float u = x * gain;
-            const float soft =
-                (std::tanh(u * drive + bias) - cachedBiasOffset)
-                / cachedTanhGainDrive;
-            const double shaped = (double) (u + sat * (soft - u));
-            const double dc = ampDcBlockState[procCh]
-                              + ampDcBlockCoeff
-                                    * (shaped - ampDcBlockState[procCh]);
-            ampDcBlockState[procCh] = dc;
-            const float y = (float) (shaped - dc);
-
+            const float y = x * gain;
+            blockPeak = juce::jmax(blockPeak, std::abs(std::isfinite(y) ? y : 0.0f));
             buffer.setSample(ch, i, std::isfinite(y) ? y : 0.0f);
         }
     }
+
+    voiceSumPeak.store(blockPeak, std::memory_order_relaxed);
 }
 
 void MasterFxChain::processIr(juce::AudioBuffer<float>& buffer, int numSamples,
@@ -1014,16 +969,41 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
     compAutoPrevRelease = release;
     compAutoPrevEnabled = enabled;
 
+    const int numChannels = buffer.getNumChannels();
+    auto* left = buffer.getWritePointer(0);
+    auto* right = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+
+    // Input level at the compressor (after IR mix), always measured so the
+    // graph's live marker is meaningful even while the compressor is off.
+    // A fast-attack / slow-release envelope follower replaces the raw block
+    // peak: a steady sine's per-block peak depends on its phase alignment
+    // with the block boundary and would otherwise make the marker jitter.
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float l = std::abs(left[i]);
+        const float r = right != nullptr ? std::abs(right[i]) : 0.0f;
+        const float x = juce::jmax(l, r);
+
+        if (x > compressorInputMeter)
+            compressorInputMeter +=
+                meterAttackCoeff * (x - compressorInputMeter);
+        else
+            compressorInputMeter +=
+                meterReleaseCoeff * (x - compressorInputMeter);
+    }
+
+    compressorInputPeak.store(compressorInputMeter, std::memory_order_relaxed);
+
     if (! enabled && compEnableSmooth.getCurrentValue() < 1.0e-4f)
     {
         compEnableSmooth.skip(numSamples);
         compMakeupMidSmooth.skip(numSamples);
+        compressorGainReductionMeter = 0.0f;
+        compressorGainReductionDb.store(0.0f, std::memory_order_relaxed);
         return;
     }
 
-    const int numChannels = buffer.getNumChannels();
-    auto* left = buffer.getWritePointer(0);
-    auto* right = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+    float appliedGainSum = 0.0f;
 
     const bool makeupMoving = compMakeupMidSmooth.isSmoothing();
     const float makeupSettled = makeupMoving
@@ -1074,11 +1054,28 @@ void MasterFxChain::processCompressor(juce::AudioBuffer<float>& buffer,
         const float stereoL = l + (stereoWetL - l) * e;
         const float stereoR = r + (stereoWetR - r) * e;
 
+        const float appliedGain = 1.0f + (stereoGain - 1.0f) * e;
+        appliedGainSum += appliedGain;
+
         left[i] = std::isfinite(stereoL) ? stereoL : 0.0f;
 
         if (right != nullptr)
             right[i] = std::isfinite(stereoR) ? stereoR : 0.0f;
     }
+
+    const float avgAppliedGain =
+        juce::jlimit(1.0e-5f, 1.0f,
+                     numSamples > 0 ? appliedGainSum / (float) numSamples
+                                    : 1.0f);
+    const float grDb = -20.0f * std::log10(avgAppliedGain);
+    const float grSmooth = 1.0f - std::exp(
+        -(float) numSamples
+        / (0.100f * juce::jmax(1.0f, (float) currentSampleRate)));
+    compressorGainReductionMeter +=
+        (juce::jmax(0.0f, grDb) - compressorGainReductionMeter) * grSmooth;
+    compressorGainReductionDb.store(
+        juce::jmax(0.0f, compressorGainReductionMeter),
+        std::memory_order_relaxed);
 
     if (measuring)
     {

@@ -11,6 +11,7 @@
 #include "ui/UiColumnPlan.h"
 
 #include "core/ModelCatalog.h"
+#include "PresetTags.h"
 #include "PresetFileUtils.h"
 
 #include <algorithm>
@@ -830,9 +831,11 @@ juce::String defaultButtonTooltip(const juce::String& key)
     if (key == "spread")
         return "Spreads the unison stack across the stereo field, from centered to fully wide.";
     if (key == "ampVolume")
-        return "Sets the level into the effect chain, adding soft saturation above unity.";
+        return "Sets each voice's amp level; above unity with SAT on, the voice saturates.";
     if (key == "ampSat")
-        return "Soft saturation on volume from center to max.";
+        return "Turns the soft saturation on the voice amp above unity.";
+    if (key == "sumVolume")
+        return "Sets the level of the voice sum into the effect chain.";
     if (key == "gain")
         return "Sets the final output level after all processing.";
     if (key == "irPreDelay")
@@ -1098,8 +1101,6 @@ juce::String defaultModEntryTooltip(const juce::String& fullName)
         { "Filter Mods/Keytrack", "Scales how much the played note moves the cutoff." },
         { "Amp/Vel > Amp", "Scales how much playing strength affects loudness." },
         { "Amp/LFO1 > Amp", "Scales how far LFO 1 moves the amplitude." },
-        { "Amp/Volume Sat", "Changes the gain into the master FX chain; the saturation follows the Amp Sat switch." },
-        { "Amp/Sat", "Switches the soft saturation on the Amp Volume knob when the source crosses halfway." },
         { "LFO/LFO1 Sync", "Locks LFO 1 to the host tempo when the source crosses halfway." },
         { "LFO/LFO1 Free", "Lets LFO 1 keep running independently of notes." },
         { "LFO/LFO2 Sync", "Locks LFO 2 to the host tempo when the source crosses halfway." },
@@ -3167,6 +3168,8 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     loadControlTooltips();
     currentPresetDescription =
         processor.apvts.state.getProperty("description", "").toString().trim();
+    currentPresetTags = klangtags::parse(
+        processor.apvts.state.getProperty("tags", "").toString());
 
     numbersMode = juce::jlimit(
         0, 1, (int)processor.apvts.state.getProperty("numbersMode", 1));
@@ -3677,8 +3680,7 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         lfoAmpKnob->setFilmStandardRotaryDiameter(36.0f);
     }
 
-    // The main-page amp volume carries the same subtle grey highlight as the
-    // corresponding knob in the master FX overlay.
+    // The main-page amp volume knob carries the subtle grey highlight.
     if (auto* ampKnob = dynamic_cast<MacroSixKnob*>(
             ampSection->getControlForParameter("ampVolume")))
     {
@@ -3688,11 +3690,11 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
     }
 
     // SAT switch directly above the Volume knob: toggles saturation on the
-    // knob (ring + Master FX amp stage). Default on.
+    // per-voice amp (ring on the knob). Default on.
     ampSatButton.setClickingTogglesState(true);
     ampSatButton.setTitle("Amp saturation");
     ampSatButton.setDescription(
-        "Soft saturation on volume from center to max.");
+        "Turns the soft saturation on the voice amp above unity.");
     ampSatButton.getProperties().set("tooltipKey", "ampSat");
     content.addAndMakeVisible(ampSatButton);
 
@@ -3719,9 +3721,6 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
                             ? ampSection->getControlForParameter("ampVolume")
                             : nullptr))
                     knob->setSaturationRing(on);
-
-                if (masterFxOverlay != nullptr)
-                    masterFxOverlay->setAmpSaturationEnabled(on);
             },
             nullptr);
         ampSatAttachment->sendInitialUpdate();
@@ -5663,7 +5662,10 @@ MacroSixEditor::MacroSixEditor(MacroSixAudioProcessor& p)
         [this] { return processor.getCompressorAutoGain() ? 1 : 0; },
         [this](int on) { processor.setCompressorAutoGain(on != 0); },
         [this] { return processor.getTapeAutoGain() ? 1 : 0; },
-        [this](int on) { processor.setTapeAutoGain(on != 0); });
+        [this](int on) { processor.setTapeAutoGain(on != 0); },
+        [this] { return processor.peekVoiceSumPeak(); },
+        [this] { return processor.peekCompressorInputPeak(); },
+        [this] { return processor.peekCompressorGainReductionDb(); });
     masterFxOverlay->onClose = [this]
     {
         processor.apvts.state.setProperty("masterFxOpen", false, nullptr);
@@ -6739,7 +6741,7 @@ void MacroSixEditor::installControlTooltipsTemplate()
     };
 
     for (auto* key :
-         { "detune", "spread", "ampVolume", "ampSat", "gain",
+         { "detune", "spread", "ampVolume", "ampSat", "sumVolume", "gain",
            "irPreDelay", "irLowCut",
            "irMix", "compThrMid", "compRatioMid", "compAttackMid",
            "compReleaseMid", "compMakeupMid", "tapeInGain", "tapeSaturation",
@@ -7727,6 +7729,7 @@ void MacroSixEditor::showPresetMenu()
         presetBrowser->emptyFolderText = "Empty folder";
         presetBrowser->openFirstFolderIfUnselected = false;
         presetBrowser->foldersBeforeRootEntries = true;
+        presetBrowser->tagFilterEnabled = true;
         presetBrowser->onEntryChosen = [this](int id)
         {
             if (! juce::isPositiveAndBelow(id, (int) presetFiles.size()))
@@ -7775,7 +7778,8 @@ void MacroSixEditor::showPresetMenu()
         presetBrowser->explanationSectionWidth =
             presetSaveAsButton.getRight() - presetBox.getX();
 
-    presetBrowser->open(buildPresetTree(presetFiles, presetDirectory()),
+    presetBrowser->open(buildPresetTree(presetFiles, presetDirectory(),
+                                        &presetTags),
                         presetBox.getSelectedId() - 1,
                         getLocalArea(&presetBox, presetBox.getLocalBounds()),
                         filmTextLeftX(presetBox,
@@ -8704,6 +8708,8 @@ void MacroSixEditor::syncPresetSelection()
 
         currentPresetDescription =
             processor.apvts.state.getProperty("description", "").toString().trim();
+        currentPresetTags = klangtags::parse(
+            processor.apvts.state.getProperty("tags", "").toString());
         rememberLoadedPresetFile(selectedPresetFile());
         revealSequencerIfNoteModeActive();
         syncTutorialOverlayFromState();
@@ -9014,6 +9020,7 @@ void MacroSixEditor::refreshPresetList()
     const auto previous = selectedPresetFile();
     presetFiles.clear();
     presetDescriptions.clear();
+    presetTags.clear();
 
     collectPresetFiles(presetDirectory());
 
@@ -9037,9 +9044,13 @@ void MacroSixEditor::refreshPresetList()
     }
 
     presetDescriptions.reserve(presetFiles.size());
+    presetTags.reserve(presetFiles.size());
 
     for (const auto& preset : presetFiles)
+    {
         presetDescriptions.push_back(readPresetDescription(preset));
+        presetTags.push_back(readPresetTags(preset));
+    }
 
     presetBox.clear(juce::dontSendNotification);
 
@@ -9128,6 +9139,8 @@ void MacroSixEditor::applyPresetLoad(const juce::File& file,
 
     currentPresetDescription =
         processor.apvts.state.getProperty("description", "").toString().trim();
+    currentPresetTags = klangtags::parse(
+        processor.apvts.state.getProperty("tags", "").toString());
     syncModMatrixSlots();
     processor.apvts.state.setProperty("settingsOpen", settingsOpen, nullptr);
     processor.apvts.state.setProperty("masterFxOpen", masterFxOpen, nullptr);
@@ -9285,6 +9298,8 @@ void MacroSixEditor::syncAfterHistoryChange()
 
     currentPresetDescription =
         processor.apvts.state.getProperty("description", "").toString().trim();
+    currentPresetTags = klangtags::parse(
+        processor.apvts.state.getProperty("tags", "").toString());
     syncModMatrixSlots();
     reconcileOscTrimTracking();
 
@@ -9412,14 +9427,61 @@ juce::String MacroSixEditor::readPresetDescription(
     return xml->getStringAttribute("description").trim();
 }
 
+juce::StringArray MacroSixEditor::readPresetTags(
+    const juce::File& file) const
+{
+    if (! file.existsAsFile())
+        return {};
+
+    auto xml = parsePresetXmlFile(file);
+
+    if (xml == nullptr)
+        return {};
+
+    return klangtags::parse(xml->getStringAttribute("tags"));
+}
+
+std::vector<juce::String> MacroSixEditor::allKnownPresetTags() const
+{
+    std::vector<juce::String> result;
+
+    for (const auto& tags : presetTags)
+        for (const auto& tag : tags)
+        {
+            const auto normalized = klangtags::normalizeTag(tag);
+
+            if (normalized.isEmpty())
+                continue;
+
+            const bool exists = std::any_of(
+                result.begin(), result.end(),
+                [&normalized](const juce::String& existing)
+                {
+                    return existing.equalsIgnoreCase(normalized);
+                });
+
+            if (! exists)
+                result.push_back(normalized);
+        }
+
+    std::sort(result.begin(), result.end(),
+              [](const juce::String& a, const juce::String& b)
+              {
+                  return a.compareIgnoreCase(b) < 0;
+              });
+
+    return result;
+}
+
 void MacroSixEditor::writePreset(const juce::File& file)
 {
-    writePreset(file, currentPresetDescription);
+    writePreset(file, currentPresetDescription, false, currentPresetTags);
 }
 
 void MacroSixEditor::writePreset(const juce::File& file,
                                  const juce::String& description,
-                                 bool detachTutorial)
+                                 bool detachTutorial,
+                                 const juce::StringArray& tags)
 {
     // Safety net: tutorial preset files and the reserved Tutorial folder must
     // stay untouched. Save is disabled for them and Save As rejects tutorial
@@ -9439,11 +9501,18 @@ void MacroSixEditor::writePreset(const juce::File& file,
 
     auto state = processor.apvts.copyState();
     const auto cleanDescription = description.trim();
+    const auto cleanTags = klangtags::parse(klangtags::serialize(tags));
+    const auto serializedTags = klangtags::serialize(cleanTags);
 
     if (cleanDescription.isNotEmpty())
         state.setProperty("description", cleanDescription, nullptr);
     else
         state.removeProperty("description", nullptr);
+
+    if (serializedTags.isNotEmpty())
+        state.setProperty("tags", serializedTags, nullptr);
+    else
+        state.removeProperty("tags", nullptr);
 
     // Save As from a tutorial preset creates a normal preset: the new file
     // must not keep the tutorial reference, otherwise it would reopen the
@@ -9541,6 +9610,11 @@ void MacroSixEditor::writePreset(const juce::File& file,
     else
         processor.apvts.state.removeProperty("description", nullptr);
 
+    if (serializedTags.isNotEmpty())
+        processor.apvts.state.setProperty("tags", serializedTags, nullptr);
+    else
+        processor.apvts.state.removeProperty("tags", nullptr);
+
     if (detachTutorial)
     {
         processor.apvts.state.removeProperty("tutorial", nullptr);
@@ -9548,6 +9622,7 @@ void MacroSixEditor::writePreset(const juce::File& file,
     }
 
     currentPresetDescription = cleanDescription;
+    currentPresetTags = cleanTags;
     lastPresetProperty = presetName;
     rememberLoadedPresetFile(file);
 
@@ -9622,6 +9697,9 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs, bool restoringFromState)
     const auto initialDescription =
         hasSelected ? readPresetDescription(selected)
                     : currentPresetDescription;
+    const auto initialTags = hasSelected ? readPresetTags(selected)
+                                         : currentPresetTags;
+    const auto knownTags = allKnownPresetTags();
 
     if (presetDialog == nullptr)
     {
@@ -9664,7 +9742,8 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs, bool restoringFromState)
     {
         presetDialog->configure("Save Preset as:", {}, initial, "Save",
                                 &folders, initialFolder, true,
-                                initialDescription);
+                                initialDescription, {}, true, initialTags,
+                                &knownTags);
     }
     else
     {
@@ -9674,7 +9753,8 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs, bool restoringFromState)
             display = display.dropLastCharacters(4);
 
         presetDialog->configure("Save Preset:", {}, {}, "Save",
-                                nullptr, {}, true, initialDescription, display);
+                                nullptr, {}, true, initialDescription, display,
+                                true, initialTags, &knownTags);
     }
 
     presetDialog->onCancel = [this]
@@ -9687,7 +9767,8 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs, bool restoringFromState)
     presetDialog->onAccept = [this, saveAsMode, selected](
                                  const juce::String& raw,
                                  const juce::String& folderKey,
-                                 const juce::String& description)
+                                 const juce::String& description,
+                                 const juce::StringArray& tags)
     {
         if (presetDialog != nullptr)
             presetDialog->setVisible(false);
@@ -9697,7 +9778,7 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs, bool restoringFromState)
         if (! saveAsMode)
         {
             if (selected.existsAsFile())
-                writePreset(selected, description);
+                writePreset(selected, description, false, tags);
 
             return;
         }
@@ -9712,7 +9793,7 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs, bool restoringFromState)
 
         const auto file =
             presetFolderFor(folderKey).getChildFile(name + ".xml");
-        writePreset(file, description, true);
+        writePreset(file, description, true, tags);
     };
 
     presetDialog->setVisible(true);
@@ -9739,6 +9820,15 @@ void MacroSixEditor::showSavePresetDialog(bool saveAs, bool restoringFromState)
             (int) props.getProperty("saveDialogDescriptionCaret", 0);
         state.newFolderCaret =
             (int) props.getProperty("saveDialogNewFolderCaret", 0);
+        state.tags = initialTags;
+
+        if (props.hasProperty("saveDialogTags"))
+            state.tags = klangtags::parse(
+                props.getProperty("saveDialogTags", "").toString());
+
+        state.tagsInput =
+            props.getProperty("saveDialogTagsInput", "").toString();
+        state.tagsCaret = (int) props.getProperty("saveDialogTagsCaret", 0);
         presetDialog->restoreState(state);
         persistSaveDialogState();
     }
@@ -9782,11 +9872,14 @@ void MacroSixEditor::persistSaveDialogState()
     setString("saveDialogFolder", dialogState.folderKey);
     setString("saveDialogMessage", dialogState.messageText);
     setString("saveDialogNewFolder", dialogState.newFolderText);
+    setString("saveDialogTags", klangtags::serialize(dialogState.tags));
+    setString("saveDialogTagsInput", dialogState.tagsInput);
     setBool("saveDialogCreatingFolder", dialogState.creatingFolder);
     setInt("saveDialogFocus", dialogState.focusTarget);
     setInt("saveDialogNameCaret", dialogState.nameCaret);
     setInt("saveDialogDescriptionCaret", dialogState.descriptionCaret);
     setInt("saveDialogNewFolderCaret", dialogState.newFolderCaret);
+    setInt("saveDialogTagsCaret", dialogState.tagsCaret);
 }
 
 void MacroSixEditor::clearSaveDialogState()
@@ -10216,7 +10309,8 @@ void MacroSixEditor::showPresetDialog(const juce::String& title,
     };
     presetDialog->onAccept = [this, onAccept](const juce::String& value,
                                                const juce::String&,
-                                               const juce::String&)
+                                               const juce::String&,
+                                               const juce::StringArray&)
     {
         if (presetDialog != nullptr)
             presetDialog->setVisible(false);

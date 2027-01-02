@@ -158,6 +158,7 @@
   <PARAM id="mod10Dest" value="0" stableId="0"/>
   <PARAM id="mod10Amount" value="0"/>
   <PARAM id="ampVolume" value="0.2600000202655792"/>
+  <PARAM id="sumVolume" value="1.0"/>
   <PARAM id="glide" value="0"/>
   <PARAM id="glideAlways" value="0"/>
   <PARAM id="glideTime" value="0.10000000149011611"/>

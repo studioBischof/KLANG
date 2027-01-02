@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "../PresetTags.h"
 #include "UiTheme.h"
 #include "PluginLookAndFeel.h"
 #include "DesignTokens.h"
@@ -41,6 +42,7 @@ struct BrowserEntry
     // slots): shown as the explanation-card tooltip. Empty when the display
     // name is already the full name.
     juce::String fullName;
+    juce::StringArray tags;   // preset tag filter metadata
     int id = -1;              // flat preset index / filter-type index
     // Draws a subtle top divider above this row. Used by the model menu to
     // separate the original standard models from later additions.
@@ -83,8 +85,10 @@ struct BrowserFolderNode
 // Mirrors MacroSixEditor::collectPresetFiles(): the flat order (folders first,
 // files alphabetical, root Init pinned to the top) becomes the tree order, so
 // the popup and the prev/next buttons stay in sync via BrowserEntry::id.
-inline BrowserFolderNode buildPresetTree(const std::vector<juce::File>& files,
-                                        const juce::File& root)
+inline BrowserFolderNode buildPresetTree(
+    const std::vector<juce::File>& files,
+    const juce::File& root,
+    const std::vector<juce::StringArray>* tagsPerFile = nullptr)
 {
     BrowserFolderNode tree;
 
@@ -116,6 +120,10 @@ inline BrowserFolderNode buildPresetTree(const std::vector<juce::File>& files,
         entry.folder = node->key;
         entry.name = file.getFileNameWithoutExtension();
         entry.id = i;
+
+        if (tagsPerFile != nullptr && juce::isPositiveAndBelow(i, (int) tagsPerFile->size()))
+            entry.tags = (*tagsPerFile)[(size_t) i];
+
         node->entries.push_back(std::move(entry));
     }
 
@@ -381,6 +389,10 @@ public:
             vp->setViewedComponent(hLists[(size_t) c].get(), false);
             addChildComponent(*vp);
         }
+
+        // Preset tag filter column, left of the folder columns (hidden unless
+        // tagFilterEnabled is set on the preset browser).
+        addChildComponent(tagPanel);
     }
 
     ~BrowserPopup() override
@@ -454,6 +466,11 @@ public:
     // its contents as the next column to the right (up to kMaxColumns).
     // Enabled for every dropdown: each subfolder opens a further column.
     bool hierarchicalFolders { true };
+    // Preset browser only: show the tag filter column left of the folder
+    // columns. The first row is ALL (default), followed by every tag used by
+    // any preset in the bank, alphabetically. Tags flow downwards and add
+    // columns to the left when the vertical space is used up.
+    bool tagFilterEnabled = false;
     // Each newly opened folder column starts vertically at the hovered/clicked
     // folder row (clamped to the menu area) instead of sharing the root
     // column's top edge.
@@ -630,7 +647,13 @@ public:
                 continue;
 
             if (klangtheme::filmBase)
-                hColumnW[(size_t) c] = filmDropdownWidthForRows (rowsFor (c));
+            {
+                const int measured = filmDropdownWidthForRows (rowsFor (c));
+                hColumnW[(size_t) c] = hMaxColumnWidth > 0
+                                           ? juce::jlimit (1, hMaxColumnWidth,
+                                                           measured)
+                                           : measured;
+            }
             else
                 hColumnW[(size_t) c] = hW;
         }
@@ -714,6 +737,257 @@ public:
         return widest;
     }
 
+    // --- Preset tag filter --------------------------------------------------
+
+    std::vector<juce::String> collectTagNames (const BrowserFolderNode& node) const
+    {
+        std::vector<juce::String> names;
+
+        std::function<void(const BrowserFolderNode&)> gather =
+            [&] (const BrowserFolderNode& n)
+        {
+            for (const auto& entry : n.entries)
+                for (const auto& tag : entry.tags)
+                {
+                    const auto normalized = klangtags::normalizeTag (tag);
+                    if (normalized.isEmpty())
+                        continue;
+                    const bool exists = std::any_of (
+                        names.begin(), names.end(),
+                        [&] (const juce::String& existing)
+                        { return existing.equalsIgnoreCase (normalized); });
+                    if (! exists)
+                        names.push_back (normalized);
+                }
+
+            for (const auto& folder : n.folders)
+                gather (folder);
+        };
+
+        gather (node);
+        std::sort (names.begin(), names.end(),
+                   [] (const juce::String& a, const juce::String& b)
+                   { return a.compareIgnoreCase (b) < 0; });
+        return names;
+    }
+
+    bool entryMatchesFilter (const BrowserEntry& entry) const
+    {
+        if (selectedFilterTags.isEmpty())
+            return true;
+
+        for (const auto& tag : selectedFilterTags)
+            if (! entry.tags.contains (tag, true))
+                return false;
+
+        return true;
+    }
+
+    void pruneFilteredTree (BrowserFolderNode& node)
+    {
+        node.entries.erase (
+            std::remove_if (node.entries.begin(), node.entries.end(),
+                            [this] (const BrowserEntry& entry)
+                            { return ! entryMatchesFilter (entry); }),
+            node.entries.end());
+
+        for (auto& folder : node.folders)
+            pruneFilteredTree (folder);
+
+        node.folders.erase (
+            std::remove_if (node.folders.begin(), node.folders.end(),
+                            [] (const BrowserFolderNode& folder)
+                            { return folder.isEmpty(); }),
+            node.folders.end());
+    }
+
+    void applyTagFilter()
+    {
+        juce::StringArray pathKeys;
+        for (auto* folder : hPath)
+            if (folder != nullptr)
+                pathKeys.add (folder->key);
+
+        root = unfilteredRoot;
+        if (! selectedFilterTags.isEmpty())
+            pruneFilteredTree (root);
+
+        hPath.clear();
+        for (const auto& key : pathKeys)
+        {
+            auto* node = findFolderByKey (root, key);
+            if (node == nullptr)
+                break;
+            hPath.push_back (node);
+        }
+        selectedFolder = hPath.empty() ? nullptr : hPath.back();
+
+        rebuildHierarchicalRows();
+        for (auto& column : hColumns)
+        {
+            column.highlight = -1;
+            column.hover = -1;
+        }
+        for (int c = 0; c < (int) hPath.size() && c < kMaxColumns; ++c)
+        {
+            const int row = findFolderRowInColumn (c, hPath[(size_t) c]);
+            highlightFor (c) = row >= 0 ? row : firstSelectableRow (c);
+        }
+        const int lastColumn = juce::jmin (kMaxColumns - 1, (int) hPath.size());
+        int selectedRow = findEntryRowInColumn (lastColumn, selectedId);
+        if (selectedRow < 0)
+            selectedRow = firstSelectableRow (lastColumn);
+        highlightFor (lastColumn) = selectedRow;
+        activeColumn = findEntryRowInColumn (lastColumn, selectedId) >= 0
+                           ? lastColumn
+                           : 0;
+
+        layoutHierarchical();
+        repaint();
+    }
+
+    void handleTagRowClick (int rowIndex)
+    {
+        const int rowCount = 1 + (int) tagFilterNames.size();
+        if (! juce::isPositiveAndBelow (rowIndex, rowCount))
+            return;
+
+        if (rowIndex == 0)
+        {
+            selectedFilterTags.clear();
+        }
+        else
+        {
+            const auto tag = tagFilterNames[(size_t) (rowIndex - 1)];
+            int existing = -1;
+            for (int i = 0; i < selectedFilterTags.size(); ++i)
+                if (selectedFilterTags[i].equalsIgnoreCase (tag))
+                {
+                    existing = i;
+                    break;
+                }
+            if (existing >= 0)
+                selectedFilterTags.remove (existing);
+            else
+                selectedFilterTags.add (tag);
+        }
+
+        grabKeyboardFocus();
+        applyTagFilter();
+        updateExplanationCard();
+    }
+
+    void setTagHoverRow (int rowIndex)
+    {
+        if (rowIndex == tagHoverRow)
+            return;
+        tagHoverRow = rowIndex;
+        tagPanel.repaint();
+    }
+
+    int tagColumnStride() const
+    {
+        if (tagCols <= 0)
+            return 1;
+        return juce::jmax (1, (tagPanel.getWidth() + tagCols - 1) / tagCols);
+    }
+
+    int tagRowAt (const juce::Point<int>& position) const
+    {
+        if (! tagFilterEnabled || tagCols <= 0 || tagRowsPerColumn <= 0
+            || position.y < 0)
+            return -1;
+
+        const int stride = tagColumnStride();
+        int column = position.x / stride;
+        if (column < 0 || column >= tagCols)
+            return -1;
+        const int rowInColumn = position.y / juce::jmax (1, rowHeight);
+        if (rowInColumn < 0 || rowInColumn >= tagRowsPerColumn)
+            return -1;
+        const int index = column * tagRowsPerColumn + rowInColumn;
+        return juce::isPositiveAndBelow (index,
+                                         1 + (int) tagFilterNames.size())
+                   ? index
+                   : -1;
+    }
+
+    void paintTagPanel (juce::Graphics& g)
+    {
+        const int totalRows = 1 + (int) tagFilterNames.size();
+        const int stride = tagColumnStride();
+
+        for (int index = 0; index < totalRows; ++index)
+        {
+            const int column = tagRowsPerColumn > 0
+                                   ? index / tagRowsPerColumn
+                                   : 0;
+            const int rowInColumn = tagRowsPerColumn > 0
+                                        ? index % tagRowsPerColumn
+                                        : index;
+            if (column >= juce::jmax (1, tagCols))
+                break;
+            const int x = column * stride;
+            const int width = column == juce::jmax (1, tagCols) - 1
+                                  ? juce::jmax (1, tagPanel.getWidth() - x)
+                                  : stride;
+            const auto bounds = juce::Rectangle<int> (
+                x, rowInColumn * rowHeight, width, rowHeight);
+
+            const bool isAll = index == 0;
+            const bool selected =
+                isAll ? selectedFilterTags.isEmpty()
+                      : selectedFilterTags.contains (
+                            tagFilterNames[(size_t) (index - 1)], true);
+            const bool hovered = index == tagHoverRow;
+
+            if (editorUsesNewTheme())
+            {
+                if (selected || hovered)
+                {
+                    g.setColour (klangtheme::activePalette().rowHighlight);
+                    g.fillRect (bounds);
+                }
+            }
+            else if (selected || hovered)
+            {
+                g.setColour (selected ? polytheme::roles::rowHover()
+                                      : polytheme::roles::rowStripe());
+                g.fillRect (bounds);
+            }
+
+            if (selected && editorUsesNewTheme())
+            {
+                const auto bar = juce::Rectangle<float> (
+                    (float) bounds.getX(), (float) bounds.getY(),
+                    (float) juce::jmax (2, scaled (2)),
+                    (float) bounds.getHeight());
+                g.setColour (klangtheme::filmBase
+                                 ? klangtheme::ui::whitePrimary()
+                                 : klangtheme::color::accent::red);
+                g.fillRect (bar);
+            }
+
+            g.setFont (rowFont (selected));
+            if (editorUsesNewTheme())
+            {
+                g.setColour (selected ? klangtheme::color::text::primaryWhite
+                                      : klangtheme::color::text::labelGray);
+            }
+            else
+            {
+                g.setColour (selected ? text : dimText);
+            }
+
+            const auto label = isAll ? juce::String ("All Tags")
+                                     : tagFilterNames[(size_t) (index - 1)];
+            g.drawText (label,
+                        bounds.withTrimmedLeft (scaled (10))
+                              .withTrimmedRight (scaled (8)),
+                        juce::Justification::centredLeft, true);
+        }
+    }
+
     void computeHierarchicalGeometry()
     {
         const int margin = scaled (designtokens::presetPopup::margin);
@@ -726,19 +1000,17 @@ public:
         const int maxCols = juce::jlimit (1, kMaxColumns, maxDepth + 1);
         int contentWidth = juce::jmax (anchorRect.getWidth(),
                                        measureHierarchicalWidth (root));
+        int widestTag = measureLabelWidth ("All Tags", scaled (10));
+        if (tagFilterEnabled)
+            for (const auto& tag : tagFilterNames)
+                widestTag = juce::jmax (widestTag,
+                                        measureLabelWidth (tag, scaled (10)));
         if (minPanelWidthOverride > 0)
             contentWidth = juce::jmax (contentWidth, scaled (minPanelWidthOverride));
 
-        const int maxColumnWidth = juce::jmax (
-            1, (area.getWidth() - (maxCols - 1)) / maxCols);
-        const int columnWidth = juce::jlimit (1, maxColumnWidth, contentWidth);
-        const int reservedWidth = columnWidth * maxCols - (maxCols - 1);
-
-        int x = juce::jmax (area.getX(), anchorLeftX());
-        if (x + reservedWidth > area.getRight())
-            x = juce::jmax (area.getX(), area.getRight() - reservedWidth);
-
-        const int desiredHeight = contentHeightFor (0) + scaled (2) + headerHeight;
+        const int desiredHeight = juce::jmax (
+            contentHeightFor (0) + scaled (2) + headerHeight,
+            rowHeight + scaled (2) + headerHeight);
         const int maxHeight = juce::jmin (area.getHeight(),
                                           scaled (designtokens::presetPopup::panelMaxH));
         int height = juce::jlimit (1, juce::jmax (1, maxHeight), desiredHeight);
@@ -754,6 +1026,46 @@ public:
         panelMaxAllowedHeight = juce::jmax (1, juce::jmin (maxHeight, available));
         panelOpenedAbove = ! placeBelow;
         height = juce::jmax (1, juce::jmin (height, panelMaxAllowedHeight));
+
+        // Preset tag column: flows downwards and grows taller (up to the same
+        // available panel height) until the tags no longer fit; only then does
+        // it add another column, widening the panel to the left.
+        tagCols = 0;
+        tagRowsPerColumn = 1;
+        tagPanelHeight = 0;
+        if (tagFilterEnabled)
+        {
+            const int tagRows = 1 + (int) tagFilterNames.size();
+            const int desiredTagHeight = tagRows * rowHeight + scaled (2);
+            tagPanelHeight = juce::jlimit (
+                1, panelMaxAllowedHeight,
+                juce::jmax (height, desiredTagHeight));
+            tagRowsPerColumn = juce::jmax (
+                1, (tagPanelHeight - scaled (2)) / juce::jmax (1, rowHeight));
+            tagCols = juce::jmax (
+                1, (tagRows + tagRowsPerColumn - 1) / tagRowsPerColumn);
+        }
+
+        const int tagColumnWidth = juce::jmax (scaled (92), widestTag);
+        const int tagPanelWidth = tagCols > 0
+                                      ? tagColumnWidth * tagCols - (tagCols - 1)
+                                      : 0;
+        const int mainAvailableWidth = juce::jmax (
+            1, area.getWidth() - (tagCols > 0 ? tagPanelWidth - 1 : 0));
+        const int maxColumnWidth = juce::jmax (
+            1, (mainAvailableWidth - (maxCols - 1)) / maxCols);
+        hMaxColumnWidth = maxColumnWidth;
+        const int columnWidth = juce::jlimit (1, maxColumnWidth, contentWidth);
+        const int mainReservedWidth = columnWidth * maxCols - (maxCols - 1);
+        const int totalWidth = mainReservedWidth
+                               + (tagCols > 0 ? tagPanelWidth - 1 : 0);
+        int leftmost = anchorLeftX()
+                       - (tagCols > 0 ? tagPanelWidth - 1 : 0);
+        if (leftmost + totalWidth > area.getRight())
+            leftmost = area.getRight() - totalWidth;
+        leftmost = juce::jmax (area.getX(), leftmost);
+        const int x = leftmost
+                      + (tagCols > 0 ? tagPanelWidth - 1 : 0);
         const int y = placeBelow ? belowY : aboveLimitY - height;
 
         hMaxColumns = maxCols;
@@ -762,6 +1074,12 @@ public:
         hW = columnWidth;
         hH = height;
         hColumnW.fill (columnWidth);
+        tagPanelRect = {};
+        if (tagCols > 0)
+        {
+            const int tagY = placeBelow ? y : aboveLimitY - tagPanelHeight;
+            tagPanelRect = { leftmost, tagY, tagPanelWidth, tagPanelHeight };
+        }
         // The root list defines the anchor height, but open subfolder columns
         // may be much taller (up to the available panel height).
         const int subMaxHeight = juce::jmax (1, panelMaxAllowedHeight);
@@ -813,7 +1131,12 @@ public:
                            juce::Rectangle<int> anchorInParent,
                            int textLeftXIn = -1)
     {
+        unfilteredRoot = tree;
         root = std::move (tree);
+        tagFilterNames = collectTagNames (unfilteredRoot);
+        selectedFilterTags.clear();
+        tagHoverRow = -1;
+        tagPanelRect = {};
         anchorRect = anchorInParent;
         anchorTextLeftX = textLeftXIn;
         selectedId = selectedIdIn;
@@ -1069,6 +1392,19 @@ public:
             return;
 
         updateHierarchicalColumnWidths();
+        const bool showTags = tagFilterEnabled && tagCols > 0
+                              && ! tagPanelRect.isEmpty();
+        if (showTags)
+        {
+            tagPanel.setBounds (tagPanelRect.reduced (1));
+            tagPanel.setVisible (true);
+        }
+        else
+        {
+            tagPanel.setBounds ({});
+            tagPanel.setVisible (false);
+        }
+
         const int columns = visibleHierarchicalColumns();
         for (int c = 0; c < kMaxColumns; ++c)
         {
@@ -1093,6 +1429,8 @@ public:
         }
 
         panelRect = {};
+        if (showTags)
+            panelRect = tagPanelRect;
         for (int c = 0; c < columns; ++c)
             panelRect = panelRect.isEmpty() ? hierarchicalColumnRect (c)
                                             : panelRect.getUnion (hierarchicalColumnRect (c));
@@ -1115,9 +1453,8 @@ public:
 
         const int columns = visibleHierarchicalColumns();
 
-        for (int c = 0; c < columns; ++c)
+        auto paintListBox = [this, &g] (const juce::Rectangle<int>& box)
         {
-            const auto box = hierarchicalColumnRect (c);
             if (editorUsesNewTheme())
             {
                 const auto rf = box.toFloat();
@@ -1153,6 +1490,27 @@ public:
                 g.setColour (outline);
                 g.drawRect (box, 1);
             }
+        };
+
+        if (tagFilterEnabled && tagCols > 0 && ! tagPanelRect.isEmpty())
+            paintListBox (tagPanelRect);
+
+        for (int c = 0; c < columns; ++c)
+            paintListBox (hierarchicalColumnRect (c));
+
+        if (tagFilterEnabled && tagCols > 0 && ! tagPanelRect.isEmpty())
+        {
+            // Clear vertical divider between the tag column and the preset
+            // columns; spans both boxes so it stays readable when the tag
+            // column is taller than the preset list.
+            const auto combined = panelRect.getUnion (tagPanelRect);
+            const auto divider = juce::Rectangle<int> (
+                hX, combined.getY(), juce::jmax (1, scaled (1)),
+                juce::jmax (1, combined.getHeight()));
+            g.setColour (editorUsesNewTheme()
+                             ? klangtheme::color::border::hairline
+                             : outline);
+            g.fillRect (divider);
         }
 
         if (showHeader && headerHeight > 0)
@@ -1221,6 +1579,13 @@ public:
                 vp->setVisible (false);
                 vp->setBounds ({});
             }
+            tagPanel.setVisible (false);
+            tagPanel.setBounds ({});
+            tagPanelRect = {};
+            tagPanelHeight = 0;
+            tagRowsPerColumn = 1;
+            tagCols = 0;
+            tagHoverRow = -1;
             hX = hY = hW = hH = 0;
             hMaxColumns = 1;
             hColumnY.fill (0);
@@ -1271,6 +1636,8 @@ public:
         for (auto& list : hLists)
             if (list != nullptr)
                 list->repaint();
+        if (tagFilterEnabled)
+            tagPanel.repaint();
         explanationCard.repaint();
         repaint();
         updateExplanationCard();
@@ -1427,6 +1794,9 @@ if (editorUsesNewTheme()) {
         {
             if (hierarchicalColumnsAtPointer)
             {
+                if (tagFilterEnabled && ! tagPanelRect.isEmpty()
+                    && tagPanelRect.contains (point))
+                    return true;
                 for (int c = 0; c < visibleHierarchicalColumns(); ++c)
                     if (hierarchicalColumnRect (c).contains (point))
                         return true;
@@ -1653,6 +2023,41 @@ private:
     private:
         BrowserPopup& owner;
         int column = 0;
+    };
+
+    // Paints and clicks the tag filter rows (ALL + tags) in the left column(s).
+    class TagPanel : public juce::Component
+    {
+    public:
+        explicit TagPanel(BrowserPopup& ownerIn) : owner(ownerIn)
+        {
+            polyui::interaction::declare(
+                *this, polyui::interaction::Cursor::Hand,
+                polyui::interaction::Hover::List);
+        }
+
+        void paint(juce::Graphics& g) override { owner.paintTagPanel(g); }
+
+        void mouseMove(const juce::MouseEvent& e) override
+        {
+            owner.setTagHoverRow(owner.tagRowAt(e.getPosition()));
+        }
+
+        void mouseExit(const juce::MouseEvent&) override
+        {
+            owner.setTagHoverRow(-1);
+        }
+
+        void mouseDown(const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu())
+                return;
+
+            owner.handleTagRowClick(owner.tagRowAt(e.getPosition()));
+        }
+
+    private:
+        BrowserPopup& owner;
     };
 
     // Film lists always use the editor/content scale, never a scale derived
@@ -1923,6 +2328,8 @@ private:
             leftList.repaint();
             rightList.repaint();
         }
+        if (tagFilterEnabled)
+            tagPanel.repaint();
     }
 
     juce::Rectangle<int> leftHeaderBounds() const
@@ -3508,8 +3915,20 @@ if (! editorUsesNewTheme()) {
     std::array<int, kMaxColumns> hColumnH {};
     std::array<int, kMaxColumns> hColumnW {};
     int hMaxColumns = 1;
+    int hMaxColumnWidth = 0;
     std::array<std::unique_ptr<juce::Viewport>, kMaxColumns> hViewports;
     std::array<std::unique_ptr<ColumnList>, kMaxColumns> hLists;
+
+    // Preset tag filter state/geometry (hierarchical mode only).
+    BrowserFolderNode unfilteredRoot;
+    std::vector<juce::String> tagFilterNames;
+    juce::StringArray selectedFilterTags;
+    juce::Rectangle<int> tagPanelRect;
+    int tagCols = 0;
+    int tagRowsPerColumn = 1;
+    int tagPanelHeight = 0;
+    int tagHoverRow = -1;
+    TagPanel tagPanel { *this };
 
     ExplanationTip explanationCard;
     PresetPopupScrollLookAndFeel scrollLookAndFeel;

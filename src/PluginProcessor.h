@@ -21,6 +21,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 #if defined(KLANG_CLAP_PROTOTYPE) && KLANG_CLAP_PROTOTYPE
 #include <clap-juce-extensions/clap-juce-extensions.h>
@@ -881,6 +882,15 @@ public:
     // Non-consuming peak read for additional meters (e.g. the master FX
     // overlay); the main meter keeps using consumeOutputPeak().
     float peekOutputPeak() const { return outputPeak.load(std::memory_order_relaxed); }
+    float peekVoiceSumPeak() const noexcept { return masterFx.peekVoiceSumPeak(); }
+    float peekCompressorInputPeak() const noexcept
+    {
+        return masterFx.peekCompressorInputPeak();
+    }
+    float peekCompressorGainReductionDb() const noexcept
+    {
+        return masterFx.peekCompressorGainReductionDb();
+    }
 
     // Live envelope playhead snapshot for the editor graphs (audio thread
     // writes after each block, message thread reads on its repaint timer).
@@ -990,8 +1000,13 @@ public:
     void rebuildMultiTriggers();
     void handleAsyncUpdate() override;
     float directParamDeltaNorm(const juce::String& paramId) const;
+    float multiParamDeltaNorm(const juce::String& paramId) const;
+    float modulatedParamActualWithDelta(const juce::String& paramId,
+                                        float baseActual,
+                                        float deltaNorm) const;
     float modulatedParamActual(const juce::String& paramId,
                                float baseActual) const;
+    static constexpr int kFilterChunkSize = 16;
 
     // One-shot startup animations per plug-in instance (not persisted and not
     // restarted when the editor window is closed and reopened by the host).
@@ -1196,6 +1211,16 @@ private:
 
         float panMod = 0.0f;
         float ampGain = 1.0f;
+        // Per-sample slew of the voice Amp Volume target: hard LFO steps and
+        // mod-matrix amplitude jumps become short ramps instead of clicks.
+        float ampGainState = 1.0f;
+        bool ampGainStateValid = false;
+        // Per-voice saturation (Amp Sat) DC blocker / cached curve terms.
+        double ampSatDcState[2] = { 0.0, 0.0 };
+        float ampSatCachedGain = -1.0f;
+        float ampSatCachedSat = -1.0f;
+        float ampSatCachedBiasOffset = 0.0f;
+        float ampSatCachedTanhGainDrive = 1.0f;
 
         // Depth of the modulation sources themselves (0..2, 1 = normal).
         float lfoStrength = 1.0f;
@@ -1807,6 +1832,9 @@ private:
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> driveGainSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> oscTrimSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> presetFadeSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> ampSatSmooth;
+    double ampSatDcBlockCoeff = 0.0;
+    float ampGainSlewPerSample = 0.0f;
 
     // Filter type/compensation switches fade the output out, apply the new
     // topology, reset the states and fade back in (prevents the ladder click).
@@ -1999,7 +2027,8 @@ private:
         std::atomic<float>* p_unison = nullptr;
         std::atomic<float>* p_velocityToAmp = nullptr;
         std::atomic<float>* p_velocityToCutoff = nullptr;
-        std::atomic<float>* p_voiceAmp = nullptr;
+        std::atomic<float>* p_ampVolume = nullptr;
+        std::atomic<float>* p_ampSat = nullptr;
         std::atomic<float>* p_pan = nullptr;
         std::atomic<float>* p_voiceCount = nullptr;
         std::atomic<float>* p_xpanderSubtype = nullptr;

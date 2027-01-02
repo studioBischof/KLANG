@@ -234,7 +234,7 @@ public:
                                           * phase);
                     }
 
-                    const float hoverThickness = 2.8f + 1.6f * pulse;
+                    const float hoverThickness = 2.2f + 1.0f * pulse;
                     const float inkAlpha = 0.72f + 0.28f * pulse;
 
                     g.setColour(klangtheme::film::inkGlow().withAlpha(
@@ -242,7 +242,7 @@ public:
                     g.strokePath(
                         segmentPath,
                         juce::PathStrokeType(
-                            6.0f + 0.8f * pulse,
+                            5.0f + 0.4f * pulse,
                             juce::PathStrokeType::curved,
                             juce::PathStrokeType::rounded));
                     g.setColour(

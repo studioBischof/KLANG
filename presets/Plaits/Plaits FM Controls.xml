@@ -124,6 +124,7 @@
   <PARAM id="seqStep5" value="50.0"/>
   <PARAM id="seqStepOn5" value="1.0"/>
   <PARAM id="ampVolume" value="1.0"/>
+  <PARAM id="sumVolume" value="1.0"/>
   <PARAM id="irEnabled" value="1.0"/>
   <PARAM id="compEnabled" value="1.0"/>
   <PARAM id="tapeEnabled" value="0.0"/>
@@ -201,5 +202,4 @@
   <PARAM id="envAuxTrig" value="0.0"/>
   <PARAM id="seqNotes" value="0.0"/>
   <PARAM id="seqPitch" value="0.0"/>
-  <PARAM id="voiceAmp" value="1.0"/>
 </PARAMETERS>

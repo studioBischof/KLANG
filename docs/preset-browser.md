@@ -180,6 +180,28 @@ und das optionale Video folgen automatisch.
   ist. Speichern unter anderem Namen/Ordner erzeugt ein normales Preset ohne
   Tutorial-Verweis und schließt das Tutorial-Fenster.
 
+## Tags
+
+- Presets können mehrere Tags tragen (`tags="Bass, Lead"` als Attribut am
+  XML-Root, maximal 24 Zeichen pro Tag, `ALL` ist reserviert). Die Tags eines
+  Presets liest der Editor beim Einlesen der Preset-Liste mit.
+- **Preset-Browser:** Links neben den Ordner-/Preset-Spalten steht die
+  Tag-Filter-Spalte, durch eine senkrechte Trennlinie von den Preset-Spalten
+  getrennt. Oben steht **All Tags** (Standard: alle Presets), darunter die in
+  der Bank verwendeten Tags alphabetisch. Klick filtert die Ordner- und
+  Preset-Listen (mehrere aktive Tags wirken als UND-Filter; erneuter Klick
+  entfernt einen Tag, All Tags setzt den Filter zurück). Reicht die Höhe für
+  die Tags nicht, legt die Spalte weitere Tag-Spalten links daneben an und
+  wächst entsprechend in der Breite. Der Filter gilt jeweils für das geöffnete
+  Browser-Fenster; beim erneuten Öffnen ist wieder All Tags aktiv.
+- **Save / Save As:** Unter der Beschriftung **TAGS** sitzen die Tag-Chips mit
+  X (Abwählen) und ein Eingabefeld. Tags werden nur über das X am Chip
+  entfernt (Backspace löscht nur Text im Eingabefeld). Enter (oder
+  Komma/Semikolon) übernimmt den Text als Chip; bekannte Bank-Tags werden
+  während der Eingabe passend vorgeschlagen und lassen sich per Klick, Tab
+  oder Pfeiltaste + Enter übernehmen. Die Tags werden mit dem Preset
+  gespeichert und über `saveDialogTags` im Dialogzustand erhalten.
+
 ## Erweiterungen
 
 Neue Einträge oder Metadaten gehören in `buildPresetTree()` /

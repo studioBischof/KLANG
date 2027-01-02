@@ -3052,7 +3052,7 @@ int runKlangRender(int argc, char** argv)
                 "filterAttack", "filterDecay", "filterSustain", "filterRelease",
                 "ampAttack", "ampDecay", "ampSustain", "ampRelease",
                 "harmonics", "timbre", "color", "morph", "noiseLevel", "noiseTilt",
-                "tuning", "fineTuning", "detune", "voiceAmp", "pan",
+                "tuning", "fineTuning", "detune", "ampVolume", "pan",
                 "lfoRate", "lfoDelay", "lfoFade", "lfoFadeOut",
                 "lfo2Rate", "lfo2Delay", "lfo2Fade", "lfo2FadeOut",
                 "bendRange", "oscFm", "oscTriggerGate", "envAmpStrength",
@@ -6398,20 +6398,19 @@ int runKlangRender(int argc, char** argv)
             && sources[24] == "Macro/Macro 1"
             && sources[25] == "Macro/Macro 2"
             && sources[26] == "Macro/Macro 3"
-            && dests.size() == 131
-            && dests[46] == "Env/Amp Atk"
-            && dests[60] == "Env/Aux Trig"
+            && dests.size() == 129
+            && dests[45] == "Env/Amp Atk"
+            && dests[59] == "Env/Aux Trig"
             && dests[17] == "Osc/Bend Range"
             && dests[13] == "Osc/Level Accent"
             && dests[23] == "Voices/Pan Spread"
             && dests[18] == "Osc/Aux OSC"
-            && dests[77] == "LFO/LFO3Rate"
-            && dests[78] == "LFO/LFO3Shape"
-            && dests[79] == "LFO/LFO3Delay"
-            && dests[80] == "LFO/LFO3Fade"
-            && dests[81] == "LFO/LFO3FadeOut"
-            && dests[129] == "Multi"
-            && dests[130] == "Amp/Sat";
+            && dests[76] == "LFO/LFO3Rate"
+            && dests[77] == "LFO/LFO3Shape"
+            && dests[78] == "LFO/LFO3Delay"
+            && dests[79] == "LFO/LFO3Fade"
+            && dests[80] == "LFO/LFO3FadeOut"
+            && dests[128] == "Multi";
         std::cout << "choices=" << (choicesOk ? "ok" : "bad")
                   << " sources=" << sources.size() << " dests=" << dests.size()
                   << "\n";

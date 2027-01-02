@@ -37,7 +37,7 @@
   <PARAM id="mod1Dest" value="38" stableId="1"/>
   <PARAM id="mod1Source" value="5" stableId="4"/>
   <PARAM id="mod2Amount" value="-25.0"/>
-  <PARAM id="mod2Dest" value="61" stableId="22"/>
+  <PARAM id="mod2Dest" value="60" stableId="22"/>
   <PARAM id="mod2Source" value="16" stableId="16"/>
   <PARAM id="mod3Amount" value="0.0"/>
   <PARAM id="mod3Dest" value="0" stableId="0"/>
@@ -124,6 +124,7 @@
   <PARAM id="seqStep5" value="50.0"/>
   <PARAM id="seqStepOn5" value="1.0"/>
   <PARAM id="ampVolume" value="1.480000019073486"/>
+  <PARAM id="sumVolume" value="1.0"/>
   <PARAM id="irEnabled" value="1.0"/>
   <PARAM id="compEnabled" value="1.0"/>
   <PARAM id="tapeEnabled" value="1.0"/>

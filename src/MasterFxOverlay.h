@@ -155,6 +155,214 @@ public:
     }
 };
 
+// Compact compressor transfer-curve display for the COMP card: input/output
+// dB curve with threshold, ratio and makeup, plus a live input-level marker
+// and gain-reduction readout. Drawn in the same graph language as the main
+// page infographics (dark well, fine grid, white curve, label-gray text).
+class CompressorGraph : public juce::Component, private juce::Timer
+{
+public:
+    CompressorGraph(juce::AudioProcessorValueTreeState& stateIn,
+                    std::function<float()> inputPeakSource,
+                    std::function<float()> gainReductionSource)
+        : state(stateIn),
+          inputPeak(std::move(inputPeakSource)),
+          gainReduction(std::move(gainReductionSource))
+    {
+        setInterceptsMouseClicks(false, false);
+        thresholdValue = state.getRawParameterValue("compThrMid");
+        ratioValue = state.getRawParameterValue("compRatioMid");
+        makeupValue = state.getRawParameterValue("compMakeupMid");
+        compEnabledValue = state.getRawParameterValue("compEnabled");
+        startTimerHz(30);
+    }
+
+    ~CompressorGraph() override { stopTimer(); }
+
+    void refreshTheme() { repaint(); }
+
+    void paint(juce::Graphics& g) override
+    {
+        const auto bounds = getLocalBounds().toFloat();
+
+        if (bounds.getWidth() <= 4.0f || bounds.getHeight() <= 4.0f)
+            return;
+
+        const auto well = klangtheme::graph::wellFor(this);
+        g.setColour(well);
+        g.fillRoundedRectangle(bounds, 3.0f);
+        g.setColour(klangHairline());
+        g.drawRoundedRectangle(bounds.reduced(0.5f), 3.0f, 1.0f);
+
+        auto plot = bounds.reduced(7.0f, 6.0f);
+        auto textRow = plot.removeFromBottom(14.0f);
+
+        if (plot.getWidth() <= 4.0f || plot.getHeight() <= 4.0f)
+            return;
+
+        const float thr = juce::jlimit(-30.0f, 0.0f,
+            thresholdValue != nullptr ? thresholdValue->load() : -15.9f);
+        const float ratio = juce::jlimit(1.0f, 10.0f,
+            ratioValue != nullptr ? ratioValue->load() : 5.1f);
+        const float makeup = juce::jlimit(-12.0f, 24.0f,
+            makeupValue != nullptr ? makeupValue->load() : 1.1f);
+        const bool enabled = compEnabledValue == nullptr
+                             || compEnabledValue->load() > 0.5f;
+
+        constexpr float kMinDb = -48.0f;
+        constexpr float kMaxDb = 24.0f;
+
+        auto mapX = [&](float db)
+        {
+            return plot.getX()
+                   + juce::jlimit(0.0f, 1.0f, (db - kMinDb) / (kMaxDb - kMinDb))
+                         * plot.getWidth();
+        };
+        auto mapY = [&](float db)
+        {
+            return plot.getBottom()
+                   - juce::jlimit(0.0f, 1.0f, (db - kMinDb) / (kMaxDb - kMinDb))
+                         * plot.getHeight();
+        };
+
+        // Fine grid.
+        for (float db = -36.0f; db <= 12.0f; db += 12.0f)
+        {
+            g.setColour(klangHairline().withAlpha(0.55f));
+            g.drawHorizontalLine(juce::roundToInt(mapY(db)),
+                                 plot.getX(), plot.getRight());
+            g.drawVerticalLine(juce::roundToInt(mapX(db)),
+                               plot.getY(), plot.getBottom());
+        }
+
+        // 0 dB reference.
+        g.setColour(klangHairline());
+        g.drawHorizontalLine(juce::roundToInt(mapY(0.0f)),
+                             plot.getX(), plot.getRight());
+
+        // Threshold marker.
+        const float thrX = mapX(thr);
+        g.setColour(klangtheme::film::whitePrimary().withAlpha(0.28f));
+        const float dash = 3.0f;
+        for (float y = plot.getY(); y < plot.getBottom(); y += dash * 2.0f)
+            g.drawLine(thrX, y, thrX, juce::jmin(y + dash, plot.getBottom()),
+                       1.0f);
+
+        // Transfer curve.
+        juce::Path curve;
+        bool started = false;
+
+        for (int i = 0; i <= 64; ++i)
+        {
+            const float inDb = kMinDb + (kMaxDb - kMinDb) * (float) i / 64.0f;
+            const float outDb = (inDb <= thr
+                                     ? inDb
+                                     : thr + (inDb - thr) / ratio)
+                                + makeup;
+            const float x = mapX(inDb);
+            const float y = mapY(outDb);
+
+            if (! started)
+            {
+                curve.startNewSubPath(x, y);
+                started = true;
+            }
+            else
+            {
+                curve.lineTo(x, y);
+            }
+        }
+
+        const auto curveColour = klangtheme::film::whitePrimary().withAlpha(
+            enabled ? 1.0f : 0.35f);
+        g.setColour(curveColour.withAlpha(0.12f));
+        g.strokePath(curve, juce::PathStrokeType(4.0f));
+
+        g.saveState();
+        g.reduceClipRegion(plot.toNearestInt());
+        g.setColour(curveColour);
+        g.strokePath(curve, juce::PathStrokeType(
+            1.4f, juce::PathStrokeType::curved,
+            juce::PathStrokeType::rounded));
+        g.restoreState();
+
+        // Live input marker on the curve.
+        const float peakDb = juce::Decibels::gainToDecibels(
+            juce::jmax(1.0e-6f, displayedPeak), -120.0f);
+        const float shownIn = juce::jlimit(kMinDb, kMaxDb, peakDb);
+        const float shownOut = juce::jlimit(
+            kMinDb, kMaxDb,
+            (shownIn <= thr ? shownIn : thr + (shownIn - thr) / ratio)
+                + makeup);
+        const float markerX = mapX(shownIn);
+        const float markerY = mapY(shownOut);
+
+        if (enabled && displayedPeak > 1.0e-5f)
+        {
+            g.setColour(klangtheme::film::whitePrimary().withAlpha(0.35f));
+            g.drawLine(markerX, plot.getBottom(), markerX, markerY, 1.0f);
+            g.setColour(klangtheme::film::whitePrimary());
+            g.fillEllipse(markerX - 2.6f, markerY - 2.6f, 5.2f, 5.2f);
+        }
+
+        // Readout: input level and live gain reduction.
+        const auto textFont = klangfont::filmLabelMediumFont(9.4f, 0.02f);
+        g.setFont(textFont);
+        g.setColour(klangtheme::film::whitePrimary().withAlpha(0.65f));
+        const juce::String inText =
+            displayedPeak > 1.0e-5f
+                ? "IN " + juce::String(peakDb, 1)
+                : juce::String("IN --");
+        const juce::String grText =
+            displayedGr > 0.05f
+                ? "GR -" + juce::String(displayedGr, 1)
+                : juce::String("GR 0");
+        g.drawText(inText, textRow.removeFromLeft(textRow.getWidth() * 0.5f),
+                   juce::Justification::centredLeft, false);
+        g.drawText(grText, textRow, juce::Justification::centredRight, false);
+    }
+
+private:
+    static juce::Colour klangHairline()
+    {
+        return klangtheme::film::whitePrimary().withAlpha(0.18f);
+    }
+
+    void timerCallback() override
+    {
+        const float peak = inputPeak ? juce::jmax(0.0f, inputPeak()) : 0.0f;
+        const float gr = gainReduction
+                             ? juce::jmax(0.0f, gainReduction())
+                             : 0.0f;
+
+        // The audio-side meter already has fast attack / slow release. Here a
+        // gentle symmetric low-pass settles the 30 Hz frame sampling; an
+        // asymmetric "instant drop" here turned tiny source ripple into a
+        // visible sawtooth jump on every frame.
+        constexpr float meterBlend = 0.22f;
+        displayedPeak += (peak - displayedPeak) * meterBlend;
+        displayedGr += (gr - displayedGr) * meterBlend;
+
+        if (displayedPeak < 1.0e-6f)
+            displayedPeak = 0.0f;
+
+        if (displayedGr < 0.002f)
+            displayedGr = 0.0f;
+
+        repaint();
+    }
+
+    juce::AudioProcessorValueTreeState& state;
+    std::function<float()> inputPeak;
+    std::function<float()> gainReduction;
+    std::atomic<float>* thresholdValue = nullptr;
+    std::atomic<float>* ratioValue = nullptr;
+    std::atomic<float>* makeupValue = nullptr;
+    std::atomic<float>* compEnabledValue = nullptr;
+    float displayedPeak = 0.0f;
+    float displayedGr = 0.0f;
+};
+
 // Overlay panel for the master FX chain (IR, compressor, tape). Mirrors the
 // look of GuiSettingsOverlay: dimmed backdrop, framed panel, captioned rows.
 // The knobs bind themselves to the APVTS; a parameter that is not registered
@@ -170,8 +378,15 @@ public:
                     std::function<int()> compAutoGainSource = {},
                     std::function<void(int)> compAutoGainSink = {},
                     std::function<int()> tapeAutoGainSource = {},
-                    std::function<void(int)> tapeAutoGainSink = {})
-        : hoverTips(*this), meter(std::move(peakSource))
+                    std::function<void(int)> tapeAutoGainSink = {},
+                    std::function<float()> sumPeakSource = {},
+                    std::function<float()> compInputPeakSource = {},
+                    std::function<float()> compGainReductionSource = {})
+        : hoverTips(*this),
+          meter(std::move(peakSource)),
+          sumMeter(std::move(sumPeakSource)),
+          compGraph(state, std::move(compInputPeakSource),
+                    std::move(compGainReductionSource))
     {
         this->compAutoGainSource = std::move(compAutoGainSource);
         onCompAutoGainChanged = std::move(compAutoGainSink);
@@ -183,6 +398,8 @@ public:
         addAndMakeVisible(panel);
         panel.setDarkenedFloor(true);
         panel.addAndMakeVisible(meter);
+        panel.addAndMakeVisible(sumMeter);
+        panel.addAndMakeVisible(compGraph);
 
         panel.onPaint = [this](juce::Graphics& g) { paintPanelDecoration(g); };
 
@@ -219,20 +436,6 @@ public:
         setupToggle(irToggle, "irEnabled", "Enable early reflections");
         setupToggle(compToggle, "compEnabled", "Enable the master compressor");
         setupToggle(tapeToggle, "tapeEnabled", "Enable the tape stage");
-        setupToggle(ampSatButton, "ampSat",
-                    "Soft saturation on volume from center to max.");
-        ampSatButton.setTitle("AMP SAT");
-        ampSatButton.setDescription(
-            "Soft saturation on volume from center to max.");
-        hoverTips.addAnchor(
-            &ampSatButton,
-            [this]
-            {
-                return tooltipTextProvider != nullptr
-                           ? tooltipTextProvider("ampSat")
-                           : juce::String(
-                                 "Soft saturation on volume from center to max.");
-            });
         setupToggle(chainMasterSwitch, "masterFxEnabled",
                     "Enable the whole master FX chain");
         chainMasterSwitch.setCompactBar(true);
@@ -371,24 +574,17 @@ public:
         irPreDelay = addKnob(state, "irPreDelay", "Pre Delay");
         irLowCut = addKnob(state, "irLowCut", "Low Cut");
         irMix = addKnob(state, "irMix", "Mix");
-        ampVolume = addKnob(state, "ampVolume", "Amp Volume");
+        sumVolume = addKnob(state, "sumVolume", "Voice Sum");
         masterVolume = addKnob(state, "gain", "Master Volume");
 
-        // Both header knobs share the same body diameter; the top-row cells
-        // get extra vertical room (see resized) so Amp Volume's saturation
-        // ring fits without shrinking its body.
+        // Both header knobs share the same body diameter.
         topKnobDiameter =
             (float) (designtokens::masterFx::cellH
                      - designtokens::knobLabelHeight)
             - 2.0f * (klangtheme::knob::outerRingMax + 1.0f);
 
-        if (ampVolume != nullptr)
-        {
-            ampVolume->setStandardRotaryDiameter(topKnobDiameter);
-            const auto* ampSat = state.getRawParameterValue("ampSat");
-            ampVolume->setSaturationRing(ampSat == nullptr
-                                         || ampSat->load() > 0.5f);
-        }
+        if (sumVolume != nullptr)
+            sumVolume->setStandardRotaryDiameter(topKnobDiameter);
         if (masterVolume != nullptr)
             masterVolume->setStandardRotaryDiameter(topKnobDiameter);
         tapeSaturationValue = state.getRawParameterValue("tapeSaturation");
@@ -451,7 +647,7 @@ public:
             flutterDivision->setValueLabels(divisionLabels);
 
         // Subtle grey-body highlights (see SquareLookAndFeel::drawRotarySlider).
-        for (auto* knob : { ampVolume, masterVolume, irMix, compMakeupMid,
+        for (auto* knob : { sumVolume, masterVolume, irMix, compMakeupMid,
                             tapeInGain, tapeOutGain, wowDepth,
                             flutterDepth })
             if (knob != nullptr)
@@ -640,13 +836,6 @@ public:
         return irBox.getItemText(index).toUpperCase();
     }
 
-    // Matches the settings overlay's "show values while dragging" switch.
-    void setAmpSaturationEnabled(bool enabled)
-    {
-        if (ampVolume != nullptr)
-            ampVolume->setSaturationRing(enabled);
-    }
-
     void setValuesEnabled(bool shouldShow)
     {
         for (auto& knob : knobs)
@@ -733,18 +922,9 @@ public:
         placeHistoryCaption(undoCaption, undoButton, "UNDO");
         placeHistoryCaption(redoCaption, redoButton, "REDO");
 
-        if (ampVolume != nullptr)
-        {
-            ampVolume->setBounds(213, 59, 104, 68);
-            const auto centre = ampVolume->getRotaryCentreInParent();
-            const int satW = 44;
-            const int satH = 18;
-            const int satX = juce::roundToInt(
-                (float) centre.x - topKnobDiameter * 0.5f - 8.0f
-                - (float) satW);
-            ampSatButton.setBounds(satX, centre.y - satH / 2, satW, satH);
-            ampSatButton.toFront(false);
-        }
+        if (sumVolume != nullptr)
+            sumVolume->setBounds(170, 59, 104, 68);
+        sumMeter.setBounds(257, 70, 14, 28);
 
         chainMasterSwitch.setTitle("Master FX chain");
         chainMasterSwitch.setDescription("Enable or bypass the whole master FX chain");
@@ -755,18 +935,18 @@ public:
         tapeToggle.setTitle("TAPE");
         tapeToggle.setDescription("Toggle the tape stage");
 
-        chainMasterSwitch.setBounds(312, 70, 12, 28);
-        irToggle.setBounds(330, 70, 56, 28);
-        compToggle.setBounds(414, 70, 92, 28);
-        tapeToggle.setBounds(532, 70, 80, 28);
+        chainMasterSwitch.setBounds(318, 70, 12, 28);
+        irToggle.setBounds(336, 70, 56, 28);
+        compToggle.setBounds(420, 70, 92, 28);
+        tapeToggle.setBounds(538, 70, 80, 28);
         chainFrame.setVisible(false);
-        chainDim.setBounds(330, 70, 282, 28);
+        chainDim.setBounds(336, 70, 282, 28);
         erCompChevron.setVisible(false);
         compTapeChevron.setVisible(false);
 
         if (masterVolume != nullptr)
-            masterVolume->setBounds(601, 59, 120, 68);
-        meter.setBounds(704, 70, 14, 28);
+            masterVolume->setBounds(662, 59, 120, 68);
+        meter.setBounds(765, 70, 14, 28);
 
         frameEr.setVisible(false);
         frameComp.setVisible(false);
@@ -777,11 +957,19 @@ public:
         // centred vertically on the PRE DELAY / LOW CUT / MIX knob row.
         // Card gaps stay uniform at 12 px: header → row B, ER ↔ COMP and
         // row B → TAPE all share the same gutter.
-        constexpr int irKnobRowY = 216;
-        constexpr int irKnobRowH = 72;
-        const int irRowCentreY = irKnobRowY + irKnobRowH / 2;
-        const int irControlH = 36;
-        const int irControlY = irRowCentreY - irControlH / 2;
+        // Two-line Early Reflections card (IR + Mix, then Pre Delay under the
+        // IR dropdown and Low Cut under Mix). The smaller ER card leaves more
+        // width for the compressor graph, which now comes first in its card.
+        constexpr int irCardLeft = klangtheme::film::layout::overlayContentInset;
+        constexpr int irCardWidth = 300;
+        constexpr int compCardLeft = irCardLeft + irCardWidth + 12;
+        constexpr int compCardWidth = 864 - irCardWidth - 12;
+        constexpr int irTopRowY = 208;
+        constexpr int irControlH = 36;
+        const int irRowX = irCardLeft + klangtheme::film::layout::panelPadding;
+        constexpr int irRowWidth = 160;
+        constexpr int knobW = 100;
+        constexpr int knobH = 72;
 
         irLabel.setVisible(true);
         irLabel.setText("IR:", juce::dontSendNotification);
@@ -790,31 +978,43 @@ public:
             klangtheme::film::typography::trackingValue));
         irLabel.setJustificationType(juce::Justification::centredLeft);
         filmPlaceLabelValueRow(
-            { klangtheme::film::layout::overlayContentInset
-                  + klangtheme::film::layout::panelPadding,
-              irControlY, 320, irControlH },
+            { irRowX, irTopRowY, irRowWidth, irControlH },
             irLabel, irBox, 36, 0);
         irPrevButton.setVisible(false);
         irNextButton.setVisible(false);
 
-        if (irPreDelay != nullptr)
-            irPreDelay->setBounds(180, irKnobRowY, 100, irKnobRowH);
-        if (irLowCut != nullptr)
-            irLowCut->setBounds(260, irKnobRowY, 100, irKnobRowH);
-        if (irMix != nullptr)
-            irMix->setBounds(340, irKnobRowY, 100, irKnobRowH);
+        float irTextX = 0.0f;
+        float irTextEnd = 0.0f;
+        irBox.filmValueTextRange(irTextX, irTextEnd);
+        const int irDropdownCentreX =
+            irBox.getX()
+            + juce::roundToInt((irTextX + irTextEnd) * 0.5f);
+        const int mixX = compCardLeft - 12 - klangtheme::film::layout::panelPadding
+                         - knobW;
 
+        if (irMix != nullptr)
+            irMix->setBounds(mixX, 190, knobW, knobH);
+        if (irPreDelay != nullptr)
+            irPreDelay->setBounds(irDropdownCentreX - knobW / 2, 268,
+                                  knobW, knobH);
+        if (irLowCut != nullptr)
+            irLowCut->setBounds(mixX, 268, knobW, knobH);
+
+        // COMP: graph on the left, controls on the right.
+        const int compKnobStart = compCardLeft + 240;
         if (compThrMid != nullptr)
-            compThrMid->setBounds(484, 186, 92, 72);
+            compThrMid->setBounds(compKnobStart, 186, 92, 72);
         if (compRatioMid != nullptr)
-            compRatioMid->setBounds(576, 186, 92, 72);
+            compRatioMid->setBounds(compKnobStart + 92, 186, 92, 72);
         if (compMakeupMid != nullptr)
-            compMakeupMid->setBounds(668, 186, 92, 72);
+            compMakeupMid->setBounds(compKnobStart + 184, 186, 92, 72);
         if (compAttackMid != nullptr)
-            compAttackMid->setBounds(484, 264, 92, 72);
+            compAttackMid->setBounds(compKnobStart, 264, 92, 72);
         if (compReleaseMid != nullptr)
-            compReleaseMid->setBounds(576, 264, 92, 72);
-        compAutoGainButton.setBounds(666, 269, 96, chipH);
+            compReleaseMid->setBounds(compKnobStart + 92, 264, 92, 72);
+        compAutoGainButton.setBounds(compKnobStart + 182, 269, 96, chipH);
+        compGraph.setBounds(compCardLeft + klangtheme::film::layout::panelPadding,
+                            186, 208, 150);
 
         // Tape card is back at the normal section width (110..974). Input and
         // Output are integrated inside it; Flutter stacks Rate+Sync under
@@ -874,8 +1074,7 @@ public:
             if (component != nullptr)
                 component->getProperties().set("tabOrder", order++);
         };
-        markOrder(&ampSatButton);
-        markOrder(ampVolume);
+        markOrder(sumVolume);
         markOrder(&chainMasterSwitch);
         markOrder(&irToggle);
         markOrder(&compToggle);
@@ -981,9 +1180,14 @@ private:
         g.setColour(klangtheme::film::colour::heroPanel);
         g.fillRect(side, 48, 864, 88);
 
+        constexpr int irCardWidth = 300;
+        constexpr int compCardLeft =
+            klangtheme::film::layout::overlayContentInset + irCardWidth + 12;
+        const int compCardWidth = 864 - irCardWidth - 12;
+
         g.setColour(klangtheme::film::colour::sidePanel);
-        g.fillRect(side, 148, 426, 210);   // EARLY REFLECTIONS IR
-        g.fillRect(side + 438, 148, 426, 210);   // COMP
+        g.fillRect(side, 148, irCardWidth, 210);   // EARLY REFLECTIONS IR
+        g.fillRect(compCardLeft, 148, compCardWidth, 210);   // COMP
         // TAPE is back at the normal section width (aligned with the
         // upper cards); Input and Output are integrated inside.
         g.fillRect(side, 370, 864, 256);   // TAPE
@@ -1000,8 +1204,13 @@ private:
             g.drawText(text, x, y, w, 20,
                        juce::Justification::centredLeft, false);
         };
-        heading("EARLY REFLECTIONS IR", 44, 160, 390);
-        heading("COMP", 482, 160, 390);
+        heading("EARLY REFLECTIONS IR",
+                klangtheme::film::layout::overlayContentInset
+                    + klangtheme::film::layout::panelPadding,
+                160, 268);
+        heading("COMP",
+                compCardLeft + klangtheme::film::layout::panelPadding,
+                160, 480);
         heading("TAPE", 44, 382, 200);
         heading("WOW", 428, 382, 160);
         heading("FLUTTER", 660, 382, 180);
@@ -1019,8 +1228,8 @@ private:
             g.setColour(ink.withAlpha(klangtheme::film::alpha::stageArrow));
             g.fillPath(p);
         };
-        tri(399.0f, 84.0f);
-        tri(519.0f, 84.0f);
+        tri(406.0f, 84.0f);
+        tri(525.0f, 84.0f);
 
     }
 
@@ -1282,6 +1491,8 @@ private:
     std::function<juce::String(const juce::String&)> tooltipTextProvider;
     PolyOverlayPanel panel;
     PolyLevelMeter meter;
+    PolyLevelMeter sumMeter;
+    CompressorGraph compGraph;
 
     juce::Label title;
     MacroSixSectionFrame chainFrame;
@@ -1309,7 +1520,6 @@ private:
     CompSoloButton compAutoGainButton{ "Auto Gain" };
     CompSoloButton tapeAutoGainButton{ "Auto Gain" };
     ModSlotSwitch chainMasterSwitch;
-    MacroSixPushButton ampSatButton{ "SAT" };
     MacroSixPushButton wowSyncToggle{ "Sync" };
     MacroSixPushButton flutterSyncToggle{ "Sync" };
 
@@ -1325,7 +1535,7 @@ private:
     MacroSixKnob* irPreDelay = nullptr;
     MacroSixKnob* irLowCut = nullptr;
     MacroSixKnob* irMix = nullptr;
-    MacroSixKnob* ampVolume = nullptr;
+    MacroSixKnob* sumVolume = nullptr;
     float topKnobDiameter = 34.0f;
     MacroSixKnob* masterVolume = nullptr;
     MacroSixKnob* compThrMid = nullptr;

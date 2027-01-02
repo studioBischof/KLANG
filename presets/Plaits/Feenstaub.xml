@@ -33,7 +33,7 @@
   <PARAM id="lfoRate" value="0.0729999989271164"/>
   <PARAM id="lfoShape" value="0"/>
   <PARAM id="mod1Amount" value="0"/>
-  <PARAM id="mod1Dest" value="129" stableId="84"/>
+  <PARAM id="mod1Dest" value="128" stableId="84"/>
   <PARAM id="mod1Source" value="0" stableId="0"/>
   <PARAM id="mod2Amount" value="0"/>
   <PARAM id="mod2Dest" value="0" stableId="0"/>
@@ -130,6 +130,7 @@
   <PARAM id="mod10Dest" value="0" stableId="0"/>
   <PARAM id="mod10Amount" value="0"/>
   <PARAM id="ampVolume" value="1"/>
+  <PARAM id="sumVolume" value="1.0"/>
   <PARAM id="irEnabled" value="1"/>
   <PARAM id="compEnabled" value="0"/>
   <PARAM id="tapeEnabled" value="1"/>
@@ -197,7 +198,6 @@
   <PARAM id="envAuxTrig" value="0.0"/>
   <PARAM id="seqNotes" value="0.0"/>
   <PARAM id="seqPitch" value="0.0"/>
-  <PARAM id="voiceAmp" value="1.0"/>
   <PARAM id="pan" value="0.0"/>
   <PARAM id="irModel" value="3.0"/>
 </PARAMETERS>

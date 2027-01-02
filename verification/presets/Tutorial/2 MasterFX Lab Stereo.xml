@@ -44,6 +44,7 @@
   <PARAM id="spread" value="0.3599999845027924"/>
   <PARAM id="gain" value="0.0"/>
   <PARAM id="ampVolume" value="1.0"/>
+  <PARAM id="sumVolume" value="1.0"/>
   <PARAM id="masterFxEnabled" value="1"/>
   <PARAM id="compEnabled" value="0.0"/>
   <PARAM id="irEnabled" value="0.0"/>
@@ -153,33 +154,32 @@
   <PARAM id="lfo2FadeOut" value="0.0"/>
   <PARAM id="auxEnvMode" value="0.0"/>
   <PARAM id="mod2Source" value="0.0"/>
-  <PARAM id="mod2Dest" value="0.0"/>
+  <PARAM id="mod2Dest" value="0"/>
   <PARAM id="mod2Amount" value="0.0"/>
   <PARAM id="mod3Source" value="0.0"/>
-  <PARAM id="mod3Dest" value="0.0"/>
+  <PARAM id="mod3Dest" value="0"/>
   <PARAM id="mod3Amount" value="0.0"/>
   <PARAM id="mod4Source" value="0.0"/>
-  <PARAM id="mod4Dest" value="0.0"/>
+  <PARAM id="mod4Dest" value="0"/>
   <PARAM id="mod4Amount" value="0.0"/>
   <PARAM id="mod5Source" value="0.0"/>
-  <PARAM id="mod5Dest" value="0.0"/>
+  <PARAM id="mod5Dest" value="0"/>
   <PARAM id="mod5Amount" value="0.0"/>
   <PARAM id="mod6Source" value="0.0"/>
-  <PARAM id="mod6Dest" value="0.0"/>
+  <PARAM id="mod6Dest" value="0"/>
   <PARAM id="mod6Amount" value="0.0"/>
   <PARAM id="mod7Source" value="0.0"/>
-  <PARAM id="mod7Dest" value="0.0"/>
+  <PARAM id="mod7Dest" value="0"/>
   <PARAM id="mod7Amount" value="0.0"/>
   <PARAM id="mod8Source" value="0.0"/>
-  <PARAM id="mod8Dest" value="0.0"/>
+  <PARAM id="mod8Dest" value="0"/>
   <PARAM id="mod8Amount" value="0.0"/>
   <PARAM id="mod9Source" value="0.0"/>
-  <PARAM id="mod9Dest" value="0.0"/>
+  <PARAM id="mod9Dest" value="0"/>
   <PARAM id="mod9Amount" value="0.0"/>
   <PARAM id="mod10Source" value="0.0"/>
-  <PARAM id="mod10Dest" value="0.0"/>
+  <PARAM id="mod10Dest" value="0"/>
   <PARAM id="mod10Amount" value="0.0"/>
-  <PARAM id="voiceAmp" value="1.0"/>
   <PARAM id="pan" value="0.0"/>
   <PARAM id="irPreDelay" value="15.0"/>
   <PARAM id="irLowCut" value="52.99999618530273"/>

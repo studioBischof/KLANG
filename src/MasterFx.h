@@ -110,6 +110,22 @@ public:
 
     void process(juce::AudioBuffer<float>& buffer, int numSamples);
 
+    // Live metering taps for the Master FX overlay (audio thread writes per
+    // block, message thread reads). Peaks are linear, gain reduction in dB
+    // (positive number = amount of reduction).
+    float peekVoiceSumPeak() const noexcept
+    {
+        return voiceSumPeak.load(std::memory_order_relaxed);
+    }
+    float peekCompressorInputPeak() const noexcept
+    {
+        return compressorInputPeak.load(std::memory_order_relaxed);
+    }
+    float peekCompressorGainReductionDb() const noexcept
+    {
+        return compressorGainReductionDb.load(std::memory_order_relaxed);
+    }
+
 private:
     // Hysteresis model ported from ChowTape (Jatin Chowdhury, GPLv3); see
     // https://github.com/jatinchowdhury18/AnalogTapeModel
@@ -214,7 +230,7 @@ private:
 
     int selectedIrPreset() const;
     bool loadIr(int presetIndex);
-    void processAmp(juce::AudioBuffer<float>& buffer, int numSamples);
+    void processSumVolume(juce::AudioBuffer<float>& buffer, int numSamples);
     void processIr(juce::AudioBuffer<float>& buffer, int numSamples, bool enabled);
     void processCompressor(juce::AudioBuffer<float>& buffer, int numSamples);
     void processTape(juce::AudioBuffer<float>& buffer, int numSamples,
@@ -252,11 +268,21 @@ private:
     int maximumBlockSize = 0;
     double hostBpm = 120.0;
 
+    // Neutral input gain of the summed voices into the master effect chain
+    // (Sum Volume, no saturation).
+    // Live metering taps (linear peak before the compressor, positive dB
+    // gain reduction for the current block).
+    std::atomic<float> voiceSumPeak{ 0.0f };
+    std::atomic<float> compressorInputPeak{ 0.0f };
+    std::atomic<float> compressorGainReductionDb{ 0.0f };
+    // Ballistic smoothing for the meter taps (fast attack, slow release) so
+    // block-phase peak changes of a steady sine do not flicker the display.
+    float compressorInputMeter = 0.0f;
+    float compressorGainReductionMeter = 0.0f;
+    float meterAttackCoeff = 0.0f;
+    float meterReleaseCoeff = 0.0f;
+
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> ampSmooth;
-    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> ampSatSmooth;
-    // One-pole DC blocker for the asymmetric Amp saturation (per channel).
-    double ampDcBlockCoeff = 0.0;
-    double ampDcBlockState[2] = { 0.0, 0.0 };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> irMixSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compMakeupMidSmooth;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> compEnableSmooth;
