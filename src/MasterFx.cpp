@@ -9,6 +9,14 @@
 #include <limits>
 #include <vector>
 
+#if defined(_M_X64) || defined(_M_AMD64) || defined(__SSE2__) \
+    || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+#define KLANG_MASTERFX_SSE2 1
+#include <emmintrin.h>
+#else
+#define KLANG_MASTERFX_SSE2 0
+#endif
+
 namespace
 {
 struct IrBinaryResource
@@ -114,25 +122,6 @@ std::vector<double> makeTapeLossTaps(double sampleRate, double speedIps)
     }
 
     return taps;
-}
-
-// Langevin function L(Q) = coth(Q) - 1/Q, with the series expansion near 0.
-double langevin(double Q)
-{
-    if (std::fabs(Q) < 0.001)
-        return Q / 3.0;
-
-    return 1.0 / std::tanh(Q) - 1.0 / Q;
-}
-
-// Derivative of the Langevin function, L'(Q) = 1/Q^2 - coth^2(Q) + 1.
-double langevinD(double Q)
-{
-    if (std::fabs(Q) < 0.001)
-        return 1.0 / 3.0;
-
-    const double coth = 1.0 / std::tanh(Q);
-    return 1.0 / (Q * Q) - coth * coth + 1.0;
 }
 
 // Alpha-transform derivative used by the hysteresis solver.
@@ -1416,16 +1405,39 @@ void MasterFxChain::processTape(juce::AudioBuffer<float>& buffer, int numSamples
                                      + tapeInGainMod);
         const double inGain = juce::Decibels::decibelsToGain(inGainDb);
 
-        for (int ch = 0; ch < numChannels; ++ch)
+        if (numChannels >= 2)
         {
-            const int procCh = juce::jmin(ch, 1);
-            auto* x = osBlock.getChannelPointer((size_t)ch);
+            // Left and right run sample-synchronously through one SSE2
+            // double-default pair (bit-identical per channel).
+            tapeHyst[0].processPair(
+                tapeHyst[1], osBlock.getChannelPointer(0),
+                osBlock.getChannelPointer(1), osNumSamples, inGain, makeup);
 
-            for (int i = 0; i < osNumSamples; ++i)
+            // Extra channels beyond stereo share the right-channel model,
+            // matching the original jmin(ch, 1) mapping.
+            for (int ch = 2; ch < numChannels; ++ch)
             {
-                // RK2 is only stable with a bounded field.
-                const double h = juce::jlimit(-8.0, 8.0, x[i] * inGain);
-                x[i] = tapeHyst[(size_t)procCh].process(h) * makeup;
+                auto* x = osBlock.getChannelPointer((size_t)ch);
+
+                for (int i = 0; i < osNumSamples; ++i)
+                {
+                    const double h = juce::jlimit(-8.0, 8.0, x[i] * inGain);
+                    x[i] = tapeHyst[1].process(h) * makeup;
+                }
+            }
+        }
+        else
+        {
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                auto* x = osBlock.getChannelPointer((size_t)ch);
+
+                for (int i = 0; i < osNumSamples; ++i)
+                {
+                    // RK2 is only stable with a bounded field.
+                    const double h = juce::jlimit(-8.0, 8.0, x[i] * inGain);
+                    x[i] = tapeHyst[0].process(h) * makeup;
+                }
             }
         }
 
@@ -2250,13 +2262,33 @@ double MasterFxChain::TapeHysteresis::hysteresisFunc(double M, double H,
                                                       double H_d) const
 {
     const double Q = (H + alpha * M) / a;
-    const double M_diff = M_s * langevin(Q) - M;
+
+    // Langevin L(Q) = coth(Q) - 1/Q and its derivative
+    // L'(Q) = 1/Q^2 - coth^2(Q) + 1, with their series expansions near 0.
+    // coth(Q) is evaluated once and shared between both terms (it used to
+    // be recomputed inside each call, so every solver step ran two identical
+    // double-precision tanh evaluations for the same Q).
+    double L;
+    double L_prime;
+
+    if (std::fabs(Q) < 0.001)
+    {
+        L = Q / 3.0;
+        L_prime = 1.0 / 3.0;
+    }
+    else
+    {
+        const double coth = 1.0 / std::tanh(Q);
+        L = coth - 1.0 / Q;
+        L_prime = 1.0 / (Q * Q) - coth * coth + 1.0;
+    }
+
+    const double M_diff = M_s * L - M;
 
     const double delta = (H_d >= 0.0) ? 1.0 : -1.0;
     const double delta_M = ((delta > 0.0) == (M_diff > 0.0)) ? 1.0 : 0.0;
     const double kap1 = nc * delta_M;
 
-    const double L_prime = langevinD(Q);
     const double f1Denom = nc * delta * k - alpha * M_diff;
     const double f1 = kap1 * M_diff / f1Denom;
     const double f2 = L_prime * M_s_oa_tc;
@@ -2288,4 +2320,155 @@ double MasterFxChain::TapeHysteresis::process(double H)
     H_d_n1 = H_d;
 
     return M;
+}
+
+void MasterFxChain::TapeHysteresis::processPair(TapeHysteresis& other,
+                                                double* x0, double* x1,
+                                                int numSamples, double inGain,
+                                                double makeup)
+{
+#if KLANG_MASTERFX_SSE2
+    // Lane 0 = *this (left), lane 1 = other (right). Every operation mirrors
+    // the scalar process()/hysteresisFunc() expression order, so each lane
+    // is bit-identical to an independent scalar run.
+    const __m128d zero = _mm_setzero_pd();
+    const __m128d one = _mm_set1_pd(1.0);
+    const __m128d oneThird = _mm_set1_pd(1.0 / 3.0);
+    const __m128d three = _mm_set1_pd(3.0);
+    const __m128d half = _mm_set1_pd(0.5);
+    const __m128d limitLow = _mm_set1_pd(-8.0);
+    const __m128d limitHigh = _mm_set1_pd(8.0);
+    const __m128d eps = _mm_set1_pd(0.001);
+    const __m128d bound = _mm_set1_pd(20.0);
+    const __m128d absMask = _mm_castsi128_pd(
+        _mm_set1_epi64x(0x7fffffffffffffffLL));
+    const __m128d derivB = _mm_set1_pd(0.75);
+    const __m128d alphaVec = _mm_set1_pd(alpha);
+    const __m128d inGainVec = _mm_set1_pd(inGain);
+    const __m128d makeupVec = _mm_set1_pd(makeup);
+
+    const __m128d Ms = _mm_set_pd(other.M_s, M_s);
+    const __m128d aVec = _mm_set_pd(other.a, a);
+    const __m128d ncVec = _mm_set_pd(other.nc, nc);
+    const __m128d kVec = _mm_set_pd(other.k, k);
+    const __m128d f2Coeff = _mm_set_pd(other.M_s_oa_tc, M_s_oa_tc);
+    const __m128d f3Coeff =
+        _mm_set_pd(other.M_s_oa_tc_talpha, M_s_oa_tc_talpha);
+    const __m128d tVec = _mm_set_pd(other.T, T);
+    const __m128d derivA = _mm_set_pd((1.0 + 0.75) / other.T,
+                                      (1.0 + 0.75) / T);
+
+    const auto hystFunc = [&](const __m128d m, const __m128d h,
+                              const __m128d hd) -> __m128d
+    {
+        const __m128d Q =
+            _mm_div_pd(_mm_add_pd(h, _mm_mul_pd(alphaVec, m)), aVec);
+
+        // coth(Q) = 1/tanh(Q): no vector tanh on SSE2, so evaluate it per
+        // lane exactly like the scalar path and load it back.
+        alignas(16) double q[2];
+        _mm_store_pd(q, Q);
+        const __m128d coth =
+            _mm_set_pd(1.0 / std::tanh(q[1]), 1.0 / std::tanh(q[0]));
+
+        const __m128d absQ = _mm_and_pd(Q, absMask);
+        const __m128d small = _mm_cmplt_pd(absQ, eps);
+
+        const __m128d Lbig = _mm_sub_pd(coth, _mm_div_pd(one, Q));
+        const __m128d Lsmall = _mm_div_pd(Q, three);
+        const __m128d L = _mm_or_pd(_mm_and_pd(small, Lsmall),
+                                    _mm_andnot_pd(small, Lbig));
+
+        const __m128d invQ2 = _mm_div_pd(one, _mm_mul_pd(Q, Q));
+        const __m128d LpBig = _mm_add_pd(
+            _mm_sub_pd(invQ2, _mm_mul_pd(coth, coth)), one);
+        const __m128d Lp = _mm_or_pd(_mm_and_pd(small, oneThird),
+                                     _mm_andnot_pd(small, LpBig));
+
+        const __m128d M_diff = _mm_sub_pd(_mm_mul_pd(Ms, L), m);
+
+        const __m128d deltaPos = _mm_cmpge_pd(hd, zero);
+        const __m128d delta = _mm_or_pd(
+            _mm_and_pd(deltaPos, one),
+            _mm_andnot_pd(deltaPos, _mm_set1_pd(-1.0)));
+        const __m128d mPos = _mm_cmpgt_pd(M_diff, zero);
+        const __m128d sameSign = _mm_cmpeq_pd(deltaPos, mPos);
+        const __m128d kap1 = _mm_or_pd(_mm_and_pd(sameSign, ncVec),
+                                       _mm_andnot_pd(sameSign, zero));
+
+        const __m128d f1Denom = _mm_sub_pd(
+            _mm_mul_pd(_mm_mul_pd(ncVec, delta), kVec),
+            _mm_mul_pd(alphaVec, M_diff));
+        const __m128d f1 = _mm_div_pd(_mm_mul_pd(kap1, M_diff), f1Denom);
+        const __m128d f2 = _mm_mul_pd(Lp, f2Coeff);
+        const __m128d f3 = _mm_sub_pd(one, _mm_mul_pd(Lp, f3Coeff));
+
+        return _mm_div_pd(_mm_mul_pd(hd, _mm_add_pd(f1, f2)), f3);
+    };
+
+    __m128d MState = _mm_set_pd(other.M_n1, M_n1);
+    __m128d HState = _mm_set_pd(other.H_n1, H_n1);
+    __m128d HdState = _mm_set_pd(other.H_d_n1, H_d_n1);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        // Bounded field, matching juce::jlimit(-8, 8, x * inGain) including
+        // its NaN pass-through.
+        __m128d h = _mm_mul_pd(_mm_set_pd(x1[i], x0[i]), inGainVec);
+        const __m128d below = _mm_cmplt_pd(h, limitLow);
+        const __m128d above = _mm_cmpgt_pd(h, limitHigh);
+        h = _mm_or_pd(_mm_and_pd(below, limitLow),
+                      _mm_andnot_pd(below, h));
+        h = _mm_or_pd(_mm_and_pd(above, limitHigh),
+                      _mm_andnot_pd(above, h));
+
+        const __m128d hd = _mm_sub_pd(
+            _mm_mul_pd(derivA, _mm_sub_pd(h, HState)),
+            _mm_mul_pd(derivB, HdState));
+
+        // RK2 midpoint step.
+        const __m128d k1 = _mm_mul_pd(hystFunc(MState, HState, HdState), tVec);
+        const __m128d k2 = _mm_mul_pd(
+            hystFunc(_mm_add_pd(MState, _mm_mul_pd(k1, half)),
+                     _mm_mul_pd(_mm_add_pd(h, HState), half),
+                     _mm_mul_pd(_mm_add_pd(hd, HdState), half)),
+            tVec);
+
+        __m128d m = _mm_add_pd(MState, k2);
+
+        const __m128d absM = _mm_and_pd(m, absMask);
+        const __m128d unstable = _mm_or_pd(_mm_cmpgt_pd(absM, bound),
+                                           _mm_cmpunord_pd(m, m));
+        m = _mm_or_pd(_mm_and_pd(unstable, zero),
+                      _mm_andnot_pd(unstable, m));
+
+        MState = m;
+        HState = h;
+        HdState = hd;
+
+        alignas(16) double out[2];
+        _mm_store_pd(out, _mm_mul_pd(m, makeupVec));
+        x0[i] = out[0];
+        x1[i] = out[1];
+    }
+
+    alignas(16) double state[2];
+    _mm_store_pd(state, MState);
+    M_n1 = state[0];
+    other.M_n1 = state[1];
+    _mm_store_pd(state, HState);
+    H_n1 = state[0];
+    other.H_n1 = state[1];
+    _mm_store_pd(state, HdState);
+    H_d_n1 = state[0];
+    other.H_d_n1 = state[1];
+#else
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const double h0 = juce::jlimit(-8.0, 8.0, x0[i] * inGain);
+        x0[i] = process(h0) * makeup;
+        const double h1 = juce::jlimit(-8.0, 8.0, x1[i] * inGain);
+        x1[i] = other.process(h1) * makeup;
+    }
+#endif
 }

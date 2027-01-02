@@ -144,6 +144,14 @@ private:
         // Advances the model by one sample and returns M for the field H.
         double process(double H);
 
+        // Advances two channels sample-synchronously (one model each). On
+        // SSE2 targets both channels share one double-precision vector per
+        // operation; the per-channel arithmetic is identical to process(),
+        // so the results are bit-exact with two scalar runs. Falls back to
+        // two scalar runs where SSE2 is unavailable.
+        void processPair(TapeHysteresis& other, double* x0, double* x1,
+                         int numSamples, double inGain, double makeup);
+
         // Parameters (updated by cook()).
         double M_s = 1.0, a = 0.25, c = 0.17, k = 0.47875, nc = 0.83;
         static constexpr double alpha = 1.6e-3;
