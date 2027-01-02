@@ -16,7 +16,7 @@ them.
 
 Latest release: **KLANG 1.7.6** - [`KLANG-1.7.6-win64.zip`](https://github.com/studioBischof/KLANG/releases/download/v1.7.6/KLANG-1.7.6-win64.zip)
 contains the VST3 bundle (`KLANG.vst3`), the CLAP bundle (`KLANG.clap`), the
-manual and the Film-theme screenshot. Unzip the VST3 into your VST3 folder
+manual and the Film-theme and Master FX screenshots. Unzip the VST3 into your VST3 folder
 (e.g. `C:\Program Files\Common Files\VST3`) and the CLAP into your CLAP
 folder (e.g. `%LOCALAPPDATA%\Programs\Common\CLAP`). Factory presets are
 installed into `Documents/KLANG` on first start; existing user data is never
@@ -207,7 +207,7 @@ cmake --build build-clap --config Release --target KLANG_CLAP
 
 Release package: `pwsh tools/release.ps1` builds
 `out/KLANG-<version>-win64.zip` from the VST3/CLAP Release artifacts, the
-manual, the CLAP modulation-target list and the Film screenshot, and prints
+manual, the CLAP modulation-target list and the Film and Master FX screenshots, and prints
 size and SHA-256. It does not build the plugins itself.
 
 ### Development workflow (agents and humans)

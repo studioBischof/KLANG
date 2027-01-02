@@ -31,7 +31,8 @@
 - **Master FX overlay:** live Voice Sum meter, compressor transfer graph with
   live input marker and gain reduction, smoothed ballistics, redesigned
   ER/Comp layout, toned-down Envelope hover thickness and a gradient fill
-  under the Master FX curve; factory/user presets were migrated accordingly.
+  under the Master FX curve; the IR label/dropdown is vertically centred on
+  the MIX knob; factory/user presets were migrated accordingly.
 - **Multi-Edit:** modulation is shown beyond slider/rotary limits, thumb
   clamping spans the full width, and Voice Steal gains the **Carry Mod**
   option (keeps envelope levels and LFO phases on voice steal).
