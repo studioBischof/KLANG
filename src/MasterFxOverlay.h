@@ -985,7 +985,9 @@ public:
         constexpr int irCardWidth = 300;
         constexpr int compCardLeft = irCardLeft + irCardWidth + 12;
         constexpr int compCardWidth = 864 - irCardWidth - 12;
-        constexpr int irTopRowY = 208;
+        // The "IR:" label and IR dropdown share the vertical centre of the
+        // MIX rotary circle to their right (MASTER FX overlay).
+        constexpr int irTopRowY = 201;
         constexpr int irControlH = 36;
         const int irRowX = irCardLeft + klangtheme::film::layout::panelPadding;
         constexpr int irRowWidth = 160;
